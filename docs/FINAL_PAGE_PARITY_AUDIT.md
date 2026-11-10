@@ -183,7 +183,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/sales/returns/create` | maps to Refunds; create via SaleDetail | `Sales/Returns/form` | `PartialRefundScreen` + full refund on detail | PARTIAL |
 | `/settings` | mapped `/settings` | Settings hub | `SettingsScreen` + TenantSettings | PARTIAL |
 | `/shifts` | mapped `/shifts` | `pages/POS/components/OpenShiftModal`, `CloseShiftModal`, vaults ShiftManagement | `ShiftScreen`, `OpenShiftSheet`, `CloseShiftSheet` | PARTIAL |
-| `/supplier-payments` | mapped SupplierPayments | supplier payments | `SupplierPaymentsScreen` | PARTIAL |
+| `/supplier-payments` | mapped SupplierPayments | `Purchases/Payments/SupplierPaymentsList` | `SupplierPaymentsScreen` create+reverse | PARTIAL |
 | `/suppliers` | mapped `/suppliers` | suppliers list | `SuppliersScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/suppliers/` | alias of `/suppliers` | — | `SuppliersScreen` | NOT APPLICABLE — JUSTIFIED |
 | `/suppliers/report/:id` | mapped SupplierReport | SupplierReport | `SupplierReport` screen | IMPLEMENTED BUT UNVERIFIED |
@@ -491,10 +491,25 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 ### Financial integrity — fixture suite (2026-11-10)
 
 **Runner:** `scripts/run-financial-contract-specs.mjs`  
-**Executed:** 15/15 PASS (tsx, no tenant writes)  
+**Executed:** 16/16 PASS (tsx, no tenant writes; includes supplier payment payload)  
 **Unverified live:** POS checkout, payroll pay, gift-card redeem, offline sync against API, device printers  
+
+### `/supplier-payments` — PARTIAL (2026-11-10)
+
+**Web:** list create modal + reverse with `client_uuid`  
+**Mobile:** was list-only empty-state push to supplier file
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | No create from `/supplier-payments` list | Ops / unreachable cash payment entry | **FIXED** — create sheet with FA + `client_uuid` |
+| 2 | No reverse endpoint/UI | Cannot correct mis-posts | **FIXED** — `reverse` API + reason/confirm |
+| 3 | Mixed balance settlement from list | Financial | Still via supplier report (web also has separate modal) |
+| 4 | Live create/reverse | Financial | UNVERIFIED — BLOCKED |
+
+**Tests:** `supplierPaymentPayload.spec.ts`, suite 16/16  
+**Final status:** **PARTIAL**
 
 ### Resume checkpoint
 
-Matrix has **0 NOT AUDITED** rows but **0 VERIFIED**. Next: deepen PARTIAL financial workflows + device when LIVE-API unblocked. Goal remains active — no FULL claim.
+Matrix has **0 NOT AUDITED** rows but **0 VERIFIED**. Next: driver settlement create (currently mobile-blocked). Goal remains active — no FULL claim.
 

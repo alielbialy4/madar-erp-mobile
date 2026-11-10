@@ -291,9 +291,9 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 - Branch: `audit/mobile-zero-gap-page-parity`
 - Tip: see `git rev-parse HEAD` (docs tip may lag)
 - Matrix: 0 NOT AUDITED / 33 PARTIAL / 112 IBU / 0 VERIFIED / 4 N/A
-- Fixture financial suite: `node scripts/run-financial-contract-specs.mjs` → **15/15 PASS** (no live writes)
+- Fixture financial suite: `node scripts/run-financial-contract-specs.mjs` → **16/16 PASS** (no live writes)
 - Live tenant/device: still BLOCKED → cannot promote to VERIFIED
-- Next: deepen PARTIAL financial pages with more fixtures; device when unblocked
+- Next: enable driver settlement create (still blocked on mobile UI); device when unblocked
 - Verdict: **PARTIAL PARITY — REMAINING WORK** (0% evidence-backed VERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED. Goal remains active.
@@ -301,6 +301,15 @@ Do not claim FULL FUNCTIONAL PARITY VERIFIED. Goal remains active.
 ## Checkpoint — financial fixture suite (2026-11-10)
 
 **Command:** `node scripts/run-financial-contract-specs.mjs`  
-**Result:** passed=15 failed=0  
-**Coverage:** shift open payload, coupons, employees HR create, adversarial money/channel pricing, sale payload, wallet, vault movements, purchase payments, full refund, waiter/table settle, close register, hold carts, branch routes, employees route  
-**Not covered live:** checkout posting, payroll pay, gift-card redeem, offline sync chaos against real API
+**Result:** passed=16 failed=0  
+**Coverage:** prior + supplier payment create/reverse payload  
+**Not covered live:** checkout posting, payroll pay, gift-card redeem, driver settlement create against API
+
+## Checkpoint — `/supplier-payments` (2026-11-10)
+
+**Status:** PARTIAL
+
+### Gaps closed
+
+1. List create with payment source + `client_uuid`
+2. Reverse with reason + `client_uuid`

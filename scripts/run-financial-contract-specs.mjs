@@ -18,6 +18,7 @@ const specs = [
   'src/screens/customers/customerWalletContract.spec.ts',
   'src/screens/vaults/vaultMovementContract.spec.ts',
   'src/screens/purchases/purchasePaymentContract.spec.ts',
+  'src/utils/supplierPaymentPayload.spec.ts',
   'src/screens/refunds/fullRefundContract.spec.ts',
   'src/screens/dining/waiterSettleContract.spec.ts',
   'src/screens/dining/tableOrderSettleContract.spec.ts',

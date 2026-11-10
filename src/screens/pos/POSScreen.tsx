@@ -32,6 +32,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { cartTotals, usePosStore } from '@/store/posStore';
+import { cartLineKey } from '@/utils/cartLine';
 import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SalePayload, LayawayTerms } from '@/types/api';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
 import {
@@ -1442,6 +1443,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         });
         if (server.ok) {
           completeIdempotencyAttempt(dineInKitchenOpRef);
+          markKitchenPrintedLines(cart.map((line) => cartLineKey(line)));
           setPosNotice(server.message);
           return;
         }

@@ -25,7 +25,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows NOT AUDITED | **149** |
+| Rows PARTIAL | **1** (`/pos`) |
+| Rows NOT AUDITED | **148** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -100,7 +101,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/my-info/staff` | mapped `/my-info/staff` | — | — | NOT AUDITED |
 | `/notifications` | mapped `/notifications` | — | — | NOT AUDITED |
 | `/payments` | mapped `/payments` | — | — | NOT AUDITED |
-| `/pos` | mapped `/pos` | — | — | NOT AUDITED |
+| `/pos` | mapped `/pos` | `front/src/pages/POS/**` | `madar-erp-mobile/src/screens/pos/**`, `store/posStore.ts` | PARTIAL |
 | `/products` | mapped `/products` | — | — | NOT AUDITED |
 | `/products/:id/insights` | UNMAPPED — investigate | — | — | NOT AUDITED |
 | `/profile` | mapped `/profile` | — | — | NOT AUDITED |
@@ -193,4 +194,24 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 ## Deep-audit log
 
 _Entries appended as pages are opened, compared, fixed, and evidenced._
+
+### `/pos` — PARTIAL (2026-11-10)
+
+**Web sources:** `front/src/pages/POS/**` (PaymentModal, DeliveryCheckoutPanel, useCartPayment, paymentAvailability, deliveryCheckout types)  
+**Mobile sources:** `src/screens/pos/POSScreen.tsx`, `PosPaymentModal.tsx`, `PosPaymentDeliverySection.tsx`, `store/posStore.ts`, `utils/posDeliveryFee.ts`, `utils/paymentAvailability.ts`  
+**APIs:** POS sale create/sync (`delivery_fee`, `delivery_collection_method`, `delivery_contract_version`, payment_type credit for driver COD)
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Delivery fee was zone-read-only; web allows cashier editable fee | Financial (wrong fee / no override audit path) | **FIXED** — editable fee + `resolvePosDeliveryFee`; zone change reseeds fee |
+| 2 | Saved address did not apply `delivery_zone_id` / fee | Wrong zone/fee | **FIXED** — address select stamps zone+fee; `CustomerAddress.delivery_zone_id` typed |
+| 3 | Missing `delivery_collection_method` (cashier vs driver) | COD misclassification / wrong paid | **FIXED** — UI + payload stamp; default `driver` matches web |
+| 4 | Driver COD did not force credit/paid=0 or hide cashier methods | Financial integrity | **FIXED** — `resolveDeliveryCollectionPayment`, `driverCod` empties methods, COD banner |
+| 5 | Live API + device E2E | Cannot VERIFIED | **BLOCKED** — empty tenant slug; no adb/sim |
+| 6 | Full button/action inventory of hold carts, kitchen, multi-register, sales channels, promotions | Remaining | **IN PROGRESS** — prior cert code treated as hypothesis only |
+| 7 | Optional `delivery_fee_override_reason` text field | Web UI clears reason on edit; backend can stamp actor without reason | Deferred — not required for current cashier policy |
+
+**Tests executed:** `posDeliveryFee.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`, `tsc --noEmit`  
+**Screenshots / device:** none (BLOCKED)  
+**Final status:** **PARTIAL** — not VERIFIED until live checkout + remaining POS action audit
 

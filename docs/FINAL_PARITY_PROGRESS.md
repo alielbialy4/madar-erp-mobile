@@ -2,7 +2,7 @@
 
 _Started: 2026-11-10 06:34 UTC_  
 _Branch: `audit/mobile-zero-gap-page-parity`_  
-_Mobile HEAD: `5aa12bcb`_  
+_Mobile HEAD: (see latest commit on branch)_  
 _Web HEAD: `7771a489`_ · _Backend HEAD: `8fb5d22` (READ ONLY)_
 
 ## Mission
@@ -24,14 +24,30 @@ Zero-gap functional parity: independently rediscover every web capability, audit
 - [ ] Sidebar + permission/feature-flag capability expansion beyond routes
 - [ ] Button/action-level inventory per module
 
-## Current checkpoint
+## Checkpoint — `/pos` delivery checkout remediation
 
-1. Matrix seeded: all routes **NOT AUDITED** (0 VERIFIED)
-2. Next: deep-audit `/pos` (critical financial) then adjacent restaurant flows
-3. Live API/device still expected BLOCKED until tenant/device available — continue code-level parity + unit evidence
+**Date:** 2026-11-10  
+**Status:** `/pos` → **PARTIAL** (0 VERIFIED overall)
+
+### Gaps closed this checkpoint
+
+1. Cashier-editable delivery fee (web `DeliveryCheckoutPanel` parity)
+2. Saved-address zone + fee application
+3. `delivery_collection_method` cashier|driver + payload stamp
+4. Driver COD → credit / paid=0 + empty cashier payment methods + COD banner
+
+### Evidence
+
+- Unit: `src/utils/posDeliveryFee.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`
+- Typecheck: `tsc --noEmit` clean
+- Live/device: still **BLOCKED** (tenant slug empty; no device tooling)
+
+### Next resumable step
+
+Continue deep-audit of remaining `/pos` actions (hold carts, kitchen print, multi-register gate, sales-channel Direct-only rules, promotions/coupons/gift cards, offline queue) → then `/delivery`, dining, inventory. Do not mark VERIFIED without live evidence.
 
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (audit just started; 0/149 VERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; 1/149 PARTIAL)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

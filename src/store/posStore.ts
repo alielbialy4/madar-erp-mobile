@@ -125,6 +125,7 @@ export type SubmitSaleExtras = {
   deliveryAddress?: string;
   deliveryPhone?: string;
   deliveryZoneId?: string | null;
+  deliveryCollectionMethod?: 'cashier' | 'driver' | null;
   diningTableId?: string | null;
   tableName?: string | null;
   shiftId?: string | null;
@@ -654,6 +655,8 @@ export const usePosStore = create<PosState>((set, get) => ({
       delivery_address: orderType === 'delivery' ? extras?.deliveryAddress : undefined,
       delivery_phone: orderType === 'delivery' ? extras?.deliveryPhone : undefined,
       delivery_zone_id: orderType === 'delivery' ? (extras?.deliveryZoneId ?? null) : null,
+      delivery_collection_method:
+        orderType === 'delivery' ? (extras?.deliveryCollectionMethod ?? 'driver') : null,
       service_charge: checkout.serviceCharge,
       sales_channel_id: get().salesChannelId,
       sales_channel_pricing_version:

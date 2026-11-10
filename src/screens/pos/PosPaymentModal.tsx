@@ -139,6 +139,9 @@ type Props = {
   deliveryPhone: string;
   onDeliveryPhoneChange: (v: string) => void;
   deliveryFee: number;
+  onDeliveryFeeChange?: (fee: number) => void;
+  deliveryCollectionMethod?: 'cashier' | 'driver';
+  onDeliveryCollectionMethodChange?: (method: 'cashier' | 'driver') => void;
 };
 
 export function PosPaymentModal({
@@ -224,6 +227,9 @@ export function PosPaymentModal({
   deliveryPhone,
   onDeliveryPhoneChange,
   deliveryFee,
+  onDeliveryFeeChange,
+  deliveryCollectionMethod = 'driver',
+  onDeliveryCollectionMethodChange,
 }: Props) {
   const c = useColors();
   const s = usePosSheetStyles();
@@ -251,6 +257,7 @@ export function PosPaymentModal({
     [financialAccounts, cashTarget],
   );
   const accountsEmpty = financialAccounts.length === 0;
+  const driverCodDelivery = needsDelivery && !selectedTableName && deliveryCollectionMethod === 'driver';
   const paymentAvailability = useMemo(() => selectMobilePaymentMethods({
     branchId,
     branchSettings,
@@ -262,18 +269,27 @@ export function PosPaymentModal({
     walletBalance,
     amountDue,
     online: isOnline,
-  }), [branchId, branchSettings, financialAccounts, cashTarget, hasOpenShift, hasActiveRegisterSession, selectedCustomer, walletBalance, amountDue, isOnline]);
+    driverCod: driverCodDelivery,
+  }), [branchId, branchSettings, financialAccounts, cashTarget, hasOpenShift, hasActiveRegisterSession, selectedCustomer, walletBalance, amountDue, isOnline, driverCodDelivery]);
   const orderScrollRef = useRef<ScrollView>(null);
   const combinedScrollRef = useRef<ScrollView>(null);
   const deliveryScrollY = useRef(0);
 
   useEffect(() => {
-    if (!visible || !paymentType || paymentAvailability.availableMethods.includes(paymentType)) return;
+    if (!visible || driverCodDelivery) return;
+    if (!paymentType || paymentAvailability.availableMethods.includes(paymentType)) return;
     onPaymentTypeChange('');
     onPaidChange('0');
     onPaymentAccountIdChange('');
     onSplitLinesChange([]);
-  }, [visible, paymentType, paymentAvailability.availableMethods, onPaymentTypeChange, onPaidChange, onPaymentAccountIdChange, onSplitLinesChange]);
+  }, [visible, driverCodDelivery, paymentType, paymentAvailability.availableMethods, onPaymentTypeChange, onPaidChange, onPaymentAccountIdChange, onSplitLinesChange]);
+
+  useEffect(() => {
+    if (!visible || !driverCodDelivery) return;
+    onPaidChange('0');
+    onPaymentAccountIdChange('');
+    onSplitLinesChange([]);
+  }, [visible, driverCodDelivery, onPaidChange, onPaymentAccountIdChange, onSplitLinesChange]);
 
   useEffect(() => {
     if (!visible || !needsDelivery) return;
@@ -416,27 +432,31 @@ export function PosPaymentModal({
       && !accountsForMethod(line.payment_method).some((account) => account.id === line.financial_account_id),
   );
   const requiresAccount = ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType);
-  const confirmDisabled =
-    !paymentType || !paymentAvailability.availableMethods.includes(paymentType) ||
-    (paymentType === 'split' && (activeSplitLines.length < 2 || splitMismatch || accountsEmpty || splitHasInvalidAccount)) ||
-    (requiresAccount && !paymentAccountId) ||
-    (paymentType === 'wallet' && (walletBalance == null || walletBalance < cashDue)) ||
-    ((paymentType === 'electronic_wallet' || paymentType === 'instapay') && !isOnline) ||
-    (paymentType === 'gift_card' && !isOnline) ||
-    (paymentType === 'gift_card' && !appliedGiftCard) ||
-    (paymentType === 'gift_card' &&
-      appliedGiftCard &&
-      cashDue > 0.01 &&
-      (Number(paid) || 0) < cashDue - 0.01) ||
-    (paymentType === 'credit' && !hasCustomer) ||
-    (paymentType === 'layaway' && (!hasCustomer || !isOnline)) ||
-    (paymentType === 'layaway' && (parseInt(layawayTermMonths, 10) || 0) < 1) ||
-    (paymentType === 'layaway' && !layawayFirstDueDate.trim()) ||
-    (paymentType === 'layaway' && layawayDownPayment > layawayFinalTotal + 0.01) ||
-    (needsDelivery &&
-      (!hasCustomer ||
-        !deliveryAddress.trim() ||
-        !(deliveryPhone.trim() || selectedCustomer?.phone)));
+  const confirmDisabled = driverCodDelivery
+    ? !hasCustomer ||
+      !deliveryAddress.trim() ||
+      !(deliveryPhone.trim() || selectedCustomer?.phone)
+    : !paymentType ||
+      !paymentAvailability.availableMethods.includes(paymentType) ||
+      (paymentType === 'split' && (activeSplitLines.length < 2 || splitMismatch || accountsEmpty || splitHasInvalidAccount)) ||
+      (requiresAccount && !paymentAccountId) ||
+      (paymentType === 'wallet' && (walletBalance == null || walletBalance < cashDue)) ||
+      ((paymentType === 'electronic_wallet' || paymentType === 'instapay') && !isOnline) ||
+      (paymentType === 'gift_card' && !isOnline) ||
+      (paymentType === 'gift_card' && !appliedGiftCard) ||
+      (paymentType === 'gift_card' &&
+        appliedGiftCard &&
+        cashDue > 0.01 &&
+        (Number(paid) || 0) < cashDue - 0.01) ||
+      (paymentType === 'credit' && !hasCustomer) ||
+      (paymentType === 'layaway' && (!hasCustomer || !isOnline)) ||
+      (paymentType === 'layaway' && (parseInt(layawayTermMonths, 10) || 0) < 1) ||
+      (paymentType === 'layaway' && !layawayFirstDueDate.trim()) ||
+      (paymentType === 'layaway' && layawayDownPayment > layawayFinalTotal + 0.01) ||
+      (needsDelivery &&
+        (!hasCustomer ||
+          !deliveryAddress.trim() ||
+          !(deliveryPhone.trim() || selectedCustomer?.phone)));
 
   const loyaltyCapTotal = amountDue + loyaltyDiscount;
   const loyaltyError =
@@ -449,8 +469,9 @@ export function PosPaymentModal({
           : null;
 
   const showPaidField =
-    (paymentType !== 'split' && paymentType !== 'gift_card' && paymentType !== 'layaway') ||
-    (paymentType === 'gift_card' && cashDue > 0.01);
+    !driverCodDelivery &&
+    ((paymentType !== 'split' && paymentType !== 'gift_card' && paymentType !== 'layaway') ||
+      (paymentType === 'gift_card' && cashDue > 0.01));
 
   const couponDiscount = appliedCoupon?.discount ?? 0;
   const grandTotal = Math.max(0, totalBeforeLoyalty - loyaltyDiscount);
@@ -545,16 +566,45 @@ export function PosPaymentModal({
 
   const paymentAside = (
     <>
-      <PosTotalHero label="المبلغ المطلوب تحصيله" amount={money(amountDue)} hint="القيمة النهائية بعد الخصومات" />
-      <PosPaymentMethodGrid
-        value={paymentType === 'gift_card' ? 'gift_card' : paymentType}
-        options={paymentOptions}
-        onChange={(k) => onPaymentTypeChange(k as PosCheckoutPaymentType)}
+      <PosTotalHero
+        label={driverCodDelivery ? 'المبلغ مع المندوب' : 'المبلغ المطلوب تحصيله'}
+        amount={money(amountDue)}
+        hint={driverCodDelivery ? 'تحصيل عند التسليم — يُسجل آجلاً الآن' : 'القيمة النهائية بعد الخصومات'}
       />
-      {paymentOptions.length === 0 ? (
-        <Text style={s.errorText}>لا توجد طريقة دفع متاحة لهذا الفرع والعملية. تحقق من سياسة الفرع والوردية والحسابات.</Text>
-      ) : null}
-      {requiresAccount ? (
+      {driverCodDelivery ? (
+        <View
+          style={{
+            gap: spacing.xs,
+            padding: spacing.md,
+            borderRadius: radius.xl,
+            borderWidth: 1.5,
+            borderColor: c.primarySoftBorder,
+            backgroundColor: c.primarySoftMuted,
+          }}
+        >
+          <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.body, color: c.primary }}>
+            تحصيل مع المندوب
+          </Text>
+          <Text style={{ ...textStart, fontSize: typography.small, color: c.textMuted, fontFamily: fonts.medium }}>
+            لن تُعرض طرق دفع الكاشير — الطلب يُسجَّل كآجل (credit) بمبلغ مدفوع 0 حتى يحصّل المندوب.
+          </Text>
+          <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.body, color: c.primary }}>
+            {money(amountDue)}
+          </Text>
+        </View>
+      ) : (
+        <>
+          <PosPaymentMethodGrid
+            value={paymentType === 'gift_card' ? 'gift_card' : paymentType}
+            options={paymentOptions}
+            onChange={(k) => onPaymentTypeChange(k as PosCheckoutPaymentType)}
+          />
+          {paymentOptions.length === 0 ? (
+            <Text style={s.errorText}>لا توجد طريقة دفع متاحة لهذا الفرع والعملية. تحقق من سياسة الفرع والوردية والحسابات.</Text>
+          ) : null}
+        </>
+      )}
+      {!driverCodDelivery && requiresAccount ? (
         <PosSheetSection label="حساب التحصيل">
           {accountsForMethod(paymentType).length === 0 ? (
             <Text style={s.errorText}>لا يوجد حساب نشط متاح لهذه الطريقة في الفرع الحالي.</Text>
@@ -721,6 +771,9 @@ export function PosPaymentModal({
         deliveryPhone={deliveryPhone}
         onDeliveryPhoneChange={onDeliveryPhoneChange}
         deliveryFee={deliveryFee}
+        onDeliveryFeeChange={onDeliveryFeeChange}
+        deliveryCollectionMethod={deliveryCollectionMethod}
+        onDeliveryCollectionMethodChange={onDeliveryCollectionMethodChange}
         customerOnly={!!selectedTableName}
         needsDeliveryValue={needsDelivery}
         onNeedsDeliveryChange={onNeedsDeliveryChange}

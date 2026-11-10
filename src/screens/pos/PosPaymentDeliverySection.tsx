@@ -15,6 +15,8 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import type { DeliveryCollectionMethod } from '@/utils/posDeliveryFee';
+import { useTu } from '@/i18n/useTu';
 
 export type PosCustomerLookupRow = {
   id: number;
@@ -57,6 +59,10 @@ type Props = {
   deliveryPhone: string;
   onDeliveryPhoneChange: (v: string) => void;
   deliveryFee: number;
+  /** Cashier-editable fee (web DeliveryCheckoutPanel parity). */
+  onDeliveryFeeChange?: (fee: number) => void;
+  deliveryCollectionMethod?: DeliveryCollectionMethod;
+  onDeliveryCollectionMethodChange?: (method: DeliveryCollectionMethod) => void;
   customerOnly?: boolean;
   needsDeliveryValue: boolean;
   onNeedsDeliveryChange: (v: boolean) => void;
@@ -91,12 +97,16 @@ export function PosPaymentDeliverySection({
   deliveryPhone,
   onDeliveryPhoneChange,
   deliveryFee,
+  onDeliveryFeeChange,
+  deliveryCollectionMethod = 'driver',
+  onDeliveryCollectionMethodChange,
   customerOnly = false,
   needsDeliveryValue,
   onNeedsDeliveryChange,
 }: Props) {
   const c = useColors();
   const s = usePosSheetStyles();
+  const t = useTu();
 
   const [lookupPhone, setLookupPhone] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -444,7 +454,14 @@ export function PosPaymentDeliverySection({
             setSavedAddressId(v);
             if (v === MANUAL_ADDRESS) return;
             const row = savedAddresses.find((a) => String(a.id) === v);
-            if (row) onDeliveryAddressChange(addressLine(row));
+            if (!row) return;
+            onDeliveryAddressChange(addressLine(row));
+            if (row.delivery_zone_id) {
+              onDeliveryZoneChange(String(row.delivery_zone_id));
+            }
+            if (row.delivery_fee != null && Number.isFinite(Number(row.delivery_fee))) {
+              onDeliveryFeeChange?.(Number(row.delivery_fee));
+            }
           }}
         />
       ) : addressesLoading ? (
@@ -509,9 +526,40 @@ export function PosPaymentDeliverySection({
         keyboardType="phone-pad"
       />
 
+      <AppInput
+        label={String(t('pos.paymentModal.deliveryFee') || 'رسوم التوصيل')}
+        value={String(deliveryFee)}
+        onChangeText={(v) => {
+          const parsed = parseFloat(v.replace(',', '.'));
+          onDeliveryFeeChange?.(Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+        }}
+        placeholder="0"
+        keyboardType="decimal-pad"
+      />
       {deliveryFee > 0 ? (
-        <Text style={{ ...textStart, fontSize: typography.small, color: c.primary, fontFamily: fonts.bold }}>
-          رسوم التوصيل: {money(deliveryFee)}
+        <Text style={{ ...textStart, fontSize: typography.tiny, color: c.textMuted, fontFamily: fonts.medium }}>
+          {money(deliveryFee)}
+        </Text>
+      ) : null}
+
+      <AppSelect
+        label={String(t('pos.paymentModal.collectionMethod') || 'طريقة تحصيل الطلب')}
+        value={deliveryCollectionMethod}
+        options={[
+          {
+            value: 'driver',
+            label: String(t('pos.paymentModal.codWithDriver') || 'تحصيل مع المندوب'),
+          },
+          {
+            value: 'cashier',
+            label: String(t('pos.paymentModal.payAtCashier') || 'الدفع عند الكاشير'),
+          },
+        ]}
+        onChange={(v) => onDeliveryCollectionMethodChange?.(v as DeliveryCollectionMethod)}
+      />
+      {deliveryCollectionMethod === 'driver' ? (
+        <Text style={{ ...textStart, fontSize: typography.tiny, color: c.warning, fontFamily: fonts.medium }}>
+          {String(t('pos.paymentModal.codNote') || 'سيتم تسجيل الطلب كآجل حتى يحصّل المندوب.')}
         </Text>
       ) : null}
 

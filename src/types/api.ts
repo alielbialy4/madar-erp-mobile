@@ -324,6 +324,7 @@ export type CustomerAddress = {
   area?: string | null;
   city?: string | null;
   is_default?: boolean;
+  delivery_zone_id?: string | null;
   delivery_fee?: number | string | null;
 };
 
@@ -380,6 +381,8 @@ export type SalePayload = {
   payment_lines?: SalePaymentLine[] | null;
   layaway_terms?: LayawayTerms | null;
   delivery_zone_id?: string | null;
+  /** Web cashier vs driver COD collection (`cashier` | `driver`). */
+  delivery_collection_method?: 'cashier' | 'driver' | null;
   service_charge?: number;
   sales_channel_id?: string | null;
   sales_channel_pricing_version?: number | null;

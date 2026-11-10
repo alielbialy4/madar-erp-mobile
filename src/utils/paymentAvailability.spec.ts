@@ -51,4 +51,7 @@ assert.equal(select({ selectedCustomer: customer, branchSettings: { pos_accepted
   payment_gateway: false, wallet: false, credit: true, layaway: false,
 } } }).availableMethods.includes('credit'), true);
 
+assert.deepEqual(select({ driverCod: true }).availableMethods, []);
+assert.equal(select({ driverCod: true }).splitEligible, false);
+
 console.log('paymentAvailability.spec.ts: OK');

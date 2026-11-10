@@ -10,9 +10,11 @@ const posStore = readFileSync(resolve(__dirname, '../store/posStore.ts'), 'utf8'
 const apiTypes = readFileSync(resolve(__dirname, '../types/api.ts'), 'utf8');
 
 assert.match(apiTypes, /delivery_contract_version\?:/);
+assert.match(apiTypes, /delivery_collection_method\?:/);
 assert.match(apiTypes, /sales_channel_collection_mode\?:/);
 assert.match(apiTypes, /print_sequence\?:/);
 assert.match(posStore, /delivery_contract_version: 'delivery_pricing_v2'/);
+assert.match(posStore, /delivery_collection_method:/);
 assert.match(posStore, /sales_channel_collection_mode: get\(\)\.salesChannelId \? 'restaurant_collects' : null/);
 assert.match(posStore, /orderType === 'delivery'/);
 assert.match(posStore, /print_sequence:\s*printSeqLocal/);

@@ -14,6 +14,8 @@ type Input = {
   walletBalance: number | null;
   amountDue: number;
   online: boolean;
+  /** Web driver COD — no cashier payment methods (collection is with driver). */
+  driverCod?: boolean;
 };
 
 const CONFIGURABLE = [
@@ -43,6 +45,9 @@ export function selectMobilePaymentMethods(input: Input): {
   splitEligible: boolean;
 } {
   const available = new Set<string>();
+  if (input.driverCod) {
+    return { availableMethods: [], splitEligible: false };
+  }
   const policy = input.branchSettings?.pos_accepted_payment_methods;
   const permits = (method: (typeof CONFIGURABLE)[number]) => {
     if (!input.branchId) return false;

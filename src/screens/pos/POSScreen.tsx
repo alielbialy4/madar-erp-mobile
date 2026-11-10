@@ -36,6 +36,12 @@ import { cartLineKey } from '@/utils/cartLine';
 import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SalePayload, LayawayTerms } from '@/types/api';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
 import {
+  DEFAULT_DELIVERY_COLLECTION_METHOD,
+  resolveDeliveryCollectionPayment,
+  resolvePosDeliveryFee,
+  type DeliveryCollectionMethod,
+} from '@/utils/posDeliveryFee';
+import {
   DINE_IN_REQUIRES_DIRECT_MESSAGE_AR,
   HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR,
   salesChannelBlocksDirectOps,
@@ -185,6 +191,10 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [deliveryZoneId, setDeliveryZoneId] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryPhone, setDeliveryPhone] = useState('');
+  /** Editable delivery fee (web cashier manual-fee). Null = use selected zone fee. */
+  const [deliveryFeeManual, setDeliveryFeeManual] = useState<number | null>(null);
+  const [deliveryCollectionMethod, setDeliveryCollectionMethod] =
+    useState<DeliveryCollectionMethod>(DEFAULT_DELIVERY_COLLECTION_METHOD);
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
   const [posNotice, setPosNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -290,11 +300,16 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const orderType: PosOrderType = selectedTable ? 'dine_in' : needsDelivery ? 'delivery' : 'takeaway';
   const allowManualDiscount = posAllowsDiscount(catalogSettings);
   const allowCoupons = posAllowsCoupon(catalogSettings);
-  const deliveryFee = useMemo(() => {
+  const zoneDeliveryFee = useMemo(() => {
     if (selectedTable || !needsDelivery || !deliveryZoneId) return 0;
     const zone = deliveryZones.find((z) => String(z.id) === deliveryZoneId);
     return zone ? Number(zone.delivery_fee ?? 0) || 0 : 0;
   }, [selectedTable, needsDelivery, deliveryZoneId, deliveryZones]);
+  const deliveryFee = resolvePosDeliveryFee({
+    orderTypeIsDelivery: !selectedTable && needsDelivery,
+    zoneFee: zoneDeliveryFee,
+    manualFee: deliveryFeeManual,
+  });
   const maxManualDiscountable = useMemo(() => {
     if (!allowManualDiscount) return 0;
     const preview = computePosCheckoutTotals({
@@ -931,7 +946,10 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setCouponMessage(null);
   };
 
+  const driverCodDelivery = needsDelivery && !selectedTable && deliveryCollectionMethod === 'driver';
+
   const salePaymentType = useMemo((): SalePayload['payment_type'] => {
+    if (driverCodDelivery) return 'credit';
     if (paymentType === 'gift_card') {
       const remainder = appliedGiftCard ? Math.max(0, effectiveTotal - appliedGiftCard.amount) : effectiveTotal;
       return remainder > 0.01 ? 'cash' : 'cash';
@@ -939,7 +957,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (paymentType === 'split') return 'split';
     if (paymentType === 'layaway') return 'layaway';
     return paymentType as SalePayload['payment_type'];
-  }, [paymentType, appliedGiftCard, effectiveTotal]);
+  }, [driverCodDelivery, paymentType, appliedGiftCard, effectiveTotal]);
 
   const buildLayawayTerms = useCallback((): LayawayTerms | null => {
     if (paymentType !== 'layaway') return null;
@@ -1117,7 +1135,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setSubmitting(true);
     const giftAmount = paymentType === 'gift_card' && appliedGiftCard ? appliedGiftCard.amount : 0;
     const cashDue = Math.max(0, effectiveTotal - giftAmount);
-    const paidAmount =
+    const rawPaidAmount =
       paymentType === 'layaway'
         ? Number(paid) || 0
         : paymentType === 'gift_card'
@@ -1125,6 +1143,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
           ? Number(paid || cashDue)
           : 0
         : Number(paid || effectiveTotal);
+    const { paid: paidAmount } = resolveDeliveryCollectionPayment(
+      salePaymentType,
+      rawPaidAmount,
+      driverCodDelivery,
+    );
 
     if (activePendingTakeawaySaleId) {
       if (!isOnline) {
@@ -1132,9 +1155,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setCheckoutMessage(tx('تسوية التيك أواي المعلق تحتاج اتصالاً بالشبكة.'));
         return;
       }
-      if (salePaymentType === 'layaway' || salePaymentType === 'gift_card') {
+      if (paymentType === 'layaway' || paymentType === 'gift_card' || driverCodDelivery) {
         setSubmitting(false);
-        setCheckoutMessage(tx('تسوية التيك أواي المعلق لا تدعم التقسيط أو بطاقة الهدايا حالياً.'));
+        setCheckoutMessage(
+          driverCodDelivery
+            ? tx('تسوية التيك أواي المعلق لا تدعم تحصيل المندوب.')
+            : tx('تسوية التيك أواي المعلق لا تدعم التقسيط أو بطاقة الهدايا حالياً.'),
+        );
         return;
       }
       try {
@@ -1207,6 +1234,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         deliveryAddress: needsDelivery ? deliveryAddress.trim() : undefined,
         deliveryPhone: needsDelivery ? deliveryPhone.trim() : undefined,
         deliveryZoneId: needsDelivery ? deliveryZoneId || null : null,
+        deliveryCollectionMethod: needsDelivery ? deliveryCollectionMethod : null,
         diningTableId: selectedTable?.id ?? null,
         tableName: selectedTable?.name ?? null,
         shiftId: shift?.id ?? null,
@@ -1249,6 +1277,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setDeliveryZoneId('');
       setDeliveryAddress('');
       setDeliveryPhone('');
+      setDeliveryFeeManual(null);
+      setDeliveryCollectionMethod(DEFAULT_DELIVERY_COLLECTION_METHOD);
       setSplitLines([]);
       setLoyaltyPointsInput('');
       setGiftCardCode('');
@@ -1842,16 +1872,25 @@ export function POSScreen({ navigation }: { navigation: any }) {
             setDeliveryZoneId('');
             setDeliveryAddress('');
             setDeliveryPhone('');
+            setDeliveryFeeManual(null);
+            setDeliveryCollectionMethod(DEFAULT_DELIVERY_COLLECTION_METHOD);
           }
         }}
         deliveryZones={deliveryZones}
         deliveryZoneId={deliveryZoneId}
-        onDeliveryZoneChange={setDeliveryZoneId}
+        onDeliveryZoneChange={(id) => {
+          setDeliveryZoneId(id);
+          const zone = deliveryZones.find((z) => String(z.id) === id);
+          setDeliveryFeeManual(zone ? Number(zone.delivery_fee ?? 0) || 0 : 0);
+        }}
         deliveryAddress={deliveryAddress}
         onDeliveryAddressChange={setDeliveryAddress}
         deliveryPhone={deliveryPhone}
         onDeliveryPhoneChange={setDeliveryPhone}
         deliveryFee={deliveryFee}
+        onDeliveryFeeChange={setDeliveryFeeManual}
+        deliveryCollectionMethod={deliveryCollectionMethod}
+        onDeliveryCollectionMethodChange={setDeliveryCollectionMethod}
       />
 
       <ModifierPickerSheet

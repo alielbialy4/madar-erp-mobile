@@ -52,7 +52,7 @@ export function buildPendingTakeawayDraftFromCart(params: {
   const items: PendingTakeawayDraftItem[] = params.cart.map((line) => ({
     product_id: line.product_id,
     quantity: line.quantity,
-    unit_price: line.unit_price,
+    unit_price: lineUnitPriceWithOptions(line),
     discount: line.discount ?? 0,
     unit_id: line.unit_id ?? null,
     variant_id: line.variant_id ?? null,

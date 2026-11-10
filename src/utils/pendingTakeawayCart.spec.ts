@@ -45,4 +45,30 @@ assert.equal(restored.customer?.id, 9);
 assert.equal(restored.notes, 'اختبار');
 assert.ok(PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR.includes('قنوات'));
 
+const optionDraft = buildPendingTakeawayDraftFromCart({
+  cart: [
+    {
+      product_id: 3,
+      product_name: 'Burger',
+      quantity: 1,
+      unit_price: 150,
+      discount: 0,
+      selected_options: [
+        {
+          product_option_group_id: 4,
+          group_title: 'Extras',
+          pricing_type: 'per_option',
+          price_behavior: 'additive',
+          options: [{ product_option_id: 41, name: 'Cheese', option_price: 20, applied_price: 20 }],
+        },
+      ],
+    },
+  ],
+  customer: null,
+  manualDiscount: 0,
+  appliedCoupon: null,
+  clientUuid: 'uuid-opt',
+});
+assert.equal(optionDraft.payload.items[0].unit_price, 170);
+
 console.log('pendingTakeawayCart.spec.ts: OK');

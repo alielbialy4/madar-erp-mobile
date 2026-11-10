@@ -47,11 +47,12 @@ function buildCartItemsPayload(cart: CartLine[]) {
     const optionsExtra = line.selected_options?.length
       ? { selected_options: line.selected_options, notes: line.notes ?? null }
       : { notes: line.notes ?? null };
-    const lineSub = line.quantity * lineUnitPriceWithOptions(line);
+    const inclusiveUnit = lineUnitPriceWithOptions(line);
+    const lineSub = line.quantity * inclusiveUnit;
     return {
       product_id: line.product_id,
       quantity: line.quantity,
-      unit_price: line.unit_price,
+      unit_price: inclusiveUnit,
       discount: line.discount ?? 0,
       subtotal: Math.max(0, lineSub - (line.discount ?? 0)),
       unit_id: line.unit_id ?? null,

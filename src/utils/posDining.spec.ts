@@ -83,4 +83,17 @@ assert.equal(restoredLine.unit_price, 150);
 assert.equal(cartLineGross(restoredLine), 170);
 assert.equal(restoredLine.selected_options?.[0].options[0].option_price, 0);
 
+const optionDraft = buildTableOrderDraftPayload({
+  cart: [restoredLine],
+  table: { id: 't-opt' },
+  subtotal: 170,
+  tax: 0,
+  invoiceDiscount: 0,
+  promotionDiscount: 0,
+  couponDiscount: 0,
+  serviceCharge: 0,
+  total: 170,
+});
+assert.equal(optionDraft.items[0].unit_price, 170, 'draft must stamp inclusive unit_price for backend assertMoneyClose');
+
 console.log('posDining.spec.ts: OK');

@@ -89,6 +89,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-026 | **UNVERIFIED** | Close register: blind count + force-close + idempotency |
 | CERT-GAP-027 | **UNVERIFIED** | allocateNextPrintSequence stamps sale/kitchen/offline labels; sync from server |
 | CERT-GAP-028 | **UNVERIFIED** | Hold cart save stamps promotion_discount + tax (was hardcoded 0) |
+| CERT-GAP-029 | **UNVERIFIED** | Draft/hold/takeaway stamp inclusive unit_price for paid modifiers |
 
 ---
 

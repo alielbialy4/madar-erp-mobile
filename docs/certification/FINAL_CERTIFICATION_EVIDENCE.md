@@ -148,6 +148,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-026 | High (finance) | Close register session | Expected cash shown before count (not blind); no force-close; no close idempotency key | Remediated; **live UNVERIFIED** |
 | CERT-GAP-027 | High (ops/finance) | Print sequence allocate | Seed existed (024) but kitchen tickets used `POS-${Date.now()}` and checkout omitted `print_sequence` / `allocateNextPrintSequence` / server sync | Remediated (allocate + stamp + kitchen/offline labels + sync); **live UNVERIFIED** |
 | CERT-GAP-028 | High (finance) | Hold cart totals | Hold save hardcoded `promotion_discount: 0` and `tax: 0`, ignoring checkout promotions/tax stamped by web | Remediated (pass-through + local record); **live UNVERIFIED** |
+| CERT-GAP-029 | High (finance) | Modifier unit_price stamps | Table draft / pending takeaway / hold stamped base `unit_price` while backend `assertMoneyClose` expects inclusive catalog+options (checkout already inclusive) | Remediated; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---
@@ -158,9 +159,9 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ CERT-028): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…028) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (app-debug.apk ~261MB; `/android` gitignored) · adb empty / simctl missing · CERT-GAP-001…028 remediations in code (all live-UNVERIFIED).
+Checkpoint metrics (@ CERT-029): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…029) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (app-debug.apk ~261MB; `/android` gitignored) · adb empty / simctl missing · CERT-GAP-001…029 remediations in code (all live-UNVERIFIED).
 
-**IMPLEMENTED (code, not live-certified):** multi-register admin + authz + cashier assign + other-cashier resume block + kitchen print-seq seed/allocate/sync + blind close/force-close; hold-cart promotion/tax stamps; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id + cash_tendered; table draft concurrency fences; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
+**IMPLEMENTED (code, not live-certified):** multi-register admin + authz + cashier assign + other-cashier resume block + kitchen print-seq seed/allocate/sync + blind close/force-close; hold-cart promotion/tax + inclusive modifier unit_price; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id + cash_tendered; table draft concurrency fences + inclusive unit_price; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
 
 **ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assembleDebug BUILD SUCCESSFUL after npm ci + ExpoReactHostFactory; API probe tenant_not_found with empty slug.
 

@@ -289,10 +289,18 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 ## Exact resume (2026-11-10)
 
 - Branch: `audit/mobile-zero-gap-page-parity`
-- Tip: `020f451e` (this file may lag one SHA if only tip-sync commits follow)
+- Tip: see `git rev-parse HEAD` (docs tip may lag)
 - Matrix: 0 NOT AUDITED / 33 PARTIAL / 112 IBU / 0 VERIFIED / 4 N/A
+- Fixture financial suite: `node scripts/run-financial-contract-specs.mjs` → **15/15 PASS** (no live writes)
 - Live tenant/device: still BLOCKED → cannot promote to VERIFIED
-- Next: adversarial financial fixtures + deep behavior audits on PARTIAL pages; device when unblocked
+- Next: deepen PARTIAL financial pages with more fixtures; device when unblocked
 - Verdict: **PARTIAL PARITY — REMAINING WORK** (0% evidence-backed VERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED. Goal remains active.
+
+## Checkpoint — financial fixture suite (2026-11-10)
+
+**Command:** `node scripts/run-financial-contract-specs.mjs`  
+**Result:** passed=15 failed=0  
+**Coverage:** shift open payload, coupons, employees HR create, adversarial money/channel pricing, sale payload, wallet, vault movements, purchase payments, full refund, waiter/table settle, close register, hold carts, branch routes, employees route  
+**Not covered live:** checkout posting, payroll pay, gift-card redeem, offline sync chaos against real API

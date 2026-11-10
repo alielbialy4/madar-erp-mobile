@@ -488,7 +488,13 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 **Tests:** `branchRoutesParityContract.spec.ts`  
 **Final status:** branches deep-links **PARTIAL**; hubs **IMPLEMENTED BUT UNVERIFIED**
 
+### Financial integrity — fixture suite (2026-11-10)
+
+**Runner:** `scripts/run-financial-contract-specs.mjs`  
+**Executed:** 15/15 PASS (tsx, no tenant writes)  
+**Unverified live:** POS checkout, payroll pay, gift-card redeem, offline sync against API, device printers  
+
 ### Resume checkpoint
 
-Next remaining NOT AUDITED cluster: scan matrix leftovers (POS edge, budgets, import/export, client diagnostics). Live device still BLOCKED. Goal remains active — no FULL claim.
+Matrix has **0 NOT AUDITED** rows but **0 VERIFIED**. Next: deepen PARTIAL financial workflows + device when LIVE-API unblocked. Goal remains active — no FULL claim.
 

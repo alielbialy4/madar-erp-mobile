@@ -37,17 +37,18 @@ Zero-gap functional parity: independently rediscover every web capability, audit
 4. Driver COD → credit / paid=0 + empty cashier payment methods + COD banner
 5. Platform-managed sales-channel delivery (`delivery_responsibility !== 'restaurant'`) skips restaurant draft/fee/COD
 6. Delivery zone required when catalog zones are configured
+7. Barcode wedge/Enter exact-match add-to-cart (scan button wired; camera hardware still unverified)
 
 ### Evidence
 
-- Unit: `src/utils/posDeliveryFee.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`
+- Unit: `src/utils/posDeliveryFee.spec.ts`, `posBarcodeScan.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`
 - Typecheck: `tsc --noEmit` clean
-- Commits: `8f02ae6c`, `4338560f`, `0b3db0cc`
+- Commits: `8f02ae6c`, `4338560f`, `0b3db0cc`, `6b77ad2b` (+ barcode commit)
 - Live/device: still **BLOCKED** (tenant slug empty; no device tooling)
 
 ### Next resumable step
 
-Continue deep-audit of remaining `/pos` actions (hold carts, kitchen print, multi-register gate, promotions/coupons/gift cards, offline queue, barcode) → then `/delivery`, dining, inventory. Do not mark VERIFIED without live evidence.
+Continue deep-audit of remaining `/pos` actions (hold carts, kitchen print, multi-register gate, promotions/coupons/gift cards, offline queue) → then `/delivery`, dining, inventory. Do not mark VERIFIED without live evidence.
 
 ## Running verdict
 

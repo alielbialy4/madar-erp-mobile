@@ -212,8 +212,9 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 7 | Optional `delivery_fee_override_reason` text field | Web UI clears reason on edit; backend can stamp actor without reason | Deferred — not required for current cashier policy |
 | 8 | Platform-managed sales-channel delivery still used restaurant fee/COD draft | Wrong fee + COD when channel owns delivery | **FIXED** — `isPlatformManagedDelivery` + zero fee / skip draft when `delivery_responsibility !== 'restaurant'` |
 | 9 | Zone not required when catalog has zones | Incomplete delivery / backend reject | **FIXED** — `isDeliveryZoneRequirementMet` blocks checkout without zone when zones exist |
+| 10 | Barcode scan Enter / scan button was no-op (filter-only search) | Ops friction / missed wedge scan | **FIXED** — `findProductByScan` + `onSubmitEditing` / scan button add-to-cart (camera hardware still UNVERIFIED) |
 
-**Tests executed:** `posDeliveryFee.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`, `tsc --noEmit`  
+**Tests executed:** `posDeliveryFee.spec.ts`, `posBarcodeScan.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`, `tsc --noEmit`  
 **Screenshots / device:** none (BLOCKED)  
 **Final status:** **PARTIAL** — not VERIFIED until live checkout + remaining POS action audit
 

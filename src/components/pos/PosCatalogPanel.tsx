@@ -176,6 +176,8 @@ type Props = {
   products: Product[];
   productQuantities?: Record<number, number>;
   onProductPress: (product: Product) => void;
+  /** Return true when a scan matched and the search field should clear. */
+  onBarcodeScan?: (code: string) => boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   onExitCategory?: () => void;
@@ -196,6 +198,7 @@ function PosCatalogPanelInner({
   products,
   productQuantities = {},
   onProductPress,
+  onBarcodeScan,
   refreshing,
   onRefresh,
   onExitCategory,
@@ -228,6 +231,12 @@ function PosCatalogPanelInner({
     ? 'نتائج البحث'
     : activeCategoryName ?? (categoryId === 'all' ? 'كل المنتجات' : 'المنتجات');
 
+  const tryBarcodeSubmit = () => {
+    const code = query.trim();
+    if (!code || !onBarcodeScan) return;
+    if (onBarcodeScan(code)) onQueryChange('');
+  };
+
   const searchHeader = (
     <View style={styles.searchRow}>
       <View style={styles.searchSlot}>
@@ -236,11 +245,18 @@ function PosCatalogPanelInner({
           onChangeText={onQueryChange}
           placeholder="بحث باسم المنتج أو الباركود..."
           compact
+          onSubmitEditing={tryBarcodeSubmit}
+          blurOnSubmit={false}
         />
       </View>
-      <View style={styles.scanButton} accessibilityLabel="قراءة باركود">
+      <Pressable
+        style={styles.scanButton}
+        accessibilityLabel="قراءة باركود"
+        onPress={tryBarcodeSubmit}
+        disabled={!onBarcodeScan || !query.trim()}
+      >
         <MaterialIcons name="qr-code-scanner" size={22} color={c.textMuted} />
-      </View>
+      </Pressable>
     </View>
   );
 

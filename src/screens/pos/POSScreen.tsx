@@ -43,6 +43,7 @@ import {
   resolvePosDeliveryFee,
   type DeliveryCollectionMethod,
 } from '@/utils/posDeliveryFee';
+import { findProductByScan, looksLikeBarcodeScan } from '@/utils/posBarcodeScan';
 import {
   DINE_IN_REQUIRES_DIRECT_MESSAGE_AR,
   HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR,
@@ -858,6 +859,22 @@ export function POSScreen({ navigation }: { navigation: any }) {
       addProduct(product);
     },
     [addProduct],
+  );
+
+  const handleBarcodeScan = useCallback(
+    (code: string) => {
+      const trimmed = code.trim();
+      if (!trimmed) return false;
+      const exact = findProductByScan(products, trimmed);
+      if (exact) {
+        handleProductPress(exact);
+        return true;
+      }
+      if (!looksLikeBarcodeScan(trimmed)) return false;
+      setPosNotice(tx('لم يُعثر على منتج بهذا الباركود في الكاتالوج المحلي.'));
+      return false;
+    },
+    [products, handleProductPress, tx],
   );
 
   const handleVariantSelect = (variant: ProductVariantSelection) => {
@@ -1708,6 +1725,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           filteredProducts={filteredProducts}
           productQuantities={productQuantities}
           onProductPress={handleProductPress}
+          onBarcodeScan={handleBarcodeScan}
           catalogRefreshing={catalogRefreshing}
           onRefreshCatalog={refreshCatalog}
           cartPanelProps={cartPanelProps}
@@ -1796,6 +1814,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
                 products={filteredProducts}
                 productQuantities={productQuantities}
                 onProductPress={handleProductPress}
+                onBarcodeScan={handleBarcodeScan}
                 refreshing={catalogRefreshing}
                 onRefresh={() => void refreshCatalog()}
               />

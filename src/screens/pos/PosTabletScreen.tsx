@@ -78,6 +78,7 @@ type Props = {
   filteredProducts: Product[];
   productQuantities?: Record<number, number>;
   onProductPress: (product: Product) => void;
+  onBarcodeScan?: (code: string) => boolean;
   catalogRefreshing: boolean;
   onRefreshCatalog: () => void;
   cartPanelProps: CartPanelProps;
@@ -117,6 +118,7 @@ export function PosTabletScreenInner({
   filteredProducts,
   productQuantities,
   onProductPress,
+  onBarcodeScan,
   catalogRefreshing,
   onRefreshCatalog,
   cartPanelProps,
@@ -210,6 +212,7 @@ export function PosTabletScreenInner({
                 products={filteredProducts}
                 productQuantities={productQuantities}
                 onProductPress={onProductPress}
+                onBarcodeScan={onBarcodeScan}
                 refreshing={catalogRefreshing}
                 onRefresh={handleRefresh}
               />

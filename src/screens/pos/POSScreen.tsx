@@ -205,6 +205,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [holdCartsMode, setHoldCartsMode] = useState<'list' | 'save'>('list');
   const [pendingTakeawaysOpen, setPendingTakeawaysOpen] = useState(false);
   const [activePendingTakeawaySaleId, setActivePendingTakeawaySaleId] = useState<number | null>(null);
+  const [activePendingTakeawayCartRevision, setActivePendingTakeawayCartRevision] = useState<number | null>(null);
   const [locallyOccupiedIds, setLocallyOccupiedIds] = useState<string[]>([]);
   const tableDraftSyncGenerationRef = useRef(0);
   const selectedTableIdRef = useRef<string | null>(null);
@@ -232,6 +233,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setCouponCode('');
     setCouponMessage(null);
     setActivePendingTakeawaySaleId(null);
+    setActivePendingTakeawayCartRevision(null);
   }, [clearCart, setAppliedCoupon]);
 
   const restoreCartContext = useCallback(
@@ -1122,7 +1124,10 @@ export function POSScreen({ navigation }: { navigation: any }) {
         return;
       }
       try {
+        const settleOpId = checkoutClientUuidRef.current ?? (checkoutClientUuidRef.current = createUuid());
         await pendingTakeawayAPI.settle(activePendingTakeawaySaleId, {
+          client_op_id: settleOpId,
+          expected_cart_revision: activePendingTakeawayCartRevision,
           payment_type: salePaymentType,
           paid: paidAmount,
           financial_account_id: salePaymentType === 'split' ? null : paymentAccountId || null,
@@ -1140,6 +1145,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setCheckoutMessage(tx('تم تحصيل طلب التيك أواي المعلق.'));
         setPosNotice(tx('تم تحصيل طلب التيك أواي المعلق.'));
         checkoutClientUuidRef.current = null;
+        setActivePendingTakeawayCartRevision(null);
         setCheckoutOpen(false);
         setPaid('');
         setNotes('');
@@ -1976,6 +1982,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onCreated={() => {
           clearCartContext();
           setActivePendingTakeawaySaleId(null);
+          setActivePendingTakeawayCartRevision(null);
           setNeedsDelivery(false);
           setPosNotice(tx('تم حفظ طلب التيك أواي كمعلق.'));
         }}
@@ -1991,6 +1998,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           setNotes(data.notes);
           setNeedsDelivery(false);
           setActivePendingTakeawaySaleId(data.saleId);
+          setActivePendingTakeawayCartRevision(data.cartRevision);
           setPosNotice(tx('تم فتح طلب التيك أواي المعلق في السلة.'));
         }}
       />

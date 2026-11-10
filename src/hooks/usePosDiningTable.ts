@@ -19,6 +19,7 @@ import {
   type PosDiningTableSelection,
 } from '@/utils/posDining';
 import { extractData } from '@/utils/data';
+import { normalizeApiError } from '@/utils/errors';
 
 type AppliedCoupon = { coupon: Coupon; discount: number } | null;
 
@@ -153,7 +154,11 @@ export function usePosDiningTable({
         } else if (previousTableId) {
           const shouldRelease = skipSavingCurrentTable || !hadLinesBeforeClear;
           if (shouldRelease && online) {
-            diningAPI.releaseForPos(previousTableId).catch(() => {});
+            diningAPI.releaseForPos(previousTableId).catch((err) => {
+              onError?.(
+                `تعذر تحرير الطاولة على الخادم — قد تبقى مشغولة مركزياً. ${normalizeApiError(err).message}`,
+              );
+            });
           }
           if (shouldRelease) {
             const ids = await markTableLocallyAvailable(previousTableId);
@@ -176,6 +181,7 @@ export function usePosDiningTable({
       removeCartForTable,
       onLocallyOccupiedChange,
       loadActiveOrder,
+      onError,
     ],
   );
 

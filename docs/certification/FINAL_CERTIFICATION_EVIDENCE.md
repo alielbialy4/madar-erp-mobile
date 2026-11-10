@@ -133,6 +133,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-011 | Medium (authz) | Multi-register upgrade/cutover | Screens lacked client-side feature/permission gates present on web | Remediated; **live UNVERIFIED** |
 | CERT-GAP-012 | Low (audit) | Cash drawer open | `cashDrawerAPI.logOpen()` failure was swallowed after local open | Remediated — surface toast/notice; **live UNVERIFIED** |
 | CERT-GAP-013 | Medium (identity) | Register pair | `posRegistersAPI.pair` failure swallowed in session gate | Remediated — warning surfaced without blocking session open; **live UNVERIFIED** |
+| CERT-GAP-014 | Medium (dining) | Table release | `diningAPI.releaseForPos` failure swallowed while marking table free locally | Remediated — `onError` notice; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

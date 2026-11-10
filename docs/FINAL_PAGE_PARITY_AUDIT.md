@@ -25,9 +25,9 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **9** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`, `/dining-halls`, `/kitchen`, `/waiter`, `/vaults`) |
+| Rows PARTIAL | **10** (`…` + `/vaults`, `/customers`) |
 | Rows IMPLEMENTED BUT UNVERIFIED | **11** (inventory suite) |
-| Rows NOT AUDITED | **~128** |
+| Rows NOT AUDITED | **~126** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -54,8 +54,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/budgets` | mapped `/budgets` | — | — | NOT AUDITED |
 | `/categories` | mapped `/categories` | — | — | NOT AUDITED |
 | `/client-diagnostics` | mapped `/client-diagnostics` | — | — | NOT AUDITED |
-| `/customers` | mapped `/customers` | — | — | NOT AUDITED |
-| `/customers/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/customers` | mapped `/customers` | `Customers/list` | `CustomersScreen` | PARTIAL |
+| `/customers/:id` | mapped CustomerDetail | `CustomerProfile` | `CustomerDetailScreen` | PARTIAL |
 | `/delivery` | mapped `/delivery` | `front/src/pages/Delivery/tracking/**` | `screens/delivery/DeliveryScreen.tsx`, `DeliveryDetailScreen.tsx` | PARTIAL |
 | `/delivery-finance` | mapped `/delivery-finance` | — | — | NOT AUDITED |
 | `/delivery-finance/alerts` | mapped `/delivery-finance/alerts` | — | — | NOT AUDITED |
@@ -351,5 +351,20 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 3 | Live vault posting | Financial | UNVERIFIED — BLOCKED |
 
 **Tests:** `vaultMovementContract.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
+
+### `/customers` + `/customers/:id` — PARTIAL (2026-11-10)
+
+**Web:** list + profile with wallet PaymentSourceSelector (`financial_account_id` + `client_uuid`), debt, loyalty, addresses  
+**Mobile:** `CustomersScreen`, `CustomerDetailScreen`
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Wallet deposit/withdraw omitted required `financial_account_id` / `client_uuid` | Financial rejection / silent mis-post | **FIXED** — payment source picker + UUID + drawer session |
+| 2 | Create/edit/addresses/debt/loyalty present | Ops | Present (prior); live UNVERIFIED |
+| 3 | Multi-phone CRUD (web phones API) | Ops | Remaining |
+| 4 | Live wallet/debt posting | Financial | UNVERIFIED — BLOCKED |
+
+**Tests:** `customerWalletContract.spec.ts`, `walletWithdrawal.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
 

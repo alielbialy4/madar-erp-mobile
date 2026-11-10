@@ -163,8 +163,22 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 
 - Live vault movement verification BLOCKED
 
+## Checkpoint — `/customers` (2026-11-10)
+
+**Status:** `/customers` + `/customers/:id` → **PARTIAL**
+
+### Gaps closed
+
+1. Wallet deposit/withdraw now require payment source + `client_uuid` (backend contract)
+2. Cash-drawer session picker for wallet cash sources
+
+### Remaining
+
+- Multi-phone management
+- Live wallet verification BLOCKED
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~9 PARTIAL; ~11+ IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~10 PARTIAL; ~11+ IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

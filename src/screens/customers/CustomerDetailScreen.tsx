@@ -22,6 +22,7 @@ import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSess
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -68,8 +69,14 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const [walletAction, setWalletAction] = useState<WalletAction>('deposit');
   const [walletAmount, setWalletAmount] = useState('');
   const [walletDescription, setWalletDescription] = useState('');
+  const [walletPaymentSources, setWalletPaymentSources] = useState<PaymentSource[]>([]);
+  const [walletPaymentAccountId, setWalletPaymentAccountId] = useState('');
+  const [walletDrawerSessionId, setWalletDrawerSessionId] = useState('');
+  const [walletDrawerSession, setWalletDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [walletDrawerSessionCount, setWalletDrawerSessionCount] = useState(0);
   const [walletConfirmOpen, setWalletConfirmOpen] = useState(false);
   const [walletSubmitting, setWalletSubmitting] = useState(false);
+  const walletClientUuidRef = useRef<string | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
   const [debtAmount, setDebtAmount] = useState('');
   const [debtNotes, setDebtNotes] = useState('');
@@ -173,11 +180,47 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     }
   }, [id]);
 
+  const loadWalletPaymentSources = useCallback(async () => {
+    if (!activeBranch?.id) {
+      setWalletPaymentSources([]);
+      return;
+    }
+    try {
+      const response = await financialAccountsAPI.paymentSources({
+        operation: walletAction === 'deposit' ? 'customer_wallet_deposit' : 'customer_wallet_withdrawal',
+        branch_id: activeBranch.id,
+        include_unavailable: true,
+      });
+      const rows = (response.data ?? []).filter((source) => source.is_available !== false);
+      setWalletPaymentSources(rows);
+      setWalletPaymentAccountId((current) => {
+        if (current && rows.some((row) => String(row.id) === current)) return current;
+        return String(rows.find((row) => row.is_default)?.id ?? rows[0]?.id ?? '');
+      });
+    } catch {
+      setWalletPaymentSources([]);
+    }
+  }, [activeBranch?.id, walletAction]);
+
   const openWallet = useCallback((refresh: RefreshAction) => {
     refreshRef.current = refresh;
     setWalletOpen(true);
+    setWalletAmount('');
+    setWalletDescription('');
+    setWalletPaymentAccountId('');
+    setWalletDrawerSessionId('');
+    setWalletDrawerSession(null);
+    setWalletDrawerSessionCount(0);
+    walletClientUuidRef.current = null;
+    setWalletError(null);
     void loadWallet();
-  }, [loadWallet]);
+    void loadWalletPaymentSources();
+  }, [loadWallet, loadWalletPaymentSources]);
+
+  useEffect(() => {
+    if (!walletOpen) return;
+    void loadWalletPaymentSources();
+  }, [walletOpen, loadWalletPaymentSources]);
 
   const loadPayments = useCallback(async () => {
     if (!hasValidId) return;
@@ -381,6 +424,15 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       setWalletError('المبلغ أكبر من رصيد المحفظة المتاح.');
       return;
     }
+    const paymentSource = walletPaymentSources.find((source) => String(source.id) === walletPaymentAccountId);
+    if (!paymentSource) {
+      setWalletError('اختر مصدر الدفع / الحساب المالي.');
+      return;
+    }
+    if (isCashDrawerPaymentSource(paymentSource) && walletDrawerSessionCount > 0 && !walletDrawerSessionId) {
+      setWalletError('اختر درجاً مفتوحاً.');
+      return;
+    }
     setWalletSubmitting(true);
     setWalletError(null);
     try {
@@ -391,13 +443,21 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       if (!shiftResponse.data) {
         throw new Error('يجب فتح وردية قبل تنفيذ إيداع أو سحب من محفظة العميل.');
       }
+      if (!walletClientUuidRef.current) walletClientUuidRef.current = createUuid();
+      const moneyCtx = isCashDrawerPaymentSource(paymentSource)
+        ? await registerMoneyContextFromSession(walletDrawerSession)
+        : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields();
       const payload = {
         amount: parsed,
+        financial_account_id: paymentSource.id,
+        client_uuid: walletClientUuidRef.current,
+        branch_id: String(paymentSource.branch_id ?? activeBranch.id),
         description: walletDescription.trim() || undefined,
-        ...(await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
+        ...moneyCtx,
       };
       if (walletAction === 'deposit') await walletAPI.deposit(id, payload);
       else await walletAPI.withdraw(id, payload);
+      walletClientUuidRef.current = null;
       setWalletConfirmOpen(false);
       setWalletAmount('');
       setWalletDescription('');
@@ -408,7 +468,20 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     } finally {
       setWalletSubmitting(false);
     }
-  }, [activeBranch?.id, id, loadWallet, walletAction, walletAmount, walletBalance, walletDescription]);
+  }, [
+    activeBranch?.id,
+    id,
+    loadWallet,
+    walletAction,
+    walletAmount,
+    walletBalance,
+    walletDescription,
+    walletDrawerSession,
+    walletDrawerSessionCount,
+    walletDrawerSessionId,
+    walletPaymentAccountId,
+    walletPaymentSources,
+  ]);
 
   if (!hasValidId) {
     return (
@@ -513,6 +586,35 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             <AppButton title="إيداع" variant={walletAction === 'deposit' ? 'primary' : 'outline'} onPress={() => setWalletAction('deposit')} />
             <AppButton title="سحب" variant={walletAction === 'withdraw' ? 'danger' : 'outline'} onPress={() => setWalletAction('withdraw')} />
           </View>
+          <AppSelect
+            label="مصدر الدفع"
+            value={walletPaymentAccountId || null}
+            options={walletPaymentSources.map((source) => ({
+              label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
+              value: String(source.id),
+            }))}
+            onChange={(value) => {
+              setWalletPaymentAccountId(value ?? '');
+              setWalletDrawerSessionId('');
+              setWalletDrawerSession(null);
+            }}
+          />
+          {(() => {
+            const selected = walletPaymentSources.find((source) => String(source.id) === walletPaymentAccountId);
+            if (!isCashDrawerPaymentSource(selected)) return null;
+            return (
+              <RegisterDrawerSessionPicker
+                visible
+                value={walletDrawerSessionId}
+                required
+                onChange={(sessionId, session) => {
+                  setWalletDrawerSessionId(sessionId);
+                  setWalletDrawerSession(session);
+                }}
+                onAvailabilityChange={(info) => setWalletDrawerSessionCount(info.sessions.length)}
+              />
+            );
+          })()}
           <AppInput label="المبلغ" value={walletAmount} onChangeText={setWalletAmount} keyboardType="decimal-pad" />
           <AppInput label="الوصف" value={walletDescription} onChangeText={setWalletDescription} />
           {walletAction === 'withdraw' && walletAmount && !canWithdrawWalletAmount(walletAmount, walletBalance) ? (
@@ -525,6 +627,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             disabled={
               !Number(walletAmount) ||
               Number(walletAmount) <= 0 ||
+              !walletPaymentAccountId ||
               walletLoading ||
               (walletAction === 'withdraw' && !canWithdrawWalletAmount(walletAmount, walletBalance))
             }

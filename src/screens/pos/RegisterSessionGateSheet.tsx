@@ -16,6 +16,7 @@ import {
   setSelectedPosRegisterId,
 } from '@/services/storage/registerSessionContext';
 import { normalizeApiError } from '@/utils/errors';
+import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 
 type Props = {
@@ -52,6 +53,7 @@ async function persistSessionDrawerCache(
 export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) {
   const { t } = useTranslation();
   const s = usePosSheetStyles();
+  const c = useColors();
   const [registers, setRegisters] = useState<MobilePosRegister[]>([]);
   const [registerId, setRegisterId] = useState<string | null>(null);
   const [openingCash, setOpeningCash] = useState('');
@@ -200,8 +202,8 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
             <Text style={s.sheetSubtitle}>{t('pos.registerGate.openingCashIndependent')}</Text>
           </>
         ) : null}
-        {pairWarning ? <Text style={{ color: '#b45309' }}>{pairWarning}</Text> : null}
-        {error ? <Text style={{ color: 'tomato' }}>{error}</Text> : null}
+        {pairWarning ? <Text style={{ color: c.warning }}>{pairWarning}</Text> : null}
+        {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
         <AppButton
           title={selected?.current_session ? t('pos.registerGate.resumeSession') : t('pos.registerGate.openSession')}
           loading={busy}

@@ -125,7 +125,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-006 | Medium | Kitchen ticket deep link | `/kitchen/ticket/:id` was wrongly mapped to `KitchenPrintJobs` (literal path key, never matched dynamic IDs; wrong screen) | Fixed → `KitchenTicketPreview`; live UNVERIFIED |
 | CERT-GAP-007 | Low | Marketing hub + supplier `/report/:id` | Index `/marketing` and suppliers `/report/:id` lacked mobile deep-nav | Mapped to Promotions / SupplierReport; live UNVERIFIED |
 | CERT-NOTE-002 | Info | Device tooling | `simctl` unavailable (Xcode CLT); `adb devices` empty; android/ios folders present | Phase 5–7 **UNVERIFIED / BLOCKED** on hardware & simulators |
-| BUILD-ANDROID-001 | High (tooling) | Phase 8 Android assemble | `./gradlew :app:assembleDebug` **FAILED** — `expo-autolinking-settings-plugin` Kotlin compile errors (`AutolinkingCommandBuilder` unresolved, etc.) | **FAIL** (build gate); not hidden |
+| BUILD-ANDROID-001 | High (tooling) | Phase 8 Android assemble | Initial fail: corrupted `expo-modules-autolinking` missing Kotlin sources. After restore: missing `hermes-engine/version.properties` (restored from RN 0.86.3 tarball). Latest fail: unresolved `host.exp.exponent:expo.modules.font:57.0.4` / `securestore:57.0.4` — incomplete/corrupt `node_modules` native graph. `assembleDebug` still **FAILED**. | **FAIL** (build gate); not hidden |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

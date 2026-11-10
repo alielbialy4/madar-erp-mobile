@@ -28,7 +28,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Unit fixture suites executed (`npm run test:unit`) | **exit 0** | Re-run 2026-11-10; TAP `# fail 0` |
 | iOS device/simulator certification | **BLOCKED** | `simctl` unavailable (Xcode CLT) |
 | Android device/emulator certification | **BLOCKED** | `adb devices` empty |
-| Android `assembleDebug` | **FAIL** | BUILD-ANDROID-001: expo-autolinking Kotlin compile failure |
+| Android `assembleDebug` | **FAIL** | BUILD-ANDROID-001: after autolinking/hermes patches, still missing expo.modules.* artifacts |
 | Evidence-backed functional parity % | **0%** = (0 PASS) / (148 applicable) | Unverified excluded from numerator |
 
 ---

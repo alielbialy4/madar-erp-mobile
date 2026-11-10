@@ -152,15 +152,15 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ `c632ce3f`+): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…021) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (assembleDebug; APK on disk) · adb empty / simctl missing · CERT-GAP-001…021 remediations in code (all live-UNVERIFIED).
+Checkpoint metrics (@ `0e4cf29a`): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…022) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (app-debug.apk ~261MB; `/android` gitignored) · adb empty / simctl missing · CERT-GAP-001…022 remediations in code (all live-UNVERIFIED).
 
-**IMPLEMENTED (code, not live-certified):** multi-register admin + authz; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id; table draft concurrency fences; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
+**IMPLEMENTED (code, not live-certified):** multi-register admin + authz + cashier assign on session open; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id; table draft concurrency fences; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
 
-**ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assemble FAIL after AAR/source workaround + partial package repair; API probe tenant_not_found with empty slug.
+**ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assembleDebug BUILD SUCCESSFUL after npm ci + ExpoReactHostFactory; API probe tenant_not_found with empty slug.
 
 **UNVERIFIED / BLOCKED:** Phase 2–7 live page/device/chaos/ledger; every route PASS; physical print/hardware.
 
-Running verdict: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (live/financial UNVERIFIED; assemble PASS) + live phases **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004). Goal remains active — do not mark complete.
+Running verdict: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (0/148 live PASS) + live phases **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004). Android assemble gate PASS. Goal remains active — do not mark complete.
 
 ---
 

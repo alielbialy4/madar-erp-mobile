@@ -20,6 +20,7 @@ import {
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
+import { isRegisterOccupiedByAnotherCashier } from '@/utils/registerSessionIdentity';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 
@@ -124,7 +125,10 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
           if (!pairing.register.current_session) {
             setOpeningCash('');
           }
-          if (pairing.register.current_session?.uuid) {
+          if (
+            pairing.register.current_session?.uuid &&
+            !isRegisterOccupiedByAnotherCashier(pairing.register.current_session, user?.id)
+          ) {
             await setSelectedPosRegisterId(pairing.register.uuid);
             await setActiveRegisterSessionId(pairing.register.current_session.uuid);
             if (branchId) {
@@ -140,9 +144,10 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
     return () => {
       cancelled = true;
     };
-  }, [visible, onReady, branchId]);
+  }, [visible, onReady, branchId, user?.id]);
 
   const selected = registers.find((r) => r.uuid === registerId);
+  const occupiedByAnother = isRegisterOccupiedByAnotherCashier(selected?.current_session, user?.id);
 
   useEffect(() => {
     if (!registerId || selected?.current_session) return;
@@ -152,6 +157,15 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
   const submit = async () => {
     if (!registerId) {
       setError(t('pos.registerGate.selectRequired'));
+      return;
+    }
+    if (occupiedByAnother) {
+      const owner = selected?.current_session?.cashier?.name || selected?.current_session?.cashier?.id;
+      setError(
+        t('pos.registerGate.occupiedByAnother', {
+          cashier: owner != null ? String(owner) : 'كاشير آخر',
+        }) || `هذا السجل مفتوح بواسطة كاشير آخر${owner != null ? ` (${owner})` : ''}.`,
+      );
       return;
     }
     setBusy(true);
@@ -271,11 +285,23 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
             <Text style={s.sheetSubtitle}>{t('pos.registerGate.openingCashIndependent')}</Text>
           </>
         ) : null}
+        {occupiedByAnother ? (
+          <Text style={{ color: c.danger }}>
+            {t('pos.registerGate.occupiedByAnother', {
+              cashier: String(
+                selected?.current_session?.cashier?.name ||
+                  selected?.current_session?.cashier?.id ||
+                  'كاشير آخر',
+              ),
+            }) || 'هذا السجل مفتوح بواسطة كاشير آخر.'}
+          </Text>
+        ) : null}
         {pairWarning ? <Text style={{ color: c.warning }}>{pairWarning}</Text> : null}
         {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
         <AppButton
           title={selected?.current_session ? t('pos.registerGate.resumeSession') : t('pos.registerGate.openSession')}
           loading={busy}
+          disabled={occupiedByAnother}
           onPress={() => void submit()}
         />
       </View>

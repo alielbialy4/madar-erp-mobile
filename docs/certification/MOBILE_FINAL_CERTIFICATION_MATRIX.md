@@ -83,6 +83,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-020 | **UNVERIFIED** | Dine-in kitchen uses server dispatch (+ local offline fallback) |
 | CERT-GAP-021 | **UNVERIFIED** | Pending-takeaway create sends stable client_op_id (+ journal reuse) |
 | CERT-GAP-022 | **UNVERIFIED** | Register session open now supports permission-gated cashier assignment |
+| CERT-GAP-023 | **UNVERIFIED** | Register resume blocked when session owned by another cashier |
 
 ---
 

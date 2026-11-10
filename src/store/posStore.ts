@@ -108,6 +108,8 @@ type PosState = {
     appliedCoupon: { coupon: Coupon; discount: number } | null,
     channelDraft?: { salesChannelId?: string | null; externalOrderReference?: string | null },
   ) => void;
+  /** Mark cart lines as kitchen-printed after a successful local kitchen send. */
+  markKitchenPrintedLines: (lineKeys: string[], printedAt?: string) => void;
   resetSession: () => void;
 };
 
@@ -411,6 +413,21 @@ export const usePosStore = create<PosState>((set, get) => ({
   },
 
   removeLine: (lineKey) => set((state) => ({ cart: state.cart.filter((line) => cartLineKey(line) !== lineKey) })),
+  markKitchenPrintedLines: (lineKeys, printedAt) => {
+    if (!lineKeys.length) return;
+    const keys = new Set(lineKeys);
+    const at = printedAt ?? new Date().toISOString();
+    set((state) => ({
+      cart: state.cart.map((line) => {
+        if (!keys.has(cartLineKey(line))) return line;
+        return {
+          ...line,
+          kitchen_printed_quantity: line.quantity,
+          kitchen_print_last_at: at,
+        };
+      }),
+    }));
+  },
   clearCart: () => set({ cart: [], selectedCustomer: null, appliedCoupon: null, salesChannelId: null, externalOrderReference: '' }),
   setCustomer: (customer) => set({ selectedCustomer: customer }),
   setWalletBalance: (balance) => set({ walletBalance: balance }),

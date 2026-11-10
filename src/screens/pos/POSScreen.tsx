@@ -148,6 +148,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const loadCatalog = usePosStore((state) => state.loadCatalog);
   const addProduct = usePosStore((state) => state.addProduct);
   const updateQuantity = usePosStore((state) => state.updateQuantity);
+  const markKitchenPrintedLines = usePosStore((state) => state.markKitchenPrintedLines);
   const removeLine = usePosStore((state) => state.removeLine);
   const clearCart = usePosStore((state) => state.clearCart);
   const setCustomer = usePosStore((state) => state.setCustomer);
@@ -1459,6 +1460,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
         tableName: selectedTableName,
         catalogSettings,
       });
+      if (result.ok && result.printedLineKeys?.length) {
+        markKitchenPrintedLines(result.printedLineKeys);
+      }
       setPosNotice(result.message);
     } catch (err) {
       const normalized = normalizeApiError(err);
@@ -1475,6 +1479,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     catalogSettings,
     orderType,
     isOnline,
+    markKitchenPrintedLines,
   ]);
 
   const handlePrintTableInvoice = useCallback(async () => {

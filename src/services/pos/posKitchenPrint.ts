@@ -6,7 +6,7 @@ import { allocateNextPrintSequence } from '@/services/pos/printSequenceScope';
 import { getSelectedPosRegisterId } from '@/services/storage/registerSessionContext';
 import { normalizeBranchPrintSettings } from '@/utils/branchPrintSettings';
 import { isPrintSequenceOptIn, kitchenPrintSequenceMapKey } from '@/utils/printSequencePolicy';
-import type { CartLine } from '@/store/posStore';
+import { cartLineKey, type CartLine } from '@/utils/cartLine';
 
 type ProductRef = { id: number; name: string; category_id?: number | null };
 
@@ -27,7 +27,7 @@ export async function printKitchenFromCart(input: {
   printSequence?: number | null;
   shiftId?: string | null;
   registerId?: string | null;
-}): Promise<{ ok: boolean; message: string }> {
+}): Promise<{ ok: boolean; message: string; printedLineKeys?: string[] }> {
   const { cart, products, branchId, branchName, cashierName, tableName, catalogSettings } = input;
   if (cart.length === 0) {
     return { ok: false, message: 'السلة فارغة.' };
@@ -82,6 +82,7 @@ export async function printKitchenFromCart(input: {
   }
 
   let printed = 0;
+  const printedLineKeys = new Set<string>();
 
   for (const group of groups) {
     await printEngine.printKitchenTicket(
@@ -107,13 +108,20 @@ export async function printKitchenFromCart(input: {
       group.profile,
     );
     printed += 1;
+    for (const line of group.lines) {
+      printedLineKeys.add(cartLineKey(line));
+    }
   }
 
   if (printed === 0) {
     return { ok: false, message: 'لم يتم إعداد طابعة.' };
   }
 
-  return { ok: true, message: 'تم إرسال الأصناف إلى المطبخ.' };
+  return {
+    ok: true,
+    message: 'تم إرسال الأصناف إلى المطبخ.',
+    printedLineKeys: [...printedLineKeys],
+  };
 }
 
 export function isKitchenPrintEnabled(settings: Record<string, unknown> | null | undefined): boolean {

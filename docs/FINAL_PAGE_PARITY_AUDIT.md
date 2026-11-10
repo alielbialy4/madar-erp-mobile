@@ -26,7 +26,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
 | Rows PARTIAL | **8** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`, `/dining-halls`, `/kitchen`, `/waiter`) |
-| Rows NOT AUDITED | **~140** |
+| Rows IMPLEMENTED BUT UNVERIFIED | **11** (inventory suite) |
+| Rows NOT AUDITED | **~129** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -73,17 +74,17 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/import-export` | mapped `/import-export` | — | — | NOT AUDITED |
 | `/intelligence` | mapped `/intelligence` | — | — | NOT AUDITED |
 | `/intelligence/targets` | mapped `/intelligence/targets` | — | — | NOT AUDITED |
-| `/inventory` | mapped `/inventory` | — | — | NOT AUDITED |
-| `/inventory/adjustments` | mapped `/inventory/adjustments` | — | — | NOT AUDITED |
-| `/inventory/adjustments/create` | mapped `/inventory/adjustments/create` | — | — | NOT AUDITED |
-| `/inventory/balances` | mapped `/inventory/balances` | — | — | NOT AUDITED |
-| `/inventory/movements` | mapped `/inventory/movements` | — | — | NOT AUDITED |
-| `/inventory/reorder-rules` | mapped `/inventory/reorder-rules` | — | — | NOT AUDITED |
-| `/inventory/requisitions` | mapped `/inventory/requisitions` | — | — | NOT AUDITED |
-| `/inventory/stock-counts` | mapped `/inventory/stock-counts` | — | — | NOT AUDITED |
-| `/inventory/transfers` | mapped `/inventory/transfers` | — | — | NOT AUDITED |
-| `/inventory/transfers/create` | mapped `/inventory/transfers/create` | — | — | NOT AUDITED |
-| `/inventory/warehouses` | mapped `/inventory/warehouses` | — | — | NOT AUDITED |
+| `/inventory` | mapped `/inventory` | `InventoryPage` | `InventoryScreen` hub | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/adjustments` | mapped `/inventory/adjustments` | `StockAdjustments` | `StockAdjustmentsListScreen` + detail post | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/adjustments/create` | mapped `/inventory/adjustments/create` | `CreateAdjustment` | `StockAdjustmentScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/balances` | mapped `/inventory/balances` | `Balances` | `InventoryList` preset balances | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/movements` | mapped `/inventory/movements` | `Movements` | `InventoryList` preset movements + detail | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/reorder-rules` | mapped `/inventory/reorder-rules` | `ReorderRules` | `ReorderRulesList` + form | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/requisitions` | mapped `/inventory/requisitions` | `Requisitions` | list/create/detail status machine | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/stock-counts` | mapped `/inventory/stock-counts` | `StockCounts` | list/create/detail + post | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/transfers` | mapped `/inventory/transfers` | `StockTransfers` | list + detail complete | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/transfers/create` | mapped `/inventory/transfers/create` | `CreateTransfer` | `StockTransferScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/inventory/warehouses` | mapped `/inventory/warehouses` | `Warehouses` | list/form/detail | IMPLEMENTED BUT UNVERIFIED |
 | `/kitchen` | mapped `/kitchen` | `pages/Kitchen/KitchenDisplay` | `KitchenScreen`, `KitchenOrderScreen` | PARTIAL |
 | `/kitchen/print-jobs` | mapped `/kitchen/print-jobs` | `KitchenPrintJobs` | `KitchenPrintJobsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/kitchen/stations` | mapped `/kitchen/stations` | `KitchenStations` | `KitchenStationsListScreen` + form | IMPLEMENTED BUT UNVERIFIED |
@@ -322,4 +323,19 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Tests:** `waiterSettleContract.spec.ts`, `cashTender.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
+
+### Inventory suite — IMPLEMENTED BUT UNVERIFIED (2026-11-10)
+
+**Web routes:** `/inventory` + balances/warehouses/movements/reorder-rules/requisitions/stock-counts/transfers(+create)/adjustments(+create)  
+**Mobile:** hub + list/create/detail screens; APIs for post/complete/status  
+**Audit method:** route map + source presence of create/post/complete/status actions (no live warehouse writes)
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | All 11 web inventory routes mapped with screens | Coverage | Present |
+| 2 | Transfer complete / adjustment post / stock-count post / requisition status | Inventory integrity | Present in code; live UNVERIFIED |
+| 3 | Device/tenant posting of inventory docs | Integrity | BLOCKED |
+
+**Tests:** `inventoryRouteParityContract.spec.ts`, prior `stockCountQuantity.spec.ts`, `tsc --noEmit`  
+**Final status:** **IMPLEMENTED BUT UNVERIFIED** (not VERIFIED)
 

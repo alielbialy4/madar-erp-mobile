@@ -141,8 +141,17 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Kitchen sound/kiosk UX
 - Live KDS/waiter verification BLOCKED
 
+## Checkpoint — inventory suite (2026-11-10)
+
+**Status:** 11 inventory routes → **IMPLEMENTED BUT UNVERIFIED**
+
+### Evidence
+
+- Nav map + hub + create/post/complete/status contract (`inventoryRouteParityContract.spec.ts`)
+- No live inventory document posting (tenant/device BLOCKED)
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~8/149 PARTIAL)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~8 PARTIAL; ~11 IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

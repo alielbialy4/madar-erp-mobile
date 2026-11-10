@@ -150,6 +150,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-028 | High (finance) | Hold cart totals | Hold save hardcoded `promotion_discount: 0` and `tax: 0`, ignoring checkout promotions/tax stamped by web | Remediated (pass-through + local record); **live UNVERIFIED** |
 | CERT-GAP-029 | High (finance) | Modifier unit_price stamps | Table draft / pending takeaway / hold stamped base `unit_price` while backend `assertMoneyClose` expects inclusive catalog+options (checkout already inclusive) | Remediated; **live UNVERIFIED** |
 | CERT-GAP-030 | Medium (ops) | Sale line identity/notes | Checkout items omitted `notes` + `client_cart_line_id` stamped by web (kitchen/identity) | Remediated on createSale + table draft notes; **live UNVERIFIED** |
+| CERT-GAP-031 | Low (finance) | Local promo enrich | `enrichCartLines` exposed base `unit_price` while `line_total` was inclusive | Remediated; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

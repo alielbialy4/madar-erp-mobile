@@ -26,8 +26,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
 | Rows PARTIAL | **10** (`…` + `/vaults`, `/customers`) |
-| Rows IMPLEMENTED BUT UNVERIFIED | **11** (inventory suite) |
-| Rows NOT AUDITED | **~126** |
+| Rows IMPLEMENTED BUT UNVERIFIED | **13** (inventory suite + products) |
+| Rows NOT AUDITED | **~124** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -103,8 +103,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/notifications` | mapped `/notifications` | — | — | NOT AUDITED |
 | `/payments` | mapped `/payments` | — | — | NOT AUDITED |
 | `/pos` | mapped `/pos` | `front/src/pages/POS/**` | `madar-erp-mobile/src/screens/pos/**`, `store/posStore.ts` | PARTIAL |
-| `/products` | mapped `/products` | — | — | NOT AUDITED |
-| `/products/:id/insights` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/products` | mapped `/products` | `Products/list` + create/update modals | `ProductsScreen` + `ProductFormScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/products/:id/insights` | mapped ProductInsights | `ProductInsights` | `ProductInsightsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/profile` | mapped `/profile` | — | — | NOT AUDITED |
 | `/purchases` | mapped `/purchases` | — | — | NOT AUDITED |
 | `/purchases/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
@@ -367,4 +367,19 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Tests:** `customerWalletContract.spec.ts`, `walletWithdrawal.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
+
+### Products suite — IMPLEMENTED BUT UNVERIFIED (2026-11-10)
+
+**Web:** `/products`, `/products/:id/insights` (+ modal create/update with barcodes/units/options/recipes)  
+**Mobile:** products stack form/detail/insights/modifiers/recipe/barcode-print  
+**Audit method:** nav map + `useProductForm` payload fields + insights API presence
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | List/create/update/insights mapped | Coverage | Present |
+| 2 | Form stamps barcodes/units/option_groups/inventory_mode | Catalog integrity | Present in `useProductForm` |
+| 3 | Live create/update/insights | Catalog | UNVERIFIED — BLOCKED |
+
+**Tests:** `productsRouteParityContract.spec.ts`, `tsc --noEmit`  
+**Final status:** **IMPLEMENTED BUT UNVERIFIED**
 

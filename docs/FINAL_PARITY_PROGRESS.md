@@ -177,8 +177,17 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Multi-phone management
 - Live wallet verification BLOCKED
 
+## Checkpoint — products (2026-11-10)
+
+**Status:** `/products` + insights → **IMPLEMENTED BUT UNVERIFIED**
+
+### Evidence
+
+- Nav + form payload (barcodes/units/options) + insights API contract
+- No live product create/update verification
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~10 PARTIAL; ~11+ IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~10 PARTIAL; ~13 IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

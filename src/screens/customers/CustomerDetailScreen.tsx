@@ -103,6 +103,10 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const [loyaltyDelta, setLoyaltyDelta] = useState('');
   const [loyaltyReason, setLoyaltyReason] = useState('');
   const [loyaltySubmitting, setLoyaltySubmitting] = useState(false);
+  const [addressOpen, setAddressOpen] = useState(false);
+  const [addressForm, setAddressForm] = useState({ label: '', address_line_1: '', area: '', city: '' });
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
   const refreshRef = useRef<RefreshAction | null>(null);
   const rawId = route.params?.id;
   const id = Number(rawId ?? 0);
@@ -293,6 +297,55 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     [loadLoyalty],
   );
 
+  const saveAddress = useCallback(async () => {
+    if (!addressForm.address_line_1.trim()) {
+      setAddressError('عنوان السطر الأول مطلوب.');
+      return;
+    }
+    setAddressSaving(true);
+    setAddressError(null);
+    try {
+      await customersAPI.addAddress(id, {
+        label: addressForm.label.trim() || undefined,
+        address_line_1: addressForm.address_line_1.trim(),
+        area: addressForm.area.trim() || undefined,
+        city: addressForm.city.trim() || undefined,
+        is_default: false,
+      });
+      setAddressOpen(false);
+      setAddressForm({ label: '', address_line_1: '', area: '', city: '' });
+      refreshRef.current?.();
+    } catch (err) {
+      setAddressError(normalizeApiError(err).message);
+    } finally {
+      setAddressSaving(false);
+    }
+  }, [addressForm, id]);
+
+  const setDefaultAddress = useCallback(
+    async (addressId: string, refresh: RefreshAction) => {
+      try {
+        await customersAPI.setDefaultAddress(id, addressId);
+        refresh();
+      } catch (err) {
+        setAddressError(normalizeApiError(err).message);
+      }
+    },
+    [id],
+  );
+
+  const deleteAddress = useCallback(
+    async (addressId: string, refresh: RefreshAction) => {
+      try {
+        await customersAPI.deleteAddress(id, addressId);
+        refresh();
+      } catch (err) {
+        setAddressError(normalizeApiError(err).message);
+      }
+    },
+    [id],
+  );
+
   const submitLoyaltyAdjust = useCallback(async () => {
     const delta = Number(loyaltyDelta);
     if (!Number.isFinite(delta) || delta === 0) {
@@ -398,12 +451,25 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 ]}
               />
             </MadarSection>
-            <MadarSection title="العناوين">
+            <MadarSection
+              title="العناوين"
+              action={<AppButton title="إضافة" size="sm" variant="secondary" onPress={() => { refreshRef.current = actions.refresh; setAddressError(null); setAddressOpen(true); }} />}
+            >
               <MadarSurface>
+                {addressError ? <AppErrorState message={addressError} /> : null}
                 {(item.addresses ?? []).length === 0 ? <Text style={{ ...textStart }}>لا توجد عناوين</Text> : item.addresses?.map((address) => (
-                  <Text key={address.id} style={{ ...textStart }}>
-                    {address.label ? `${address.label}: ` : ''}{address.address_line_1 ?? ''} {address.area ?? ''} {address.city ?? ''}
-                  </Text>
+                  <View key={address.id} style={{ gap: spacing.xs, marginBottom: spacing.md }}>
+                    <Text style={{ ...textStart }}>
+                      {address.label ? `${address.label}: ` : ''}{address.address_line_1 ?? ''} {address.area ?? ''} {address.city ?? ''}
+                      {address.is_default ? ' · افتراضي' : ''}
+                    </Text>
+                    <View style={styles.actions}>
+                      {!address.is_default ? (
+                        <AppButton title="تعيين افتراضي" size="sm" variant="outline" onPress={() => void setDefaultAddress(String(address.id), actions.refresh)} />
+                      ) : null}
+                      <AppButton title="حذف" size="sm" variant="danger" onPress={() => void deleteAddress(String(address.id), actions.refresh)} />
+                    </View>
+                  </View>
                 ))}
               </MadarSurface>
             </MadarSection>
@@ -476,6 +542,17 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
               ))}
             </MadarSurface>
           </MadarSection>
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet visible={addressOpen} onClose={() => setAddressOpen(false)} title="عنوان جديد">
+        <View style={{ gap: spacing.md }}>
+          <AppInput label="التسمية" value={addressForm.label} onChangeText={(label) => setAddressForm((f) => ({ ...f, label }))} />
+          <AppInput label="العنوان" value={addressForm.address_line_1} onChangeText={(address_line_1) => setAddressForm((f) => ({ ...f, address_line_1 }))} />
+          <AppInput label="المنطقة" value={addressForm.area} onChangeText={(area) => setAddressForm((f) => ({ ...f, area }))} />
+          <AppInput label="المدينة" value={addressForm.city} onChangeText={(city) => setAddressForm((f) => ({ ...f, city }))} />
+          {addressError ? <AppErrorState message={addressError} /> : null}
+          <AppButton title={addressSaving ? 'جاري الحفظ...' : 'حفظ العنوان'} onPress={() => void saveAddress()} disabled={addressSaving} />
         </View>
       </AppBottomSheet>
 

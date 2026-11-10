@@ -41,7 +41,12 @@ export const customersAPI = {
   adjustLoyaltyPoints: (id: number, points_delta: number, description?: string) =>
     post(`/customers/${id}/loyalty/adjust`, { points_delta, description }),
   getAddresses: (id: number) => get<CustomerAddress[]>(`/customers/${id}/addresses`),
-  addAddress: (id: number, payload: Partial<CustomerAddress>) => post(`/customers/${id}/addresses`, payload),
+  addAddress: (id: number, payload: Partial<CustomerAddress> & { address_line_1: string; is_default?: boolean }) =>
+    post(`/customers/${id}/addresses`, payload),
+  updateAddress: (id: number, addressId: string, payload: Partial<CustomerAddress>) =>
+    put(`/customers/${id}/addresses/${addressId}`, payload),
+  deleteAddress: (id: number, addressId: string) => del(`/customers/${id}/addresses/${addressId}`),
+  setDefaultAddress: (id: number, addressId: string) => post(`/customers/${id}/addresses/${addressId}/default`),
   lookupForPos: (phone: string) => get('/pos/customers/lookup', { phone }),
   quickCreateForPos: (payload: CustomerPayload & { address?: Record<string, unknown> }) => post('/pos/customers/quick-create', payload),
   getOpenDebts: (id: number) => get<CustomerOpenDebts>(`/customers/${id}/open-debts`),

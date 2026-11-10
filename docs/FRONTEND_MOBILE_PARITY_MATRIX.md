@@ -13,14 +13,14 @@ Never mark `VERIFIED` without executable evidence (typecheck/tests/runtime).
 | Auth / Logout | `/logout` | `POST /auth/logout` | `Auth store clear` | — | **IMPLEMENTED** | Existing session teardown |
 | Dashboard | `/` | `GET /dashboard/*` | `dashboard/DashboardScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Branch/global/cashier views exist; widgets vs web still expanding |
 | Profile | `/profile` | `GET /auth/me` | `settings/ProfileScreen` | — | **IMPLEMENTED** | Mapped in nav this batch |
-| Admin/Staff info | `/my-info/*` | `—` | `Profile/Users` | See note / deepen CRUD & edge cases | **PARTIAL** | Mobile uses profile + employees; dedicated admin/staff info pages not mirrored 1:1 |
+| Admin/Staff info | `/my-info/*` | `/mcp/commissions*`, `/employee/commissions*` | `employees/AdminCommissionsScreen`, `StaffCommissionsScreen` | Chart polish vs web | **IMPLEMENTED** | Commission list/history screens + profile shortcuts |
 | POS | `/pos` | `/pos/* + sync` | `pos/POSScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Core cart/pay/offline exist; continuous parity ongoing |
 | Waiter | `/waiter` | `/waiter/*` | `dining/WaiterPosScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Present; compare table/order edge cases |
 | Sales list/detail | `/sales` | `/sales` | `sales/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List+detail+refunds+layaway exist |
 | Sales by product | `/sales/products` | `/sales/products` | `sales/SalesByProductScreen` | — | **IMPLEMENTED** | Nav mapped |
 | Layaway | `/sales/layaway` | `/layaway` | `sales/LayawayScreen` | — | **IMPLEMENTED** | Nav mapped |
 | Sales returns | `/sales/returns` | `/refunds` | `refunds/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List + partial refund |
-| Customers | `/customers` | `/customers` | `customers/*` | Address CRUD polish vs web | **PARTIAL** | List+detail+wallet+debt; loyalty adjust/history + wallet overdraft guard added |
+| Customers | `/customers` | `/customers` | `customers/*` | Delivery-zone linked address fields polish | **PARTIAL** | List+detail+wallet+debt+loyalty+address add/default/delete |
 | Purchases CRUD | `/purchases` | `/purchases` | `purchases/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/create/edit/detail/returns |
 | Suppliers | `/suppliers` | `/suppliers` | `suppliers/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/report/statement/payments |
 | Products | `/products` | `/products` | `products/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/form/insights/categories |

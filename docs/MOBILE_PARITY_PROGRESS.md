@@ -1,6 +1,6 @@
 # MOBILE PARITY PROGRESS LOG
 
-_Last checkpoint: 2026-11-10 04:37 UTC_
+_Last checkpoint: 2026-11-10 04:50 UTC_
 
 ## Goal
 Complete functional parity between `front/` and `madar-erp-mobile/`.
@@ -21,21 +21,27 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 6. Mapped `/profile`, `/register-manager`, `/register-reconciliation`, `/hardware-settings`→branches.
 7. Customer loyalty adjust/history + wallet overdraft guard (mirrors web).
 8. Admin/Staff commissions screens for `/my-info/admin` and `/my-info/staff`.
+9. Customer address add / set-default / delete.
+
+## Commits on `feature/mobile-frontend-parity`
+- `2802e347` Intelligence, channels, diagnostics, import/export, register manager wiring
+- `236e70e4` Loyalty/wallet guards + channel product prices
+- `6b1a5c4e` Admin/staff commissions
 
 ## Key files touched
-- `src/api/intelligence.ts`, `intelligenceTargets.ts`, `salesChannels.ts`, `clientDiagnostics.ts`, `importExport.ts`
+- `src/api/intelligence.ts`, `intelligenceTargets.ts`, `salesChannels.ts`, `clientDiagnostics.ts`, `importExport.ts`, `commissions.ts`
 - `src/screens/intelligence/*`, `src/screens/settings/SalesChannelsScreen.tsx`, `ClientDiagnostics*`, `ImportExportScreen.tsx`
+- `src/screens/employees/*Commissions*`, `src/screens/customers/CustomerDetailScreen.tsx`
 - `src/navigation/MoreStack.tsx`, `sidebarNavMap.ts`, `types/navigation.ts`
 - `src/reports/reportDefinitions.ts`, `types.ts`, `api/reports.ts`, `hooks/useReport.ts`
 - `docs/FRONTEND_MOBILE_PARITY_MATRIX.md`, `docs/MOBILE_PARITY_PROGRESS.md`
 
 ## Pending (next batches)
-1. Deepen POS parity (held orders, promotions UX, channel draft recovery, bill split edge cases).
+1. Deepen POS parity (promotions UX, channel draft recovery, dining edge cases).
 2. Deepen Inventory/Purchases form field parity vs web.
 3. Intelligence rebirth sections beyond overview (menu/ops/recommendations depth).
-4. Sales channel product price editor CRUD UX polish.
-5. Remaining report filter/export edge cases + VERIFIED evidence per module.
-6. Customer display / backup remain intentionally BLOCKED or web-only.
+4. Remaining report filter/export edge cases + VERIFIED evidence per module.
+5. Customer display / backup remain intentionally BLOCKED or web-only.
 
 ## Commands
 ```bash

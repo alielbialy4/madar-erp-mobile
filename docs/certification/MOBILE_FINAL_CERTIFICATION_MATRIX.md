@@ -23,8 +23,8 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Routes with PASS | **0** | — |
 | Routes with FAIL | **0** (open gaps tracked below, not yet closed as FAIL after fix attempt) | Gaps open |
 | Business actions successfully verified end-to-end | **0** | — |
-| API contracts verified against live backend | **0** | Fixture unit tests ≠ live contract |
-| Financial workflows verified against backend records | **0** | Fixture-only math helpers passed |
+| API contracts verified against live backend | **0** | NET-001: health/auth paths return 404 — live blocked |
+| Financial workflows verified against backend records | **0** | Fixture-only (incl. adversarialMoney) — **not** ledger-backed |
 | Unit fixture suites executed (`npm run test:unit`) | **exit 0** | ≥28 `*.spec.ts: OK` markers; TAP suites inside printing specs also `# fail 0` |
 | iOS device/simulator certification | **UNVERIFIED** | Not run this session |
 | Android device/emulator certification | **UNVERIFIED** | Not run this session |

@@ -95,6 +95,9 @@ Preliminary applicable vs not-applicable:
 | U-FIN-004 | `npx tsx src/utils/pendingTakeawayCart.spec.ts` | 0 | Pending takeaway draft mapping | Fixture-only; kitchen/offline **unproven** |
 | U-FIN-005 | `npx tsx src/utils/cartPricing.spec.ts` | 0 | Line option pricing | Fixture-only |
 | U-SUITE-001 | `npm run test:unit` | **0** | Full mobile unit script | ≥28 `*.spec.ts: OK`; nested TAP printing suites `# fail 0`. **Still not live API / device proof.** |
+| U-FIN-006 | `npx tsx src/utils/adversarialMoney.spec.ts` | 0 | Channel rounding, promo order-type gate, over-discount clamp | Fixture-only |
+| U-NAV-001 | `npx tsx src/utils/branchRegistersNav.spec.ts` | 0 | Registers / vaults-archive / session deep-link map | Nav unit only |
+| NET-001 | Safe GET probe `API/health|up|sanctum/csrf-cookie|auth/me` | all **404** | Reachability | Configured API host responds but these paths 404 — **live contract certification blocked** without working auth/base route. No mutations attempted. |
 
 ### Not yet executed (explicitly UNVERIFIED)
 
@@ -115,7 +118,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-001b | High | Multi-register upgrade/cutover | Web upgrade/cutover pages still missing on mobile | **FAIL** (open) |
 | CERT-GAP-002 | High (evidence) | Prior matrix | All prior IMPLEMENTED claims lack runtime evidence | Open — all reclassified UNVERIFIED |
 | CERT-GAP-003 | Medium | Pending takeaway | Kitchen dispatch/reprint + offline journal not evidenced | Open |
-| CERT-GAP-004 | High (blocker) | Live E2E | No confirmed isolated test tenant for safe Phase-2/3/6 | **BLOCKED** |
+| CERT-GAP-004 | High (blocker) | Live E2E | API probe returns HTTP 404 for `/auth/me` and health paths; no isolated tenant session established | **BLOCKED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

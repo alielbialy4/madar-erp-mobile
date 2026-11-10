@@ -72,6 +72,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-009 | **UNVERIFIED** | Barcode print: search/select/CODE128 + expo-print HTML (was info-only stub) |
 | CERT-GAP-010 | **UNVERIFIED** | Delivery sale payload now stamps delivery_pricing_v2 + collection_mode (web parity) |
 | CERT-GAP-011 | **UNVERIFIED** | Upgrade/cutover gated by multi_register feature + configure/manage permissions |
+| CERT-GAP-012 | **UNVERIFIED** | Cash drawer logOpen failure now surfaced (was silent swallow) |
 
 ---
 

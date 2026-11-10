@@ -45,6 +45,8 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
   const [newName, setNewName] = useState('');
   const [newSlug, setNewSlug] = useState('');
   const [busy, setBusy] = useState(false);
+  const [priceProductId, setPriceProductId] = useState('');
+  const [priceValue, setPriceValue] = useState('');
 
   const branchId = viewMode === 'branch' ? activeBranch?.id : undefined;
 
@@ -70,6 +72,8 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
   const openEdit = (row: SalesChannelSettingsRow) => {
     const settings = row.branch_settings;
     setEdit(row);
+    setPriceProductId('');
+    setPriceValue('');
     setDraft({
       is_enabled: settings?.is_enabled ?? false,
       markup_percent: String(settings?.markup_percent ?? 0),
@@ -78,6 +82,46 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
       requires_external_reference: settings?.requires_external_reference ?? false,
       delivery_responsibility: settings?.delivery_responsibility ?? 'platform',
     });
+  };
+
+  const saveProductPrice = async () => {
+    if (!edit) return;
+    const productId = Number(priceProductId);
+    const price = Number(priceValue);
+    if (!Number.isFinite(productId) || productId <= 0 || !Number.isFinite(price) || price < 0) {
+      setError('معرّف المنتج والسعر مطلوبان بقيم صحيحة.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await salesChannelsAPI.setProductPrice(edit.id, productId, price, branchId);
+      setPriceProductId('');
+      setPriceValue('');
+      await load();
+      const refreshed = (await salesChannelsAPI.getSettings(branchId)).channels.find((c) => c.id === edit.id);
+      if (refreshed) setEdit(refreshed);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearProductPrice = async (productId: number) => {
+    if (!edit) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await salesChannelsAPI.clearProductPrice(edit.id, productId, branchId);
+      await load();
+      const refreshed = (await salesChannelsAPI.getSettings(branchId)).channels.find((c) => c.id === edit.id);
+      if (refreshed) setEdit(refreshed);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const saveSettings = async () => {
@@ -252,16 +296,23 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
               { label: 'لا يوجد', value: 'none' },
             ]}
           />
-          {edit?.product_prices?.length ? (
-            <MadarSurface>
-              <Text>أسعار منتجات مخصّصة: {edit.product_prices.length}</Text>
-              {edit.product_prices.slice(0, 8).map((p) => (
-                <Text key={p.product_id}>
-                  {p.product_name}: {p.price}
+          <MadarSurface>
+            <Text>أسعار منتجات القناة (V1)</Text>
+            <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
+              <AppInput label="معرّف المنتج" value={priceProductId} onChangeText={setPriceProductId} keyboardType="number-pad" />
+              <AppInput label="السعر" value={priceValue} onChangeText={setPriceValue} keyboardType="decimal-pad" />
+              <AppButton title="تعيين سعر المنتج" variant="secondary" onPress={() => void saveProductPrice()} disabled={busy} />
+            </View>
+            {(edit?.product_prices ?? []).slice(0, 20).map((p) => (
+              <View key={p.product_id} style={{ marginTop: spacing.sm, gap: spacing.xs }}>
+                <Text>
+                  {p.product_name} (#{p.product_id}): {p.price}
                 </Text>
-              ))}
-            </MadarSurface>
-          ) : null}
+                <AppButton title="إزالة السعر" size="sm" variant="outline" onPress={() => void clearProductPrice(p.product_id)} disabled={busy} />
+              </View>
+            ))}
+            {!edit?.product_prices?.length ? <Text>لا أسعار منتجات مخصّصة.</Text> : null}
+          </MadarSurface>
           <AppButton title={busy ? 'جاري الحفظ...' : 'حفظ إعدادات الفرع'} onPress={() => void saveSettings()} disabled={busy} />
         </View>
       </AppBottomSheet>

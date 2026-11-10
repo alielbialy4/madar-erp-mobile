@@ -13,12 +13,13 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 2. Created living parity matrix + this progress log.
 3. Implemented missing sidebar modules:
    - Intelligence overview + targets
-   - Sales channels (V1 branch settings)
+   - Sales channels (V1 branch settings + product price set/clear)
    - Client diagnostics (list/detail/purge)
    - Import/Export (modules, jobs, export share, import via DocumentPicker)
 4. Wired previously orphaned Register Manager / Reconciliation / Session detail screens into `MoreStack`.
 5. Added multi-register rollout operations report definition + API + nav map.
-6. Mapped `/profile`, `/register-manager`, `/register-reconciliation`.
+6. Mapped `/profile`, `/register-manager`, `/register-reconciliation`, `/hardware-settings`→branches.
+7. Customer loyalty adjust/history + wallet overdraft guard (mirrors web).
 
 ## Key files touched
 - `src/api/intelligence.ts`, `intelligenceTargets.ts`, `salesChannels.ts`, `clientDiagnostics.ts`, `importExport.ts`

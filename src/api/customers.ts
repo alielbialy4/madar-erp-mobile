@@ -38,6 +38,8 @@ export const customersAPI = {
     created_at?: string | null;
   }[]>(`/customers/${id}/history`),
   getLoyaltyTransactions: (id: number, params?: ListParams) => get(`/customers/${id}/loyalty-transactions`, params),
+  adjustLoyaltyPoints: (id: number, points_delta: number, description?: string) =>
+    post(`/customers/${id}/loyalty/adjust`, { points_delta, description }),
   getAddresses: (id: number) => get<CustomerAddress[]>(`/customers/${id}/addresses`),
   addAddress: (id: number, payload: Partial<CustomerAddress>) => post(`/customers/${id}/addresses`, payload),
   lookupForPos: (phone: string) => get('/pos/customers/lookup', { phone }),

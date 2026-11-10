@@ -20,7 +20,7 @@ Never mark `VERIFIED` without executable evidence (typecheck/tests/runtime).
 | Sales by product | `/sales/products` | `/sales/products` | `sales/SalesByProductScreen` | — | **IMPLEMENTED** | Nav mapped |
 | Layaway | `/sales/layaway` | `/layaway` | `sales/LayawayScreen` | — | **IMPLEMENTED** | Nav mapped |
 | Sales returns | `/sales/returns` | `/refunds` | `refunds/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List + partial refund |
-| Customers | `/customers` | `/customers` | `customers/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List+detail+wallet/loyalty surfaces partial |
+| Customers | `/customers` | `/customers` | `customers/*` | Address CRUD polish vs web | **PARTIAL** | List+detail+wallet+debt; loyalty adjust/history + wallet overdraft guard added |
 | Purchases CRUD | `/purchases` | `/purchases` | `purchases/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/create/edit/detail/returns |
 | Suppliers | `/suppliers` | `/suppliers` | `suppliers/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/report/statement/payments |
 | Products | `/products` | `/products` | `products/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/form/insights/categories |
@@ -51,7 +51,7 @@ Never mark `VERIFIED` without executable evidence (typecheck/tests/runtime).
 | Multi-register ops report | `/reports/operations/multi-register-rollout` | `GET /multi-register/operations-report` | `ReportViewer operations-multi-register-rollout` | — | **IMPLEMENTED** | Added definition+API+nav this batch |
 | Employees / HR | `/employees*` | `/hr|/users|/roles` | `employees/* + Users/Roles` | See note / deepen CRUD & edge cases | **PARTIAL** | Attendance/payroll/users/roles |
 | Settings | `/settings` | `/settings` | `settings/SettingsScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Tenant/settings hub |
-| Sales channels | `/sales-channels` | `/pos/sales-channels*` | `settings/SalesChannelsScreen` | — | **IMPLEMENTED** | V1 branch settings only; no V2 markup activation |
+| Sales channels | `/sales-channels` | `/pos/sales-channels*` | `settings/SalesChannelsScreen` | Product picker UX (ID entry vs catalog search) | **IMPLEMENTED** | V1 branch settings + product price set/clear; no V2 markup activation |
 | Branches | `/branches` | `/branches` | `settings/Branches*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/form/print/kitchen |
 | Activity logs | `/activity-logs` | `/activity-logs` | `settings/ActivityLogs*` | See note / deepen CRUD & edge cases | **PARTIAL** | List+detail read-only |
 | Client diagnostics | `/client-diagnostics` | `/client-diagnostics` | `settings/ClientDiagnostics*` | — | **IMPLEMENTED** | List/detail/purge/delete this batch |

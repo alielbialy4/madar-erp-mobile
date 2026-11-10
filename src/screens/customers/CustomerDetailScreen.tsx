@@ -13,13 +13,15 @@ import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import type { Customer } from '@/types/api';
-import { extractData } from '@/utils/data';
+import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
+import { canWithdrawWalletAmount } from '@/utils/walletWithdrawal';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
+import { usePermissions } from '@/hooks/usePermissions';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -52,6 +54,8 @@ function walletTypeLabel(type?: string | null) {
 
 export function CustomerDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const { can } = usePermissions();
+  const canManageLoyalty = can('manage_loyalty');
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -92,6 +96,13 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     created_at?: string | null;
   }[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [loyaltyOpen, setLoyaltyOpen] = useState(false);
+  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
+  const [loyaltyRows, setLoyaltyRows] = useState<Record<string, unknown>[]>([]);
+  const [loyaltyDelta, setLoyaltyDelta] = useState('');
+  const [loyaltyReason, setLoyaltyReason] = useState('');
+  const [loyaltySubmitting, setLoyaltySubmitting] = useState(false);
   const refreshRef = useRef<RefreshAction | null>(null);
   const rawId = route.params?.id;
   const id = Number(rawId ?? 0);
@@ -256,10 +267,65 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     }
   }, [debtAmount, debtNotes, debtPaymentAccountId, debtPaymentSources, debtTarget, drawerSession, drawerSessionCount, drawerSessionId, id, loadPayments]);
 
+  const loadLoyalty = useCallback(async () => {
+    setLoyaltyLoading(true);
+    setLoyaltyError(null);
+    try {
+      const res = await customersAPI.getLoyaltyTransactions(id, { per_page: 40 });
+      setLoyaltyRows(extractArray<Record<string, unknown>>(res));
+    } catch (err) {
+      setLoyaltyError(normalizeApiError(err).message);
+      setLoyaltyRows([]);
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  }, [id]);
+
+  const openLoyalty = useCallback(
+    (refresh: RefreshAction) => {
+      refreshRef.current = refresh;
+      setLoyaltyOpen(true);
+      setLoyaltyDelta('');
+      setLoyaltyReason('');
+      setLoyaltyError(null);
+      void loadLoyalty();
+    },
+    [loadLoyalty],
+  );
+
+  const submitLoyaltyAdjust = useCallback(async () => {
+    const delta = Number(loyaltyDelta);
+    if (!Number.isFinite(delta) || delta === 0) {
+      setLoyaltyError('أدخل فرقاً غير صفري في النقاط.');
+      return;
+    }
+    if (!loyaltyReason.trim()) {
+      setLoyaltyError('سبب التعديل مطلوب.');
+      return;
+    }
+    setLoyaltySubmitting(true);
+    setLoyaltyError(null);
+    try {
+      await customersAPI.adjustLoyaltyPoints(id, delta, loyaltyReason.trim());
+      setLoyaltyDelta('');
+      setLoyaltyReason('');
+      await loadLoyalty();
+      refreshRef.current?.();
+    } catch (err) {
+      setLoyaltyError(normalizeApiError(err).message);
+    } finally {
+      setLoyaltySubmitting(false);
+    }
+  }, [id, loadLoyalty, loyaltyDelta, loyaltyReason]);
+
   const submitWalletAction = useCallback(async () => {
     const parsed = Number(walletAmount);
     if (!Number.isFinite(parsed) || parsed <= 0) {
       setWalletError('أدخل مبلغاً صحيحاً أكبر من صفر.');
+      return;
+    }
+    if (walletAction === 'withdraw' && !canWithdrawWalletAmount(walletAmount, walletBalance)) {
+      setWalletError('المبلغ أكبر من رصيد المحفظة المتاح.');
       return;
     }
     setWalletSubmitting(true);
@@ -289,7 +355,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     } finally {
       setWalletSubmitting(false);
     }
-  }, [activeBranch?.id, id, loadWallet, walletAction, walletAmount, walletDescription]);
+  }, [activeBranch?.id, id, loadWallet, walletAction, walletAmount, walletBalance, walletDescription]);
 
   if (!hasValidId) {
     return (
@@ -323,6 +389,9 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 actions={[
                   { id: 'edit', label: 'تعديل', icon: 'pencil', onPress: () => openEdit(item, actions.refresh) },
                   { id: 'wallet', label: 'المحفظة', icon: 'wallet', onPress: () => openWallet(actions.refresh), tone: 'accent' },
+                  ...(canManageLoyalty
+                    ? [{ id: 'loyalty', label: 'الولاء', icon: 'star' as const, onPress: () => openLoyalty(actions.refresh) }]
+                    : []),
                   ...(Number(item.debt) > 0
                     ? [{ id: 'debt', label: 'تحصيل دين', icon: 'wallet', onPress: () => void openDebtCollection(item, actions.refresh) }]
                     : []),
@@ -380,11 +449,19 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           </View>
           <AppInput label="المبلغ" value={walletAmount} onChangeText={setWalletAmount} keyboardType="decimal-pad" />
           <AppInput label="الوصف" value={walletDescription} onChangeText={setWalletDescription} />
+          {walletAction === 'withdraw' && walletAmount && !canWithdrawWalletAmount(walletAmount, walletBalance) ? (
+            <AppErrorState message="المبلغ أكبر من رصيد المحفظة المتاح." />
+          ) : null}
           <AppButton
             title={walletAction === 'deposit' ? 'تأكيد الإيداع' : 'تأكيد السحب'}
             variant={walletAction === 'deposit' ? 'primary' : 'danger'}
             onPress={() => setWalletConfirmOpen(true)}
-            disabled={!Number(walletAmount) || Number(walletAmount) <= 0 || walletLoading}
+            disabled={
+              !Number(walletAmount) ||
+              Number(walletAmount) <= 0 ||
+              walletLoading ||
+              (walletAction === 'withdraw' && !canWithdrawWalletAmount(walletAmount, walletBalance))
+            }
           />
           <MadarSection title="آخر عمليات المحفظة">
             <MadarSurface padded={false}>
@@ -395,6 +472,35 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                   subtitle={dateText(tx.created_at)}
                   meta={`${money(tx.amount ?? 0)} • الرصيد بعد: ${money(tx.balance_after ?? 0)}`}
                   badge={<AppBadge label={walletTypeLabel(tx.type)} tone={tx.type === 'deposit' || tx.type === 'refund' ? 'success' : 'warning'} />}
+                />
+              ))}
+            </MadarSurface>
+          </MadarSection>
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet visible={loyaltyOpen} onClose={() => setLoyaltyOpen(false)} title="نقاط الولاء">
+        <View style={{ gap: spacing.md }}>
+          {loyaltyError ? <AppErrorState message={loyaltyError} onRetry={() => void loadLoyalty()} /> : null}
+          <AppInput label="فرق النقاط (+/-)" value={loyaltyDelta} onChangeText={setLoyaltyDelta} keyboardType="numbers-and-punctuation" />
+          <AppInput label="سبب التعديل" value={loyaltyReason} onChangeText={setLoyaltyReason} />
+          <AppButton
+            title={loyaltySubmitting ? 'جاري الحفظ...' : 'تعديل النقاط'}
+            onPress={() => void submitLoyaltyAdjust()}
+            disabled={loyaltySubmitting || !canManageLoyalty}
+          />
+          <MadarSection title="سجل الولاء">
+            <MadarSurface padded={false}>
+              {loyaltyLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
+              {!loyaltyLoading && loyaltyRows.length === 0 ? (
+                <Text style={[styles.note, { padding: spacing.md }]}>لا حركات ولاء</Text>
+              ) : null}
+              {loyaltyRows.map((row, index) => (
+                <AppListItem
+                  key={String(row.id ?? index)}
+                  title={String(row.description ?? row.type ?? row.reference_type ?? 'حركة')}
+                  subtitle={dateText(String(row.created_at ?? ''))}
+                  meta={`${row.points_delta ?? row.points ?? row.amount ?? '—'} نقطة`}
                 />
               ))}
             </MadarSurface>

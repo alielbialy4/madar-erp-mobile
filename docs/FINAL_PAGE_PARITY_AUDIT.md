@@ -1,0 +1,196 @@
+# FINAL PAGE PARITY AUDIT
+
+_Independent zero-gap re-audit — started 2026-11-10 06:34 UTC_  
+_Audit branch: `audit/mobile-zero-gap-page-parity` @ `5aa12bcb`_  
+_Web reference: `front/` @ `7771a489` (local Intelligence WIP present — not modified)_  
+_Backend (READ ONLY): `madar-back/` @ `8fb5d22`_  
+_Prior cert/parity docs: HYPOTHESES ONLY — every row starts NOT AUDITED._
+
+Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` / `VERIFIED` / `BLOCKED` / `NOT APPLICABLE — JUSTIFIED`
+
+## Inventory method (independent)
+
+- Parsed `front/src/Routes/**/*.tsx` path literals
+- Expanded nested splat mounts (`customers`, `products`, `suppliers`, `purchases`, `sales`, `marketing`, `inventory`, `reports`, `intelligence`)
+- Fixed supplier report path to `/suppliers/report/:id` (relative absolute under splat)
+- Excluded `/dev/intelligence-*`, `/404`, `/500` as N/A prototypes/errors
+- Sidebar `buildSidebarMenu.ts` used as cross-check (not sole source)
+- Prior `docs/certification/*` and `FRONTEND_MOBILE_PARITY_MATRIX.md` treated as hypotheses only
+
+## Quantified baseline
+
+| Metric | Value |
+|---|---|
+| Applicable web routes rediscovered | **149** |
+| N/A (dev/error) | **6** |
+| Report nested routes | **53** |
+| Rows VERIFIED | **0** |
+| Rows NOT AUDITED | **149** |
+| Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
+
+## External blockers (carry-forward hypotheses to re-verify)
+
+| ID | Note |
+|---|---|
+| LIVE-API | Empty `EXPO_PUBLIC_DEFAULT_TENANT_SLUG` → `tenant_not_found`; live E2E blocked until isolated tenant |
+| DEVICE | simctl/adb historically unavailable — re-check this audit |
+| P1-V2 | Unmerged `fix/p1-pos-v2-containment-*` — do not activate unapproved V2 pricing |
+
+## Route matrix (seed)
+
+| Web route | Mobile hint (nav map) | Web sources | Mobile sources | Status |
+|---|---|---|---|---|
+| `/` | DashboardTab | — | — | NOT AUDITED |
+| `/activity-logs` | mapped `/activity-logs` | — | — | NOT AUDITED |
+| `/backup` | mapped `/backup` | — | — | NOT AUDITED |
+| `/barcode-print` | mapped `/barcode-print` | — | — | NOT AUDITED |
+| `/branches` | mapped `/branches` | — | — | NOT AUDITED |
+| `/branches/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/branches/:id/multi-register-upgrade` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/branches/:id/register-cutover` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/branches/:id/registers` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/budgets` | mapped `/budgets` | — | — | NOT AUDITED |
+| `/categories` | mapped `/categories` | — | — | NOT AUDITED |
+| `/client-diagnostics` | mapped `/client-diagnostics` | — | — | NOT AUDITED |
+| `/customers` | mapped `/customers` | — | — | NOT AUDITED |
+| `/customers/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/delivery` | mapped `/delivery` | — | — | NOT AUDITED |
+| `/delivery-finance` | mapped `/delivery-finance` | — | — | NOT AUDITED |
+| `/delivery-finance/alerts` | mapped `/delivery-finance/alerts` | — | — | NOT AUDITED |
+| `/delivery-finance/drivers/:driverId` | mapped `/delivery-finance/drivers/:driverId` | — | — | NOT AUDITED |
+| `/delivery-finance/liabilities` | mapped `/delivery-finance/liabilities` | — | — | NOT AUDITED |
+| `/delivery-finance/settlements` | mapped `/delivery-finance/settlements` | — | — | NOT AUDITED |
+| `/delivery-zones` | mapped `/delivery-zones` | — | — | NOT AUDITED |
+| `/dining-halls` | mapped `/dining-halls` | — | — | NOT AUDITED |
+| `/driver-settlements` | mapped `/driver-settlements` | — | — | NOT AUDITED |
+| `/drivers` | mapped `/drivers` | — | — | NOT AUDITED |
+| `/employees` | mapped `/employees` | — | — | NOT AUDITED |
+| `/expenses` | mapped `/expenses` | — | — | NOT AUDITED |
+| `/financial-accounts` | mapped `/financial-accounts` | — | — | NOT AUDITED |
+| `/gift-cards` | mapped `/gift-cards` | — | — | NOT AUDITED |
+| `/hardware-settings` | mapped `/hardware-settings` | — | — | NOT AUDITED |
+| `/import-export` | mapped `/import-export` | — | — | NOT AUDITED |
+| `/intelligence` | mapped `/intelligence` | — | — | NOT AUDITED |
+| `/intelligence/targets` | mapped `/intelligence/targets` | — | — | NOT AUDITED |
+| `/inventory` | mapped `/inventory` | — | — | NOT AUDITED |
+| `/inventory/adjustments` | mapped `/inventory/adjustments` | — | — | NOT AUDITED |
+| `/inventory/adjustments/create` | mapped `/inventory/adjustments/create` | — | — | NOT AUDITED |
+| `/inventory/balances` | mapped `/inventory/balances` | — | — | NOT AUDITED |
+| `/inventory/movements` | mapped `/inventory/movements` | — | — | NOT AUDITED |
+| `/inventory/reorder-rules` | mapped `/inventory/reorder-rules` | — | — | NOT AUDITED |
+| `/inventory/requisitions` | mapped `/inventory/requisitions` | — | — | NOT AUDITED |
+| `/inventory/stock-counts` | mapped `/inventory/stock-counts` | — | — | NOT AUDITED |
+| `/inventory/transfers` | mapped `/inventory/transfers` | — | — | NOT AUDITED |
+| `/inventory/transfers/create` | mapped `/inventory/transfers/create` | — | — | NOT AUDITED |
+| `/inventory/warehouses` | mapped `/inventory/warehouses` | — | — | NOT AUDITED |
+| `/kitchen` | mapped `/kitchen` | — | — | NOT AUDITED |
+| `/kitchen/print-jobs` | mapped `/kitchen/print-jobs` | — | — | NOT AUDITED |
+| `/kitchen/stations` | mapped `/kitchen/stations` | — | — | NOT AUDITED |
+| `/kitchen/ticket/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/login` | AuthStack (intentional) | — | — | NOT AUDITED |
+| `/logout` | AuthStack (intentional) | — | — | NOT AUDITED |
+| `/marketing` | mapped `/marketing` | — | — | NOT AUDITED |
+| `/marketing/coupons` | mapped `/marketing/coupons` | — | — | NOT AUDITED |
+| `/marketing/coupons/:id/edit` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/marketing/coupons/create` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/marketing/promotions` | mapped `/marketing/promotions` | — | — | NOT AUDITED |
+| `/marketing/promotions/:id/edit` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/marketing/promotions/create` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/my-info/admin` | mapped `/my-info/admin` | — | — | NOT AUDITED |
+| `/my-info/staff` | mapped `/my-info/staff` | — | — | NOT AUDITED |
+| `/notifications` | mapped `/notifications` | — | — | NOT AUDITED |
+| `/payments` | mapped `/payments` | — | — | NOT AUDITED |
+| `/pos` | mapped `/pos` | — | — | NOT AUDITED |
+| `/products` | mapped `/products` | — | — | NOT AUDITED |
+| `/products/:id/insights` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/profile` | mapped `/profile` | — | — | NOT AUDITED |
+| `/purchases` | mapped `/purchases` | — | — | NOT AUDITED |
+| `/purchases/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/purchases/create` | mapped `/purchases/create` | — | — | NOT AUDITED |
+| `/purchases/edit/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/purchases/returns` | mapped `/purchases/returns` | — | — | NOT AUDITED |
+| `/purchases/returns/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/purchases/returns/create` | mapped `/purchases/returns/create` | — | — | NOT AUDITED |
+| `/purchases/suppliers` | mapped `/purchases/suppliers` | — | — | NOT AUDITED |
+| `/purchases/suppliers/:id/statement` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/raw-materials` | mapped `/raw-materials` | — | — | NOT AUDITED |
+| `/register-manager` | mapped `/register-manager` | — | — | NOT AUDITED |
+| `/register-reconciliation` | mapped `/register-reconciliation` | — | — | NOT AUDITED |
+| `/register-sessions/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/reports` | mapped `/reports` | — | — | NOT AUDITED |
+| `/reports/budget-vs-actual` | mapped `/reports/budget-vs-actual` | — | — | NOT AUDITED |
+| `/reports/customers/aging` | mapped `/reports/customers/aging` | — | — | NOT AUDITED |
+| `/reports/customers/loyalty` | mapped `/reports/customers/loyalty` | — | — | NOT AUDITED |
+| `/reports/customers/wallet` | mapped `/reports/customers/wallet` | — | — | NOT AUDITED |
+| `/reports/delivery` | mapped `/reports/delivery` | — | — | NOT AUDITED |
+| `/reports/dining` | mapped `/reports/dining` | — | — | NOT AUDITED |
+| `/reports/dining/reservations` | mapped `/reports/dining/reservations` | — | — | NOT AUDITED |
+| `/reports/expenses` | mapped `/reports/expenses` | — | — | NOT AUDITED |
+| `/reports/expenses/detail` | mapped `/reports/expenses/detail` | — | — | NOT AUDITED |
+| `/reports/financial-accounts` | mapped `/reports/financial-accounts` | — | — | NOT AUDITED |
+| `/reports/gift-cards` | mapped `/reports/gift-cards` | — | — | NOT AUDITED |
+| `/reports/inventory/expiry` | mapped `/reports/inventory/expiry` | — | — | NOT AUDITED |
+| `/reports/inventory/movements` | mapped `/reports/inventory/movements` | — | — | NOT AUDITED |
+| `/reports/inventory/raw-materials` | mapped `/reports/inventory/raw-materials` | — | — | NOT AUDITED |
+| `/reports/inventory/stock-adjustments` | mapped `/reports/inventory/stock-adjustments` | — | — | NOT AUDITED |
+| `/reports/inventory/stock-counts` | mapped `/reports/inventory/stock-counts` | — | — | NOT AUDITED |
+| `/reports/inventory/stock-transfers` | mapped `/reports/inventory/stock-transfers` | — | — | NOT AUDITED |
+| `/reports/inventory/valuation` | mapped `/reports/inventory/valuation` | — | — | NOT AUDITED |
+| `/reports/inventory/warehouse-utilization` | mapped `/reports/inventory/warehouse-utilization` | — | — | NOT AUDITED |
+| `/reports/legacy` | mapped `/reports/legacy` | — | — | NOT AUDITED |
+| `/reports/marketing/coupons` | mapped `/reports/marketing/coupons` | — | — | NOT AUDITED |
+| `/reports/marketing/promotions` | mapped `/reports/marketing/promotions` | — | — | NOT AUDITED |
+| `/reports/operations/cash-drawer` | mapped `/reports/operations/cash-drawer` | — | — | NOT AUDITED |
+| `/reports/operations/device-sync-manifest` | mapped `/reports/operations/device-sync-manifest` | — | — | NOT AUDITED |
+| `/reports/operations/drawer-reconciliation` | mapped `/reports/operations/drawer-reconciliation` | — | — | NOT AUDITED |
+| `/reports/operations/driver-settlements` | mapped `/reports/operations/driver-settlements` | — | — | NOT AUDITED |
+| `/reports/operations/kitchen-performance` | mapped `/reports/operations/kitchen-performance` | — | — | NOT AUDITED |
+| `/reports/operations/multi-register-rollout` | mapped `/reports/operations/multi-register-rollout` | — | — | NOT AUDITED |
+| `/reports/operations/offline-sync` | mapped `/reports/operations/offline-sync` | — | — | NOT AUDITED |
+| `/reports/overview` | mapped `/reports/overview` | — | — | NOT AUDITED |
+| `/reports/partner` | mapped `/reports/partner` | — | — | NOT AUDITED |
+| `/reports/products/variants` | mapped `/reports/products/variants` | — | — | NOT AUDITED |
+| `/reports/profit-loss` | mapped `/reports/profit-loss` | — | — | NOT AUDITED |
+| `/reports/purchase-returns-by-category` | mapped `/reports/purchase-returns-by-category` | — | — | NOT AUDITED |
+| `/reports/purchase-returns-by-product` | mapped `/reports/purchase-returns-by-product` | — | — | NOT AUDITED |
+| `/reports/recipes` | mapped `/reports/recipes` | — | — | NOT AUDITED |
+| `/reports/sales-returns-by-category` | mapped `/reports/sales-returns-by-category` | — | — | NOT AUDITED |
+| `/reports/sales-returns-by-product` | mapped `/reports/sales-returns-by-product` | — | — | NOT AUDITED |
+| `/reports/sales/by-category` | mapped `/reports/sales/by-category` | — | — | NOT AUDITED |
+| `/reports/sales/by-product` | mapped `/reports/sales/by-product` | — | — | NOT AUDITED |
+| `/reports/sales/category-detail` | mapped `/reports/sales/category-detail` | — | — | NOT AUDITED |
+| `/reports/sales/dashboard` | mapped `/reports/sales/dashboard` | — | — | NOT AUDITED |
+| `/reports/sales/hourly` | mapped `/reports/sales/hourly` | — | — | NOT AUDITED |
+| `/reports/sales/layaway` | mapped `/reports/sales/layaway` | — | — | NOT AUDITED |
+| `/reports/sales/product-detail` | mapped `/reports/sales/product-detail` | — | — | NOT AUDITED |
+| `/reports/sales/refunds` | mapped `/reports/sales/refunds` | — | — | NOT AUDITED |
+| `/reports/sales/tax` | mapped `/reports/sales/tax` | — | — | NOT AUDITED |
+| `/reports/saved` | mapped `/reports/saved` | — | — | NOT AUDITED |
+| `/reports/shifts` | mapped `/reports/shifts` | — | — | NOT AUDITED |
+| `/reports/suppliers/aging` | mapped `/reports/suppliers/aging` | — | — | NOT AUDITED |
+| `/reports/suppliers/payments` | mapped `/reports/suppliers/payments` | — | — | NOT AUDITED |
+| `/reports/suppliers/requisitions` | mapped `/reports/suppliers/requisitions` | — | — | NOT AUDITED |
+| `/reports/treasury` | mapped `/reports/treasury` | — | — | NOT AUDITED |
+| `/sales` | mapped `/sales` | — | — | NOT AUDITED |
+| `/sales-channels` | mapped `/sales-channels` | — | — | NOT AUDITED |
+| `/sales/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/sales/layaway` | mapped `/sales/layaway` | — | — | NOT AUDITED |
+| `/sales/products` | mapped `/sales/products` | — | — | NOT AUDITED |
+| `/sales/returns` | mapped `/sales/returns` | — | — | NOT AUDITED |
+| `/sales/returns/create` | mapped `/sales/returns/create` | — | — | NOT AUDITED |
+| `/settings` | mapped `/settings` | — | — | NOT AUDITED |
+| `/shifts` | mapped `/shifts` | — | — | NOT AUDITED |
+| `/supplier-payments` | mapped `/supplier-payments` | — | — | NOT AUDITED |
+| `/suppliers` | mapped `/suppliers` | — | — | NOT AUDITED |
+| `/suppliers/` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/suppliers/report/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/vaults` | mapped `/vaults` | — | — | NOT AUDITED |
+| `/vaults/archive` | mapped `/vaults/archive` | — | — | NOT AUDITED |
+| `/vaults/transactions` | mapped `/vaults/transactions` | — | — | NOT AUDITED |
+| `/vaults/transactions/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/waiter` | mapped `/waiter` | — | — | NOT AUDITED |
+
+## Deep-audit log
+
+_Entries appended as pages are opened, compared, fixed, and evidenced._
+

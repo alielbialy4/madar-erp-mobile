@@ -8,6 +8,7 @@ import { useNetworkStore } from '@/store/networkStore';
 import { normalizeApiError } from '@/utils/errors';
 import { extractArray, extractData } from '@/utils/data';
 import { lineUnitPriceWithOptions } from '@/utils/cartPricing';
+import { hydrateCartLineFromServerItem } from '@/utils/hydrateCartLineFromServer';
 import {
   deleteLocalHeldCart,
   getLocalHeldCarts,
@@ -212,18 +213,9 @@ export async function restoreHeldCart(item: HeldCartListItem): Promise<RestoredH
   if (!cartData) throw new Error('تعذر استعادة السلة');
 
   const rawItems = Array.isArray(cartData.cart_items) ? cartData.cart_items : [];
-  const lines: CartLine[] = rawItems.map((item: Record<string, unknown>) => ({
-    product_id: Number(item.product_id),
-    product_name: String(item.product_name ?? `منتج #${item.product_id}`),
-    quantity: Number(item.quantity) || 1,
-    unit_price: Number(item.unit_price) || 0,
-    discount: Number(item.discount) || 0,
-    unit_id: item.unit_id != null ? Number(item.unit_id) : null,
-    variant_id: item.variant_id != null ? String(item.variant_id) : null,
-    variant_name: item.variant_name != null ? String(item.variant_name) : null,
-    notes: item.notes != null ? String(item.notes) : undefined,
-    selected_options: item.selected_options as CartLine['selected_options'],
-  }));
+  const lines: CartLine[] = rawItems.map((item: Record<string, unknown>) =>
+    hydrateCartLineFromServerItem(item),
+  );
 
   const meta = (cartData.hold_meta ?? {}) as Record<string, unknown>;
   const manualDisc =

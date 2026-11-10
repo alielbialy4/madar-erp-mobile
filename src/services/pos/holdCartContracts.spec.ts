@@ -23,4 +23,6 @@ assert.match(pos, /tax=\{checkoutTotals\.tax\}/);
 const local = readFileSync(join(__dirname, 'heldCartsLocal.ts'), 'utf8');
 assert.match(local, /promotion_discount\?:/);
 
+assert.match(service, /hydrateCartLineFromServerItem/);
+
 console.log('holdCartContracts.spec.ts: OK');

@@ -94,7 +94,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-031 | **UNVERIFIED** | Local promo enrich uses inclusive unit_price |
 | CERT-GAP-032 | **UNVERIFIED** | Pending takeaway draft stamps client_cart_line_id |
 | CERT-GAP-033 | **UNVERIFIED** | Hold restore splits inclusive unit_price vs option snapshots |
-| CERT-GAP-034 | **PARTIAL** | Kitchen line fields stamped/hydrated; add-to-cart route resolve still missing |
+| CERT-GAP-034 | **UNVERIFIED** | Kitchen line metadata stamp/hydrate + addProduct route resolve |
 
 ---
 

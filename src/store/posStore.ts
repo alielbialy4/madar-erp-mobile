@@ -355,23 +355,51 @@ export const usePosStore = create<PosState>((set, get) => ({
       ? channelUnitPriceFromProduct(product, channelId, variantId, resolvedUnitId)
       : unitSellingPrice(product, variantId, resolvedUnitId);
 
+    const newLine = {
+      product_id: product.id,
+      product_name: product.name,
+      quantity: 1,
+      unit_price: unitPrice,
+      discount: 0,
+      unit_id: resolvedUnitId,
+      variant_id: variantId,
+      variant_name: variant?.name ?? null,
+      selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
+    };
     set({
-      cart: [
-        ...current,
-        {
-          product_id: product.id,
-          product_name: product.name,
-          quantity: 1,
-          unit_price: unitPrice,
-          discount: 0,
-          unit_id: resolvedUnitId,
-          variant_id: variantId,
-          variant_name: variant?.name ?? null,
-          selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
-        },
-      ],
+      cart: [...current, newLine],
       error: null,
     });
+
+    const branchId = useBranchStore.getState().activeBranch?.id;
+    if (branchId) {
+      const lineKey = cartLineKey(newLine);
+      void import('@/services/printing/kitchenRoutingResolver')
+        .then(({ resolveKitchenRouteForProduct }) =>
+          resolveKitchenRouteForProduct(branchId, {
+            id: product.id,
+            name: product.name,
+            category_id: product.category_id ?? null,
+          }),
+        )
+        .then((route) => {
+          set((state) => ({
+            cart: state.cart.map((line) =>
+              cartLineKey(line) === lineKey
+                ? {
+                    ...line,
+                    kitchen_route_type: route.kitchen_route_type,
+                    kitchen_printer_id: route.kitchen_printer_id,
+                    kitchen_station_id: route.kitchen_station_id,
+                  }
+                : line,
+            ),
+          }));
+        })
+        .catch(() => {
+          /* routing snapshot optional offline */
+        });
+    }
   },
 
   updateQuantity: (lineKey, delta) => {

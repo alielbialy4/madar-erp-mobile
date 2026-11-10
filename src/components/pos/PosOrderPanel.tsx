@@ -5,6 +5,7 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { AppButton } from '@/components/ui';
 import { FinancialValue } from '@/components/madar';
 import { PosOrderModeToggle } from '@/components/pos/PosOrderModeToggle';
+import { SalesChannelChips } from '@/components/pos/SalesChannelChips';
 import { AppEmptyState, useAppDialog } from '@/components/feedback';
 import { flexRow, rtlDirection, textLtr, textStart, appWritingDirection } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -203,6 +204,7 @@ export function PosOrderPanelInner({
           onSelectDineIn={onSelectDineIn}
           disabled={orderModeDisabled}
         />
+        <SalesChannelChips disabled={orderModeDisabled || Boolean(selectedTableId)} />
       </View>
 
       {shiftError ? (

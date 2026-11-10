@@ -169,6 +169,28 @@ export type Product = {
     gross_margin?: number;
     margin_percentage?: number | null;
   };
+  /** Signed/channel quotes from POS sync — never invent tokens on device. */
+  sales_channel_pricing?: Record<
+    string,
+    {
+      price?: number | null;
+      exact_price?: number | null;
+      markup_percent?: number | null;
+      rounding_increment?: number | null;
+      rounding_mode?: 'nearest' | 'up' | 'down' | string | null;
+      pricing_version?: number | null;
+      token?: string | null;
+    }
+  >;
+};
+
+export type PosSalesChannel = {
+  id: string;
+  slug?: string | null;
+  name: string;
+  is_active?: boolean;
+  pricing_version?: number | null;
+  requires_external_reference?: boolean;
 };
 
 export type ProductOptionGroup = {
@@ -313,6 +335,8 @@ export type SaleItemPayload = {
   unit_id?: number | null;
   variant_id?: string | null;
   selected_options?: { product_option_group_id: number; option_ids: number[] }[];
+  /** Signed channel price token from catalog — required when selling via a sales channel. */
+  channel_price_token?: string | null;
 };
 
 export type SalePayload = {
@@ -346,6 +370,9 @@ export type SalePayload = {
   layaway_terms?: LayawayTerms | null;
   delivery_zone_id?: string | null;
   service_charge?: number;
+  sales_channel_id?: string | null;
+  sales_channel_pricing_version?: number | null;
+  external_order_reference?: string | null;
 };
 
 /** Canonical sale payment allocation. The financial account is the source of truth.
@@ -400,6 +427,7 @@ export type PosCatalog = {
   coupons?: Coupon[];
   promotions?: CatalogPromotion[];
   delivery_zones?: DeliveryZone[];
+  sales_channels?: PosSalesChannel[];
   vaults?: Vault[];
   financial_accounts?: FinancialAccount[];
   warehouses?: Warehouse[];

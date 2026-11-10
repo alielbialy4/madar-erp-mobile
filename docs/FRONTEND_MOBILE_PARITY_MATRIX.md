@@ -14,7 +14,7 @@ Never mark `VERIFIED` without executable evidence (typecheck/tests/runtime).
 | Dashboard | `/` | `GET /dashboard/*` | `dashboard/DashboardScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Branch/global/cashier views exist; widgets vs web still expanding |
 | Profile | `/profile` | `GET /auth/me` | `settings/ProfileScreen` | — | **IMPLEMENTED** | Mapped in nav this batch |
 | Admin/Staff info | `/my-info/*` | `/mcp/commissions*`, `/employee/commissions*` | `employees/AdminCommissionsScreen`, `StaffCommissionsScreen` | Chart polish vs web | **IMPLEMENTED** | Commission list/history screens + profile shortcuts |
-| POS | `/pos` | `/pos/* + sync` | `pos/POSScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Core cart/pay/offline exist; continuous parity ongoing |
+| POS | `/pos` | `/pos/* + sync` | `pos/POSScreen` | Held-cart channel draft persistence polish; deeper promotion/channel edge cases | **PARTIAL** | Core cart/pay/offline + sales-channel chips/pricing/tokens/checkout fields |
 | Waiter | `/waiter` | `/waiter/*` | `dining/WaiterPosScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Present; compare table/order edge cases |
 | Sales list/detail | `/sales` | `/sales` | `sales/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List+detail+refunds+layaway exist |
 | Sales by product | `/sales/products` | `/sales/products` | `sales/SalesByProductScreen` | — | **IMPLEMENTED** | Nav mapped |

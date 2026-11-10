@@ -1,9 +1,11 @@
 import { create } from 'zustand';
-import type { CartLineSelectedOption, CatalogPromotion, Category, Coupon, Customer, DeliveryZone, FinancialAccount, LayawayTerms, Product, SalePayload } from '@/types/api';
+import type { CartLineSelectedOption, CatalogPromotion, Category, Coupon, Customer, DeliveryZone, FinancialAccount, LayawayTerms, PosSalesChannel, Product, SalePayload } from '@/types/api';
 import { cartLineKey, type CartLine } from '@/utils/cartLine';
 import { cartLineGross, lineUnitPriceWithOptions } from '@/utils/cartPricing';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, resolvePosCatalogSettings, type PosOrderType } from '@/utils/posTotals';
 import { unitMeta, unitSellingPrice } from '@/utils/posUnitPrice';
+import { channelPriceToken, channelUnitPriceFromProduct } from '@/utils/salesChannelPricing';
+import { restoreSalesChannelDraft } from '@/utils/salesChannelDraftRecovery';
 import { giftCardsAPI } from '@/api/giftCards';
 import { diningAPI } from '@/api/dining';
 import { pullFullPosCatalog } from '@/api/sync';
@@ -50,9 +52,12 @@ type PosState = {
   coupons: Coupon[];
   promotions: CatalogPromotion[];
   deliveryZones: DeliveryZone[];
+  salesChannels: PosSalesChannel[];
   financialAccounts: FinancialAccount[];
   cart: CartLine[];
   selectedCustomer: Customer | null;
+  salesChannelId: string | null;
+  externalOrderReference: string;
   loading: boolean;
   error: string | null;
   lastSyncedAt: string | null;
@@ -75,6 +80,8 @@ type PosState = {
   removeLine: (lineKey: string) => void;
   clearCart: () => void;
   setCustomer: (customer: Customer | null) => void;
+  setSalesChannel: (channelId: string | null) => void;
+  setExternalOrderReference: (value: string) => void;
   submitSale: (
     paymentType: SalePayload['payment_type'],
     paid: number,
@@ -99,6 +106,7 @@ type PosState = {
     customer: Customer | null,
     manualDiscount: number,
     appliedCoupon: { coupon: Coupon; discount: number } | null,
+    channelDraft?: { salesChannelId?: string | null; externalOrderReference?: string | null },
   ) => void;
   resetSession: () => void;
 };
@@ -222,6 +230,7 @@ function applyCatalogToState(catalog: import('@/types/api').PosCatalog, lastSync
     coupons: catalog.coupons ?? [],
     promotions: (catalog.promotions ?? []) as CatalogPromotion[],
     deliveryZones: catalog.delivery_zones ?? [],
+    salesChannels: (catalog.sales_channels ?? []).filter((channel) => channel?.is_active !== false),
     financialAccounts: catalog.financial_accounts ?? [],
     catalogSettings: resolvePosCatalogSettings(catalog),
     openShiftId: catalog.open_shift?.id ? String(catalog.open_shift.id) : null,
@@ -246,9 +255,12 @@ export const usePosStore = create<PosState>((set, get) => ({
   coupons: [],
   promotions: [],
   deliveryZones: [],
+  salesChannels: [],
   financialAccounts: [],
   cart: [],
   selectedCustomer: null,
+  salesChannelId: null,
+  externalOrderReference: '',
   loading: false,
   error: null,
   lastSyncedAt: null,
@@ -316,6 +328,11 @@ export const usePosStore = create<PosState>((set, get) => ({
 
   addProduct: (product, selectedOptions, variant, unitId) => {
     const current = get().cart;
+    const channelId = get().salesChannelId;
+    if (channelId && !product.sales_channel_pricing?.[channelId]?.token) {
+      set({ error: 'هذا المنتج غير مسعّر لقناة البيع المحددة.' });
+      return;
+    }
     const variantId = variant?.id ?? null;
     const uMeta = unitMeta(product, unitId);
     const resolvedUnitId = uMeta?.id ?? null;
@@ -332,6 +349,10 @@ export const usePosStore = create<PosState>((set, get) => ({
       return;
     }
 
+    const unitPrice = channelId
+      ? channelUnitPriceFromProduct(product, channelId, variantId, resolvedUnitId)
+      : unitSellingPrice(product, variantId, resolvedUnitId);
+
     set({
       cart: [
         ...current,
@@ -339,7 +360,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           product_id: product.id,
           product_name: product.name,
           quantity: 1,
-          unit_price: unitSellingPrice(product, variantId, resolvedUnitId),
+          unit_price: unitPrice,
           discount: 0,
           unit_id: resolvedUnitId,
           variant_id: variantId,
@@ -347,6 +368,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
         },
       ],
+      error: null,
     });
   },
 
@@ -359,14 +381,62 @@ export const usePosStore = create<PosState>((set, get) => ({
   },
 
   removeLine: (lineKey) => set((state) => ({ cart: state.cart.filter((line) => cartLineKey(line) !== lineKey) })),
-  clearCart: () => set({ cart: [], selectedCustomer: null, appliedCoupon: null }),
+  clearCart: () => set({ cart: [], selectedCustomer: null, appliedCoupon: null, salesChannelId: null, externalOrderReference: '' }),
   setCustomer: (customer) => set({ selectedCustomer: customer }),
   setWalletBalance: (balance) => set({ walletBalance: balance }),
   setPointsBalance: (points) => set({ pointsBalance: points }),
   setAppliedCoupon: (coupon) => set({ appliedCoupon: coupon }),
+  setExternalOrderReference: (value) => set({ externalOrderReference: value }),
+  setSalesChannel: (channelId) => {
+    const products = get().products;
+    if (!channelId) {
+      const restored = restoreSalesChannelDraft({
+        requestedChannelId: null,
+        externalOrderReference: '',
+        lines: get().cart,
+        products,
+      });
+      set({
+        salesChannelId: null,
+        externalOrderReference: '',
+        cart: restored.lines,
+        error: null,
+      });
+      return;
+    }
+    const blocked = get().cart.some((line) => {
+      const product = products.find((entry) => Number(entry.id) === Number(line.product_id));
+      return !product?.sales_channel_pricing?.[channelId]?.token;
+    });
+    if (blocked) {
+      set({ error: 'بعض أصناف السلة غير مسعّرة لهذه القناة. أفرغ السلة أو اختر قناة أخرى.' });
+      return;
+    }
+    const cart = get().cart.map((line) => {
+      const product = products.find((entry) => Number(entry.id) === Number(line.product_id));
+      if (!product) return line;
+      return {
+        ...line,
+        unit_price: channelUnitPriceFromProduct(product, channelId, line.variant_id ?? null, line.unit_id ?? null),
+      };
+    });
+    set({ salesChannelId: channelId, cart, error: null });
+  },
 
-  restoreCartFromHold: (lines, customer, manualDiscount, appliedCoupon) => {
-    set({ cart: lines, selectedCustomer: customer, appliedCoupon });
+  restoreCartFromHold: (lines, customer, _manualDiscount, appliedCoupon, channelDraft) => {
+    const restored = restoreSalesChannelDraft({
+      requestedChannelId: channelDraft?.salesChannelId ?? null,
+      externalOrderReference: channelDraft?.externalOrderReference,
+      lines,
+      products: get().products,
+    });
+    set({
+      cart: restored.lines,
+      selectedCustomer: customer,
+      appliedCoupon,
+      salesChannelId: restored.salesChannelId,
+      externalOrderReference: restored.externalOrderReference,
+    });
   },
 
   submitSale: async (paymentType, paid, notes, splitLines, couponData, manualDiscount = 0, extras) => {
@@ -448,6 +518,17 @@ export const usePosStore = create<PosState>((set, get) => ({
       }
     }
 
+    const selectedChannel = get().salesChannels.find((channel) => channel.id === get().salesChannelId) ?? null;
+    if (selectedChannel?.requires_external_reference && !get().externalOrderReference.trim()) {
+      return { ok: false, message: 'مرجع الطلب الخارجي مطلوب لهذه القناة.' };
+    }
+    if (selectedChannel && get().cart.some((line) => {
+      const product = get().products.find((entry) => Number(entry.id) === Number(line.product_id));
+      return !channelPriceToken(product, selectedChannel.id);
+    })) {
+      return { ok: false, message: 'بعض أصناف السلة بلا توكن تسعير موقّع للقناة المحددة.' };
+    }
+
     const clientUuid = extras?.clientUuid ?? createUuid();
     const shiftId = extras?.shiftId ?? get().openShiftId;
     const warehouseId = extras?.warehouseId ?? get().defaultWarehouseId;
@@ -465,18 +546,22 @@ export const usePosStore = create<PosState>((set, get) => ({
       register_session_id: registerSessionId,
       warehouse_id: warehouseId,
       customer_id: get().selectedCustomer?.id ?? null,
-      items: cart.map((line) => ({
-        product_id: line.product_id,
-        quantity: line.quantity,
-        unit_price: lineUnitPriceWithOptions(line),
-        discount: line.discount,
-        unit_id: line.unit_id ?? null,
-        variant_id: line.variant_id ?? null,
-        selected_options: line.selected_options?.map((so) => ({
-          product_option_group_id: so.product_option_group_id,
-          option_ids: so.options.map((o) => o.product_option_id),
-        })),
-      })),
+      items: cart.map((line) => {
+        const product = get().products.find((entry) => Number(entry.id) === Number(line.product_id));
+        return {
+          product_id: line.product_id,
+          quantity: line.quantity,
+          unit_price: lineUnitPriceWithOptions(line),
+          discount: line.discount,
+          unit_id: line.unit_id ?? null,
+          variant_id: line.variant_id ?? null,
+          selected_options: line.selected_options?.map((so) => ({
+            product_option_group_id: so.product_option_group_id,
+            option_ids: so.options.map((o) => o.product_option_id),
+          })),
+          channel_price_token: channelPriceToken(product, get().salesChannelId) ?? null,
+        };
+      }),
       subtotal: checkout.gross,
       tax: checkout.tax,
       discount: checkout.invoiceDiscount,
@@ -496,6 +581,17 @@ export const usePosStore = create<PosState>((set, get) => ({
       delivery_phone: orderType === 'delivery' ? extras?.deliveryPhone : undefined,
       delivery_zone_id: orderType === 'delivery' ? (extras?.deliveryZoneId ?? null) : null,
       service_charge: checkout.serviceCharge,
+      sales_channel_id: get().salesChannelId,
+      sales_channel_pricing_version:
+        get().salesChannels.find((channel) => channel.id === get().salesChannelId)?.pricing_version ??
+        (get().salesChannelId
+          ? get().products.find((product) => product.sales_channel_pricing?.[get().salesChannelId!])?.sales_channel_pricing?.[
+              get().salesChannelId!
+            ]?.pricing_version ?? null
+          : null),
+      external_order_reference: get().salesChannelId
+        ? get().externalOrderReference.trim() || null
+        : null,
       payment_lines: splitLines
         ? buildCanonicalSplitPaymentLines(
           splitLines,
@@ -727,9 +823,12 @@ export const usePosStore = create<PosState>((set, get) => ({
       coupons: [],
       promotions: [],
       deliveryZones: [],
+      salesChannels: [],
       financialAccounts: [],
       cart: [],
       selectedCustomer: null,
+      salesChannelId: null,
+      externalOrderReference: '',
       loading: false,
       error: null,
       lastSyncedAt: null,

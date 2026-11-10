@@ -289,9 +289,10 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 ## Exact resume (2026-11-10)
 
 - Branch: `audit/mobile-zero-gap-page-parity`
-- Tip: `c6fbcf07`
-- Remaining matrix `NOT AUDITED`: ~34 rows (budgets, drivers, delivery-finance, hardware, profile, etc.)
-- Live tenant/device: still BLOCKED
-- Verdict: **PARTIAL PARITY — REMAINING WORK** (0 VERIFIED)
+- Tip: `7b46e4c2` (+ docs recount commit)
+- Matrix: 0 NOT AUDITED / 33 PARTIAL / 112 IBU / 0 VERIFIED / 4 N/A
+- Live tenant/device: still BLOCKED → cannot promote to VERIFIED
+- Next: adversarial financial fixtures + deep behavior audits on PARTIAL pages; device when unblocked
+- Verdict: **PARTIAL PARITY — REMAINING WORK** (0% evidence-backed VERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED. Goal remains active.

@@ -1,10 +1,10 @@
 # FINAL PAGE PARITY AUDIT
 
 _Independent zero-gap re-audit — started 2026-11-10 06:34 UTC_  
-_Audit branch: `audit/mobile-zero-gap-page-parity` @ `5aa12bcb`_  
+_Audit branch: `audit/mobile-zero-gap-page-parity` @ `7b46e4c2`_  
 _Web reference: `front/` @ `7771a489` (local Intelligence WIP present — not modified)_  
 _Backend (READ ONLY): `madar-back/` @ `8fb5d22`_  
-_Prior cert/parity docs: HYPOTHESES ONLY — every row starts NOT AUDITED._
+_Prior cert/parity docs: HYPOTHESES ONLY — do not trust prior completion claims._
 
 Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` / `VERIFIED` / `BLOCKED` / `NOT APPLICABLE — JUSTIFIED`
 
@@ -25,9 +25,10 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **11** (`…` + `/customers`, `/purchases*`) |
-| Rows IMPLEMENTED BUT UNVERIFIED | **13** (inventory suite + products) |
-| Rows NOT AUDITED | **~118** |
+| Rows PARTIAL | **33** |
+| Rows IMPLEMENTED BUT UNVERIFIED | **112** |
+| Rows NOT APPLICABLE — JUSTIFIED | **4** |
+| Rows NOT AUDITED | **0** (all routes classified; none live-verified) |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)

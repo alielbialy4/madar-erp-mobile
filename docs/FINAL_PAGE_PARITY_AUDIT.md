@@ -25,8 +25,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **1** (`/pos`) |
-| Rows NOT AUDITED | **148** |
+| Rows PARTIAL | **2** (`/pos`, `/delivery`) |
+| Rows NOT AUDITED | **147** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -55,7 +55,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/client-diagnostics` | mapped `/client-diagnostics` | — | — | NOT AUDITED |
 | `/customers` | mapped `/customers` | — | — | NOT AUDITED |
 | `/customers/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/delivery` | mapped `/delivery` | — | — | NOT AUDITED |
+| `/delivery` | mapped `/delivery` | `front/src/pages/Delivery/tracking/**` | `screens/delivery/DeliveryScreen.tsx`, `DeliveryDetailScreen.tsx` | PARTIAL |
 | `/delivery-finance` | mapped `/delivery-finance` | — | — | NOT AUDITED |
 | `/delivery-finance/alerts` | mapped `/delivery-finance/alerts` | — | — | NOT AUDITED |
 | `/delivery-finance/drivers/:driverId` | mapped `/delivery-finance/drivers/:driverId` | — | — | NOT AUDITED |
@@ -219,4 +219,22 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 **Tests executed:** `posDeliveryFee.spec.ts`, `posBarcodeScan.spec.ts`, `posFeatures.spec.ts`, `paymentAvailability.spec.ts`, `salePayloadContracts.spec.ts`, `tsc --noEmit`  
 **Screenshots / device:** none (BLOCKED — empty tenant slug; Android assemble missing expo.modules.font/securestore on classpath)  
 **Final status:** **PARTIAL** — not VERIFIED until live checkout + remaining POS action audit
+
+### `/delivery` — PARTIAL (2026-11-10)
+
+**Web sources:** `DeliveryTrackingPage`, `DeliveryListView`, `DeliveryDetailDrawer`, `CollectAmountDialog`, `deliveryStatusConfig`, `deliveryWorkflow`  
+**Mobile sources:** `DeliveryScreen`, `DeliveryDetailScreen`, `utils/deliveryStatus`, `utils/deliveryCodCollect`  
+**APIs:** `GET /deliveries/tracking`, `GET /deliveries/:id`, `POST .../assign`, `PATCH .../status` (+ COD fields)
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Next-status map forced linear picked_up→in_transit; web/backend allow deliver/fail from assigned/picked_up | Ops workflow | **FIXED** — `DELIVERY_NEXT_STATUS` aligned to backend `canTransitionTo` + web map |
+| 2 | COD collect missing driver-net mistake guard + explicit partial confirmation | Financial COD mis-post | **FIXED** — `validateDeliveryCodCollect` + UI checkbox/handover preview |
+| 3 | List missing collection_method / collection_status / unassigned filters | Ops filtering | **FIXED** — query params + filters on `DeliveryScreen` |
+| 4 | History missing cancelled | Coverage | **FIXED** |
+| 5 | Live poll (~25s) / offline cache | Freshness | Remaining — pull-to-refresh only |
+| 6 | Board/KPI lane UX | Visual | N/A mobile list adaptation |
+
+**Tests:** `deliveryCodCollect.spec.ts`, `deliveryStatus.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
 

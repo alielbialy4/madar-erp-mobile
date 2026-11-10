@@ -52,8 +52,24 @@ Zero-gap functional parity: independently rediscover every web capability, audit
 
 Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline queue adversarial) → `/delivery` → dining → inventory. Do not mark VERIFIED without live evidence.
 
+## Checkpoint — `/delivery` tracking remediation
+
+**Date:** 2026-11-10  
+**Status:** `/delivery` → **PARTIAL**
+
+### Gaps closed
+
+1. Status transition map vs backend/web (deliver/fail from with_driver)
+2. COD collect driver-net rejection + partial explicit confirm
+3. Tracking filters: collection method/status, unassigned, cancelled history
+
+### Remaining on `/delivery`
+
+- Auto-poll / offline tracking cache (web ~25s poll)
+- Live/device verification still BLOCKED
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; 1/149 PARTIAL)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; 2/149 PARTIAL)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

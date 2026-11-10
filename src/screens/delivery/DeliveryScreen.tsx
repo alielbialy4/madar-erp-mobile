@@ -31,11 +31,29 @@ const historyStatuses = [
   { label: 'تم التوصيل', value: 'delivered' },
   { label: 'فشل', value: 'failed' },
   { label: 'مرتجع', value: 'returned' },
+  { label: 'ملغى', value: 'cancelled' },
+];
+
+const collectionMethodFilters = [
+  { label: 'كل طرق التحصيل', value: '' },
+  { label: 'مع السائق', value: 'driver' },
+  { label: 'عند الكاشير', value: 'cashier' },
+];
+
+const collectionStatusFilters = [
+  { label: 'كل حالات التحصيل', value: '' },
+  { label: 'بانتظار التحصيل', value: 'pending' },
+  { label: 'محصّل', value: 'collected' },
+  { label: 'جزئي معتمد', value: 'partial_collected' },
+  { label: 'مسوّى', value: 'settled' },
 ];
 
 export function DeliveryScreen({ navigation }: { navigation: any }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
+  const [collectionMethod, setCollectionMethod] = useState('');
+  const [collectionStatus, setCollectionStatus] = useState('');
+  const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [view, setView] = useState<DeliveryView>('active');
   const debounced = useDebouncedValue(query);
 
@@ -43,9 +61,12 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
     () => ({
       ...(debounced ? { search: debounced } : {}),
       ...(status ? { status } : {}),
+      ...(collectionMethod ? { collection_method: collectionMethod } : {}),
+      ...(collectionStatus ? { collection_status: collectionStatus } : {}),
+      ...(unassignedOnly ? { unassigned: 1 } : {}),
       include_completed: view === 'history' ? 100 : 30,
     }),
-    [debounced, status, view],
+    [debounced, status, collectionMethod, collectionStatus, unassignedOnly, view],
   );
   const loader = useCallback(() => deliveriesAPI.tracking(params), [params]);
   const { data, loading, refreshing, error, refresh } = useAsyncResource<DeliveryTrackingResponse>(loader);
@@ -61,6 +82,7 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
   const setDeliveryView = (next: DeliveryView) => {
     setView(next);
     setStatus('');
+    if (next === 'history') setUnassignedOnly(false);
   };
 
   return (
@@ -89,6 +111,32 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
             onChange={(value) => setStatus(value ?? '')}
             options={view === 'active' ? activeStatuses : historyStatuses}
           />
+          <AppSelect
+            label="طريقة التحصيل"
+            value={collectionMethod || null}
+            onChange={(value) => setCollectionMethod(value ?? '')}
+            options={collectionMethodFilters}
+          />
+          <AppSelect
+            label="حالة التحصيل"
+            value={collectionStatus || null}
+            onChange={(value) => setCollectionStatus(value ?? '')}
+            options={collectionStatusFilters}
+          />
+          {view === 'active' ? (
+            <AppSegmentedControl
+              value={unassignedOnly ? 'unassigned' : 'all'}
+              onChange={(value) => {
+                const next = value === 'unassigned';
+                setUnassignedOnly(next);
+                if (next) setStatus('pending');
+              }}
+              options={[
+                { label: 'الكل', value: 'all' },
+                { label: 'بدون سائق', value: 'unassigned' },
+              ]}
+            />
+          ) : null}
         </View>
       }
       hero={{

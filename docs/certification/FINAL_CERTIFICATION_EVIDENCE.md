@@ -141,7 +141,7 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ `ca2ca954`): **0/148** route PASS · `npm run test:unit` exit 0 (includes new cert specs) · lint exit 1 (206 errors) · API `tenant_not_found` without slug · Android assemble **FAIL** · device tooling **BLOCKED** · sidebar link ParityModule fallthrough **0/63** · inventory deep-nav ParityModule **0** after CERT-GAP-008.
+Checkpoint metrics (@ `7e8f4c6b`): **0/148** route PASS · `npm run test:unit` exit 0 (includes new cert specs) · lint exit 1 (206 errors) · API `tenant_not_found` without slug · Android assemble **FAIL** · device tooling **BLOCKED** · sidebar link ParityModule fallthrough **0/63** · inventory deep-nav ParityModule **0** after CERT-GAP-008 · multi-register admin UI authz gated (CERT-GAP-011).
 
 **IMPLEMENTED (code, not live-certified):** multi-register registers/upgrade/cutover + vault adopt/reclassify; pending-takeaway kitchen + lean offline journal; entity/marketing/kitchen deep-nav remaps; barcode-print search+expo-print; chaos/idempotency fixtures.
 

@@ -31,6 +31,7 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 - `6b1a5c4e` Admin/staff commissions
 - `1951567f` Customer address CRUD
 - `bec013d5` Intelligence recommendations + notification clear/delete
+- `1412665d` POS sales-channel foundation
 
 ## Key files touched
 - `src/api/intelligence.ts`, `intelligenceTargets.ts`, `salesChannels.ts`, `clientDiagnostics.ts`, `importExport.ts`, `commissions.ts`

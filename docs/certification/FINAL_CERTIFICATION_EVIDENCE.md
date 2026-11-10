@@ -138,9 +138,15 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics: **0/148** route PASS · `npm run test:unit` exit 0 · lint exit 1 (206 errors) · API `tenant_not_found` without slug · Android assemble **FAIL** · no live Phase-2 PASS.
+Checkpoint metrics (@ `732dfd53`): **0/148** route PASS · `npm run test:unit` exit 0 · lint exit 1 (206 errors) · API `tenant_not_found` without slug · Android assemble **FAIL** · device tooling **BLOCKED** · nav ParityModule fallthrough **0** after CERT-GAP-008.
 
-Running verdict remains: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (Android build FAIL + live tenant BLOCKED; code remediations for upgrade/cutover/offline takeaway/nav do not equal PASS).
+**IMPLEMENTED (code, not live-certified):** multi-register registers/upgrade/cutover + vault adopt/reclassify; pending-takeaway kitchen + lean offline journal; deep-nav remaps; chaos/idempotency fixtures.
+
+**ACTUALLY TESTED:** focused unit/nav/contract/chaos specs (exit 0); `test:unit` exit 0; Android assemble attempted (FAIL); API probe (tenant_not_found).
+
+**UNVERIFIED / BLOCKED:** Phase 2–7 live page/device/chaos/ledger; all route PASS counts.
+
+Running verdict: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (BUILD-ANDROID-001 FAIL) with live phases also **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
 ---
 

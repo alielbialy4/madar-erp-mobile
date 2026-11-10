@@ -6,6 +6,7 @@ export * from './cashMovements';
 export * from './categories';
 export * from './client';
 export * from './clientDiagnostics';
+export * from './commissions';
 export * from './coupons';
 export * from './importExport';
 export * from './intelligence';

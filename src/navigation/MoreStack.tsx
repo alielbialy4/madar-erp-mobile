@@ -63,6 +63,8 @@ import { SalesChannelsScreen } from '@/screens/settings/SalesChannelsScreen';
 import { ClientDiagnosticsScreen } from '@/screens/settings/ClientDiagnosticsScreen';
 import { ClientDiagnosticDetailScreen } from '@/screens/settings/ClientDiagnosticDetailScreen';
 import { ImportExportScreen } from '@/screens/settings/ImportExportScreen';
+import { AdminCommissionsScreen } from '@/screens/employees/AdminCommissionsScreen';
+import { StaffCommissionsScreen } from '@/screens/employees/StaffCommissionsScreen';
 import { ExpensesScreen } from '@/screens/expenses/ExpensesScreen';
 import { ExpenseCreateScreen } from '@/screens/expenses/ExpenseCreateScreen';
 import { ExpenseDetailScreen } from '@/screens/expenses/ExpenseDetailScreen';
@@ -200,6 +202,8 @@ export function MoreStack() {
       <Stack.Screen name="ClientDiagnostics" component={ClientDiagnosticsScreen} />
       <Stack.Screen name="ClientDiagnosticDetail" component={ClientDiagnosticDetailScreen} />
       <Stack.Screen name="ImportExport" component={ImportExportScreen} />
+      <Stack.Screen name="AdminCommissions" component={AdminCommissionsScreen} />
+      <Stack.Screen name="StaffCommissions" component={StaffCommissionsScreen} />
       <Stack.Screen name="Expenses" component={ExpensesScreen} />
       <Stack.Screen name="ExpenseCreate" component={ExpenseCreateScreen} />
       <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />

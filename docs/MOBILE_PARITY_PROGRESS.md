@@ -20,6 +20,7 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 5. Added multi-register rollout operations report definition + API + nav map.
 6. Mapped `/profile`, `/register-manager`, `/register-reconciliation`, `/hardware-settings`→branches.
 7. Customer loyalty adjust/history + wallet overdraft guard (mirrors web).
+8. Admin/Staff commissions screens for `/my-info/admin` and `/my-info/staff`.
 
 ## Key files touched
 - `src/api/intelligence.ts`, `intelligenceTargets.ts`, `salesChannels.ts`, `clientDiagnostics.ts`, `importExport.ts`

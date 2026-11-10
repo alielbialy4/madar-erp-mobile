@@ -9,12 +9,14 @@ import { ConfirmDialog } from '@/components/feedback';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 
-export function ProfileScreen() {
+export function ProfileScreen({ navigation }: { navigation?: any }) {
   const c = useColors();
+  const { can } = usePermissions();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const loading = useAuthStore((state) => state.loading);
@@ -69,6 +71,25 @@ export function ProfileScreen() {
           <AppListItem title="الفرع" subtitle={activeBranch?.name ?? 'عرض عام'} />
           <AppListItem title="وضع العرض" subtitle={viewMode === 'global' ? 'عرض عام' : 'فرع'} />
         </MadarSurface>
+      </MadarSection>
+
+      <MadarSection title="عمولاتي">
+        <View style={{ gap: spacing.sm }}>
+          <AppButton
+            title="عمولاتي (موظف)"
+            variant="secondary"
+            onPress={() => navigation?.navigate('StaffCommissions')}
+            fullWidth
+          />
+          {can('view_reports') ? (
+            <AppButton
+              title="عمولات الإدارة"
+              variant="outline"
+              onPress={() => navigation?.navigate('AdminCommissions')}
+              fullWidth
+            />
+          ) : null}
+        </View>
       </MadarSection>
 
       <AppButton title="تسجيل الخروج" variant="danger" onPress={() => setLogoutConfirm(true)} loading={loading} fullWidth />

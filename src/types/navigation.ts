@@ -113,6 +113,8 @@ export type MoreStackParamList = {
   ClientDiagnostics: undefined;
   ClientDiagnosticDetail: { id: string };
   ImportExport: undefined;
+  AdminCommissions: undefined;
+  StaffCommissions: undefined;
   Expenses: undefined;
   ExpenseCreate: undefined;
   ExpenseDetail: { id: number; embedded?: boolean };

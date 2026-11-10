@@ -221,6 +221,8 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/barcode-print': { kind: 'more', screen: 'BarcodePrintInfo' },
   '/notifications': { kind: 'more', screen: 'Notifications' },
   '/profile': { kind: 'more', screen: 'Profile' },
+  '/my-info/admin': { kind: 'more', screen: 'AdminCommissions' },
+  '/my-info/staff': { kind: 'more', screen: 'StaffCommissions' },
   '/register-manager': { kind: 'more', screen: 'RegisterManagerDashboard' },
   '/register-reconciliation': { kind: 'more', screen: 'RegisterReconciliation' },
   // Web redirects /hardware-settings → /branches (device/printer settings live under branch settings).

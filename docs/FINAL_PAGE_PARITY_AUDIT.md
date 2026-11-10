@@ -25,8 +25,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **5** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`) |
-| Rows NOT AUDITED | **~143** |
+| Rows PARTIAL | **6** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`, `/dining-halls`) |
+| Rows NOT AUDITED | **~142** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -62,7 +62,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/delivery-finance/liabilities` | mapped `/delivery-finance/liabilities` | — | — | NOT AUDITED |
 | `/delivery-finance/settlements` | mapped `/delivery-finance/settlements` | — | — | NOT AUDITED |
 | `/delivery-zones` | mapped `/delivery-zones` | — | — | NOT AUDITED |
-| `/dining-halls` | mapped `/dining-halls` | — | — | NOT AUDITED |
+| `/dining-halls` | mapped `/dining-halls` | `pages/DiningHalls` | `DiningScreen`, hall/table forms | PARTIAL |
 | `/driver-settlements` | mapped `/driver-settlements` | — | — | NOT AUDITED |
 | `/drivers` | mapped `/drivers` | — | — | NOT AUDITED |
 | `/employees` | mapped `/employees` | — | — | NOT AUDITED |
@@ -272,5 +272,22 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 6 | Live/device expense posting | Financial | UNVERIFIED — tenant/device BLOCKED |
 
 **Tests:** `expenseListFilters.spec.ts`, `expenseFinancials.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
+
+### `/dining-halls` — PARTIAL (2026-11-10)
+
+**Web:** `pages/DiningHalls` (halls CRUD, tables CRUD, status/release, reservations tab)  
+**Mobile:** `DiningScreen`, `DiningHallFormScreen`, `DiningTableFormScreen`, Waiter/TableOrder  
+**APIs:** `/branches/:id/dining-halls`, `/dining-halls/:id/tables`, `/tables/:id`, POS table ops
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | No mobile table create/update UI (hall-only form) | Ops cannot provision tables | **FIXED** — `DiningTableFormScreen` + API create/update |
+| 2 | Hall list edit/add-table entry points | Ops | **FIXED** — per-hall manage actions + long-press edit |
+| 3 | Table reservations management tab | Ops reservations | Remaining — report route exists; manage panel not ported |
+| 4 | Floor DnD layout / closed-status legend | UX | Remaining / mobile grid adaptation |
+| 5 | Live/device table ops | Ops | UNVERIFIED — tenant/device BLOCKED |
+
+**Tests:** `diningTableManageContract.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
 

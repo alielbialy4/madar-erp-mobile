@@ -59,6 +59,15 @@ export type MoreStackParamList = {
   DiningTableOrder: { tableId: string; tableName?: string };
   WaiterPos: undefined;
   DiningHallForm: { id?: string; name?: string };
+  DiningTableForm: {
+    hallId?: string;
+    tableId?: string;
+    name?: string;
+    number?: string | null;
+    capacity?: number;
+    shape?: string;
+    status?: string;
+  };
   Kitchen: undefined;
   KitchenOrder: { id: number };
   KitchenTicketPreview: { id: number };

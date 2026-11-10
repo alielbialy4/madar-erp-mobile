@@ -633,6 +633,7 @@ export type DiningTable = {
   name?: string;
   number?: string | null;
   capacity?: number;
+  shape?: 'square' | 'round' | 'rectangle' | string;
   status?: 'available' | 'occupied' | 'reserved' | 'closed' | string;
   current_order_id?: string | null;
 };

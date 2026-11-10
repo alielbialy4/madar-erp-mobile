@@ -10,6 +10,7 @@ import { DiningScreen } from '@/screens/dining/DiningScreen';
 import { TableOrderScreen } from '@/screens/dining/TableOrderScreen';
 import { WaiterPosScreen } from '@/screens/dining/WaiterPosScreen';
 import { DiningHallFormScreen } from '@/screens/dining/DiningHallFormScreen';
+import { DiningTableFormScreen } from '@/screens/dining/DiningTableFormScreen';
 import { KitchenScreen } from '@/screens/kitchen/KitchenScreen';
 import { KitchenOrderScreen } from '@/screens/kitchen/KitchenOrderScreen';
 import { KitchenTicketPreviewScreen } from '@/screens/kitchen/KitchenTicketPreviewScreen';
@@ -152,6 +153,7 @@ export function MoreStack() {
       <Stack.Screen name="DiningTableOrder" component={guardMoreScreen('DiningTableOrder', TableOrderScreen)} />
       <Stack.Screen name="WaiterPos" component={guardMoreScreen('WaiterPos', WaiterPosScreen)} />
       <Stack.Screen name="DiningHallForm" component={guardMoreScreen('DiningHallForm', DiningHallFormScreen)} />
+      <Stack.Screen name="DiningTableForm" component={guardMoreScreen('DiningTableForm', DiningTableFormScreen)} />
       <Stack.Screen name="Kitchen" component={guardMoreScreen('Kitchen', KitchenScreen)} />
       <Stack.Screen name="KitchenOrder" component={guardMoreScreen('KitchenOrder', KitchenOrderScreen)} />
       <Stack.Screen name="KitchenTicketPreview" component={guardMoreScreen('KitchenTicketPreview', KitchenTicketPreviewScreen)} />

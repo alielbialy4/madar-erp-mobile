@@ -13,9 +13,19 @@ import { normalizeApiError } from '@/utils/errors';
 import { tableStatusColor, tableStatusLabel, tableStatusTone } from '@/utils/diningTableStatus';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
-import type { DiningTable } from '@/types/api';
+import type { DiningHall, DiningTable } from '@/types/api';
 
-type TableRow = DiningTable & { dining_hall?: { id: string; name: string } };
+type TableRow = DiningTable & {
+  dining_hall_id?: string;
+  dining_hall?: { id: string; name: string };
+  current_order?: { id: number; total?: number };
+};
+
+type HallGroup = {
+  hallId: string;
+  hallName: string;
+  tables: TableRow[];
+};
 
 export function DiningScreen({ navigation }: { navigation: any }) {
   const c = useColors();
@@ -24,6 +34,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
   const canManage = hasPermission(user, 'manage_dining');
 
   const [tables, setTables] = useState<TableRow[]>([]);
+  const [halls, setHalls] = useState<DiningHall[]>([]);
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,30 +47,40 @@ export function DiningScreen({ navigation }: { navigation: any }) {
     setLoading(true);
     setError(null);
     try {
-      const tablesRes = await diningAPI.listTablesForBranch(activeBranch.id);
+      const [tablesRes, hallsRes] = await Promise.all([
+        diningAPI.listTablesForBranch(activeBranch.id),
+        canManage
+          ? diningAPI.listHalls(activeBranch.id).catch(() => ({ data: [] as DiningHall[] }))
+          : Promise.resolve({ data: [] as DiningHall[] }),
+      ]);
       const data = tablesRes.data as { tables?: TableRow[]; status_counts?: Record<string, number> };
       setTables(Array.isArray(data?.tables) ? data.tables : []);
       setStatusCounts(data?.status_counts ?? {});
+      setHalls(Array.isArray(hallsRes.data) ? hallsRes.data : []);
     } catch (err) {
       setError(normalizeApiError(err).message);
     } finally {
       setLoading(false);
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch?.id, canManage]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, TableRow[]>();
-    for (const t of tables) {
-      const hall = t.dining_hall?.name ?? 'غير مصنف';
-      if (!map.has(hall)) map.set(hall, []);
-      map.get(hall)!.push(t);
+  const grouped = useMemo<HallGroup[]>(() => {
+    const map = new Map<string, HallGroup>();
+    for (const hall of halls) {
+      map.set(hall.id, { hallId: hall.id, hallName: hall.name, tables: [] });
     }
-    return [...map.entries()];
-  }, [tables]);
+    for (const table of tables) {
+      const hallId = String(table.dining_hall_id ?? table.dining_hall?.id ?? 'unknown');
+      const hallName = table.dining_hall?.name ?? halls.find((h) => h.id === hallId)?.name ?? 'غير مصنف';
+      if (!map.has(hallId)) map.set(hallId, { hallId, hallName, tables: [] });
+      map.get(hallId)!.tables.push(table);
+    }
+    return [...map.values()];
+  }, [halls, tables]);
 
   const counts = useMemo(
     () => ({
@@ -98,12 +119,28 @@ export function DiningScreen({ navigation }: { navigation: any }) {
       {error ? <AppErrorState message={error} onRetry={load} /> : null}
       {!loading && !error && activeBranch ? (
         grouped.length === 0 ? (
-          <AppEmptyState title="لا توجد طاولات" />
+          <AppEmptyState title="لا توجد قاعات أو طاولات" />
         ) : (
-          grouped.map(([hallName, hallTables]) => (
-            <MadarSection key={hallName} title={hallName}>
+          grouped.map((group) => (
+            <MadarSection key={group.hallId} title={group.hallName}>
+              {canManage && group.hallId !== 'unknown' ? (
+                <View style={styles.hallActions}>
+                  <AppButton
+                    title="تعديل القاعة"
+                    variant="outline"
+                    size="sm"
+                    onPress={() => navigation.navigate('DiningHallForm', { id: group.hallId, name: group.hallName })}
+                  />
+                  <AppButton
+                    title="طاولة جديدة"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => navigation.navigate('DiningTableForm', { hallId: group.hallId })}
+                  />
+                </View>
+              ) : null}
               <View style={styles.grid}>
-                {hallTables.map((table) => (
+                {group.tables.map((table) => (
                   <Pressable
                     key={table.id}
                     onPress={() =>
@@ -111,6 +148,20 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                         tableId: table.id,
                         tableName: table.name ?? String(table.number ?? table.id),
                       })
+                    }
+                    onLongPress={
+                      canManage
+                        ? () =>
+                            navigation.navigate('DiningTableForm', {
+                              hallId: table.dining_hall_id ?? table.dining_hall?.id ?? group.hallId,
+                              tableId: table.id,
+                              name: table.name,
+                              number: table.number,
+                              capacity: table.capacity,
+                              shape: table.shape,
+                              status: table.status,
+                            })
+                        : undefined
                     }
                     style={({ pressed }) => [
                       styles.tableTile,
@@ -126,10 +177,13 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                     </Text>
                     <AppBadge label={tableStatusLabel(table.status)} tone={tableStatusTone(table.status)} />
                     <Text style={{ fontSize: 11, color: c.textMuted }}>{table.capacity ?? '—'} أشخاص</Text>
-                    {(table as TableRow & { current_order?: { id: number; total?: number } }).current_order ? (
+                    {table.current_order ? (
                       <Text style={{ fontSize: 11, color: c.text, fontWeight: '700' }}>
-                        طلب #{(table as TableRow & { current_order?: { id: number } }).current_order!.id}
+                        طلب #{table.current_order.id}
                       </Text>
+                    ) : null}
+                    {canManage ? (
+                      <Text style={{ fontSize: 10, color: c.textMuted }}>اضغط مطولاً للتعديل</Text>
                     ) : null}
                   </Pressable>
                 ))}
@@ -145,10 +199,10 @@ export function DiningScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   banner: { marginBottom: spacing.sm },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  hallActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  card: { gap: spacing.sm, marginBottom: spacing.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tableTile: {
     width: '30%',

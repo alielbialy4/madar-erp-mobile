@@ -80,6 +80,7 @@ const MANUAL_MORE_POLICIES: Partial<Record<keyof MoreStackParamList, ViewMode[]>
   Dining: ['branch'],
   DiningTableOrder: ['branch'],
   DiningHallForm: ['branch'],
+  DiningTableForm: ['branch'],
   WaiterPos: ['branch'],
   Kitchen: ['branch'],
   KitchenOrder: ['branch'],

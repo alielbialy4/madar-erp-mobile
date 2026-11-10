@@ -113,8 +113,22 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Offline durable expense create (web offlineQueue)
 - Live pay/cancel/reverse verification
 
+## Checkpoint — `/dining-halls` (2026-11-10)
+
+**Status:** `/dining-halls` → **PARTIAL**
+
+### Gaps closed
+
+1. Table create/update/delete form + dining API methods (`createTable`/`updateTable`)
+2. Manage entry points on DiningScreen (new table / edit hall / long-press edit table)
+
+### Remaining
+
+- Table reservations management panel (web tab)
+- Live/device verification
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~5/149 PARTIAL)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~6/149 PARTIAL)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

@@ -61,6 +61,11 @@ export const diningAPI = {
     post(`/pos/tables/${targetTableId}/unmerge`, { source_table_id: sourceTableId }),
   releaseForPos: (tableId: string) => post(`/pos/tables/${tableId}/release`),
   updateTableStatus: (tableId: string, status: string) => patch(`/tables/${tableId}/status`, { status }),
+  createTable: (hallId: string, payload: Record<string, unknown>) =>
+    post<DiningTable>(`/dining-halls/${hallId}/tables`, payload),
+  updateTable: (tableId: string, payload: Record<string, unknown>) =>
+    put<DiningTable>(`/tables/${tableId}`, payload),
+  releaseTable: (tableId: string) => post(`/tables/${tableId}/release`),
   deleteTable: (tableId: string) => del(`/tables/${tableId}`),
   createHall: (branchId: string, payload: Record<string, unknown>) =>
     post(`/branches/${branchId}/dining-halls`, payload, { 'X-Branch-Id': branchId }),

@@ -17,11 +17,13 @@ import { PosPaymentDeliverySection } from './PosPaymentDeliverySection';
 import type { SplitLine } from './SplitPaymentSheet';
 import {
   PosCollapsibleSection,
+  PosOrderTypeSegment,
   PosPaymentMethodGrid,
   PosSheetSection,
   PosTotalHero,
   usePosSheetStyles,
 } from '@/components/pos/posSheetUi';
+import { PosCustomerPickerTrigger } from './PosCustomerPickerTrigger';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -142,6 +144,8 @@ type Props = {
   onDeliveryFeeChange?: (fee: number) => void;
   deliveryCollectionMethod?: 'cashier' | 'driver';
   onDeliveryCollectionMethodChange?: (method: 'cashier' | 'driver') => void;
+  /** Sales-channel platform delivery — hide restaurant delivery draft (web parity). */
+  platformManagedDelivery?: boolean;
 };
 
 export function PosPaymentModal({
@@ -230,6 +234,7 @@ export function PosPaymentModal({
   onDeliveryFeeChange,
   deliveryCollectionMethod = 'driver',
   onDeliveryCollectionMethodChange,
+  platformManagedDelivery = false,
 }: Props) {
   const c = useColors();
   const s = usePosSheetStyles();
@@ -257,7 +262,8 @@ export function PosPaymentModal({
     [financialAccounts, cashTarget],
   );
   const accountsEmpty = financialAccounts.length === 0;
-  const driverCodDelivery = needsDelivery && !selectedTableName && deliveryCollectionMethod === 'driver';
+  const driverCodDelivery =
+    needsDelivery && !selectedTableName && !platformManagedDelivery && deliveryCollectionMethod === 'driver';
   const paymentAvailability = useMemo(() => selectMobilePaymentMethods({
     branchId,
     branchSettings,
@@ -432,10 +438,12 @@ export function PosPaymentModal({
       && !accountsForMethod(line.payment_method).some((account) => account.id === line.financial_account_id),
   );
   const requiresAccount = ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType);
+  const restaurantDeliveryIncomplete =
+    needsDelivery &&
+    !platformManagedDelivery &&
+    (!hasCustomer || !deliveryAddress.trim() || !(deliveryPhone.trim() || selectedCustomer?.phone));
   const confirmDisabled = driverCodDelivery
-    ? !hasCustomer ||
-      !deliveryAddress.trim() ||
-      !(deliveryPhone.trim() || selectedCustomer?.phone)
+    ? restaurantDeliveryIncomplete
     : !paymentType ||
       !paymentAvailability.availableMethods.includes(paymentType) ||
       (paymentType === 'split' && (activeSplitLines.length < 2 || splitMismatch || accountsEmpty || splitHasInvalidAccount)) ||
@@ -453,10 +461,7 @@ export function PosPaymentModal({
       (paymentType === 'layaway' && (parseInt(layawayTermMonths, 10) || 0) < 1) ||
       (paymentType === 'layaway' && !layawayFirstDueDate.trim()) ||
       (paymentType === 'layaway' && layawayDownPayment > layawayFinalTotal + 0.01) ||
-      (needsDelivery &&
-        (!hasCustomer ||
-          !deliveryAddress.trim() ||
-          !(deliveryPhone.trim() || selectedCustomer?.phone)));
+      restaurantDeliveryIncomplete;
 
   const loyaltyCapTotal = amountDue + loyaltyDiscount;
   const loyaltyError =
@@ -754,30 +759,45 @@ export function PosPaymentModal({
         deliveryScrollY.current = event.nativeEvent.layout.y;
       }}
     >
-      <PosPaymentDeliverySection
-        active={visible}
-        isOnline={isOnline}
-        branchId={branchId}
-        customers={customers}
-        selectedCustomer={selectedCustomer}
-        onSelectCustomer={onSelectCustomer}
-        onCustomerCreated={onCustomerCreated}
-        needsDelivery={needsDelivery}
-        deliveryZones={deliveryZones}
-        deliveryZoneId={deliveryZoneId}
-        onDeliveryZoneChange={onDeliveryZoneChange}
-        deliveryAddress={deliveryAddress}
-        onDeliveryAddressChange={onDeliveryAddressChange}
-        deliveryPhone={deliveryPhone}
-        onDeliveryPhoneChange={onDeliveryPhoneChange}
-        deliveryFee={deliveryFee}
-        onDeliveryFeeChange={onDeliveryFeeChange}
-        deliveryCollectionMethod={deliveryCollectionMethod}
-        onDeliveryCollectionMethodChange={onDeliveryCollectionMethodChange}
-        customerOnly={!!selectedTableName}
-        needsDeliveryValue={needsDelivery}
-        onNeedsDeliveryChange={onNeedsDeliveryChange}
-      />
+      {platformManagedDelivery ? (
+        <PosSheetSection label="التوصيل">
+          <Text style={{ ...textStart, fontSize: typography.small, color: c.textMuted, fontFamily: fonts.medium }}>
+            قناة المبيعات تدير التوصيل — لا تُطلب رسوم/عنوان/تحصيل المطعم على هذا الطلب.
+          </Text>
+          <PosOrderTypeSegment needsDelivery={needsDelivery} onChange={onNeedsDeliveryChange} />
+          <PosCustomerPickerTrigger
+            customers={customers}
+            selectedCustomer={selectedCustomer}
+            onSelectCustomer={onSelectCustomer}
+            onQuickAdd={() => onNeedsDeliveryChange(true)}
+          />
+        </PosSheetSection>
+      ) : (
+        <PosPaymentDeliverySection
+          active={visible}
+          isOnline={isOnline}
+          branchId={branchId}
+          customers={customers}
+          selectedCustomer={selectedCustomer}
+          onSelectCustomer={onSelectCustomer}
+          onCustomerCreated={onCustomerCreated}
+          needsDelivery={needsDelivery}
+          deliveryZones={deliveryZones}
+          deliveryZoneId={deliveryZoneId}
+          onDeliveryZoneChange={onDeliveryZoneChange}
+          deliveryAddress={deliveryAddress}
+          onDeliveryAddressChange={onDeliveryAddressChange}
+          deliveryPhone={deliveryPhone}
+          onDeliveryPhoneChange={onDeliveryPhoneChange}
+          deliveryFee={deliveryFee}
+          onDeliveryFeeChange={onDeliveryFeeChange}
+          deliveryCollectionMethod={deliveryCollectionMethod}
+          onDeliveryCollectionMethodChange={onDeliveryCollectionMethodChange}
+          customerOnly={!!selectedTableName}
+          needsDeliveryValue={needsDelivery}
+          onNeedsDeliveryChange={onNeedsDeliveryChange}
+        />
+      )}
     </View>
   );
 

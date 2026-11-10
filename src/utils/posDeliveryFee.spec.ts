@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_DELIVERY_COLLECTION_METHOD,
   isDeliveryFeeOverridden,
+  isPlatformManagedDelivery,
   resolveDeliveryCollectionPayment,
   resolvePosDeliveryFee,
 } from './posDeliveryFee';
@@ -40,5 +41,31 @@ assert.deepEqual(resolveDeliveryCollectionPayment('cash', 125, true), {
   paymentType: 'credit',
   paid: 0,
 });
+
+assert.equal(
+  isPlatformManagedDelivery({
+    orderTypeIsDelivery: true,
+    salesChannel: { delivery_responsibility: 'platform' },
+  }),
+  true,
+);
+assert.equal(
+  isPlatformManagedDelivery({
+    orderTypeIsDelivery: true,
+    salesChannel: { delivery_responsibility: 'restaurant' },
+  }),
+  false,
+);
+assert.equal(
+  isPlatformManagedDelivery({ orderTypeIsDelivery: true, salesChannel: null }),
+  false,
+);
+assert.equal(
+  isPlatformManagedDelivery({
+    orderTypeIsDelivery: false,
+    salesChannel: { delivery_responsibility: 'platform' },
+  }),
+  false,
+);
 
 console.log('posDeliveryFee.spec.ts: OK');

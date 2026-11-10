@@ -35,16 +35,18 @@ Zero-gap functional parity: independently rediscover every web capability, audit
 2. Saved-address zone + fee application
 3. `delivery_collection_method` cashier|driver + payload stamp
 4. Driver COD → credit / paid=0 + empty cashier payment methods + COD banner
+5. Platform-managed sales-channel delivery (`delivery_responsibility !== 'restaurant'`) skips restaurant draft/fee/COD
 
 ### Evidence
 
 - Unit: `src/utils/posDeliveryFee.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`
 - Typecheck: `tsc --noEmit` clean
+- Commits: `8f02ae6c` (+ follow-up platform-managed commit)
 - Live/device: still **BLOCKED** (tenant slug empty; no device tooling)
 
 ### Next resumable step
 
-Continue deep-audit of remaining `/pos` actions (hold carts, kitchen print, multi-register gate, sales-channel Direct-only rules, promotions/coupons/gift cards, offline queue) → then `/delivery`, dining, inventory. Do not mark VERIFIED without live evidence.
+Continue deep-audit of remaining `/pos` actions (hold carts, kitchen print, multi-register gate, promotions/coupons/gift cards, offline queue) → then `/delivery`, dining, inventory. Do not mark VERIFIED without live evidence.
 
 ## Running verdict
 

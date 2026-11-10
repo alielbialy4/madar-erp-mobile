@@ -191,6 +191,8 @@ export type PosSalesChannel = {
   is_active?: boolean;
   pricing_version?: number | null;
   requires_external_reference?: boolean;
+  /** Web: platform | restaurant | none — platform/none skip restaurant delivery draft. */
+  delivery_responsibility?: 'platform' | 'restaurant' | 'none' | null;
 };
 
 export type ProductOptionGroup = {

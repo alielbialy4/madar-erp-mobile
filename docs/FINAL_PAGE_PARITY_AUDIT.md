@@ -210,6 +210,7 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 5 | Live API + device E2E | Cannot VERIFIED | **BLOCKED** — empty tenant slug; no adb/sim |
 | 6 | Full button/action inventory of hold carts, kitchen, multi-register, sales channels, promotions | Remaining | **IN PROGRESS** — prior cert code treated as hypothesis only |
 | 7 | Optional `delivery_fee_override_reason` text field | Web UI clears reason on edit; backend can stamp actor without reason | Deferred — not required for current cashier policy |
+| 8 | Platform-managed sales-channel delivery still used restaurant fee/COD draft | Wrong fee + COD when channel owns delivery | **FIXED** — `isPlatformManagedDelivery` + zero fee / skip draft when `delivery_responsibility !== 'restaurant'` |
 
 **Tests executed:** `posDeliveryFee.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`, `tsc --noEmit`  
 **Screenshots / device:** none (BLOCKED)  

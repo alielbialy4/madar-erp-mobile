@@ -37,6 +37,7 @@ import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, Po
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
 import {
   DEFAULT_DELIVERY_COLLECTION_METHOD,
+  isPlatformManagedDelivery,
   resolveDeliveryCollectionPayment,
   resolvePosDeliveryFee,
   type DeliveryCollectionMethod,
@@ -149,6 +150,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const coupons = usePosStore((state) => state.coupons);
   const promotions = usePosStore((state) => state.promotions);
   const salesChannelId = usePosStore((state) => state.salesChannelId);
+  const salesChannels = usePosStore((state) => state.salesChannels);
   const deliveryZones = usePosStore((state) => state.deliveryZones);
   const financialAccounts = usePosStore((state) => state.financialAccounts);
   const catalogSettings = usePosStore((state) => state.catalogSettings);
@@ -305,11 +307,21 @@ export function POSScreen({ navigation }: { navigation: any }) {
     const zone = deliveryZones.find((z) => String(z.id) === deliveryZoneId);
     return zone ? Number(zone.delivery_fee ?? 0) || 0 : 0;
   }, [selectedTable, needsDelivery, deliveryZoneId, deliveryZones]);
-  const deliveryFee = resolvePosDeliveryFee({
+  const selectedSalesChannel = useMemo(
+    () => (salesChannelId ? salesChannels.find((ch) => ch.id === salesChannelId) ?? null : null),
+    [salesChannelId, salesChannels],
+  );
+  const platformManagedDelivery = isPlatformManagedDelivery({
     orderTypeIsDelivery: !selectedTable && needsDelivery,
-    zoneFee: zoneDeliveryFee,
-    manualFee: deliveryFeeManual,
+    salesChannel: selectedSalesChannel,
   });
+  const deliveryFee = platformManagedDelivery
+    ? 0
+    : resolvePosDeliveryFee({
+        orderTypeIsDelivery: !selectedTable && needsDelivery,
+        zoneFee: zoneDeliveryFee,
+        manualFee: deliveryFeeManual,
+      });
   const maxManualDiscountable = useMemo(() => {
     if (!allowManualDiscount) return 0;
     const preview = computePosCheckoutTotals({
@@ -946,7 +958,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setCouponMessage(null);
   };
 
-  const driverCodDelivery = needsDelivery && !selectedTable && deliveryCollectionMethod === 'driver';
+  const driverCodDelivery =
+    needsDelivery && !selectedTable && !platformManagedDelivery && deliveryCollectionMethod === 'driver';
 
   const salePaymentType = useMemo((): SalePayload['payment_type'] => {
     if (driverCodDelivery) return 'credit';
@@ -1079,7 +1092,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         return;
       }
     }
-    if (needsDelivery) {
+    if (needsDelivery && !platformManagedDelivery) {
       if (!selectedCustomer) {
         setCheckoutMessage(tx('يجب اختيار عميل قبل التوصيل.'));
         return;
@@ -1230,11 +1243,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
         layawayTerms: buildLayawayTerms(),
         orderType,
         paymentAccountId: salePaymentType === 'split' ? null : paymentAccountId,
-        deliveryFee: needsDelivery ? deliveryFee : 0,
-        deliveryAddress: needsDelivery ? deliveryAddress.trim() : undefined,
-        deliveryPhone: needsDelivery ? deliveryPhone.trim() : undefined,
-        deliveryZoneId: needsDelivery ? deliveryZoneId || null : null,
-        deliveryCollectionMethod: needsDelivery ? deliveryCollectionMethod : null,
+        deliveryFee: needsDelivery && !platformManagedDelivery ? deliveryFee : 0,
+        deliveryAddress:
+          needsDelivery && !platformManagedDelivery ? deliveryAddress.trim() : undefined,
+        deliveryPhone:
+          needsDelivery && !platformManagedDelivery ? deliveryPhone.trim() : undefined,
+        deliveryZoneId:
+          needsDelivery && !platformManagedDelivery ? deliveryZoneId || null : null,
+        deliveryCollectionMethod:
+          needsDelivery && !platformManagedDelivery ? deliveryCollectionMethod : null,
         diningTableId: selectedTable?.id ?? null,
         tableName: selectedTable?.name ?? null,
         shiftId: shift?.id ?? null,
@@ -1891,6 +1908,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onDeliveryFeeChange={setDeliveryFeeManual}
         deliveryCollectionMethod={deliveryCollectionMethod}
         onDeliveryCollectionMethodChange={setDeliveryCollectionMethod}
+        platformManagedDelivery={platformManagedDelivery}
       />
 
       <ModifierPickerSheet

@@ -25,6 +25,18 @@ export type DeliveryCollectionMethod = 'cashier' | 'driver';
 export const DEFAULT_DELIVERY_COLLECTION_METHOD: DeliveryCollectionMethod = 'driver';
 
 /**
+ * Web `platformManagedDelivery`: sales-channel delivery when responsibility is not restaurant.
+ * Restaurant-owned channel delivery still uses the cashier delivery draft/fee/COD flow.
+ */
+export function isPlatformManagedDelivery(params: {
+  orderTypeIsDelivery: boolean;
+  salesChannel: { delivery_responsibility?: string | null } | null | undefined;
+}): boolean {
+  if (!params.orderTypeIsDelivery || !params.salesChannel) return false;
+  return params.salesChannel.delivery_responsibility !== 'restaurant';
+}
+
+/**
  * Web `resolveDeliveryCollectionPayment` — driver COD forces credit/paid=0.
  */
 export function resolveDeliveryCollectionPayment<T extends string>(

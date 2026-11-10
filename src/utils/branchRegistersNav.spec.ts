@@ -25,4 +25,12 @@ if (session!.kind === 'more') {
   assert.ok(sidebarActionKey(session).includes('RegisterSessionDetail'));
 }
 
+const vaultDetail = webLinkToNav('/vaults/transactions/tx-1');
+assert.ok(vaultDetail);
+assert.equal(vaultDetail!.kind, 'more');
+if (vaultDetail!.kind === 'more') {
+  assert.equal(vaultDetail.screen, 'VaultTransactionDetail');
+  assert.equal((vaultDetail.params as { id?: string }).id, 'tx-1');
+}
+
 console.log('branchRegistersNav.spec.ts: OK');

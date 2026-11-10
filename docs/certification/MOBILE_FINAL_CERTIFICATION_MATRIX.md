@@ -1,7 +1,7 @@
 # MADAR MOBILE — FINAL CERTIFICATION MATRIX
 
 _Independent certification — started 2026-11-10_  
-_Mobile HEAD: `624230b4` on `cert/mobile-final-independent-verification`_  
+_Mobile HEAD: `45f5dcd7` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
 _Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
 
 Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`
@@ -21,13 +21,13 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Dev-only / error routes marked N/A | **7** | `/dev/intelligence-*`, `/404`, `/500`, `*` |
 | Routes with Phase-2 live navigation evidence | **0 / 148** | No simulator/API tenant run yet |
 | Routes with PASS | **0** | — |
-| Routes with FAIL | **0** (open gaps tracked below, not yet closed as FAIL after fix attempt) | Gaps open |
+| Routes with FAIL (code-missing after remediation sweep) | **0** tracked as open FAIL; prior 001b FAIL → UNVERIFIED | Remaining risk is live/evidence, not absent screens for known gaps |
 | Business actions successfully verified end-to-end | **0** | — |
-| API contracts verified against live backend | **0** | NET-001: health/auth paths return 404 — live blocked |
+| API contracts verified against live backend | **0** | CERT-GAP-004: host returns `tenant_not_found` without valid slug/credentials |
 | Financial workflows verified against backend records | **0** | Fixture-only (incl. adversarialMoney) — **not** ledger-backed |
-| Unit fixture suites executed (`npm run test:unit`) | **exit 0** | ≥28 `*.spec.ts: OK` markers; TAP suites inside printing specs also `# fail 0` |
-| iOS device/simulator certification | **UNVERIFIED** | Not run this session |
-| Android device/emulator certification | **UNVERIFIED** | Not run this session |
+| Unit fixture suites executed (`npm run test:unit`) | **exit 0** | Re-run 2026-11-10; TAP `# fail 0` |
+| iOS device/simulator certification | **BLOCKED** | `simctl` unavailable (Xcode CLT) |
+| Android device/emulator certification | **BLOCKED** | `adb devices` empty |
 | Evidence-backed functional parity % | **0%** = (0 PASS) / (148 applicable) | Unverified excluded from numerator |
 
 ---

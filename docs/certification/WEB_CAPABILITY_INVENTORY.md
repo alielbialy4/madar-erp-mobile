@@ -39,16 +39,16 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/customers` | PARTIAL | **UNVERIFIED** |
 | `/customers/:id` | PARTIAL (family) | **UNVERIFIED** |
 | `/delivery` | PARTIAL | **UNVERIFIED** |
-| `/delivery-finance` | (not listed) | **UNVERIFIED** |
-| `/delivery-finance/alerts` | (not listed) | **UNVERIFIED** |
-| `/delivery-finance/drivers/:driverId` | (not listed) | **UNVERIFIED** |
-| `/delivery-finance/liabilities` | (not listed) | **UNVERIFIED** |
-| `/delivery-finance/settlements` | (not listed) | **UNVERIFIED** |
+| `/delivery-finance` | DeliveryFinanceDashboard | **UNVERIFIED** |
+| `/delivery-finance/alerts` | DeliveryFinanceAlerts | **UNVERIFIED** |
+| `/delivery-finance/drivers/:driverId` | DeliveryFinanceDriverDetail | **UNVERIFIED** |
+| `/delivery-finance/liabilities` | DeliveryFinanceLiabilities | **UNVERIFIED** |
+| `/delivery-finance/settlements` | DeliveryFinanceSettlements | **UNVERIFIED** |
 | `/delivery-zones` | PARTIAL | **UNVERIFIED** |
 | `/dining-halls` | PARTIAL | **UNVERIFIED** |
 | `/driver-settlements` | PARTIAL | **UNVERIFIED** |
 | `/drivers` | PARTIAL | **UNVERIFIED** |
-| `/employees` | (not listed) | **UNVERIFIED** |
+| `/employees` | Users (+ attendance/payroll tab maps) | **UNVERIFIED** |
 | `/expenses` | PARTIAL | **UNVERIFIED** |
 | `/financial-accounts` | PARTIAL | **UNVERIFIED** |
 | `/gift-cards` | PARTIAL | **UNVERIFIED** |
@@ -169,8 +169,8 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/suppliers` | PARTIAL | **UNVERIFIED** |
 | `/vaults` | PARTIAL | **UNVERIFIED** |
 | `/vaults/archive` | BLOCKED | **UNVERIFIED** |
-| `/vaults/transactions` | (not listed) | **UNVERIFIED** |
-| `/vaults/transactions/:id` | (not listed) | **UNVERIFIED** |
+| `/vaults/transactions` | VaultTransactions | **UNVERIFIED** |
+| `/vaults/transactions/:id` | VaultTransactionDetail (dynamic?) | **UNVERIFIED** |
 | `/waiter` | PARTIAL | **UNVERIFIED** |
 
 ## Independent gap flags vs prior claims

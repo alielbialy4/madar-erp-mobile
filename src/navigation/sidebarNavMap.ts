@@ -311,6 +311,14 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
       params: { id: supplierReport[1], name: label },
     };
   }
+  const vaultTxn = link.match(/^\/vaults\/transactions\/([^/]+)$/);
+  if (vaultTxn) {
+    return {
+      kind: 'more',
+      screen: 'VaultTransactionDetail',
+      params: { id: vaultTxn[1] },
+    };
+  }
   for (const [webRoute, reportId] of Object.entries(WEB_REPORT_TO_ID)) {
     if (link === webRoute) {
       if (reportId === 'raw-materials') {

@@ -48,6 +48,12 @@ export const diningAPI = {
   getActiveOrder: (tableId: string) => get(`/pos/tables/${tableId}/order`),
   syncOrderDraft: (tableId: string, payload: TableOrderDraftPayload) => put(`/pos/tables/${tableId}/order/draft`, payload),
   settleOrder: (tableId: string, payload: Partial<SalePayload> & { client_op_id?: string }) => post(`/pos/tables/${tableId}/order/settle`, payload),
+  dispatchKitchen: (tableId: string, payload: { client_op_id?: string | null } = {}) =>
+    post(`/pos/tables/${tableId}/order/kitchen`, payload),
+  reprintKitchen: (
+    tableId: string,
+    payload: { client_op_id?: string | null; sale_item_ids?: number[] } = {},
+  ) => post(`/pos/tables/${tableId}/order/kitchen/reprint`, payload),
   transferOrder: (sourceTableId: string, targetTableId: string) => post(`/pos/tables/${sourceTableId}/transfer`, { target_table_id: targetTableId }),
   mergeOrder: (sourceTableId: string, targetTableId: string) => post(`/pos/tables/${sourceTableId}/merge`, { target_table_id: targetTableId }),
   unmergeOrder: (targetTableId: string, sourceTableId: string) =>

@@ -75,7 +75,13 @@ import {
 import { getLocallyOccupiedTables, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
 import { isKitchenPrintEnabled, printKitchenFromCart } from '@/services/pos/posKitchenPrint';
 import { printTablePreInvoiceFromCart } from '@/services/pos/posTablePreInvoicePrint';
+import { runDineInServerKitchenDispatch } from '@/services/pos/dineInKitchenDispatch';
 import { openCashDrawer } from '@/services/printing/openCashDrawer';
+import {
+  completeIdempotencyAttempt,
+  idempotencyKeyForAttempt,
+  resolveIdempotencyAttemptAfterError,
+} from '@/utils/idempotencyAttempt';
 import { hasPermission } from '@/utils/permissions';
 import { cashierMayCloseBranchShift } from '@/utils/branchShiftCloseVisibility';
 import type { ActiveShiftExtended } from '@/types/shifts';
@@ -210,6 +216,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const tableDraftSyncGenerationRef = useRef(0);
   const selectedTableIdRef = useRef<string | null>(null);
   const lastDraftErrorRef = useRef<string | null>(null);
+  const dineInKitchenOpRef = useRef<string | null>(null);
   const [splitLines, setSplitLines] = useState<SplitLine[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
 
@@ -1423,6 +1430,26 @@ export function POSScreen({ navigation }: { navigation: any }) {
       return;
     }
     try {
+      // Dine-in: prefer server kitchen dispatch so printed quantities / jobs stay authoritative.
+      if (selectedTable?.id && orderType === 'dine_in' && isOnline) {
+        const server = await runDineInServerKitchenDispatch({
+          tableId: selectedTable.id,
+          online: isOnline,
+          kind: 'send',
+          clientOpId: idempotencyKeyForAttempt(dineInKitchenOpRef),
+        });
+        if (server.ok) {
+          completeIdempotencyAttempt(dineInKitchenOpRef);
+          setPosNotice(server.message);
+          return;
+        }
+        resolveIdempotencyAttemptAfterError(dineInKitchenOpRef, { message: server.message });
+        if (server.reason === 'dispatch_failed') {
+          setPosNotice(server.message);
+          return;
+        }
+      }
+
       const result = await printKitchenFromCart({
         cart,
         products,
@@ -1433,9 +1460,21 @@ export function POSScreen({ navigation }: { navigation: any }) {
       });
       setPosNotice(result.message);
     } catch (err) {
-      setPosNotice(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(dineInKitchenOpRef, normalized);
+      setPosNotice(normalized.message);
     }
-  }, [activeBranch?.id, activeBranch?.name, cart, products, selectedTableName, catalogSettings]);
+  }, [
+    activeBranch?.id,
+    activeBranch?.name,
+    cart,
+    products,
+    selectedTable?.id,
+    selectedTableName,
+    catalogSettings,
+    orderType,
+    isOnline,
+  ]);
 
   const handlePrintTableInvoice = useCallback(async () => {
     if (!activeBranch?.id) {

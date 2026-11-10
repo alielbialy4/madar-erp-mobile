@@ -150,8 +150,21 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Nav map + hub + create/post/complete/status contract (`inventoryRouteParityContract.spec.ts`)
 - No live inventory document posting (tenant/device BLOCKED)
 
+## Checkpoint — `/vaults` (2026-11-10)
+
+**Status:** `/vaults` → **PARTIAL**
+
+### Gaps closed
+
+1. Deposit/withdraw classification + idempotency_key (web/backend contract)
+2. Vault-to-vault transfer
+
+### Remaining
+
+- Live vault movement verification BLOCKED
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~8 PARTIAL; ~11 IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~9 PARTIAL; ~11+ IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

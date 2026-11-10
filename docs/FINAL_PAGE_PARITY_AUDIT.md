@@ -25,9 +25,9 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **8** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`, `/dining-halls`, `/kitchen`, `/waiter`) |
+| Rows PARTIAL | **9** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`, `/dining-halls`, `/kitchen`, `/waiter`, `/vaults`) |
 | Rows IMPLEMENTED BUT UNVERIFIED | **11** (inventory suite) |
-| Rows NOT AUDITED | **~129** |
+| Rows NOT AUDITED | **~128** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -186,10 +186,10 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/suppliers` | mapped `/suppliers` | — | — | NOT AUDITED |
 | `/suppliers/` | UNMAPPED — investigate | — | — | NOT AUDITED |
 | `/suppliers/report/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/vaults` | mapped `/vaults` | — | — | NOT AUDITED |
-| `/vaults/archive` | mapped `/vaults/archive` | — | — | NOT AUDITED |
-| `/vaults/transactions` | mapped `/vaults/transactions` | — | — | NOT AUDITED |
-| `/vaults/transactions/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/vaults` | mapped `/vaults` | `pages/Vaults` | `VaultsScreen` deposit/withdraw/transfer | PARTIAL |
+| `/vaults/archive` | mapped `/vaults/archive` → FinancialAccounts | archive retired on web | FinancialAccounts | NOT APPLICABLE — JUSTIFIED |
+| `/vaults/transactions` | mapped `/vaults/transactions` | `VaultTransactions` | `VaultTransactionsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/vaults/transactions/:id` | mapped detail | `VaultTransactionDetails` | `VaultTransactionDetailScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/waiter` | mapped `/waiter` | `pages/Waiter/WaiterPOS` | `WaiterPosScreen` + settle sheet | PARTIAL |
 
 ## Deep-audit log
@@ -338,4 +338,18 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Tests:** `inventoryRouteParityContract.spec.ts`, prior `stockCountQuantity.spec.ts`, `tsc --noEmit`  
 **Final status:** **IMPLEMENTED BUT UNVERIFIED** (not VERIFIED)
+
+### `/vaults` — PARTIAL (2026-11-10)
+
+**Web:** vault deposit/withdraw require `classification` + `idempotency_key`; transfer endpoint  
+**Mobile:** `VaultsScreen` + `vaultsAPI`
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Mobile posted deposit/withdraw without classification/idempotency | Financial rejection / duplicates | **FIXED** — typed API + classification UI + UUID key |
+| 2 | No vault-to-vault transfer | Ops | **FIXED** — transfer action |
+| 3 | Live vault posting | Financial | UNVERIFIED — BLOCKED |
+
+**Tests:** `vaultMovementContract.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
 

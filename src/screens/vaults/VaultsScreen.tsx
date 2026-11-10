@@ -1,12 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { shiftsAPI } from '@/api/shifts';
-import { vaultsAPI } from '@/api/vaults';
-import { post } from '@/api/client';
+import {
+  vaultsAPI,
+  type VaultDepositClassification,
+  type VaultWithdrawClassification,
+} from '@/api/vaults';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
-import { AppButton, AppInput, AppSectionHeader, AppBadge } from '@/components/ui';
+import { AppButton, AppInput, AppSectionHeader, AppBadge, AppSelect } from '@/components/ui';
 import { FinancialRow, OperationalRow } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
@@ -14,11 +17,24 @@ import { useBranchStore } from '@/store/branchStore';
 import { extractArray, extractData } from '@/utils/data';
 import { dateText, money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import { typography } from '@/constants/typography';
 
-type MovementType = 'deposit' | 'withdraw';
+type MovementType = 'deposit' | 'withdraw' | 'transfer';
+
+const DEPOSIT_CLASSES: { label: string; value: VaultDepositClassification }[] = [
+  { label: 'تحصيل عملاء', value: 'customer_collection' },
+  { label: 'إيراد آخر', value: 'other_income' },
+  { label: 'استرداد مسترد', value: 'refund_recovery' },
+  { label: 'مصدر خارجي آخر', value: 'other_external_source' },
+];
+
+const WITHDRAW_CLASSES: { label: string; value: VaultWithdrawClassification }[] = [
+  { label: 'مصروف تشغيلي', value: 'operating_expense' },
+  { label: 'استخدام خارجي آخر', value: 'other_external_use' },
+];
 
 export function VaultsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
@@ -31,11 +47,15 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
   const [movementOpen, setMovementOpen] = useState(false);
   const [movementType, setMovementType] = useState<MovementType>('deposit');
   const [movementVault, setMovementVault] = useState<Record<string, unknown> | null>(null);
+  const [toVaultId, setToVaultId] = useState<string | null>(null);
+  const [classification, setClassification] = useState<string>('customer_collection');
   const [movementAmount, setMovementAmount] = useState('');
   const [movementNotes, setMovementNotes] = useState('');
+  const [movementReference, setMovementReference] = useState('');
   const [movementSubmitting, setMovementSubmitting] = useState(false);
   const [movementError, setMovementError] = useState<string | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const idempotencyRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,26 +76,77 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => { void load(); }, [load]);
 
+  const transferTargets = useMemo(
+    () => vaults
+      .filter((row) => String(row.id) !== String(movementVault?.id ?? ''))
+      .map((row) => ({ label: String(row.name ?? row.id), value: String(row.id) })),
+    [vaults, movementVault?.id],
+  );
+
   const openMovement = (vault: Record<string, unknown>, type: MovementType) => {
     setMovementVault(vault);
     setMovementType(type);
     setMovementAmount('');
     setMovementNotes('');
+    setMovementReference('');
+    setToVaultId(null);
+    setClassification(type === 'withdraw' ? 'operating_expense' : 'customer_collection');
     setMovementError(null);
+    idempotencyRef.current = null;
     setMovementOpen(true);
   };
 
   const handleMovement = async () => {
     if (!movementVault || !movementAmount) { setMovementError('أدخل المبلغ'); return; }
+    const amount = Number(movementAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setMovementError('المبلغ يجب أن يكون أكبر من صفر');
+      return;
+    }
+    if (movementType !== 'transfer' && !classification) {
+      setMovementError('اختر تصنيف الحركة');
+      return;
+    }
+    if (movementType === 'transfer' && !toVaultId) {
+      setMovementError('اختر الخزنة الهدف');
+      return;
+    }
     setMovementSubmitting(true);
     setMovementError(null);
+    if (!idempotencyRef.current) idempotencyRef.current = createUuid();
     try {
       const vaultId = String(movementVault.id);
-      const endpoint = movementType === 'deposit' ? `/vaults/${vaultId}/deposit` : `/vaults/${vaultId}/withdraw`;
-      await post(endpoint, {
-        amount: Number(movementAmount),
-        ...(movementNotes ? { notes: movementNotes } : {}),
-      });
+      const branchId = activeBranch?.id;
+      if (movementType === 'deposit') {
+        await vaultsAPI.deposit(vaultId, {
+          amount,
+          classification: classification as VaultDepositClassification,
+          ...(branchId ? { branch_id: branchId } : {}),
+          ...(movementNotes ? { notes: movementNotes } : {}),
+          ...(movementReference ? { reference: movementReference } : {}),
+          idempotency_key: idempotencyRef.current,
+        });
+      } else if (movementType === 'withdraw') {
+        await vaultsAPI.withdraw(vaultId, {
+          amount,
+          classification: classification as VaultWithdrawClassification,
+          ...(branchId ? { branch_id: branchId } : {}),
+          ...(movementNotes ? { notes: movementNotes } : {}),
+          ...(movementReference ? { reference: movementReference } : {}),
+          idempotency_key: idempotencyRef.current,
+        });
+      } else {
+        await vaultsAPI.transfer({
+          from_vault_id: vaultId,
+          to_vault_id: String(toVaultId),
+          amount,
+          ...(branchId ? { branch_id: branchId } : {}),
+          ...(movementNotes ? { notes: movementNotes } : {}),
+          ...(movementReference ? { reference: movementReference } : {}),
+          idempotency_key: idempotencyRef.current,
+        });
+      }
+      idempotencyRef.current = null;
       setMovementOpen(false);
       void load();
     } catch (err) {
@@ -87,23 +158,28 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
 
   const shiftCashRaw = Number(shift?.expected_cash ?? shift?.starting_cash ?? 0);
   const shiftCash = money(shiftCashRaw);
+  const title =
+    movementType === 'deposit' ? 'إيداع' : movementType === 'withdraw' ? 'سحب' : 'تحويل بين الخزن';
 
   return (
     <ListScreenLayout
       title="الخزنة / الورديات"
-      subtitle="إيداع وسحب وإدارة الورديات"
+      subtitle="إيداع وسحب وتحويل وإدارة الورديات"
       onRefresh={load}
       refreshing={loading}
       hero={{
         eyebrow: 'المالية',
         title: 'الخزنة / الورديات',
-        subtitle: 'إيداع وسحب وإدارة الورديات',
+        subtitle: 'إيداع وسحب وتحويل وإدارة الورديات',
         stats: [
           { label: 'الخزن النشطة', value: vaults.length },
           { label: 'نقدية الوردية', value: shiftCash },
         ],
         actions: (
-          <AppButton title="إدارة الورديات" variant="secondary" onPress={() => navigation.navigate('ShiftManagement')} />
+          <>
+            <AppButton title="إدارة الورديات" variant="secondary" onPress={() => navigation.navigate('ShiftManagement')} />
+            <AppButton title="الحركات" variant="outline" onPress={() => navigation.navigate('VaultTransactions')} />
+          </>
         ),
       }}
     >
@@ -139,9 +215,10 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
                   currency="ج.م"
                   status={<AppBadge label={item.is_active === false ? 'غير نشطة' : 'نشطة'} tone={item.is_active === false ? 'warning' : 'success'} />}
                 />
-                <View style={{ ...flexRow, gap: spacing.sm }}>
-                  <AppButton title="إيداع" variant="primary" onPress={() => openMovement(item, 'deposit')} style={{ flex: 1 }} />
-                  <AppButton title="سحب" variant="secondary" onPress={() => openMovement(item, 'withdraw')} style={{ flex: 1 }} />
+                <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>
+                  <AppButton title="إيداع" variant="primary" onPress={() => openMovement(item, 'deposit')} style={{ flexGrow: 1 }} />
+                  <AppButton title="سحب" variant="secondary" onPress={() => openMovement(item, 'withdraw')} style={{ flexGrow: 1 }} />
+                  <AppButton title="تحويل" variant="outline" onPress={() => openMovement(item, 'transfer')} style={{ flexGrow: 1 }} />
                 </View>
               </View>
             )}
@@ -151,18 +228,38 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
 
       <AppBottomSheet visible={movementOpen} onClose={() => setMovementOpen(false)}>
         <View style={{ gap: spacing.md }}>
-          <AppSectionHeader title={movementType === 'deposit' ? 'إيداع' : 'سحب'} />
+          <AppSectionHeader title={title} />
           {movementVault ? (
             <Text style={{ color: c.text, fontSize: typography.body, fontWeight: '800', ...textStart }}>
               {String(movementVault.name ?? 'خزنة')}: {money(movementVault.balance ?? 0)}
             </Text>
           ) : null}
+          {movementType === 'transfer' ? (
+            <AppSelect
+              label="إلى خزنة"
+              value={toVaultId}
+              options={transferTargets}
+              onChange={setToVaultId}
+            />
+          ) : (
+            <AppSelect
+              label="تصنيف الحركة"
+              value={classification}
+              options={movementType === 'deposit' ? DEPOSIT_CLASSES : WITHDRAW_CLASSES}
+              onChange={(value) => setClassification(value || classification)}
+            />
+          )}
           <AppInput
             label="المبلغ"
             keyboardType="numeric"
             value={movementAmount}
             onChangeText={setMovementAmount}
             placeholder="أدخل المبلغ"
+          />
+          <AppInput
+            label="مرجع (اختياري)"
+            value={movementReference}
+            onChangeText={setMovementReference}
           />
           <AppInput
             label="ملاحظات"
@@ -172,7 +269,7 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
           />
           {movementError ? <Text style={{ color: c.danger, ...textStart, fontWeight: '800' }}>{movementError}</Text> : null}
           <AppButton
-            title={movementType === 'deposit' ? 'تأكيد الإيداع' : 'تأكيد السحب'}
+            title={`متابعة ${title}`}
             loading={movementSubmitting}
             disabled={!movementAmount}
             onPress={() => setConfirmVisible(true)}
@@ -182,11 +279,12 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
 
       <ConfirmDialog
         visible={confirmVisible}
-        title={movementType === 'deposit' ? 'تأكيد الإيداع' : 'تأكيد السحب'}
-        message={`${movementType === 'deposit' ? 'إيداع' : 'سحب'} ${money(Number(movementAmount) || 0)}`}
+        title={`تأكيد ${title}`}
+        message={`${title} بمبلغ ${money(Number(movementAmount) || 0)}`}
         confirmLabel="تأكيد"
         onConfirm={() => { setConfirmVisible(false); void handleMovement(); }}
         onCancel={() => setConfirmVisible(false)}
+        loading={movementSubmitting}
       />
     </ListScreenLayout>
   );

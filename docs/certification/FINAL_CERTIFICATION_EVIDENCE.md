@@ -129,7 +129,9 @@ Preliminary applicable vs not-applicable:
 
 **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN**
 
-At Phase 0–1: **0/148** routes PASS. Unit fixtures pass. CERT-GAP-001 is a real coverage FAIL. Live certification blocked by CERT-GAP-004.
+Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
+
+Checkpoint metrics: **0/148** route PASS · unit suite exit 0 · lint exit 1 (206 errors) · API auth/health 404 · upgrade/cutover still FAIL.
 
 ---
 

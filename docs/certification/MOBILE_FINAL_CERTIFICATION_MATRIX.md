@@ -68,4 +68,12 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 
 **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN**
 
-Rationale: at least one applicable production capability is missing on mobile (CERT-GAP-001), and **0/148** routes have Phase-2 executable evidence. Unit fixtures passing do not satisfy financial backend-record certification.
+Secondary blocker classification also applies for live phases:
+
+**BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004: configured API returns 404 for `/auth/me`/health; no isolated tenant session)
+
+Rationale:
+- CERT-GAP-001b: multi-register upgrade/cutover still missing on mobile (**FAIL**).
+- **0/148** routes have Phase-2 live execution evidence.
+- Unit fixtures + static API audit ≠ backend ledger certification.
+- ESLint exit 1 with 206 errors recorded honestly (LINT-001).

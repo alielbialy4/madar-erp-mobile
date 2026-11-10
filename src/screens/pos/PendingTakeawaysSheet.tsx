@@ -211,8 +211,45 @@ export function PendingTakeawaysSheet({
                     meta={`${money(Number(item.total ?? 0))} • ${dateText(String(item.created_at ?? ''))}`}
                     onPress={() => void handleOpen(item)}
                   />
-                  <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md }}>
+                  <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', paddingHorizontal: spacing.md }}>
                     <AppButton title="فتح" size="sm" onPress={() => void handleOpen(item)} disabled={channelBlocked} />
+                    <AppButton
+                      title="مطبخ"
+                      size="sm"
+                      variant="secondary"
+                      disabled={!isOnline}
+                      onPress={() => {
+                        const id = Number(item.id);
+                        if (!Number.isFinite(id)) return;
+                        void (async () => {
+                          try {
+                            await pendingTakeawayAPI.dispatchKitchen(id);
+                            setMessage('تم إرسال تذكرة المطبخ للطلب المعلق.');
+                            void refresh();
+                          } catch (err) {
+                            setMessage(normalizeApiError(err).message);
+                          }
+                        })();
+                      }}
+                    />
+                    <AppButton
+                      title="إعادة مطبخ"
+                      size="sm"
+                      variant="outline"
+                      disabled={!isOnline}
+                      onPress={() => {
+                        const id = Number(item.id);
+                        if (!Number.isFinite(id)) return;
+                        void (async () => {
+                          try {
+                            await pendingTakeawayAPI.reprintKitchen(id);
+                            setMessage('تم طلب إعادة طباعة المطبخ.');
+                          } catch (err) {
+                            setMessage(normalizeApiError(err).message);
+                          }
+                        })();
+                      }}
+                    />
                     <AppButton title="إلغاء" size="sm" variant="danger" onPress={() => setConfirmCancel(item)} />
                   </View>
                   {!Number.isFinite(id) ? null : null}

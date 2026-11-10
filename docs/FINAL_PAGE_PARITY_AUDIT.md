@@ -174,7 +174,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/reports/suppliers/requisitions` | mapped `/reports/suppliers/requisitions` | — | — | NOT AUDITED |
 | `/reports/treasury` | mapped `/reports/treasury` | — | — | NOT AUDITED |
 | `/sales` | mapped `/sales` | `front/src/pages/Sales/list` | `screens/sales/SalesScreen.tsx`, `SaleDetailScreen.tsx` | PARTIAL |
-| `/sales-channels` | mapped `/sales-channels` | — | — | NOT AUDITED |
+| `/sales-channels` | mapped `/sales-channels` | `pages/SalesChannels` | `SalesChannelsScreen` V1 settings | PARTIAL |
 | `/sales/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
 | `/sales/layaway` | mapped `/sales/layaway` | — | — | NOT AUDITED |
 | `/sales/products` | mapped `/sales/products` | — | — | NOT AUDITED |
@@ -183,9 +183,9 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/settings` | mapped `/settings` | — | — | NOT AUDITED |
 | `/shifts` | mapped `/shifts` | `pages/POS/components/OpenShiftModal`, `CloseShiftModal`, vaults ShiftManagement | `ShiftScreen`, `OpenShiftSheet`, `CloseShiftSheet` | PARTIAL |
 | `/supplier-payments` | mapped `/supplier-payments` | — | — | NOT AUDITED |
-| `/suppliers` | mapped `/suppliers` | — | — | NOT AUDITED |
-| `/suppliers/` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/suppliers/report/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/suppliers` | mapped `/suppliers` | suppliers list | `SuppliersScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/suppliers/` | alias of `/suppliers` | — | `SuppliersScreen` | NOT APPLICABLE — JUSTIFIED |
+| `/suppliers/report/:id` | mapped SupplierReport | SupplierReport | `SupplierReport` screen | IMPLEMENTED BUT UNVERIFIED |
 | `/vaults` | mapped `/vaults` | `pages/Vaults` | `VaultsScreen` deposit/withdraw/transfer | PARTIAL |
 | `/vaults/archive` | mapped `/vaults/archive` → FinancialAccounts | archive retired on web | FinancialAccounts | NOT APPLICABLE — JUSTIFIED |
 | `/vaults/transactions` | mapped `/vaults/transactions` | `VaultTransactions` | `VaultTransactionsScreen` | IMPLEMENTED BUT UNVERIFIED |
@@ -447,4 +447,23 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Tests:** `employeeFormPayload.spec.ts`, `employeesRouteParityContract.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
+**Commit:** `4f00e5c0`
+
+### `/sales-channels` — PARTIAL (2026-11-10)
+
+**Web:** V1 channel create + per-branch settings (markup/rounding/external ref/delivery responsibility) + product exact prices; multi-branch only in global view  
+**Mobile:** branch-scoped `SalesChannelsScreen` (forces active branch — intentional mobile constraint)
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Product exact price used raw product id field only | Ops / wrong product | **FIXED** — product select from `/products` list |
+| 2 | V1 settings CRUD present; no V2 pricing | Pricing integrity | Present — V2 not activated |
+| 3 | Multi-branch simultaneous edit (web global) | Ops | Deferred — mobile requires branch context |
+| 4 | Live settings save | Pricing | UNVERIFIED — BLOCKED |
+
+**Final status:** **PARTIAL**
+
+### Resume checkpoint
+
+Next unaudited clusters: `/reports/*` (~40+), `/settings` + branches, `/intelligence`, layaway, payments ledger. Live device still BLOCKED.
 

@@ -241,12 +241,25 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 
 ### SHAs
 
-- mobile tip: pending this commit
+- mobile `4f00e5c0`
 - web `7771a489`
 - back `8fb5d22`
 
+## Checkpoint — sales-channels + supplier report route (2026-11-10)
+
+**Status:** `/sales-channels` → **PARTIAL**; `/suppliers/report/:id` route wired
+
+### Gaps closed
+
+1. Sales-channel product exact-price picker (not raw ID only)
+2. Absolute `/suppliers/report/:id` deep-link maps to SupplierReport
+
+### Exact resume point
+
+Continue with `/reports/*` inventory (largest remaining NOT AUDITED cluster), then `/settings`/branches, `/intelligence`, layaway.
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~20+ PARTIAL; ~13+ IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~100 NOT AUDITED remaining mostly reports; live BLOCKED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

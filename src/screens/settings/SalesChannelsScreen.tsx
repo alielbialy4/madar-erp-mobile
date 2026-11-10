@@ -1,16 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner } from '@/components/feedback';
 import { AppBadge, AppButton, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { DenseRow, MadarSurface } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
+import { productsAPI } from '@/api/products';
 import { salesChannelsAPI, type SalesChannelSettingsRow } from '@/api/salesChannels';
 import { useBranchStore } from '@/store/branchStore';
 import { usePermissions } from '@/hooks/usePermissions';
+import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
+import type { Product } from '@/types/api';
 
 type Draft = {
   is_enabled: boolean;
@@ -47,19 +50,39 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false);
   const [priceProductId, setPriceProductId] = useState('');
   const [priceValue, setPriceValue] = useState('');
+  const [products, setProducts] = useState<Product[]>([]);
 
   const branchId = viewMode === 'branch' ? activeBranch?.id : undefined;
+
+  const productOptions = useMemo(
+    () =>
+      products.map((p) => ({
+        label: `${p.name}${p.code ? ` (${p.code})` : ''} · #${p.id}`,
+        value: String(p.id),
+      })),
+    [products],
+  );
 
   const load = useCallback(async () => {
     if (!can('manage_sales_channels')) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await salesChannelsAPI.getSettings(branchId);
-      setChannels(res?.channels ?? []);
+      const [settingsRes, productsRes] = await Promise.all([
+        salesChannelsAPI.getSettings(branchId),
+        productsAPI.getAll({
+          per_page: 200,
+          page: 1,
+          active: 1,
+          ...(branchId ? { branch_id: branchId } : {}),
+        }),
+      ]);
+      setChannels(settingsRes?.channels ?? []);
+      setProducts(extractArray<Product>(productsRes));
     } catch (err) {
       setError(normalizeApiError(err).message);
       setChannels([]);
+      setProducts([]);
     } finally {
       setLoading(false);
     }
@@ -299,7 +322,21 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
           <MadarSurface>
             <Text>أسعار منتجات القناة (V1)</Text>
             <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-              <AppInput label="معرّف المنتج" value={priceProductId} onChangeText={setPriceProductId} keyboardType="number-pad" />
+              {productOptions.length > 0 ? (
+                <AppSelect
+                  label="المنتج"
+                  value={priceProductId}
+                  options={productOptions}
+                  onChange={setPriceProductId}
+                />
+              ) : (
+                <AppInput
+                  label="معرّف المنتج"
+                  value={priceProductId}
+                  onChangeText={setPriceProductId}
+                  keyboardType="number-pad"
+                />
+              )}
               <AppInput label="السعر" value={priceValue} onChangeText={setPriceValue} keyboardType="decimal-pad" />
               <AppButton title="تعيين سعر المنتج" variant="secondary" onPress={() => void saveProductPrice()} disabled={busy} />
             </View>

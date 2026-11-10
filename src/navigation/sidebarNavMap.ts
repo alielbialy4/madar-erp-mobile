@@ -368,8 +368,9 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
       return { kind: 'more', screen: 'KitchenTicketPreview', params: { id } };
     }
   }
-  // Web suppliers nested route `/report/:id` (SupplierReport)
-  const supplierReport = link.match(/^\/report\/([^/]+)$/);
+  // Web suppliers report: nested `/report/:id` under suppliers splat, or absolute `/suppliers/report/:id`
+  const supplierReport =
+    link.match(/^\/suppliers\/report\/([^/]+)$/) || link.match(/^\/report\/([^/]+)$/);
   if (supplierReport) {
     return {
       kind: 'more',

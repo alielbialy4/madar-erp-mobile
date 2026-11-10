@@ -230,8 +230,23 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Interactive product/category promotion scope picker (web for complex legacy)
 - Live/device verification BLOCKED
 
+## Checkpoint — employees/HR (2026-11-10)
+
+**Status:** `/employees` + attendance/payroll tabs → **PARTIAL**
+
+### Gaps closed
+
+1. Staff route no longer aliases settings Users; dedicated `/mcp/employees` list/form with compensation + attendance rules
+2. Access tab remains Users; payroll/attendance/adjustments already wired
+
+### SHAs
+
+- mobile tip: pending this commit
+- web `7771a489`
+- back `8fb5d22`
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~19 PARTIAL incl. marketing family; ~13+ IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~20+ PARTIAL; ~13+ IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

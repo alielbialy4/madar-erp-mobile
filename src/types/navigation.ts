@@ -150,6 +150,8 @@ export type MoreStackParamList = {
   GiftCards: undefined;
   GiftCardDetail: { id: string };
   Users: undefined;
+  Employees: undefined;
+  EmployeeForm: { id?: number };
   AttendanceToday: undefined;
   AttendanceRecords: undefined;
   PayrollAdjustments: undefined;

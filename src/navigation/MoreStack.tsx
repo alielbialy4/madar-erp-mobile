@@ -102,6 +102,8 @@ import { GiftCardDetailScreen } from '@/screens/settings/GiftCardDetailScreen';
 import { UsersScreen } from '@/screens/settings/UsersScreen';
 import { UserFormScreen } from '@/screens/settings/UserFormScreen';
 import { RolesScreen } from '@/screens/settings/RolesScreen';
+import { EmployeesScreen } from '@/screens/employees/EmployeesScreen';
+import { EmployeeFormScreen } from '@/screens/employees/EmployeeFormScreen';
 import { AttendanceTodayScreen } from '@/screens/employees/AttendanceTodayScreen';
 import { AttendanceRecordsScreen } from '@/screens/employees/AttendanceRecordsScreen';
 import { PayrollAdjustmentsScreen } from '@/screens/employees/PayrollAdjustmentsScreen';
@@ -237,6 +239,8 @@ export function MoreStack() {
       <Stack.Screen name="Users" component={UsersScreen} />
       <Stack.Screen name="UserForm" component={UserFormScreen} />
       <Stack.Screen name="Roles" component={RolesScreen} />
+      <Stack.Screen name="Employees" component={EmployeesScreen} />
+      <Stack.Screen name="EmployeeForm" component={EmployeeFormScreen} />
       <Stack.Screen name="AttendanceToday" component={AttendanceTodayScreen} />
       <Stack.Screen name="AttendanceRecords" component={AttendanceRecordsScreen} />
       <Stack.Screen name="PayrollAdjustments" component={PayrollAdjustmentsScreen} />

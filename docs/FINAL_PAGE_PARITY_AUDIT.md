@@ -66,7 +66,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/dining-halls` | mapped `/dining-halls` | `pages/DiningHalls` | `DiningScreen`, hall/table forms | PARTIAL |
 | `/driver-settlements` | mapped `/driver-settlements` | — | — | NOT AUDITED |
 | `/drivers` | mapped `/drivers` | — | — | NOT AUDITED |
-| `/employees` | mapped `/employees` | — | — | NOT AUDITED |
+| `/employees` | mapped `/employees` → Employees | `Employees/list` + Create/Update modals | `EmployeesScreen` + `EmployeeFormScreen` | PARTIAL |
 | `/expenses` | mapped `/expenses` | `pages/Expenses/list` + Create/Detail/Category | `ExpensesScreen`, create/detail/categories/recurring | PARTIAL |
 | `/financial-accounts` | mapped `/financial-accounts` | — | — | NOT AUDITED |
 | `/gift-cards` | mapped `/gift-cards` | `pages/GiftCards/list` | `GiftCardsScreen` + `GiftCardDetailScreen` | PARTIAL |
@@ -430,5 +430,21 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 5 | Live create/update/cancel + POS redeem | Financial/ops | UNVERIFIED — BLOCKED |
 
 **Tests:** `couponFormPayload.spec.ts` (tsx EXIT:0), `tsc --noEmit`  
+**Final status:** **PARTIAL**
+**Commit:** `384fa695`
+
+### Employees / HR suite — PARTIAL (2026-11-10)
+
+**Web:** staff CRUD via `/mcp/employees` (salary/commission/shift rules), attendance, adjustments, payroll pay with FA + idempotency, access/roles tabs  
+**Mobile:** was routing staff → settings `Users` only; attendance/payroll/adjustments already present
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | `/employees` opened Users (login accounts) instead of HR staff profiles | Payroll/attendance profiles missing | **FIXED** — `EmployeesScreen`/`EmployeeFormScreen` + `/mcp/employees` API; access tab still Users |
+| 2 | Salary/commission/late/absence fields absent on mobile | Wrong payroll economics | **FIXED** — create/update payload mirrors web CreateModal |
+| 3 | Attendance/payroll/adjustments screens | Financial | Present (prior); live UNVERIFIED |
+| 4 | Live employee CRUD + payroll pay | Financial | UNVERIFIED — BLOCKED |
+
+**Tests:** `employeeFormPayload.spec.ts`, `employeesRouteParityContract.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
 

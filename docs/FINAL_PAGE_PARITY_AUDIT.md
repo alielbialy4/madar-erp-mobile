@@ -213,8 +213,10 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 8 | Platform-managed sales-channel delivery still used restaurant fee/COD draft | Wrong fee + COD when channel owns delivery | **FIXED** — `isPlatformManagedDelivery` + zero fee / skip draft when `delivery_responsibility !== 'restaurant'` |
 | 9 | Zone not required when catalog has zones | Incomplete delivery / backend reject | **FIXED** — `isDeliveryZoneRequirementMet` blocks checkout without zone when zones exist |
 | 10 | Barcode scan Enter / scan button was no-op (filter-only search) | Ops friction / missed wedge scan | **FIXED** — `findProductByScan` + `onSubmitEditing` / scan button add-to-cart (camera hardware still UNVERIFIED) |
+| 11 | `POS_HOLD_CARTS_ENABLED=false` hid HoldCartModal parity | Missing save/restore carts | **FIXED** — flag enabled; channel Direct-only guard retained |
+| 12 | No cart-panel kitchen **reprint** (web RefreshCw) | Ops cannot reprint dine-in/pending tickets from cart | **FIXED** — `onReprintKitchen` via server dine-in reprint + pending takeaway reprint |
 
-**Tests executed:** `posDeliveryFee.spec.ts`, `posBarcodeScan.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`, `tsc --noEmit`  
-**Screenshots / device:** none (BLOCKED)  
+**Tests executed:** `posDeliveryFee.spec.ts`, `posBarcodeScan.spec.ts`, `posFeatures.spec.ts`, `paymentAvailability.spec.ts`, `salePayloadContracts.spec.ts`, `tsc --noEmit`  
+**Screenshots / device:** none (BLOCKED — empty tenant slug; Android assemble missing expo.modules.font/securestore on classpath)  
 **Final status:** **PARTIAL** — not VERIFIED until live checkout + remaining POS action audit
 

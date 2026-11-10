@@ -41,6 +41,8 @@ type CartPanelProps = {
   onUpdateQty: (lineKey: string, delta: number) => void;
   onRemoveLine: (lineKey: string) => void;
   onPrintKitchen?: () => void;
+  onReprintKitchen?: () => void;
+  pendingTakeawayActive?: boolean;
   kitchenPrintEnabled?: boolean;
 };
 

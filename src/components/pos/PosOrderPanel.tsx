@@ -46,6 +46,10 @@ type Props = {
   onUpdateQty: (lineKey: string, delta: number) => void;
   onRemoveLine: (lineKey: string) => void;
   onPrintKitchen?: () => void;
+  /** Web reprint kitchen when some lines already printed (dine-in / pending takeaway). */
+  onReprintKitchen?: () => void;
+  /** When true, reprint is allowed without a dine-in table (active pending takeaway). */
+  pendingTakeawayActive?: boolean;
   kitchenPrintEnabled?: boolean;
   onPrintTableInvoice?: () => void;
   /** Tablet split layout: denser cart chrome, utilities in top bar. */
@@ -143,6 +147,8 @@ export function PosOrderPanelInner({
   onUpdateQty,
   onRemoveLine,
   onPrintKitchen,
+  onReprintKitchen,
+  pendingTakeawayActive = false,
   kitchenPrintEnabled = false,
   onPrintTableInvoice,
   variant = 'default',
@@ -154,6 +160,12 @@ export function PosOrderPanelInner({
   const dialog = useAppDialog();
 
   const showKitchenPrint = Boolean(onPrintKitchen) && kitchenPrintEnabled;
+  const hasKitchenPrintedLines = cart.some((line) => (line.kitchen_printed_quantity ?? 0) > 0);
+  const showKitchenReprint =
+    Boolean(onReprintKitchen) &&
+    kitchenPrintEnabled &&
+    hasKitchenPrintedLines &&
+    (Boolean(selectedTableId) || pendingTakeawayActive);
   const showTableInvoice = Boolean(onPrintTableInvoice) && Boolean(selectedTableId);
   const isDineIn = Boolean(selectedTableId);
 
@@ -386,6 +398,16 @@ export function PosOrderPanelInner({
               />
             ) : onCashMovement ? (
               <PosCartIconBtn size="lg" icon="payments" accessibilityLabel="حركة نقدية" onPress={onCashMovement} tone="accent" />
+            ) : null}
+            {showKitchenReprint ? (
+              <PosCartIconBtn
+                size="lg"
+                icon="refresh"
+                accessibilityLabel="إعادة طباعة المطبخ"
+                onPress={onReprintKitchen!}
+                disabled={cart.length === 0}
+                tone="accent"
+              />
             ) : null}
           </View>
         </View>

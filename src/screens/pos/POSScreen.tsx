@@ -233,6 +233,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const selectedTableIdRef = useRef<string | null>(null);
   const lastDraftErrorRef = useRef<string | null>(null);
   const dineInKitchenOpRef = useRef<string | null>(null);
+  const dineInKitchenReprintOpRef = useRef<string | null>(null);
+  const pendingTakeawayKitchenReprintOpRef = useRef<string | null>(null);
   const [splitLines, setSplitLines] = useState<SplitLine[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
 
@@ -1606,9 +1608,58 @@ export function POSScreen({ navigation }: { navigation: any }) {
     user?.name,
   ]);
 
+  const handleReprintKitchen = useCallback(async () => {
+    if (!activeBranch?.id) {
+      setPosNotice(tx('اختر فرعاً أولاً.'));
+      return;
+    }
+    try {
+      if (selectedTable?.id && orderType === 'dine_in' && isOnline) {
+        const server = await runDineInServerKitchenDispatch({
+          tableId: selectedTable.id,
+          online: isOnline,
+          kind: 'reprint',
+          clientOpId: idempotencyKeyForAttempt(dineInKitchenReprintOpRef),
+        });
+        if (server.ok) {
+          completeIdempotencyAttempt(dineInKitchenReprintOpRef);
+          setPosNotice(server.message);
+          return;
+        }
+        resolveIdempotencyAttemptAfterError(dineInKitchenReprintOpRef, { message: server.message });
+        setPosNotice(server.message);
+        return;
+      }
+      if (activePendingTakeawaySaleId && isOnline) {
+        await pendingTakeawayAPI.reprintKitchen(activePendingTakeawaySaleId, {
+          client_op_id: idempotencyKeyForAttempt(pendingTakeawayKitchenReprintOpRef),
+        });
+        completeIdempotencyAttempt(pendingTakeawayKitchenReprintOpRef);
+        setPosNotice(tx('تم طلب إعادة طباعة المطبخ.'));
+        return;
+      }
+      setPosNotice(tx('إعادة طباعة المطبخ تحتاج طاولة أو تيك أواي معلّق مع اتصال.'));
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(dineInKitchenReprintOpRef, normalized);
+      resolveIdempotencyAttemptAfterError(pendingTakeawayKitchenReprintOpRef, normalized);
+      setPosNotice(normalized.message);
+    }
+  }, [
+    activeBranch?.id,
+    selectedTable?.id,
+    orderType,
+    isOnline,
+    activePendingTakeawaySaleId,
+    tx,
+  ]);
+
   const printKitchenAction = useCallback(() => {
     void handlePrintKitchen();
   }, [handlePrintKitchen]);
+  const reprintKitchenAction = useCallback(() => {
+    void handleReprintKitchen();
+  }, [handleReprintKitchen]);
   const printTableInvoiceAction = useCallback(() => {
     void handlePrintTableInvoice();
   }, [handlePrintTableInvoice]);
@@ -1646,6 +1697,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
       onUpdateQty: updateQuantity,
       onRemoveLine: removeLine,
       onPrintKitchen: kitchenPrintEnabled ? printKitchenAction : undefined,
+      onReprintKitchen: kitchenPrintEnabled ? reprintKitchenAction : undefined,
+      pendingTakeawayActive: Boolean(activePendingTakeawaySaleId),
       onPrintTableInvoice: selectedTable ? printTableInvoiceAction : undefined,
       kitchenPrintEnabled,
     }),
@@ -1657,6 +1710,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       handleSelectDineIn,
       handleSelectTakeaway,
       kitchenPrintEnabled,
+      activePendingTakeawaySaleId,
       openCashMovement,
       openCheckout,
       openCustomerSheet,
@@ -1666,6 +1720,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       paymentType,
       pendingOrders.length,
       printKitchenAction,
+      reprintKitchenAction,
       printTableInvoiceAction,
       removeLine,
       selectedCustomer?.name,

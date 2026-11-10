@@ -149,15 +149,15 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ `44222273`): **0/148** route PASS · `npm run test:unit` exit 0 · lint exit 1 (206 errors) · API `tenant_not_found` · Android assemble **FAIL** · device tooling **BLOCKED** · sidebar ParityModule **0/63** · CERT-GAP-001…015 remediations in code (all live-UNVERIFIED).
+Checkpoint metrics (@ `b76e9c1a`): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016/018/019) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **FAIL** · adb empty / simctl missing · CERT-GAP-001…019 remediations in code (all live-UNVERIFIED).
 
-**IMPLEMENTED (code, not live-certified):** multi-register admin + authz; pending-takeaway kitchen/offline journal/settle idempotency; deep-nav remaps; barcode print; delivery_pricing_v2 stamps; drawer/pair/dining silent-fail surfacing; chaos fixtures.
+**IMPLEMENTED (code, not live-certified):** multi-register admin + authz; pending-takeaway kitchen/offline/settle + kitchen op idempotency; dining/waiter settle register+client_op_id; table draft concurrency fences; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
 
-**ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assemble FAIL; API probe tenant_not_found.
+**ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assemble FAIL; API probe tenant_not_found with empty slug.
 
 **UNVERIFIED / BLOCKED:** Phase 2–7 live page/device/chaos/ledger; every route PASS; physical print/hardware.
 
-Running verdict: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (BUILD-ANDROID-001 FAIL) + live phases **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004). No goal completion until live gates pass.
+Running verdict: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (BUILD-ANDROID-001 FAIL) + live phases **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004). Goal remains active.
 
 ---
 

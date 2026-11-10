@@ -125,7 +125,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-006 | Medium | Kitchen ticket deep link | `/kitchen/ticket/:id` was wrongly mapped to `KitchenPrintJobs` (literal path key, never matched dynamic IDs; wrong screen) | Fixed → `KitchenTicketPreview`; live UNVERIFIED |
 | CERT-GAP-007 | Low | Marketing hub + supplier `/report/:id` | Index `/marketing` and suppliers `/report/:id` lacked mobile deep-nav | Mapped to Promotions / SupplierReport; live UNVERIFIED |
 | CERT-NOTE-002 | Info | Device tooling | `simctl` unavailable (Xcode CLT); `adb devices` empty; android/ios folders present | Phase 5–7 **UNVERIFIED / BLOCKED** on hardware & simulators |
-| BUILD-ANDROID-001 | High (tooling) | Phase 8 Android assemble | Hermes restored. Retried online `assembleDebug` @ CERT-020: still unresolved Maven coords `host.exp.exponent:expo.modules.font:57.0.4` + `securestore:57.0.4` (autolinking treats them as 📦 remote). Exit non-zero. | **FAIL** (build gate); not hidden |
+| BUILD-ANDROID-001 | High (tooling) | Phase 8 Android assemble | Root cause chain: (1) `expo-font`/`expo-secure-store` npm packs ship Maven metadata **without** AARs → Gradle cannot resolve `host.exp.exponent:expo.modules.*`. Stripping `publication` advanced past that. (2) Corrupt/incomplete `node_modules` then blocked codegen/`createExpoConfig` (`hermes-parser` missing `TransformComponentSyntax`, `@expo/env` missing `parse`, `expo-status-bar` missing `NativeStatusBarWrapper`). Partial reinstalls insufficient; full clean `npm ci` not executed this turn. `assembleDebug` still **FAIL**. | **FAIL** (build gate); not hidden |
 | CERT-GAP-008 | High (nav) | Entity deep links → ParityModule | Inventory audit found 14 routes resolving to stub `ParityModule` (branches/customers/sales/purchases/inventory create). Added dynamic maps + `sales` nav kind. Recount: **0 ParityModule**, login/logout intentionally unmapped (AuthStack). | Remediated (nav units); live UNVERIFIED |
 | U-CHAOS-001 | Info | Offline chaos fixtures | `offlineChaos.spec.ts` — empty orders refuse sync; in-flight journal ops not re-queued | exit 0 fixture-only; not live network chaos |
 | CERT-GAP-009 | Medium | Barcode print | Info-only stub replaced with search/select/CODE128 preview + `expo-print` HTML labels | Remediated in code; **live print UNVERIFIED** |
@@ -151,11 +151,11 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ `027ad4e8`): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…020) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **FAIL** (Maven expo.modules.*) · adb empty / simctl missing · CERT-GAP-001…020 remediations in code (all live-UNVERIFIED).
+Checkpoint metrics (@ `b0373d1f`): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…021) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **FAIL** (corrupt node_modules / missing Expo AARs) · adb empty / simctl missing · CERT-GAP-001…021 remediations in code (all live-UNVERIFIED).
 
-**IMPLEMENTED (code, not live-certified):** multi-register admin + authz; pending-takeaway kitchen/offline/settle/idempotency; dining/waiter settle register+client_op_id; table draft concurrency fences; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
+**IMPLEMENTED (code, not live-certified):** multi-register admin + authz; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id; table draft concurrency fences; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
 
-**ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assemble FAIL (online retry); API probe tenant_not_found with empty slug.
+**ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assemble FAIL after AAR/source workaround + partial package repair; API probe tenant_not_found with empty slug.
 
 **UNVERIFIED / BLOCKED:** Phase 2–7 live page/device/chaos/ledger; every route PASS; physical print/hardware.
 

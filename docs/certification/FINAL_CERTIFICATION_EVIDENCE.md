@@ -129,6 +129,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-008 | High (nav) | Entity deep links → ParityModule | Inventory audit found 14 routes resolving to stub `ParityModule` (branches/customers/sales/purchases/inventory create). Added dynamic maps + `sales` nav kind. Recount: **0 ParityModule**, login/logout intentionally unmapped (AuthStack). | Remediated (nav units); live UNVERIFIED |
 | U-CHAOS-001 | Info | Offline chaos fixtures | `offlineChaos.spec.ts` — empty orders refuse sync; in-flight journal ops not re-queued | exit 0 fixture-only; not live network chaos |
 | CERT-GAP-009 | Medium | Barcode print | Info-only stub replaced with search/select/CODE128 preview + `expo-print` HTML labels | Remediated in code; **live print UNVERIFIED** |
+| CERT-GAP-010 | High (finance contract) | Delivery sale payload | Mobile omitted `delivery_contract_version: delivery_pricing_v2` and `sales_channel_collection_mode` present on web checkout | Remediated in `posStore` + types; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

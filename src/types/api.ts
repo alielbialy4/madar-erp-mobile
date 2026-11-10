@@ -372,6 +372,13 @@ export type SalePayload = {
   service_charge?: number;
   sales_channel_id?: string | null;
   sales_channel_pricing_version?: number | null;
+  /** Web stamps restaurant_collects when a sales channel is active. */
+  sales_channel_collection_mode?: 'restaurant_collects' | null;
+  /**
+   * Delivery pricing contract stamp (web `delivery_pricing_v2` on new delivery sales only).
+   * Must not be set for non-delivery; historical offline queues keep their original omission/v1.
+   */
+  delivery_contract_version?: 'delivery_pricing_v2' | null;
   external_order_reference?: string | null;
 };
 

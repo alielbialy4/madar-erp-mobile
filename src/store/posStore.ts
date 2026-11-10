@@ -590,6 +590,8 @@ export const usePosStore = create<PosState>((set, get) => ({
               get().salesChannelId!
             ]?.pricing_version ?? null
           : null),
+      sales_channel_collection_mode: get().salesChannelId ? 'restaurant_collects' : null,
+      ...(orderType === 'delivery' ? { delivery_contract_version: 'delivery_pricing_v2' as const } : {}),
       external_order_reference: get().salesChannelId
         ? get().externalOrderReference.trim() || null
         : null,

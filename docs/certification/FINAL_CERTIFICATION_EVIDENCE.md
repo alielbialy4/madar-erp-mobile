@@ -127,6 +127,7 @@ Preliminary applicable vs not-applicable:
 | CERT-NOTE-002 | Info | Device tooling | `simctl` unavailable (Xcode CLT); `adb devices` empty; android/ios folders present | Phase 5–7 **UNVERIFIED / BLOCKED** on hardware & simulators |
 | BUILD-ANDROID-001 | High (tooling) | Phase 8 Android assemble | Initial fail: corrupted `expo-modules-autolinking` missing Kotlin sources. After restore: missing `hermes-engine/version.properties` (restored from RN 0.86.3 tarball). Latest fail: unresolved `host.exp.exponent:expo.modules.font:57.0.4` / `securestore:57.0.4` — incomplete/corrupt `node_modules` native graph. `assembleDebug` still **FAILED**. | **FAIL** (build gate); not hidden |
 | CERT-GAP-008 | High (nav) | Entity deep links → ParityModule | Inventory audit found 14 routes resolving to stub `ParityModule` (branches/customers/sales/purchases/inventory create). Added dynamic maps + `sales` nav kind. Recount: **0 ParityModule**, login/logout intentionally unmapped (AuthStack). | Remediated (nav units); live UNVERIFIED |
+| U-CHAOS-001 | Info | Offline chaos fixtures | `offlineChaos.spec.ts` — empty orders refuse sync; in-flight journal ops not re-queued | exit 0 fixture-only; not live network chaos |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

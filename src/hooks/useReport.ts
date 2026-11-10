@@ -54,6 +54,16 @@ function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, 
 
 function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<string, unknown> {
   const summary = normalizeMetrics(reportSummary(payload));
+  if (definition.id === 'operations-multi-register-rollout') {
+    const data = extractData<Record<string, unknown>>(payload as never) ?? {};
+    const branches = Array.isArray(data.branches) ? data.branches : [];
+    return normalizeMetrics({
+      branch_count: branches.length,
+      feature_enabled: data.feature_enabled ? 'مفعّل' : 'معطّل',
+      schema_state: (data.schema as { state?: string } | undefined)?.state ?? summary.schema_state ?? '—',
+      ...summary,
+    });
+  }
   if (definition.id === 'sales-dashboard') {
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
     const salesSummary = (data.sales_summary as Record<string, unknown> | undefined)?.summary as Record<string, unknown> | undefined;

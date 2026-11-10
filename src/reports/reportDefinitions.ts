@@ -1705,6 +1705,48 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     ],
   },
   {
+    id: 'operations-multi-register-rollout',
+    title: 'تشغيل الأدراج المتعددة',
+    description: 'جاهزية الفروع لوضع الأدراج المتعددة والمخاطر التشغيلية',
+    group: 'operations',
+    icon: 'store',
+    webRoute: '/reports/operations/multi-register-rollout',
+    permission: 'view_reports',
+    feature: 'multi_register',
+    apiMethod: 'multiRegisterOperations',
+    filters: [],
+    metrics: [
+      { key: 'branch_count', label: 'الفروع', format: 'number', tone: 'info' },
+      { key: 'feature_enabled', label: 'الميزة', format: 'text', tone: 'primary' },
+      { key: 'schema_state', label: 'المخطط', format: 'text', tone: 'warning' },
+    ],
+    sections: [
+      {
+        id: 'branches',
+        title: 'الفروع',
+        extractRows: (p) => {
+          const data = (p as { data?: { branches?: Record<string, unknown>[] } })?.data ?? (p as { branches?: Record<string, unknown>[] });
+          const rows = Array.isArray(data?.branches) ? data.branches : [];
+          return rows.map((row) => ({
+            ...row,
+            feature_label: row.feature ? 'مفعّل' : 'معطّل',
+            shift_label: row.open_shift_id ? 'وردية مفتوحة' : 'لا وردية',
+          }));
+        },
+        fields: [
+          { key: 'branch_name', label: 'الفرع', format: 'text', primary: true },
+          { key: 'health', label: 'الصحة', format: 'badge' },
+          { key: 'risk', label: 'المخاطر', format: 'badge' },
+          { key: 'mode', label: 'الوضع', format: 'text' },
+          { key: 'registers', label: 'الأدراج', format: 'number' },
+          { key: 'feature_label', label: 'الميزة', format: 'badge' },
+          { key: 'shift_label', label: 'الوردية', format: 'badge' },
+          { key: 'schema_state', label: 'المخطط', format: 'text' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'expenses-detail',
     title: 'تفاصيل المصروفات',
     description: 'مصروفات تفصيلية مع المتكرر وحسب التصنيف',

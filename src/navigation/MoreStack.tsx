@@ -54,6 +54,15 @@ import { VaultsScreen } from '@/screens/vaults/VaultsScreen';
 import { VaultTransactionsScreen } from '@/screens/vaults/VaultTransactionsScreen';
 import { VaultTransactionDetailScreen } from '@/screens/vaults/VaultTransactionDetailScreen';
 import { ShiftScreen } from '@/screens/vaults/ShiftScreen';
+import { RegisterManagerDashboardScreen } from '@/screens/shifts/RegisterManagerDashboardScreen';
+import { RegisterReconciliationScreen } from '@/screens/shifts/RegisterReconciliationScreen';
+import { RegisterSessionDetailScreen } from '@/screens/shifts/RegisterSessionDetailScreen';
+import { IntelligenceScreen } from '@/screens/intelligence/IntelligenceScreen';
+import { IntelligenceTargetsScreen } from '@/screens/intelligence/IntelligenceTargetsScreen';
+import { SalesChannelsScreen } from '@/screens/settings/SalesChannelsScreen';
+import { ClientDiagnosticsScreen } from '@/screens/settings/ClientDiagnosticsScreen';
+import { ClientDiagnosticDetailScreen } from '@/screens/settings/ClientDiagnosticDetailScreen';
+import { ImportExportScreen } from '@/screens/settings/ImportExportScreen';
 import { ExpensesScreen } from '@/screens/expenses/ExpensesScreen';
 import { ExpenseCreateScreen } from '@/screens/expenses/ExpenseCreateScreen';
 import { ExpenseDetailScreen } from '@/screens/expenses/ExpenseDetailScreen';
@@ -182,6 +191,15 @@ export function MoreStack() {
       <Stack.Screen name="VaultTransactions" component={VaultTransactionsScreen} />
       <Stack.Screen name="VaultTransactionDetail" component={VaultTransactionDetailScreen} />
       <Stack.Screen name="ShiftManagement" component={ShiftScreen} />
+      <Stack.Screen name="RegisterManagerDashboard" component={RegisterManagerDashboardScreen} />
+      <Stack.Screen name="RegisterReconciliation" component={RegisterReconciliationScreen} />
+      <Stack.Screen name="RegisterSessionDetail" component={RegisterSessionDetailScreen} />
+      <Stack.Screen name="Intelligence" component={IntelligenceScreen} />
+      <Stack.Screen name="IntelligenceTargets" component={IntelligenceTargetsScreen} />
+      <Stack.Screen name="SalesChannels" component={SalesChannelsScreen} />
+      <Stack.Screen name="ClientDiagnostics" component={ClientDiagnosticsScreen} />
+      <Stack.Screen name="ClientDiagnosticDetail" component={ClientDiagnosticDetailScreen} />
+      <Stack.Screen name="ImportExport" component={ImportExportScreen} />
       <Stack.Screen name="Expenses" component={ExpensesScreen} />
       <Stack.Screen name="ExpenseCreate" component={ExpenseCreateScreen} />
       <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />

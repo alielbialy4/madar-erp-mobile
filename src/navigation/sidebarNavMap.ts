@@ -49,6 +49,7 @@ const WEB_REPORT_TO_ID: Record<string, ReportId> = {
   '/reports/operations/offline-sync': 'operations-offline-sync',
   '/reports/operations/device-sync-manifest': 'operations-device-sync-manifest',
   '/reports/operations/drawer-reconciliation': 'operations-drawer-reconciliation',
+  '/reports/operations/multi-register-rollout': 'operations-multi-register-rollout',
   '/reports/expenses/detail': 'expenses-detail',
 };
 
@@ -196,9 +197,13 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/marketing/promotions': { kind: 'more', screen: 'Promotions' },
   '/marketing/coupons': { kind: 'more', screen: 'Coupons' },
   '/gift-cards': { kind: 'more', screen: 'GiftCards' },
+  '/intelligence': { kind: 'more', screen: 'Intelligence' },
+  '/intelligence/targets': { kind: 'more', screen: 'IntelligenceTargets' },
   '/reports': { kind: 'more', screen: 'Reports' },
   '/reports/overview': { kind: 'more', screen: 'Reports' },
+  '/reports/operations/multi-register-rollout': reportNav('/reports/operations/multi-register-rollout')!,
   '/settings': { kind: 'more', screen: 'Settings' },
+  '/sales-channels': { kind: 'more', screen: 'SalesChannels' },
   '/employees': { kind: 'more', screen: 'Users' },
   '/employees?tab=attendance': { kind: 'more', screen: 'AttendanceToday' },
   '/employees?tab=attendance-records': { kind: 'more', screen: 'AttendanceRecords' },
@@ -210,9 +215,16 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/financial-accounts': { kind: 'more', screen: 'FinancialAccounts' },
   '/branches': { kind: 'more', screen: 'BranchesList' },
   '/activity-logs': { kind: 'more', screen: 'ActivityLogs' },
+  '/client-diagnostics': { kind: 'more', screen: 'ClientDiagnostics' },
+  '/import-export': { kind: 'more', screen: 'ImportExport' },
   '/backup': { kind: 'more', screen: 'BackupInfo' },
   '/barcode-print': { kind: 'more', screen: 'BarcodePrintInfo' },
   '/notifications': { kind: 'more', screen: 'Notifications' },
+  '/profile': { kind: 'more', screen: 'Profile' },
+  '/register-manager': { kind: 'more', screen: 'RegisterManagerDashboard' },
+  '/register-reconciliation': { kind: 'more', screen: 'RegisterReconciliation' },
+  // Web redirects /hardware-settings → /branches (device/printer settings live under branch settings).
+  '/hardware-settings': { kind: 'more', screen: 'BranchesList' },
 };
 
 function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction | undefined {

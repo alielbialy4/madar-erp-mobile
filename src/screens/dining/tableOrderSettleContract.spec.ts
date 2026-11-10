@@ -8,6 +8,7 @@ import { join } from 'node:path';
 const src = readFileSync(join(__dirname, 'TableOrderScreen.tsx'), 'utf8');
 
 assert.match(src, /client_op_id:\s*idempotencyKeyForAttempt\(settleOpIdRef\)/);
+assert.match(src, /cash_tendered:\s*total/);
 assert.match(src, /registerMoneyContextFields\(/);
 assert.match(src, /completeIdempotencyAttempt\(settleOpIdRef\)/);
 assert.match(src, /resolveIdempotencyAttemptAfterError\(settleOpIdRef/);

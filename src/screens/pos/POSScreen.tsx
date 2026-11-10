@@ -1142,6 +1142,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           expected_cart_revision: activePendingTakeawayCartRevision,
           payment_type: salePaymentType,
           paid: paidAmount,
+          ...(salePaymentType === 'cash' ? { cash_tendered: paidAmount } : {}),
           financial_account_id: salePaymentType === 'split' ? null : paymentAccountId || null,
           payment_lines:
             salePaymentType === 'split'

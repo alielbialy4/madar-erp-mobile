@@ -144,6 +144,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-022 | Medium (ops) | Register session gate | Web can assign `cashier_user_id` when opening sessions (`open_register_session_for_others` / configure / admin); mobile gate had no cashier picker or payload field | Remediated (permission-gated picker + API field); **live UNVERIFIED** |
 | CERT-GAP-023 | High (ops/isolation) | Register session resume | Mobile could auto-adopt/`resume` a register session owned by another cashier | Remediated (identity guard + disabled resume); **live UNVERIFIED** |
 | CERT-GAP-024 | Medium (ops) | Kitchen print sequence | Web seeds local kitchen print-sequence scopes on register open/resume (`ensurePrintSequenceScope`); mobile lacked equivalent local counter seed | Remediated (seed on open/resume); **live UNVERIFIED** — consumers of local counter still thin |
+| CERT-GAP-025 | Medium (finance) | Cash tendered | Cash sale/settle payloads omitted `cash_tendered` that web stamps (backend optionalCashTendered) | Remediated on POS create/settle + table settle; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

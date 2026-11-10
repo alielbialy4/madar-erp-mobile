@@ -209,6 +209,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         price_defining_options_version: 1,
         payment_type: 'cash',
         paid: total,
+        cash_tendered: total,
         ...registerCtx,
       });
       completeIdempotencyAttempt(settleOpIdRef);

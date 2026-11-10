@@ -133,6 +133,8 @@ export type SubmitSaleExtras = {
   cashTarget?: PosCashTargetContext;
   /** Canonical financial account selected for a non-split sale payment. */
   paymentAccountId?: string | null;
+  /** Cash tendered (defaults to paid for cash sales). */
+  cashTendered?: number;
   warehouseId?: string | null;
   /** When set, settle an existing table order instead of creating a new sale. */
   settleTable?: { tableId: string; orderId?: number | string | null };
@@ -569,6 +571,7 @@ export const usePosStore = create<PosState>((set, get) => ({
       promotion_discount: checkout.promotionDiscount,
       total: saleTotal,
       paid: salePaid,
+      ...(paymentType === 'cash' ? { cash_tendered: extras?.cashTendered ?? salePaid } : {}),
       payment_type: paymentType,
       order_type: orderType,
       dining_table_id: extras?.diningTableId ?? null,
@@ -665,6 +668,9 @@ export const usePosStore = create<PosState>((set, get) => ({
           price_defining_options_version: 1,
           payment_type: payload.payment_type,
           paid: salePaid,
+          ...(payload.payment_type === 'cash'
+            ? { cash_tendered: payload.cash_tendered ?? salePaid }
+            : {}),
           payment_lines: payload.payment_lines,
           customer_id: payload.customer_id,
           loyalty_points_redeemed: loyaltyPoints > 0 ? loyaltyPoints : undefined,

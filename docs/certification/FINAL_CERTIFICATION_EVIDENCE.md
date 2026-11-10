@@ -137,6 +137,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-015 | High (finance) | Pending takeaway settle | Settle omitted `client_op_id` + `expected_cart_revision` used by web for idempotency/concurrency | Remediated; **live UNVERIFIED** |
 | CERT-GAP-016 | High (finance) | Dining `TableOrderScreen` settle | Settled cash without stable `client_op_id` or register session context (duplicate/session risk vs web) | Remediated + contract spec; **live UNVERIFIED** |
 | CERT-GAP-017 | High (finance) | Waiter settle | `WaiterPosScreen` settle omitted register money context fields | Remediated; **live UNVERIFIED** |
+| CERT-GAP-018 | High (finance) | Pending takeaway kitchen/cancel | Kitchen dispatch/reprint/cancel omitted stable `client_op_id` (double-tap duplicate risk) | Remediated + contract spec; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

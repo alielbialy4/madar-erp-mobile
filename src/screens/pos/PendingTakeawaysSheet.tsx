@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppListItem } from '@/components/ui';
@@ -9,6 +9,12 @@ import type { CartLine } from '@/utils/cartLine';
 import type { Coupon, Customer } from '@/types/api';
 import { money, dateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import {
+  completeIdempotencyAttempt,
+  idempotencyKeyForAttempt,
+  resolveIdempotencyAttemptAfterError,
+  type IdempotencyKeyHolder,
+} from '@/utils/idempotencyAttempt';
 import { createUuid } from '@/utils/uuid';
 import {
   PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR,
@@ -71,6 +77,18 @@ export function PendingTakeawaysSheet({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<PendingTakeawaySale | null>(null);
+  const kitchenOpBySaleRef = useRef<Map<number, IdempotencyKeyHolder>>(new Map());
+  const reprintOpBySaleRef = useRef<Map<number, IdempotencyKeyHolder>>(new Map());
+  const cancelOpRef = useRef<IdempotencyKeyHolder>({ current: null });
+
+  const opHolderFor = (map: Map<number, IdempotencyKeyHolder>, saleId: number): IdempotencyKeyHolder => {
+    let holder = map.get(saleId);
+    if (!holder) {
+      holder = { current: null };
+      map.set(saleId, holder);
+    }
+    return holder;
+  };
 
   const refresh = useCallback(async () => {
     const branchId = useBranchStore.getState().activeBranch?.id;
@@ -199,13 +217,17 @@ export function PendingTakeawaysSheet({
     setLoading(true);
     try {
       await pendingTakeawayAPI.cancel(Number(confirmCancel.id), {
+        client_op_id: idempotencyKeyForAttempt(cancelOpRef.current),
         expected_cart_revision:
           confirmCancel.cart_revision != null ? Number(confirmCancel.cart_revision) : null,
       });
+      completeIdempotencyAttempt(cancelOpRef.current);
       setMessage('تم إلغاء الطلب المعلق.');
       void refresh();
     } catch (err) {
-      setMessage(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(cancelOpRef.current, normalized);
+      setMessage(normalized.message);
     } finally {
       setLoading(false);
       setConfirmCancel(null);
@@ -259,12 +281,18 @@ export function PendingTakeawaysSheet({
                         const id = Number(item.id);
                         if (!Number.isFinite(id)) return;
                         void (async () => {
+                          const holder = opHolderFor(kitchenOpBySaleRef.current, id);
                           try {
-                            await pendingTakeawayAPI.dispatchKitchen(id);
+                            await pendingTakeawayAPI.dispatchKitchen(id, {
+                              client_op_id: idempotencyKeyForAttempt(holder),
+                            });
+                            completeIdempotencyAttempt(holder);
                             setMessage('تم إرسال تذكرة المطبخ للطلب المعلق.');
                             void refresh();
                           } catch (err) {
-                            setMessage(normalizeApiError(err).message);
+                            const normalized = normalizeApiError(err);
+                            resolveIdempotencyAttemptAfterError(holder, normalized);
+                            setMessage(normalized.message);
                           }
                         })();
                       }}
@@ -278,11 +306,17 @@ export function PendingTakeawaysSheet({
                         const id = Number(item.id);
                         if (!Number.isFinite(id)) return;
                         void (async () => {
+                          const holder = opHolderFor(reprintOpBySaleRef.current, id);
                           try {
-                            await pendingTakeawayAPI.reprintKitchen(id);
+                            await pendingTakeawayAPI.reprintKitchen(id, {
+                              client_op_id: idempotencyKeyForAttempt(holder),
+                            });
+                            completeIdempotencyAttempt(holder);
                             setMessage('تم طلب إعادة طباعة المطبخ.');
                           } catch (err) {
-                            setMessage(normalizeApiError(err).message);
+                            const normalized = normalizeApiError(err);
+                            resolveIdempotencyAttemptAfterError(holder, normalized);
+                            setMessage(normalized.message);
                           }
                         })();
                       }}

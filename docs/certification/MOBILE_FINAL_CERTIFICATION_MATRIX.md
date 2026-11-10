@@ -1,7 +1,7 @@
 # MADAR MOBILE — FINAL CERTIFICATION MATRIX
 
 _Independent certification — started 2026-11-10_  
-_Mobile HEAD: `e761a6ff` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
+_Mobile HEAD: (pending CERT-018 commit) on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
 _Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
 
 Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`
@@ -78,6 +78,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-015 | **UNVERIFIED** | Pending-takeaway settle now sends client_op_id + expected_cart_revision |
 | CERT-GAP-016 | **UNVERIFIED** | TableOrderScreen settle sends client_op_id + register context (contract spec) |
 | CERT-GAP-017 | **UNVERIFIED** | Waiter settle now attaches register money context |
+| CERT-GAP-018 | **UNVERIFIED** | Pending-takeaway kitchen/cancel send stable client_op_id (contract spec) |
 
 ---
 

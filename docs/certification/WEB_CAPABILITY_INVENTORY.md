@@ -29,7 +29,7 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/backup` | BLOCKED | **UNVERIFIED** |
 | `/barcode-print` | PARTIAL | **UNVERIFIED** |
 | `/branches` | PARTIAL | **UNVERIFIED** |
-| `/branches/:id` | (not listed) | **UNVERIFIED** |
+| `/branches/:id` | BranchDetail deep-nav | **UNVERIFIED** |
 | `/branches/:id/multi-register-upgrade` | screen+nav added (cert) | **UNVERIFIED** |
 | `/branches/:id/register-cutover` | screen+nav added (cert) | **UNVERIFIED** |
 | `/branches/:id/registers` | BranchRegistersScreen | **UNVERIFIED** |
@@ -176,6 +176,7 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 ## Independent gap flags vs prior claims
 
 - Prior matrix contains **0 VERIFIED** rows — cannot inherit PASS.
-- Deep routes missing from prior matrix: `/branches/:id/registers`, `/branches/:id/multi-register-upgrade`, `/branches/:id/register-cutover`, `/register-sessions/:id`.
+- Deep routes previously missing from prior matrix (now mapped, still live-UNVERIFIED): `/branches/:id/registers`, upgrade/cutover, `/register-sessions/:id`, entity detail deep-links (CERT-GAP-008).
+- Independent nav recount after CERT-GAP-008: **0** inventory routes resolve to `ParityModule`; `/login`+`/logout` intentionally unmapped (AuthStack).
 - Report nested paths were collapsed into one PARTIAL hub row previously; each must be certified separately.
 - `ParityModule` fallback remains for any unmapped deep link — not full functional parity.

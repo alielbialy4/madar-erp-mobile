@@ -21,7 +21,7 @@ Never mark `VERIFIED` without executable evidence (typecheck/tests/runtime).
 | Layaway | `/sales/layaway` | `/layaway` | `sales/LayawayScreen` | — | **IMPLEMENTED** | Nav mapped |
 | Sales returns | `/sales/returns` | `/refunds` | `refunds/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List + partial refund |
 | Customers | `/customers` | `/customers` | `customers/*` | Delivery-zone linked address fields polish | **PARTIAL** | List+detail+wallet+debt+loyalty+address add/default/delete |
-| Purchases CRUD | `/purchases` | `/purchases` | `purchases/*` | Warehouse filter + deeper line/unit parity | **PARTIAL** | List status/payment filters; create/edit/detail/returns |
+| Purchases CRUD | `/purchases` | `/purchases` | `purchases/*` | Deeper line/unit/supplier picker parity | **PARTIAL** | List status/payment/warehouse/return filters; create/edit/detail/returns |
 | Suppliers | `/suppliers` | `/suppliers` | `suppliers/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/report/statement/payments |
 | Products | `/products` | `/products` | `products/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/form/insights/categories |
 | Raw materials | `/raw-materials` | `/products?scope` | `ProductsHome scope` | — | **IMPLEMENTED** | Nav mapped |

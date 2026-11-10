@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { purchasesAPI } from '@/api/purchases';
+import { inventoryAPI } from '@/api/inventory';
 import { ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { AppButton, AppSelect } from '@/components/ui';
 import { OperationalRow } from '@/components/madar';
@@ -11,6 +12,7 @@ import { useListResource } from '@/hooks/useListResource';
 import { isTablet } from '@/constants/responsive';
 import { statusTone } from '@/utils/statusTone';
 import { dateText } from '@/utils/format';
+import { extractArray } from '@/utils/data';
 import { spacing } from '@/constants/spacing';
 
 const STATUS_FILTERS = [
@@ -28,12 +30,24 @@ const PAYMENT_FILTERS = [
   { label: 'غير مدفوعة', value: 'unpaid' },
 ];
 
+const RETURN_FILTERS = [
+  { label: 'كل المرتجعات', value: 'all' },
+  { label: 'بدون مرتجع', value: 'none' },
+  { label: 'مرتجع جزئي', value: 'partial' },
+  { label: 'مرتجع كامل', value: 'full' },
+];
+
 export function PurchasesScreen({ navigation }: { navigation: any }) {
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
+  const [warehouseFilter, setWarehouseFilter] = useState('all');
+  const [returnFilter, setReturnFilter] = useState('all');
+  const [warehouseOptions, setWarehouseOptions] = useState<{ label: string; value: string }[]>([
+    { label: 'كل المخازن', value: 'all' },
+  ]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const debounced = useDebouncedValue(query);
   const listParams = useMemo(() => {
@@ -41,12 +55,37 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
     if (debounced) params.search = debounced;
     if (statusFilter !== 'all') params.status = statusFilter;
     if (paymentFilter !== 'all') params.payment_status = paymentFilter;
+    if (warehouseFilter !== 'all') params.warehouse_id = warehouseFilter;
+    if (returnFilter !== 'all') params.return_status = returnFilter;
     return params;
-  }, [debounced, statusFilter, paymentFilter]);
+  }, [debounced, statusFilter, paymentFilter, warehouseFilter, returnFilter]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     purchasesAPI.getAll,
     listParams,
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    void inventoryAPI
+      .warehouses()
+      .then((res) => {
+        if (cancelled) return;
+        const rows = extractArray<{ id?: string | number; name?: string }>(res);
+        setWarehouseOptions([
+          { label: 'كل المخازن', value: 'all' },
+          ...rows.map((row) => ({
+            label: String(row.name ?? row.id ?? 'مخزن'),
+            value: String(row.id),
+          })),
+        ]);
+      })
+      .catch(() => {
+        if (!cancelled) setWarehouseOptions([{ label: 'كل المخازن', value: 'all' }]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openPurchase = (id: number) => {
     if (tablet) {
@@ -75,6 +114,17 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
           </View>
           <View style={{ flex: 1, minWidth: 140 }}>
             <AppSelect label="الدفع" value={paymentFilter} options={PAYMENT_FILTERS} onChange={setPaymentFilter} />
+          </View>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect
+              label="المخزن"
+              value={warehouseFilter}
+              options={warehouseOptions}
+              onChange={setWarehouseFilter}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect label="المرتجع" value={returnFilter} options={RETURN_FILTERS} onChange={setReturnFilter} />
           </View>
         </View>
       }

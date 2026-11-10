@@ -509,7 +509,22 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 **Tests:** `supplierPaymentPayload.spec.ts`, suite 16/16  
 **Final status:** **PARTIAL**
 
+### `/driver-settlements` — PARTIAL (2026-11-10)
+
+**Web:** queue + unsettled deliveries + deposit_target drawer/vault + `client_uuid` + physical vault confirm  
+**Mobile:** was explicitly blocked create / read-only list
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Create settlement disabled on mobile | COD cash stuck / ops | **FIXED** — create sheet with queue/unsettled/deposit targets |
+| 2 | Payload omitted web fields (`deposit_target`, `client_uuid`, vault confirm) | Mis-post / duplicates | **FIXED** — `buildDriverSettlementPayload` |
+| 3 | Multi-register session stamping + receipt print | Ops | Remaining / optional |
+| 4 | Live settle posting | Financial | UNVERIFIED — BLOCKED |
+
+**Tests:** `driverSettlementPayload.spec.ts`  
+**Final status:** **PARTIAL**
+
 ### Resume checkpoint
 
-Matrix has **0 NOT AUDITED** rows but **0 VERIFIED**. Next: driver settlement create (currently mobile-blocked). Goal remains active — no FULL claim.
+Matrix has **0 NOT AUDITED** rows but **0 VERIFIED**. Next: deepen remaining PARTIAL financial flows; device when LIVE-API unblocked. Goal remains active — no FULL claim.
 

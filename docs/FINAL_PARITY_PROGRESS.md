@@ -293,7 +293,7 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 - Matrix: 0 NOT AUDITED / 33 PARTIAL / 112 IBU / 0 VERIFIED / 4 N/A
 - Fixture financial suite: `node scripts/run-financial-contract-specs.mjs` → **16/16 PASS** (no live writes)
 - Live tenant/device: still BLOCKED → cannot promote to VERIFIED
-- Next: enable driver settlement create (still blocked on mobile UI); device when unblocked
+- Next: live/device evidence when tenant unblocked; deepen remaining PARTIAL pages
 - Verdict: **PARTIAL PARITY — REMAINING WORK** (0% evidence-backed VERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED. Goal remains active.
@@ -313,3 +313,16 @@ Do not claim FULL FUNCTIONAL PARITY VERIFIED. Goal remains active.
 
 1. List create with payment source + `client_uuid`
 2. Reverse with reason + `client_uuid`
+
+## Checkpoint — `/driver-settlements` (2026-11-10)
+
+**Status:** PARTIAL (create unblocked)
+
+### Gaps closed
+
+1. Mobile create no longer hard-blocked
+2. Payload matches web deposit_target / vault confirm / `client_uuid`
+
+### Still unverified
+
+- Live COD settlement posting + receipt print

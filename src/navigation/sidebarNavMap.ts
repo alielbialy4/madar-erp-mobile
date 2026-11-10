@@ -332,6 +332,10 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
       params: { branchId: cutoverMatch[1], branchName: label },
     };
   }
+  const branchDetail = link.match(/^\/branches\/([^/]+)$/);
+  if (branchDetail && branchDetail[1] !== 'create') {
+    return { kind: 'more', screen: 'BranchDetail', params: { id: branchDetail[1] } };
+  }
   const sessionMatch = link.match(/^\/register-sessions\/([^/]+)$/);
   if (sessionMatch) {
     return {

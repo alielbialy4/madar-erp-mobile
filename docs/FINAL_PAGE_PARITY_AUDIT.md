@@ -43,14 +43,14 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | Web route | Mobile hint (nav map) | Web sources | Mobile sources | Status |
 |---|---|---|---|---|
 | `/` | DashboardTab | — | — | NOT AUDITED |
-| `/activity-logs` | mapped `/activity-logs` | — | — | NOT AUDITED |
-| `/backup` | mapped `/backup` | — | — | NOT AUDITED |
+| `/activity-logs` | mapped `/activity-logs` | activity logs | `ActivityLogsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/backup` | mapped `/backup` | backup info | `BackupInfoScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/barcode-print` | mapped `/barcode-print` | — | — | NOT AUDITED |
-| `/branches` | mapped `/branches` | — | — | NOT AUDITED |
-| `/branches/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/branches/:id/multi-register-upgrade` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/branches/:id/register-cutover` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/branches/:id/registers` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/branches` | mapped `/branches` | Branches list | `BranchesListScreen` | PARTIAL |
+| `/branches/:id` | mapped BranchDetail | Branch detail | `BranchDetailScreen` | PARTIAL |
+| `/branches/:id/multi-register-upgrade` | mapped BranchMultiRegisterUpgrade | upgrade wizard | `BranchMultiRegisterUpgradeScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/branches/:id/register-cutover` | mapped BranchMultiRegisterCutover | cutover wizard | `BranchMultiRegisterCutoverScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/branches/:id/registers` | mapped BranchRegisters | registers list | `BranchRegistersScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/budgets` | mapped `/budgets` | — | — | NOT AUDITED |
 | `/categories` | mapped `/categories` | — | — | NOT AUDITED |
 | `/client-diagnostics` | mapped `/client-diagnostics` | — | — | NOT AUDITED |
@@ -72,8 +72,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/gift-cards` | mapped `/gift-cards` | `pages/GiftCards/list` | `GiftCardsScreen` + `GiftCardDetailScreen` | PARTIAL |
 | `/hardware-settings` | mapped `/hardware-settings` | — | — | NOT AUDITED |
 | `/import-export` | mapped `/import-export` | — | — | NOT AUDITED |
-| `/intelligence` | mapped `/intelligence` | — | — | NOT AUDITED |
-| `/intelligence/targets` | mapped `/intelligence/targets` | — | — | NOT AUDITED |
+| `/intelligence` | mapped `/intelligence` | Intelligence hub | `IntelligenceScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/intelligence/targets` | mapped `/intelligence/targets` | targets | `IntelligenceTargetsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/inventory` | mapped `/inventory` | `InventoryPage` | `InventoryScreen` hub | IMPLEMENTED BUT UNVERIFIED |
 | `/inventory/adjustments` | mapped `/inventory/adjustments` | `StockAdjustments` | `StockAdjustmentsListScreen` + detail post | IMPLEMENTED BUT UNVERIFIED |
 | `/inventory/adjustments/create` | mapped `/inventory/adjustments/create` | `CreateAdjustment` | `StockAdjustmentScreen` | IMPLEMENTED BUT UNVERIFIED |
@@ -101,7 +101,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/my-info/admin` | mapped `/my-info/admin` | — | — | NOT AUDITED |
 | `/my-info/staff` | mapped `/my-info/staff` | — | — | NOT AUDITED |
 | `/notifications` | mapped `/notifications` | — | — | NOT AUDITED |
-| `/payments` | mapped `/payments` | — | — | NOT AUDITED |
+| `/payments` | mapped `/payments` | payments ledger | `PaymentsLedgerScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/pos` | mapped `/pos` | `front/src/pages/POS/**` | `madar-erp-mobile/src/screens/pos/**`, `store/posStore.ts` | PARTIAL |
 | `/products` | mapped `/products` | `Products/list` + create/update modals | `ProductsScreen` + `ProductFormScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/products/:id/insights` | mapped ProductInsights | `ProductInsights` | `ProductInsightsScreen` | IMPLEMENTED BUT UNVERIFIED |
@@ -176,11 +176,11 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/sales` | mapped `/sales` | `front/src/pages/Sales/list` | `screens/sales/SalesScreen.tsx`, `SaleDetailScreen.tsx` | PARTIAL |
 | `/sales-channels` | mapped `/sales-channels` | `pages/SalesChannels` | `SalesChannelsScreen` V1 settings | PARTIAL |
 | `/sales/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/sales/layaway` | mapped `/sales/layaway` | — | — | NOT AUDITED |
+| `/sales/layaway` | mapped `/sales/layaway` | layaway list | `Layaway` screen | IMPLEMENTED BUT UNVERIFIED |
 | `/sales/products` | mapped `/sales/products` | — | — | NOT AUDITED |
 | `/sales/returns` | mapped `/sales/returns` → Refunds | `Sales/Returns/list` | `screens/refunds/RefundsScreen.tsx` | PARTIAL |
 | `/sales/returns/create` | maps to Refunds; create via SaleDetail | `Sales/Returns/form` | `PartialRefundScreen` + full refund on detail | PARTIAL |
-| `/settings` | mapped `/settings` | — | — | NOT AUDITED |
+| `/settings` | mapped `/settings` | Settings hub | `SettingsScreen` + TenantSettings | PARTIAL |
 | `/shifts` | mapped `/shifts` | `pages/POS/components/OpenShiftModal`, `CloseShiftModal`, vaults ShiftManagement | `ShiftScreen`, `OpenShiftSheet`, `CloseShiftSheet` | PARTIAL |
 | `/supplier-payments` | mapped `/supplier-payments` | — | — | NOT AUDITED |
 | `/suppliers` | mapped `/suppliers` | suppliers list | `SuppliersScreen` | IMPLEMENTED BUT UNVERIFIED |
@@ -476,7 +476,18 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Final status:** family **IMPLEMENTED BUT UNVERIFIED** (0 VERIFIED)
 
+### Settings / branches / intelligence hub — PARTIAL / IBU (2026-11-10)
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | `/branches/:id` (+ registers/upgrade/cutover) lacked deep-link mapping | Unreachable from web-equivalent links | **FIXED** — `resolveDynamicWebLink` branch matchers |
+| 2 | Settings/intelligence/payments/layaway/backup/activity screens exist | Ops | Present → IBU / PARTIAL |
+| 3 | Live settings/branch mutations | Config integrity | UNVERIFIED — BLOCKED |
+
+**Tests:** `branchRoutesParityContract.spec.ts`  
+**Final status:** branches deep-links **PARTIAL**; hubs **IMPLEMENTED BUT UNVERIFIED**
+
 ### Resume checkpoint
 
-Next: `/settings` + branches, `/intelligence`, layaway, payments. Live device still BLOCKED.
+Next remaining NOT AUDITED cluster: scan matrix leftovers (POS edge, budgets, import/export, client diagnostics). Live device still BLOCKED. Goal remains active — no FULL claim.
 

@@ -272,8 +272,22 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 - web `7771a489`
 - back `8fb5d22`
 
+## Checkpoint — settings/branches deep-links (2026-11-10)
+
+**Status:** branch nested routes mapped; settings/intelligence/payments/layaway hubs → IBU/PARTIAL
+
+### Gaps closed
+
+1. `/branches/:id`, registers, multi-register upgrade, register-cutover deep links
+
+### SHAs
+
+- mobile tip pending commit
+- web `7771a489`
+- back `8fb5d22`
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0 VERIFIED; reports IBU; live BLOCKED)
+**PARTIAL PARITY — REMAINING WORK** (0 VERIFIED; reports/settings hubs mostly IBU; financial remediations earlier PARTIAL; live BLOCKED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

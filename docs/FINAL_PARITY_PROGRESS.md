@@ -80,9 +80,24 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 
 ### Remaining
 
-- Full-refund source/register picker parity with partial-return form
 - Advanced sales filters (customer/user/shift)
 - Live financial refund verification
+
+## Checkpoint — full refund source/register (2026-11-10)
+
+**Status:** gap closed in code; still **PARTIAL** (no live posting evidence)
+
+### Gaps closed
+
+1. `FullRefundSheet` — original / drawer session / alternative financial account + reason
+2. Driver-cash refund block + electronic guidance
+3. `posAPI.refundSale` body typing expanded (`refund_financial_account_id`, `alternative_refund_reason`, register fields)
+4. Contract spec `fullRefundContract.spec.ts`
+
+### Device / Android note
+
+- `/android` is gitignored — Expo `local-maven-repo` registration added locally in `android/build.gradle`; `debugCompileClasspath` now resolves `expo.modules.font` / `securestore`. Persist via prebuild docs/script if regenerating native projects.
+- Physical device / tenant live E2E still **BLOCKED**
 
 ## Running verdict
 

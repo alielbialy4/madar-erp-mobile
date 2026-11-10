@@ -248,10 +248,11 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 |---|---|---|---|
 | 1 | Sales list lacked status/payment/order/date filters | Ops can't find invoices | **FIXED** — `buildSalesListParams` + filters UI |
 | 2 | Partial refund path exists with preview/register/source | — | Present (prior); not live-verified |
-| 3 | Full refund is client_uuid-only (no source picker like partial) | Financial UX | Remaining gap vs rich web return form for full refund sources |
+| 3 | Full refund was client_uuid-only (no source/register picker) | Financial UX | **FIXED** — `FullRefundSheet` mirrors web `useFullRefund` (original / drawer / alternative + driver-cash block) |
 | 4 | `/sales/returns/create` maps to Refunds list only | Entry UX | Documented — create via sale detail; empty CTA → SalesTab |
 | 5 | Advanced filters (customer/user/shift/branch global) | Ops | Remaining |
+| 6 | Live/device refund posting | Financial | UNVERIFIED — tenant/device BLOCKED |
 
-**Tests:** `salesListFilters.spec.ts`, `tsc --noEmit`  
-**Final status:** **PARTIAL**
+**Tests:** `salesListFilters.spec.ts`, `fullRefundContract.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL** (source picker implemented; live refund UNVERIFIED)
 

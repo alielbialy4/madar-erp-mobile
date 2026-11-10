@@ -35,7 +35,20 @@ export const posAPI = {
   getSales: (params?: Record<string, unknown>) => get<Sale[]>('/pos/sales', params),
   getSale: (id: number) => get<Sale>(`/pos/sales/${id}`),
   timeline: (id: number) => get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/pos/sales/${id}/timeline`),
-  refundSale: (id: number, data?: { client_uuid?: string }) => post(`/pos/sales/${id}/refund`, data),
+  refundSale: (
+    id: number,
+    data?: {
+      client_uuid?: string;
+      cash_refund_source?: 'drawer' | 'vault';
+      refund_channel?: string;
+      refund_vault_id?: string;
+      refund_financial_account_id?: string;
+      alternative_refund_reason?: string;
+      reason?: string;
+      pos_register_id?: string;
+      register_session_id?: string;
+    },
+  ) => post(`/pos/sales/${id}/refund`, data),
   partialRefund: (saleId: number, data: {
     client_uuid?: string;
     items: { sale_item_id: number; quantity: number; restock?: boolean }[];

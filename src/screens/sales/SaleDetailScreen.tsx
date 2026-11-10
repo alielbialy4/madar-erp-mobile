@@ -1,24 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BillSplitSheet } from './BillSplitSheet';
 import { textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { salesAPI } from '@/api/sales';
 import { AppListItem } from '@/components/ui';
 import { DocumentHeader, MadarSection, MadarSurface, FinancialRow, QuickActionBar } from '@/components/madar';
-import { ConfirmDialog, AppErrorState } from '@/components/feedback';
+import { AppErrorState } from '@/components/feedback';
 import { AppScreen } from '@/components/layout';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
+import { FullRefundSheet } from '@/screens/refunds/FullRefundSheet';
 import type { Sale } from '@/types/api';
 import { dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
 import { extractData } from '@/utils/data';
 import { saleTimelineEvents } from '@/utils/saleTimeline';
 import { paymentTypeLabel } from '@/utils/paymentLabels';
 import { saleStatusBadgeTone, saleStatusLabel } from '@/utils/saleStatus';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { useBranchStore } from '@/store/branchStore';
-import { createUuid } from '@/utils/uuid';
 
 export function SaleDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawId = route.params?.id;
@@ -59,9 +58,9 @@ export function SaleDetail({
   onBack?: () => void;
   embedded?: boolean;
 }) {
-  const refundClientUuidRef = useRef<string | null>(null);
   const branchId = useBranchStore((s) => s.activeBranch?.id);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [fullRefundOpen, setFullRefundOpen] = useState(false);
+  const [fullRefundSale, setFullRefundSale] = useState<(Sale & Record<string, unknown>) | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,40 +94,19 @@ export function SaleDetail({
     }
   };
 
-  const refund = async () => {
-    setBusy(true);
-    setMessage(null);
+  const handleFullRefunded = async (msg: string) => {
+    setMessage(msg);
+    if (!branchId) return;
     try {
-      if (!refundClientUuidRef.current) refundClientUuidRef.current = createUuid();
-      const response = await salesAPI.refund(id, { client_uuid: refundClientUuidRef.current });
-      setMessage(response.message || 'تم تسجيل المرتجع');
-      refundClientUuidRef.current = null;
-      setConfirmOpen(false);
-      if (branchId) {
-        const refundId = Number((response as any)?.refund?.id ?? (response as any)?.data?.refund?.id ?? 0) || undefined;
-        const printResult = await printSaleReceiptLocal(id, branchId, {
-          isReprint: true,
-          documentTitle: 'مستند مرتجع',
-          asRefund: true,
-          mode: 'return',
-          refundId,
-        });
-        if (printResult.ok) {
-          setMessage(`${response.message || 'تم تسجيل المرتجع'} — ${printResult.message}`);
-        }
-      }
-    } catch (err) {
-      const normalized = normalizeApiError(err);
-      const decision = decideRefundClientUuidLifecycle({
-        status: normalized.status,
-        code: normalized.code,
+      const printResult = await printSaleReceiptLocal(id, branchId, {
+        isReprint: true,
+        documentTitle: 'مستند مرتجع',
+        asRefund: true,
+        mode: 'return',
       });
-      if (decision.action === 'clear') {
-        refundClientUuidRef.current = null;
-      }
-      setMessage(normalized.message);
-    } finally {
-      setBusy(false);
+      if (printResult.ok) setMessage(`${msg} — ${printResult.message}`);
+    } catch {
+      // print is best-effort after successful refund
     }
   };
 
@@ -169,7 +147,16 @@ export function SaleDetail({
                 ...(sale.status === 'completed' || sale.status === 'partially_refunded'
                   ? [
                       { id: 'partial', label: 'استرداد جزئي', icon: 'arrow-u-up-left', onPress: () => navigation.navigate('PartialRefund', { saleId: id }) },
-                      { id: 'full', label: 'استرداد كامل', icon: 'arrow-counter-clockwise', onPress: () => setConfirmOpen(true), tone: 'danger' as const },
+                      {
+                        id: 'full',
+                        label: 'استرداد كامل',
+                        icon: 'arrow-counter-clockwise',
+                        onPress: () => {
+                          setFullRefundSale(sale);
+                          setFullRefundOpen(true);
+                        },
+                        tone: 'danger' as const,
+                      },
                     ]
                   : []),
               ]}
@@ -253,15 +240,20 @@ export function SaleDetail({
         onClose={() => setSplitOpen(false)}
         onSuccess={(msg) => setMessage(msg)}
       />
-      <ConfirmDialog
-        visible={confirmOpen}
-        title="تأكيد الاسترداد"
-        message="سيتم إرسال طلب استرداد كامل للخادم. لا يمكن اعتبار العملية ناجحة إلا بعد قبول الخادم."
-        confirmLabel="تنفيذ الاسترداد"
-        onConfirm={refund}
-        onCancel={() => setConfirmOpen(false)}
-        loading={busy}
-      />
+      {fullRefundSale && branchId ? (
+        <FullRefundSheet
+          visible={fullRefundOpen}
+          sale={fullRefundSale}
+          branchId={branchId}
+          onClose={() => {
+            setFullRefundOpen(false);
+            setFullRefundSale(null);
+          }}
+          onRefunded={(msg) => {
+            void handleFullRefunded(msg);
+          }}
+        />
+      ) : null}
     </>
   );
 }

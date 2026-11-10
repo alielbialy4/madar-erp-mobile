@@ -114,6 +114,7 @@ import { BranchDetailScreen } from '@/screens/settings/BranchDetailScreen';
 import { BranchFormScreen } from '@/screens/settings/branches/BranchFormScreen';
 import { BranchSettingsScreen } from '@/screens/settings/branches/BranchSettingsScreen';
 import { BranchPosSettingsScreen } from '@/screens/settings/branches/BranchPosSettingsScreen';
+import { BranchRegistersScreen } from '@/screens/settings/branches/BranchRegistersScreen';
 import { BranchPrintHubScreen } from '@/screens/settings/branches/BranchPrintHubScreen';
 import { BranchPrintSettingsScreen } from '@/screens/settings/branches/BranchPrintSettingsScreen';
 import { BranchKitchenPrintersScreen } from '@/screens/settings/branches/BranchKitchenPrintersScreen';
@@ -245,6 +246,7 @@ export function MoreStack() {
       <Stack.Screen name="BranchForm" component={guardMoreScreen('BranchForm', BranchFormScreen)} />
       <Stack.Screen name="BranchSettings" component={guardMoreScreen('BranchSettings', BranchSettingsScreen)} />
       <Stack.Screen name="BranchPosSettings" component={guardMoreScreen('BranchPosSettings', BranchPosSettingsScreen)} />
+      <Stack.Screen name="BranchRegisters" component={guardMoreScreen('BranchRegisters', BranchRegistersScreen)} />
       <Stack.Screen name="BranchPrintHub" component={guardMoreScreen('BranchPrintHub', BranchPrintHubScreen)} />
       <Stack.Screen name="BranchPrintSettings" component={guardMoreScreen('BranchPrintSettings', BranchPrintSettingsScreen)} />
       <Stack.Screen name="BranchKitchenPrinters" component={guardMoreScreen('BranchKitchenPrinters', BranchKitchenPrintersScreen)} />

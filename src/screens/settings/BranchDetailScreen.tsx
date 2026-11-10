@@ -133,6 +133,17 @@ export function BranchDetailScreen({ route, navigation }: Props) {
             showDivider
           />
           <DenseRow
+            primary="نقاط البيع (الأدراج)"
+            secondary="إدارة سجلات POS المتعددة لهذا الفرع"
+            onPress={() =>
+              navigation.navigate('BranchRegisters', {
+                branchId: id,
+                branchName: branch?.name ?? undefined,
+              })
+            }
+            showDivider
+          />
+          <DenseRow
             primary="الطباعة والإيصالات"
             secondary={statusLine}
             onPress={() => navigation.navigate('BranchPrintHub', { id })}

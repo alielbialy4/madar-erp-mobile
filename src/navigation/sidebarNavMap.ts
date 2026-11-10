@@ -193,6 +193,8 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/delivery': { kind: 'more', screen: 'Delivery' },
   '/shifts': { kind: 'more', screen: 'ShiftManagement' },
   '/vaults': { kind: 'more', screen: 'Vaults' },
+  // Web `/vaults/archive` redirects to financial accounts (archive feature retired).
+  '/vaults/archive': { kind: 'more', screen: 'FinancialAccounts' },
   '/vaults/transactions': { kind: 'more', screen: 'VaultTransactions' },
   '/marketing/promotions': { kind: 'more', screen: 'Promotions' },
   '/marketing/coupons': { kind: 'more', screen: 'Coupons' },
@@ -236,6 +238,22 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
       kind: 'more',
       screen: 'DeliveryFinanceDriverDetail',
       params: { driverId: driverMatch[1], name: label },
+    };
+  }
+  const registersMatch = link.match(/^\/branches\/([^/]+)\/registers$/);
+  if (registersMatch) {
+    return {
+      kind: 'more',
+      screen: 'BranchRegisters',
+      params: { branchId: registersMatch[1], branchName: label },
+    };
+  }
+  const sessionMatch = link.match(/^\/register-sessions\/([^/]+)$/);
+  if (sessionMatch) {
+    return {
+      kind: 'more',
+      screen: 'RegisterSessionDetail',
+      params: { id: sessionMatch[1] },
     };
   }
   for (const [webRoute, reportId] of Object.entries(WEB_REPORT_TO_ID)) {

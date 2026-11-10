@@ -156,6 +156,7 @@ export type MoreStackParamList = {
   BranchForm: { id?: string };
   BranchSettings: { id: string };
   BranchPosSettings: { id: string };
+  BranchRegisters: { branchId: string; branchName?: string };
   BranchPrintHub: { id: string };
   BranchPrintSettings: { id: string };
   BranchKitchenPrinters: { branchId: string };

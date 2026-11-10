@@ -1,0 +1,71 @@
+# MADAR MOBILE — FINAL CERTIFICATION MATRIX
+
+_Independent certification — started 2026-11-10_  
+_Mobile HEAD: `624230b4` on `cert/mobile-final-independent-verification`_  
+_Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
+
+Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`
+
+**Rule:** Prior `IMPLEMENTED` claims are **not** PASS. A screen existing is not evidence.
+
+Full route list: `WEB_CAPABILITY_INVENTORY.md` (148 applicable, all start UNVERIFIED).  
+Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
+
+---
+
+## Measurable statistics (denominators explicit)
+
+| Metric | Value | Notes |
+|---|---|---|
+| Total web top-level + nested applicable routes rediscovered | **148** | Inventory file |
+| Dev-only / error routes marked N/A | **7** | `/dev/intelligence-*`, `/404`, `/500`, `*` |
+| Routes with Phase-2 live navigation evidence | **0 / 148** | No simulator/API tenant run yet |
+| Routes with PASS | **0** | — |
+| Routes with FAIL | **0** (open gaps tracked below, not yet closed as FAIL after fix attempt) | Gaps open |
+| Business actions successfully verified end-to-end | **0** | — |
+| API contracts verified against live backend | **0** | Fixture unit tests ≠ live contract |
+| Financial workflows verified against backend records | **0** | Fixture-only math helpers passed |
+| Unit fixture suites executed (`npm run test:unit`) | **exit 0** | ≥28 `*.spec.ts: OK` markers; TAP suites inside printing specs also `# fail 0` |
+| iOS device/simulator certification | **UNVERIFIED** | Not run this session |
+| Android device/emulator certification | **UNVERIFIED** | Not run this session |
+| Evidence-backed functional parity % | **0%** = (0 PASS) / (148 applicable) | Unverified excluded from numerator |
+
+---
+
+## High-risk / adversarial focus rows
+
+| Capability | Web reference | Mobile implementation | API | Executed tests | Runtime evidence | Device | Financial risk | Remaining differences | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| POS checkout totals | `/pos` | `POSScreen` + `posTotals` | `/pos/sales`, sync | U-FIN-001 `posTotals.spec.ts` exit 0 | Fixture only | — | **Critical** | Live sale + backend ledger assert missing; pending-takeaway kitchen/offline incomplete | **UNVERIFIED** |
+| Sales channel V1 pricing | `/pos` + `/sales-channels` | `salesChannelPricing`, chips, tokens | channel catalog fields | U-FIN-002 exit 0 | Fixture only | — | **Critical** | No live channel checkout; V2 must remain inactive | **UNVERIFIED** |
+| Hold cart vs channel | `/pos` HoldCartModal | `holdCartChannelGuard` + sheet | hold-cart APIs | U-FIN-003 exit 0 | Fixture + code path | — | High | Live UI not exercised | **UNVERIFIED** |
+| Pending takeaway | `/pos` pending takeaways | API + sheet + settle branch | `/pos/takeaway/pending*` | U-FIN-004 exit 0 | Fixture mapping only | — | **Critical** | Kitchen/offline journal absent; settle unproven live | **UNVERIFIED** |
+| Idempotent offline orders | POS offline | `coercePendingOrder` etc. | `/sync/offline-orders` | unit in test:unit | Fixture | — | **Critical** | Lost-response reconciliation not chaos-tested | **UNVERIFIED** |
+| Branch registers admin | `/branches/:id/registers` | `BranchRegistersScreen` + BranchDetail link | `/pos-registers*` | U-NAV-001 `branchRegistersNav.spec.ts` exit 0 | Code + nav unit only — **no live API** | — | Medium | Live list/create/activate still UNVERIFIED | **UNVERIFIED** (implemented; not live-certified) |
+| Multi-register upgrade/cutover | `/branches/:id/multi-register-upgrade`, `register-cutover` | none | multi-register APIs | none | Code search | — | Medium | Still missing dedicated mobile workflows | **FAIL** |
+| Register session deep link | `/register-sessions/:id` | `RegisterSessionDetail` + dynamic nav map | session APIs | U-NAV-001 | Nav unit only | — | Medium | Live open unproven | **UNVERIFIED** |
+| Backup | `/backup` | `BackupInfoScreen` | admin backup | none | Info screen only | — | High if mutable | Intentionally non-executing? | **BLOCKED** pending confirm no destructive actions |
+| Vaults archive | `/vaults/archive` | maps to `FinancialAccounts` (web redirect parity) | — | U-NAV-001 | Web Navigate→financial-accounts confirmed | — | Low | Redirect parity unit-tested | **NOT APPLICABLE WITH JUSTIFICATION** |
+| Customer display | secondary window | none | local | none | — | Hardware | N/A hardware | **NOT APPLICABLE WITH JUSTIFICATION** (no mobile secondary-display hardware path) |
+| Intelligence overview sections | `/intelligence` | `IntelligenceScreen` | `/intelligence/overview` | none live | Screen exists; channel/product sections may be WIP in stash | — | Low (display-only) | Must not invent money client-side | **UNVERIFIED** |
+| Reports hub (53 nested) | `/reports/*` | `Reports` + `ReportViewer` defs | `/reports/*` | none live | Definitions exist in code | — | Medium | Each report UNVERIFIED individually | **UNVERIFIED** (hub) |
+
+---
+
+## Defect register (certification)
+
+| ID | Status | Summary |
+|---|---|---|
+| CERT-GAP-001a | **UNVERIFIED** | Branch registers screen added (list/provision/activate) — needs live re-cert |
+| CERT-GAP-001b | **FAIL** | Multi-register upgrade + cutover pages still missing on mobile |
+| CERT-GAP-002 | Open | Prior IMPLEMENTED rows lack runtime evidence → all UNVERIFIED |
+| CERT-GAP-003 | Open | Pending takeaway kitchen + offline journal not evidenced |
+| CERT-GAP-004 | **BLOCKED** | No confirmed isolated live test tenant for safe Phase-2/3/6 execution |
+
+---
+
+## Running independent verdict
+
+**NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN**
+
+Rationale: at least one applicable production capability is missing on mobile (CERT-GAP-001), and **0/148** routes have Phase-2 executable evidence. Unit fixtures passing do not satisfy financial backend-record certification.

@@ -120,8 +120,40 @@ export type RegisterManagerDashboard = {
   }> | null
 }
 
+function branchHeaders(branchId?: string | null): Record<string, string> | undefined {
+  return branchId ? { 'X-Branch-Id': String(branchId) } : undefined;
+}
+
 export const posRegistersAPI = {
-  list: async () => (await apiClient.get<One<MobilePosRegister[]>>('/pos-registers')).data.data,
+  list: async (branchId?: string | null) =>
+    (await apiClient.get<One<MobilePosRegister[]>>('/pos-registers', { headers: branchHeaders(branchId) })).data.data,
+  provisionWithDrawer: async (
+    payload: { code: string; name: string; drawer_name?: string; is_active?: boolean },
+    branchId?: string | null,
+  ) =>
+    (
+      await apiClient.post<One<MobilePosRegister>>('/pos-registers/provision-with-drawer', payload, {
+        headers: branchHeaders(branchId),
+      })
+    ).data.data,
+  update: async (id: string, payload: { name?: string; code?: string }, branchId?: string | null) =>
+    (
+      await apiClient.put<One<MobilePosRegister>>(`/pos-registers/${id}`, payload, {
+        headers: branchHeaders(branchId),
+      })
+    ).data.data,
+  activate: async (id: string, branchId?: string | null) =>
+    (
+      await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/activate`, undefined, {
+        headers: branchHeaders(branchId),
+      })
+    ).data.data,
+  deactivate: async (id: string, branchId?: string | null) =>
+    (
+      await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/deactivate`, undefined, {
+        headers: branchHeaders(branchId),
+      })
+    ).data.data,
   validatePairing: async (payload: { device_uuid: string; pos_register_id?: string }) =>
     (await apiClient.post<One<{ valid: boolean; reason: string | null; register: MobilePosRegister | null }>>(
       '/pos-registers/validate-pairing',

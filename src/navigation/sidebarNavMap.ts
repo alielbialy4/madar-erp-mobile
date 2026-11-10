@@ -1,4 +1,9 @@
-import type { MainTabParamList, MoreStackParamList, ProductsStackParamList } from '@/types/navigation';
+import type {
+  MainTabParamList,
+  MoreStackParamList,
+  ProductsStackParamList,
+  SalesStackParamList,
+} from '@/types/navigation';
 import type { ReportId } from '@/reports/types';
 
 const WEB_REPORT_TO_ID: Record<string, ReportId> = {
@@ -62,7 +67,8 @@ function reportNav(webRoute: string): SidebarNavAction | undefined {
 export type SidebarNavAction =
   | { kind: 'tab'; tab: keyof MainTabParamList }
   | { kind: 'more'; screen: keyof MoreStackParamList; params?: MoreStackParamList[keyof MoreStackParamList] }
-  | { kind: 'products'; screen: keyof ProductsStackParamList; params?: ProductsStackParamList[keyof ProductsStackParamList] };
+  | { kind: 'products'; screen: keyof ProductsStackParamList; params?: ProductsStackParamList[keyof ProductsStackParamList] }
+  | { kind: 'sales'; screen: keyof SalesStackParamList; params?: SalesStackParamList[keyof SalesStackParamList] };
 
 type ParityStatus = NonNullable<MoreStackParamList['ParityModule']>['status'];
 
@@ -187,7 +193,13 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/reports/operations/drawer-reconciliation': reportNav('/reports/operations/drawer-reconciliation')!,
   '/reports/expenses/detail': reportNav('/reports/expenses/detail')!,
   '/inventory/adjustments': { kind: 'more', screen: 'StockAdjustmentsList' },
+  '/inventory/adjustments/create': { kind: 'more', screen: 'StockAdjustment' },
   '/inventory/transfers': { kind: 'more', screen: 'StockTransfersList' },
+  '/inventory/transfers/create': { kind: 'more', screen: 'StockTransfer' },
+  '/purchases/create': { kind: 'more', screen: 'CreatePurchase' },
+  // Web create-return needs a purchase context; land on returns list to pick one.
+  '/purchases/returns/create': { kind: 'more', screen: 'PurchaseReturnsList' },
+  '/sales/returns/create': { kind: 'more', screen: 'Refunds' },
   '/purchases': { kind: 'more', screen: 'Purchases' },
   '/suppliers': { kind: 'more', screen: 'Suppliers' },
   '/delivery': { kind: 'more', screen: 'Delivery' },
@@ -234,6 +246,60 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
 };
 
 function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction | undefined {
+  if (link === '/login' || link === '/logout') {
+    // Auth routes are handled by AuthStack; not in-app More destinations.
+    return undefined;
+  }
+  const branchDetail = link.match(/^\/branches\/([^/]+)$/);
+  if (branchDetail) {
+    return { kind: 'more', screen: 'BranchDetail', params: { id: branchDetail[1] } };
+  }
+  const customerDetail = link.match(/^\/customers\/([^/]+)$/);
+  if (customerDetail) {
+    const id = Number(customerDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'CustomerDetail', params: { id, name: label } };
+    }
+  }
+  const saleDetail = link.match(/^\/sales\/([^/]+)$/);
+  if (saleDetail && !['products', 'layaway', 'returns'].includes(saleDetail[1]!)) {
+    const id = Number(saleDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'sales', screen: 'SaleDetail', params: { id } };
+    }
+  }
+  const purchaseEdit = link.match(/^\/purchases\/edit\/([^/]+)$/);
+  if (purchaseEdit) {
+    const id = Number(purchaseEdit[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'EditPurchase', params: { id } };
+    }
+  }
+  const purchaseReturnDetail = link.match(/^\/purchases\/returns\/([^/]+)$/);
+  if (purchaseReturnDetail && purchaseReturnDetail[1] !== 'create') {
+    const id = Number(purchaseReturnDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'PurchaseReturnDetail', params: { id } };
+    }
+  }
+  const supplierStatement = link.match(/^\/purchases\/suppliers\/([^/]+)\/statement$/);
+  if (supplierStatement) {
+    return {
+      kind: 'more',
+      screen: 'SupplierStatement',
+      params: { id: supplierStatement[1], name: label },
+    };
+  }
+  const purchaseDetail = link.match(/^\/purchases\/([^/]+)$/);
+  if (
+    purchaseDetail &&
+    !['create', 'returns', 'suppliers', 'edit'].includes(purchaseDetail[1]!)
+  ) {
+    const id = Number(purchaseDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'PurchaseDetail', params: { id } };
+    }
+  }
   const driverMatch = link.match(/^\/delivery-finance\/drivers\/([^/]+)$/);
   if (driverMatch) {
     return {
@@ -332,6 +398,7 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
 
 export function webLinkToNav(link?: string, label?: string): SidebarNavAction | undefined {
   if (!link) return undefined;
+  if (link === '/login' || link === '/logout') return undefined;
   return WEB_LINK_TO_MOBILE_NAV[link] ?? resolveDynamicWebLink(link, label) ?? parityFallback(link, label, PARITY_FALLBACKS[link]);
 }
 
@@ -348,6 +415,9 @@ export function navActionsEqual(a: SidebarNavAction, b: SidebarNavAction): boole
   if (a.kind === 'products' && b.kind === 'products') {
     return a.screen === b.screen && stableParamsKey(a.params as Record<string, unknown>) === stableParamsKey(b.params as Record<string, unknown>);
   }
+  if (a.kind === 'sales' && b.kind === 'sales') {
+    return a.screen === b.screen && stableParamsKey(a.params as Record<string, unknown>) === stableParamsKey(b.params as Record<string, unknown>);
+  }
   if (a.kind === 'more' && b.kind === 'more') {
     return a.screen === b.screen && stableParamsKey(a.params as Record<string, unknown>) === stableParamsKey(b.params as Record<string, unknown>);
   }
@@ -359,6 +429,9 @@ export function sidebarActionKey(action: SidebarNavAction): string {
   if (action.kind === 'products') {
     const scope = (action.params as { scope?: string } | undefined)?.scope;
     return scope ? `ProductsTab:${action.screen}:${scope}` : `ProductsTab:${action.screen}`;
+  }
+  if (action.kind === 'sales') {
+    return `SalesTab:${action.screen}`;
   }
 
   const { screen, params } = action;

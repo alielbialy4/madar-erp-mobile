@@ -68,6 +68,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-006 | **UNVERIFIED** | Kitchen ticket deep-link mis-map fixed to KitchenTicketPreview (adversarial nav find) |
 | CERT-GAP-007 | **UNVERIFIED** | `/marketing` hub + `/report/:id` supplier report deep-nav mapped |
 | CERT-NOTE-002 | **BLOCKED** | No usable iOS simctl / Android adb device for Phase 5 runtime |
+| CERT-GAP-008 | **UNVERIFIED** | Entity deep-links no longer fall to ParityModule (0/147 after remap; login/logout AuthStack-only) |
 
 ---
 

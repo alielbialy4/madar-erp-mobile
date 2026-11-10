@@ -37,6 +37,10 @@ function applyNavPolicy(nav: SidebarNavAction, modes: ViewMode[]): void {
     );
     return;
   }
+  if (nav.kind === 'sales') {
+    // Sales stack is always branch-scoped for detail workflows.
+    return;
+  }
   if (nav.kind === 'more') {
     screenPolicies.set(policyKey('more', nav.screen), mergeModes(screenPolicies.get(policyKey('more', nav.screen)), modes));
   }

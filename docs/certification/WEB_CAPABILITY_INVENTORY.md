@@ -71,8 +71,8 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/kitchen/print-jobs` | KitchenPrintJobs | **UNVERIFIED** |
 | `/kitchen/stations` | KitchenStationsList | **UNVERIFIED** |
 | `/kitchen/ticket/:id` | KitchenTicketPreview deep-nav (CERT-GAP-006 fix) | **UNVERIFIED** |
-| `/login` | IMPLEMENTED | **UNVERIFIED** |
-| `/logout` | IMPLEMENTED | **UNVERIFIED** |
+| `/login` | AuthStack (not More deep-nav) | **NOT APPLICABLE WITH JUSTIFICATION** (auth shell) |
+| `/logout` | AuthStack sign-out | **NOT APPLICABLE WITH JUSTIFICATION** (auth shell) |
 | `/marketing` | → Promotions (web index redirect parity) | **UNVERIFIED** |
 | `/marketing/coupons` | PARTIAL | **UNVERIFIED** |
 | `/marketing/coupons/:id/edit` | CouponForm deep-nav | **UNVERIFIED** |

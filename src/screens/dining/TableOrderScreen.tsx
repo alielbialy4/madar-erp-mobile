@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -15,6 +15,12 @@ import { typography } from '@/constants/typography';
 import { money, numberText } from '@/utils/format';
 import { removeTableCartEntry } from '@/services/pos/tableCarts';
 import { markTableLocallyAvailable, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
+import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
+import {
+  completeIdempotencyAttempt,
+  idempotencyKeyForAttempt,
+  resolveIdempotencyAttemptAfterError,
+} from '@/utils/idempotencyAttempt';
 import { normalizeApiError } from '@/utils/errors';
 
 type TableItem = {
@@ -57,6 +63,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
   const [releaseConfirm, setReleaseConfirm] = useState(false);
   const [printConfirm, setPrintConfirm] = useState(false);
   const [printBlocked, setPrintBlocked] = useState<string | null>(null);
+  const settleOpIdRef = useRef<string | null>(null);
 
   const styles = useMemo(() => StyleSheet.create({
     summaryText: {
@@ -196,11 +203,21 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
     setActionLoading(true);
     try {
       const total = Number(order?.total ?? order?.grand_total ?? 0);
-      const response = await diningAPI.settleOrder(tableId, { price_defining_options_version: 1, payment_type: 'cash', paid: total });
+      const registerCtx = await registerMoneyContextFields();
+      const response = await diningAPI.settleOrder(tableId, {
+        client_op_id: idempotencyKeyForAttempt(settleOpIdRef),
+        price_defining_options_version: 1,
+        payment_type: 'cash',
+        paid: total,
+        ...registerCtx,
+      });
+      completeIdempotencyAttempt(settleOpIdRef);
       setMessage(response.message || 'تمت تسوية الطاولة');
       await load();
     } catch (err) {
-      setMessage(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(settleOpIdRef, normalized);
+      setMessage(normalized.message);
     } finally {
       setActionLoading(false);
       setSettleConfirm(false);

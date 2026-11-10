@@ -31,6 +31,13 @@ export const waiterAPI = {
   updateOrderStatus: (orderId: number, status: string) => patch(`/waiter/orders/${orderId}/status`, { status }),
   settleOrder: (
     orderId: number,
-    data: { payment_type: WaiterPaymentType; paid: number; notes?: string; price_defining_options_version?: number },
+    data: {
+      payment_type: WaiterPaymentType;
+      paid: number;
+      notes?: string;
+      price_defining_options_version?: number;
+      pos_register_id?: string;
+      register_session_id?: string;
+    },
   ) => post(`/waiter/orders/${orderId}/settle`, data),
 };

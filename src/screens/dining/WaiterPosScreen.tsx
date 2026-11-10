@@ -13,6 +13,7 @@ import { extractArray } from '@/utils/data';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { waiterLinesToApiItems } from '@/utils/waiterCartApi';
+import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import { usePosStore } from '@/store/posStore';
@@ -195,10 +196,12 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     if (!orderId) return;
     setBusy(true);
     try {
+      const registerCtx = await registerMoneyContextFields();
       await waiterAPI.settleOrder(orderId, {
         price_defining_options_version: 1,
         payment_type: settlePaymentType,
         paid: Number(settlePaid || 0),
+        ...registerCtx,
       });
       setMessage('تم تحصيل الطلب');
       setSettleConfirm(false);

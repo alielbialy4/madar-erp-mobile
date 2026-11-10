@@ -76,6 +76,8 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-013 | **UNVERIFIED** | Register pair soft-fail warning surfaced in session gate |
 | CERT-GAP-014 | **UNVERIFIED** | Dining table release server failure now notifies via onError |
 | CERT-GAP-015 | **UNVERIFIED** | Pending-takeaway settle now sends client_op_id + expected_cart_revision |
+| CERT-GAP-016 | **UNVERIFIED** | TableOrderScreen settle sends client_op_id + register context (contract spec) |
+| CERT-GAP-017 | **UNVERIFIED** | Waiter settle now attaches register money context |
 
 ---
 

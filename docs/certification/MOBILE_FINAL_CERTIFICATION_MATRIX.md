@@ -1,7 +1,7 @@
 # MADAR MOBILE — FINAL CERTIFICATION MATRIX
 
 _Independent certification — started 2026-11-10_  
-_Mobile HEAD: `d78ccdc6` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
+_Mobile HEAD: `e955f0b5` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
 _Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
 
 Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`
@@ -70,6 +70,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-NOTE-002 | **BLOCKED** | No usable iOS simctl / Android adb device for Phase 5 runtime |
 | CERT-GAP-008 | **UNVERIFIED** | Entity deep-links no longer fall to ParityModule (0/147 after remap; login/logout AuthStack-only) |
 | CERT-GAP-009 | **UNVERIFIED** | Barcode print: search/select/CODE128 + expo-print HTML (was info-only stub) |
+| CERT-GAP-010 | **UNVERIFIED** | Delivery sale payload now stamps delivery_pricing_v2 + collection_mode (web parity) |
 
 ---
 

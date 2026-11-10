@@ -486,11 +486,13 @@ export type Coupon = {
   id: string;
   code: string;
   name: string;
+  description?: string | null;
   type: 'percentage' | 'fixed';
   value: number;
   min_order_amount?: number | null;
   max_discount_amount?: number | null;
   max_uses?: number | null;
+  max_uses_per_customer?: number | null;
   used_count?: number;
   starts_at?: string | null;
   expires_at?: string | null;

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { promotionsAPI } from '@/api/promotions';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
-import { useToast } from '@/components/feedback';
+import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
@@ -45,6 +45,7 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
   const [priority, setPriority] = useState('0');
   const [isActive, setIsActive] = useState('1');
   const [busy, setBusy] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -157,11 +158,31 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
     }
   };
 
+  const remove = async () => {
+    if (!id || !canManage) return;
+    setBusy(true);
+    try {
+      await promotionsAPI.delete(id);
+      toast.success('تم حذف العرض');
+      void hapticSuccess();
+      navigation.goBack();
+    } catch (err) {
+      const msg = normalizeApiError(err).message;
+      setError(msg);
+      toast.error(msg);
+      void hapticError();
+    } finally {
+      setBusy(false);
+      setDeleteConfirm(false);
+    }
+  };
+
   return (
     <FormScreenLayout
       title={id ? 'تعديل عرض' : 'عرض جديد'}
       onBack={navigation.goBack}
       onSave={canManage ? () => void save() : undefined}
+      onDelete={id && canManage ? () => setDeleteConfirm(true) : undefined}
       saveLoading={busy}
     >
       <FormSection title="تفاصيل العرض" icon="campaign">
@@ -203,6 +224,15 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
       <FormSection title="تقارير" icon="assessment">
         <AppButton title="تقرير العروض" variant="secondary" onPress={() => navigation.navigate('ReportViewer', { reportId: 'marketing-promotions' })} />
       </FormSection>
+      <ConfirmDialog
+        visible={deleteConfirm}
+        title="حذف العرض"
+        message="حذف هذا العرض؟ لا يمكن التراجع."
+        confirmLabel="حذف"
+        onConfirm={() => void remove()}
+        onCancel={() => setDeleteConfirm(false)}
+        loading={busy}
+      />
     </FormScreenLayout>
   );
 }

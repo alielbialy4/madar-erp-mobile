@@ -211,12 +211,27 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 
 ### SHAs at checkpoint
 
-- mobile tip: pending commit after this checkpoint
+- mobile `bdc94e32`
 - web `7771a489`
 - back `8fb5d22`
 
+## Checkpoint — marketing (2026-11-10)
+
+**Status:** `/marketing/*` + `/gift-cards` → **PARTIAL**
+
+### Gaps closed
+
+1. Coupon admin fields match web (usage limits + date window + description + delete)
+2. Gift card create expires/notes + status filter
+3. Promotion delete on form
+
+### Remaining
+
+- Interactive product/category promotion scope picker (web for complex legacy)
+- Live/device verification BLOCKED
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~12 PARTIAL; ~13+ IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~19 PARTIAL incl. marketing family; ~13+ IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

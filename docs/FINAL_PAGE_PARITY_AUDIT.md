@@ -69,7 +69,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/employees` | mapped `/employees` | — | — | NOT AUDITED |
 | `/expenses` | mapped `/expenses` | `pages/Expenses/list` + Create/Detail/Category | `ExpensesScreen`, create/detail/categories/recurring | PARTIAL |
 | `/financial-accounts` | mapped `/financial-accounts` | — | — | NOT AUDITED |
-| `/gift-cards` | mapped `/gift-cards` | — | — | NOT AUDITED |
+| `/gift-cards` | mapped `/gift-cards` | `pages/GiftCards/list` | `GiftCardsScreen` + `GiftCardDetailScreen` | PARTIAL |
 | `/hardware-settings` | mapped `/hardware-settings` | — | — | NOT AUDITED |
 | `/import-export` | mapped `/import-export` | — | — | NOT AUDITED |
 | `/intelligence` | mapped `/intelligence` | — | — | NOT AUDITED |
@@ -91,13 +91,13 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/kitchen/ticket/:id` | mapped ticket preview | `KitchenTicketPrint` | `KitchenTicketPreviewScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/login` | AuthStack (intentional) | — | — | NOT AUDITED |
 | `/logout` | AuthStack (intentional) | — | — | NOT AUDITED |
-| `/marketing` | mapped `/marketing` | — | — | NOT AUDITED |
-| `/marketing/coupons` | mapped `/marketing/coupons` | — | — | NOT AUDITED |
-| `/marketing/coupons/:id/edit` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/marketing/coupons/create` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/marketing/promotions` | mapped `/marketing/promotions` | — | — | NOT AUDITED |
-| `/marketing/promotions/:id/edit` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/marketing/promotions/create` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/marketing` | mapped → Promotions | web index → promotions | `PromotionsScreen` | PARTIAL |
+| `/marketing/coupons` | mapped `/marketing/coupons` | `Coupons/CouponsList` | `CouponsScreen` | PARTIAL |
+| `/marketing/coupons/:id/edit` | mapped CouponForm | `Coupons/CouponForm` | `CouponFormScreen` | PARTIAL |
+| `/marketing/coupons/create` | mapped CouponForm | `Coupons/CouponForm` | `CouponFormScreen` | PARTIAL |
+| `/marketing/promotions` | mapped `/marketing/promotions` | `Marketing/Promotions/PromotionList` | `PromotionsScreen` | PARTIAL |
+| `/marketing/promotions/:id/edit` | mapped PromotionForm | `CreatePromotion` edit | `PromotionFormScreen` | PARTIAL |
+| `/marketing/promotions/create` | mapped PromotionForm | `CreatePromotion` | `PromotionFormScreen` | PARTIAL |
 | `/my-info/admin` | mapped `/my-info/admin` | — | — | NOT AUDITED |
 | `/my-info/staff` | mapped `/my-info/staff` | — | — | NOT AUDITED |
 | `/notifications` | mapped `/notifications` | — | — | NOT AUDITED |
@@ -412,6 +412,23 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 4 | Live open/close posting + device | Financial | UNVERIFIED — BLOCKED (empty tenant / no device) |
 | 5 | Register-manager nested flows | Ops | Separate route — still shallow |
 
-**Tests:** `shiftOpenPayload.spec.ts` (tsx EXIT:0), `tsc --noEmit` pending in commit gate  
+**Tests:** `shiftOpenPayload.spec.ts` (tsx EXIT:0), `tsc --noEmit`  
+**Final status:** **PARTIAL**
+**Commit:** `bdc94e32`
+
+### Marketing suite — PARTIAL (2026-11-10)
+
+**Web:** promotions CRUD+delete, coupons CRUD+delete with usage/date windows, gift cards create (expires/notes) + cancel + status filters  
+**Mobile:** `PromotionsScreen`/`PromotionFormScreen`, `CouponsScreen`/`CouponFormScreen`, `GiftCardsScreen`/`GiftCardDetailScreen`
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Coupon form omitted description, max_uses, max_uses_per_customer, starts_at, expires_at | Wrong coupon economics / unlimited use | **FIXED** — `buildCouponFormPayload` + form fields + delete |
+| 2 | Gift card create omitted expires_at / notes; no status filter | Ops / expiry control | **FIXED** — create fields + status chips |
+| 3 | Promotion delete missing on form | Ops | **FIXED** — delete confirm on form |
+| 4 | Product/category scope picker still read-only on mobile | Scope editing limited | Remaining — legacy complex scopes require web |
+| 5 | Live create/update/cancel + POS redeem | Financial/ops | UNVERIFIED — BLOCKED |
+
+**Tests:** `couponFormPayload.spec.ts` (tsx EXIT:0), `tsc --noEmit`  
 **Final status:** **PARTIAL**
 

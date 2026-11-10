@@ -6,6 +6,7 @@ import { AppButton, AppInput, AppListItem, AppSectionHeader, AppText as Text } f
 import { MadarSurface } from '@/components/madar';
 import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
 import { normalizeApiError } from '@/utils/errors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -20,6 +21,10 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
   const { branchId, branchName } = route.params;
   const toast = useToast();
   const c = useColors();
+  const { can, hasFeature } = usePermissions();
+  const allowed =
+    hasFeature('multi_register') &&
+    (can('configure_pos_registers') || can('access_admin_routes') || can('manage_branches'));
   const [rows, setRows] = useState<MobilePosRegister[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,12 +112,19 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
           tone="info"
           message="مكافئ جوال لمسار الويب /branches/:id/registers مع روابط الترقية وقطع التفعيل."
         />
+        {!allowed ? (
+          <AppBanner
+            tone="danger"
+            message="يتطلب ميزة multi_register وصلاحية configure_pos_registers أو manage_branches."
+          />
+        ) : null}
         {error ? <AppBanner tone="danger" message={error} /> : null}
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           <AppButton
             title="معالج الترقية"
             size="sm"
+            disabled={!allowed}
             onPress={() =>
               navigation.navigate('BranchMultiRegisterUpgrade', { branchId, branchName })
             }
@@ -121,6 +133,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
             title="قطع التفعيل"
             size="sm"
             variant="secondary"
+            disabled={!allowed}
             onPress={() =>
               navigation.navigate('BranchMultiRegisterCutover', { branchId, branchName })
             }
@@ -132,7 +145,12 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
           <AppInput label="الرمز" value={code} onChangeText={setCode} autoCapitalize="characters" />
           <AppInput label="الاسم" value={name} onChangeText={setName} />
           <AppInput label="اسم الدرج (اختياري)" value={drawerName} onChangeText={setDrawerName} />
-          <AppButton title="إنشاء مع درج" onPress={() => void handleCreate()} loading={creating} />
+          <AppButton
+            title="إنشاء مع درج"
+            onPress={() => void handleCreate()}
+            loading={creating}
+            disabled={!allowed}
+          />
         </MadarSurface>
 
         <AppSectionHeader title={`السجل (${rows.length})`} />

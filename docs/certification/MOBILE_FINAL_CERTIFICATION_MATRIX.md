@@ -61,7 +61,8 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-001b | **UNVERIFIED** | Upgrade/cutover screens + APIs added; live + full vault-adopt wizard not certified |
 | CERT-GAP-002 | Open | Prior IMPLEMENTED rows lack runtime evidence → all UNVERIFIED |
 | CERT-GAP-003 | **UNVERIFIED** | Offline create journal + flush wired; kitchen FSM / live chaos incomplete |
-| CERT-GAP-004 | **BLOCKED** | No confirmed isolated live test tenant for safe Phase-2/3/6 execution |
+| CERT-GAP-004 | **BLOCKED** | API host alive but tenant_not_found without valid slug/credentials; no isolated cert tenant |
+| CERT-GAP-005 | **UNVERIFIED** | Marketing create/edit + product insights deep-nav mapped; live open unproven |
 
 ---
 

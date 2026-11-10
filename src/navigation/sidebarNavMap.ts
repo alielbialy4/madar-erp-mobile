@@ -272,6 +272,27 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
       params: { id: sessionMatch[1] },
     };
   }
+  if (link === '/marketing/coupons/create') {
+    return { kind: 'more', screen: 'CouponForm', params: {} };
+  }
+  const couponEdit = link.match(/^\/marketing\/coupons\/([^/]+)\/edit$/);
+  if (couponEdit) {
+    return { kind: 'more', screen: 'CouponForm', params: { id: couponEdit[1] } };
+  }
+  if (link === '/marketing/promotions/create') {
+    return { kind: 'more', screen: 'PromotionForm', params: {} };
+  }
+  const promoEdit = link.match(/^\/marketing\/promotions\/([^/]+)\/edit$/);
+  if (promoEdit) {
+    return { kind: 'more', screen: 'PromotionForm', params: { id: promoEdit[1] } };
+  }
+  const productInsights = link.match(/^\/products\/([^/]+)\/insights$/);
+  if (productInsights) {
+    const id = Number(productInsights[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'products', screen: 'ProductInsights', params: { id, name: label } };
+    }
+  }
   for (const [webRoute, reportId] of Object.entries(WEB_REPORT_TO_ID)) {
     if (link === webRoute) {
       if (reportId === 'raw-materials') {

@@ -32,7 +32,7 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/branches/:id` | (not listed) | **UNVERIFIED** |
 | `/branches/:id/multi-register-upgrade` | screen+nav added (cert) | **UNVERIFIED** |
 | `/branches/:id/register-cutover` | screen+nav added (cert) | **UNVERIFIED** |
-| `/branches/:id/registers` | (not listed) | **UNVERIFIED** |
+| `/branches/:id/registers` | BranchRegistersScreen | **UNVERIFIED** |
 | `/budgets` | PARTIAL | **UNVERIFIED** |
 | `/categories` | PARTIAL | **UNVERIFIED** |
 | `/client-diagnostics` | IMPLEMENTED | **UNVERIFIED** |
@@ -75,18 +75,18 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/logout` | IMPLEMENTED | **UNVERIFIED** |
 | `/marketing` | (not listed) | **UNVERIFIED** |
 | `/marketing/coupons` | PARTIAL | **UNVERIFIED** |
-| `/marketing/coupons/:id/edit` | (not listed) | **UNVERIFIED** |
-| `/marketing/coupons/create` | (not listed) | **UNVERIFIED** |
+| `/marketing/coupons/:id/edit` | CouponForm deep-nav | **UNVERIFIED** |
+| `/marketing/coupons/create` | CouponForm deep-nav | **UNVERIFIED** |
 | `/marketing/promotions` | PARTIAL | **UNVERIFIED** |
-| `/marketing/promotions/:id/edit` | (not listed) | **UNVERIFIED** |
-| `/marketing/promotions/create` | (not listed) | **UNVERIFIED** |
+| `/marketing/promotions/:id/edit` | PromotionForm deep-nav | **UNVERIFIED** |
+| `/marketing/promotions/create` | PromotionForm deep-nav | **UNVERIFIED** |
 | `/my-info/admin` | (not listed) | **UNVERIFIED** |
 | `/my-info/staff` | (not listed) | **UNVERIFIED** |
 | `/notifications` | PARTIAL | **UNVERIFIED** |
 | `/payments` | PARTIAL | **UNVERIFIED** |
 | `/pos` | PARTIAL | **UNVERIFIED** |
 | `/products` | PARTIAL | **UNVERIFIED** |
-| `/products/:id/insights` | (not listed) | **UNVERIFIED** |
+| `/products/:id/insights` | ProductInsights deep-nav | **UNVERIFIED** |
 | `/profile` | IMPLEMENTED | **UNVERIFIED** |
 | `/purchases` | PARTIAL | **UNVERIFIED** |
 | `/purchases/:id` | PARTIAL (family) | **UNVERIFIED** |
@@ -100,7 +100,7 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/raw-materials` | IMPLEMENTED | **UNVERIFIED** |
 | `/register-manager` | IMPLEMENTED | **UNVERIFIED** |
 | `/register-reconciliation` | IMPLEMENTED | **UNVERIFIED** |
-| `/register-sessions/:id` | (not listed) | **UNVERIFIED** |
+| `/register-sessions/:id` | RegisterSessionDetail deep-nav | **UNVERIFIED** |
 | `/report/:id` | (not listed) | **UNVERIFIED** |
 | `/reports` | PARTIAL | **UNVERIFIED** |
 | `/reports/budget-vs-actual` | PARTIAL (family) | **UNVERIFIED** |

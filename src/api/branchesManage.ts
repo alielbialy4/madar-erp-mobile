@@ -48,6 +48,17 @@ export type BranchSettingsPatch = {
   customer_receipt_logo_scale?: number;
 };
 
+export type BranchRegisterPlanRow = {
+  code: string;
+  name: string;
+  drawer_name: string;
+};
+
+export type BranchMultiRegisterUpgradePayload = {
+  registers: BranchRegisterPlanRow[];
+  confirm: true;
+};
+
 export const branchesManageAPI = {
   list: (params?: ListParams) => get<BranchManageRow[]>('/branches', params),
   get: (id: string) => get<BranchManageRow>(`/branches/${id}`),
@@ -63,4 +74,17 @@ export const branchesManageAPI = {
     appendPickedImage(formData, 'logo', image);
     return postMultipart<{ logo_url?: string }>(`/branches/${id}/settings/logo`, formData);
   },
+  getMultiRegisterUpgradePreview: (id: string, registers: BranchRegisterPlanRow[]) =>
+    get<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade/preflight`, { registers }),
+  upgradeToMultiRegister: (id: string, payload: BranchMultiRegisterUpgradePayload) =>
+    post<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade`, payload),
+  adoptLegacyVaultForUpgrade: (
+    id: string,
+    payload: { confirm: true; registers?: BranchRegisterPlanRow[]; vault_id?: string },
+  ) => post<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade/adopt-legacy-vault`, payload),
+  reclassifyEmptyLegacyVaultForUpgrade: (
+    id: string,
+    payload: { confirm: true; vault_id: string; registers?: BranchRegisterPlanRow[] },
+  ) =>
+    post<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade/reclassify-empty-legacy-vault`, payload),
 };

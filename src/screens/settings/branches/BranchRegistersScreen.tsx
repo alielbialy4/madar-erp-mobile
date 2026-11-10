@@ -105,9 +105,27 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
       <View style={{ gap: spacing.md, paddingBottom: spacing.xxl }}>
         <AppBanner
           tone="info"
-          message="مكافئ جوال لمسار الويب /branches/:id/registers. مسارات الترقية/القطع (upgrade/cutover) ما زالت غير مكتملة على الجوال."
+          message="مكافئ جوال لمسار الويب /branches/:id/registers مع روابط الترقية وقطع التفعيل."
         />
         {error ? <AppBanner tone="danger" message={error} /> : null}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <AppButton
+            title="معالج الترقية"
+            size="sm"
+            onPress={() =>
+              navigation.navigate('BranchMultiRegisterUpgrade', { branchId, branchName })
+            }
+          />
+          <AppButton
+            title="قطع التفعيل"
+            size="sm"
+            variant="secondary"
+            onPress={() =>
+              navigation.navigate('BranchMultiRegisterCutover', { branchId, branchName })
+            }
+          />
+        </View>
 
         <AppSectionHeader title="إضافة نقطة بيع" />
         <MadarSurface>

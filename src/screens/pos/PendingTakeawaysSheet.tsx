@@ -15,6 +15,11 @@ import {
   buildPendingTakeawayDraftFromCart,
   pendingTakeawaySaleToCart,
 } from '@/utils/pendingTakeawayCart';
+import {
+  enqueueOfflinePendingTakeawayCreate,
+  listPendingTakeawayJournalOrders,
+} from '@/services/offline/pendingTakeawayJournal';
+import { useBranchStore } from '@/store/branchStore';
 import { spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -68,14 +73,31 @@ export function PendingTakeawaysSheet({
   const [confirmCancel, setConfirmCancel] = useState<PendingTakeawaySale | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!isOnline) {
-      setItems([]);
-      setMessage('عرض طلبات التيك أواي المعلقة يحتاج اتصالاً بالشبكة.');
-      return;
-    }
+    const branchId = useBranchStore.getState().activeBranch?.id;
     setLoading(true);
     setMessage(null);
     try {
+      if (!isOnline) {
+        const local = await listPendingTakeawayJournalOrders(branchId);
+        setItems(
+          local.map((order) => ({
+            id: order.saleId ?? undefined,
+            client_uuid: order.clientUuid,
+            invoice_number: order.label ?? `محلي ${order.clientUuid.slice(0, 8)}`,
+            status: order.localStatus,
+            total: order.total ?? 0,
+            created_at: order.updatedAt,
+            kitchen_status: 'offline_journal',
+            items: [],
+          })),
+        );
+        setMessage(
+          local.length
+            ? `وضع عدم اتصال: ${local.length} طلب في دفتر الانتظار المحلي (يُزامَن عند عودة الشبكة).`
+            : 'وضع عدم اتصال: لا توجد طلبات محلية معلّقة. يمكن حفظ السلة محلياً.',
+        );
+        return;
+      }
       setItems(await pendingTakeawayAPI.list());
     } catch (err) {
       setMessage(normalizeApiError(err).message);
@@ -97,10 +119,6 @@ export function PendingTakeawaysSheet({
       setMessage(PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR);
       return;
     }
-    if (!isOnline) {
-      setMessage('إنشاء طلب معلق يحتاج اتصالاً بالشبكة في هذه المرحلة.');
-      return;
-    }
     if (cart.length === 0) {
       setMessage('السلة فارغة');
       return;
@@ -118,6 +136,22 @@ export function PendingTakeawaysSheet({
         serviceCharge,
         clientUuid: createUuid(),
       });
+      if (!isOnline) {
+        const branchId = useBranchStore.getState().activeBranch?.id;
+        if (!branchId) {
+          setMessage('يجب اختيار فرع قبل الحفظ دون اتصال.');
+          return;
+        }
+        await enqueueOfflinePendingTakeawayCreate({
+          branchId,
+          draft: payload,
+          total: cartTotal,
+        });
+        setMessage('حُفظ الطلب محلياً في دفتر التيك أواي وسيُزامَن عند عودة الشبكة.');
+        onCreated();
+        void refresh();
+        return;
+      }
       await pendingTakeawayAPI.create(payload);
       setMessage('تم حفظ طلب التيك أواي كمعلق.');
       onCreated();
@@ -131,7 +165,10 @@ export function PendingTakeawaysSheet({
 
   const handleOpen = async (sale: PendingTakeawaySale) => {
     const id = Number(sale.id);
-    if (!Number.isFinite(id) || id <= 0) return;
+    if (!Number.isFinite(id) || id <= 0) {
+      setMessage('طلب محلي غير مُزامَن بعد — افتحه بعد مزامنة الشبكة أو من دفتر الانتظار عند الاتصال.');
+      return;
+    }
     if (channelBlocked) {
       setMessage(PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR);
       return;
@@ -188,12 +225,12 @@ export function PendingTakeawaysSheet({
             السلة الحالية: {cart.length} صنف — الإجمالي {money(cartTotal)}
           </Text>
           <AppButton
-            title="حفظ السلة كتيك أواي معلّق"
+            title={isOnline ? 'حفظ السلة كتيك أواي معلّق' : 'حفظ محلي (دون اتصال)'}
             onPress={() => void handleCreate()}
             loading={saving}
-            disabled={cart.length === 0 || channelBlocked || !isOnline}
+            disabled={cart.length === 0 || channelBlocked}
           />
-          <AppButton title="تحديث القائمة" variant="outline" onPress={() => void refresh()} disabled={!isOnline || loading} />
+          <AppButton title="تحديث القائمة" variant="outline" onPress={() => void refresh()} disabled={loading} />
 
           {loading && items.length === 0 ? (
             <Text style={textStart}>جاري التحميل...</Text>

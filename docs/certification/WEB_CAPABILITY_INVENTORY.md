@@ -30,8 +30,8 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/barcode-print` | PARTIAL | **UNVERIFIED** |
 | `/branches` | PARTIAL | **UNVERIFIED** |
 | `/branches/:id` | (not listed) | **UNVERIFIED** |
-| `/branches/:id/multi-register-upgrade` | (not listed) | **UNVERIFIED** |
-| `/branches/:id/register-cutover` | (not listed) | **UNVERIFIED** |
+| `/branches/:id/multi-register-upgrade` | screen+nav added (cert) | **UNVERIFIED** |
+| `/branches/:id/register-cutover` | screen+nav added (cert) | **UNVERIFIED** |
 | `/branches/:id/registers` | (not listed) | **UNVERIFIED** |
 | `/budgets` | PARTIAL | **UNVERIFIED** |
 | `/categories` | PARTIAL | **UNVERIFIED** |

@@ -248,6 +248,22 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
       params: { branchId: registersMatch[1], branchName: label },
     };
   }
+  const upgradeMatch = link.match(/^\/branches\/([^/]+)\/multi-register-upgrade$/);
+  if (upgradeMatch) {
+    return {
+      kind: 'more',
+      screen: 'BranchMultiRegisterUpgrade',
+      params: { branchId: upgradeMatch[1], branchName: label },
+    };
+  }
+  const cutoverMatch = link.match(/^\/branches\/([^/]+)\/register-cutover$/);
+  if (cutoverMatch) {
+    return {
+      kind: 'more',
+      screen: 'BranchMultiRegisterCutover',
+      params: { branchId: cutoverMatch[1], branchName: label },
+    };
+  }
   const sessionMatch = link.match(/^\/register-sessions\/([^/]+)$/);
   if (sessionMatch) {
     return {

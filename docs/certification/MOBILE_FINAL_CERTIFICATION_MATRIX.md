@@ -42,7 +42,8 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Pending takeaway | `/pos` pending takeaways | API + sheet + settle branch | `/pos/takeaway/pending*` | U-FIN-004 exit 0 | Fixture mapping only | — | **Critical** | Kitchen/offline journal absent; settle unproven live | **UNVERIFIED** |
 | Idempotent offline orders | POS offline | `coercePendingOrder` etc. | `/sync/offline-orders` | unit in test:unit | Fixture | — | **Critical** | Lost-response reconciliation not chaos-tested | **UNVERIFIED** |
 | Branch registers admin | `/branches/:id/registers` | `BranchRegistersScreen` + BranchDetail link | `/pos-registers*` | U-NAV-001 `branchRegistersNav.spec.ts` exit 0 | Code + nav unit only — **no live API** | — | Medium | Live list/create/activate still UNVERIFIED | **UNVERIFIED** (implemented; not live-certified) |
-| Multi-register upgrade/cutover | `/branches/:id/multi-register-upgrade`, `register-cutover` | none | multi-register APIs | none | Code search | — | Medium | Still missing dedicated mobile workflows | **FAIL** |
+| Multi-register upgrade/cutover | `/branches/:id/multi-register-upgrade`, `register-cutover` | `BranchMultiRegisterUpgradeScreen` + `BranchMultiRegisterCutoverScreen` + nav | preflight/upgrade + readiness/transition | U-NAV-002 / U-API-MR-001 exit 0 | Code + unit/nav only — **no live** | — | Medium | Vault adopt/reclassify UI thinner than web; live mutation forbidden | **UNVERIFIED** (implemented; not live-certified) |
+| Pending takeaway offline journal | POS pending takeaway offline-sync | lean `pendingTakeawayJournal` + `flushPendingTakeawayJournal` in `syncAll` | `/pos/takeaway/pending/offline-sync` | U-FIN-005 journal map exit 0 | Fixture/unit only | — | **Critical** | Kitchen-intent FSM incomplete; no chaos/live ledger | **UNVERIFIED** |
 | Register session deep link | `/register-sessions/:id` | `RegisterSessionDetail` + dynamic nav map | session APIs | U-NAV-001 | Nav unit only | — | Medium | Live open unproven | **UNVERIFIED** |
 | Backup | `/backup` | `BackupInfoScreen` | admin backup | none | Info screen only | — | High if mutable | Intentionally non-executing? | **BLOCKED** pending confirm no destructive actions |
 | Vaults archive | `/vaults/archive` | maps to `FinancialAccounts` (web redirect parity) | — | U-NAV-001 | Web Navigate→financial-accounts confirmed | — | Low | Redirect parity unit-tested | **NOT APPLICABLE WITH JUSTIFICATION** |
@@ -57,9 +58,9 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | ID | Status | Summary |
 |---|---|---|
 | CERT-GAP-001a | **UNVERIFIED** | Branch registers screen added (list/provision/activate) — needs live re-cert |
-| CERT-GAP-001b | **FAIL** | Multi-register upgrade + cutover pages still missing on mobile |
+| CERT-GAP-001b | **UNVERIFIED** | Upgrade/cutover screens + APIs added; live + full vault-adopt wizard not certified |
 | CERT-GAP-002 | Open | Prior IMPLEMENTED rows lack runtime evidence → all UNVERIFIED |
-| CERT-GAP-003 | Open | Pending takeaway kitchen + offline journal not evidenced |
+| CERT-GAP-003 | **UNVERIFIED** | Offline create journal + flush wired; kitchen FSM / live chaos incomplete |
 | CERT-GAP-004 | **BLOCKED** | No confirmed isolated live test tenant for safe Phase-2/3/6 execution |
 
 ---
@@ -73,7 +74,8 @@ Secondary blocker classification also applies for live phases:
 **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004: configured API returns 404 for `/auth/me`/health; no isolated tenant session)
 
 Rationale:
-- CERT-GAP-001b: multi-register upgrade/cutover still missing on mobile (**FAIL**).
-- **0/148** routes have Phase-2 live execution evidence.
+- CERT-GAP-001b / CERT-GAP-003 moved from missing-code **FAIL** to evidence-backed **UNVERIFIED** (code present; live blocked).
+- **0/148** routes have Phase-2 live execution evidence → cannot claim PASS.
 - Unit fixtures + static API audit ≠ backend ledger certification.
 - ESLint exit 1 with 206 errors recorded honestly (LINT-001).
+- Independent challenge: no PASS rows to reopen; prior agent “IMPLEMENTED” ≠ PASS.

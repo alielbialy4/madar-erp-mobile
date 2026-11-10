@@ -194,9 +194,18 @@ export async function syncAll(): Promise<SyncResult> {
 
   syncing = true;
   try {
-    const [mutations, pos] = await Promise.all([syncOfflineMutations(), syncPendingPosOrders()]);
+    const { flushPendingTakeawayJournal } = await import('@/services/offline/flushPendingTakeawayJournal');
+    const branchId = useBranchStore.getState().activeBranch?.id ?? null;
+    const [mutations, pos, takeaway] = await Promise.all([
+      syncOfflineMutations(),
+      syncPendingPosOrders(),
+      flushPendingTakeawayJournal(branchId),
+    ]);
     void printEngine.processPendingQueue();
-    const result = { pushed: mutations.pushed + pos.pushed, errors: [...mutations.errors, ...pos.errors] };
+    const result = {
+      pushed: mutations.pushed + pos.pushed + takeaway.flushed,
+      errors: [...mutations.errors, ...pos.errors, ...takeaway.errors],
+    };
     // Skip empty success bookkeeping so idle 60s ticks don't rewrite storage.
     if (result.pushed > 0 && result.errors.length === 0) {
       const { recordSyncSuccessAt } = await import('@/hooks/useHeaderOfflineAttention');

@@ -144,6 +144,28 @@ export function BranchDetailScreen({ route, navigation }: Props) {
             showDivider
           />
           <DenseRow
+            primary="ترقية الأدراج المتعددة"
+            secondary="preflight + تأكيد الترقية"
+            onPress={() =>
+              navigation.navigate('BranchMultiRegisterUpgrade', {
+                branchId: id,
+                branchName: branch?.name ?? undefined,
+              })
+            }
+            showDivider
+          />
+          <DenseRow
+            primary="قطع تفعيل الأدراج"
+            secondary="readiness + transition"
+            onPress={() =>
+              navigation.navigate('BranchMultiRegisterCutover', {
+                branchId: id,
+                branchName: branch?.name ?? undefined,
+              })
+            }
+            showDivider
+          />
+          <DenseRow
             primary="الطباعة والإيصالات"
             secondary={statusLine}
             onPress={() => navigation.navigate('BranchPrintHub', { id })}

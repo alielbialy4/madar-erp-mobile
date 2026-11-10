@@ -6,6 +6,7 @@ export const storageKeys = {
   branchViewMode: 'madar.branch.view_mode',
   posCatalog: 'madar.pos.catalog',
   posPendingOrders: 'madar.pos.pending_orders',
+  pendingTakeawayJournal: 'madar.pos.pending_takeaway_journal',
   posTableCarts: 'madar.pos.table_carts',
   posLocallyOccupiedTables: 'madar.pos.locally_occupied_tables',
   posFailedOrders: 'madar.pos.failed_orders',

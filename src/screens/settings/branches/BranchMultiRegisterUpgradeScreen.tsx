@@ -10,6 +10,7 @@ import {
 } from '@/api/branchesManage';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 
@@ -29,6 +30,10 @@ function defaultPlan(): BranchRegisterPlanRow[] {
 export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
   const { branchId, branchName } = route.params;
   const toast = useToast();
+  const { can, hasFeature } = usePermissions();
+  const allowed =
+    hasFeature('multi_register') &&
+    (can('configure_pos_registers') || can('access_admin_routes') || can('manage_branches'));
   const [rows, setRows] = useState<BranchRegisterPlanRow[]>(defaultPlan());
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -154,6 +159,12 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
       onBack={navigation.goBack}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.xxl }}>
+        {!allowed ? (
+          <AppBanner
+            tone="danger"
+            message="يتطلب ميزة multi_register وصلاحية configure_pos_registers أو manage_branches."
+          />
+        ) : null}
         <AppBanner
           tone="warning"
           message="عملية مالية/تشغيلية حسّاسة. نفّذ فحص الجاهزية أولاً قبل أي اعتماد خزينة أو ترقية."
@@ -169,23 +180,29 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
           </MadarSurface>
         ))}
 
-        <AppButton title="فحص الجاهزية (preflight)" onPress={() => void runPreflight()} loading={busy} />
+        <AppButton title="فحص الجاهزية (preflight)" onPress={() => void runPreflight()} loading={busy} disabled={!allowed} />
         <AppButton
           title="اعتماد الخزينة القديمة"
           variant="secondary"
-          disabled={busy || !preview}
+          disabled={!allowed || busy || !preview}
           onPress={() => setConfirmAdopt(true)}
         />
         <AppButton
           title="إعادة تصنيف خزينة فارغة"
           variant="outline"
-          disabled={busy || !vaultId}
+          disabled={!allowed || busy || !vaultId}
           onPress={() => setConfirmReclassify(true)}
         />
-        <AppButton title="تنفيذ الترقية" variant="danger" onPress={() => setConfirmUpgrade(true)} disabled={busy} />
+        <AppButton
+          title="تنفيذ الترقية"
+          variant="danger"
+          onPress={() => setConfirmUpgrade(true)}
+          disabled={!allowed || busy}
+        />
         <AppButton
           title="الانتقال لقطع التفعيل (cutover)"
           variant="secondary"
+          disabled={!allowed}
           onPress={() => navigation.navigate('BranchMultiRegisterCutover', { branchId, branchName })}
         />
 

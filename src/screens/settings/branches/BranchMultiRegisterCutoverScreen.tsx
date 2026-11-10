@@ -6,6 +6,7 @@ import { AppButton, AppText as Text } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
 import { posRegistersAPI } from '@/api/posRegisters';
 import { normalizeApiError } from '@/utils/errors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 
@@ -18,6 +19,10 @@ type Props = {
 export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
   const { branchName, branchId } = route.params;
   const toast = useToast();
+  const { can, hasFeature } = usePermissions();
+  const allowed =
+    hasFeature('multi_register') &&
+    (can('configure_pos_registers') || can('access_admin_routes') || can('manage_branches'));
   const [assessment, setAssessment] = useState<Record<string, unknown> | null>(null);
   const [history, setHistory] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(false);
@@ -78,6 +83,12 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
       refreshing={loading}
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.xxl }}>
+        {!allowed ? (
+          <AppBanner
+            tone="danger"
+            message="يتطلب ميزة multi_register وصلاحية configure_pos_registers أو manage_branches."
+          />
+        ) : null}
         <AppBanner
           tone="warning"
           message="عملية مدقّقة ومقيدة بفحوصات الجاهزية. لا تُنفَّذ على بيانات إنتاج حقيقية أثناء الاعتماد."
@@ -91,7 +102,7 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
         <AppButton
           title={target === 'multi_register' ? 'قطع إلى multi_register' : 'رجوع إلى shared drawer'}
           variant="danger"
-          disabled={!ready && target === 'multi_register'}
+          disabled={!allowed || (!ready && target === 'multi_register')}
           onPress={() => setConfirm(true)}
         />
         <MadarSurface>

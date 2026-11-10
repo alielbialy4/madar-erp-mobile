@@ -152,7 +152,8 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-030 | Medium (ops) | Sale line identity/notes | Checkout items omitted `notes` + `client_cart_line_id` stamped by web (kitchen/identity) | Remediated on createSale + table draft notes; **live UNVERIFIED** |
 | CERT-GAP-031 | Low (finance) | Local promo enrich | `enrichCartLines` exposed base `unit_price` while `line_total` was inclusive | Remediated; **live UNVERIFIED** |
 | CERT-GAP-032 | Medium (ops) | Pending takeaway line id | Pending takeaway draft items omitted `client_cart_line_id` used by web for kitchen print identity | Remediated; **live UNVERIFIED** |
-| CERT-GAP-033 | High (finance) | Hold restore modifiers | Restoring held carts kept inclusive server `unit_price` plus option snapshots, double-counting modifiers on mobile recompose | Remediated (base split like dining hydrate); **live UNVERIFIED** |
+| CERT-GAP-033 | High (finance) | Hold restore modifiers | Restoring held carts kept inclusive server `unit_price` plus option snapshots, double-counting modifiers on mobile recompose | Remediated (shared hydrate helper for hold + pending takeaway); **live UNVERIFIED** |
+| CERT-GAP-034 | Medium (ops) | Kitchen line metadata | Mobile `CartLine` lacks `kitchen_route_type` / `kitchen_printed_*` stamped on web drafts for kitchen FSM | **OPEN** — not remediated this turn |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

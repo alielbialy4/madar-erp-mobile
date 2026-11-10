@@ -64,6 +64,8 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-004 | **BLOCKED** | API host alive but tenant_not_found without valid slug/credentials; no isolated cert tenant |
 | CERT-GAP-005 | **UNVERIFIED** | Marketing create/edit + product insights deep-nav mapped; live open unproven |
 | CERT-GAP-006 | **UNVERIFIED** | Kitchen ticket deep-link mis-map fixed to KitchenTicketPreview (adversarial nav find) |
+| CERT-GAP-007 | **UNVERIFIED** | `/marketing` hub + `/report/:id` supplier report deep-nav mapped |
+| CERT-NOTE-002 | **BLOCKED** | No usable iOS simctl / Android adb device for Phase 5 runtime |
 
 ---
 

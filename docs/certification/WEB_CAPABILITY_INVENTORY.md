@@ -73,15 +73,15 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/kitchen/ticket/:id` | KitchenTicketPreview deep-nav (CERT-GAP-006 fix) | **UNVERIFIED** |
 | `/login` | IMPLEMENTED | **UNVERIFIED** |
 | `/logout` | IMPLEMENTED | **UNVERIFIED** |
-| `/marketing` | (not listed) | **UNVERIFIED** |
+| `/marketing` | → Promotions (web index redirect parity) | **UNVERIFIED** |
 | `/marketing/coupons` | PARTIAL | **UNVERIFIED** |
 | `/marketing/coupons/:id/edit` | CouponForm deep-nav | **UNVERIFIED** |
 | `/marketing/coupons/create` | CouponForm deep-nav | **UNVERIFIED** |
 | `/marketing/promotions` | PARTIAL | **UNVERIFIED** |
 | `/marketing/promotions/:id/edit` | PromotionForm deep-nav | **UNVERIFIED** |
 | `/marketing/promotions/create` | PromotionForm deep-nav | **UNVERIFIED** |
-| `/my-info/admin` | (not listed) | **UNVERIFIED** |
-| `/my-info/staff` | (not listed) | **UNVERIFIED** |
+| `/my-info/admin` | AdminCommissions | **UNVERIFIED** |
+| `/my-info/staff` | StaffCommissions | **UNVERIFIED** |
 | `/notifications` | PARTIAL | **UNVERIFIED** |
 | `/payments` | PARTIAL | **UNVERIFIED** |
 | `/pos` | PARTIAL | **UNVERIFIED** |
@@ -101,7 +101,7 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/register-manager` | IMPLEMENTED | **UNVERIFIED** |
 | `/register-reconciliation` | IMPLEMENTED | **UNVERIFIED** |
 | `/register-sessions/:id` | RegisterSessionDetail deep-nav | **UNVERIFIED** |
-| `/report/:id` | (not listed) | **UNVERIFIED** |
+| `/report/:id` | SupplierReport deep-nav | **UNVERIFIED** |
 | `/reports` | PARTIAL | **UNVERIFIED** |
 | `/reports/budget-vs-actual` | PARTIAL (family) | **UNVERIFIED** |
 | `/reports/customers/aging` | PARTIAL (family) | **UNVERIFIED** |

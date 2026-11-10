@@ -196,6 +196,8 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   // Web `/vaults/archive` redirects to financial accounts (archive feature retired).
   '/vaults/archive': { kind: 'more', screen: 'FinancialAccounts' },
   '/vaults/transactions': { kind: 'more', screen: 'VaultTransactions' },
+  // Web `/marketing` index Navigate → promotions
+  '/marketing': { kind: 'more', screen: 'Promotions' },
   '/marketing/promotions': { kind: 'more', screen: 'Promotions' },
   '/marketing/coupons': { kind: 'more', screen: 'Coupons' },
   '/gift-cards': { kind: 'more', screen: 'GiftCards' },
@@ -299,6 +301,15 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
     if (Number.isFinite(id) && id > 0) {
       return { kind: 'more', screen: 'KitchenTicketPreview', params: { id } };
     }
+  }
+  // Web suppliers nested route `/report/:id` (SupplierReport)
+  const supplierReport = link.match(/^\/report\/([^/]+)$/);
+  if (supplierReport) {
+    return {
+      kind: 'more',
+      screen: 'SupplierReport',
+      params: { id: supplierReport[1], name: label },
+    };
   }
   for (const [webRoute, reportId] of Object.entries(WEB_REPORT_TO_ID)) {
     if (link === webRoute) {

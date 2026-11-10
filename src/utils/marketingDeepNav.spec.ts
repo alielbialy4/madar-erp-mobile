@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import { webLinkToNav } from '@/navigation/sidebarNavMap';
 
+const marketingHub = webLinkToNav('/marketing');
+assert.ok(marketingHub);
+assert.equal(marketingHub!.kind, 'more');
+if (marketingHub!.kind === 'more') {
+  assert.equal(marketingHub.screen, 'Promotions');
+}
+
+const supplierReport = webLinkToNav('/report/55', 'مورد');
+assert.ok(supplierReport);
+assert.equal(supplierReport!.kind, 'more');
+if (supplierReport!.kind === 'more') {
+  assert.equal(supplierReport.screen, 'SupplierReport');
+  assert.equal((supplierReport.params as { id?: string }).id, '55');
+}
+
 const couponCreate = webLinkToNav('/marketing/coupons/create');
 assert.ok(couponCreate);
 assert.equal(couponCreate!.kind, 'more');

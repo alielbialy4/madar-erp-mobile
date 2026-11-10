@@ -25,9 +25,9 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **10** (`…` + `/vaults`, `/customers`) |
+| Rows PARTIAL | **11** (`…` + `/customers`, `/purchases*`) |
 | Rows IMPLEMENTED BUT UNVERIFIED | **13** (inventory suite + products) |
-| Rows NOT AUDITED | **~124** |
+| Rows NOT AUDITED | **~118** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -106,15 +106,15 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/products` | mapped `/products` | `Products/list` + create/update modals | `ProductsScreen` + `ProductFormScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/products/:id/insights` | mapped ProductInsights | `ProductInsights` | `ProductInsightsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/profile` | mapped `/profile` | — | — | NOT AUDITED |
-| `/purchases` | mapped `/purchases` | — | — | NOT AUDITED |
-| `/purchases/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/purchases/create` | mapped `/purchases/create` | — | — | NOT AUDITED |
-| `/purchases/edit/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/purchases/returns` | mapped `/purchases/returns` | — | — | NOT AUDITED |
-| `/purchases/returns/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/purchases/returns/create` | mapped `/purchases/returns/create` | — | — | NOT AUDITED |
-| `/purchases/suppliers` | mapped `/purchases/suppliers` | — | — | NOT AUDITED |
-| `/purchases/suppliers/:id/statement` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/purchases` | mapped `/purchases` | `Purchases/list` | `PurchasesScreen` | PARTIAL |
+| `/purchases/:id` | mapped PurchaseDetail | `PurchaseDetails` | `PurchaseDetailScreen` | PARTIAL |
+| `/purchases/create` | mapped CreatePurchase | `PurchaseForm` | `CreatePurchaseScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/purchases/edit/:id` | mapped EditPurchase | `PurchaseForm` edit | `EditPurchaseScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/purchases/returns` | mapped list | returns list | `PurchaseReturnsListScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/purchases/returns/:id` | mapped detail | return details | `PurchaseReturnDetailScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/purchases/returns/create` | mapped CreatePurchaseReturn | return form + purchase picker | `CreatePurchaseReturnScreen` | PARTIAL |
+| `/purchases/suppliers` | mapped Suppliers | supplier list | `SuppliersScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/purchases/suppliers/:id/statement` | mapped statement | supplier statement | `SupplierStatementScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/raw-materials` | mapped `/raw-materials` | — | — | NOT AUDITED |
 | `/register-manager` | mapped `/register-manager` | — | — | NOT AUDITED |
 | `/register-reconciliation` | mapped `/register-reconciliation` | — | — | NOT AUDITED |
@@ -382,4 +382,19 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Tests:** `productsRouteParityContract.spec.ts`, `tsc --noEmit`  
 **Final status:** **IMPLEMENTED BUT UNVERIFIED**
+
+### Purchases suite — PARTIAL (2026-11-10)
+
+**Web:** purchases CRUD + payments with `client_uuid`, returns create with purchase picker, suppliers/statement  
+**Mobile:** purchases/returns/suppliers screens
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Detail payment omitted `client_uuid` | Duplicate/mis-post risk | **FIXED** — UUID stamped on addPayment |
+| 2 | `/purchases/returns/create` landed on list only | Entry UX | **FIXED** — maps to create + purchase picker |
+| 3 | Create purchase already stamps client_uuid + financial account | Financial | Present (prior) |
+| 4 | Live purchase/return posting | Financial | UNVERIFIED — BLOCKED |
+
+**Tests:** `purchasePaymentContract.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
 

@@ -186,8 +186,17 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Nav + form payload (barcodes/units/options) + insights API contract
 - No live product create/update verification
 
+## Checkpoint — purchases (2026-11-10)
+
+**Status:** purchases suite → **PARTIAL**
+
+### Gaps closed
+
+1. Purchase detail payments stamp `client_uuid`
+2. Returns create route opens picker/create flow (not list-only)
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~10 PARTIAL; ~13 IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~11 PARTIAL; ~13+ IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

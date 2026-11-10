@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { textStart, flexRow } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -13,6 +13,7 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { extractArray } from '@/utils/data';
 import { dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
 import { purchaseRemainingAmount } from '@/utils/supplierPurchaseFinancials';
 export function PurchaseDetailScreen({ route, navigation }: { route: any; navigation: any }) {
@@ -55,6 +56,7 @@ export function PurchaseDetail({
   const [paymentAccountId, setPaymentAccountId] = useState('');
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payConfirm, setPayConfirm] = useState(false);
+  const paymentClientUuidRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,13 +88,21 @@ export function PurchaseDetail({
     setPayConfirm(false);
     setPaySubmitting(true);
     try {
+      if (!paymentAccountId) {
+        toast.error('اختر حساب الدفع');
+        return;
+      }
       const paymentSource = availablePaymentSources.find((source) => String(source.id) === paymentAccountId);
+      if (!paymentClientUuidRef.current) paymentClientUuidRef.current = createUuid();
       await purchasesAPI.addPayment(id, {
+        client_uuid: paymentClientUuidRef.current,
         amount: Number(payAmount),
         payment_date: new Date().toISOString().slice(0, 10),
-        financial_account_id: paymentAccountId || undefined,
+        financial_account_id: paymentAccountId,
         vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? undefined : undefined,
+        payment_method: paymentSource?.payment_method,
       });
+      paymentClientUuidRef.current = null;
       toast.success('تم تسجيل الدفعة');
       setPayOpen(false);
       setPayAmount('');

@@ -197,8 +197,7 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/inventory/transfers': { kind: 'more', screen: 'StockTransfersList' },
   '/inventory/transfers/create': { kind: 'more', screen: 'StockTransfer' },
   '/purchases/create': { kind: 'more', screen: 'CreatePurchase' },
-  // Web create-return needs a purchase context; land on returns list to pick one.
-  '/purchases/returns/create': { kind: 'more', screen: 'PurchaseReturnsList' },
+  '/purchases/returns/create': { kind: 'more', screen: 'CreatePurchaseReturn' },
   '/sales/returns/create': { kind: 'more', screen: 'Refunds' },
   '/purchases': { kind: 'more', screen: 'Purchases' },
   '/suppliers': { kind: 'more', screen: 'Suppliers' },

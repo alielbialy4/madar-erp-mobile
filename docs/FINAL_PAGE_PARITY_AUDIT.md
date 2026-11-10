@@ -178,7 +178,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/sales/layaway` | mapped `/sales/layaway` | — | — | NOT AUDITED |
 | `/sales/products` | mapped `/sales/products` | — | — | NOT AUDITED |
 | `/sales/returns` | mapped `/sales/returns` → Refunds | `Sales/Returns/list` | `screens/refunds/RefundsScreen.tsx` | PARTIAL |
-| `/sales/returns/create` | mapped `/sales/returns/create` | — | — | NOT AUDITED |
+| `/sales/returns/create` | maps to Refunds; create via SaleDetail | `Sales/Returns/form` | `PartialRefundScreen` + full refund on detail | PARTIAL |
 | `/settings` | mapped `/settings` | — | — | NOT AUDITED |
 | `/shifts` | mapped `/shifts` | — | — | NOT AUDITED |
 | `/supplier-payments` | mapped `/supplier-payments` | — | — | NOT AUDITED |

@@ -140,6 +140,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-018 | High (finance) | Pending takeaway kitchen/cancel | Kitchen dispatch/reprint/cancel omitted stable `client_op_id` (double-tap duplicate risk) | Remediated + contract spec; **live UNVERIFIED** |
 | CERT-GAP-019 | High (finance) | Table draft concurrency | Mobile draft omitted `expected_cart_revision` / `expected_order_id` / `expected_table_generation` used by web | Remediated; **live UNVERIFIED** |
 | CERT-GAP-020 | High (ops) | Dine-in kitchen | POS kitchen button only local-printed; missing server `/order/kitchen` + `client_op_id` | Remediated; **live UNVERIFIED** |
+| CERT-GAP-021 | High (finance) | Pending create | Create draft omitted stable `client_op_id` (web sends it for create idempotency) | Remediated; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

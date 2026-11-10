@@ -15,7 +15,6 @@ import {
   resolveIdempotencyAttemptAfterError,
   type IdempotencyKeyHolder,
 } from '@/utils/idempotencyAttempt';
-import { createUuid } from '@/utils/uuid';
 import {
   PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR,
   buildPendingTakeawayDraftFromCart,
@@ -80,6 +79,8 @@ export function PendingTakeawaysSheet({
   const kitchenOpBySaleRef = useRef<Map<number, IdempotencyKeyHolder>>(new Map());
   const reprintOpBySaleRef = useRef<Map<number, IdempotencyKeyHolder>>(new Map());
   const cancelOpRef = useRef<IdempotencyKeyHolder>({ current: null });
+  const createOpRef = useRef<IdempotencyKeyHolder>({ current: null });
+  const createClientUuidRef = useRef<IdempotencyKeyHolder>({ current: null });
 
   const opHolderFor = (map: Map<number, IdempotencyKeyHolder>, saleId: number): IdempotencyKeyHolder => {
     let holder = map.get(saleId);
@@ -152,7 +153,8 @@ export function PendingTakeawaysSheet({
         promotionDiscount,
         tax,
         serviceCharge,
-        clientUuid: createUuid(),
+        clientUuid: idempotencyKeyForAttempt(createClientUuidRef.current),
+        clientOpId: idempotencyKeyForAttempt(createOpRef.current),
       });
       if (!isOnline) {
         const branchId = useBranchStore.getState().activeBranch?.id;
@@ -165,17 +167,24 @@ export function PendingTakeawaysSheet({
           draft: payload,
           total: cartTotal,
         });
+        completeIdempotencyAttempt(createOpRef.current);
+        completeIdempotencyAttempt(createClientUuidRef.current);
         setMessage('حُفظ الطلب محلياً في دفتر التيك أواي وسيُزامَن عند عودة الشبكة.');
         onCreated();
         void refresh();
         return;
       }
       await pendingTakeawayAPI.create(payload);
+      completeIdempotencyAttempt(createOpRef.current);
+      completeIdempotencyAttempt(createClientUuidRef.current);
       setMessage('تم حفظ طلب التيك أواي كمعلق.');
       onCreated();
       void refresh();
     } catch (err) {
-      setMessage(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(createOpRef.current, normalized);
+      resolveIdempotencyAttemptAfterError(createClientUuidRef.current, normalized);
+      setMessage(normalized.message);
     } finally {
       setSaving(false);
     }

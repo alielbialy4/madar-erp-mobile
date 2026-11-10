@@ -10,6 +10,7 @@ const src = readFileSync(join(__dirname, 'PendingTakeawaysSheet.tsx'), 'utf8');
 assert.match(src, /dispatchKitchen\(id,\s*\{\s*client_op_id:\s*idempotencyKeyForAttempt\(holder\)/);
 assert.match(src, /reprintKitchen\(id,\s*\{\s*client_op_id:\s*idempotencyKeyForAttempt\(holder\)/);
 assert.match(src, /client_op_id:\s*idempotencyKeyForAttempt\(cancelOpRef\.current\)/);
+assert.match(src, /clientOpId:\s*idempotencyKeyForAttempt\(createOpRef\.current\)/);
 assert.doesNotMatch(src, /dispatchKitchen\(id\);/);
 assert.doesNotMatch(src, /reprintKitchen\(id\);/);
 

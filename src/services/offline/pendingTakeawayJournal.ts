@@ -151,8 +151,12 @@ export async function appendPendingTakeawayJournalOp(input: {
   const idx = rows.findIndex((row) => row.clientUuid === input.clientUuid);
   if (idx < 0) throw new Error('pending_takeaway_journal_missing');
   const order = rows[idx]!;
+  const payloadOpId =
+    typeof input.payload.client_op_id === 'string' && input.payload.client_op_id.trim()
+      ? input.payload.client_op_id.trim()
+      : null;
   const op: PendingTakeawayJournalOp = {
-    clientOpId: createUuid(),
+    clientOpId: payloadOpId || createUuid(),
     seq: order.nextSeq,
     action: input.action,
     payload: input.payload,

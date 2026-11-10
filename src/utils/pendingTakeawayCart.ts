@@ -22,9 +22,11 @@ export function buildPendingTakeawayDraftFromCart(params: {
   serviceCharge?: number;
   notes?: string | null;
   clientUuid: string;
+  clientOpId?: string | null;
 }): {
   payload: {
     client_uuid: string;
+    client_op_id: string | null;
     items: PendingTakeawayDraftItem[];
     subtotal: number;
     tax: number;
@@ -66,6 +68,7 @@ export function buildPendingTakeawayDraftFromCart(params: {
   return {
     payload: {
       client_uuid: params.clientUuid,
+      client_op_id: params.clientOpId ?? null,
       items,
       subtotal: amount.subtotal,
       tax,

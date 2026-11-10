@@ -17,9 +17,11 @@ const draft = buildPendingTakeawayDraftFromCart({
   tax: 0,
   serviceCharge: 0,
   clientUuid: 'uuid-1',
+  clientOpId: 'op-1',
 });
 
 assert.equal(draft.payload.client_uuid, 'uuid-1');
+assert.equal(draft.payload.client_op_id, 'op-1');
 assert.equal(draft.payload.items.length, 2);
 assert.equal(draft.payload.customer_id, 9);
 assert.equal(draft.payload.promotion_discount, 1);

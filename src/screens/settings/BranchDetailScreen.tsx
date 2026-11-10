@@ -6,6 +6,7 @@ import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
 import { AttentionBand, DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useBranchPrintSummary } from '@/hooks/useBranchPrintSummary';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -23,6 +24,10 @@ export function BranchDetailScreen({ route, navigation }: Props) {
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const switchBranch = useBranchStore((s) => s.switchBranch);
   const printSummary = useBranchPrintSummary(id);
+  const { can, hasFeature } = usePermissions();
+  const multiRegisterAdmin =
+    hasFeature('multi_register') &&
+    (can('configure_pos_registers') || can('access_admin_routes') || can('manage_branches'));
 
   const [branch, setBranch] = useState<BranchManageRow | null>(null);
   const [summary, setSummary] = useState<BranchSummary | null>(null);
@@ -132,39 +137,43 @@ export function BranchDetailScreen({ route, navigation }: Props) {
             onPress={() => navigation.navigate('BranchPosSettings', { id })}
             showDivider
           />
-          <DenseRow
-            primary="نقاط البيع (الأدراج)"
-            secondary="إدارة سجلات POS المتعددة لهذا الفرع"
-            onPress={() =>
-              navigation.navigate('BranchRegisters', {
-                branchId: id,
-                branchName: branch?.name ?? undefined,
-              })
-            }
-            showDivider
-          />
-          <DenseRow
-            primary="ترقية الأدراج المتعددة"
-            secondary="preflight + تأكيد الترقية"
-            onPress={() =>
-              navigation.navigate('BranchMultiRegisterUpgrade', {
-                branchId: id,
-                branchName: branch?.name ?? undefined,
-              })
-            }
-            showDivider
-          />
-          <DenseRow
-            primary="قطع تفعيل الأدراج"
-            secondary="readiness + transition"
-            onPress={() =>
-              navigation.navigate('BranchMultiRegisterCutover', {
-                branchId: id,
-                branchName: branch?.name ?? undefined,
-              })
-            }
-            showDivider
-          />
+          {multiRegisterAdmin ? (
+            <>
+              <DenseRow
+                primary="نقاط البيع (الأدراج)"
+                secondary="إدارة سجلات POS المتعددة لهذا الفرع"
+                onPress={() =>
+                  navigation.navigate('BranchRegisters', {
+                    branchId: id,
+                    branchName: branch?.name ?? undefined,
+                  })
+                }
+                showDivider
+              />
+              <DenseRow
+                primary="ترقية الأدراج المتعددة"
+                secondary="preflight + تأكيد الترقية"
+                onPress={() =>
+                  navigation.navigate('BranchMultiRegisterUpgrade', {
+                    branchId: id,
+                    branchName: branch?.name ?? undefined,
+                  })
+                }
+                showDivider
+              />
+              <DenseRow
+                primary="قطع تفعيل الأدراج"
+                secondary="readiness + transition"
+                onPress={() =>
+                  navigation.navigate('BranchMultiRegisterCutover', {
+                    branchId: id,
+                    branchName: branch?.name ?? undefined,
+                  })
+                }
+                showDivider
+              />
+            </>
+          ) : null}
           <DenseRow
             primary="الطباعة والإيصالات"
             secondary={statusLine}

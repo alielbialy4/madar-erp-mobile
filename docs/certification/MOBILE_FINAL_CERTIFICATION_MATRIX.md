@@ -69,6 +69,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-007 | **UNVERIFIED** | `/marketing` hub + `/report/:id` supplier report deep-nav mapped |
 | CERT-NOTE-002 | **BLOCKED** | No usable iOS simctl / Android adb device for Phase 5 runtime |
 | CERT-GAP-008 | **UNVERIFIED** | Entity deep-links no longer fall to ParityModule (0/147 after remap; login/logout AuthStack-only) |
+| CERT-GAP-009 | **UNVERIFIED** | Barcode print: search/select/CODE128 + expo-print HTML (was info-only stub) |
 
 ---
 

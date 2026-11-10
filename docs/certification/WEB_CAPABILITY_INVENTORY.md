@@ -27,7 +27,7 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/` | PARTIAL | **UNVERIFIED** |
 | `/activity-logs` | PARTIAL | **UNVERIFIED** |
 | `/backup` | BLOCKED | **UNVERIFIED** |
-| `/barcode-print` | PARTIAL | **UNVERIFIED** |
+| `/barcode-print` | BarcodePrintInfoScreen (search+print) | **UNVERIFIED** |
 | `/branches` | PARTIAL | **UNVERIFIED** |
 | `/branches/:id` | BranchDetail deep-nav | **UNVERIFIED** |
 | `/branches/:id/multi-register-upgrade` | screen+nav added (cert) | **UNVERIFIED** |

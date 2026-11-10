@@ -19,6 +19,8 @@ export type CatalogPromotion = {
 
 export type PromotionContext = {
   orderType?: 'dine_in' | 'takeaway' | 'delivery' | null;
+  /** Reserved for web parity; engine currently scopes by order type / products. */
+  salesChannelId?: string | null;
 };
 
 export type EnrichedLine = {

@@ -1,6 +1,6 @@
 # MOBILE PARITY PROGRESS LOG
 
-_Last checkpoint: 2026-11-10 04:43 UTC_
+_Last checkpoint: 2026-11-10 04:55 UTC_
 
 ## Goal
 Complete functional parity between `front/` and `madar-erp-mobile/`.
@@ -24,6 +24,12 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 9. Customer address add / set-default / delete.
 10. Intelligence recommendations section + notifications clear/delete.
 11. POS sales-channel foundation: catalog channels, chip picker, signed pricing, checkout tokens, draft recovery helpers.
+12. POS channel operational gates:
+    - Block hold save/restore when a sales channel is active (`holdRequiresDirect`)
+    - Block dine-in table selection while channel active (`switchToDirectFirst`)
+    - Catalog tiles show channel prices / disable unprepared products
+    - Promotion totals receive `salesChannelId` context
+13. Purchases list: status + payment_status API filters (web parity).
 
 ## Commits on `feature/mobile-frontend-parity`
 - `2802e347` Intelligence, channels, diagnostics, import/export, register manager wiring
@@ -32,18 +38,20 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 - `1951567f` Customer address CRUD
 - `bec013d5` Intelligence recommendations + notification clear/delete
 - `1412665d` POS sales-channel foundation
+- (pending) Hold/dine-in channel gates + purchase filters
 
-## Key files touched
-- `src/api/intelligence.ts`, `intelligenceTargets.ts`, `salesChannels.ts`, `clientDiagnostics.ts`, `importExport.ts`, `commissions.ts`
-- `src/screens/intelligence/*`, `src/screens/settings/SalesChannelsScreen.tsx`, `ClientDiagnostics*`, `ImportExportScreen.tsx`
-- `src/screens/employees/*Commissions*`, `src/screens/customers/CustomerDetailScreen.tsx`
-- `src/navigation/MoreStack.tsx`, `sidebarNavMap.ts`, `types/navigation.ts`
-- `src/reports/reportDefinitions.ts`, `types.ts`, `api/reports.ts`, `hooks/useReport.ts`
+## Key files touched (latest batch)
+- `src/utils/holdCartChannelGuard.ts` (+spec)
+- `src/screens/pos/HoldCartsSheet.tsx`, `POSScreen.tsx`
+- `src/services/pos/holdCartService.ts`, `localPromotionEngine.ts`
+- `src/utils/posTotals.ts`, `src/store/posStore.ts`
+- `src/components/pos/PosCatalogPanel.tsx`
+- `src/screens/purchases/PurchasesScreen.tsx`
 - `docs/FRONTEND_MOBILE_PARITY_MATRIX.md`, `docs/MOBILE_PARITY_PROGRESS.md`
 
 ## Pending (next batches)
-1. Deepen POS (promotions UX, hold-cart channel draft persistence, dining edge cases).
-2. Deepen Inventory/Purchases form field parity vs web.
+1. Deepen POS (promotions UX, pending-takeaway vs channel, dining merge/transfer edges).
+2. Purchases warehouse filter + line/unit depth vs web.
 3. Intelligence rebirth sections beyond overview (menu/ops depth).
 4. Remaining report filter/export edge cases + VERIFIED evidence per module.
 5. Customer display / backup remain intentionally BLOCKED or web-only.
@@ -51,9 +59,10 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 ## Commands
 ```bash
 cd madar-erp-mobile
-npm run typecheck
+npx tsx src/utils/holdCartChannelGuard.spec.ts
+npx tsx src/utils/salesChannelPricing.spec.ts
+npx tsx src/utils/posTotals.spec.ts
 npm run test:unit
-npx tsx src/reports/reportDefinitions.spec.ts
 ```
 
 ## Verdict so far

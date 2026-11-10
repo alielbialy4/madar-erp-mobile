@@ -14,14 +14,14 @@ Never mark `VERIFIED` without executable evidence (typecheck/tests/runtime).
 | Dashboard | `/` | `GET /dashboard/*` | `dashboard/DashboardScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Branch/global/cashier views exist; widgets vs web still expanding |
 | Profile | `/profile` | `GET /auth/me` | `settings/ProfileScreen` | — | **IMPLEMENTED** | Mapped in nav this batch |
 | Admin/Staff info | `/my-info/*` | `/mcp/commissions*`, `/employee/commissions*` | `employees/AdminCommissionsScreen`, `StaffCommissionsScreen` | Chart polish vs web | **IMPLEMENTED** | Commission list/history screens + profile shortcuts |
-| POS | `/pos` | `/pos/* + sync` | `pos/POSScreen` | Held-cart channel draft persistence polish; deeper promotion/channel edge cases | **PARTIAL** | Core cart/pay/offline + sales-channel chips/pricing/tokens/checkout fields |
+| POS | `/pos` | `/pos/* + sync` | `pos/POSScreen` | Deeper promotion UX; pending-takeaway vs channel edges | **PARTIAL** | Channel hold/dine-in gates (`holdRequiresDirect`/`switchToDirectFirst`); catalog channel prices; checkout tokens |
 | Waiter | `/waiter` | `/waiter/*` | `dining/WaiterPosScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Present; compare table/order edge cases |
 | Sales list/detail | `/sales` | `/sales` | `sales/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List+detail+refunds+layaway exist |
 | Sales by product | `/sales/products` | `/sales/products` | `sales/SalesByProductScreen` | — | **IMPLEMENTED** | Nav mapped |
 | Layaway | `/sales/layaway` | `/layaway` | `sales/LayawayScreen` | — | **IMPLEMENTED** | Nav mapped |
 | Sales returns | `/sales/returns` | `/refunds` | `refunds/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List + partial refund |
 | Customers | `/customers` | `/customers` | `customers/*` | Delivery-zone linked address fields polish | **PARTIAL** | List+detail+wallet+debt+loyalty+address add/default/delete |
-| Purchases CRUD | `/purchases` | `/purchases` | `purchases/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/create/edit/detail/returns |
+| Purchases CRUD | `/purchases` | `/purchases` | `purchases/*` | Warehouse filter + deeper line/unit parity | **PARTIAL** | List status/payment filters; create/edit/detail/returns |
 | Suppliers | `/suppliers` | `/suppliers` | `suppliers/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/report/statement/payments |
 | Products | `/products` | `/products` | `products/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List/detail/form/insights/categories |
 | Raw materials | `/raw-materials` | `/products?scope` | `ProductsHome scope` | — | **IMPLEMENTED** | Nav mapped |

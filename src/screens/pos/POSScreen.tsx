@@ -34,6 +34,11 @@ import { useNetworkStore } from '@/store/networkStore';
 import { cartTotals, usePosStore } from '@/store/posStore';
 import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SalePayload, LayawayTerms } from '@/types/api';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
+import {
+  DINE_IN_REQUIRES_DIRECT_MESSAGE_AR,
+  HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR,
+  salesChannelBlocksDirectOps,
+} from '@/utils/holdCartChannelGuard';
 import { money } from '@/utils/format';
 import { createUuid } from '@/utils/uuid';
 import { ModifierPickerSheet } from './ModifierPickerSheet';
@@ -128,6 +133,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const appliedCoupon = usePosStore((state) => state.appliedCoupon);
   const coupons = usePosStore((state) => state.coupons);
   const promotions = usePosStore((state) => state.promotions);
+  const salesChannelId = usePosStore((state) => state.salesChannelId);
   const deliveryZones = usePosStore((state) => state.deliveryZones);
   const financialAccounts = usePosStore((state) => state.financialAccounts);
   const catalogSettings = usePosStore((state) => state.catalogSettings);
@@ -229,8 +235,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
       cartDiscount: number;
       customer: Customer | null;
       appliedCoupon: { coupon: Coupon; discount: number } | null;
+      salesChannelId?: string | null;
+      externalOrderReference?: string | null;
     }) => {
-      restoreCartFromHold(snapshot.lines, snapshot.customer, snapshot.cartDiscount, snapshot.appliedCoupon);
+      restoreCartFromHold(snapshot.lines, snapshot.customer, snapshot.cartDiscount, snapshot.appliedCoupon, {
+        salesChannelId: snapshot.salesChannelId ?? null,
+        externalOrderReference: snapshot.externalOrderReference ?? '',
+      });
       setManualDiscount(snapshot.cartDiscount > 0 ? String(snapshot.cartDiscount) : '');
       setManualDiscountPercent('');
       setCouponCode('');
@@ -281,6 +292,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       loyaltyDiscount: 0,
       orderType,
       deliveryFee,
+      salesChannelId,
     });
     return Math.max(0, preview.gross - preview.promotionDiscount - preview.couponDiscount);
   }, [
@@ -293,6 +305,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     appliedCoupon,
     orderType,
     deliveryFee,
+    salesChannelId,
   ]);
 
   const handleManualDiscountPercentChange = useCallback(
@@ -363,6 +376,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         loyaltyDiscount,
         orderType,
         deliveryFee,
+        salesChannelId,
       }),
     [
       cart,
@@ -375,6 +389,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       loyaltyDiscount,
       orderType,
       deliveryFee,
+      salesChannelId,
     ],
   );
 
@@ -504,8 +519,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
   }, [selectedTable, cart.length, setDiningTable, dialog]);
 
   const handleSelectDineIn = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(DINE_IN_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
     setTablesOpen(true);
-  }, []);
+  }, [salesChannelId]);
 
   const handleSelectTableFromSheet = useCallback(
     async (table: {
@@ -1203,15 +1222,29 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const openCustomerSheet = useCallback(() => setCustomerOpen(true), []);
   const openCashMovement = useCallback(() => setCashMovementOpen(true), []);
-  const openTables = useCallback(() => setTablesOpen(true), []);
+  const openTables = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(DINE_IN_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
+    setTablesOpen(true);
+  }, [salesChannelId]);
   const openHoldList = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
     setHoldCartsMode('list');
     setHoldCartsOpen(true);
-  }, []);
+  }, [salesChannelId]);
   const openHoldSave = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
     setHoldCartsMode('save');
     setHoldCartsOpen(true);
-  }, []);
+  }, [salesChannelId]);
 
   const activeCategoryName = useMemo(() => {
     if (showCategoryCards || categoryId === 'all') return null;
@@ -1839,6 +1872,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           manualDiscount={manualDiscountAmount}
           appliedCoupon={appliedCoupon}
           cartTotal={effectiveTotal}
+          salesChannelId={salesChannelId}
           onClose={() => setHoldCartsOpen(false)}
           onRestore={(data) => {
             restoreCartContext({
@@ -1846,6 +1880,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
               cartDiscount: data.manualDiscount,
               customer: data.customer,
               appliedCoupon: data.appliedCoupon,
+              salesChannelId: null,
+              externalOrderReference: '',
             });
             setPosNotice(tx('تم استعادة السلة المحفوظة.'));
           }}

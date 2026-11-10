@@ -473,6 +473,7 @@ export const usePosStore = create<PosState>((set, get) => ({
       loyaltyDiscount: loyaltyDiscountInput,
       orderType,
       deliveryFee: extras?.deliveryFee ?? 0,
+      salesChannelId: get().salesChannelId,
     });
 
     const layawayFinalTotal =

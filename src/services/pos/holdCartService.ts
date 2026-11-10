@@ -34,6 +34,8 @@ export type HoldCartSaveInput = {
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
   paidAdvance?: number;
+  /** When set, save is refused (web holdRequiresDirect). */
+  salesChannelId?: string | null;
 };
 
 function buildCartItemsPayload(cart: CartLine[]) {
@@ -97,6 +99,12 @@ export async function listHeldCarts(): Promise<HeldCartListItem[]> {
 export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: boolean; message: string }> {
   if (input.cart.length === 0) {
     return { ok: false, message: 'السلة فارغة' };
+  }
+  if (input.salesChannelId) {
+    return {
+      ok: false,
+      message: 'حوّل قناة البيع إلى مباشر قبل حفظ أو استعادة سلة معلّقة.',
+    };
   }
   const branchId = useBranchStore.getState().activeBranch?.id;
   if (!branchId) return { ok: false, message: 'يجب اختيار فرع' };

@@ -14,6 +14,10 @@ import {
 import type { CartLine } from '@/store/posStore';
 import type { Coupon, Customer } from '@/types/api';
 import { money, dateText } from '@/utils/format';
+import {
+  HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR,
+  holdCartBlockedBySalesChannel,
+} from '@/utils/holdCartChannelGuard';
 import { spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -27,6 +31,8 @@ type Props = {
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
   cartTotal: number;
+  /** When set, save/restore are blocked (web `holdRequiresDirect`). */
+  salesChannelId?: string | null;
   onRestore: (data: {
     lines: CartLine[];
     customer: Customer | null;
@@ -44,9 +50,11 @@ export function HoldCartsSheet({
   manualDiscount,
   appliedCoupon,
   cartTotal,
+  salesChannelId = null,
   onRestore,
 }: Props) {
   const c = useColors();
+  const channelBlocksHold = holdCartBlockedBySalesChannel(salesChannelId);
   const [mode, setMode] = useState<'list' | 'save'>('list');
   const [items, setItems] = useState<HeldCartListItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -75,6 +83,10 @@ export function HoldCartsSheet({
   }, [visible, refresh, initialMode]);
 
   const handleSave = async () => {
+    if (channelBlocksHold) {
+      setMessage(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
     setSaving(true);
     setMessage(null);
     const res = await saveHeldCart({
@@ -84,6 +96,7 @@ export function HoldCartsSheet({
       manualDiscount,
       appliedCoupon,
       paidAdvance: paidAdvance === '' ? 0 : Number(paidAdvance) || 0,
+      salesChannelId,
     });
     setSaving(false);
     setMessage(res.message);
@@ -96,6 +109,11 @@ export function HoldCartsSheet({
   };
 
   const applyRestore = async (item: HeldCartListItem) => {
+    if (channelBlocksHold) {
+      setMessage(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
+      setConfirmReplace(null);
+      return;
+    }
     setLoading(true);
     setMessage(null);
     try {
@@ -138,6 +156,9 @@ export function HoldCartsSheet({
       <AppBottomSheet visible={visible} onClose={onClose} title={mode === 'save' ? 'حفظ السلة' : 'السلات المحفوظة'}>
         <View style={{ gap: spacing.md }}>
           {message ? <Text style={{ ...textStart, color: c.warning }}>{message}</Text> : null}
+          {channelBlocksHold ? (
+            <Text style={{ ...textStart, color: c.danger }}>{HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR}</Text>
+          ) : null}
 
           {mode === 'save' ? (
             <>
@@ -153,7 +174,12 @@ export function HoldCartsSheet({
                 placeholder="0"
               />
               {customer ? <Text style={textStart}>العميل: {customer.name}</Text> : null}
-              <AppButton title="حفظ" onPress={() => void handleSave()} loading={saving} disabled={cart.length === 0} />
+              <AppButton
+                title="حفظ"
+                onPress={() => void handleSave()}
+                loading={saving}
+                disabled={cart.length === 0 || channelBlocksHold}
+              />
               <AppButton title="رجوع للقائمة" variant="outline" onPress={() => setMode('list')} />
             </>
           ) : (
@@ -161,7 +187,7 @@ export function HoldCartsSheet({
               <AppButton
                 title="حفظ السلة الحالية"
                 onPress={() => setMode('save')}
-                disabled={cart.length === 0}
+                disabled={cart.length === 0 || channelBlocksHold}
               />
               {loading && items.length === 0 ? (
                 <Text style={textStart}>جاري التحميل...</Text>
@@ -177,7 +203,12 @@ export function HoldCartsSheet({
                       onPress={() => handleRestorePress(item)}
                     />
                     <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md }}>
-                      <AppButton title="استعادة" size="sm" onPress={() => handleRestorePress(item)} />
+                      <AppButton
+                        title="استعادة"
+                        size="sm"
+                        onPress={() => handleRestorePress(item)}
+                        disabled={channelBlocksHold}
+                      />
                       <AppButton title="حذف" size="sm" variant="danger" onPress={() => setConfirmDelete(item)} />
                     </View>
                   </View>

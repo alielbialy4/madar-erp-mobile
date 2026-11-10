@@ -15,9 +15,11 @@ import { fonts } from '@/constants/fonts';
 import type { Product } from '@/types/api';
 import { money, numberText } from '@/utils/format';
 import { priceDefiningRange, unitSellingPrice } from '@/utils/posUnitPrice';
+import { channelUnitPriceFromProduct } from '@/utils/salesChannelPricing';
 import { resolveMediaUrl } from '@/utils/media';
 import { buildCategoryThumbnailMap } from '@/utils/posCatalogMedia';
 import { chevronForwardIcon } from '@/utils/rtl';
+import { usePosStore } from '@/store/posStore';
 
 type CategoryItem = { id: string; name: string; image?: string | null };
 
@@ -37,32 +39,48 @@ const ProductTile = React.memo(function ProductTile({
   inCart,
   styles,
   colors,
+  salesChannelId,
   onPress,
 }: {
   product: Product;
   inCart: number;
   styles: CatalogStyles;
   colors: AppColors;
+  salesChannelId?: string | null;
   onPress: (product: Product) => void;
 }) {
   const mode = product.inventory_mode ?? (product.track_inventory === false ? 'non_stock' : 'stock_product');
   const qty = availableQty(product);
   const low = qty !== null && qty <= Number(product.min_stock_alert ?? 0);
   const hasOptions = Boolean(product.option_groups?.some((group) => group.options?.length));
-  const priceRange = priceDefiningRange(product);
-  const displayPrice = priceRange
-    ? priceRange.min === priceRange.max
-      ? money(priceRange.min)
-      : `من ${money(priceRange.min)}`
-    : money(unitSellingPrice(product));
+  const channelPrepared = !salesChannelId || Boolean(product.sales_channel_pricing?.[salesChannelId]?.token);
+  const priceRange = salesChannelId ? null : priceDefiningRange(product);
+  const displayPrice = !channelPrepared
+    ? 'غير مسعّر للقناة'
+    : priceRange
+      ? priceRange.min === priceRange.max
+        ? money(priceRange.min)
+        : `من ${money(priceRange.min)}`
+      : money(
+          salesChannelId
+            ? channelUnitPriceFromProduct(product, salesChannelId)
+            : unitSellingPrice(product),
+        );
   const recipe = mode === 'recipe_product';
   const thumb = resolveMediaUrl(product.image);
 
   return (
     <Pressable
-      onPress={() => onPress(product)}
-      style={({ pressed }) => [styles.productTile, inCart > 0 && styles.productTileSelected, pressed && styles.pressed]}
+      onPress={() => (channelPrepared ? onPress(product) : undefined)}
+      disabled={!channelPrepared}
+      style={({ pressed }) => [
+        styles.productTile,
+        inCart > 0 && styles.productTileSelected,
+        !channelPrepared && styles.productTileDisabled,
+        pressed && channelPrepared && styles.pressed,
+      ]}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !channelPrepared }}
       accessibilityLabel={`${product.name}، ${displayPrice}${inCart ? `، ${numberText(inCart)} في السلة` : ''}`}
     >
       <View style={styles.productTop}>
@@ -186,6 +204,7 @@ function PosCatalogPanelInner({
   containerWidth = 0,
 }: Props) {
   const c = useColors();
+  const salesChannelId = usePosStore((state) => state.salesChannelId);
   const tablet = variant === 'tablet';
   const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
   const gridWidth = containerWidth > 0 ? containerWidth : 640;
@@ -297,10 +316,11 @@ function PosCatalogPanelInner({
         inCart={productQuantities[item.id] ?? 0}
         styles={styles}
         colors={c}
+        salesChannelId={salesChannelId}
         onPress={onProductPress}
       />
     ),
-    [c, onProductPress, productQuantities, styles],
+    [c, onProductPress, productQuantities, salesChannelId, styles],
   );
 
   if (showCategoryRoot) {
@@ -407,6 +427,9 @@ function createStyles(c: AppColors, tablet: boolean) {
       borderColor: c.accent,
       borderWidth: 1.5,
       backgroundColor: c.surface,
+    },
+    productTileDisabled: {
+      opacity: 0.55,
     },
     productTop: { ...flexRow, alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
     productThumb: { width: 48, height: 48, borderRadius: radius.input },

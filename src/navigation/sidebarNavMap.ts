@@ -250,10 +250,6 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
     // Auth routes are handled by AuthStack; not in-app More destinations.
     return undefined;
   }
-  const branchDetail = link.match(/^\/branches\/([^/]+)$/);
-  if (branchDetail) {
-    return { kind: 'more', screen: 'BranchDetail', params: { id: branchDetail[1] } };
-  }
   const customerDetail = link.match(/^\/customers\/([^/]+)$/);
   if (customerDetail) {
     const id = Number(customerDetail[1]);

@@ -131,6 +131,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-009 | Medium | Barcode print | Info-only stub replaced with search/select/CODE128 preview + `expo-print` HTML labels | Remediated in code; **live print UNVERIFIED** |
 | CERT-GAP-010 | High (finance contract) | Delivery sale payload | Mobile omitted `delivery_contract_version: delivery_pricing_v2` and `sales_channel_collection_mode` present on web checkout | Remediated in `posStore` + types; **live UNVERIFIED** |
 | CERT-GAP-011 | Medium (authz) | Multi-register upgrade/cutover | Screens lacked client-side feature/permission gates present on web | Remediated; **live UNVERIFIED** |
+| CERT-GAP-012 | Low (audit) | Cash drawer open | `cashDrawerAPI.logOpen()` failure was swallowed after local open | Remediated — surface toast/notice; **live UNVERIFIED** |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

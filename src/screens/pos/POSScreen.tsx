@@ -1346,14 +1346,20 @@ export function POSScreen({ navigation }: { navigation: any }) {
         branchId: activeBranch?.id ?? null,
         catalogSettings: catalogSettings ?? {},
       });
-      void cashDrawerAPI.logOpen().catch(() => {});
-      setPosNotice(tx('تم فتح الدرج.'));
+      try {
+        await cashDrawerAPI.logOpen();
+        setPosNotice(tx('تم فتح الدرج.'));
+      } catch (logErr) {
+        // Physical open may succeed while audit log fails — surface honestly.
+        setPosNotice(tx('تم فتح الدرج محلياً، لكن تسجيل الفتح على الخادم فشل.'));
+        toast.error(normalizeApiError(logErr).message);
+      }
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {
       setDrawerBusy(false);
     }
-  }, [activeBranch?.id, catalogSettings, drawerBusy, toast]);
+  }, [activeBranch?.id, catalogSettings, drawerBusy, toast, tx]);
 
   const shiftToolbarProps = useMemo(
     () => ({

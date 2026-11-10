@@ -127,8 +127,22 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Table reservations management panel (web tab)
 - Live/device verification
 
+## Checkpoint — `/kitchen` + `/waiter` (2026-11-10)
+
+**Status:** both → **PARTIAL**
+
+### Gaps closed
+
+1. Kitchen: 5s poll, bulk lane actions, item station reroute
+2. Waiter: settle via payment sources / credit + payment_lines (financial)
+
+### Remaining
+
+- Kitchen sound/kiosk UX
+- Live KDS/waiter verification BLOCKED
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~6/149 PARTIAL)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~8/149 PARTIAL)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

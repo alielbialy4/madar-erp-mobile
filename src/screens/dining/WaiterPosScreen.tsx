@@ -1,19 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { waiterAPI } from '@/api/waiter';
+import { waiterAPI, type WaiterSettlePayload } from '@/api/waiter';
 import { kitchenPrintJobsAPI } from '@/api/kitchenPrintJobs';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { ConfirmDialog, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { WaiterOrderViewSheet } from '@/components/waiter/WaiterOrderViewSheet';
+import { WaiterSettleSheet } from '@/components/waiter/WaiterSettleSheet';
 import { AppText as Text } from '@/components/ui/AppText';
 import { WaiterOrderPickerSheet } from '@/components/waiter/WaiterOrderPickerSheet';
 import { WaiterTablesGrid, type WaiterTableRow } from '@/components/waiter/WaiterTablesGrid';
 import { useWaiterCart } from '@/hooks/useWaiterCart';
 import { extractArray } from '@/utils/data';
-import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { waiterLinesToApiItems } from '@/utils/waiterCartApi';
-import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import { usePosStore } from '@/store/posStore';
@@ -45,9 +44,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   } = useWaiterCart();
   const [activeOrder, setActiveOrder] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
-  const [settleConfirm, setSettleConfirm] = useState(false);
-  const [settlePaid, setSettlePaid] = useState('');
-  const [settlePaymentType] = useState<'cash' | 'card' | 'credit' | 'layaway'>('cash');
+  const [settleOpen, setSettleOpen] = useState(false);
 
   const pickerOpen = sheetMode === 'create' || sheetMode === 'add';
 
@@ -108,7 +105,6 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         const res = await waiterAPI.showOrder(table.current_order.id);
         const order = (res.data as Record<string, unknown>) ?? null;
         setActiveOrder(order);
-        setSettlePaid(String(order?.total ?? table.current_order.total ?? 0));
       } catch (err) {
         setMessage(normalizeApiError(err).message);
       }
@@ -191,22 +187,14 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     }
   };
 
-  const settle = async () => {
+  const settle = async (payload: WaiterSettlePayload) => {
     const orderId = Number(activeOrder?.id ?? selected?.current_order?.id);
     if (!orderId) return;
     setBusy(true);
     try {
-      const registerCtx = await registerMoneyContextFields();
-      const paid = Number(settlePaid || 0);
-      await waiterAPI.settleOrder(orderId, {
-        price_defining_options_version: 1,
-        payment_type: settlePaymentType,
-        paid,
-        ...(settlePaymentType === 'cash' ? { cash_tendered: paid } : {}),
-        ...registerCtx,
-      });
+      await waiterAPI.settleOrder(orderId, payload);
       setMessage('تم تحصيل الطلب');
-      setSettleConfirm(false);
+      setSettleOpen(false);
       closeView();
       await loadTables();
     } catch (err) {
@@ -268,7 +256,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
                 setSheetMode('add');
               }}
               onSendKitchen={() => void sendKitchen()}
-              onSettle={() => setSettleConfirm(true)}
+              onSettle={() => setSettleOpen(true)}
               onOpenTableOrder={() =>
                 navigation.navigate('DiningTableOrder', {
                   tableId: selected.id,
@@ -280,14 +268,17 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         ) : null}
       </AppBottomSheet>
 
-      <ConfirmDialog
-        visible={settleConfirm}
-        title="تأكيد التحصيل"
-        message={`تحصيل الطلب بمبلغ ${money(Number(settlePaid || 0))}`}
-        confirmLabel="تحصيل"
-        onConfirm={() => void settle()}
-        onCancel={() => setSettleConfirm(false)}
-        loading={busy}
+      <WaiterSettleSheet
+        visible={settleOpen}
+        total={Number(activeOrder?.total ?? selected?.current_order?.total ?? 0)}
+        customerId={
+          activeOrder?.customer_id != null && Number.isFinite(Number(activeOrder.customer_id))
+            ? Number(activeOrder.customer_id)
+            : null
+        }
+        busy={busy}
+        onClose={() => setSettleOpen(false)}
+        onConfirm={(payload) => void settle(payload)}
       />
     </AppScreen>
   );

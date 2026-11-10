@@ -25,8 +25,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **6** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`, `/dining-halls`) |
-| Rows NOT AUDITED | **~142** |
+| Rows PARTIAL | **8** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`, `/dining-halls`, `/kitchen`, `/waiter`) |
+| Rows NOT AUDITED | **~140** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -84,10 +84,10 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/inventory/transfers` | mapped `/inventory/transfers` | — | — | NOT AUDITED |
 | `/inventory/transfers/create` | mapped `/inventory/transfers/create` | — | — | NOT AUDITED |
 | `/inventory/warehouses` | mapped `/inventory/warehouses` | — | — | NOT AUDITED |
-| `/kitchen` | mapped `/kitchen` | — | — | NOT AUDITED |
-| `/kitchen/print-jobs` | mapped `/kitchen/print-jobs` | — | — | NOT AUDITED |
-| `/kitchen/stations` | mapped `/kitchen/stations` | — | — | NOT AUDITED |
-| `/kitchen/ticket/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/kitchen` | mapped `/kitchen` | `pages/Kitchen/KitchenDisplay` | `KitchenScreen`, `KitchenOrderScreen` | PARTIAL |
+| `/kitchen/print-jobs` | mapped `/kitchen/print-jobs` | `KitchenPrintJobs` | `KitchenPrintJobsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/kitchen/stations` | mapped `/kitchen/stations` | `KitchenStations` | `KitchenStationsListScreen` + form | IMPLEMENTED BUT UNVERIFIED |
+| `/kitchen/ticket/:id` | mapped ticket preview | `KitchenTicketPrint` | `KitchenTicketPreviewScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/login` | AuthStack (intentional) | — | — | NOT AUDITED |
 | `/logout` | AuthStack (intentional) | — | — | NOT AUDITED |
 | `/marketing` | mapped `/marketing` | — | — | NOT AUDITED |
@@ -189,7 +189,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/vaults/archive` | mapped `/vaults/archive` | — | — | NOT AUDITED |
 | `/vaults/transactions` | mapped `/vaults/transactions` | — | — | NOT AUDITED |
 | `/vaults/transactions/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/waiter` | mapped `/waiter` | — | — | NOT AUDITED |
+| `/waiter` | mapped `/waiter` | `pages/Waiter/WaiterPOS` | `WaiterPosScreen` + settle sheet | PARTIAL |
 
 ## Deep-audit log
 
@@ -289,5 +289,37 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 5 | Live/device table ops | Ops | UNVERIFIED — tenant/device BLOCKED |
 
 **Tests:** `diningTableManageContract.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
+
+### `/kitchen` — PARTIAL (2026-11-10)
+
+**Web:** `KitchenDisplay` (5s poll, lanes, bulk, sound, item reroute, served board)  
+**Mobile:** `KitchenScreen`, `KitchenOrderScreen`, `KitchenItemRerouteSheet`  
+**APIs:** `/kitchen/orders*`, bulk-status, item status, item station reroute
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | No auto-poll on mobile KDS list | Stale tickets | **FIXED** — 5s poll while focused |
+| 2 | No bulk pending→preparing / preparing→ready | Ops throughput | **FIXED** — bulk actions |
+| 3 | No item station reroute UI | Kitchen routing | **FIXED** — long-press + `KitchenItemRerouteSheet` |
+| 4 | Sound alerts / density / fullscreen kiosk | UX | Remaining mobile adaptation |
+| 5 | Live/device KDS | Ops | UNVERIFIED — BLOCKED |
+
+**Tests:** `kitchenKdsParityContract.spec.ts`, `kitchenWorkflow.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
+
+### `/waiter` — PARTIAL (2026-11-10)
+
+**Web:** `WaiterPOS` + `WaiterSettleDialog` (payment sources / credit)  
+**Mobile:** `WaiterPosScreen`, tables grid, order sheets, `WaiterSettleSheet`  
+**APIs:** `/waiter/tables`, orders create/add/settle
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Settle was cash-only ConfirmDialog (no payment_lines) | Financial mis-post | **FIXED** — `WaiterSettleSheet` with sources + credit |
+| 2 | Tables poll / merge-transfer / kitchen reprint | Ops | Present (prior); not live-verified |
+| 3 | Live settle posting | Financial | UNVERIFIED — BLOCKED |
+
+**Tests:** `waiterSettleContract.spec.ts`, `cashTender.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
 

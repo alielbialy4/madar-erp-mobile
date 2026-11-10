@@ -1,5 +1,5 @@
 import type { PendingTakeawayDraftItem, PendingTakeawaySale } from '@/api/pendingTakeaway';
-import type { CartLine } from '@/utils/cartLine';
+import { cartLineKey, type CartLine } from '@/utils/cartLine';
 import type { Coupon, Customer } from '@/types/api';
 import { cartLineGross, lineUnitPriceWithOptions } from '@/utils/cartPricing';
 
@@ -57,6 +57,7 @@ export function buildPendingTakeawayDraftFromCart(params: {
     unit_id: line.unit_id ?? null,
     variant_id: line.variant_id ?? null,
     notes: line.notes ?? null,
+    client_cart_line_id: cartLineKey(line),
     selected_options: line.selected_options?.map((group) => ({
       product_option_group_id: Number(group.product_option_group_id),
       option_ids: (group.options ?? [])

@@ -10,6 +10,7 @@ export type PendingTakeawayDraftItem = {
   variant_id?: string | null;
   selected_options?: Array<{ product_option_group_id: number; option_ids: number[] }>;
   notes?: string | null;
+  client_cart_line_id?: string | null;
 };
 
 export type PendingTakeawayDraftPayload = {

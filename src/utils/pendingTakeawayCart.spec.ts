@@ -70,5 +70,6 @@ const optionDraft = buildPendingTakeawayDraftFromCart({
   clientUuid: 'uuid-opt',
 });
 assert.equal(optionDraft.payload.items[0].unit_price, 170);
+assert.ok(optionDraft.payload.items[0].client_cart_line_id);
 
 console.log('pendingTakeawayCart.spec.ts: OK');

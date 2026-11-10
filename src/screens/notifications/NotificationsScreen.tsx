@@ -25,6 +25,17 @@ export function NotificationsScreen() {
     }
   };
 
+  const clearAll = async () => {
+    setMessage(null);
+    try {
+      await notificationsAPI.clearAll();
+      await refresh();
+      setMessage('تم مسح كل الإشعارات');
+    } catch (err) {
+      setMessage(normalizeApiError(err).message);
+    }
+  };
+
   const unreadCount = items.filter((item) => !item.read_at).length;
 
   return (
@@ -33,7 +44,12 @@ export function NotificationsScreen() {
       subtitle={message ?? 'قائمة التنبيهات'}
       onRefresh={refresh}
       refreshing={refreshing}
-      headerRight={<AppButton title="قراءة الكل" variant="secondary" onPress={markAll} />}
+      headerRight={
+        <>
+          <AppButton title="قراءة الكل" variant="secondary" onPress={markAll} />
+          <AppButton title="مسح الكل" variant="outline" onPress={clearAll} />
+        </>
+      }
       hero={{
         eyebrow: 'التنبيهات',
         title: 'الإشعارات',
@@ -61,6 +77,13 @@ export function NotificationsScreen() {
             meta={dateText(String(item.created_at ?? ''))}
             status={<AppBadge label={item.read_at ? 'مقروء' : 'جديد'} tone={item.read_at ? 'neutral' : 'info'} />}
             onPress={() => (item.id ? notificationsAPI.markAsRead(Number(item.id)).then(refresh).catch(() => undefined) : undefined)}
+            onLongPress={() => {
+              if (!item.id) return;
+              void notificationsAPI
+                .delete(Number(item.id))
+                .then(refresh)
+                .catch((err) => setMessage(normalizeApiError(err).message));
+            }}
           />
         )}
       />

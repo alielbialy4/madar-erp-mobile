@@ -232,6 +232,28 @@ export function IntelligenceScreen({ navigation }: { navigation: any }) {
           )}
         </MadarSection>
 
+        <MadarSection title="توصيات">
+          {((data?.sections?.recommendations?.payload?.items ?? []) as Array<Record<string, unknown>>).length === 0 ? (
+            <MadarSurface>
+              <Text style={{ color: c.textMuted }}>
+                {data?.sections?.recommendations?.state
+                  ? `حالة التوصيات: ${data.sections.recommendations.state}`
+                  : 'لا توصيات جاهزة في هذه الفترة.'}
+              </Text>
+            </MadarSurface>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {(data?.sections?.recommendations?.payload?.items ?? []).slice(0, 10).map((item, index) => (
+                <View key={String(item.id ?? item.title ?? index)} style={styles.item}>
+                  <Text style={{ color: c.text, fontFamily: fonts.bold }}>{String(item.title ?? item.id ?? 'توصية')}</Text>
+                  {item.summary ? <Text style={{ color: c.textMuted }}>{String(item.summary)}</Text> : null}
+                  <AppBadge label={String(item.priority ?? item.status ?? '—')} tone="info" />
+                </View>
+              ))}
+            </View>
+          )}
+        </MadarSection>
+
         <Text style={{ color: c.textMuted, fontSize: 12 }}>
           المستخدم: {user?.name ?? '—'} · المصدر: /intelligence/overview
         </Text>

@@ -28,7 +28,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Unit fixture suites executed (`npm run test:unit`) | **exit 0** | Re-run 2026-11-10; TAP `# fail 0` |
 | iOS device/simulator certification | **BLOCKED** | `simctl` unavailable (Xcode CLT) |
 | Android device/emulator certification | **BLOCKED** | `adb devices` empty |
-| Android `assembleDebug` | **FAIL** | BUILD-ANDROID-001: after autolinking/hermes patches, still missing expo.modules.* artifacts |
+| Android `assembleDebug` | **PASS** | BUILD SUCCESSFUL after npm ci + ExpoReactHostFactory (local gitignored android/) |
 | Evidence-backed functional parity % | **0%** = (0 PASS) / (148 applicable) | Unverified excluded from numerator |
 
 ---
@@ -47,7 +47,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Pending takeaway offline journal | POS pending takeaway offline-sync | lean `pendingTakeawayJournal` + `flushPendingTakeawayJournal` in `syncAll` | `/pos/takeaway/pending/offline-sync` | U-FIN-005 journal map exit 0 | Fixture/unit only | — | **Critical** | Kitchen-intent FSM incomplete; no chaos/live ledger | **UNVERIFIED** |
 | Register session deep link | `/register-sessions/:id` | `RegisterSessionDetail` + dynamic nav map | session APIs | U-NAV-001 | Nav unit only | — | Medium | Live open unproven | **UNVERIFIED** |
 | Backup | `/backup` | `BackupInfoScreen` (info-only; no mutate CTA) | admin backup (web) | code inspect | Explicitly redirects operators to desktop web | — | High if mutable | Mobile intentionally non-executing (safety) | **NOT APPLICABLE WITH JUSTIFICATION** (mutate on web only; mobile info screen verified by code) |
-| Android native build | n/a | Expo android project | n/a | `./gradlew :app:assembleDebug` | Exit non-zero — Kotlin autolinking plugin errors | Android | Tooling | Blocks device install from this tree | **FAIL** |
+| Android native build | n/a | Expo android project (gitignored) | n/a | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL; app-debug.apk ~261MB | Android | Tooling | Device install still BLOCKED (adb empty) | **PASS** (assemble) / **BLOCKED** (device) |
 | Vaults archive | `/vaults/archive` | maps to `FinancialAccounts` (web redirect parity) | — | U-NAV-001 | Web Navigate→financial-accounts confirmed | — | Low | Redirect parity unit-tested | **NOT APPLICABLE WITH JUSTIFICATION** |
 | Customer display | secondary window | none | local | none | — | Hardware | N/A hardware | **NOT APPLICABLE WITH JUSTIFICATION** (no mobile secondary-display hardware path) |
 | Intelligence overview sections | `/intelligence` | `IntelligenceScreen` | `/intelligence/overview` | none live | Screen exists; channel/product sections may be WIP in stash | — | Low (display-only) | Must not invent money client-side | **UNVERIFIED** |

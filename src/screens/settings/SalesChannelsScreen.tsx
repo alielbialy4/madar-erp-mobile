@@ -57,7 +57,7 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
   const productOptions = useMemo(
     () =>
       products.map((p) => ({
-        label: `${p.name}${p.code ? ` (${p.code})` : ''} · #${p.id}`,
+        label: `${p.name}${p.barcode ? ` (${p.barcode})` : ''} · #${p.id}`,
         value: String(p.id),
       })),
     [products],

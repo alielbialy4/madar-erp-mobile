@@ -21,6 +21,7 @@ import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 import { isRegisterOccupiedByAnotherCashier } from '@/utils/registerSessionIdentity';
+import { seedLocalKitchenPrintSequence } from '@/services/pos/printSequenceScope';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 
@@ -133,6 +134,13 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
             await setActiveRegisterSessionId(pairing.register.current_session.uuid);
             if (branchId) {
               await persistSessionDrawerCache(branchId, pairing.register, pairing.register.current_session);
+              await seedLocalKitchenPrintSequence({
+                branchId,
+                registerId: pairing.register.uuid,
+                mode: printSeqMode,
+                start: pairing.register.current_session.print_sequence_start,
+                last: pairing.register.current_session.print_sequence_last,
+              });
             }
             onReady();
           }
@@ -144,7 +152,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
     return () => {
       cancelled = true;
     };
-  }, [visible, onReady, branchId, user?.id]);
+  }, [visible, onReady, branchId, user?.id, printSeqMode]);
 
   const selected = registers.find((r) => r.uuid === registerId);
   const occupiedByAnother = isRegisterOccupiedByAnotherCashier(selected?.current_session, user?.id);
@@ -186,6 +194,13 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
         await setActiveRegisterSessionId(selected.current_session.uuid);
         if (branchId) {
           await persistSessionDrawerCache(branchId, selected, selected.current_session);
+          await seedLocalKitchenPrintSequence({
+            branchId,
+            registerId,
+            mode: printSeqMode,
+            start: selected.current_session.print_sequence_start,
+            last: selected.current_session.print_sequence_last,
+          });
         }
         onReady();
         return;
@@ -214,6 +229,13 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
       await setActiveRegisterSessionId(sessionId);
       if (branchId && selected) {
         await persistSessionDrawerCache(branchId, selected, session);
+        await seedLocalKitchenPrintSequence({
+          branchId,
+          registerId,
+          mode: printSeqMode,
+          start: session.print_sequence_start,
+          last: session.print_sequence_last,
+        });
       }
       onReady();
     } catch (e) {

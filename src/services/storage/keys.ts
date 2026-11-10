@@ -25,4 +25,6 @@ export const storageKeys = {
   posActiveRegisterSessionId: 'madar.pos.active_register_session_id',
   posActiveSessionDrawerFa: 'madar.pos.active_session_drawer_fa',
   posDeviceUuid: 'madar.pos.device_uuid',
+  posPrintSequenceByScope: 'madar.pos.print_sequence_by_scope',
+  posPrintSequenceStartByScope: 'madar.pos.print_sequence_start_by_scope',
 };

@@ -43,6 +43,8 @@ export type MobileRegisterSession = {
   variance?: string | null
   register?: { uuid?: string; code?: string; name?: string }
   cashier?: { id?: number; name?: string | null }
+  print_sequence_start?: number | null
+  print_sequence_last?: number | null
 }
 
 export type RegisterReconciliationAdjustment = {

@@ -84,7 +84,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-021 | **UNVERIFIED** | Pending-takeaway create sends stable client_op_id (+ journal reuse) |
 | CERT-GAP-022 | **UNVERIFIED** | Register session open now supports permission-gated cashier assignment |
 | CERT-GAP-023 | **UNVERIFIED** | Register resume blocked when session owned by another cashier |
-| CERT-GAP-024 | **FAIL** | Missing local kitchen print-sequence scope seed on register open/resume |
+| CERT-GAP-024 | **UNVERIFIED** | Local kitchen print-sequence scope seed on register open/resume |
 
 ---
 

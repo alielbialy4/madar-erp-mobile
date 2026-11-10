@@ -37,5 +37,18 @@ export function hydrateCartLineFromServerItem(item: Record<string, unknown>, fal
         ? { ...group, options: group.options.map((option) => ({ ...option, option_price: 0 })) }
         : group,
     ),
+    kitchen_route_type:
+      item.kitchen_route_type === 'screen' || item.kitchen_route_type === 'printer' || item.kitchen_route_type === 'none'
+        ? item.kitchen_route_type
+        : null,
+    kitchen_printer_id: item.kitchen_printer_id != null ? String(item.kitchen_printer_id) : null,
+    kitchen_station_id: item.kitchen_station_id != null ? String(item.kitchen_station_id) : null,
+    kitchen_printed_quantity: item.kitchen_printed_quantity != null ? Number(item.kitchen_printed_quantity) || 0 : 0,
+    kitchen_print_last_at:
+      item.kitchen_printed_at != null
+        ? String(item.kitchen_printed_at)
+        : item.kitchen_print_last_at != null
+          ? String(item.kitchen_print_last_at)
+          : null,
   };
 }

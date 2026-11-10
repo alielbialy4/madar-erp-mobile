@@ -11,6 +11,11 @@ export type PendingTakeawayDraftItem = {
   selected_options?: Array<{ product_option_group_id: number; option_ids: number[] }>;
   notes?: string | null;
   client_cart_line_id?: string | null;
+  kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
+  kitchen_printer_id?: string | null;
+  kitchen_station_id?: string | null;
+  kitchen_printed_quantity?: number;
+  kitchen_printed_at?: string | null;
 };
 
 export type PendingTakeawayDraftPayload = {

@@ -341,6 +341,11 @@ export type SaleItemPayload = {
   notes?: string | null;
   /** Stable client line id for kitchen / concurrency identity. */
   client_cart_line_id?: string | null;
+  kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
+  kitchen_printer_id?: string | null;
+  kitchen_station_id?: string | null;
+  kitchen_printed_quantity?: number;
+  kitchen_printed_at?: string | null;
 };
 
 export type SalePayload = {

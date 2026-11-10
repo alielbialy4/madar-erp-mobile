@@ -59,6 +59,11 @@ export function buildPendingTakeawayDraftFromCart(params: {
     variant_id: line.variant_id ?? null,
     notes: line.notes ?? null,
     client_cart_line_id: cartLineKey(line),
+    kitchen_route_type: line.kitchen_route_type ?? null,
+    kitchen_printer_id: line.kitchen_route_type === 'printer' ? line.kitchen_printer_id ?? null : null,
+    kitchen_station_id: line.kitchen_route_type === 'screen' ? line.kitchen_station_id ?? null : null,
+    kitchen_printed_quantity: line.kitchen_printed_quantity ?? 0,
+    kitchen_printed_at: line.kitchen_print_last_at ?? null,
     selected_options: line.selected_options?.map((group) => ({
       product_option_group_id: Number(group.product_option_group_id),
       option_ids: (group.options ?? [])

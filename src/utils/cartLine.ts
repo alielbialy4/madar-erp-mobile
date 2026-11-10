@@ -11,6 +11,12 @@ export type CartLine = {
   variant_name?: string | null;
   notes?: string;
   selected_options?: CartLineSelectedOption[];
+  /** Kitchen routing snapshot (web CartLine kitchen_* fields). */
+  kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
+  kitchen_printer_id?: string | null;
+  kitchen_station_id?: string | null;
+  kitchen_printed_quantity?: number;
+  kitchen_print_last_at?: string | null;
 };
 
 function selectedOptionsSignature(opts?: CartLineSelectedOption[]): string {

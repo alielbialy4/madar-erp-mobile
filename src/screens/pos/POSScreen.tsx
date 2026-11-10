@@ -37,6 +37,7 @@ import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, Po
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
 import {
   DEFAULT_DELIVERY_COLLECTION_METHOD,
+  isDeliveryZoneRequirementMet,
   isPlatformManagedDelivery,
   resolveDeliveryCollectionPayment,
   resolvePosDeliveryFee,
@@ -1105,6 +1106,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
         deliveryPhone.trim() || (selectedCustomer.phone ? String(selectedCustomer.phone).trim() : '');
       if (!deliveryPhoneReady) {
         setCheckoutMessage(tx('أدخل هاتف التوصيل.'));
+        return;
+      }
+      if (
+        !isDeliveryZoneRequirementMet({
+          zoneId: deliveryZoneId,
+          zonesConfigured: deliveryZones.length > 0 ? true : false,
+        })
+      ) {
+        setCheckoutMessage(tx('اختر منطقة التوصيل.'));
         return;
       }
     }

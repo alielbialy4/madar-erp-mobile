@@ -441,7 +441,10 @@ export function PosPaymentModal({
   const restaurantDeliveryIncomplete =
     needsDelivery &&
     !platformManagedDelivery &&
-    (!hasCustomer || !deliveryAddress.trim() || !(deliveryPhone.trim() || selectedCustomer?.phone));
+    (!hasCustomer ||
+      !deliveryAddress.trim() ||
+      !(deliveryPhone.trim() || selectedCustomer?.phone) ||
+      (deliveryZones.length > 0 && !String(deliveryZoneId || '').trim()));
   const confirmDisabled = driverCodDelivery
     ? restaurantDeliveryIncomplete
     : !paymentType ||

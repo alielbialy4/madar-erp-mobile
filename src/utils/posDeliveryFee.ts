@@ -37,6 +37,18 @@ export function isPlatformManagedDelivery(params: {
 }
 
 /**
+ * Web `isDeliveryZoneRequirementMet`: when zones are configured (or unknown), zoneId required.
+ * `zonesConfigured === false` means confirmed zero zones → zone not required.
+ */
+export function isDeliveryZoneRequirementMet(params: {
+  zoneId: string | null | undefined;
+  zonesConfigured: boolean | null;
+}): boolean {
+  if (params.zonesConfigured === false) return true;
+  return Boolean(params.zoneId && String(params.zoneId).trim());
+}
+
+/**
  * Web `resolveDeliveryCollectionPayment` — driver COD forces credit/paid=0.
  */
 export function resolveDeliveryCollectionPayment<T extends string>(

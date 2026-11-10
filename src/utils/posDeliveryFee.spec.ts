@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_DELIVERY_COLLECTION_METHOD,
   isDeliveryFeeOverridden,
+  isDeliveryZoneRequirementMet,
   isPlatformManagedDelivery,
   resolveDeliveryCollectionPayment,
   resolvePosDeliveryFee,
@@ -67,5 +68,10 @@ assert.equal(
   }),
   false,
 );
+
+assert.equal(isDeliveryZoneRequirementMet({ zoneId: '', zonesConfigured: false }), true);
+assert.equal(isDeliveryZoneRequirementMet({ zoneId: '', zonesConfigured: true }), false);
+assert.equal(isDeliveryZoneRequirementMet({ zoneId: 'z1', zonesConfigured: true }), true);
+assert.equal(isDeliveryZoneRequirementMet({ zoneId: null, zonesConfigured: null }), false);
 
 console.log('posDeliveryFee.spec.ts: OK');

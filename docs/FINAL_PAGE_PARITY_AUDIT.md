@@ -211,6 +211,7 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 6 | Full button/action inventory of hold carts, kitchen, multi-register, sales channels, promotions | Remaining | **IN PROGRESS** — prior cert code treated as hypothesis only |
 | 7 | Optional `delivery_fee_override_reason` text field | Web UI clears reason on edit; backend can stamp actor without reason | Deferred — not required for current cashier policy |
 | 8 | Platform-managed sales-channel delivery still used restaurant fee/COD draft | Wrong fee + COD when channel owns delivery | **FIXED** — `isPlatformManagedDelivery` + zero fee / skip draft when `delivery_responsibility !== 'restaurant'` |
+| 9 | Zone not required when catalog has zones | Incomplete delivery / backend reject | **FIXED** — `isDeliveryZoneRequirementMet` blocks checkout without zone when zones exist |
 
 **Tests executed:** `posDeliveryFee.spec.ts`, `paymentAvailability.spec.ts` (driverCod), `salePayloadContracts.spec.ts`, `tsc --noEmit`  
 **Screenshots / device:** none (BLOCKED)  

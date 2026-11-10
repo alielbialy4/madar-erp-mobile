@@ -119,60 +119,60 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/register-manager` | mapped `/register-manager` | — | — | NOT AUDITED |
 | `/register-reconciliation` | mapped `/register-reconciliation` | — | — | NOT AUDITED |
 | `/register-sessions/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
-| `/reports` | mapped `/reports` | — | — | NOT AUDITED |
-| `/reports/budget-vs-actual` | mapped `/reports/budget-vs-actual` | — | — | NOT AUDITED |
-| `/reports/customers/aging` | mapped `/reports/customers/aging` | — | — | NOT AUDITED |
-| `/reports/customers/loyalty` | mapped `/reports/customers/loyalty` | — | — | NOT AUDITED |
-| `/reports/customers/wallet` | mapped `/reports/customers/wallet` | — | — | NOT AUDITED |
-| `/reports/delivery` | mapped `/reports/delivery` | — | — | NOT AUDITED |
-| `/reports/dining` | mapped `/reports/dining` | — | — | NOT AUDITED |
-| `/reports/dining/reservations` | mapped `/reports/dining/reservations` | — | — | NOT AUDITED |
-| `/reports/expenses` | mapped `/reports/expenses` | — | — | NOT AUDITED |
-| `/reports/expenses/detail` | mapped `/reports/expenses/detail` | — | — | NOT AUDITED |
-| `/reports/financial-accounts` | mapped `/reports/financial-accounts` | — | — | NOT AUDITED |
-| `/reports/gift-cards` | mapped `/reports/gift-cards` | — | — | NOT AUDITED |
-| `/reports/inventory/expiry` | mapped `/reports/inventory/expiry` | — | — | NOT AUDITED |
-| `/reports/inventory/movements` | mapped `/reports/inventory/movements` | — | — | NOT AUDITED |
-| `/reports/inventory/raw-materials` | mapped `/reports/inventory/raw-materials` | — | — | NOT AUDITED |
-| `/reports/inventory/stock-adjustments` | mapped `/reports/inventory/stock-adjustments` | — | — | NOT AUDITED |
-| `/reports/inventory/stock-counts` | mapped `/reports/inventory/stock-counts` | — | — | NOT AUDITED |
-| `/reports/inventory/stock-transfers` | mapped `/reports/inventory/stock-transfers` | — | — | NOT AUDITED |
-| `/reports/inventory/valuation` | mapped `/reports/inventory/valuation` | — | — | NOT AUDITED |
-| `/reports/inventory/warehouse-utilization` | mapped `/reports/inventory/warehouse-utilization` | — | — | NOT AUDITED |
-| `/reports/legacy` | mapped `/reports/legacy` | — | — | NOT AUDITED |
-| `/reports/marketing/coupons` | mapped `/reports/marketing/coupons` | — | — | NOT AUDITED |
-| `/reports/marketing/promotions` | mapped `/reports/marketing/promotions` | — | — | NOT AUDITED |
-| `/reports/operations/cash-drawer` | mapped `/reports/operations/cash-drawer` | — | — | NOT AUDITED |
-| `/reports/operations/device-sync-manifest` | mapped `/reports/operations/device-sync-manifest` | — | — | NOT AUDITED |
-| `/reports/operations/drawer-reconciliation` | mapped `/reports/operations/drawer-reconciliation` | — | — | NOT AUDITED |
-| `/reports/operations/driver-settlements` | mapped `/reports/operations/driver-settlements` | — | — | NOT AUDITED |
-| `/reports/operations/kitchen-performance` | mapped `/reports/operations/kitchen-performance` | — | — | NOT AUDITED |
-| `/reports/operations/multi-register-rollout` | mapped `/reports/operations/multi-register-rollout` | — | — | NOT AUDITED |
-| `/reports/operations/offline-sync` | mapped `/reports/operations/offline-sync` | — | — | NOT AUDITED |
-| `/reports/overview` | mapped `/reports/overview` | — | — | NOT AUDITED |
-| `/reports/partner` | mapped `/reports/partner` | — | — | NOT AUDITED |
-| `/reports/products/variants` | mapped `/reports/products/variants` | — | — | NOT AUDITED |
-| `/reports/profit-loss` | mapped `/reports/profit-loss` | — | — | NOT AUDITED |
-| `/reports/purchase-returns-by-category` | mapped `/reports/purchase-returns-by-category` | — | — | NOT AUDITED |
-| `/reports/purchase-returns-by-product` | mapped `/reports/purchase-returns-by-product` | — | — | NOT AUDITED |
-| `/reports/recipes` | mapped `/reports/recipes` | — | — | NOT AUDITED |
-| `/reports/sales-returns-by-category` | mapped `/reports/sales-returns-by-category` | — | — | NOT AUDITED |
-| `/reports/sales-returns-by-product` | mapped `/reports/sales-returns-by-product` | — | — | NOT AUDITED |
-| `/reports/sales/by-category` | mapped `/reports/sales/by-category` | — | — | NOT AUDITED |
-| `/reports/sales/by-product` | mapped `/reports/sales/by-product` | — | — | NOT AUDITED |
-| `/reports/sales/category-detail` | mapped `/reports/sales/category-detail` | — | — | NOT AUDITED |
-| `/reports/sales/dashboard` | mapped `/reports/sales/dashboard` | — | — | NOT AUDITED |
-| `/reports/sales/hourly` | mapped `/reports/sales/hourly` | — | — | NOT AUDITED |
-| `/reports/sales/layaway` | mapped `/reports/sales/layaway` | — | — | NOT AUDITED |
-| `/reports/sales/product-detail` | mapped `/reports/sales/product-detail` | — | — | NOT AUDITED |
-| `/reports/sales/refunds` | mapped `/reports/sales/refunds` | — | — | NOT AUDITED |
-| `/reports/sales/tax` | mapped `/reports/sales/tax` | — | — | NOT AUDITED |
-| `/reports/saved` | mapped `/reports/saved` | — | — | NOT AUDITED |
-| `/reports/shifts` | mapped `/reports/shifts` | — | — | NOT AUDITED |
-| `/reports/suppliers/aging` | mapped `/reports/suppliers/aging` | — | — | NOT AUDITED |
-| `/reports/suppliers/payments` | mapped `/reports/suppliers/payments` | — | — | NOT AUDITED |
-| `/reports/suppliers/requisitions` | mapped `/reports/suppliers/requisitions` | — | — | NOT AUDITED |
-| `/reports/treasury` | mapped `/reports/treasury` | — | — | NOT AUDITED |
+| `/reports` | mapped Reports hub | ReportsOverview | `ReportsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/budget-vs-actual` | mapped ReportViewer | reportDefinitions `/reports/budget-vs-actual` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/customers/aging` | mapped ReportViewer | reportDefinitions `/reports/customers/aging` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/customers/loyalty` | mapped ReportViewer | reportDefinitions `/reports/customers/loyalty` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/customers/wallet` | mapped ReportViewer | reportDefinitions `/reports/customers/wallet` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/delivery` | mapped ReportViewer | reportDefinitions `/reports/delivery` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/dining` | mapped ReportViewer | reportDefinitions `/reports/dining` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/dining/reservations` | mapped ReportViewer | reportDefinitions `/reports/dining/reservations` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/expenses` | mapped ReportViewer | reportDefinitions `/reports/expenses` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/expenses/detail` | mapped ReportViewer | reportDefinitions `/reports/expenses/detail` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/financial-accounts` | mapped FinancialAccounts | treasury accounts UI | `FinancialAccountsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/gift-cards` | mapped ReportViewer | reportDefinitions `/reports/gift-cards` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/expiry` | mapped ReportViewer | reportDefinitions `/reports/inventory/expiry` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/movements` | mapped ReportViewer | reportDefinitions `/reports/inventory/movements` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/raw-materials` | mapped ReportViewer | reportDefinitions `/reports/inventory/raw-materials` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/stock-adjustments` | mapped ReportViewer | reportDefinitions `/reports/inventory/stock-adjustments` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/stock-counts` | mapped ReportViewer | reportDefinitions `/reports/inventory/stock-counts` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/stock-transfers` | mapped ReportViewer | reportDefinitions `/reports/inventory/stock-transfers` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/valuation` | mapped ReportViewer | reportDefinitions `/reports/inventory/valuation` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/inventory/warehouse-utilization` | mapped ReportViewer | reportDefinitions `/reports/inventory/warehouse-utilization` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/legacy` | mapped LegacyReports | legacy reports page | `LegacyReportsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/marketing/coupons` | mapped ReportViewer | reportDefinitions `/reports/marketing/coupons` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/marketing/promotions` | mapped ReportViewer | reportDefinitions `/reports/marketing/promotions` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/operations/cash-drawer` | mapped ReportViewer | reportDefinitions `/reports/operations/cash-drawer` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/operations/device-sync-manifest` | mapped ReportViewer | reportDefinitions `/reports/operations/device-sync-manifest` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/operations/drawer-reconciliation` | mapped ReportViewer | reportDefinitions `/reports/operations/drawer-reconciliation` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/operations/driver-settlements` | mapped ReportViewer | reportDefinitions `/reports/operations/driver-settlements` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/operations/kitchen-performance` | mapped ReportViewer | reportDefinitions `/reports/operations/kitchen-performance` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/operations/multi-register-rollout` | mapped ReportViewer | reportDefinitions `/reports/operations/multi-register-rollout` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/operations/offline-sync` | mapped ReportViewer | reportDefinitions `/reports/operations/offline-sync` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/overview` | mapped Reports hub | ReportsOverview | `ReportsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/partner` | mapped ReportViewer | reportDefinitions `/reports/partner` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/products/variants` | mapped ReportViewer | reportDefinitions `/reports/products/variants` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/profit-loss` | mapped ReportViewer | reportDefinitions `/reports/profit-loss` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/purchase-returns-by-category` | mapped ReportViewer | reportDefinitions `/reports/purchase-returns-by-category` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/purchase-returns-by-product` | mapped ReportViewer | reportDefinitions `/reports/purchase-returns-by-product` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/recipes` | mapped RecipeReports | recipes tabbed reports | `RecipeReportsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales-returns-by-category` | mapped ReportViewer | reportDefinitions `/reports/sales-returns-by-category` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales-returns-by-product` | mapped ReportViewer | reportDefinitions `/reports/sales-returns-by-product` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/by-category` | mapped ReportViewer | reportDefinitions `/reports/sales/by-category` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/by-product` | mapped ReportViewer | reportDefinitions `/reports/sales/by-product` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/category-detail` | mapped ReportViewer | reportDefinitions `/reports/sales/category-detail` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/dashboard` | mapped ReportViewer | reportDefinitions `/reports/sales/dashboard` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/hourly` | mapped ReportViewer | reportDefinitions `/reports/sales/hourly` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/layaway` | mapped ReportViewer | reportDefinitions `/reports/sales/layaway` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/product-detail` | mapped ReportViewer | reportDefinitions `/reports/sales/product-detail` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/refunds` | mapped ReportViewer | reportDefinitions `/reports/sales/refunds` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/sales/tax` | mapped ReportViewer | reportDefinitions `/reports/sales/tax` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/saved` | mapped ReportViewer | reportDefinitions `/reports/saved` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/shifts` | mapped ReportViewer | reportDefinitions `/reports/shifts` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/suppliers/aging` | mapped ReportViewer | reportDefinitions `/reports/suppliers/aging` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/suppliers/payments` | mapped ReportViewer | reportDefinitions `/reports/suppliers/payments` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/suppliers/requisitions` | mapped ReportViewer | reportDefinitions `/reports/suppliers/requisitions` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
+| `/reports/treasury` | mapped ReportViewer | reportDefinitions `/reports/treasury` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
 | `/sales` | mapped `/sales` | `front/src/pages/Sales/list` | `screens/sales/SalesScreen.tsx`, `SaleDetailScreen.tsx` | PARTIAL |
 | `/sales-channels` | mapped `/sales-channels` | `pages/SalesChannels` | `SalesChannelsScreen` V1 settings | PARTIAL |
 | `/sales/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
@@ -463,7 +463,20 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Final status:** **PARTIAL**
 
+### Reports family — IMPLEMENTED BUT UNVERIFIED (2026-11-10)
+
+**Method:** Cross-walk every `/reports*` matrix row to `WEB_REPORT_TO_ID` / dedicated screens (`ReportsScreen`, `ReportViewerScreen`, `RecipeReportsScreen`, `LegacyReportsScreen`, FinancialAccounts).  
+**Evidence:** Nav + `reportDefinitions.ts` API method bindings present; **no live report query execution** (tenant BLOCKED).
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | 50+ report routes previously NOT AUDITED despite definitions | Coverage undercount | **UPDATED** → IMPLEMENTED BUT UNVERIFIED |
+| 2 | Live filters/export/RTL | Ops | UNVERIFIED — BLOCKED |
+| 3 | Adversarial totals vs web | Financial reporting | Pending fixtures |
+
+**Final status:** family **IMPLEMENTED BUT UNVERIFIED** (0 VERIFIED)
+
 ### Resume checkpoint
 
-Next unaudited clusters: `/reports/*` (~40+), `/settings` + branches, `/intelligence`, layaway, payments ledger. Live device still BLOCKED.
+Next: `/settings` + branches, `/intelligence`, layaway, payments. Live device still BLOCKED.
 

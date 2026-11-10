@@ -256,10 +256,24 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 
 ### Exact resume point
 
-Continue with `/reports/*` inventory (largest remaining NOT AUDITED cluster), then `/settings`/branches, `/intelligence`, layaway.
+Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav evidence only). Next: `/settings` + branches, `/intelligence`, layaway, payments.
+
+## Checkpoint — reports family (2026-11-10)
+
+**Status:** `/reports*` → **IMPLEMENTED BUT UNVERIFIED** (hub + ReportViewer definitions + recipes/legacy dedicated screens)
+
+### Evidence
+
+- Source cross-walk only; live query/export/device evidence still BLOCKED
+
+### SHAs
+
+- mobile tip after docs commit
+- web `7771a489`
+- back `8fb5d22`
 
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~100 NOT AUDITED remaining mostly reports; live BLOCKED)
+**PARTIAL PARITY — REMAINING WORK** (0 VERIFIED; reports IBU; live BLOCKED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

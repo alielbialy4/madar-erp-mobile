@@ -1,7 +1,7 @@
 # MADAR MOBILE — FINAL CERTIFICATION MATRIX
 
 _Independent certification — started 2026-11-10_  
-_Mobile HEAD: (pending CERT-018 commit) on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
+_Mobile HEAD: fa7b7d9e on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
 _Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
 
 Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`

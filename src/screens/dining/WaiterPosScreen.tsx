@@ -197,10 +197,12 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     setBusy(true);
     try {
       const registerCtx = await registerMoneyContextFields();
+      const paid = Number(settlePaid || 0);
       await waiterAPI.settleOrder(orderId, {
         price_defining_options_version: 1,
         payment_type: settlePaymentType,
-        paid: Number(settlePaid || 0),
+        paid,
+        ...(settlePaymentType === 'cash' ? { cash_tendered: paid } : {}),
         ...registerCtx,
       });
       setMessage('تم تحصيل الطلب');

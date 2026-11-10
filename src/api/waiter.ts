@@ -34,6 +34,7 @@ export const waiterAPI = {
     data: {
       payment_type: WaiterPaymentType;
       paid: number;
+      cash_tendered?: number;
       notes?: string;
       price_defining_options_version?: number;
       pos_register_id?: string;

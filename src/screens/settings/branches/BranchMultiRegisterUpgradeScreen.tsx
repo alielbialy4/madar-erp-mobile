@@ -34,6 +34,17 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmUpgrade, setConfirmUpgrade] = useState(false);
+  const [confirmAdopt, setConfirmAdopt] = useState(false);
+  const [confirmReclassify, setConfirmReclassify] = useState(false);
+
+  const vaultId = useMemo(() => {
+    if (!preview) return null;
+    const current = preview.current_state as Record<string, unknown> | undefined;
+    const adoption = preview.vault_adoption as Record<string, unknown> | undefined;
+    const adoptionPreview = adoption?.preview as Record<string, unknown> | undefined;
+    const id = current?.vault_id ?? adoptionPreview?.vault_id ?? preview.vault_id;
+    return id != null && String(id).trim() ? String(id) : null;
+  }, [preview]);
 
   const readinessText = useMemo(() => {
     if (!preview) return null;
@@ -60,16 +71,19 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
     }
   };
 
+  const trimmedPlan = () =>
+    rows.map((row) => ({
+      code: row.code.trim(),
+      name: row.name.trim(),
+      drawer_name: row.drawer_name.trim(),
+    }));
+
   const runUpgrade = async () => {
     setBusy(true);
     setError(null);
     try {
       await branchesManageAPI.upgradeToMultiRegister(branchId, {
-        registers: rows.map((row) => ({
-          code: row.code.trim(),
-          name: row.name.trim(),
-          drawer_name: row.drawer_name.trim(),
-        })),
+        registers: trimmedPlan(),
         confirm: true,
       });
       toast.success('تمت ترقية الفرع إلى وضع الأدراج المتعددة');
@@ -83,6 +97,56 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
     }
   };
 
+  const runAdoptVault = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const payload: { confirm: true; registers: BranchRegisterPlanRow[]; vault_id?: string } = {
+        confirm: true,
+        registers: trimmedPlan(),
+      };
+      if (vaultId) payload.vault_id = vaultId;
+      const res = await branchesManageAPI.adoptLegacyVaultForUpgrade(branchId, payload);
+      const data = extractData<Record<string, unknown>>(res) ?? (res as unknown as Record<string, unknown>);
+      const next = (data?.preflight as Record<string, unknown> | undefined) ?? data;
+      if (next && typeof next === 'object') setPreview(next);
+      toast.success('تم اعتماد الخزينة القديمة للترقية');
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+      setConfirmAdopt(false);
+    }
+  };
+
+  const runReclassifyVault = async () => {
+    if (!vaultId) {
+      setError('لا يوجد معرف خزينة لإعادة التصنيف');
+      setConfirmReclassify(false);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await branchesManageAPI.reclassifyEmptyLegacyVaultForUpgrade(branchId, {
+        confirm: true,
+        vault_id: vaultId,
+        registers: trimmedPlan(),
+      });
+      const data = extractData<Record<string, unknown>>(res) ?? (res as unknown as Record<string, unknown>);
+      const next = (data?.preflight as Record<string, unknown> | undefined) ?? data;
+      if (next && typeof next === 'object') setPreview(next);
+      toast.success('تمت إعادة تصنيف الخزينة الفارغة');
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+      setConfirmReclassify(false);
+    }
+  };
+
   return (
     <ListScreenLayout
       title="ترقية الأدراج المتعددة"
@@ -92,7 +156,7 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
       <View style={{ gap: spacing.md, paddingBottom: spacing.xxl }}>
         <AppBanner
           tone="warning"
-          message="عملية مالية/تشغيلية حسّاسة. نفّذ الفحص أولاً. واجهة الجوال مبسّطة مقارنة بمعالج الويب (اعتماد الخزينة/إعادة التصنيف المتقدمة تُدار عند الحاجة من الويب)."
+          message="عملية مالية/تشغيلية حسّاسة. نفّذ فحص الجاهزية أولاً قبل أي اعتماد خزينة أو ترقية."
         />
         {error ? <AppBanner tone="danger" message={error} /> : null}
 
@@ -106,6 +170,18 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
         ))}
 
         <AppButton title="فحص الجاهزية (preflight)" onPress={() => void runPreflight()} loading={busy} />
+        <AppButton
+          title="اعتماد الخزينة القديمة"
+          variant="secondary"
+          disabled={busy || !preview}
+          onPress={() => setConfirmAdopt(true)}
+        />
+        <AppButton
+          title="إعادة تصنيف خزينة فارغة"
+          variant="outline"
+          disabled={busy || !vaultId}
+          onPress={() => setConfirmReclassify(true)}
+        />
         <AppButton title="تنفيذ الترقية" variant="danger" onPress={() => setConfirmUpgrade(true)} disabled={busy} />
         <AppButton
           title="الانتقال لقطع التفعيل (cutover)"
@@ -128,6 +204,22 @@ export function BranchMultiRegisterUpgradeScreen({ route, navigation }: Props) {
         confirmLabel="ترقية"
         onConfirm={() => void runUpgrade()}
         onCancel={() => setConfirmUpgrade(false)}
+      />
+      <ConfirmDialog
+        visible={confirmAdopt}
+        title="اعتماد الخزينة"
+        message="اعتماد الخزينة القديمة/المتوافقة ضمن مسار الترقية؟"
+        confirmLabel="اعتماد"
+        onConfirm={() => void runAdoptVault()}
+        onCancel={() => setConfirmAdopt(false)}
+      />
+      <ConfirmDialog
+        visible={confirmReclassify}
+        title="إعادة تصنيف الخزينة"
+        message={`إعادة تصنيف الخزينة الفارغة ${vaultId ?? ''}؟`}
+        confirmLabel="إعادة تصنيف"
+        onConfirm={() => void runReclassifyVault()}
+        onCancel={() => setConfirmReclassify(false)}
       />
     </ListScreenLayout>
   );

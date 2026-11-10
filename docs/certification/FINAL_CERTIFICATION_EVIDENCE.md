@@ -117,7 +117,7 @@ Preliminary applicable vs not-applicable:
 | ID | Severity | Area | Summary | Status |
 |---|---|---|---|---|
 | CERT-GAP-001a | Medium | Branch registers | Added `BranchRegistersScreen` + API provision/activate + nav; **live UNVERIFIED** | Remediated in code; awaiting live re-cert |
-| CERT-GAP-001b | High | Multi-register upgrade/cutover | Added mobile upgrade + cutover screens + API (`to_mode` contract); vault adopt/reclassify UX still thinner than web wizard | Remediated in code; **live UNVERIFIED** |
+| CERT-GAP-001b | High | Multi-register upgrade/cutover | Upgrade/cutover screens + API (`to_mode`) + vault adopt/reclassify confirm actions wired | Remediated in code; **live UNVERIFIED** |
 | CERT-GAP-002 | High (evidence) | Prior matrix | All prior IMPLEMENTED claims lack runtime evidence | Open — all reclassified UNVERIFIED |
 | CERT-GAP-003 | Medium | Pending takeaway | Kitchen buttons present; lean offline journal + sync flush added; full kitchen-intent state machine + live chaos still open | Partial code remediation; **live UNVERIFIED** |
 | CERT-GAP-004 | High (blocker) | Live E2E | Host responds; `/auth/me` without valid tenant → HTTP 404 `tenant_not_found`. Empty `EXPO_PUBLIC_DEFAULT_TENANT_SLUG`. No isolated cert credentials. Local `back.test` returns HTML 404. | **BLOCKED** |

@@ -153,9 +153,9 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ `e1f17597`): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…022) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (app-debug.apk ~261MB; `/android` gitignored) · adb empty / simctl missing · CERT-GAP-001…022 remediations in code (all live-UNVERIFIED).
+Checkpoint metrics (@ `14621b22`): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…023) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (app-debug.apk ~261MB; `/android` gitignored) · adb empty / simctl missing · CERT-GAP-001…023 remediations in code (all live-UNVERIFIED).
 
-**IMPLEMENTED (code, not live-certified):** multi-register admin + authz + cashier assign on session open; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id; table draft concurrency fences; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
+**IMPLEMENTED (code, not live-certified):** multi-register admin + authz + cashier assign + other-cashier resume block; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id; table draft concurrency fences; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
 
 **ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assembleDebug BUILD SUCCESSFUL after npm ci + ExpoReactHostFactory; API probe tenant_not_found with empty slug.
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet } from '@/components/layout';
@@ -6,6 +6,8 @@ import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
+import { settingsAPI } from '@/api/settings';
+import { useAuthStore } from '@/store/authStore';
 import { usePosStore } from '@/store/posStore';
 import { parsePrintSequenceMode } from '@/utils/printSequencePolicy';
 import {
@@ -15,9 +17,19 @@ import {
   setCachedSessionDrawerFa,
   setSelectedPosRegisterId,
 } from '@/services/storage/registerSessionContext';
+import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { hasPermission } from '@/utils/permissions';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
+
+type CashierOption = {
+  id: number;
+  name?: string | null;
+  role?: string | null;
+  roles?: string[];
+  active?: boolean;
+};
 
 type Props = {
   visible: boolean;
@@ -54,16 +66,39 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
   const { t } = useTranslation();
   const s = usePosSheetStyles();
   const c = useColors();
+  const user = useAuthStore((state) => state.user);
   const [registers, setRegisters] = useState<MobilePosRegister[]>([]);
   const [registerId, setRegisterId] = useState<string | null>(null);
   const [openingCash, setOpeningCash] = useState('');
   const [printSequenceStart, setPrintSequenceStart] = useState('1');
+  const [cashiers, setCashiers] = useState<CashierOption[]>([]);
+  const [cashierUserId, setCashierUserId] = useState<string>('');
   const catalogSettings = usePosStore((s) => s.catalogSettings);
   const printSeqMode = parsePrintSequenceMode(catalogSettings?.print_sequence_mode);
   const printSeqMax = catalogSettings?.print_sequence_max != null ? String(catalogSettings.print_sequence_max) : '';
   const [error, setError] = useState<string | null>(null);
   const [pairWarning, setPairWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const canAssignCashier = useMemo(() => {
+    if (!cashiers.length) return false;
+    return (
+      hasPermission(user, 'open_register_session_for_others') ||
+      hasPermission(user, 'configure_pos_registers') ||
+      hasPermission(user, 'access_admin_routes') ||
+      Boolean(user?.is_super_admin)
+    );
+  }, [cashiers.length, user]);
+
+  const availableCashiers = useMemo(
+    () =>
+      cashiers.filter(
+        (cashier) =>
+          cashier.active !== false &&
+          (cashier.role === 'cashier' || (Array.isArray(cashier.roles) && cashier.roles.includes('cashier'))),
+      ),
+    [cashiers],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -73,6 +108,14 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
         const rows = (await posRegistersAPI.list()).filter((r) => r.is_active);
         if (cancelled) return;
         setRegisters(rows);
+        try {
+          const usersRes = await settingsAPI.getUsers({ per_page: 100 });
+          if (!cancelled) {
+            setCashiers(extractArray<CashierOption>(usersRes));
+          }
+        } catch {
+          if (!cancelled) setCashiers([]);
+        }
         const deviceId = await getOrCreateMobilePosDeviceId();
         const pairing = await posRegistersAPI.validatePairing({ device_uuid: deviceId });
         if (cancelled) return;
@@ -138,10 +181,22 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
         ...(printSeqMode === 'manual_start' && printSequenceStart.trim() !== ''
           ? { print_sequence_start: Number(printSequenceStart) }
           : {}),
+        ...(canAssignCashier && cashierUserId ? { cashier_user_id: Number(cashierUserId) } : {}),
       });
       const sessionId = session.uuid || session.id;
       if (!sessionId) throw new Error(t('pos.registerGate.openMissingId'));
       await setSelectedPosRegisterId(registerId);
+      const assignedToAnotherCashier =
+        canAssignCashier && !!cashierUserId && Number(cashierUserId) !== Number(user?.id);
+      if (assignedToAnotherCashier) {
+        // Match web: opening for another cashier does not adopt the session on this device.
+        await setActiveRegisterSessionId(null);
+        setError(null);
+        setPairWarning(t('pos.registerGate.sessionAssigned') || 'تم فتح الجلسة للكاشير المحدد.');
+        const rows = (await posRegistersAPI.list()).filter((r) => r.is_active);
+        setRegisters(rows);
+        return;
+      }
       await setActiveRegisterSessionId(sessionId);
       if (branchId && selected) {
         await persistSessionDrawerCache(branchId, selected, session);
@@ -181,6 +236,20 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
               keyboardType="decimal-pad"
               placeholder={t('pos.registerGate.openingCashHint')}
             />
+            {canAssignCashier && availableCashiers.length > 0 ? (
+              <AppSelect
+                label={t('pos.registerGate.cashier') || 'الكاشير'}
+                value={cashierUserId || null}
+                onChange={(v) => setCashierUserId(v ? String(v) : '')}
+                options={[
+                  { value: '', label: t('pos.registerGate.cashierSelf') || 'أنا (هذا الجهاز)' },
+                  ...availableCashiers.map((cashier) => ({
+                    value: String(cashier.id),
+                    label: String(cashier.name || `كاشير #${cashier.id}`),
+                  })),
+                ]}
+              />
+            ) : null}
             {printSeqMode === 'wrap_from_one' && printSeqMax ? (
               <Text style={s.sheetSubtitle}>تذاكر المطبخ: 1–{printSeqMax}</Text>
             ) : null}

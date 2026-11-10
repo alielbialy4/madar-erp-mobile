@@ -161,8 +161,15 @@ export const posRegistersAPI = {
     )).data.data,
   pair: async (id: string, payload: { device_uuid: string; device_label?: string }) =>
     (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/pair`, payload)).data.data,
-  openSession: async (id: string, payload: { opening_cash: string; idempotency_key?: string; print_sequence_start?: number }) =>
-    (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload)).data.data,
+  openSession: async (
+    id: string,
+    payload: {
+      opening_cash: string;
+      idempotency_key?: string;
+      print_sequence_start?: number;
+      cashier_user_id?: number;
+    },
+  ) => (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload)).data.data,
   closeSession: async (
     sessionId: string,
     payload: {

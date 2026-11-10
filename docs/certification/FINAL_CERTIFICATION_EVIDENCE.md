@@ -145,15 +145,15 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ `7e8f4c6b`): **0/148** route PASS · `npm run test:unit` exit 0 (includes new cert specs) · lint exit 1 (206 errors) · API `tenant_not_found` without slug · Android assemble **FAIL** · device tooling **BLOCKED** · sidebar link ParityModule fallthrough **0/63** · inventory deep-nav ParityModule **0** after CERT-GAP-008 · multi-register admin UI authz gated (CERT-GAP-011).
+Checkpoint metrics (@ `44222273`): **0/148** route PASS · `npm run test:unit` exit 0 · lint exit 1 (206 errors) · API `tenant_not_found` · Android assemble **FAIL** · device tooling **BLOCKED** · sidebar ParityModule **0/63** · CERT-GAP-001…015 remediations in code (all live-UNVERIFIED).
 
-**IMPLEMENTED (code, not live-certified):** multi-register registers/upgrade/cutover + vault adopt/reclassify; pending-takeaway kitchen + lean offline journal; entity/marketing/kitchen deep-nav remaps; barcode-print search+expo-print; chaos/idempotency fixtures.
+**IMPLEMENTED (code, not live-certified):** multi-register admin + authz; pending-takeaway kitchen/offline journal/settle idempotency; deep-nav remaps; barcode print; delivery_pricing_v2 stamps; drawer/pair/dining silent-fail surfacing; chaos fixtures.
 
-**ACTUALLY TESTED:** unit/nav/contract/chaos specs (exit 0); Android assemble attempted (FAIL); API probe (tenant_not_found).
+**ACTUALLY TESTED:** unit/nav/contract/chaos specs exit 0; Android assemble FAIL; API probe tenant_not_found.
 
-**UNVERIFIED / BLOCKED:** Phase 2–7 live page/device/chaos/ledger; all route PASS counts; physical print/hardware.
+**UNVERIFIED / BLOCKED:** Phase 2–7 live page/device/chaos/ledger; every route PASS; physical print/hardware.
 
-Running verdict: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (BUILD-ANDROID-001 FAIL) with live phases also **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
+Running verdict: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (BUILD-ANDROID-001 FAIL) + live phases **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004). No goal completion until live gates pass.
 
 ---
 

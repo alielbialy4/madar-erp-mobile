@@ -25,8 +25,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **3** (`/pos`, `/delivery`, `/sales`) |
-| Rows NOT AUDITED | **146** |
+| Rows PARTIAL | **5** (`/pos`, `/delivery`, `/sales`, `/sales/returns*`, `/expenses`) |
+| Rows NOT AUDITED | **~143** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -66,7 +66,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/driver-settlements` | mapped `/driver-settlements` | — | — | NOT AUDITED |
 | `/drivers` | mapped `/drivers` | — | — | NOT AUDITED |
 | `/employees` | mapped `/employees` | — | — | NOT AUDITED |
-| `/expenses` | mapped `/expenses` | — | — | NOT AUDITED |
+| `/expenses` | mapped `/expenses` | `pages/Expenses/list` + Create/Detail/Category | `ExpensesScreen`, create/detail/categories/recurring | PARTIAL |
 | `/financial-accounts` | mapped `/financial-accounts` | — | — | NOT AUDITED |
 | `/gift-cards` | mapped `/gift-cards` | — | — | NOT AUDITED |
 | `/hardware-settings` | mapped `/hardware-settings` | — | — | NOT AUDITED |
@@ -255,4 +255,22 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 
 **Tests:** `salesListFilters.spec.ts`, `fullRefundContract.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL** (source picker implemented; live refund UNVERIFIED)
+
+### `/expenses` — PARTIAL (2026-11-10)
+
+**Web:** `pages/Expenses/list`, `CreateModal`, `ExpenseDetailModal`, `CategoryManager`  
+**Mobile:** `ExpensesScreen`, `ExpenseCreateScreen`, `ExpenseDetailScreen`, `ExpenseCategoriesScreen`, `RecurringExpensesScreen`  
+**APIs:** `GET/POST /expenses`, pay/cancel/reverse payment, categories, recurring-expenses
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | List missing vault/shift/user filters vs web | Ops filtering | **FIXED** — `buildExpenseListParams` + filter sheet options |
+| 2 | Create: drawer/vault/split/register session/client_uuid | Financial | Present (prior); not live-verified |
+| 3 | Detail: pay + cancel + reverse payment | Financial | Present (mobile reverse ahead of web UI); live UNVERIFIED |
+| 4 | Offline durable create queue (web) | Offline ops | Remaining — mobile blocks offline create |
+| 5 | Recurring expenses screen | Ops | Present on mobile; no dedicated web sidebar route (API-backed) |
+| 6 | Live/device expense posting | Financial | UNVERIFIED — tenant/device BLOCKED |
+
+**Tests:** `expenseListFilters.spec.ts`, `expenseFinancials.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
 

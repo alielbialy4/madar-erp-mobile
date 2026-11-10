@@ -99,8 +99,22 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - `/android` is gitignored — Expo `local-maven-repo` registration added locally in `android/build.gradle`; `debugCompileClasspath` now resolves `expo.modules.font` / `securestore`. Persist via prebuild docs/script if regenerating native projects.
 - Physical device / tenant live E2E still **BLOCKED**
 
+## Checkpoint — `/expenses` (2026-11-10)
+
+**Status:** `/expenses` → **PARTIAL**
+
+### Gaps closed
+
+1. List filters parity: vault_id / shift_id / user_id (+ existing category/status/cash/date/amount)
+2. Filter option loaders from vaults + open shifts + shift filter-users
+
+### Remaining
+
+- Offline durable expense create (web offlineQueue)
+- Live pay/cancel/reverse verification
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~4/149 PARTIAL including returns)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~5/149 PARTIAL)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

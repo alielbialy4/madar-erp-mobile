@@ -3,6 +3,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 import type { Expense, ExpenseCategory } from '@/types/expenses';
 import { expensesAPI } from '@/api/expenses';
+import { shiftsAPI } from '@/api/shifts';
+import { vaultsAPI } from '@/api/vaults';
 import { HeroActionChip, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { AppButton } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
@@ -20,9 +22,13 @@ import { dateText, money, numberText } from '@/utils/format';
 import { expensePaymentTotals } from '@/utils/expenseFinancials';
 import {
   EMPTY_EXPENSE_FILTERS,
-  ExpenseFiltersSheet,
+  buildExpenseListParams,
   countExpenseFilters,
   type ExpenseListFilters,
+} from '@/utils/expenseListFilters';
+import {
+  ExpenseFiltersSheet,
+  type ExpenseFilterOption,
 } from './ExpenseFiltersSheet';
 
 function statusPresentation(status?: string): { label: string; tone: 'default' | 'success' | 'warning' | 'danger' | 'info' } {
@@ -56,6 +62,9 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
   const [filters, setFilters] = useState<ExpenseListFilters>({ ...EMPTY_EXPENSE_FILTERS });
   const [filterOpen, setFilterOpen] = useState(false);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
+  const [vaultOptions, setVaultOptions] = useState<ExpenseFilterOption[]>([]);
+  const [shiftOptions, setShiftOptions] = useState<ExpenseFilterOption[]>([]);
+  const [userOptions, setUserOptions] = useState<ExpenseFilterOption[]>([]);
   const [summary, setSummary] = useState<{ total: number; count: number }>({ total: 0, count: 0 });
   const [focusVersion, setFocusVersion] = useState(0);
   const debouncedQuery = useDebouncedValue(query);
@@ -63,6 +72,7 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
   const canCreate = can(['pay_expense', 'process_sales', 'manage_expenses', 'access_admin_routes']);
   const canManage = can(['manage_expenses', 'access_admin_routes']);
   const globalView = viewMode === 'global';
+  const filterBranchId = globalView ? (filters.branch_id || null) : (activeBranch?.id ?? null);
 
   useEffect(() => {
     expensesAPI.getCategories({
@@ -73,26 +83,50 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
       .catch(() => setCategories([]));
   }, [activeBranch?.id, viewMode]);
 
+  useEffect(() => {
+    let active = true;
+    const branchParams = filterBranchId ? { branch_id: filterBranchId } : {};
+    void Promise.all([
+      vaultsAPI.list({ active_only: true, ...branchParams }).then((response) =>
+        extractArray<{ id?: string; name?: string }>(response).map((vault) => ({
+          value: String(vault.id ?? ''),
+          label: String(vault.name ?? vault.id ?? ''),
+        })).filter((row) => row.value),
+      ).catch(() => [] as ExpenseFilterOption[]),
+      shiftsAPI.list({ per_page: 50, status: 'open', ...branchParams }).then((response) =>
+        extractArray<{ id?: string; shift_no?: number | null; user?: { name?: string } | null }>(response).map((shift) => ({
+          value: String(shift.id ?? ''),
+          label: `#${shift.shift_no ?? shift.id}${shift.user?.name ? ` — ${shift.user.name}` : ''}`,
+        })).filter((row) => row.value),
+      ).catch(() => [] as ExpenseFilterOption[]),
+      shiftsAPI.filterUsers(branchParams).then((response) =>
+        extractArray<{ id?: number; name?: string }>(response).map((user) => ({
+          value: String(user.id ?? ''),
+          label: String(user.name ?? user.id ?? ''),
+        })).filter((row) => row.value),
+      ).catch(() => [] as ExpenseFilterOption[]),
+    ]).then(([vaults, shifts, users]) => {
+      if (!active) return;
+      setVaultOptions(vaults);
+      setShiftOptions(shifts);
+      setUserOptions(users);
+    });
+    return () => {
+      active = false;
+    };
+  }, [filterBranchId]);
+
   useFocusEffect(useCallback(() => {
     setFocusVersion((version) => version + 1);
   }, []));
 
   const listParams = useMemo<ListParams>(() => ({
-    ...(debouncedQuery.trim() ? { search: debouncedQuery.trim() } : {}),
-    ...(filters.expense_category_id ? { expense_category_id: filters.expense_category_id } : {}),
-    ...(filters.status ? { status: filters.status } : {}),
-    ...(filters.cash_source ? { cash_source: filters.cash_source } : {}),
-    ...(filters.from_date ? { from_date: filters.from_date } : {}),
-    ...(filters.to_date ? { to_date: filters.to_date } : {}),
-    ...(filters.min_amount ? { min_amount: filters.min_amount } : {}),
-    ...(filters.max_amount ? { max_amount: filters.max_amount } : {}),
-    ...(globalView && filters.branch_id
-      ? { branch_id: filters.branch_id }
-      : !globalView && activeBranch?.id
-        ? { branch_id: activeBranch.id }
-        : {}),
-    sort_by: 'expense_date',
-    sort_dir: 'desc',
+    ...buildExpenseListParams({
+      search: debouncedQuery,
+      filters,
+      globalView,
+      activeBranchId: activeBranch?.id ?? null,
+    }),
     focus_version: focusVersion,
   }), [activeBranch?.id, debouncedQuery, filters, focusVersion, globalView]);
 
@@ -228,6 +262,9 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
         filters={filters}
         categories={categories}
         branches={branches}
+        vaults={vaultOptions}
+        shifts={shiftOptions}
+        users={userOptions}
         showBranch={globalView}
         onClose={() => setFilterOpen(false)}
         onApply={setFilters}

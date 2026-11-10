@@ -5,45 +5,42 @@ import { AppAmountInput, AppButton, AppSelect } from '@/components/ui';
 import { ReportDateRangePicker } from '@/screens/reports/ReportDateRangePicker';
 import type { Branch } from '@/types/api';
 import type { ExpenseCategory } from '@/types/expenses';
+import {
+  EMPTY_EXPENSE_FILTERS,
+  type ExpenseListFilters,
+} from '@/utils/expenseListFilters';
 import { spacing } from '@/constants/spacing';
 
-export type ExpenseListFilters = {
-  expense_category_id: string;
-  branch_id: string;
-  from_date: string;
-  to_date: string;
-  status: string;
-  cash_source: string;
-  min_amount: string;
-  max_amount: string;
-};
+export type { ExpenseListFilters };
+export { EMPTY_EXPENSE_FILTERS, countExpenseFilters } from '@/utils/expenseListFilters';
 
-export const EMPTY_EXPENSE_FILTERS: ExpenseListFilters = {
-  expense_category_id: '',
-  branch_id: '',
-  from_date: '',
-  to_date: '',
-  status: '',
-  cash_source: '',
-  min_amount: '',
-  max_amount: '',
-};
-
-export function countExpenseFilters(filters: ExpenseListFilters): number {
-  return Object.values(filters).filter((value) => value !== '').length;
-}
+export type ExpenseFilterOption = { label: string; value: string };
 
 type Props = {
   visible: boolean;
   filters: ExpenseListFilters;
   categories: ExpenseCategory[];
   branches: Branch[];
+  vaults: ExpenseFilterOption[];
+  shifts: ExpenseFilterOption[];
+  users: ExpenseFilterOption[];
   showBranch: boolean;
   onClose: () => void;
   onApply: (filters: ExpenseListFilters) => void;
 };
 
-export function ExpenseFiltersSheet({ visible, filters, categories, branches, showBranch, onClose, onApply }: Props) {
+export function ExpenseFiltersSheet({
+  visible,
+  filters,
+  categories,
+  branches,
+  vaults,
+  shifts,
+  users,
+  showBranch,
+  onClose,
+  onApply,
+}: Props) {
   const [draft, setDraft] = useState(filters);
 
   useEffect(() => {
@@ -102,6 +99,24 @@ export function ExpenseFiltersSheet({ visible, filters, categories, branches, sh
             { label: 'حساب مالي / خزنة', value: 'vault' },
           ]}
           onChange={(cash_source) => patch({ cash_source })}
+        />
+        <AppSelect
+          label="الخزنة"
+          value={draft.vault_id}
+          options={[{ label: 'كل الخزن', value: '' }, ...vaults]}
+          onChange={(vault_id) => patch({ vault_id })}
+        />
+        <AppSelect
+          label="الوردية"
+          value={draft.shift_id}
+          options={[{ label: 'كل الورديات', value: '' }, ...shifts]}
+          onChange={(shift_id) => patch({ shift_id })}
+        />
+        <AppSelect
+          label="المستخدم"
+          value={draft.user_id}
+          options={[{ label: 'كل المستخدمين', value: '' }, ...users]}
+          onChange={(user_id) => patch({ user_id })}
         />
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <View style={{ flex: 1 }}>

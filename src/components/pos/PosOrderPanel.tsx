@@ -41,6 +41,7 @@ type Props = {
   onCheckout: () => void;
   onSaveHoldCart?: () => void;
   onOpenHoldCarts?: () => void;
+  onOpenPendingTakeaways?: () => void;
   onCashMovement?: () => void;
   onUpdateQty: (lineKey: string, delta: number) => void;
   onRemoveLine: (lineKey: string) => void;
@@ -137,6 +138,7 @@ export function PosOrderPanelInner({
   onCheckout,
   onSaveHoldCart,
   onOpenHoldCarts,
+  onOpenPendingTakeaways,
   onCashMovement,
   onUpdateQty,
   onRemoveLine,
@@ -345,6 +347,14 @@ export function PosOrderPanelInner({
                 accessibilityLabel="حفظ السلة"
                 onPress={onSaveHoldCart}
                 disabled={cart.length === 0}
+              />
+            ) : null}
+            {onOpenPendingTakeaways ? (
+              <PosCartIconBtn
+                size="lg"
+                icon="schedule"
+                accessibilityLabel="تيك أواي معلّق"
+                onPress={onOpenPendingTakeaways}
               />
             ) : null}
             <PosCartIconBtn

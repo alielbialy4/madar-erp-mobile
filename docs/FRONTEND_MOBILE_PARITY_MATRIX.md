@@ -14,7 +14,7 @@ Never mark `VERIFIED` without executable evidence (typecheck/tests/runtime).
 | Dashboard | `/` | `GET /dashboard/*` | `dashboard/DashboardScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Branch/global/cashier views exist; widgets vs web still expanding |
 | Profile | `/profile` | `GET /auth/me` | `settings/ProfileScreen` | — | **IMPLEMENTED** | Mapped in nav this batch |
 | Admin/Staff info | `/my-info/*` | `/mcp/commissions*`, `/employee/commissions*` | `employees/AdminCommissionsScreen`, `StaffCommissionsScreen` | Chart polish vs web | **IMPLEMENTED** | Commission list/history screens + profile shortcuts |
-| POS | `/pos` | `/pos/* + sync` | `pos/POSScreen` | Deeper promotion UX; pending-takeaway vs channel edges | **PARTIAL** | Channel hold/dine-in gates (`holdRequiresDirect`/`switchToDirectFirst`); catalog channel prices; checkout tokens |
+| POS | `/pos` | `/pos/* + sync` | `pos/POSScreen` | Pending-takeaway settle/kitchen/offline journal; promotion UX depth | **PARTIAL** | Channel gates; catalog channel prices; pending takeaway create/list/open/cancel (online) |
 | Waiter | `/waiter` | `/waiter/*` | `dining/WaiterPosScreen` | See note / deepen CRUD & edge cases | **PARTIAL** | Present; compare table/order edge cases |
 | Sales list/detail | `/sales` | `/sales` | `sales/*` | See note / deepen CRUD & edge cases | **PARTIAL** | List+detail+refunds+layaway exist |
 | Sales by product | `/sales/products` | `/sales/products` | `sales/SalesByProductScreen` | — | **IMPLEMENTED** | Nav mapped |

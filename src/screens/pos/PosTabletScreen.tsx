@@ -35,6 +35,7 @@ type CartPanelProps = {
   onCheckout: () => void;
   onSaveHoldCart?: () => void;
   onOpenHoldCarts?: () => void;
+  onOpenPendingTakeaways?: () => void;
   onCashMovement?: () => void;
   onOpenTables?: () => void;
   onUpdateQty: (lineKey: string, delta: number) => void;

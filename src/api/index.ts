@@ -35,6 +35,7 @@ export * from './waiter';
 export * from './notifications';
 export * from './payments';
 export * from './pos';
+export * from './pendingTakeaway';
 export * from './products';
 export * from './promotions';
 export * from './purchases';

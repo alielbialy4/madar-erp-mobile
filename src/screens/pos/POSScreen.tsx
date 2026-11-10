@@ -50,6 +50,8 @@ import { CashMovementSheet } from './CashMovementSheet';
 import { PosTablesModal } from './PosTablesModal';
 import { resolveActiveTableOrderId, syncPosTableDraftBeforeCheckout } from '@/hooks/usePosTableDraftSync';
 import { HoldCartsSheet } from './HoldCartsSheet';
+import { PendingTakeawaysSheet } from './PendingTakeawaysSheet';
+import { pendingTakeawayAPI } from '@/api/pendingTakeaway';
 import { CloseShiftSheet } from '@/components/shifts/CloseShiftSheet';
 import { OpenShiftSheet } from '@/components/shifts/OpenShiftSheet';
 import { ShiftSummarySheet } from '@/components/shifts/ShiftSummarySheet';
@@ -201,6 +203,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [tablesOpen, setTablesOpen] = useState(false);
   const [holdCartsOpen, setHoldCartsOpen] = useState(false);
   const [holdCartsMode, setHoldCartsMode] = useState<'list' | 'save'>('list');
+  const [pendingTakeawaysOpen, setPendingTakeawaysOpen] = useState(false);
+  const [activePendingTakeawaySaleId, setActivePendingTakeawaySaleId] = useState<number | null>(null);
   const [locallyOccupiedIds, setLocallyOccupiedIds] = useState<string[]>([]);
   const tableDraftSyncGenerationRef = useRef(0);
   const selectedTableIdRef = useRef<string | null>(null);
@@ -227,6 +231,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setAppliedCoupon(null);
     setCouponCode('');
     setCouponMessage(null);
+    setActivePendingTakeawaySaleId(null);
   }, [clearCart, setAppliedCoupon]);
 
   const restoreCartContext = useCallback(
@@ -1104,6 +1109,61 @@ export function POSScreen({ navigation }: { navigation: any }) {
           ? Number(paid || cashDue)
           : 0
         : Number(paid || effectiveTotal);
+
+    if (activePendingTakeawaySaleId) {
+      if (!isOnline) {
+        setSubmitting(false);
+        setCheckoutMessage(tx('تسوية التيك أواي المعلق تحتاج اتصالاً بالشبكة.'));
+        return;
+      }
+      if (salePaymentType === 'layaway' || salePaymentType === 'gift_card') {
+        setSubmitting(false);
+        setCheckoutMessage(tx('تسوية التيك أواي المعلق لا تدعم التقسيط أو بطاقة الهدايا حالياً.'));
+        return;
+      }
+      try {
+        await pendingTakeawayAPI.settle(activePendingTakeawaySaleId, {
+          payment_type: salePaymentType,
+          paid: paidAmount,
+          financial_account_id: salePaymentType === 'split' ? null : paymentAccountId || null,
+          payment_lines:
+            salePaymentType === 'split'
+              ? splitLines.map((line) => ({
+                  financial_account_id: line.financial_account_id,
+                  amount: Number(line.amount) || 0,
+                  payment_method: line.payment_method,
+                  vault_id: line.vault_id ?? null,
+                }))
+              : undefined,
+          notes: notes || undefined,
+        });
+        setCheckoutMessage(tx('تم تحصيل طلب التيك أواي المعلق.'));
+        setPosNotice(tx('تم تحصيل طلب التيك أواي المعلق.'));
+        checkoutClientUuidRef.current = null;
+        setCheckoutOpen(false);
+        setPaid('');
+        setNotes('');
+        setCouponCode('');
+        setManualDiscount('');
+        setManualDiscountPercent('');
+        setAppliedCoupon(null);
+        setCouponMessage(null);
+        setNeedsDelivery(false);
+        setSplitLines([]);
+        setLoyaltyPointsInput('');
+        setAppliedGiftCard(null);
+        clearCartContext();
+        setActivePendingTakeawaySaleId(null);
+      } catch (err) {
+        const msg = normalizeApiError(err).message;
+        setCheckoutMessage(msg);
+        toast.error(msg);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const result = await submitSale(
       salePaymentType,
       paidAmount,
@@ -1245,6 +1305,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setHoldCartsMode('save');
     setHoldCartsOpen(true);
   }, [salesChannelId]);
+  const openPendingTakeaways = useCallback(() => {
+    setPendingTakeawaysOpen(true);
+  }, []);
 
   const activeCategoryName = useMemo(() => {
     if (showCategoryCards || categoryId === 'all') return null;
@@ -1435,6 +1498,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       onClearCart: clearCart,
       onCheckout: openCheckout,
       onCashMovement: openCashMovement,
+      onOpenPendingTakeaways: openPendingTakeaways,
       ...(POS_HOLD_CARTS_ENABLED
         ? {
             onOpenHoldCarts: openHoldList,
@@ -1460,6 +1524,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       openCustomerSheet,
       openHoldList,
       openHoldSave,
+      openPendingTakeaways,
       paymentType,
       pendingOrders.length,
       printKitchenAction,
@@ -1883,10 +1948,46 @@ export function POSScreen({ navigation }: { navigation: any }) {
               salesChannelId: null,
               externalOrderReference: '',
             });
+            setActivePendingTakeawaySaleId(null);
             setPosNotice(tx('تم استعادة السلة المحفوظة.'));
           }}
         />
       ) : null}
+
+      <PendingTakeawaysSheet
+        visible={pendingTakeawaysOpen}
+        isOnline={isOnline}
+        salesChannelId={salesChannelId}
+        cart={cart}
+        customer={selectedCustomer}
+        manualDiscount={manualDiscountAmount}
+        appliedCoupon={appliedCoupon}
+        promotionDiscount={checkoutTotals.promotionDiscount}
+        tax={checkoutTotals.tax}
+        serviceCharge={checkoutTotals.serviceCharge}
+        cartTotal={effectiveTotal}
+        onClose={() => setPendingTakeawaysOpen(false)}
+        onCreated={() => {
+          clearCartContext();
+          setActivePendingTakeawaySaleId(null);
+          setNeedsDelivery(false);
+          setPosNotice(tx('تم حفظ طلب التيك أواي كمعلق.'));
+        }}
+        onOpenSale={(data) => {
+          restoreCartContext({
+            lines: data.lines,
+            cartDiscount: data.manualDiscount,
+            customer: data.customer,
+            appliedCoupon: null,
+            salesChannelId: null,
+            externalOrderReference: '',
+          });
+          setNotes(data.notes);
+          setNeedsDelivery(false);
+          setActivePendingTakeawaySaleId(data.saleId);
+          setPosNotice(tx('تم فتح طلب التيك أواي المعلق في السلة.'));
+        }}
+      />
     </SafeAreaView>
   );
 }

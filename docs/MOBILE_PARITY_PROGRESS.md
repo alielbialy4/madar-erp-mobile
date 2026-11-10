@@ -1,6 +1,6 @@
 # MOBILE PARITY PROGRESS LOG
 
-_Last checkpoint: 2026-11-10 04:55 UTC_
+_Last checkpoint: 2026-11-10 05:20 UTC_
 
 ## Goal
 Complete functional parity between `front/` and `madar-erp-mobile/`.
@@ -30,6 +30,12 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
     - Catalog tiles show channel prices / disable unprepared products
     - Promotion totals receive `salesChannelId` context
 13. Purchases list: status + payment_status API filters (web parity).
+14. Pending takeaway foundation (online):
+    - API client `/pos/takeaway/pending*`
+    - Sheet: create from cart / list / open into cart / cancel
+    - Channel block (`pendingTakeawayUnsupported`)
+    - Checkout settle path when an opened pending sale is active
+    - Kitchen print + offline journal still pending
 
 ## Commits on `feature/mobile-frontend-parity`
 - `2802e347` Intelligence, channels, diagnostics, import/export, register manager wiring
@@ -38,19 +44,18 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 - `1951567f` Customer address CRUD
 - `bec013d5` Intelligence recommendations + notification clear/delete
 - `1412665d` POS sales-channel foundation
-- (pending) Hold/dine-in channel gates + purchase filters
+- `479281a7` Hold/dine-in channel gates + purchase filters
+- (pending) Pending takeaway create/list/open/cancel/settle
 
 ## Key files touched (latest batch)
-- `src/utils/holdCartChannelGuard.ts` (+spec)
-- `src/screens/pos/HoldCartsSheet.tsx`, `POSScreen.tsx`
-- `src/services/pos/holdCartService.ts`, `localPromotionEngine.ts`
-- `src/utils/posTotals.ts`, `src/store/posStore.ts`
-- `src/components/pos/PosCatalogPanel.tsx`
-- `src/screens/purchases/PurchasesScreen.tsx`
+- `src/api/pendingTakeaway.ts`
+- `src/utils/pendingTakeawayCart.ts` (+spec)
+- `src/screens/pos/PendingTakeawaysSheet.tsx`, `POSScreen.tsx`
+- `src/components/pos/PosOrderPanel.tsx`
 - `docs/FRONTEND_MOBILE_PARITY_MATRIX.md`, `docs/MOBILE_PARITY_PROGRESS.md`
 
 ## Pending (next batches)
-1. Deepen POS (promotions UX, pending-takeaway vs channel, dining merge/transfer edges).
+1. Pending-takeaway kitchen dispatch/reprint + offline journal/sync.
 2. Purchases warehouse filter + line/unit depth vs web.
 3. Intelligence rebirth sections beyond overview (menu/ops depth).
 4. Remaining report filter/export edge cases + VERIFIED evidence per module.
@@ -60,6 +65,7 @@ Complete functional parity between `front/` and `madar-erp-mobile/`.
 ```bash
 cd madar-erp-mobile
 npx tsx src/utils/holdCartChannelGuard.spec.ts
+npx tsx src/utils/pendingTakeawayCart.spec.ts
 npx tsx src/utils/salesChannelPricing.spec.ts
 npx tsx src/utils/posTotals.spec.ts
 npm run test:unit

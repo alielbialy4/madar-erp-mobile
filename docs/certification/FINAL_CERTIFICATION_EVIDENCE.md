@@ -97,11 +97,13 @@ Preliminary applicable vs not-applicable:
 | U-SUITE-001 | `npm run test:unit` | **0** | Full mobile unit script | ≥28 `*.spec.ts: OK`; nested TAP printing suites `# fail 0`. **Still not live API / device proof.** |
 | U-FIN-006 | `npx tsx src/utils/adversarialMoney.spec.ts` | 0 | Channel rounding, promo order-type gate, over-discount clamp | Fixture-only |
 | U-NAV-001 | `npx tsx src/utils/branchRegistersNav.spec.ts` | 0 | Registers / vaults-archive / session deep-link map | Nav unit only |
-| NET-001 | Safe GET probe `API/health|up|sanctum/csrf-cookie|auth/me` | all **404** | Reachability | Configured API host responds but these paths 404 — **live contract certification blocked** without working auth/base route. No mutations attempted. |
+| NET-001 | Safe GET probe `API/health|up|sanctum/csrf-cookie|auth/me` | all **404** | Reachability | Host `back-madar.amen-card.com` responds; these paths 404 — live cert blocked. No mutations. |
+| LINT-001 | `npm run lint` | **1** | ESLint | **206 errors, 57 warnings** — recorded; not hidden. Pre-existing noise + hooks rules; not treated as parity PASS/FAIL alone. |
+| API-STATIC-001 | Static path audit | n/a | Phase 4 | See `API_CONTRACT_STATIC_AUDIT.md`. Added missing mobile client methods for takeaway `reprint` + `offline-sync` after gap found. |
 
 ### Not yet executed (explicitly UNVERIFIED)
 
-- `npm run lint` / `npm run typecheck` (typecheck historically noisy — record honestly if run)
+- `npm run typecheck` (historically noisy — record honestly if run)
 - Android/iOS builds
 - Live API contract calls against isolated tenant
 - Device/simulator navigation of every screen

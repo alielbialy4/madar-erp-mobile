@@ -92,4 +92,17 @@ export const pendingTakeawayAPI = {
     const res = await post<Record<string, unknown>>(`/pos/takeaway/pending/${id}/kitchen`, payload);
     return extractData<Record<string, unknown>>(res) ?? {};
   },
+
+  reprintKitchen: async (
+    id: number,
+    payload: { client_op_id?: string | null; sale_item_ids?: number[] } = {},
+  ) => {
+    const res = await post<Record<string, unknown>>(`/pos/takeaway/pending/${id}/kitchen/reprint`, payload);
+    return extractData<Record<string, unknown>>(res) ?? {};
+  },
+
+  offlineSync: async (payload: Record<string, unknown>) => {
+    const res = await post<Record<string, unknown>>('/pos/takeaway/pending/offline-sync', payload);
+    return extractData<Record<string, unknown>>(res) ?? (res as unknown as Record<string, unknown>);
+  },
 };

@@ -79,6 +79,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-016 | **UNVERIFIED** | TableOrderScreen settle sends client_op_id + register context (contract spec) |
 | CERT-GAP-017 | **UNVERIFIED** | Waiter settle now attaches register money context |
 | CERT-GAP-018 | **UNVERIFIED** | Pending-takeaway kitchen/cancel send stable client_op_id (contract spec) |
+| CERT-GAP-019 | **UNVERIFIED** | Table draft now sends cart revision / order id / table generation fences |
 
 ---
 

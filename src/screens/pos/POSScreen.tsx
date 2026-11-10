@@ -445,10 +445,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
           lastDraftErrorRef.current = null;
           void markTableLocallyOccupied(tableId).then(setLocallyOccupiedIds);
           const data = response.data as Record<string, unknown> | undefined;
+          const responseRoot = response as unknown as Record<string, unknown>;
           if (data) {
             updateTableMeta({
               activeOrderId: data.id as number | string | null,
-              ...saleMetaFromServer(data),
+              ...saleMetaFromServer({
+                ...data,
+                table_draft_generation:
+                  responseRoot.table_draft_generation ?? data.table_draft_generation,
+              }),
             });
           }
         })

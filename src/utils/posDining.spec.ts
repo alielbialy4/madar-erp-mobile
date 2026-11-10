@@ -10,6 +10,8 @@ const sale = {
   updated_at: '2026-06-02T12:00:00Z',
   print_sequence: 7,
   invoice_number: 'INV-1',
+  cart_revision: 3,
+  table_draft_generation: 9,
   items: [{ product_id: 1, quantity: 2, unit_price: 5, product: { name: 'X' } }],
   discount: 10,
   promotion_discount: 2,
@@ -20,6 +22,8 @@ const sale = {
 const meta = saleMetaFromServer(sale);
 assert.equal(meta.activeOrderId, 42);
 assert.equal(meta.saleUpdatedAt, '2026-06-02T12:00:00Z');
+assert.equal(meta.cartRevision, 3);
+assert.equal(meta.draftGeneration, 9);
 
 const ctx = cartContextFromSale(sale);
 assert.equal(ctx.lines.length, 1);
@@ -28,7 +32,13 @@ assert.ok(ctx.appliedCoupon);
 
 const draft = buildTableOrderDraftPayload({
   cart: ctx.lines,
-  table: { id: 'table-1' },
+  table: {
+    id: 'table-1',
+    activeOrderId: 42,
+    saleUpdatedAt: '2026-06-02T12:00:00Z',
+    cartRevision: 3,
+    draftGeneration: 9,
+  },
   subtotal: 10,
   tax: 0,
   invoiceDiscount: 0,
@@ -39,6 +49,10 @@ const draft = buildTableOrderDraftPayload({
 });
 assert.equal(draft.service_charge, 1);
 assert.equal(draft.total, 11);
+assert.equal(draft.expected_order_id, 42);
+assert.equal(draft.expected_cart_revision, 3);
+assert.equal(draft.expected_table_generation, 9);
+assert.equal(draft.expected_sale_updated_at, '2026-06-02T12:00:00Z');
 
 const optionSale = {
   items: [{

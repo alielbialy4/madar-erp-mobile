@@ -19,7 +19,12 @@ export interface TableOrderDraftItem {
 
 export interface TableOrderDraftPayload {
   price_defining_options_version?: number;
+  /** Idempotency key for offline/retry drafts (optional). */
+  client_op_id?: string | null;
   expected_sale_updated_at?: string | null;
+  expected_cart_revision?: number | null;
+  expected_order_id?: number | string | null;
+  expected_table_generation?: number | null;
   items: TableOrderDraftItem[];
   subtotal?: number;
   tax?: number;

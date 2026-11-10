@@ -12,6 +12,10 @@ export type PosDiningTableSelection = {
   invoiceNumber?: string | null;
   /** ISO timestamp from last successful server sync (optimistic locking). */
   saleUpdatedAt?: string | null;
+  /** Server cart revision for draft/settle concurrency fences. */
+  cartRevision?: number | null;
+  /** Server table generation fence after empty-cart clear. */
+  draftGeneration?: number | null;
 };
 
 export type BuildTableDraftInput = {
@@ -122,9 +126,13 @@ export function saleItemsFromCart(cart: CartLine[]): SalePayload['items'] {
 
 export function buildTableOrderDraftPayload(input: BuildTableDraftInput): TableOrderDraftPayload {
   const allowDiscount = input.allowDiscount !== false;
+  const hasOrder = Boolean(input.table.activeOrderId);
   return {
     price_defining_options_version: 1,
-    expected_sale_updated_at: input.table.activeOrderId ? input.table.saleUpdatedAt ?? null : null,
+    expected_order_id: input.table.activeOrderId ?? null,
+    expected_table_generation: input.table.draftGeneration ?? null,
+    expected_sale_updated_at: hasOrder ? input.table.saleUpdatedAt ?? null : null,
+    expected_cart_revision: hasOrder ? input.table.cartRevision ?? null : null,
     items: input.cart.map((line) => ({
       product_id: line.product_id,
       quantity: line.quantity,
@@ -184,10 +192,16 @@ export function cartContextFromSale(sale: Record<string, unknown>): {
 
 export function saleMetaFromServer(sale: Record<string, unknown> | null | undefined): Partial<PosDiningTableSelection> {
   if (!sale) return {};
+  const revisionRaw = sale.cart_revision;
+  const revision = typeof revisionRaw === 'number' ? revisionRaw : Number(revisionRaw);
+  const generationRaw = sale.table_draft_generation ?? sale.table_generation ?? sale.draft_generation;
+  const generation = typeof generationRaw === 'number' ? generationRaw : Number(generationRaw);
   return {
     activeOrderId: sale.id as number | string | null,
     printSequence: (sale.print_sequence as number | string | null) ?? null,
     invoiceNumber: sale.invoice_number != null ? String(sale.invoice_number) : null,
     saleUpdatedAt: typeof sale.updated_at === 'string' ? sale.updated_at : null,
+    cartRevision: Number.isFinite(revision) ? Math.trunc(revision) : null,
+    draftGeneration: Number.isFinite(generation) ? Math.trunc(generation) : null,
   };
 }

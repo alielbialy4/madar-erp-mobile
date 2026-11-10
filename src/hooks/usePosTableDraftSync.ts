@@ -71,10 +71,15 @@ export async function syncPosTableDraftBeforeCheckout(
   try {
     const response = await diningAPI.syncOrderDraft(table.id, payload);
     const data = response.data as Record<string, unknown> | undefined;
+    const responseRoot = response as unknown as Record<string, unknown>;
     if (data) {
       params.updateTableMeta({
         activeOrderId: data.id as number | string | null,
-        ...saleMetaFromServer(data),
+        ...saleMetaFromServer({
+          ...data,
+          table_draft_generation:
+            responseRoot.table_draft_generation ?? data.table_draft_generation,
+        }),
       });
     }
     return { ok: true };
@@ -87,10 +92,16 @@ export async function syncPosTableDraftBeforeCheckout(
           activeOrderId: sale.id as number | string | null,
           ...saleMetaFromServer(sale),
         });
+        const conflictMeta = saleMetaFromServer(sale);
         const retryPayload = {
           ...payload,
+          expected_order_id: conflictMeta.activeOrderId ?? payload.expected_order_id ?? null,
+          expected_table_generation:
+            conflictMeta.draftGeneration ?? payload.expected_table_generation ?? null,
           expected_sale_updated_at:
-            typeof sale.updated_at === 'string' ? sale.updated_at : table.saleUpdatedAt ?? null,
+            conflictMeta.saleUpdatedAt ??
+            (typeof sale.updated_at === 'string' ? sale.updated_at : table.saleUpdatedAt ?? null),
+          expected_cart_revision: conflictMeta.cartRevision ?? payload.expected_cart_revision ?? null,
         };
         try {
           const retry = await diningAPI.syncOrderDraft(table.id, retryPayload);

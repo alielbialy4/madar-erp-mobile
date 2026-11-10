@@ -195,8 +195,28 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 1. Purchase detail payments stamp `client_uuid`
 2. Returns create route opens picker/create flow (not list-only)
 
+## Checkpoint — `/shifts` (2026-11-10)
+
+**Status:** `/shifts` → **PARTIAL**
+
+### Gaps closed
+
+1. Open shift supports retained / internal_transfer / zero + source account + reference (web OpenShiftModal parity)
+2. Open-next after close stamps `opening_cash_source: 'manual'`
+
+### Still unverified
+
+- Live open/close against tenant fixtures
+- Device/E2E print of close report
+
+### SHAs at checkpoint
+
+- mobile tip: pending commit after this checkpoint
+- web `7771a489`
+- back `8fb5d22`
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~11 PARTIAL; ~13+ IMPLEMENTED BUT UNVERIFIED)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~12 PARTIAL; ~13+ IMPLEMENTED BUT UNVERIFIED)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

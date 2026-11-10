@@ -181,7 +181,7 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/sales/returns` | mapped `/sales/returns` → Refunds | `Sales/Returns/list` | `screens/refunds/RefundsScreen.tsx` | PARTIAL |
 | `/sales/returns/create` | maps to Refunds; create via SaleDetail | `Sales/Returns/form` | `PartialRefundScreen` + full refund on detail | PARTIAL |
 | `/settings` | mapped `/settings` | — | — | NOT AUDITED |
-| `/shifts` | mapped `/shifts` | — | — | NOT AUDITED |
+| `/shifts` | mapped `/shifts` | `pages/POS/components/OpenShiftModal`, `CloseShiftModal`, vaults ShiftManagement | `ShiftScreen`, `OpenShiftSheet`, `CloseShiftSheet` | PARTIAL |
 | `/supplier-payments` | mapped `/supplier-payments` | — | — | NOT AUDITED |
 | `/suppliers` | mapped `/suppliers` | — | — | NOT AUDITED |
 | `/suppliers/` | UNMAPPED — investigate | — | — | NOT AUDITED |
@@ -396,5 +396,22 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 4 | Live purchase/return posting | Financial | UNVERIFIED — BLOCKED |
 
 **Tests:** `purchasePaymentContract.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
+
+### `/shifts` — PARTIAL (2026-11-10)
+
+**Web:** `OpenShiftModal` (retained_in_drawer / internal_transfer / zero + source FA + reference + for_user_id + print_sequence_start), `CloseShiftModal` (preview, actual_cash, deposit_amount, vault_settlement_direction deposit, open-next with `opening_cash_source: 'manual'`)  
+**Mobile:** `ShiftScreen`, `OpenShiftSheet`, `CloseShiftSheet`  
+**APIs:** `POST /shifts/open`, `GET /shifts/{id}/preview-close`, `POST /shifts/{id}/close`, summary/print
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Open omitted `opening_cash_source` / transfer source / reference (backend defaulted to `manual` only) | Wrong float provenance / blocked transfer opens | **FIXED** — source chips + FA picker + `buildShiftOpenPayload` |
+| 2 | Open-next after close omitted `opening_cash_source: 'manual'` | Contract drift vs web | **FIXED** — `buildOpenNextShiftPayload` |
+| 3 | Close deposit path already mirrors web deposit-only settlement | Financial | Present (prior) |
+| 4 | Live open/close posting + device | Financial | UNVERIFIED — BLOCKED (empty tenant / no device) |
+| 5 | Register-manager nested flows | Ops | Separate route — still shallow |
+
+**Tests:** `shiftOpenPayload.spec.ts` (tsx EXIT:0), `tsc --noEmit` pending in commit gate  
 **Final status:** **PARTIAL**
 

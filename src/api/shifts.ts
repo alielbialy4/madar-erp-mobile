@@ -16,9 +16,17 @@ export const shiftsAPI = {
     branch_id?: string;
   }) => get<ShiftListRow[]>('/shifts', params),
   open: (payload: {
-    vault_id: string;
+    vault_id?: string;
     starting_cash: number | string;
-    opening_cash_source?: 'vault' | 'manual';
+    opening_cash_source?:
+      | 'vault'
+      | 'manual'
+      | 'zero'
+      | 'retained_in_drawer'
+      | 'internal_transfer'
+      | 'external_classified';
+    opening_source_financial_account_id?: string;
+    opening_reference?: string;
     for_user_id?: number;
     print_sequence_start?: number;
   }) => post<ActiveShift>('/shifts/open', payload),

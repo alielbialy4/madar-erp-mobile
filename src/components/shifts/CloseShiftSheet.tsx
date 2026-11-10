@@ -8,6 +8,7 @@ import { extractArray, extractData } from '@/utils/data';
 import { printShiftSummaryForShift } from '@/services/printing/shiftSummaryPrint';
 import { normalizeApiError } from '@/utils/errors';
 import { money } from '@/utils/format';
+import { buildOpenNextShiftPayload } from '@/utils/shiftOpenPayload';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
@@ -290,7 +291,7 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
 
       if (openNextShift && vaultIdForNext) {
         try {
-          await shiftsAPI.open({ vault_id: vaultIdForNext, starting_cash: nextStart });
+          await shiftsAPI.open(buildOpenNextShiftPayload({ vaultId: vaultIdForNext, startingCash: nextStart }));
           toast.success('تم فتح وردية جديدة');
         } catch (err) {
           toast.show(normalizeApiError(err).message || 'فشل فتح الوردية التالية', 'warning');

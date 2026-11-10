@@ -1,7 +1,7 @@
 # MADAR MOBILE — FINAL CERTIFICATION MATRIX
 
 _Independent certification — started 2026-11-10_  
-_Mobile HEAD: `558a8e8d` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
+_Mobile HEAD: `e761a6ff` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
 _Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
 
 Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`
@@ -75,6 +75,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-012 | **UNVERIFIED** | Cash drawer logOpen failure now surfaced (was silent swallow) |
 | CERT-GAP-013 | **UNVERIFIED** | Register pair soft-fail warning surfaced in session gate |
 | CERT-GAP-014 | **UNVERIFIED** | Dining table release server failure now notifies via onError |
+| CERT-GAP-015 | **UNVERIFIED** | Pending-takeaway settle now sends client_op_id + expected_cart_revision |
 
 ---
 

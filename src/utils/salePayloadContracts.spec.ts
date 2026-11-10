@@ -11,9 +11,12 @@ const apiTypes = readFileSync(resolve(__dirname, '../types/api.ts'), 'utf8');
 
 assert.match(apiTypes, /delivery_contract_version\?:/);
 assert.match(apiTypes, /sales_channel_collection_mode\?:/);
+assert.match(apiTypes, /print_sequence\?:/);
 assert.match(posStore, /delivery_contract_version: 'delivery_pricing_v2'/);
 assert.match(posStore, /sales_channel_collection_mode: get\(\)\.salesChannelId \? 'restaurant_collects' : null/);
 assert.match(posStore, /orderType === 'delivery'/);
+assert.match(posStore, /print_sequence:\s*printSeqLocal/);
+assert.match(posStore, /allocateNextPrintSequence/);
 // Must not unconditionally stamp V2 on every sale.
 assert.doesNotMatch(posStore, /delivery_contract_version: 'delivery_pricing_v2' as const,\s*external_order/);
 

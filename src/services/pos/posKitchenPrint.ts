@@ -2,6 +2,10 @@ import { getKitchenRoutingRules, resolveKitchenProfilesForCart } from '@/service
 import { resolveKitchenPrintGroups, type KitchenPrintGroup } from '@/services/printing/kitchenRoutingResolver';
 import { getPrinterProfile } from '@/services/printing/printerProfiles';
 import { printEngine } from '@/services/printing/printEngine';
+import { allocateNextPrintSequence } from '@/services/pos/printSequenceScope';
+import { getSelectedPosRegisterId } from '@/services/storage/registerSessionContext';
+import { normalizeBranchPrintSettings } from '@/utils/branchPrintSettings';
+import { isPrintSequenceOptIn, kitchenPrintSequenceMapKey } from '@/utils/printSequencePolicy';
 import type { CartLine } from '@/store/posStore';
 
 type ProductRef = { id: number; name: string; category_id?: number | null };
@@ -19,6 +23,10 @@ export async function printKitchenFromCart(input: {
   cashierName?: string;
   tableName?: string | null;
   catalogSettings?: Record<string, unknown> | null;
+  /** Prefer an already-allocated checkout sequence when printing with a sale. */
+  printSequence?: number | null;
+  shiftId?: string | null;
+  registerId?: string | null;
 }): Promise<{ ok: boolean; message: string }> {
   const { cart, products, branchId, branchName, cashierName, tableName, catalogSettings } = input;
   if (cart.length === 0) {
@@ -55,12 +63,30 @@ export async function printKitchenFromCart(input: {
     return { ok: false, message: 'لا توجد أصناف موجهة لطباعة المطبخ. راجع توجيه المطبخ.' };
   }
 
+  const printSettings = normalizeBranchPrintSettings(catalogSettings);
+  let orderLabel: string;
+  if (input.printSequence != null && Number(input.printSequence) >= 1) {
+    orderLabel = String(input.printSequence);
+  } else {
+    const registerId = input.registerId ?? (await getSelectedPosRegisterId());
+    const scopeKey = kitchenPrintSequenceMapKey(branchId, printSettings.print_sequence_mode, {
+      registerId,
+      shiftId: input.shiftId ?? null,
+    });
+    const seq = await allocateNextPrintSequence(
+      branchId,
+      printSettings.print_sequence_max,
+      isPrintSequenceOptIn(printSettings.print_sequence_mode) ? { scopeKey } : undefined,
+    );
+    orderLabel = String(seq);
+  }
+
   let printed = 0;
 
   for (const group of groups) {
     await printEngine.printKitchenTicket(
       {
-        order_label: `POS-${Date.now()}`,
+        order_label: orderLabel,
         store_name: branchName,
         date: new Date().toLocaleString('ar-EG-u-nu-latn'),
         cashier_name: cashierName,

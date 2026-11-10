@@ -382,6 +382,8 @@ export type SalePayload = {
    */
   delivery_contract_version?: 'delivery_pricing_v2' | null;
   external_order_reference?: string | null;
+  /** Local/offline print sequence stamped before create/sync (web allocateNextPrintSequence). */
+  print_sequence?: number | null;
 };
 
 /** Canonical sale payment allocation. The financial account is the source of truth.

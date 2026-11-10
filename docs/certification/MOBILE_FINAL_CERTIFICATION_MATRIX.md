@@ -87,6 +87,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-024 | **UNVERIFIED** | Local kitchen print-sequence scope seed on register open/resume |
 | CERT-GAP-025 | **UNVERIFIED** | Cash sales/settles now stamp cash_tendered (web parity) |
 | CERT-GAP-026 | **UNVERIFIED** | Close register: blind count + force-close + idempotency |
+| CERT-GAP-027 | **UNVERIFIED** | allocateNextPrintSequence stamps sale/kitchen/offline labels; sync from server |
 
 ---
 

@@ -1,5 +1,6 @@
 import { storageGet, storageSet, storageKeys } from '@/services/storage';
 import {
+  computeNextPrintSequence,
   isPrintSequenceOptIn,
   kitchenPrintSequenceMapKey,
   type PrintSequenceMode,
@@ -8,6 +9,15 @@ import {
 async function readMap(key: string): Promise<Record<string, number>> {
   return ((await storageGet<Record<string, number>>(key)) as Record<string, number> | null) ?? {};
 }
+
+function parseMaxCap(maxCapRaw: string): number | null {
+  const trimmed = maxCapRaw.trim();
+  if (trimmed === '') return null;
+  const n = parseInt(trimmed, 10);
+  return Number.isFinite(n) && n >= 1 ? n : null;
+}
+
+export { computeNextPrintSequence };
 
 /** Ensure a local kitchen print-sequence counter exists for the scope (web ensurePrintSequenceScope). */
 export async function ensurePrintSequenceScope(
@@ -36,6 +46,40 @@ export async function resetPrintSequenceScope(scopeKey: string, start: number): 
   const startMap = await readMap(storageKeys.posPrintSequenceStartByScope);
   startMap[scopeKey] = start;
   await storageSet(storageKeys.posPrintSequenceStartByScope, startMap);
+}
+
+/**
+ * Allocate the next local print sequence for a branch/scope (web allocateNextPrintSequence).
+ * Persists the counter so offline kitchen tickets and sale payloads share stable numbering.
+ */
+export async function allocateNextPrintSequence(
+  branchId: string,
+  maxCapRaw: string,
+  options?: { scopeKey?: string; start?: number },
+): Promise<number> {
+  const mapKey = options?.scopeKey ?? branchId;
+  const maxCap = parseMaxCap(maxCapRaw);
+  const map = await readMap(storageKeys.posPrintSequenceByScope);
+  const startMap = await readMap(storageKeys.posPrintSequenceStartByScope);
+  const start =
+    options?.start != null && options.start >= 1
+      ? options.start
+      : startMap[mapKey] != null && startMap[mapKey] >= 1
+        ? startMap[mapKey]
+        : null;
+  const last = map[mapKey] ?? (start != null ? start - 1 : 0);
+  const next = computeNextPrintSequence(last, maxCap, start);
+  map[mapKey] = next;
+  await storageSet(storageKeys.posPrintSequenceByScope, map);
+  return next;
+}
+
+/** Advance local counter to match server-authoritative sequence (web syncPrintSequenceScope). */
+export async function syncPrintSequenceScope(scopeKey: string, seq: number): Promise<void> {
+  if (!scopeKey || seq < 1) return;
+  const map = await readMap(storageKeys.posPrintSequenceByScope);
+  map[scopeKey] = seq;
+  await storageSet(storageKeys.posPrintSequenceByScope, map);
 }
 
 /** Seed local kitchen print sequence after register open/resume (web seedLocalKitchenPrintSequence). */

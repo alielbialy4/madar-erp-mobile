@@ -69,10 +69,15 @@ export async function enqueueOfflinePrintJobs(
       }
     }
 
+    const orderLabel =
+      order.payload.print_sequence != null && Number(order.payload.print_sequence) >= 1
+        ? String(order.payload.print_sequence)
+        : order.local_order_id;
+
     for (const group of groups) {
       await printEngine.printKitchenTicket(
         {
-          order_label: order.local_order_id,
+          order_label: orderLabel,
           store_name: meta.branchName,
           cashier_name: meta.cashierName,
           date: new Date(order.created_at).toLocaleString('ar-EG-u-nu-latn'),

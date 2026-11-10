@@ -541,8 +541,26 @@ export const usePosStore = create<PosState>((set, get) => ({
     const posRegisterId = extras?.posRegisterId ?? (await getSelectedPosRegisterId());
     const registerSessionId = extras?.registerSessionId ?? (await getActiveRegisterSessionId());
 
+    const { normalizeBranchPrintSettings } = await import('@/utils/branchPrintSettings');
+    const { kitchenPrintSequenceMapKey, isPrintSequenceOptIn } = await import('@/utils/printSequencePolicy');
+    const {
+      allocateNextPrintSequence,
+      syncPrintSequenceScope,
+    } = await import('@/services/pos/printSequenceScope');
+    const printSettings = normalizeBranchPrintSettings(get().catalogSettings);
+    const printSeqScopeKey = kitchenPrintSequenceMapKey(branchId, printSettings.print_sequence_mode, {
+      registerId: posRegisterId,
+      shiftId: shiftId != null ? String(shiftId) : null,
+    });
+    const printSeqLocal = await allocateNextPrintSequence(
+      branchId,
+      printSettings.print_sequence_max,
+      isPrintSequenceOptIn(printSettings.print_sequence_mode) ? { scopeKey: printSeqScopeKey } : undefined,
+    );
+
     const payload: SalePayload = {
       client_uuid: clientUuid,
+      print_sequence: printSeqLocal,
       price_defining_options_version: 1,
       shift_id: shiftId,
       pos_register_id: posRegisterId,
@@ -703,13 +721,20 @@ export const usePosStore = create<PosState>((set, get) => ({
             }
           }
           const saleData = (settleRes.data ?? {}) as import('@/types/api').Sale;
+          if (
+            saleData.print_sequence != null &&
+            Number(saleData.print_sequence) !== printSeqLocal &&
+            isPrintSequenceOptIn(printSettings.print_sequence_mode)
+          ) {
+            await syncPrintSequenceScope(printSeqScopeKey, Number(saleData.print_sequence));
+          }
           const change = salePaid > saleTotal ? salePaid - saleTotal : 0;
           const balance = paymentType === 'credit' ? Math.max(0, saleTotal - salePaid) : 0;
           const printInput = {
             branchId,
             saleId,
             invoiceNumber: saleData.invoice_number ?? null,
-            printSequence: saleData.print_sequence ?? null,
+            printSequence: saleData.print_sequence ?? printSeqLocal,
             cart,
             catalogSettings: get().catalogSettings,
             subtotal: checkout.gross,
@@ -770,13 +795,20 @@ export const usePosStore = create<PosState>((set, get) => ({
           }
         }
         const saleData = (response.data ?? {}) as import('@/types/api').Sale;
+        if (
+          saleData.print_sequence != null &&
+          Number(saleData.print_sequence) !== printSeqLocal &&
+          isPrintSequenceOptIn(printSettings.print_sequence_mode)
+        ) {
+          await syncPrintSequenceScope(printSeqScopeKey, Number(saleData.print_sequence));
+        }
         const change = salePaid > saleTotal ? salePaid - saleTotal : 0;
         const balance = paymentType === 'credit' ? Math.max(0, saleTotal - salePaid) : 0;
         const printInput = {
           branchId,
           saleId,
           invoiceNumber: saleData.invoice_number ?? null,
-          printSequence: saleData.print_sequence ?? null,
+          printSequence: saleData.print_sequence ?? printSeqLocal,
           cart,
           catalogSettings: get().catalogSettings,
           subtotal: checkout.gross,

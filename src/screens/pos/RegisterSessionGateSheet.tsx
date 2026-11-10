@@ -60,6 +60,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
   const printSeqMode = parsePrintSequenceMode(catalogSettings?.print_sequence_mode);
   const printSeqMax = catalogSettings?.print_sequence_max != null ? String(catalogSettings.print_sequence_max) : '';
   const [error, setError] = useState<string | null>(null);
+  const [pairWarning, setPairWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -110,9 +111,17 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
     }
     setBusy(true);
     setError(null);
+    setPairWarning(null);
     try {
       const deviceId = await getOrCreateMobilePosDeviceId();
-      await posRegistersAPI.pair(registerId, { device_uuid: deviceId, device_label: 'mobile' }).catch(() => undefined);
+      try {
+        await posRegistersAPI.pair(registerId, { device_uuid: deviceId, device_label: 'mobile' });
+      } catch (pairErr) {
+        // Pairing soft-fails on some tenants; still surface so operators know identity may be unstamped.
+        setPairWarning(
+          `تعذر اقتران الجهاز بهذا السجل — ستُتابع الجلسة لكن هوية الجهاز قد تكون غير مؤكدة. ${normalizeApiError(pairErr).message}`,
+        );
+      }
       if (selected?.current_session?.uuid) {
         await setSelectedPosRegisterId(registerId);
         await setActiveRegisterSessionId(selected.current_session.uuid);
@@ -191,6 +200,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
             <Text style={s.sheetSubtitle}>{t('pos.registerGate.openingCashIndependent')}</Text>
           </>
         ) : null}
+        {pairWarning ? <Text style={{ color: '#b45309' }}>{pairWarning}</Text> : null}
         {error ? <Text style={{ color: 'tomato' }}>{error}</Text> : null}
         <AppButton
           title={selected?.current_session ? t('pos.registerGate.resumeSession') : t('pos.registerGate.openSession')}

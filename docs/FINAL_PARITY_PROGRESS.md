@@ -289,8 +289,8 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 ## Exact resume (2026-11-10)
 
 - Branch: `audit/mobile-zero-gap-page-parity`
-- Tip: `33bbe0af`
-- Remaining matrix `NOT AUDITED`: ~34 rows (scan leftovers: budgets, drivers, delivery-finance edges, hardware, etc.)
+- Tip: `c6fbcf07`
+- Remaining matrix `NOT AUDITED`: ~34 rows (budgets, drivers, delivery-finance, hardware, profile, etc.)
 - Live tenant/device: still BLOCKED
 - Verdict: **PARTIAL PARITY — REMAINING WORK** (0 VERIFIED)
 

@@ -42,36 +42,36 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 
 | Web route | Mobile hint (nav map) | Web sources | Mobile sources | Status |
 |---|---|---|---|---|
-| `/` | DashboardTab | — | — | NOT AUDITED |
+| `/` | DashboardTab | dashboard | Dashboard | IMPLEMENTED BUT UNVERIFIED |
 | `/activity-logs` | mapped `/activity-logs` | activity logs | `ActivityLogsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/backup` | mapped `/backup` | backup info | `BackupInfoScreen` | IMPLEMENTED BUT UNVERIFIED |
-| `/barcode-print` | mapped `/barcode-print` | — | — | NOT AUDITED |
+| `/barcode-print` | mapped BarcodePrintInfo | barcode print | `BarcodePrintInfoScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/branches` | mapped `/branches` | Branches list | `BranchesListScreen` | PARTIAL |
 | `/branches/:id` | mapped BranchDetail | Branch detail | `BranchDetailScreen` | PARTIAL |
 | `/branches/:id/multi-register-upgrade` | mapped BranchMultiRegisterUpgrade | upgrade wizard | `BranchMultiRegisterUpgradeScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/branches/:id/register-cutover` | mapped BranchMultiRegisterCutover | cutover wizard | `BranchMultiRegisterCutoverScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/branches/:id/registers` | mapped BranchRegisters | registers list | `BranchRegistersScreen` | IMPLEMENTED BUT UNVERIFIED |
-| `/budgets` | mapped `/budgets` | — | — | NOT AUDITED |
-| `/categories` | mapped `/categories` | — | — | NOT AUDITED |
-| `/client-diagnostics` | mapped `/client-diagnostics` | — | — | NOT AUDITED |
+| `/budgets` | mapped `/budgets` | Budgets | `BudgetsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/categories` | mapped `/categories` | Categories | Products Categories | IMPLEMENTED BUT UNVERIFIED |
+| `/client-diagnostics` | mapped | diagnostics | ClientDiagnostics screens | IMPLEMENTED BUT UNVERIFIED |
 | `/customers` | mapped `/customers` | `Customers/list` | `CustomersScreen` | PARTIAL |
 | `/customers/:id` | mapped CustomerDetail | `CustomerProfile` | `CustomerDetailScreen` | PARTIAL |
 | `/delivery` | mapped `/delivery` | `front/src/pages/Delivery/tracking/**` | `screens/delivery/DeliveryScreen.tsx`, `DeliveryDetailScreen.tsx` | PARTIAL |
-| `/delivery-finance` | mapped `/delivery-finance` | — | — | NOT AUDITED |
-| `/delivery-finance/alerts` | mapped `/delivery-finance/alerts` | — | — | NOT AUDITED |
-| `/delivery-finance/drivers/:driverId` | mapped `/delivery-finance/drivers/:driverId` | — | — | NOT AUDITED |
-| `/delivery-finance/liabilities` | mapped `/delivery-finance/liabilities` | — | — | NOT AUDITED |
-| `/delivery-finance/settlements` | mapped `/delivery-finance/settlements` | — | — | NOT AUDITED |
-| `/delivery-zones` | mapped `/delivery-zones` | — | — | NOT AUDITED |
+| `/delivery-finance` | mapped DeliveryFinanceDashboard | DF hub | DeliveryFinance screens | PARTIAL |
+| `/delivery-finance/alerts` | mapped | DF alerts | DeliveryFinanceAlerts | IMPLEMENTED BUT UNVERIFIED |
+| `/delivery-finance/drivers/:driverId` | mapped | DF driver detail | DeliveryFinanceDriverDetail | IMPLEMENTED BUT UNVERIFIED |
+| `/delivery-finance/liabilities` | mapped | DF liabilities | DeliveryFinanceLiabilities | IMPLEMENTED BUT UNVERIFIED |
+| `/delivery-finance/settlements` | mapped | DF settlements | DeliveryFinanceSettlements | IMPLEMENTED BUT UNVERIFIED |
+| `/delivery-zones` | mapped DeliveryZonesList | zones | `DeliveryZonesListScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/dining-halls` | mapped `/dining-halls` | `pages/DiningHalls` | `DiningScreen`, hall/table forms | PARTIAL |
-| `/driver-settlements` | mapped `/driver-settlements` | — | — | NOT AUDITED |
-| `/drivers` | mapped `/drivers` | — | — | NOT AUDITED |
+| `/driver-settlements` | mapped DriverSettlements | settlements | `DriverSettlementsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/drivers` | mapped DriversList | drivers | `DriversListScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/employees` | mapped `/employees` → Employees | `Employees/list` + Create/Update modals | `EmployeesScreen` + `EmployeeFormScreen` | PARTIAL |
 | `/expenses` | mapped `/expenses` | `pages/Expenses/list` + Create/Detail/Category | `ExpensesScreen`, create/detail/categories/recurring | PARTIAL |
-| `/financial-accounts` | mapped `/financial-accounts` | — | — | NOT AUDITED |
+| `/financial-accounts` | mapped FinancialAccounts | FA list | `FinancialAccountsScreen` | PARTIAL |
 | `/gift-cards` | mapped `/gift-cards` | `pages/GiftCards/list` | `GiftCardsScreen` + `GiftCardDetailScreen` | PARTIAL |
-| `/hardware-settings` | mapped `/hardware-settings` | — | — | NOT AUDITED |
-| `/import-export` | mapped `/import-export` | — | — | NOT AUDITED |
+| `/hardware-settings` | mapped BranchesList | hardware via branches | BranchesList | IMPLEMENTED BUT UNVERIFIED |
+| `/import-export` | mapped ImportExport | import/export | `ImportExportScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/intelligence` | mapped `/intelligence` | Intelligence hub | `IntelligenceScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/intelligence/targets` | mapped `/intelligence/targets` | targets | `IntelligenceTargetsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/inventory` | mapped `/inventory` | `InventoryPage` | `InventoryScreen` hub | IMPLEMENTED BUT UNVERIFIED |
@@ -89,8 +89,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/kitchen/print-jobs` | mapped `/kitchen/print-jobs` | `KitchenPrintJobs` | `KitchenPrintJobsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/kitchen/stations` | mapped `/kitchen/stations` | `KitchenStations` | `KitchenStationsListScreen` + form | IMPLEMENTED BUT UNVERIFIED |
 | `/kitchen/ticket/:id` | mapped ticket preview | `KitchenTicketPrint` | `KitchenTicketPreviewScreen` | IMPLEMENTED BUT UNVERIFIED |
-| `/login` | AuthStack (intentional) | — | — | NOT AUDITED |
-| `/logout` | AuthStack (intentional) | — | — | NOT AUDITED |
+| `/login` | AuthStack | auth | AuthStack | NOT APPLICABLE — JUSTIFIED |
+| `/logout` | AuthStack | auth | AuthStack | NOT APPLICABLE — JUSTIFIED |
 | `/marketing` | mapped → Promotions | web index → promotions | `PromotionsScreen` | PARTIAL |
 | `/marketing/coupons` | mapped `/marketing/coupons` | `Coupons/CouponsList` | `CouponsScreen` | PARTIAL |
 | `/marketing/coupons/:id/edit` | mapped CouponForm | `Coupons/CouponForm` | `CouponFormScreen` | PARTIAL |
@@ -98,14 +98,14 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/marketing/promotions` | mapped `/marketing/promotions` | `Marketing/Promotions/PromotionList` | `PromotionsScreen` | PARTIAL |
 | `/marketing/promotions/:id/edit` | mapped PromotionForm | `CreatePromotion` edit | `PromotionFormScreen` | PARTIAL |
 | `/marketing/promotions/create` | mapped PromotionForm | `CreatePromotion` | `PromotionFormScreen` | PARTIAL |
-| `/my-info/admin` | mapped `/my-info/admin` | — | — | NOT AUDITED |
-| `/my-info/staff` | mapped `/my-info/staff` | — | — | NOT AUDITED |
-| `/notifications` | mapped `/notifications` | — | — | NOT AUDITED |
+| `/my-info/admin` | mapped AdminCommissions | admin commissions | `AdminCommissionsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/my-info/staff` | mapped StaffCommissions | staff commissions | `StaffCommissionsScreen` | IMPLEMENTED BUT UNVERIFIED |
+| `/notifications` | mapped | notifications | (mobile notifications surface) | IMPLEMENTED BUT UNVERIFIED |
 | `/payments` | mapped `/payments` | payments ledger | `PaymentsLedgerScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/pos` | mapped `/pos` | `front/src/pages/POS/**` | `madar-erp-mobile/src/screens/pos/**`, `store/posStore.ts` | PARTIAL |
 | `/products` | mapped `/products` | `Products/list` + create/update modals | `ProductsScreen` + `ProductFormScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/products/:id/insights` | mapped ProductInsights | `ProductInsights` | `ProductInsightsScreen` | IMPLEMENTED BUT UNVERIFIED |
-| `/profile` | mapped `/profile` | — | — | NOT AUDITED |
+| `/profile` | mapped Profile | profile | `ProfileScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/purchases` | mapped `/purchases` | `Purchases/list` | `PurchasesScreen` | PARTIAL |
 | `/purchases/:id` | mapped PurchaseDetail | `PurchaseDetails` | `PurchaseDetailScreen` | PARTIAL |
 | `/purchases/create` | mapped CreatePurchase | `PurchaseForm` | `CreatePurchaseScreen` | IMPLEMENTED BUT UNVERIFIED |
@@ -115,10 +115,10 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/purchases/returns/create` | mapped CreatePurchaseReturn | return form + purchase picker | `CreatePurchaseReturnScreen` | PARTIAL |
 | `/purchases/suppliers` | mapped Suppliers | supplier list | `SuppliersScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/purchases/suppliers/:id/statement` | mapped statement | supplier statement | `SupplierStatementScreen` | IMPLEMENTED BUT UNVERIFIED |
-| `/raw-materials` | mapped `/raw-materials` | — | — | NOT AUDITED |
-| `/register-manager` | mapped `/register-manager` | — | — | NOT AUDITED |
-| `/register-reconciliation` | mapped `/register-reconciliation` | — | — | NOT AUDITED |
-| `/register-sessions/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/raw-materials` | mapped products scope | raw materials | ProductsHome scope | IMPLEMENTED BUT UNVERIFIED |
+| `/register-manager` | mapped RegisterManagerDashboard | register manager | RegisterManager screens | IMPLEMENTED BUT UNVERIFIED |
+| `/register-reconciliation` | mapped | reconciliation | RegisterReconciliationScreen | IMPLEMENTED BUT UNVERIFIED |
+| `/register-sessions/:id` | mapped RegisterSessionDetail | register session | `RegisterSessionDetailScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/reports` | mapped Reports hub | ReportsOverview | `ReportsScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/reports/budget-vs-actual` | mapped ReportViewer | reportDefinitions `/reports/budget-vs-actual` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
 | `/reports/customers/aging` | mapped ReportViewer | reportDefinitions `/reports/customers/aging` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
@@ -175,14 +175,14 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/reports/treasury` | mapped ReportViewer | reportDefinitions `/reports/treasury` | ReportViewer + definition | IMPLEMENTED BUT UNVERIFIED |
 | `/sales` | mapped `/sales` | `front/src/pages/Sales/list` | `screens/sales/SalesScreen.tsx`, `SaleDetailScreen.tsx` | PARTIAL |
 | `/sales-channels` | mapped `/sales-channels` | `pages/SalesChannels` | `SalesChannelsScreen` V1 settings | PARTIAL |
-| `/sales/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
+| `/sales/:id` | mapped SaleDetail | Sales detail | `SaleDetailScreen` | PARTIAL |
 | `/sales/layaway` | mapped `/sales/layaway` | layaway list | `Layaway` screen | IMPLEMENTED BUT UNVERIFIED |
-| `/sales/products` | mapped `/sales/products` | — | — | NOT AUDITED |
+| `/sales/products` | mapped SalesByProduct | sales by product | `SalesByProduct` | IMPLEMENTED BUT UNVERIFIED |
 | `/sales/returns` | mapped `/sales/returns` → Refunds | `Sales/Returns/list` | `screens/refunds/RefundsScreen.tsx` | PARTIAL |
 | `/sales/returns/create` | maps to Refunds; create via SaleDetail | `Sales/Returns/form` | `PartialRefundScreen` + full refund on detail | PARTIAL |
 | `/settings` | mapped `/settings` | Settings hub | `SettingsScreen` + TenantSettings | PARTIAL |
 | `/shifts` | mapped `/shifts` | `pages/POS/components/OpenShiftModal`, `CloseShiftModal`, vaults ShiftManagement | `ShiftScreen`, `OpenShiftSheet`, `CloseShiftSheet` | PARTIAL |
-| `/supplier-payments` | mapped `/supplier-payments` | — | — | NOT AUDITED |
+| `/supplier-payments` | mapped SupplierPayments | supplier payments | `SupplierPaymentsScreen` | PARTIAL |
 | `/suppliers` | mapped `/suppliers` | suppliers list | `SuppliersScreen` | IMPLEMENTED BUT UNVERIFIED |
 | `/suppliers/` | alias of `/suppliers` | — | `SuppliersScreen` | NOT APPLICABLE — JUSTIFIED |
 | `/suppliers/report/:id` | mapped SupplierReport | SupplierReport | `SupplierReport` screen | IMPLEMENTED BUT UNVERIFIED |

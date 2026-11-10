@@ -165,7 +165,7 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics (@ CERT-034): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…034) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (app-debug.apk ~261MB; `/android` gitignored) · adb empty / simctl missing · CERT-GAP-001…034 remediations in code (all live-UNVERIFIED; 034 kitchen route resolve async on add).
+Checkpoint metrics (@ CERT-035): **0/148** route PASS · unit/contract specs exit 0 (incl. CERT-016…035) · lint exit 1 (206) · API `tenant_not_found` (slug_len=0) · Android assemble **PASS** (app-debug.apk ~261MB; `/android` gitignored) · adb empty / simctl missing · CERT-GAP-001…035 remediations in code (all live-UNVERIFIED; 034 kitchen route resolve async on add).
 
 **IMPLEMENTED (code, not live-certified):** multi-register admin + authz + cashier assign + other-cashier resume block + kitchen print-seq seed/allocate/sync + blind close/force-close; hold-cart promotion/tax + inclusive stamp + restore base split; sale/takeaway/draft line notes/client_cart_line_id + kitchen route metadata; local promo enrich inclusive unit_price; pending-takeaway create/kitchen/cancel/settle idempotency + offline journal; dining/waiter settle register+client_op_id + cash_tendered; table draft concurrency fences + inclusive unit_price + line notes; dine-in server kitchen dispatch; deep-nav; barcode print; delivery_pricing_v2; silent-fail surfacing.
 

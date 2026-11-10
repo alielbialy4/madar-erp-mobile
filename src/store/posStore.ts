@@ -576,6 +576,8 @@ export const usePosStore = create<PosState>((set, get) => ({
           discount: line.discount,
           unit_id: line.unit_id ?? null,
           variant_id: line.variant_id ?? null,
+          notes: line.notes?.trim() ? line.notes.trim() : null,
+          client_cart_line_id: cartLineKey(line),
           selected_options: line.selected_options?.map((so) => ({
             product_option_group_id: so.product_option_group_id,
             option_ids: so.options.map((o) => o.product_option_id),

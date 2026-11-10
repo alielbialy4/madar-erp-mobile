@@ -147,6 +147,7 @@ export function buildTableOrderDraftPayload(input: BuildTableDraftInput): TableO
         product_option_group_id: group.product_option_group_id,
         option_ids: group.options.map((option) => option.product_option_id),
       })),
+      notes: line.notes?.trim() ? line.notes.trim() : null,
       client_cart_line_id: cartLineUid(line),
     })),
     subtotal: input.subtotal,

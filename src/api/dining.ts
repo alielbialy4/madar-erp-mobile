@@ -9,6 +9,7 @@ export interface TableOrderDraftItem {
   discount?: number;
   variant_id?: string | null;
   selected_options?: { product_option_group_id: number; option_ids: number[] }[];
+  notes?: string | null;
   client_cart_line_id?: string | null;
   kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
   kitchen_station_id?: string | null;

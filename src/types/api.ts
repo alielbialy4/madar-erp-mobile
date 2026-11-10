@@ -337,6 +337,10 @@ export type SaleItemPayload = {
   selected_options?: { product_option_group_id: number; option_ids: number[] }[];
   /** Signed channel price token from catalog — required when selling via a sales channel. */
   channel_price_token?: string | null;
+  /** Line notes (web stamps on checkout / drafts). */
+  notes?: string | null;
+  /** Stable client line id for kitchen / concurrency identity. */
+  client_cart_line_id?: string | null;
 };
 
 export type SalePayload = {

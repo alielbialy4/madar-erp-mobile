@@ -17,6 +17,9 @@ assert.match(posStore, /sales_channel_collection_mode: get\(\)\.salesChannelId \
 assert.match(posStore, /orderType === 'delivery'/);
 assert.match(posStore, /print_sequence:\s*printSeqLocal/);
 assert.match(posStore, /allocateNextPrintSequence/);
+assert.match(posStore, /client_cart_line_id:\s*cartLineKey\(line\)/);
+assert.match(posStore, /notes:\s*line\.notes/);
+assert.match(apiTypes, /client_cart_line_id\?:/);
 // Must not unconditionally stamp V2 on every sale.
 assert.doesNotMatch(posStore, /delivery_contract_version: 'delivery_pricing_v2' as const,\s*external_order/);
 

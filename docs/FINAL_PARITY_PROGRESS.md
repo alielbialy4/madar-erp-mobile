@@ -282,12 +282,16 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 
 ### SHAs
 
-- mobile tip pending commit
+- mobile `33bbe0af`
 - web `7771a489`
 - back `8fb5d22`
 
-## Running verdict
+## Exact resume (2026-11-10)
 
-**PARTIAL PARITY — REMAINING WORK** (0 VERIFIED; reports/settings hubs mostly IBU; financial remediations earlier PARTIAL; live BLOCKED)
+- Branch: `audit/mobile-zero-gap-page-parity`
+- Tip: `33bbe0af`
+- Remaining matrix `NOT AUDITED`: ~34 rows (scan leftovers: budgets, drivers, delivery-finance edges, hardware, etc.)
+- Live tenant/device: still BLOCKED
+- Verdict: **PARTIAL PARITY — REMAINING WORK** (0 VERIFIED)
 
-Do not claim FULL FUNCTIONAL PARITY VERIFIED.
+Do not claim FULL FUNCTIONAL PARITY VERIFIED. Goal remains active.

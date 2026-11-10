@@ -59,6 +59,9 @@ function buildCartItemsPayload(cart: CartLine[]) {
       unit_id: line.unit_id ?? null,
       variant_id: line.variant_id ?? null,
       variant_name: line.variant_name ?? null,
+      kitchen_route_type: line.kitchen_route_type ?? null,
+      kitchen_printer_id: line.kitchen_route_type === 'printer' ? line.kitchen_printer_id ?? null : null,
+      kitchen_station_id: line.kitchen_route_type === 'screen' ? line.kitchen_station_id ?? null : null,
       ...optionsExtra,
     };
   });

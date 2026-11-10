@@ -33,6 +33,10 @@ export type HoldCartSaveInput = {
   customer: Customer | null;
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
+  /** Catalog promotion discount (web stamps `promotion_discount`). */
+  promotionDiscount?: number;
+  /** Checkout tax snapshot (web stamps `tax`). */
+  tax?: number;
   paidAdvance?: number;
   /** When set, save is refused (web holdRequiresDirect). */
   salesChannelId?: string | null;
@@ -110,10 +114,13 @@ export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: bool
   if (!branchId) return { ok: false, message: 'يجب اختيار فرع' };
 
   const amount = cartTotals(input.cart);
-  const manual = Math.min(Math.max(input.manualDiscount, 0), amount.total);
+  const promotionDisc = Math.max(0, Number(input.promotionDiscount ?? 0) || 0);
+  const tax = Math.max(0, Number(input.tax ?? 0) || 0);
+  const afterPromo = Math.max(0, amount.total - promotionDisc);
+  const manual = Math.min(Math.max(input.manualDiscount, 0), afterPromo);
   const couponDisc = input.appliedCoupon?.discount ?? 0;
   const invoiceDiscount = manual + couponDisc;
-  const total = Math.max(0, amount.total - manual - couponDisc);
+  const total = Math.max(0, afterPromo - manual - couponDisc + tax);
   const user = useAuthStore.getState().user;
   const name =
     input.name?.trim() ||
@@ -128,10 +135,10 @@ export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: bool
         cart_items: buildCartItemsPayload(input.cart),
         customer_id: input.customer?.id ?? null,
         subtotal: amount.subtotal,
-        tax: 0,
+        tax,
         discount: invoiceDiscount,
         cart_discount: manual,
-        promotion_discount: 0,
+        promotion_discount: promotionDisc,
         coupon_id: input.appliedCoupon?.coupon.id ?? null,
         coupon_discount: couponDisc,
         coupon_snapshot: input.appliedCoupon?.coupon ?? null,
@@ -154,9 +161,10 @@ export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: bool
     customer_name: input.customer?.name ?? null,
     cart_lines: input.cart,
     subtotal: amount.subtotal,
-    tax: 0,
+    tax,
     discount: invoiceDiscount,
     cart_discount: manual,
+    promotion_discount: promotionDisc,
     coupon_id: input.appliedCoupon?.coupon.id ?? null,
     coupon_discount: couponDisc,
     coupon_snapshot: input.appliedCoupon?.coupon ?? null,

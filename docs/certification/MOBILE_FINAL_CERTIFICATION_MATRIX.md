@@ -1,7 +1,7 @@
 # MADAR MOBILE — FINAL CERTIFICATION MATRIX
 
 _Independent certification — started 2026-11-10_  
-_Mobile HEAD: `af18c4ef` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
+_Mobile HEAD: pending CERT-028 on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
 _Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
 
 Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`
@@ -88,6 +88,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | CERT-GAP-025 | **UNVERIFIED** | Cash sales/settles now stamp cash_tendered (web parity) |
 | CERT-GAP-026 | **UNVERIFIED** | Close register: blind count + force-close + idempotency |
 | CERT-GAP-027 | **UNVERIFIED** | allocateNextPrintSequence stamps sale/kitchen/offline labels; sync from server |
+| CERT-GAP-028 | **UNVERIFIED** | Hold cart save stamps promotion_discount + tax (was hardcoded 0) |
 
 ---
 

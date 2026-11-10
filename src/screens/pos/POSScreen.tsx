@@ -1993,6 +1993,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
           customer={selectedCustomer}
           manualDiscount={manualDiscountAmount}
           appliedCoupon={appliedCoupon}
+          promotionDiscount={checkoutTotals.promotionDiscount}
+          tax={checkoutTotals.tax}
           cartTotal={effectiveTotal}
           salesChannelId={salesChannelId}
           onClose={() => setHoldCartsOpen(false)}

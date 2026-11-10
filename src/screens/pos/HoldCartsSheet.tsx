@@ -30,6 +30,8 @@ type Props = {
   customer: Customer | null;
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
+  promotionDiscount?: number;
+  tax?: number;
   cartTotal: number;
   /** When set, save/restore are blocked (web `holdRequiresDirect`). */
   salesChannelId?: string | null;
@@ -49,6 +51,8 @@ export function HoldCartsSheet({
   customer,
   manualDiscount,
   appliedCoupon,
+  promotionDiscount = 0,
+  tax = 0,
   cartTotal,
   salesChannelId = null,
   onRestore,
@@ -95,6 +99,8 @@ export function HoldCartsSheet({
       customer,
       manualDiscount,
       appliedCoupon,
+      promotionDiscount,
+      tax,
       paidAdvance: paidAdvance === '' ? 0 : Number(paidAdvance) || 0,
       salesChannelId,
     });

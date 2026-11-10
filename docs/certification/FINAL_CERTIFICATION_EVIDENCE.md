@@ -122,6 +122,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-003 | Medium | Pending takeaway | Kitchen buttons present; lean offline journal + sync flush added; full kitchen-intent state machine + live chaos still open | Partial code remediation; **live UNVERIFIED** |
 | CERT-GAP-004 | High (blocker) | Live E2E | Host responds; `/auth/me` without valid tenant → HTTP 404 `tenant_not_found`. Empty `EXPO_PUBLIC_DEFAULT_TENANT_SLUG`. No isolated cert credentials. Local `back.test` returns HTML 404. | **BLOCKED** |
 | CERT-GAP-005 | Low | Marketing/product deep links | create/edit coupon & promotion + product insights web paths lacked mobile nav map | Remediated (nav unit); live UNVERIFIED |
+| CERT-GAP-006 | Medium | Kitchen ticket deep link | `/kitchen/ticket/:id` was wrongly mapped to `KitchenPrintJobs` (literal path key, never matched dynamic IDs; wrong screen) | Fixed → `KitchenTicketPreview`; live UNVERIFIED |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---

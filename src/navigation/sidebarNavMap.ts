@@ -115,7 +115,7 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/kitchen': { kind: 'more', screen: 'Kitchen' },
   '/kitchen/stations': { kind: 'more', screen: 'KitchenStationsList' },
   '/kitchen/print-jobs': { kind: 'more', screen: 'KitchenPrintJobs' },
-  '/kitchen/ticket/:id': { kind: 'more', screen: 'KitchenPrintJobs' },
+  // Dynamic `/kitchen/ticket/:id` resolved below → KitchenTicketPreview (not print-jobs).
   '/drivers': { kind: 'more', screen: 'DriversList' },
   '/delivery-zones': { kind: 'more', screen: 'DeliveryZonesList' },
   '/driver-settlements': { kind: 'more', screen: 'DriverSettlements' },
@@ -291,6 +291,13 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
     const id = Number(productInsights[1]);
     if (Number.isFinite(id) && id > 0) {
       return { kind: 'products', screen: 'ProductInsights', params: { id, name: label } };
+    }
+  }
+  const kitchenTicket = link.match(/^\/kitchen\/ticket\/([^/]+)$/);
+  if (kitchenTicket) {
+    const id = Number(kitchenTicket[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'KitchenTicketPreview', params: { id } };
     }
   }
   for (const [webRoute, reportId] of Object.entries(WEB_REPORT_TO_ID)) {

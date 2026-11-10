@@ -68,9 +68,9 @@ All certification statuses start as **UNVERIFIED**. Prior matrix values are hypo
 | `/inventory/transfers/create` | PARTIAL (family) | **UNVERIFIED** |
 | `/inventory/warehouses` | PARTIAL (family) | **UNVERIFIED** |
 | `/kitchen` | PARTIAL | **UNVERIFIED** |
-| `/kitchen/print-jobs` | (not listed) | **UNVERIFIED** |
-| `/kitchen/stations` | (not listed) | **UNVERIFIED** |
-| `/kitchen/ticket/:id` | (not listed) | **UNVERIFIED** |
+| `/kitchen/print-jobs` | KitchenPrintJobs | **UNVERIFIED** |
+| `/kitchen/stations` | KitchenStationsList | **UNVERIFIED** |
+| `/kitchen/ticket/:id` | KitchenTicketPreview deep-nav (CERT-GAP-006 fix) | **UNVERIFIED** |
 | `/login` | IMPLEMENTED | **UNVERIFIED** |
 | `/logout` | IMPLEMENTED | **UNVERIFIED** |
 | `/marketing` | (not listed) | **UNVERIFIED** |

@@ -4,11 +4,15 @@ import { ListScreenTemplate } from '@/components/layout';
 import { statusTone } from '@/utils/statusTone';
 import { dateText, money } from '@/utils/format';
 
-export function RefundsScreen() {
+/**
+ * Web `/sales/returns` list. Create flow (`/sales/returns/create`) is sale-driven on mobile:
+ * open a completed sale → Partial/Full refund (same as web saleId deep-link).
+ */
+export function RefundsScreen({ navigation }: { navigation?: any }) {
   return (
     <ListScreenTemplate<Record<string, unknown>>
       title="المرتجعات"
-      subtitle="لإنشاء مرتجع جزئي، افتح تفاصيل البيع من قائمة المبيعات ثم اختر «مرتجع جزئي»."
+      subtitle="لإنشاء مرتجع جزئي أو كامل: افتح تفاصيل البيع من قائمة المبيعات."
       moduleIcon="refunds"
       loader={refundsAPI.getAll}
       itemTitle={(item) => `مرتجع ${item.invoice_number ?? item.id}`}
@@ -17,6 +21,20 @@ export function RefundsScreen() {
       itemMetric={(item) => money(item.amount ?? item.total ?? 0)}
       itemBadge={(item) => ({ label: String(item.status ?? 'مسجل'), tone: statusTone(item.status) })}
       emptyTitle="لا توجد مرتجعات"
+      emptyCtaLabel={navigation ? 'فتح المبيعات' : undefined}
+      onEmptyCta={
+        navigation
+          ? () => {
+              // Prefer Sales tab if present in root; otherwise stay on More with message path.
+              const parent = navigation.getParent?.();
+              if (parent?.navigate) {
+                parent.navigate('SalesTab');
+                return;
+              }
+              navigation.navigate('SalesByProduct');
+            }
+          : undefined
+      }
     />
   );
 }

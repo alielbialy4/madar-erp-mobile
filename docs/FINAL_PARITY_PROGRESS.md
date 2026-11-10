@@ -68,8 +68,24 @@ Continue `/pos` (multi-register gate, promotions/coupons/gift cards, offline que
 - Auto-poll / offline tracking cache (web ~25s poll)
 - Live/device verification still BLOCKED
 
+## Checkpoint — `/sales` + returns
+
+**Date:** 2026-11-10  
+**Status:** `/sales` → **PARTIAL**; `/sales/returns` → **PARTIAL**
+
+### Gaps closed
+
+1. Sales list filters: status, payment_type, order_type, from/to date
+2. Returns empty-state CTA → SalesTab; create path documented via sale detail
+
+### Remaining
+
+- Full-refund source/register picker parity with partial-return form
+- Advanced sales filters (customer/user/shift)
+- Live financial refund verification
+
 ## Running verdict
 
-**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; 2/149 PARTIAL)
+**PARTIAL PARITY — REMAINING WORK** (0/149 VERIFIED; ~4/149 PARTIAL including returns)
 
 Do not claim FULL FUNCTIONAL PARITY VERIFIED.

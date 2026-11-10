@@ -25,8 +25,8 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | N/A (dev/error) | **6** |
 | Report nested routes | **53** |
 | Rows VERIFIED | **0** |
-| Rows PARTIAL | **2** (`/pos`, `/delivery`) |
-| Rows NOT AUDITED | **147** |
+| Rows PARTIAL | **3** (`/pos`, `/delivery`, `/sales`) |
+| Rows NOT AUDITED | **146** |
 | Evidence-backed functional parity % | **0%** = 0 VERIFIED / 149 applicable |
 
 ## External blockers (carry-forward hypotheses to re-verify)
@@ -172,12 +172,12 @@ Statuses: `NOT AUDITED` / `MISSING` / `PARTIAL` / `IMPLEMENTED BUT UNVERIFIED` /
 | `/reports/suppliers/payments` | mapped `/reports/suppliers/payments` | — | — | NOT AUDITED |
 | `/reports/suppliers/requisitions` | mapped `/reports/suppliers/requisitions` | — | — | NOT AUDITED |
 | `/reports/treasury` | mapped `/reports/treasury` | — | — | NOT AUDITED |
-| `/sales` | mapped `/sales` | — | — | NOT AUDITED |
+| `/sales` | mapped `/sales` | `front/src/pages/Sales/list` | `screens/sales/SalesScreen.tsx`, `SaleDetailScreen.tsx` | PARTIAL |
 | `/sales-channels` | mapped `/sales-channels` | — | — | NOT AUDITED |
 | `/sales/:id` | UNMAPPED — investigate | — | — | NOT AUDITED |
 | `/sales/layaway` | mapped `/sales/layaway` | — | — | NOT AUDITED |
 | `/sales/products` | mapped `/sales/products` | — | — | NOT AUDITED |
-| `/sales/returns` | mapped `/sales/returns` | — | — | NOT AUDITED |
+| `/sales/returns` | mapped `/sales/returns` → Refunds | `Sales/Returns/list` | `screens/refunds/RefundsScreen.tsx` | PARTIAL |
 | `/sales/returns/create` | mapped `/sales/returns/create` | — | — | NOT AUDITED |
 | `/settings` | mapped `/settings` | — | — | NOT AUDITED |
 | `/shifts` | mapped `/shifts` | — | — | NOT AUDITED |
@@ -236,5 +236,22 @@ _Entries appended as pages are opened, compared, fixed, and evidenced._
 | 6 | Board/KPI lane UX | Visual | N/A mobile list adaptation |
 
 **Tests:** `deliveryCodCollect.spec.ts`, `deliveryStatus.spec.ts`, `tsc --noEmit`  
+**Final status:** **PARTIAL**
+
+### `/sales` — PARTIAL (2026-11-10)
+
+**Web:** `pages/Sales/list`, `details`, Returns form  
+**Mobile:** `SalesScreen`, `SaleDetailScreen`, `PartialRefundScreen`, `RefundsScreen`  
+**APIs:** `GET /sales`, sale detail/timeline, `POST /pos/sales/:id/refund`, partial-refund + preview
+
+| # | Finding | Risk | Status |
+|---|---|---|---|
+| 1 | Sales list lacked status/payment/order/date filters | Ops can't find invoices | **FIXED** — `buildSalesListParams` + filters UI |
+| 2 | Partial refund path exists with preview/register/source | — | Present (prior); not live-verified |
+| 3 | Full refund is client_uuid-only (no source picker like partial) | Financial UX | Remaining gap vs rich web return form for full refund sources |
+| 4 | `/sales/returns/create` maps to Refunds list only | Entry UX | Documented — create via sale detail; empty CTA → SalesTab |
+| 5 | Advanced filters (customer/user/shift/branch global) | Ops | Remaining |
+
+**Tests:** `salesListFilters.spec.ts`, `tsc --noEmit`  
 **Final status:** **PARTIAL**
 

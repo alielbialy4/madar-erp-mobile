@@ -289,7 +289,7 @@ Reports family matrix promoted to IMPLEMENTED BUT UNVERIFIED (definitions/nav ev
 ## Exact resume (2026-11-10)
 
 - Branch: `audit/mobile-zero-gap-page-parity`
-- Tip: `497fe4bf`
+- Tip: `43fa78fd`
 - Matrix: 0 NOT AUDITED / 33 PARTIAL / 112 IBU / 0 VERIFIED / 4 N/A
 - Live tenant/device: still BLOCKED → cannot promote to VERIFIED
 - Next: adversarial financial fixtures + deep behavior audits on PARTIAL pages; device when unblocked

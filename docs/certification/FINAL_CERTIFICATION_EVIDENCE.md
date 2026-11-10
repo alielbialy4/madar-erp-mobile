@@ -125,6 +125,7 @@ Preliminary applicable vs not-applicable:
 | CERT-GAP-006 | Medium | Kitchen ticket deep link | `/kitchen/ticket/:id` was wrongly mapped to `KitchenPrintJobs` (literal path key, never matched dynamic IDs; wrong screen) | Fixed → `KitchenTicketPreview`; live UNVERIFIED |
 | CERT-GAP-007 | Low | Marketing hub + supplier `/report/:id` | Index `/marketing` and suppliers `/report/:id` lacked mobile deep-nav | Mapped to Promotions / SupplierReport; live UNVERIFIED |
 | CERT-NOTE-002 | Info | Device tooling | `simctl` unavailable (Xcode CLT); `adb devices` empty; android/ios folders present | Phase 5–7 **UNVERIFIED / BLOCKED** on hardware & simulators |
+| BUILD-ANDROID-001 | High (tooling) | Phase 8 Android assemble | `./gradlew :app:assembleDebug` **FAILED** — `expo-autolinking-settings-plugin` Kotlin compile errors (`AutolinkingCommandBuilder` unresolved, etc.) | **FAIL** (build gate); not hidden |
 | CERT-NOTE-001 | Info | Vaults archive | Web `/vaults/archive` → Navigate to `/financial-accounts` (retired) | **NOT APPLICABLE WITH JUSTIFICATION** once mobile maps equivalently |
 
 ---
@@ -135,7 +136,9 @@ Preliminary applicable vs not-applicable:
 
 Live execution phases additionally **BLOCKED — EXTERNAL VERIFICATION DEPENDENCIES** (CERT-GAP-004).
 
-Checkpoint metrics: **0/148** route PASS · focused upgrade/nav/journal specs exit 0 · lint exit 1 (206 errors) · API auth/health 404 · no live Phase-2 PASS.
+Checkpoint metrics: **0/148** route PASS · `npm run test:unit` exit 0 · lint exit 1 (206 errors) · API `tenant_not_found` without slug · Android assemble **FAIL** · no live Phase-2 PASS.
+
+Running verdict remains: **NOT CERTIFIED — FUNCTIONAL DEFECTS REMAIN** (Android build FAIL + live tenant BLOCKED; code remediations for upgrade/cutover/offline takeaway/nav do not equal PASS).
 
 ---
 

@@ -1,7 +1,7 @@
 # MADAR MOBILE — FINAL CERTIFICATION MATRIX
 
 _Independent certification — started 2026-11-10_  
-_Mobile HEAD: `45f5dcd7` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
+_Mobile HEAD: `d01a58a0` on `cert/mobile-final-independent-verification`_ (baseline fork tip `624230b4`)  
 _Web HEAD: `7771a489` · Backend HEAD: `8fb5d22` (READ ONLY)_
 
 Statuses: `PASS` / `FAIL` / `BLOCKED` / `UNVERIFIED` / `NOT APPLICABLE WITH JUSTIFICATION`
@@ -28,6 +28,7 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Unit fixture suites executed (`npm run test:unit`) | **exit 0** | Re-run 2026-11-10; TAP `# fail 0` |
 | iOS device/simulator certification | **BLOCKED** | `simctl` unavailable (Xcode CLT) |
 | Android device/emulator certification | **BLOCKED** | `adb devices` empty |
+| Android `assembleDebug` | **FAIL** | BUILD-ANDROID-001: expo-autolinking Kotlin compile failure |
 | Evidence-backed functional parity % | **0%** = (0 PASS) / (148 applicable) | Unverified excluded from numerator |
 
 ---
@@ -45,7 +46,8 @@ Evidence log: `FINAL_CERTIFICATION_EVIDENCE.md`.
 | Multi-register upgrade/cutover | `/branches/:id/multi-register-upgrade`, `register-cutover` | `BranchMultiRegisterUpgradeScreen` + `BranchMultiRegisterCutoverScreen` + nav | preflight/upgrade + readiness/transition | U-NAV-002 / U-API-MR-001 exit 0 | Code + unit/nav only — **no live** | — | Medium | Vault adopt/reclassify UI thinner than web; live mutation forbidden | **UNVERIFIED** (implemented; not live-certified) |
 | Pending takeaway offline journal | POS pending takeaway offline-sync | lean `pendingTakeawayJournal` + `flushPendingTakeawayJournal` in `syncAll` | `/pos/takeaway/pending/offline-sync` | U-FIN-005 journal map exit 0 | Fixture/unit only | — | **Critical** | Kitchen-intent FSM incomplete; no chaos/live ledger | **UNVERIFIED** |
 | Register session deep link | `/register-sessions/:id` | `RegisterSessionDetail` + dynamic nav map | session APIs | U-NAV-001 | Nav unit only | — | Medium | Live open unproven | **UNVERIFIED** |
-| Backup | `/backup` | `BackupInfoScreen` | admin backup | none | Info screen only | — | High if mutable | Intentionally non-executing? | **BLOCKED** pending confirm no destructive actions |
+| Backup | `/backup` | `BackupInfoScreen` (info-only; no mutate CTA) | admin backup (web) | code inspect | Explicitly redirects operators to desktop web | — | High if mutable | Mobile intentionally non-executing (safety) | **NOT APPLICABLE WITH JUSTIFICATION** (mutate on web only; mobile info screen verified by code) |
+| Android native build | n/a | Expo android project | n/a | `./gradlew :app:assembleDebug` | Exit non-zero — Kotlin autolinking plugin errors | Android | Tooling | Blocks device install from this tree | **FAIL** |
 | Vaults archive | `/vaults/archive` | maps to `FinancialAccounts` (web redirect parity) | — | U-NAV-001 | Web Navigate→financial-accounts confirmed | — | Low | Redirect parity unit-tested | **NOT APPLICABLE WITH JUSTIFICATION** |
 | Customer display | secondary window | none | local | none | — | Hardware | N/A hardware | **NOT APPLICABLE WITH JUSTIFICATION** (no mobile secondary-display hardware path) |
 | Intelligence overview sections | `/intelligence` | `IntelligenceScreen` | `/intelligence/overview` | none live | Screen exists; channel/product sections may be WIP in stash | — | Low (display-only) | Must not invent money client-side | **UNVERIFIED** |

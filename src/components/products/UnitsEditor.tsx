@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppButton, AppInput } from '@/components/ui';
@@ -21,6 +22,7 @@ const defaultUnit = (): ProductUnitInput => ({
 
 export function UnitsEditor({ value, onChange, embedded }: Props) {
   const c = useColors();
+  const { t } = useTranslation();
   const styles = useMemo(() => createEditorStyles(c), [c]);
   const rows = value.length > 0 ? value : [defaultUnit()];
 
@@ -30,6 +32,7 @@ export function UnitsEditor({ value, onChange, embedded }: Props) {
       next.forEach((u, i) => {
         next[i] = { ...u, is_base: i === index };
       });
+      next[index] = { ...next[index], selling_price: null };
     }
     onChange(next);
   };
@@ -54,6 +57,18 @@ export function UnitsEditor({ value, onChange, embedded }: Props) {
             onChangeText={(t) => update(index, { factor_to_base: Number(t) || 1 })}
             keyboardType="decimal-pad"
           />
+          {!unit.is_base ? (
+            <AppInput
+              label={t('productForm.unitSellingPrice')}
+              value={unit.selling_price == null ? '' : String(unit.selling_price)}
+              onChangeText={(text) => update(index, { selling_price: text === '' ? null : text })}
+              keyboardType="decimal-pad"
+            />
+          ) : (
+            <Text style={{ color: c.textMuted, fontSize: 12 }}>
+              {t('productForm.baseUnitUsesProductPrice')}
+            </Text>
+          )}
           <AppInput
             label="باركود الوحدة"
             value={unit.barcode ?? ''}

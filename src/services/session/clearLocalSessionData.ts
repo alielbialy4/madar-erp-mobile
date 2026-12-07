@@ -1,23 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { storageKeys } from '@/services/storage/keys';
 import { secureDelete } from '@/services/storage/secure';
+import { shouldPreserveAfterSessionClear } from '@/utils/sessionStoragePolicy';
 
-/** Device UX preferences — not tenant/account scoped. */
-const PRESERVED_STORAGE_KEYS = new Set(['erb-theme']);
+/** Offline business rows survive session cleanup and are owner-scoped before display or sync. */
 
 const FALLBACK_KEYS = [
   ...Object.values(storageKeys),
   storageKeys.heldCartsLocal,
   storageKeys.recentRoutes,
   storageKeys.reportsRecent,
-];
+].filter((key) => !shouldPreserveAfterSessionClear(key));
 
 export async function clearPersistedAppData(): Promise<void> {
   await secureDelete(storageKeys.authSession);
 
   try {
     const allKeys = await AsyncStorage.getAllKeys();
-    const remove = allKeys.filter((key) => !PRESERVED_STORAGE_KEYS.has(key));
+    const remove = allKeys.filter((key) => !shouldPreserveAfterSessionClear(key));
     if (remove.length > 0) {
       await AsyncStorage.multiRemove(remove);
     }

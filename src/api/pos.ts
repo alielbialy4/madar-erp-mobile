@@ -23,11 +23,13 @@ export const posAPI = {
     post<
       {
         client_uuid: string;
-        status: 'created' | 'duplicate' | 'error';
+        status: 'created' | 'duplicate' | 'error' | 'conflict';
         sale_id?: number;
         invoice_number?: string | null;
         print_sequence?: number | null;
         message?: string;
+        code?: string;
+        allowed_actions?: string[];
       }[]
     >('/sync/offline-orders', { orders }, branchId ? { 'X-Branch-Id': branchId } : undefined)
   ),

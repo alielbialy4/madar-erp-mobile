@@ -57,6 +57,7 @@ type PosState = {
   error: string | null;
   lastSyncedAt: string | null;
   priceDefiningOptionsVersion: number | null;
+  serviceChargePolicySnapshot: string | null;
   pendingOrders: OfflinePosOrderRecord[];
   walletBalance: number | null;
   pointsBalance: number | null;
@@ -228,6 +229,10 @@ function applyCatalogToState(catalog: import('@/types/api').PosCatalog, lastSync
     defaultWarehouseId: resolveDefaultWarehouseId(catalog),
     lastSyncedAt,
     priceDefiningOptionsVersion: Number(catalog.price_defining_options_version ?? 0) || null,
+    serviceChargePolicySnapshot:
+      typeof catalog.service_charge_policy_snapshot === 'string' && catalog.service_charge_policy_snapshot.trim() !== ''
+        ? catalog.service_charge_policy_snapshot
+        : null,
     loading: false,
     error: null,
   };
@@ -253,6 +258,7 @@ export const usePosStore = create<PosState>((set, get) => ({
   error: null,
   lastSyncedAt: null,
   priceDefiningOptionsVersion: null,
+  serviceChargePolicySnapshot: null,
   pendingOrders: [],
   walletBalance: null,
   pointsBalance: null,
@@ -524,12 +530,15 @@ export const usePosStore = create<PosState>((set, get) => ({
       }
       try {
         const user = useAuthStore.getState().user;
+        const tenantSlug = useAuthStore.getState().tenantSlug;
         const branch = useBranchStore.getState().activeBranch;
         await saveOfflinePosOrder({
           payload,
           branchId,
           shiftId,
           cashierId: user?.id ?? null,
+          ownerUserId: user?.id ?? null,
+          ownerTenantSlug: tenantSlug,
           coupon: get().appliedCoupon?.coupon ?? null,
           couponDiscount: get().appliedCoupon?.discount,
           cartLines: cart,
@@ -537,6 +546,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           branchName: branch?.name,
           cashierName: user?.name,
           catalogSettings: get().catalogSettings,
+          serviceChargePolicySnapshot: get().serviceChargePolicySnapshot,
           priceDefiningOptionsVersion,
         });
         await get().refreshPendingOrders();
@@ -733,6 +743,7 @@ export const usePosStore = create<PosState>((set, get) => ({
       loading: false,
       error: null,
       lastSyncedAt: null,
+      serviceChargePolicySnapshot: null,
       pendingOrders: [],
       walletBalance: null,
       pointsBalance: null,

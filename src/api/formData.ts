@@ -83,12 +83,17 @@ export function buildProductFormData(data: ProductPayload, forUpdate = false): F
   if (data.default_warehouse_id !== undefined) {
     formData.append('default_warehouse_id', data.default_warehouse_id == null ? '' : data.default_warehouse_id);
   }
-  if (data.storage_type) formData.append('storage_type', data.storage_type);
-  if (data.default_shelf_life_days != null) formData.append('default_shelf_life_days', String(data.default_shelf_life_days));
+  if (data.storage_type !== undefined) formData.append('storage_type', data.storage_type ?? '');
+  if (data.default_shelf_life_days !== undefined) {
+    formData.append(
+      'default_shelf_life_days',
+      data.default_shelf_life_days == null ? '' : String(data.default_shelf_life_days),
+    );
+  }
   if (data.specs) {
     Object.entries(data.specs).forEach(([key, value]) => {
-      if (!key || value === null || value === undefined || String(value).trim() === '') return;
-      formData.append(`specs[${key}]`, String(value));
+      if (!key || value === undefined) return;
+      formData.append(`specs[${key}]`, value === null ? '' : String(value));
     });
   }
   formData.append('min_stock_alert', String(tracks ? data.min_stock_alert : 0));
@@ -109,6 +114,7 @@ export function buildProductFormData(data: ProductPayload, forUpdate = false): F
     if (u.id) formData.append(`units[${idx}][id]`, String(u.id));
     formData.append(`units[${idx}][name]`, u.name);
     formData.append(`units[${idx}][factor_to_base]`, String(u.factor_to_base));
+    formData.append(`units[${idx}][selling_price]`, u.is_base || u.selling_price == null ? '' : String(u.selling_price));
     formData.append(`units[${idx}][is_base]`, u.is_base ? '1' : '0');
     if (u.barcode) formData.append(`units[${idx}][barcode]`, u.barcode);
   });

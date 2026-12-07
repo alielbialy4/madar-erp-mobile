@@ -1,9 +1,13 @@
 import { storageGet, storageKeys, storageSet } from '@/services/storage';
 import { createUuid } from '@/utils/uuid';
+import { getCurrentOfflineOwner } from './offlineOwnership';
+import { isOfflineRecordOwnedBy } from '@/utils/offlineOwnership';
 
 export type OfflineTableOp = {
   id: string;
   client_uuid: string;
+  owner_user_id?: number | null;
+  owner_tenant_slug?: string | null;
   branch_id?: string | null;
   op_type: string;
   payload: unknown;
@@ -19,10 +23,16 @@ function isTableOp(item: unknown): item is OfflineTableOp {
   return Boolean(row.id && row.client_uuid && row.op_type && row.status);
 }
 
-export async function getTableOpsQueue(): Promise<OfflineTableOp[]> {
+async function readTableOpsQueue(): Promise<OfflineTableOp[]> {
   const raw = await storageGet<OfflineTableOp[]>(storageKeys.offlineTableOps);
   if (!Array.isArray(raw)) return [];
   return raw.filter(isTableOp);
+}
+
+/** Return only table work owned by the current signed-in user and tenant. */
+export async function getTableOpsQueue(): Promise<OfflineTableOp[]> {
+  const [queue, owner] = await Promise.all([readTableOpsQueue(), getCurrentOfflineOwner()]);
+  return queue.filter((item) => isOfflineRecordOwnedBy(item, owner));
 }
 
 export async function getFailedTableOps(): Promise<OfflineTableOp[]> {
@@ -33,9 +43,12 @@ export async function getFailedTableOps(): Promise<OfflineTableOp[]> {
 export async function enqueueTableOp(
   input: Omit<OfflineTableOp, 'id' | 'client_uuid' | 'created_at_local' | 'retry_count' | 'status'>,
 ): Promise<OfflineTableOp> {
-  const queue = await getTableOpsQueue();
+  const queue = await readTableOpsQueue();
+  const owner = await getCurrentOfflineOwner();
   const row: OfflineTableOp = {
     ...input,
+    owner_user_id: input.owner_user_id ?? owner.userId,
+    owner_tenant_slug: input.owner_tenant_slug ?? owner.tenantSlug,
     id: createUuid(),
     client_uuid: createUuid(),
     created_at_local: new Date().toISOString(),
@@ -47,10 +60,12 @@ export async function enqueueTableOp(
 }
 
 export async function moveFailedTableOpsToPending(ids?: Set<string>): Promise<number> {
-  const queue = await getTableOpsQueue();
+  const queue = await readTableOpsQueue();
+  const owner = await getCurrentOfflineOwner();
   let count = 0;
   const next = queue.map((item) => {
     if (item.status !== 'failed') return item;
+    if (!isOfflineRecordOwnedBy(item, owner)) return item;
     if (ids && !ids.has(item.id)) return item;
     count += 1;
     return { ...item, status: 'pending' as const, last_error: null };
@@ -60,7 +75,7 @@ export async function moveFailedTableOpsToPending(ids?: Set<string>): Promise<nu
 }
 
 export async function removeFailedTableOpById(id: string): Promise<void> {
-  const queue = await getTableOpsQueue();
+  const queue = await readTableOpsQueue();
   await storageSet(
     storageKeys.offlineTableOps,
     queue.filter((item) => item.id !== id),
@@ -68,7 +83,7 @@ export async function removeFailedTableOpById(id: string): Promise<void> {
 }
 
 export async function markTableOpFailed(id: string, message: string): Promise<void> {
-  const queue = await getTableOpsQueue();
+  const queue = await readTableOpsQueue();
   await storageSet(
     storageKeys.offlineTableOps,
     queue.map((item) =>

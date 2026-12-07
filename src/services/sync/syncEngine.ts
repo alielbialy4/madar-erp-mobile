@@ -6,6 +6,7 @@ import {
   getOrdersForSync,
   markOrderSynced,
   markOrdersSyncing,
+  quarantinePendingOrder,
   removePendingOrders,
   resetOrdersToPending,
   resetSyncingOrdersToPending,
@@ -15,6 +16,8 @@ import { getOfflineQueue, markOfflineMutationFailed, removeOfflineMutations } fr
 import { apiClient } from '@/api/client';
 import { printEngine } from '@/services/printing/printEngine';
 import type { OfflinePosOrderRecord } from '@/types/offline';
+import { getCurrentOfflineOwner } from '@/services/offline/offlineOwnership';
+import { isOfflineRecordOwnedBy } from '@/utils/offlineOwnership';
 
 let syncing = false;
 let intervalId: ReturnType<typeof setInterval> | null = null;
@@ -47,10 +50,12 @@ export function canSync(): { ok: boolean; reason?: string } {
 
 export async function syncOfflineMutations(): Promise<SyncResult> {
   const queue = await getOfflineQueue();
-  if (!queue.length) return { pushed: 0, errors: [] };
+  const owner = await getCurrentOfflineOwner();
+  const ownedQueue = queue.filter((item) => isOfflineRecordOwnedBy(item, owner));
+  if (!ownedQueue.length) return { pushed: 0, errors: [] };
   const errors: string[] = [];
   const done = new Set<string>();
-  for (const item of queue.filter((q) => q.status === 'pending')) {
+  for (const item of ownedQueue.filter((q) => q.status === 'pending')) {
     try {
       await apiClient.request({
         url: item.url,
@@ -145,6 +150,15 @@ export async function syncPendingPosOrders(): Promise<SyncResult> {
             done.add(row.client_uuid);
             pushed += 1;
             await markOrderSynced(row.client_uuid, row.sale_id, row.invoice_number ?? null);
+          } else if (row.status === 'conflict') {
+            const msg = row.message ?? 'طلب المزامنة يحتاج مراجعة';
+            errors.push(`${row.client_uuid}: ${msg}`);
+            failed.add(row.client_uuid);
+            await quarantinePendingOrder(row.client_uuid, {
+              code: row.code ?? 'SERVER_CONFLICT',
+              allowedActions: row.allowed_actions,
+              message: msg,
+            });
           } else if (row.status === 'error') {
             const msg = row.message ?? 'فشل مزامنة الطلب';
             errors.push(`${row.client_uuid}: ${msg}`);

@@ -2,6 +2,11 @@ import type { ActiveShift, ApiEnvelope, ListParams } from '@/types/api';
 import type { ClosePreview, CurrentMeta, ShiftDetailedSummary, ShiftFilterUser, ShiftListRow } from '@/types/shifts';
 import { get, post } from './client';
 
+export type ShiftCloseResponseData = {
+  book1_reconciliation_status?: string | null;
+  book1_adjustment_deferred?: boolean;
+};
+
 export const shiftsAPI = {
   filterUsers: (params?: { branch_id?: string }) => get<ShiftFilterUser[]>('/shifts/filter-users', params),
   current: (branchId?: string | null) =>
@@ -32,6 +37,6 @@ export const shiftsAPI = {
       vault_settlement_direction?: 'deposit' | 'withdraw';
       notes?: string;
     },
-  ) => post(`/shifts/${shiftId}/close`, payload),
+  ) => post<ShiftCloseResponseData>(`/shifts/${shiftId}/close`, payload),
   getSummary: (shiftId: string, params?: { branch_id?: string }) => get<ShiftDetailedSummary>(`/shifts/${shiftId}/summary`, params),
 };

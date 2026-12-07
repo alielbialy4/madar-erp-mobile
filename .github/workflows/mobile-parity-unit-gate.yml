@@ -6,6 +6,17 @@ on:
     paths:
       - 'src/utils/**'
       - 'src/screens/**'
+      - 'src/api/**'
+      - 'src/components/**'
+      - 'src/hooks/**'
+      - 'src/types/**'
+      - 'src/i18n/locales/**'
+      - 'src/services/offline/**'
+      - 'src/services/sync/**'
+      - 'src/services/session/**'
+      - 'src/store/**'
+      - 'scripts/parity/**'
+      - 'scripts/check-mobile-locales.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mobile-parity-unit-gate.yml'
@@ -14,6 +25,17 @@ on:
     paths:
       - 'src/utils/**'
       - 'src/screens/**'
+      - 'src/api/**'
+      - 'src/components/**'
+      - 'src/hooks/**'
+      - 'src/types/**'
+      - 'src/i18n/locales/**'
+      - 'src/services/offline/**'
+      - 'src/services/sync/**'
+      - 'src/services/session/**'
+      - 'src/store/**'
+      - 'scripts/parity/**'
+      - 'scripts/check-mobile-locales.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mobile-parity-unit-gate.yml'
@@ -35,6 +57,14 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript safety
         run: npm run typecheck
+      - name: Product form request and parity contract
+        run: npm run test:product-parity-contract
+      - name: Supplier payment request and permission contracts
+        run: npm run test:supplier-payment-contract
+      - name: Fail-closed offline sync conflict policy
+        run: npm run test:offline-sync-safety
+      - name: Parity discovery key normalization
+        run: npm run test:parity-discovery
       - name: Run available focused mobile parity specs
         shell: bash
         run: |
@@ -60,7 +90,7 @@ jobs:
             src/utils/shiftOpenPayload.spec.ts; do
             if test -f "$spec"; then
               echo "::group::$spec"
-              npx --yes tsx@4.23.15 "$spec"
+              tsx "$spec"
               echo "::endgroup::"
               count=$((count+1))
             fi
@@ -70,3 +100,9 @@ jobs:
             exit 1
           fi
           echo "Completed $count focused parity specs."
+      - name: Full Mobile unit and printing regression suite
+        run: npm run test:unit
+      - name: Localization coverage for changed native flow
+        run: npm run check:locales
+      - name: Design token and shared UI adoption checks
+        run: npm run check:colors && npm run check:ui

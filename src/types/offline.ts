@@ -21,6 +21,8 @@ export type OfflinePosOrderRecord = {
   /** Idempotent key sent to backend as `client_uuid`. */
   client_order_id: string;
   client_uuid: string;
+  owner_user_id?: number | null;
+  owner_tenant_slug?: string | null;
   branch_id: string;
   shift_id?: string | null;
   pos_register_id?: string | null;
@@ -34,6 +36,8 @@ export type OfflinePosOrderRecord = {
   totals_snapshot: OrderTotalsSnapshot;
   payload: SalePayload & { sale_date: string };
   status: OfflineOrderSyncStatus;
+  conflict_code?: string | null;
+  allowed_actions?: string[] | null;
   server_sale_id?: number | null;
   server_invoice_number?: string | null;
   error_message?: string | null;
@@ -45,6 +49,9 @@ export type OfflinePosOrderRecord = {
 export type LegacyPendingOfflineOrder = SalePayload & {
   client_uuid: string;
   branch_id: string;
+  cashier_id?: number | null;
+  owner_user_id?: number | null;
+  owner_tenant_slug?: string | null;
   created_at_local: string;
   status: 'pending' | 'failed';
   last_error?: string | null;

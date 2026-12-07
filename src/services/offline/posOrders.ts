@@ -7,6 +7,9 @@ import type {
 } from '@/types/offline';
 import { storageGetArray, storageKeys, storageSet } from '@/services/storage';
 import { createUuid } from '@/utils/uuid';
+import { shouldRetryOfflineConflict } from '@/utils/offlineSyncConflictPolicy';
+import { getCurrentOfflineOwner } from './offlineOwnership';
+import { isOfflineRecordOwnedBy } from '@/utils/offlineOwnership';
 
 export type PendingOfflineOrder = OfflinePosOrderRecord;
 export type { OfflinePosOrderRecord };
@@ -20,6 +23,8 @@ export type CreateOfflineOrderInput = {
   couponDiscount?: number;
   posRegisterId?: string | null;
   registerSessionId?: string | null;
+  ownerUserId?: number | null;
+  ownerTenantSlug?: string | null;
 };
 
 function isLegacyOrder(row: unknown): row is LegacyPendingOfflineOrder {
@@ -33,6 +38,8 @@ function migrateLegacy(row: LegacyPendingOfflineOrder): OfflinePosOrderRecord {
     local_order_id: clientId,
     client_order_id: clientId,
     client_uuid: clientId,
+    owner_user_id: row.owner_user_id ?? row.cashier_id ?? null,
+    owner_tenant_slug: row.owner_tenant_slug ?? null,
     branch_id: row.branch_id,
     customer_id: row.customer_id ?? null,
     items: row.items,
@@ -72,21 +79,28 @@ async function readStoredOrderRows(): Promise<unknown[]> {
 export async function getPendingOrders(): Promise<OfflinePosOrderRecord[]> {
   const raw = await readStoredOrderRows();
   if (!raw.length) return [];
-  return normalizeRows(raw).filter((o) => o.status !== 'synced');
+  const owner = await getCurrentOfflineOwner();
+  return normalizeRows(raw).filter((o) =>
+    o.status !== 'synced' && isOfflineRecordOwnedBy(o, owner, o.cashier_id),
+  );
 }
 
 /** Orders eligible for push: pending, failed (retry), and stuck syncing from a prior crash. */
 export async function getOrdersForSync(): Promise<OfflinePosOrderRecord[]> {
   const orders = await getPendingOrders();
-  return orders.filter((o) => o.status === 'pending' || o.status === 'failed' || o.status === 'syncing');
+  return orders.filter((o) =>
+    o.status === 'pending' || o.status === 'syncing' ||
+    (o.status === 'failed' && shouldRetryOfflineConflict(o.conflict_code, o.allowed_actions)),
+  );
 }
 
 /** Recover orders left in `syncing` after app kill or partial API response. */
 export async function resetSyncingOrdersToPending(): Promise<number> {
   const orders = await getAllOfflineOrders();
+  const owner = await getCurrentOfflineOwner();
   let count = 0;
   const next = orders.map((item) => {
-    if (item.status !== 'syncing') return item;
+    if (item.status !== 'syncing' || !isOfflineRecordOwnedBy(item, owner, item.cashier_id)) return item;
     count += 1;
     return { ...item, status: 'pending' as OfflineOrderSyncStatus, error_message: item.error_message ?? null };
   });
@@ -165,6 +179,8 @@ export async function addPendingOrder(input: CreateOfflineOrderInput): Promise<O
     local_order_id: createUuid(),
     client_order_id: clientId,
     client_uuid: clientId,
+    owner_user_id: input.ownerUserId ?? input.cashierId ?? null,
+    owner_tenant_slug: input.ownerTenantSlug ?? null,
     branch_id: input.branchId,
     shift_id: input.shiftId ?? null,
     pos_register_id: registerId,
@@ -226,6 +242,8 @@ export async function markOrderSynced(
             server_invoice_number: serverInvoiceNumber ?? null,
             synced_at: syncedAt,
             error_message: null,
+            conflict_code: null,
+            allowed_actions: null,
           }
         : item,
     ),
@@ -245,12 +263,33 @@ export async function failPendingOrder(clientOrderId: string, message: string): 
   );
 }
 
+export async function quarantinePendingOrder(
+  clientOrderId: string,
+  input: { code: string; allowedActions?: string[] | null; message: string },
+): Promise<void> {
+  const orders = await getAllOfflineOrders();
+  await persistOrders(
+    orders.map((item) => item.client_order_id === clientOrderId
+      ? {
+          ...item,
+          status: 'failed' as OfflineOrderSyncStatus,
+          error_message: input.message,
+          conflict_code: input.code,
+          allowed_actions: input.allowedActions ?? null,
+        }
+      : item),
+  );
+}
+
 export async function retryFailedOrders(ids?: Set<string>): Promise<number> {
   const orders = await getAllOfflineOrders();
+  const owner = await getCurrentOfflineOwner();
   let count = 0;
   await persistOrders(
     orders.map((item) => {
-      const shouldRetry = item.status === 'failed' && (!ids || ids.has(item.client_order_id));
+      const shouldRetry = item.status === 'failed' && (!ids || ids.has(item.client_order_id)) &&
+        isOfflineRecordOwnedBy(item, owner, item.cashier_id) &&
+        shouldRetryOfflineConflict(item.conflict_code, item.allowed_actions);
       if (!shouldRetry) return item;
       count += 1;
       return { ...item, status: 'pending' as OfflineOrderSyncStatus, error_message: null };

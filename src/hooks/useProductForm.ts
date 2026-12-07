@@ -19,6 +19,8 @@ import {
 import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
+import { buildRawMaterialSpecs } from '@/utils/productRawMaterialSpecs';
+import { isValidOptionalUnitSellingPrice } from '@/utils/productUnitPrice';
 import type {
   Category,
   InventoryMode,
@@ -40,7 +42,8 @@ type Options = {
 export function useProductForm({ id, initialRawMaterial }: Options) {
   const isEdit = Boolean(id);
   const [rawMaterialMode, setRawMaterialMode] = useState(initialRawMaterial ?? false);
-  const [loading, setLoading] = useState(isEdit);
+  const [loadedProductId, setLoadedProductId] = useState<number | null>(null);
+  const loading = isEdit && loadedProductId !== id;
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [sectionError, setSectionError] = useState<string | null>(null);
@@ -71,6 +74,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
   const [specBrand, setSpecBrand] = useState('');
   const [specGrade, setSpecGrade] = useState('');
   const [specOrigin, setSpecOrigin] = useState('');
+  const [existingSpecs, setExistingSpecs] = useState<unknown>({});
   const [productionDate, setProductionDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [shelfLifeMonths, setShelfLifeMonths] = useState('');
@@ -206,18 +210,6 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
   );
 
   useEffect(() => {
-    if (!rawMaterialMode) return;
-    setInventoryModeState('stock_product');
-    setTrackInventory(true);
-    setSellingPrice('0');
-    setFeatured(false);
-    setIsPromotional(false);
-    setIsSellable(false);
-    setIsPurchasable(true);
-    setIsRecipeIngredient(true);
-  }, [rawMaterialMode]);
-
-  useEffect(() => {
     categoriesAPI.getAll({ per_page: 200 }).then((res) => setCategories(extractArray<Category>(res))).catch(() => {});
     warehousesAPI.list({ active_only: true }).then((res) => {
       setWarehouses(extractArray<{ id: string; name: string }>(res).map((w) => ({ id: String(w.id), name: String(w.name) })));
@@ -229,10 +221,11 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
+    let active = true;
     productsAPI
       .getById(id)
       .then((res) => {
+        if (!active) return;
         const p = extractData<Product>(res);
         if (!p) return;
         const loadedRole = (p.product_role ?? 'sellable_product') as ProductRole;
@@ -246,20 +239,21 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         setDescription(p.description ?? '');
         setCategoryId(loadedIsRaw ? null : p.category_id ? String(p.category_id) : null);
         const specs = p.specs && typeof p.specs === 'object' ? (p.specs as Record<string, unknown>) : {};
+        setExistingSpecs(specs);
         setTrackBatch(Boolean(p.track_batch));
         setStorageType(p.storage_type ? String(p.storage_type) : null);
         setPreferredSupplierId(p.preferred_supplier_id != null ? String(p.preferred_supplier_id) : null);
         setDefaultWarehouseId(p.default_warehouse_id != null ? String(p.default_warehouse_id) : null);
-        setSpecBrand(specs.brand ? String(specs.brand) : '');
-        setSpecGrade(specs.grade ? String(specs.grade) : '');
-        setSpecOrigin(specs.origin ? String(specs.origin) : '');
+        setSpecBrand(specs.brand != null ? String(specs.brand) : '');
+        setSpecGrade(specs.grade != null ? String(specs.grade) : '');
+        setSpecOrigin(specs.origin != null ? String(specs.origin) : '');
         setRecipeCostPreview(p.recipe_costing?.recipe_cost != null ? Number(p.recipe_costing.recipe_cost) : null);
         setProductionDate(specs.production_date ? String(specs.production_date) : '');
         setExpiryDate(specs.expiry_date ? String(specs.expiry_date) : '');
         setShelfLifeMonths(
-          specs.shelf_life_months
+          specs.shelf_life_months != null
             ? String(specs.shelf_life_months)
-            : p.default_shelf_life_days != null && Number(p.default_shelf_life_days) > 0
+            : p.default_shelf_life_days != null
               ? String(Math.round(Number(p.default_shelf_life_days) / 30))
               : '',
         );
@@ -285,6 +279,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
                 id: u.id,
                 name: u.name,
                 factor_to_base: Number(u.factor_to_base ?? 1),
+              selling_price: u.selling_price != null && u.selling_price !== '' ? Number(u.selling_price) : null,
                 is_base: Boolean(u.is_base),
                 barcode: u.barcode ?? undefined,
               }))
@@ -327,8 +322,13 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
           })),
         );
       })
-      .catch((err) => setFormError(normalizeApiError(err).message))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (active) setFormError(normalizeApiError(err).message);
+      })
+      .finally(() => {
+        if (active) setLoadedProductId(id);
+      });
+    return () => { active = false; };
   }, [id, setOptionGroups]);
 
   const buildPayload = useCallback(
@@ -338,16 +338,18 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       const baseUnits = cleanUnits.length > 0 ? cleanUnits : rawMaterialMode ? rawMaterialUnits() : defaultUnits();
       const effectiveInventoryMode: InventoryMode = rawMaterialMode ? 'stock_product' : inventoryMode;
       const isStockMode = effectiveInventoryMode === 'stock_product';
-      const shelfMonthsNumber = Number(shelfLifeMonths) || 0;
+      const shelfMonths = shelfLifeMonths.trim() === '' || !Number.isFinite(Number(shelfLifeMonths))
+        ? null
+        : Math.max(0, Number(shelfLifeMonths));
       const rawSpecs = rawMaterialMode
-        ? {
-            ...(productionDate ? { production_date: productionDate } : {}),
-            ...(expiryDate ? { expiry_date: expiryDate } : {}),
-            ...(shelfMonthsNumber > 0 ? { shelf_life_months: shelfMonthsNumber } : {}),
-            ...(specBrand.trim() ? { brand: specBrand.trim() } : {}),
-            ...(specGrade.trim() ? { grade: specGrade.trim() } : {}),
-            ...(specOrigin.trim() ? { origin: specOrigin.trim() } : {}),
-          }
+        ? buildRawMaterialSpecs(existingSpecs, {
+            production_date: productionDate.trim() || null,
+            expiry_date: expiryDate.trim() || null,
+            shelf_life_months: shelfMonths,
+            brand: specBrand.trim() || null,
+            grade: specGrade.trim() || null,
+            origin: specOrigin.trim() || null,
+          })
         : undefined;
 
       const normalizedGroups = rawMaterialMode ? [] : optionGroups.filter((g) => g.title.trim());
@@ -376,10 +378,14 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         track_inventory: isStockMode,
         track_expiry: isStockMode && trackExpiry,
         track_batch: rawMaterialMode ? trackBatch : undefined,
-        storage_type: rawMaterialMode && storageType ? storageType : undefined,
-        preferred_supplier_id: rawMaterialMode && preferredSupplierId ? Number(preferredSupplierId) : undefined,
-        default_warehouse_id: rawMaterialMode && defaultWarehouseId ? defaultWarehouseId : undefined,
-        default_shelf_life_days: rawMaterialMode && shelfMonthsNumber > 0 ? Math.round(shelfMonthsNumber * 30) : undefined,
+        storage_type: rawMaterialMode ? storageType : undefined,
+        preferred_supplier_id: rawMaterialMode
+          ? preferredSupplierId ? Number(preferredSupplierId) : null
+          : undefined,
+        default_warehouse_id: rawMaterialMode ? defaultWarehouseId : undefined,
+        default_shelf_life_days: rawMaterialMode
+          ? shelfMonths === null ? null : Math.round(shelfMonths * 30)
+          : undefined,
         specs: rawSpecs,
         active,
         featured: rawMaterialMode ? false : featured,
@@ -405,6 +411,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       specBrand,
       specGrade,
       specOrigin,
+      existingSpecs,
       name,
       description,
       categoryId,
@@ -450,6 +457,9 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     }
     const bases = units.filter((u) => u.is_base);
     if (bases.length !== 1) return { message: 'حدد وحدة أساسية واحدة', sectionKey: 'inventory' };
+    if (units.some((unit) => !unit.is_base && !isValidOptionalUnitSellingPrice(unit.selling_price))) {
+      return { message: 'سعر بيع الوحدة يجب أن يكون صفراً أو أكبر وبحد أقصى منزلتين عشريتين', sectionKey: 'inventory' };
+    }
     const recipeValidation = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active);
     if (recipeValidation.error) return { message: recipeValidation.error, sectionKey: 'recipe' };
     if (!rawMaterialMode) {

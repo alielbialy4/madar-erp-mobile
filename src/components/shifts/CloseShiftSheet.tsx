@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppBadge, AppButton, AppChip, AppInput, AppSelect, AppText } from '@/components/ui';
@@ -96,6 +97,7 @@ type Props = {
 export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }: Props) {
   const c = useColors();
   const toast = useToast();
+  const { t } = useTranslation();
   const [actualCash, setActualCash] = useState('');
   const [depositAmount, setDepositAmount] = useState('');
   const [depositFollowsActual, setDepositFollowsActual] = useState(true);
@@ -266,7 +268,7 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      await shiftsAPI.close(shift.id, {
+      const closeResponse = await shiftsAPI.close(shift.id, {
         actual_cash: amount,
         ...(drawerLedger
           ? {
@@ -277,6 +279,7 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
           : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
+      const book1ReviewRequired = closeResponse.data?.book1_adjustment_deferred === true;
 
       const printRes = await printShiftSummaryForShift(shift.id);
       const failedPrint = !printRes.ok;
@@ -295,6 +298,10 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
         } catch (err) {
           toast.show(normalizeApiError(err).message || 'فشل فتح الوردية التالية', 'warning');
         }
+      }
+
+      if (book1ReviewRequired) {
+        toast.show(t('pos.closeShift.book1ReviewRequired'), 'warning');
       }
 
       onSuccess();

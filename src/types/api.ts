@@ -85,6 +85,7 @@ export type ProductUnit = {
   id: number;
   name: string;
   factor_to_base?: number | string;
+  selling_price?: number | string | null;
   is_base?: boolean;
   barcode?: string | null;
 };
@@ -214,6 +215,7 @@ export type ProductUnitInput = {
   id?: number;
   name: string;
   factor_to_base: number;
+  selling_price?: number | string | null;
   is_base: boolean;
   barcode?: string;
 };
@@ -318,6 +320,8 @@ export type SaleItemPayload = {
 export type SalePayload = {
   /** Idempotency key for online create / offline sync. */
   client_uuid?: string;
+  /** Server-signed service-charge policy proof. Included only on offline sync. */
+  service_charge_policy_snapshot?: string | null;
   price_defining_options_version?: number;
   shift_id?: string | null;
   pos_register_id?: string | null;
@@ -389,6 +393,8 @@ export type PosCatalog = {
   generated_at?: string;
   version?: number;
   price_defining_options_version?: number;
+  /** Server-signed service-charge policy for safe offline historical pricing. */
+  service_charge_policy_snapshot?: string | null;
   branch_id?: string;
   branch?: Branch | null;
   pagination?: {

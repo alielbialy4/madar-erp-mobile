@@ -887,18 +887,29 @@ const dataTests = updateRoutes.map((route) => {
 });
 
 const previousDrift = readJson('MADAR-MOBILE-PLATFORM-DRIFT-REGISTER.json', {});
-const changedFiles = [];
+const changedFiles = Array.isArray(previousDrift.changedFiles) ? [...previousDrift.changedFiles] : [];
+const newlyChangedFiles = [];
 for (const name of ['backend', 'web', 'mobile']) {
   const old = previousDrift.sourceFingerprints?.[name] || {};
   const current = fingerprints[name];
   const names = new Set([...Object.keys(old), ...Object.keys(current)]);
   for (const file of names) {
     if (old[file] !== undefined && current[file] !== undefined && old[file] !== current[file]) {
-      changedFiles.push({ platform: name, path: file, previousFingerprint: old[file], currentFingerprint: current[file], affectedModule: file.split('/').slice(0, 3).join('/'), phase: 'UNASSIGNED: phase-specific impact review required', criticality: /payment|sale|refund|inventory|auth|permission|offline|sync|pos|shift|financial|ledger|pricing|checkout|cost|charge/i.test(file) ? 'REVIEW IMMEDIATELY' : 'REVIEW', status: 'NEW SOURCE DRIFT' });
+      newlyChangedFiles.push({ platform: name, path: file, previousFingerprint: old[file], currentFingerprint: current[file], affectedModule: file.split('/').slice(0, 3).join('/'), phase: 'UNASSIGNED: phase-specific impact review required', criticality: /payment|sale|refund|inventory|auth|permission|offline|sync|pos|shift|financial|ledger|pricing|checkout|cost|charge/i.test(file) ? 'REVIEW IMMEDIATELY' : 'REVIEW', status: 'NEW SOURCE DRIFT' });
     } else if (old[file] === undefined && previousDrift.sourceFingerprints) {
-      changedFiles.push({ platform: name, path: file, currentFingerprint: current[file], affectedModule: file.split('/').slice(0, 3).join('/'), phase: 'UNASSIGNED: newly discovered source', criticality: 'REVIEW', status: 'NEW SOURCE FILE' });
+      newlyChangedFiles.push({ platform: name, path: file, currentFingerprint: current[file], affectedModule: file.split('/').slice(0, 3).join('/'), phase: 'UNASSIGNED: newly discovered source', criticality: 'REVIEW', status: 'NEW SOURCE FILE' });
+    } else if (old[file] !== undefined && current[file] === undefined) {
+      newlyChangedFiles.push({ platform: name, path: file, previousFingerprint: old[file], affectedModule: file.split('/').slice(0, 3).join('/'), phase: 'UNASSIGNED: source removal impact review required', criticality: /payment|sale|refund|inventory|auth|permission|offline|sync|pos|shift|financial|ledger|pricing|checkout|cost|charge/i.test(file) ? 'REVIEW IMMEDIATELY' : 'REVIEW', status: 'SOURCE REMOVED' });
     }
   }
+}
+for (const change of newlyChangedFiles) {
+  const alreadyRecorded = changedFiles.some((record) =>
+    record.platform === change.platform && record.path === change.path &&
+    (record.previousFingerprint ?? null) === (change.previousFingerprint ?? null) &&
+    (record.currentFingerprint ?? null) === (change.currentFingerprint ?? null) && record.status === change.status,
+  );
+  if (!alreadyRecorded) changedFiles.push(change);
 }
 const driftRegister = {
   schemaVersion: 1,

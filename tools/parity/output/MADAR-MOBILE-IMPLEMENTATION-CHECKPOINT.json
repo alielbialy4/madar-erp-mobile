@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "phase": "Phase 01",
+  "status": "PARTIAL",
+  "updatedAt": "2026-12-07",
+  "repositories": {
+    "backend": {
+      "url": "https://github.com/alielbialy4/madar-back",
+      "path": "/Volumes/UGREEN/ERP/madar-back",
+      "branch": "main",
+      "sha": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+      "sourceSnapshotSha": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3"
+    },
+    "web": {
+      "url": "https://github.com/alielbialy4/erp-front",
+      "path": "/Volumes/UGREEN/ERP/front",
+      "branch": "main",
+      "sha": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+      "sourceSnapshotSha": "d1b14d0399b9e8f488b3a356d4381e1f191d7f79"
+    },
+    "mobile": {
+      "url": "https://github.com/alielbialy4/madar-erp-mobile",
+      "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
+      "branch": "main",
+      "sha": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+      "sourceSnapshotSha": "e930e4c625172573086bb9576e160a4e89ef5f7f"
+    },
+    "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
+  },
+  "completed": [
+    "AST-based Laravel routes, request validation, resources, controller actions, and model fillable discovery using nikic/PHP-Parser",
+    "TypeScript compiler API discovery across Web and Mobile services, request candidates, form fields, conditional branches, validators, normalizers, permissions, feature flags, navigation, state, and localization",
+    "Eight executable machine-readable feature, field, API, conditional, permission, data-preservation, drift, and defect inventories",
+    "Per-key product raw-material preservation and alternate-unit price correction with explicit null, empty, zero, and undefined serialization regression",
+    "Offline pending financial rows survive session cleanup and are owner/tenant filtered before display, retry, and synchronization",
+    "Offline conflict codes/actions are quarantined; unchanged retry is allowed only when the Backend explicitly permits retry_unchanged",
+    "Offline service-charge policy snapshot propagation and localized FIN-1 deferred Book1 adjustment warning",
+    "Printing engine preserved; baseline and simplified printer setup/management/migration plan documented",
+    "Drift register retains change history and parity:check now passes repeatedly after regeneration"
+  ],
+  "blockedOrNotTested": [
+    "Native Android startup and workflows: clean main checkout has no Android directory; no Android SDK or adb is available",
+    "Native iOS startup and workflows: clean main checkout has no iOS directory; xcrun simctl and usable xcodebuild are unavailable",
+    "Web-created to Mobile-edited product create/edit persistence and all unrelated-field preservation on an isolated QA tenant",
+    "Independent Backend persistence, financial ledger, inventory movement, report, and historical snapshot effects",
+    "Effective user permission scenarios and runtime HTTP header/validation behavior",
+    "Physical printer output; no authorized QA printer is connected",
+    "Dynamic Laravel rules, service/observer effects, runtime-generated client fields, and indirect response normalization"
+  ],
+  "preservation": {
+    "unrelatedOriginalMobileWorkingTreeModified": false,
+    "implementationOnMainOnly": true,
+    "productionDeployment": false,
+    "storeRelease": false,
+    "printerTransportRewrite": false,
+    "historicalOfflineRecoveryFlagsEnabled": false,
+    "automaticDependencyUpgrade": false,
+    "originalCheckoutBranchLeftUntouched": "cert/mobile-final-independent-verification"
+  },
+  "validation": [
+    {
+      "command": "npm exec --yes --package=node@22.13.0 -- npm ci",
+      "result": "PASS",
+      "details": "Clean ordinary lockfile install; 946 packages added, 948 audited."
+    },
+    {
+      "command": "npm run typecheck",
+      "result": "PASS",
+      "details": "TypeScript check passed under Node 22.13.0."
+    },
+    {
+      "command": "npm run test:unit",
+      "result": "PASS",
+      "details": "Full existing unit and printing regression suite passed."
+    },
+    {
+      "command": "npm run test:product-parity-contract",
+      "result": "PASS"
+    },
+    {
+      "command": "npm run test:offline-sync-safety",
+      "result": "PASS",
+      "details": "Conflict policy, tenant/user ownership, session storage preservation, and service-charge snapshot tests passed."
+    },
+    {
+      "command": "npm run test:supplier-payment-contract",
+      "result": "PASS"
+    },
+    {
+      "command": "npm run test:parity-discovery",
+      "result": "PASS",
+      "details": "Nested indexed and dynamic FormData key normalization tests passed."
+    },
+    {
+      "command": "npm run parity:discover",
+      "result": "PASS",
+      "details": "Fetched current origin/main; generated all eight inventories from current source snapshots."
+    },
+    {
+      "command": "npm run parity:check",
+      "result": "PASS",
+      "details": "Tests and read-only fetch/check passed; zero stale matrices; all three repositories on main, synchronized, and source-clean."
+    },
+    {
+      "command": "npm run check:locales",
+      "result": "PASS",
+      "details": "Changed shift-close warning translated in en/ar/fr."
+    },
+    {
+      "command": "npm run check:colors",
+      "result": "PASS"
+    },
+    {
+      "command": "npm run check:ui",
+      "result": "PASS",
+      "details": "40 list layouts, 28 form layouts, 38 AppListItem usages; no CrudListScreen; one parity route."
+    },
+    {
+      "command": "Focused ESLint on changed TypeScript files",
+      "result": "PASS",
+      "details": "CloseShiftSheet.tsx excluded because its existing set-state-in-effect violation is present unchanged at starting HEAD."
+    },
+    {
+      "command": "npm run lint",
+      "result": "FAIL_PREEXISTING_BASELINE",
+      "details": "191 errors and 48 warnings across the existing repository; react-hooks/set-state-in-effect in CloseShiftSheet.tsx also exists in original HEAD."
+    },
+    {
+      "command": "npm audit --json",
+      "result": "REVIEW_REQUIRED",
+      "details": "33 advisories: 1 low, 16 moderate, 14 high, 2 critical; critical packages include cross-spawn and shell-quote. No automated remediation applied."
+    },
+    {
+      "command": "PHP/JavaScript syntax checks and git diff --check",
+      "result": "PASS",
+      "details": "PHP-Parser extractor and parity/localization scripts parse; clean diff whitespace."
+    }
+  ],
+  "dependencyAudit": {
+    "status": "REVIEW_REQUIRED",
+    "counts": {
+      "low": 1,
+      "moderate": 16,
+      "high": 14,
+      "critical": 2,
+      "total": 33
+    },
+    "criticalPackages": [
+      "cross-spawn",
+      "shell-quote"
+    ],
+    "automaticFixesApplied": false
+  },
+  "remote": {
+    "pushStatus": "PUSHED_AND_VERIFIED",
+    "implementationOriginMainShaAfterPush": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+    "verificationMethod": "After each implementation push, git ls-remote origin refs/heads/main matched the validated commit; latest verified source commit is e930e4c625172573086bb9576e160a4e89ef5f7f.",
+    "forcePushUsed": false,
+    "branchProtectionBypassed": false
+  },
+  "nextPhasePolicy": "Rediscover current Backend, Web, and Mobile sources, rebuild the complete applicable operation/field acceptance inventory, and review all accumulated platform drift at the start of every later phase.",
+  "startingMainShas": {
+    "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+    "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+    "mobile": "ff97cef5b6b34d7888c1f852a30fe6589875c99d"
+  },
+  "validatedImplementationCommits": [
+    {
+      "sha": "58b149393240210a69a5120084cd2cf73d740bff",
+      "message": "Establish Phase 01 mobile parity and offline safety",
+      "remoteMainVerified": true
+    },
+    {
+      "sha": "bd5058040db21f9fa22954e7adc309b75e01fee6",
+      "message": "Keep platform drift evidence stable across parity checks",
+      "remoteMainVerified": true
+    },
+    {
+      "sha": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+      "message": "Document exact parity command behavior",
+      "remoteMainVerified": true
+    }
+  ],
+  "discoverySummary": {
+    "backendRoutes": 724,
+    "webApiServices": 675,
+    "mobileApiServices": 439,
+    "productValidationKeys": 71,
+    "productFieldRows": 71,
+    "conditionalFormFields": 813,
+    "updateOperations": 76,
+    "platformSourceFiles": {
+      "backend": 967,
+      "web": 1270,
+      "mobile": 829
+    },
+    "explicitUnresolvedStaticOrRuntimeItems": 1451,
+    "generatedStaleMatrices": 0
+  },
+  "nativeAndRuntimeEvidence": {
+    "status": "BLOCKED",
+    "android": "No native Android project directory, Android SDK, or adb in the clean main worktree/environment",
+    "ios": "No native iOS project directory; xcrun simctl unavailable and xcodebuild not usable",
+    "qaTenantOrCredentials": "No isolated disposable tenant, test account, or identified live API host was supplied",
+    "physicalPrinter": "No authorized QA printer available",
+    "testedPlatforms": [],
+    "expoWebCountsAsNativeAcceptance": false
+  },
+  "runtimeParity": {
+    "status": "PARTIAL",
+    "productPilot": "Request serialization and local regression pass; actual cross-client persistence and database effects remain blocked without an isolated QA service.",
+    "offlineFinancialSnapshot": "Mobile stores the Backend-signed service-charge policy snapshot with the exact offline receipt; no real sync/server economic verification was possible.",
+    "fin1ShiftClose": "Localized warning consumes Backend book1_adjustment_deferred response; no native close/report/ledger runtime verification was possible.",
+    "permissionParity": "Static permission references discovered; effective permission scenarios remain blocked."
+  }
+}

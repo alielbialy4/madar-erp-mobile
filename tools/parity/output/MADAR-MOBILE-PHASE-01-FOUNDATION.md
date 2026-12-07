@@ -14,7 +14,7 @@ Exact SHAs and final validation results are in `MADAR-MOBILE-IMPLEMENTATION-CHEC
 
 ## Baseline and focused correction
 
-- Installed the exact lockfile with `npm ci --ignore-scripts`. The local Node runtime was `22.12.0` while the project requires `>=22.13.0`; Metro/RN packages also report engine constraints. Installation completed, but use the supported Node version for reproducible validation.
+- Installed the exact lockfile with ordinary `npm ci` under Node `22.13.0`; installation completed successfully. The local default Node runtime is `22.12.0` while the project requires `>=22.13.0`, so reproducible validation used the supported Node version.
 - Added AST-based discovery using PHP-Parser and the TypeScript compiler API, machine-readable source fingerprints/drift and key-level registers, an executable `parity:discover` / `parity:check` command, and a focused CI contract gate. See `scripts/parity/README.md` for exact behavior and limitations.
 - Product/raw-material pilot: Mobile previously rebuilt the `specs` object from its own visible fields while Backend update replaced the stored JSON object. The Mobile form now preserves unedited scalar/null spec properties and emits intentional clear/zero values. It also supports non-base unit selling prices, which Backend validates/persists and Web submits but Mobile previously omitted.
 - Automated request serialization regression covers unknown spec preservation, explicit null, empty, zero, omission, and optional unit price validity. This does not prove the server response or persisted cross-client behavior.
@@ -26,7 +26,7 @@ Exact SHAs and final validation results are in `MADAR-MOBILE-IMPLEMENTATION-CHEC
 
 Final exact check commands and results are in the checkpoint. Node 22.13.0 was selected because the local default is 22.12.0 and the project requires `>=22.13.0`. The complete unit suite (including printing regressions), product, offline-safety, supplier-payment, and parity-discovery tests passed, as did TypeScript, focused ESLint, color tokens, and UI adoption. Full repository ESLint still fails on the pre-existing broad baseline, recorded in the checkpoint. No automatic dependency remediation was applied.
 
-The final audit found 32 dependency advisories (1 low, 15 moderate, 14 high, and 2 critical), including `cross-spawn` and `shell-quote`. Npm marks several fixes available, but the framework dependency tree was not automatically remediated; review compatibility separately.
+The final audit found 33 dependency advisories (1 low, 16 moderate, 14 high, and 2 critical), including `cross-spawn` and `shell-quote`. Npm marks several fixes available, but the framework dependency tree was not automatically remediated; review compatibility separately.
 
 ## Explicitly blocked evidence
 

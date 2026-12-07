@@ -1,0 +1,2929 @@
+{
+  "schemaVersion": 1,
+  "sourceShas": {
+    "backend": {
+      "head": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3",
+      "sourceFilesDirty": false,
+      "dirtySourceFiles": []
+    },
+    "web": {
+      "head": "d1b14d0399b9e8f488b3a356d4381e1f191d7f79",
+      "sourceFilesDirty": false,
+      "dirtySourceFiles": []
+    },
+    "mobile": {
+      "head": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+      "sourceFilesDirty": false,
+      "dirtySourceFiles": []
+    }
+  },
+  "tests": [
+    {
+      "id": "PUT /financial-accounts/{id}",
+      "featureId": "financial-accounts",
+      "operationId": "PUT /financial-accounts/{id}",
+      "entity": "financial-accounts",
+      "webSource": [
+        "src/api/financialAccounts.ts:211"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:205",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /auth/profile",
+      "featureId": "auth",
+      "operationId": "PUT /auth/profile",
+      "entity": "auth",
+      "webSource": [
+        "src/api/auth.ts:37"
+      ],
+      "mobileSource": [
+        "src/api/auth.ts:17"
+      ],
+      "authoritativeSource": "routes/api.php:241",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /auth/current-branch",
+      "featureId": "auth",
+      "operationId": "PUT /auth/current-branch",
+      "entity": "auth",
+      "webSource": [
+        "src/api/branches.ts:20"
+      ],
+      "mobileSource": [
+        "src/api/branches.ts:6"
+      ],
+      "authoritativeSource": "routes/api.php:245",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /tenant/theme",
+      "featureId": "tenant",
+      "operationId": "PUT /tenant/theme",
+      "entity": "tenant",
+      "webSource": [
+        "src/api/tenant.ts:45"
+      ],
+      "mobileSource": [
+        "src/api/tenant.ts:6"
+      ],
+      "authoritativeSource": "routes/api.php:248",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/profile",
+      "featureId": "saas",
+      "operationId": "PUT saas/profile",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:267",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/profile/password",
+      "featureId": "saas",
+      "operationId": "PUT saas/profile/password",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:268",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH saas/notifications/{id}",
+      "featureId": "saas",
+      "operationId": "PATCH saas/notifications/{id}",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:272",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/plans/{id}",
+      "featureId": "saas",
+      "operationId": "PUT saas/plans/{id}",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:286",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH saas/plans/{id}/status",
+      "featureId": "saas",
+      "operationId": "PATCH saas/plans/{id}/status",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:287",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/tenants/{tenantId}/subscription",
+      "featureId": "saas",
+      "operationId": "PUT saas/tenants/{tenantId}/subscription",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:291",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/feature-flags/{id}",
+      "featureId": "saas",
+      "operationId": "PUT saas/feature-flags/{id}",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:296",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/tenants/{tenantId}/feature-flags/{flagId}",
+      "featureId": "saas",
+      "operationId": "PUT saas/tenants/{tenantId}/feature-flags/{flagId}",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:298",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/support/tickets/{ticketId}",
+      "featureId": "saas",
+      "operationId": "PUT saas/support/tickets/{ticketId}",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:305",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/tenants/{id}",
+      "featureId": "saas",
+      "operationId": "PUT saas/tenants/{id}",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:313",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT saas/tenants/{id}/owner",
+      "featureId": "saas",
+      "operationId": "PUT saas/tenants/{id}/owner",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:315",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH saas/tenants/{id}/status",
+      "featureId": "saas",
+      "operationId": "PATCH saas/tenants/{id}/status",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:317",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH saas/tenants/{id}/subscription",
+      "featureId": "saas",
+      "operationId": "PATCH saas/tenants/{id}/subscription",
+      "entity": "saas",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:318",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /categories/{id}",
+      "featureId": "categories",
+      "operationId": "PUT /categories/{id}",
+      "entity": "categories",
+      "webSource": [],
+      "mobileSource": [
+        "src/api/categories.ts:14"
+      ],
+      "authoritativeSource": "routes/api.php:349",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /suppliers/{id}",
+      "featureId": "suppliers",
+      "operationId": "PUT /suppliers/{id}",
+      "entity": "suppliers",
+      "webSource": [
+        "src/api/suppliers.ts:31"
+      ],
+      "mobileSource": [
+        "src/api/suppliers.ts:9"
+      ],
+      "authoritativeSource": "routes/api.php:359",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /products/{id}",
+      "featureId": "products",
+      "operationId": "PUT /products/{id}",
+      "entity": "products",
+      "webSource": [],
+      "mobileSource": [
+        "src/api/products.ts:16"
+      ],
+      "authoritativeSource": "routes/api.php:376",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured product/raw-material through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /inventory/reorder-rules/{id}",
+      "featureId": "inventory",
+      "operationId": "PUT /inventory/reorder-rules/{id}",
+      "entity": "inventory",
+      "webSource": [
+        "src/api/reorderRules.ts:36"
+      ],
+      "mobileSource": [
+        "src/api/reorderRules.ts:24"
+      ],
+      "authoritativeSource": "routes/api.php:400",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /inventory/requisitions/{id}",
+      "featureId": "inventory",
+      "operationId": "PUT /inventory/requisitions/{id}",
+      "entity": "inventory",
+      "webSource": [
+        "src/api/requisitions.ts:44"
+      ],
+      "mobileSource": [
+        "src/api/requisitions.ts:12"
+      ],
+      "authoritativeSource": "routes/api.php:405",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH /inventory/requisitions/{id}/status",
+      "featureId": "inventory",
+      "operationId": "PATCH /inventory/requisitions/{id}/status",
+      "entity": "inventory",
+      "webSource": [
+        "src/api/requisitions.ts:48"
+      ],
+      "mobileSource": [
+        "src/api/requisitions.ts:14"
+      ],
+      "authoritativeSource": "routes/api.php:406",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /inventory/stock-counts/{id}/items",
+      "featureId": "inventory",
+      "operationId": "PUT /inventory/stock-counts/{id}/items",
+      "entity": "inventory",
+      "webSource": [
+        "src/api/stockCounts.ts:62"
+      ],
+      "mobileSource": [
+        "src/api/stockCounts.ts:17"
+      ],
+      "authoritativeSource": "routes/api.php:411",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH /stock-transfers/{id}/status",
+      "featureId": "stock-transfers",
+      "operationId": "PATCH /stock-transfers/{id}/status",
+      "entity": "stock-transfers",
+      "webSource": [
+        "src/api/stockTransfers.ts:89"
+      ],
+      "mobileSource": [
+        "src/api/stockTransfers.ts:22"
+      ],
+      "authoritativeSource": "routes/api.php:419",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /purchases/{id}",
+      "featureId": "purchases",
+      "operationId": "PUT /purchases/{id}",
+      "entity": "purchases",
+      "webSource": [
+        "src/api/purchases.ts:48"
+      ],
+      "mobileSource": [
+        "src/api/purchases.ts:24"
+      ],
+      "authoritativeSource": "routes/api.php:448",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /customers/{id}",
+      "featureId": "customers",
+      "operationId": "PUT /customers/{id}",
+      "entity": "customers",
+      "webSource": [
+        "src/api/customers.ts:199"
+      ],
+      "mobileSource": [
+        "src/api/customers.ts:23"
+      ],
+      "authoritativeSource": "routes/api.php:498",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /customers/{id}/addresses/{addressId}",
+      "featureId": "customers",
+      "operationId": "PUT /customers/{id}/addresses/{addressId}",
+      "entity": "customers",
+      "webSource": [
+        "src/api/customers.ts:282"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:504",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /customers/{id}/phones/{phoneId}",
+      "featureId": "customers",
+      "operationId": "PUT /customers/{id}/phones/{phoneId}",
+      "entity": "customers",
+      "webSource": [
+        "src/api/customers.ts:307"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:509",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT pos/sales-channels/{channelId}/branch-settings",
+      "featureId": "pos",
+      "operationId": "PUT pos/sales-channels/{channelId}/branch-settings",
+      "entity": "pos",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:599",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT pos/sales-channels/{channelId}/products/{productId}",
+      "featureId": "pos",
+      "operationId": "PUT pos/sales-channels/{channelId}/products/{productId}",
+      "entity": "pos",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:600",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured product/raw-material through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /pos-registers/{id}",
+      "featureId": "pos-registers",
+      "operationId": "PUT /pos-registers/{id}",
+      "entity": "pos-registers",
+      "webSource": [
+        "src/api/posRegisters.ts:195",
+        "src/api/posRegisters.ts:196"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:633",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /pos/takeaway/pending/{id}",
+      "featureId": "pos",
+      "operationId": "PUT /pos/takeaway/pending/{id}",
+      "entity": "pos",
+      "webSource": [
+        "src/api/pendingTakeaway.ts:166"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:722",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /pos/tables/{tableId}/order/draft",
+      "featureId": "pos",
+      "operationId": "PUT /pos/tables/{tableId}/order/draft",
+      "entity": "pos",
+      "webSource": [
+        "src/api/diningTables.ts:101"
+      ],
+      "mobileSource": [
+        "src/api/dining.ts:44"
+      ],
+      "authoritativeSource": "routes/api.php:740",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /pos/tables/{tableId}/reservations",
+      "featureId": "pos",
+      "operationId": "PUT /pos/tables/{tableId}/reservations",
+      "entity": "pos",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:747",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /pos/tables/{tableId}/reservations/sync",
+      "featureId": "pos",
+      "operationId": "PUT /pos/tables/{tableId}/reservations/sync",
+      "entity": "pos",
+      "webSource": [
+        "src/api/diningTables.ts:186"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:748",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /reports/saved/{id}",
+      "featureId": "reports",
+      "operationId": "PUT /reports/saved/{id}",
+      "entity": "reports",
+      "webSource": [
+        "src/api/reports.ts:559"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:859",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT mcp/employees/update-password",
+      "featureId": "mcp",
+      "operationId": "PUT mcp/employees/update-password",
+      "entity": "mcp",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:867",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT mcp/employees/{id}",
+      "featureId": "mcp",
+      "operationId": "PUT mcp/employees/{id}",
+      "entity": "mcp",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:869",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT hr/employees/{id}",
+      "featureId": "hr",
+      "operationId": "PUT hr/employees/{id}",
+      "entity": "hr",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:882",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT hr/adjustments/{id}",
+      "featureId": "hr",
+      "operationId": "PUT hr/adjustments/{id}",
+      "entity": "hr",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:898",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT mcp/users/{id}/roles",
+      "featureId": "mcp",
+      "operationId": "PUT mcp/users/{id}/roles",
+      "entity": "mcp",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:942",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT mcp/users/{id}",
+      "featureId": "mcp",
+      "operationId": "PUT mcp/users/{id}",
+      "entity": "mcp",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:943",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /promotions/{id}",
+      "featureId": "promotions",
+      "operationId": "PUT /promotions/{id}",
+      "entity": "promotions",
+      "webSource": [
+        "src/api/promotions.ts:62"
+      ],
+      "mobileSource": [
+        "src/api/promotions.ts:8"
+      ],
+      "authoritativeSource": "routes/api.php:981",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /coupons/{id}",
+      "featureId": "coupons",
+      "operationId": "PUT /coupons/{id}",
+      "entity": "coupons",
+      "webSource": [
+        "src/api/coupons.ts:61"
+      ],
+      "mobileSource": [
+        "src/api/coupons.ts:9"
+      ],
+      "authoritativeSource": "routes/api.php:994",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /branches/{id}",
+      "featureId": "branches",
+      "operationId": "PUT /branches/{id}",
+      "entity": "branches",
+      "webSource": [
+        "src/api/branchesManage.ts:207"
+      ],
+      "mobileSource": [
+        "src/api/branchesManage.ts:55"
+      ],
+      "authoritativeSource": "routes/api.php:1006",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH /branches/{id}/status",
+      "featureId": "branches",
+      "operationId": "PATCH /branches/{id}/status",
+      "entity": "branches",
+      "webSource": [
+        "src/api/branchesManage.ts:217"
+      ],
+      "mobileSource": [
+        "src/api/branchesManage.ts:57"
+      ],
+      "authoritativeSource": "routes/api.php:1008",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH /branches/{id}/settings",
+      "featureId": "branches",
+      "operationId": "PATCH /branches/{id}/settings",
+      "entity": "branches",
+      "webSource": [
+        "src/api/branchesManage.ts:270"
+      ],
+      "mobileSource": [
+        "src/api/branchesManage.ts:60"
+      ],
+      "authoritativeSource": "routes/api.php:1012",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /dining-halls/{id}",
+      "featureId": "dining-halls",
+      "operationId": "PUT /dining-halls/{id}",
+      "entity": "dining-halls",
+      "webSource": [
+        "src/api/diningHalls.ts:65"
+      ],
+      "mobileSource": [
+        "src/api/dining.ts:55"
+      ],
+      "authoritativeSource": "routes/api.php:1043",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /tables/{tableId}",
+      "featureId": "tables",
+      "operationId": "PUT /tables/{tableId}",
+      "entity": "tables",
+      "webSource": [
+        "src/api/diningTables.ts:206"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1050",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH /tables/{tableId}/status",
+      "featureId": "tables",
+      "operationId": "PATCH /tables/{tableId}/status",
+      "entity": "tables",
+      "webSource": [
+        "src/api/diningTables.ts:211"
+      ],
+      "mobileSource": [
+        "src/api/dining.ts:51"
+      ],
+      "authoritativeSource": "routes/api.php:1051",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /table-reservations/{id}",
+      "featureId": "table-reservations",
+      "operationId": "PUT /table-reservations/{id}",
+      "entity": "table-reservations",
+      "webSource": [
+        "src/api/tableReservations.ts:30"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1058",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /sections/{id}",
+      "featureId": "sections",
+      "operationId": "PUT /sections/{id}",
+      "entity": "sections",
+      "webSource": [
+        "src/api/branchSections.ts:33"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1063",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /vaults/{id}",
+      "featureId": "vaults",
+      "operationId": "PUT /vaults/{id}",
+      "entity": "vaults",
+      "webSource": [
+        "src/api/vaults.ts:106"
+      ],
+      "mobileSource": [
+        "src/api/vaults.ts:20"
+      ],
+      "authoritativeSource": "routes/api.php:1075",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /warehouses/{id}",
+      "featureId": "warehouses",
+      "operationId": "PUT /warehouses/{id}",
+      "entity": "warehouses",
+      "webSource": [
+        "src/api/inventory.ts:87"
+      ],
+      "mobileSource": [
+        "src/api/inventory.ts:24"
+      ],
+      "authoritativeSource": "routes/api.php:1155",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH /waiter/orders/{id}/status",
+      "featureId": "waiter",
+      "operationId": "PATCH /waiter/orders/{id}/status",
+      "entity": "waiter",
+      "webSource": [
+        "src/api/waiter.ts:126"
+      ],
+      "mobileSource": [
+        "src/api/waiter.ts:31"
+      ],
+      "authoritativeSource": "routes/api.php:1210",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /ordering/settings",
+      "featureId": "ordering",
+      "operationId": "PUT /ordering/settings",
+      "entity": "ordering",
+      "webSource": [
+        "src/api/ordering.ts:179"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1227",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /drivers/{id}",
+      "featureId": "drivers",
+      "operationId": "PUT /drivers/{id}",
+      "entity": "drivers",
+      "webSource": [
+        "src/api/drivers.ts:60"
+      ],
+      "mobileSource": [
+        "src/api/drivers.ts:18"
+      ],
+      "authoritativeSource": "routes/api.php:1263",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH /deliveries/{id}/status",
+      "featureId": "deliveries",
+      "operationId": "PATCH /deliveries/{id}/status",
+      "entity": "deliveries",
+      "webSource": [
+        "src/api/deliveries.ts:161"
+      ],
+      "mobileSource": [
+        "src/api/deliveries.ts:64"
+      ],
+      "authoritativeSource": "routes/api.php:1279",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /delivery-zones/{id}",
+      "featureId": "delivery-zones",
+      "operationId": "PUT /delivery-zones/{id}",
+      "entity": "delivery-zones",
+      "webSource": [
+        "src/api/deliveryZones.ts:50"
+      ],
+      "mobileSource": [
+        "src/api/deliveryZones.ts:18"
+      ],
+      "authoritativeSource": "routes/api.php:1339",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH kitchen/orders/{id}/status",
+      "featureId": "kitchen",
+      "operationId": "PATCH kitchen/orders/{id}/status",
+      "entity": "kitchen",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1363",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH kitchen/orders/bulk-status",
+      "featureId": "kitchen",
+      "operationId": "PATCH kitchen/orders/bulk-status",
+      "entity": "kitchen",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1364",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH kitchen/orders/{orderId}/items/{itemId}/status",
+      "featureId": "kitchen",
+      "operationId": "PATCH kitchen/orders/{orderId}/items/{itemId}/status",
+      "entity": "kitchen",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1365",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PATCH kitchen/orders/{orderId}/items/{itemId}/station",
+      "featureId": "kitchen",
+      "operationId": "PATCH kitchen/orders/{orderId}/items/{itemId}/station",
+      "entity": "kitchen",
+      "webSource": [],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1368",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-stations/{id}",
+      "featureId": "kitchen-stations",
+      "operationId": "PUT /kitchen-stations/{id}",
+      "entity": "kitchen-stations",
+      "webSource": [
+        "src/api/kitchenStations.ts:67"
+      ],
+      "mobileSource": [
+        "src/api/kitchenStations.ts:23"
+      ],
+      "authoritativeSource": "routes/api.php:1394",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-routing/categories/bulk",
+      "featureId": "kitchen-routing",
+      "operationId": "PUT /kitchen-routing/categories/bulk",
+      "entity": "kitchen-routing",
+      "webSource": [
+        "src/api/kitchenRouting.ts:119"
+      ],
+      "mobileSource": [
+        "src/api/kitchenRouting.ts:98"
+      ],
+      "authoritativeSource": "routes/api.php:1402",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-routing/products/bulk",
+      "featureId": "kitchen-routing",
+      "operationId": "PUT /kitchen-routing/products/bulk",
+      "entity": "kitchen-routing",
+      "webSource": [
+        "src/api/kitchenRouting.ts:127"
+      ],
+      "mobileSource": [
+        "src/api/kitchenRouting.ts:106"
+      ],
+      "authoritativeSource": "routes/api.php:1403",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured product/raw-material through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-routing/categories/{categoryId}",
+      "featureId": "kitchen-routing",
+      "operationId": "PUT /kitchen-routing/categories/{categoryId}",
+      "entity": "kitchen-routing",
+      "webSource": [
+        "src/api/kitchenRouting.ts:97"
+      ],
+      "mobileSource": [
+        "src/api/kitchenRouting.ts:86"
+      ],
+      "authoritativeSource": "routes/api.php:1404",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-routing/products/{productId}",
+      "featureId": "kitchen-routing",
+      "operationId": "PUT /kitchen-routing/products/{productId}",
+      "entity": "kitchen-routing",
+      "webSource": [
+        "src/api/kitchenRouting.ts:106"
+      ],
+      "mobileSource": [
+        "src/api/kitchenRouting.ts:92"
+      ],
+      "authoritativeSource": "routes/api.php:1405",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured product/raw-material through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-printers/{id}",
+      "featureId": "kitchen-printers",
+      "operationId": "PUT /kitchen-printers/{id}",
+      "entity": "kitchen-printers",
+      "webSource": [
+        "src/api/kitchenPrinters.ts:78"
+      ],
+      "mobileSource": [
+        "src/api/kitchenPrinters.ts:39"
+      ],
+      "authoritativeSource": "routes/api.php:1416",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-printers/{id}/products",
+      "featureId": "kitchen-printers",
+      "operationId": "PUT /kitchen-printers/{id}/products",
+      "entity": "kitchen-printers",
+      "webSource": [
+        "src/api/kitchenPrinters.ts:88"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1418",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /kitchen-printers/{id}/categories",
+      "featureId": "kitchen-printers",
+      "operationId": "PUT /kitchen-printers/{id}/categories",
+      "entity": "kitchen-printers",
+      "webSource": [
+        "src/api/kitchenPrinters.ts:96"
+      ],
+      "mobileSource": [],
+      "authoritativeSource": "routes/api.php:1419",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /expense-categories/{id}",
+      "featureId": "expense-categories",
+      "operationId": "PUT /expense-categories/{id}",
+      "entity": "expense-categories",
+      "webSource": [
+        "src/api/expenses.ts:104"
+      ],
+      "mobileSource": [
+        "src/api/expenses.ts:24"
+      ],
+      "authoritativeSource": "routes/api.php:1437",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /recurring-expenses/{id}",
+      "featureId": "recurring-expenses",
+      "operationId": "PUT /recurring-expenses/{id}",
+      "entity": "recurring-expenses",
+      "webSource": [
+        "src/api/expenses.ts:124"
+      ],
+      "mobileSource": [
+        "src/api/expenses.ts:28"
+      ],
+      "authoritativeSource": "routes/api.php:1442",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /budgets/{budget}",
+      "featureId": "budgets",
+      "operationId": "PUT /budgets/{budget}",
+      "entity": "budgets",
+      "webSource": [
+        "src/api/budgets.ts:70"
+      ],
+      "mobileSource": [
+        "src/api/budgets.ts:53"
+      ],
+      "authoritativeSource": "routes/api.php:1453",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    },
+    {
+      "id": "PUT /budgets/{budget}/lines",
+      "featureId": "budgets",
+      "operationId": "PUT /budgets/{budget}/lines",
+      "entity": "budgets",
+      "webSource": [
+        "src/api/budgets.ts:99"
+      ],
+      "mobileSource": [
+        "src/api/budgets.ts:57"
+      ],
+      "authoritativeSource": "routes/api.php:1457",
+      "status": "NOT TESTED",
+      "scenario": [
+        "Create a fully configured entity through Web with distinctive valid values for every applicable field.",
+        "Open the same record in Mobile; change exactly one visible field and save through the native UI.",
+        "Reload through Web and compare every unrelated property against the pre-edit snapshot.",
+        "Read authoritative persistence independently and verify financial, inventory, report, and history effects where applicable.",
+        "Exercise omitted key, explicit null, empty string, zero, false, empty array, and unchanged existing value separately."
+      ],
+      "destructiveMethodSemantics": "Must be established from route/controller behavior; HTTP PUT name alone does not prove replacement semantics",
+      "isolatedFixtureRequired": true,
+      "environmentalStatus": "BLOCKED until an explicitly identified disposable QA tenant/API and native device are available",
+      "financialRisk": "Inspect ledger, cost, price snapshots and reports as applicable",
+      "inventoryRisk": "Inspect balances, conversions, warehouses and movement history as applicable",
+      "requiredEvidence": [
+        "Web pre-edit snapshot",
+        "Mobile outgoing request",
+        "Backend validation response",
+        "Web post-edit reload",
+        "independent persisted record",
+        "native platform and device"
+      ],
+      "exactTestedShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
+      }
+    }
+  ]
+}

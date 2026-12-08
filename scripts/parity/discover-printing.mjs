@@ -419,7 +419,7 @@ const nativePrinterFiles = listFiles(mobileRoot, ['modules/madar-thermal-printer
   sha256: sha(fs.readFileSync(file)),
 }));
 const configurationFiles = [
-  'app.json', 'package.json', 'package-lock.json', 'eas.json',
+  'app.json', 'app.config.js', 'package.json', 'package-lock.json', 'eas.json',
   'modules/madar-thermal-printer/expo-module.config.json', 'modules/madar-thermal-printer/package.json',
   'modules/madar-thermal-printer/android/build.gradle',
 ].map((relative) => fileEvidence(mobileRoot, relative)).filter(Boolean);

@@ -177,10 +177,11 @@
     "automaticFixesApplied": false
   },
   "remote": {
-    "pushStatus": "IMPLEMENTATION_PUSHED_AND_VERIFIED; evidence batch pending",
+    "pushStatus": "PHASE02_IMPLEMENTATION_AND_EVIDENCE_BATCH_PUSHED_AND_VERIFIED",
     "implementationOriginMainShaAfterPush": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
-    "lastObservedOriginMainSha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
-    "verificationMethod": "git ls-remote origin refs/heads/main matched the validated implementation commit before preparing the evidence batch; evidence batch still requires its own fast-forward push and resulting SHA verification.",
+    "evidenceBatchCommitSha": "9cecbaac119083a83747ee87bd9cbdf0b8567ccb",
+    "evidenceBatchRemoteMainVerified": true,
+    "evidenceBatchVerificationMethod": "After the evidence batch push, git ls-remote origin refs/heads/main matched 9cecbaac119083a83747ee87bd9cbdf0b8567ccb. The checkpoint follow-up is committed and pushed separately on main; its resulting SHA is verified from Git rather than self-recorded.",
     "forcePushUsed": false,
     "branchProtectionBypassed": false,
     "deploymentOrStoreRelease": false

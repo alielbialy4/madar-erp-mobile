@@ -7,17 +7,89 @@
       "dirtySourceFiles": []
     },
     "web": {
-      "head": "d1b14d0399b9e8f488b3a356d4381e1f191d7f79",
+      "head": "a710c765c6252c25ce8a96b86f6d0f839552294d",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+      "head": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
   },
   "defects": [
+    {
+      "id": "FOUNDATION-API-CONTRACT-ACCEPTANCE-GAP-001",
+      "type": "acceptance-gap",
+      "severity": "P1",
+      "status": "BLOCKED",
+      "featureId": "API parity",
+      "discrepancy": "Complete request/response equivalence is not proven for the discovered Backend routes; 369 Mobile path candidates do not establish validation, normalization, authorization or persistence parity.",
+      "requiredCorrection": "Complete source-aligned operation/key adjudication and isolated persisted runtime comparisons.",
+      "evidenceReferences": [
+        "MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "id": "FOUNDATION-NATIVE-RUNTIME-UNAVAILABLE-001",
+      "type": "environment-blocker",
+      "severity": "P1",
+      "status": "BLOCKED",
+      "featureId": "native runtime",
+      "discrepancy": "Android/iOS SDKs and simulator/device runtime are unavailable.",
+      "requiredCorrection": "Provide approved native toolchains/device or simulator and record actual startup/session evidence.",
+      "evidenceReferences": [
+        "MADAR-MOBILE-RUNTIME-ENVIRONMENT-STATUS.md"
+      ]
+    },
+    {
+      "id": "FOUNDATION-AUTH-ROLE-RUNTIME-UNVERIFIED-001",
+      "type": "acceptance-gap",
+      "severity": "P1",
+      "status": "BLOCKED",
+      "featureId": "authentication/permissions",
+      "discrepancy": "No valid synthetic account was used; effective role/branch/subscription access and server-side logout revocation remain untested against Backend.",
+      "requiredCorrection": "Run controlled disposable-tenant sessions for representative roles and denial paths without financial writes.",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+      ]
+    },
+    {
+      "id": "FOUNDATION-FULL-LINT-BASELINE-001",
+      "type": "quality-gate",
+      "severity": "P1",
+      "status": "PARTIAL",
+      "featureId": "engineering validation",
+      "discrepancy": "Global lint fails at 159 errors and 43 warnings across 826 files; changed files have zero findings.",
+      "requiredCorrection": "Resolve repository-wide React hook/immutability/unused-variable findings without disabling rules.",
+      "evidenceReferences": [
+        "MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md"
+      ]
+    },
+    {
+      "id": "FOUNDATION-DEPENDENCY-AUDIT-HIGH-001",
+      "type": "security-review",
+      "severity": "P1",
+      "status": "PARTIAL",
+      "featureId": "dependencies",
+      "discrepancy": "npm audit reports one high Zod 3 and five moderate advisories after compatible updates.",
+      "requiredCorrection": "Evaluate Zod 4 and Expo/plugin majors with compatibility, regression and native-build evidence.",
+      "evidenceReferences": [
+        "MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md"
+      ]
+    },
+    {
+      "id": "FOUNDATION-CROSS-REPOSITORY-SOURCE-SYNC-001",
+      "type": "source-readiness",
+      "severity": "P1",
+      "status": "BLOCKED",
+      "featureId": "parity source snapshots",
+      "discrepancy": "Backend and Web local main worktrees each contain one E2E commit not on origin/main; discovery flags both roots out of sync.",
+      "requiredCorrection": "Reconcile preserved commits, refetch and regenerate/check source matrices.",
+      "evidenceReferences": [
+        "MADAR-MOBILE-IMPLEMENTATION-CHECKPOINT.json"
+      ]
+    },
     {
       "id": "PRODUCT-EDIT-RAW-SPECS-PRESERVATION-001",
       "featureId": "products",
@@ -62,9 +134,9 @@
       "nativeEvidence": "BLOCKED: no Android device or available iOS simulator discovered.",
       "assignedPhase": "Phase 01 vertical slice",
       "exactTestedShas": {
-        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+        "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
+        "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -112,9 +184,9 @@
       "nativeEvidence": "BLOCKED: no Android device or available iOS simulator discovered.",
       "assignedPhase": "Phase 01 vertical slice",
       "exactTestedShas": {
-        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+        "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
+        "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -146,9 +218,9 @@
       "nativeEvidence": "BLOCKED: no Android/iOS runtime or disposable QA tenant available.",
       "assignedPhase": "Phase 01 critical follow-up; offline parity claim blocked until corrected and runtime verified.",
       "exactTestedShas": {
-        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+        "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
+        "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -179,9 +251,9 @@
       "nativeEvidence": "BLOCKED: no Android/iOS runtime available.",
       "assignedPhase": "Phase 01 safety containment; full recovery workflow remains unassigned and must be rediscovered.",
       "exactTestedShas": {
-        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+        "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
+        "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -214,9 +286,9 @@
       "nativeEvidence": "BLOCKED: no Android/iOS runtime or disposable QA tenant available.",
       "assignedPhase": "Phase 01 containment; release acceptance remains blocked.",
       "exactTestedShas": {
-        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+        "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
+        "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -246,9 +318,9 @@
       "nativeEvidence": "BLOCKED: isolated QA tenant exists, but Android SDK/device, full Xcode/iOS Simulator, native UI session, and authorized QA printer are unavailable.",
       "assignedPhase": "Phase 02; native ownership and physical printer acceptance remain open.",
       "exactTestedShas": {
-        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+        "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
+        "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -278,9 +350,9 @@
       "nativeEvidence": "BLOCKED: no Android/iOS runtime or isolated financial QA tenant available.",
       "assignedPhase": "Phase 01 financial-risk containment; runtime proof blocked.",
       "exactTestedShas": {
-        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+        "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
+        "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     }
@@ -480,7 +552,7 @@
     "src/Pages/Inventory/Balances.tsx:617 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/InventoryPage.tsx:262 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/StockCounts.tsx:71 dynamic localization key requires runtime expansion",
-    "src/Pages/Inventory/Transfers/CreateTransfer.tsx:219 dynamic localization key requires runtime expansion",
+    "src/Pages/Inventory/Transfers/CreateTransfer.tsx:222 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/movementUiHelpers.ts:35 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/movementUiHelpers.ts:55 dynamic localization key requires runtime expansion",
     "src/Pages/Kitchen/KitchenPrintJobs.tsx:101 dynamic localization key requires runtime expansion",
@@ -1045,7 +1117,7 @@
     "src/pages/Inventory/Balances.tsx:617 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/InventoryPage.tsx:262 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/StockCounts.tsx:71 dynamic localization key requires runtime expansion",
-    "src/pages/Inventory/Transfers/CreateTransfer.tsx:219 dynamic localization key requires runtime expansion",
+    "src/pages/Inventory/Transfers/CreateTransfer.tsx:222 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/movementUiHelpers.ts:35 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/movementUiHelpers.ts:55 dynamic localization key requires runtime expansion",
     "src/pages/Kitchen/KitchenPrintJobs.tsx:101 dynamic localization key requires runtime expansion",
@@ -1239,6 +1311,9 @@
     "src/services/offlineBootstrapLabels.ts:23 dynamic localization key requires runtime expansion",
     "src/api/categories.ts:12 request builder expression requires runtime capture",
     "src/api/categories.ts:14 request builder expression requires runtime capture",
+    "src/api/client.ts:344 dynamic FormData key requires runtime enumeration",
+    "src/api/clientInterceptors.spec.ts:276 request builder expression requires runtime capture",
+    "src/api/clientInterceptors.spec.ts:284 request builder expression requires runtime capture",
     "src/api/dining.ts:41 request builder expression requires runtime capture",
     "src/api/formData.ts:5 dynamic FormData key requires runtime enumeration",
     "src/api/inventory.ts:11 request builder expression requires runtime capture",
@@ -1442,18 +1517,18 @@
     "src/screens/pos/PosTablesModal.tsx:104 object spread row may add request fields",
     "src/screens/pos/PosTablesModal.tsx:110 object spread row may add request fields",
     "src/screens/pos/PosTablesModal.tsx:112 object spread order may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:713 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:736 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:743 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:757 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:766 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:779 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:799 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:807 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:809 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:809 object spread rtlDirection may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:814 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:823 object spread (cardShadow ?? {}) may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:740 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:763 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:770 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:784 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:793 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:806 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:826 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:834 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:836 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:836 object spread rtlDirection may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:841 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:850 object spread (cardShadow ?? {}) may add request fields",
     "src/screens/products/CategoriesScreen.tsx:46 object spread EMPTY_CATEGORY_FILTERS may add request fields",
     "src/screens/products/CategoriesScreen.tsx:52 object spread categoryFiltersToApiParams(filters) may add request fields",
     "src/screens/products/CategoriesScreen.tsx:153 object spread (isGrid ? { paddingHorizontal: spacing.md } : { paddingHorizontal: spacing.lg }) may add request fields",

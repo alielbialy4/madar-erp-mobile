@@ -7,12 +7,12 @@
       "dirtySourceFiles": []
     },
     "web": {
-      "head": "d1b14d0399b9e8f488b3a356d4381e1f191d7f79",
+      "head": "a710c765c6252c25ce8a96b86f6d0f839552294d",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+      "head": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -13615,28 +13615,28 @@
       "method": "POST",
       "path": "/auth/logout",
       "normalizedPath": "/auth/logout",
-      "source": "src/api/auth.ts:14",
+      "source": "src/api/auth.ts:15",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/auth/me",
       "normalizedPath": "/auth/me",
-      "source": "src/api/auth.ts:15",
+      "source": "src/api/auth.ts:16",
       "dynamicPath": false
     },
     {
       "method": "POST",
       "path": "/auth/change-password",
       "normalizedPath": "/auth/change-password",
-      "source": "src/api/auth.ts:16",
+      "source": "src/api/auth.ts:17",
       "dynamicPath": false
     },
     {
       "method": "PUT",
       "path": "/auth/profile",
       "normalizedPath": "/auth/profile",
-      "source": "src/api/auth.ts:17",
+      "source": "src/api/auth.ts:18",
       "dynamicPath": false
     },
     {
@@ -13893,9 +13893,191 @@
     },
     {
       "method": "DELETE",
+      "path": "X-Tenant-Slug",
+      "normalizedPath": "X-Tenant-Slug",
+      "source": "src/api/client.ts:151",
+      "dynamicPath": false
+    },
+    {
+      "method": "DELETE",
+      "path": "Authorization",
+      "normalizedPath": "Authorization",
+      "source": "src/api/client.ts:154",
+      "dynamicPath": false
+    },
+    {
+      "method": "DELETE",
       "path": "X-Branch-Id",
       "normalizedPath": "X-Branch-Id",
-      "source": "src/api/client.ts:47",
+      "source": "src/api/client.ts:163",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:105",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:120",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:132",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:155",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/customers",
+      "normalizedPath": "/customers",
+      "source": "src/api/clientInterceptors.spec.ts:155",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:168",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:181",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:193",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:203",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:212",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "X-Branch-Id",
+      "normalizedPath": "X-Branch-Id",
+      "source": "src/api/clientInterceptors.spec.ts:222",
+      "dynamicPath": false
+    },
+    {
+      "method": "PUT",
+      "path": "/auth/current-branch",
+      "normalizedPath": "/auth/current-branch",
+      "source": "src/api/clientInterceptors.spec.ts:225",
+      "dynamicPath": false
+    },
+    {
+      "method": "POST",
+      "path": "/pos/sales",
+      "normalizedPath": "/pos/sales",
+      "source": "src/api/clientInterceptors.spec.ts:235",
+      "dynamicPath": false
+    },
+    {
+      "method": "POST",
+      "path": "/pos/sales",
+      "normalizedPath": "/pos/sales",
+      "source": "src/api/clientInterceptors.spec.ts:246",
+      "dynamicPath": false
+    },
+    {
+      "method": "POST",
+      "path": "/expenses",
+      "normalizedPath": "/expenses",
+      "source": "src/api/clientInterceptors.spec.ts:257",
+      "dynamicPath": false
+    },
+    {
+      "method": "PUT",
+      "path": "/products/1",
+      "normalizedPath": "/products/1",
+      "source": "src/api/clientInterceptors.spec.ts:276",
+      "dynamicPath": false
+    },
+    {
+      "method": "PUT",
+      "path": "/products/1",
+      "normalizedPath": "/products/1",
+      "source": "src/api/clientInterceptors.spec.ts:284",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "_method",
+      "normalizedPath": "_method",
+      "source": "src/api/clientInterceptors.spec.ts:298",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "flag",
+      "normalizedPath": "flag",
+      "source": "src/api/clientInterceptors.spec.ts:299",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "zero",
+      "normalizedPath": "zero",
+      "source": "src/api/clientInterceptors.spec.ts:300",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "file",
+      "normalizedPath": "file",
+      "source": "src/api/clientInterceptors.spec.ts:301",
+      "dynamicPath": false
+    },
+    {
+      "method": "PUT",
+      "path": "/products/1",
+      "normalizedPath": "/products/1",
+      "source": "src/api/clientInterceptors.spec.ts:304",
+      "dynamicPath": false
+    },
+    {
+      "method": "PUT",
+      "path": "/products/1",
+      "normalizedPath": "/products/1",
+      "source": "src/api/clientInterceptors.spec.ts:305",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/branches",
+      "normalizedPath": "/branches",
+      "source": "src/api/clientInterceptors.spec.ts:316",
       "dynamicPath": false
     },
     {
@@ -15188,15 +15370,15 @@
     },
     {
       "method": "GET",
-      "path": "/mcp/invoices/payments/list",
-      "normalizedPath": "/mcp/invoices/payments/list",
+      "path": "/invoices/payments/list",
+      "normalizedPath": "/invoices/payments/list",
       "source": "src/api/payments.ts:41",
       "dynamicPath": false
     },
     {
       "method": "GET",
-      "path": "/mcp/invoices/safe-totals",
-      "normalizedPath": "/mcp/invoices/safe-totals",
+      "path": "/invoices/safe-totals",
+      "normalizedPath": "/invoices/safe-totals",
       "source": "src/api/payments.ts:43",
       "dynamicPath": false
     },
@@ -45142,6 +45324,16 @@
   ],
   "mobileResponseNormalizers": [
     {
+      "name": "normalizedPath",
+      "outputKeys": [],
+      "source": "src/api/client.ts:134"
+    },
+    {
+      "name": "normalizeBranchId",
+      "outputKeys": [],
+      "source": "src/api/context.ts:9"
+    },
+    {
       "name": "parseAxisDate",
       "outputKeys": [
         "day",
@@ -45681,7 +45873,7 @@
     {
       "name": "normalized",
       "outputKeys": [],
-      "source": "src/store/authStore.ts:107"
+      "source": "src/store/authStore.ts:178"
     },
     {
       "name": "normalizeBranchPrintSettings",
@@ -45768,9 +45960,13 @@
       "name": "normalizeApiError",
       "outputKeys": [
         "message",
-        "code"
+        "code",
+        "isCanceled",
+        "data",
+        "committed",
+        "transactionId"
       ],
-      "source": "src/utils/errors.ts:34"
+      "source": "src/utils/errors.ts:38"
     },
     {
       "name": "parsed",
@@ -46210,7 +46406,7 @@
     "src/Pages/Inventory/Balances.tsx:617 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/InventoryPage.tsx:262 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/StockCounts.tsx:71 dynamic localization key requires runtime expansion",
-    "src/Pages/Inventory/Transfers/CreateTransfer.tsx:219 dynamic localization key requires runtime expansion",
+    "src/Pages/Inventory/Transfers/CreateTransfer.tsx:222 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/movementUiHelpers.ts:35 dynamic localization key requires runtime expansion",
     "src/Pages/Inventory/movementUiHelpers.ts:55 dynamic localization key requires runtime expansion",
     "src/Pages/Kitchen/KitchenPrintJobs.tsx:101 dynamic localization key requires runtime expansion",
@@ -46775,7 +46971,7 @@
     "src/pages/Inventory/Balances.tsx:617 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/InventoryPage.tsx:262 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/StockCounts.tsx:71 dynamic localization key requires runtime expansion",
-    "src/pages/Inventory/Transfers/CreateTransfer.tsx:219 dynamic localization key requires runtime expansion",
+    "src/pages/Inventory/Transfers/CreateTransfer.tsx:222 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/movementUiHelpers.ts:35 dynamic localization key requires runtime expansion",
     "src/pages/Inventory/movementUiHelpers.ts:55 dynamic localization key requires runtime expansion",
     "src/pages/Kitchen/KitchenPrintJobs.tsx:101 dynamic localization key requires runtime expansion",
@@ -46969,6 +47165,9 @@
     "src/services/offlineBootstrapLabels.ts:23 dynamic localization key requires runtime expansion",
     "src/api/categories.ts:12 request builder expression requires runtime capture",
     "src/api/categories.ts:14 request builder expression requires runtime capture",
+    "src/api/client.ts:344 dynamic FormData key requires runtime enumeration",
+    "src/api/clientInterceptors.spec.ts:276 request builder expression requires runtime capture",
+    "src/api/clientInterceptors.spec.ts:284 request builder expression requires runtime capture",
     "src/api/dining.ts:41 request builder expression requires runtime capture",
     "src/api/formData.ts:5 dynamic FormData key requires runtime enumeration",
     "src/api/inventory.ts:11 request builder expression requires runtime capture",
@@ -47172,18 +47371,18 @@
     "src/screens/pos/PosTablesModal.tsx:104 object spread row may add request fields",
     "src/screens/pos/PosTablesModal.tsx:110 object spread row may add request fields",
     "src/screens/pos/PosTablesModal.tsx:112 object spread order may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:713 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:736 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:743 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:757 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:766 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:779 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:799 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:807 object spread textStart may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:809 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:809 object spread rtlDirection may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:814 object spread flexRow may add request fields",
-    "src/screens/pos/PosTablesModal.tsx:823 object spread (cardShadow ?? {}) may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:740 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:763 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:770 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:784 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:793 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:806 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:826 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:834 object spread textStart may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:836 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:836 object spread rtlDirection may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:841 object spread flexRow may add request fields",
+    "src/screens/pos/PosTablesModal.tsx:850 object spread (cardShadow ?? {}) may add request fields",
     "src/screens/products/CategoriesScreen.tsx:46 object spread EMPTY_CATEGORY_FILTERS may add request fields",
     "src/screens/products/CategoriesScreen.tsx:52 object spread categoryFiltersToApiParams(filters) may add request fields",
     "src/screens/products/CategoriesScreen.tsx:153 object spread (isGrid ? { paddingHorizontal: spacing.md } : { paddingHorizontal: spacing.lg }) may add request fields",

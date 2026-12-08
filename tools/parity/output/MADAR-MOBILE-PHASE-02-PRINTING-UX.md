@@ -77,3 +77,9 @@ The parity command fetches each repository's `origin/main`, discovers AST-visibl
 - Full lint and 17 dependency advisories remain open as enumerated above.
 
 Phase 02 does not certify all printing workflows or begin Phase 03. The current status is **PARTIAL**, with native and hardware acceptance explicitly blocked.
+
+## Deep recovery update — 2026-12-08 (supersedes stale CI/audit/runtime notes)
+
+- Printer configuration discovery was regenerated against Mobile source `1d851f8743f18f4d4bebaf462e2c4311dea0a67b`: 26 profile fields, 19 print-job fields, and 3 Backend validation methods. `parity:printing:mobile-check` passes. The printer freshness check initially reported the matrix stale; regeneration completed and must be rechecked after the evidence commit.
+- Expo Web ran against the isolated local QA Backend. The only rendered/operated screen was Arabic login; no printer UI, profile migration, real printer transport, or persisted print job was exercised.
+- Current audit and lint results are in `MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md`; prior counts in this report are historical. Native device and physical printer acceptance remain **BLOCKED**.

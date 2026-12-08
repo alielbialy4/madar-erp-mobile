@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08",
+  "status": "PARTIAL",
+  "codeSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+  "remoteMainSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+  "isolation": {
+    "appEnv": "local",
+    "backendOrigin": "http://127.0.0.1:8082",
+    "mobileWebOrigin": "http://127.0.0.1:3001",
+    "centralSchema": "madar_mobile_phase02_central_20261208",
+    "baseSchema": "madar_mobile_phase02_base_20261208",
+    "tenantSlug": "mobile-phase02-qa-20261208",
+    "tenantSchema": "tenant_mobile-phase02-qa-20261208",
+    "validSyntheticTenantResolves": true,
+    "unknownTenantRejected": true,
+    "initialSalesCount": 0,
+    "externalHttpBlockedInBackend": true,
+    "livePaymentProvidersDisabled": true,
+    "browserOriginsAllowed": [
+      "http://127.0.0.1:3001",
+      "http://127.0.0.1:8082"
+    ],
+    "productionDomainAttempts": 0,
+    "livePaymentAttempts": 0,
+    "financialOrInventoryMutations": 0,
+    "isolationNote": "Read-only schema inspection and negative validation/authorization probes only; no transaction was performed."
+  },
+  "runtimeChecks": [
+    {
+      "id": "QA-TENANT-RESOLVE",
+      "method": "POST /api/auth/login",
+      "result": "422",
+      "evidence": "runtime/mobile-expo-web-smoke.json",
+      "meaning": "QA tenant resolved; synthetic invalid email rejected before authentication."
+    },
+    {
+      "id": "NO-BEARER-PROTECTED-ROUTE",
+      "method": "GET /api/auth/me",
+      "result": "401",
+      "meaning": "Protected route rejected unauthenticated request; no role authorization proven."
+    },
+    {
+      "id": "UNKNOWN-TENANT",
+      "method": "POST /api/auth/login",
+      "result": "404 tenant_not_found",
+      "meaning": "Unknown slug did not resolve to QA tenant."
+    }
+  ],
+  "automatedSecurityRegressions": {
+    "harness": "Production Zustand stores and Axios client with deterministic mocked storage/adapter; not a real Backend session.",
+    "specs": [
+      "src/store/authAndBranchRaces.spec.ts",
+      "src/api/clientInterceptors.spec.ts",
+      "src/api/clientAndErrors.spec.ts"
+    ],
+    "covered": [
+      "overlapping login A/B",
+      "logout during refresh and network outage",
+      "captured old bearer on logout",
+      "AsyncStorage and SecureStore partial writes",
+      "invalidation tombstone bootstrap",
+      "delayed same-token 401 and concurrent 401 dedupe",
+      "A→B→A branch generation",
+      "branch list during switch",
+      "old-session switch during replacement login",
+      "bootstrap at successful switch commit",
+      "stale mutation success/error/unknown classification"
+    ],
+    "independentReview": "Focused independent review reported no remaining actionable issue for the session/branch queue path."
+  },
+  "transactions": {
+    "businessTransactionCount": 0,
+    "identities": [],
+    "paymentProviderCalls": 0,
+    "inventoryMovements": 0
+  },
+  "screenshots": [
+    "runtime/mobile-login-expo-web.png",
+    "runtime/mobile-login-validation.png"
+  ],
+  "trace": "runtime/mobile-phase02-login-validation.zip",
+  "limitations": [
+    "No valid QA credentials were located or used.",
+    "No authenticated role/branch permission scenario ran against Backend.",
+    "No server-side old-token revocation assertion was possible.",
+    "No cross-tenant record read/write attempt was made.",
+    "Mocked storage regressions are not native SecureStore certification."
+  ]
+}

@@ -14,3 +14,9 @@ Status: **PARTIAL** (serialized SecureStore persistence queue, session-epoch rac
    - `src/api/clientInterceptors.spec.ts`: exercises real `apiClient` 401 session-isolation and branch-context guards.
    - `src/utils/permissions.spec.ts`: covers `hasPermission`, `hasRole`, `canUseGlobalView`, `canAccessBranchOperationalDashboard`, and `hasFeature`.
    - All three suites are wired into `package.json` `test:unit` so CI executes them automatically.
+
+## Deep recovery update — 2026-12-08 (supersedes earlier implementation and blocker notes)
+
+- Current code adds generation-fenced credentials/branch context, a shared serialized storage transaction helper, a logout invalidation tombstone for failed SecureStore cleanup, captured-token revocation, stale mutation outcome classification, and authorized-branch fail-closed behavior.
+- Deterministic production-store/client regressions cover overlapping login, logout during refresh/network failure, partial AsyncStorage/SecureStore writes, delayed same-token 401 handling, concurrent 401 dedupe, A→B→A branch identity, branch list/switch overlap, and old-session switches racing replacement login. Focused independent review confirmed the branch/bootstrap queue fix.
+- Runtime proof is narrower than mocks: valid QA tenant resolution and invalid-login 422; unauthenticated protected route 401; unknown tenant 404. Effective per-role permissions, authenticated branch isolation, tenant A→B data boundaries, and server-side old-token revocation were not exercised. Phase 04 remains **PARTIAL**.

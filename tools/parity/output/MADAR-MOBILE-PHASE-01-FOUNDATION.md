@@ -37,3 +37,11 @@ The final audit found 33 dependency advisories (1 low, 16 moderate, 14 high, and
 - Printer profiles and print jobs currently do not survive session cleanup. Phase 01 leaves this behavior unchanged pending explicit tenant/device ownership and migration tests; see the printing baseline and defect register.
 
 Therefore application startup, login, session restore, branch selection, native navigation, keyboard/safe-area/back/background/rotation, device layouts, product create/edit persistence, effective permissions, financial/inventory effects, and physical printing are **BLOCKED or NOT TESTED**, not certified. Re-run full source discovery and phase-specific runtime verification before every later implementation phase.
+
+## Deep recovery update — 2026-12-08 (supersedes earlier runtime/audit notes)
+
+- Validated Mobile source commit: `1d851f8743f18f4d4bebaf462e2c4311dea0a67b` on `main`, verified on `origin/main`.
+- Session cleanup and auth persistence now share a serialized storage transaction boundary; logout revokes with the captured old bearer even when local secure deletion fails; bootstrap refuses an invalidated persisted token. Deterministic login/logout/refresh and partial-write regressions pass.
+- Branch switching is serialized per session generation. Same-session branch loads wait for pending switches and re-read committed stored context; a replacement session is not blocked by old work. The independent focused review found no remaining actionable issue in this path.
+- The disposable QA tenant is now identified and isolated. Runtime evidence is limited to an invalid synthetic login submission (HTTP 422), an unauthenticated protected-route denial (401), and an unknown-tenant denial (404); no successful login or persisted business entity was verified. See `MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json`.
+- Current dependency audit is 6 advisories (5 moderate, 1 high, 0 critical) after compatible lockfile updates; the high Zod fix requires a major upgrade. Full lint is 159 errors / 43 warnings across 826 files; changed paths have no lint findings. Phase 01 remains **PARTIAL**.

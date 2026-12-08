@@ -53,3 +53,7 @@ Date inspected: 2026-12-08. Native acceptance status: **BLOCKED**.
 5. Provide an authorized QA printer for physical-output cases. No printer should be inferred from a discovered network address.
 
 Until those resources exist, native startup, login, session restoration, safe areas, keyboard, rotation, RTL, phone/tablet layouts, account switching, branch behavior, and physical output remain **BLOCKED**.
+
+## Local QA recovery follow-up — 2026-12-08
+
+The Backend 502 is no longer a host-level blocker: the local direct PHP front controller runs at `127.0.0.1:8082` with isolated QA tenant routing and payments/external HTTP disabled. Expo Web runs at `127.0.0.1:3001`; its Arabic login UI, font/i18n startup, RTL layout, and negative login validation were exercised. This does **not** unblock native QA: Java is unusable on this host, Android SDK/adb/emulator are absent, and only Command Line Tools (not full Xcode/simctl) are available. No authenticated business data or printer operation was performed.

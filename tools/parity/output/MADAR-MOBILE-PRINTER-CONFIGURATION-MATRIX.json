@@ -6,7 +6,7 @@
     "backend": {
       "repository": "https://github.com/alielbialy4/madar-back",
       "path": "/Volumes/UGREEN/ERP/madar-back",
-      "head": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+      "head": "cce65a8e250d3e270e322c19a442813d066487d8",
       "files": [
         {
           "path": "routes/api.php",
@@ -45,7 +45,7 @@
     "web": {
       "repository": "https://github.com/alielbialy4/erp-front",
       "path": "/Volumes/UGREEN/ERP/front",
-      "head": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+      "head": "a710c765c6252c25ce8a96b86f6d0f839552294d",
       "files": [
         {
           "path": "/Volumes/UGREEN/ERP/front/src/Components/Form/WindowsPrinterPicker.tsx",
@@ -684,7 +684,7 @@
     "mobile": {
       "repository": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
-      "head": "6ff8fbfbbeed086a6070fd1177bee81059cad177",
+      "head": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
       "shaMeaning": "Latest commit touching a Mobile source/configuration input in this matrix; evidence-only commits do not invalidate the snapshot.",
       "sourceInputPaths": [
         "app.config.js",
@@ -823,7 +823,7 @@
         "src/utils/sessionStoragePolicy.spec.ts",
         "src/utils/sessionStoragePolicy.ts"
       ],
-      "sourceDigest": "2354493444921dc13d430e626b5748027c324eb655d7288880db95bc3f3f71fb",
+      "sourceDigest": "0b98cb8f2223922fdc653aca33bc8a56a0c9a5d1dc6cbd359564a0bbbeb8478d",
       "files": [
         {
           "path": "modules/madar-thermal-printer/src/index.ts",
@@ -839,7 +839,7 @@
         },
         {
           "path": "src/components/printing/KitchenPrintContent.tsx",
-          "sha256": "f21aa78f86649998fe0b6c5f62c3daf94083c1281f84f73a072b90e039a01c5d"
+          "sha256": "14cda5cb3ca69c9e24846c9deca88e9e754f52fd91d608c99ee97e9bd789f994"
         },
         {
           "path": "src/components/printing/OfflinePrintIndicators.tsx",
@@ -847,7 +847,7 @@
         },
         {
           "path": "src/components/printing/PrintCaptureHost.tsx",
-          "sha256": "a0ebfe6da043e9729fb91155fc2e9c51f087ead9893ba229b0865f126dcff52a"
+          "sha256": "3ae33961b3cf8c9bb090983b2ce5ecc1e383de707687daef3b09550df23f9637"
         },
         {
           "path": "src/components/printing/PrintThermalPrimitives.tsx",
@@ -867,11 +867,11 @@
         },
         {
           "path": "src/components/printing/ReceiptPrintContent.tsx",
-          "sha256": "21b33db85545fb9872764cd1c75b530ef4032ec2dee4f59aa2cadc41cb4b679c"
+          "sha256": "13c61f027ceb1dd90732aafbd27e1cef672a1d05c59de37e5bbd8775699806db"
         },
         {
           "path": "src/components/printing/ShiftClosePrintContent.tsx",
-          "sha256": "e42914da4975d8feb170e66224907178d9a7233ab558e1d7b23cffcba148dbb8"
+          "sha256": "2e6afb9b1bbaf7828993094f21e6fcfa5091cd9f7fdb0f3dc216ff0159c7e1c5"
         },
         {
           "path": "src/components/printing/receiptPrintLayout.tsx",
@@ -3607,11 +3607,11 @@
       },
       {
         "path": "package.json",
-        "sha256": "d867085117f4da7ac53d13e2b99fce7e16c58ef1fd8bec3f75e41720d93406eb"
+        "sha256": "b636cf450a3f69e101a3e3bc995dc2aa858ace8c7659d1d586790276ffa18e93"
       },
       {
         "path": "package-lock.json",
-        "sha256": "6b4d87242b2b766560613799417a30822149ed3d07e237fb8c4321fb1d9be41b"
+        "sha256": "a35a2e081fa54b0160cdb2bb43220fd18a3c56782c62215fae3935d25af44413"
       },
       {
         "path": "eas.json",

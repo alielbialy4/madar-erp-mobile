@@ -1,0 +1,1600 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08",
+  "status": "PARTIAL",
+  "codeSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+  "summary": {
+    "screensDiscovered": 175,
+    "screensWithRunningRuntimeInspection": 1,
+    "screensWithStaticTargetedReview": 1,
+    "screensFullyAccepted": 0,
+    "formsInteracted": 1,
+    "successfulLogins": 0,
+    "protectedScreensOpened": 0,
+    "businessTransactions": 0
+  },
+  "evidence": "One Arabic login screen; synthetic invalid-email submit. Other screen paths are inventory only.",
+  "screens": [
+    {
+      "file": "src/screens/auth/LoginScreen.tsx",
+      "status": "PARTIAL",
+      "runtimeInspected": true,
+      "staticSourceReviewed": false,
+      "actions": [
+        "Loaded Arabic login screen",
+        "Submitted synthetic invalid email using visible UI control"
+      ],
+      "evidence": [
+        "runtime/mobile-login-validation.png",
+        "runtime/mobile-phase02-login-validation.zip"
+      ],
+      "acceptance": "HTTP 422 email validation rendered; no authenticated session or protected-screen navigation"
+    },
+    {
+      "file": "src/screens/coupons/CouponFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/coupons/CouponsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/customers/CustomerDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/customers/CustomersScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/dashboard/DashboardScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryFinanceAlertsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryFinanceDashboardScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryFinanceDriverDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryFinanceLiabilitiesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryFinanceSettlementsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryZoneFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DeliveryZonesListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DriverFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DriverSettlementsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/DriversListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/delivery/driverSettlementCreateContract.spec.ts",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/dining/DiningHallFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/dining/DiningScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/dining/TableOrderScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/dining/WaiterPosScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/employees/AttendanceRecordsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/employees/AttendanceTodayScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/employees/PayrollAdjustmentsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/employees/PayrollRunDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/employees/PayrollRunsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/expenses/ExpenseCategoriesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/expenses/ExpenseCreateScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/expenses/ExpenseDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/expenses/ExpenseFiltersSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/expenses/ExpensesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/expenses/RecurringExpensesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/InventoryListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/InventoryMovementDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/InventoryProductsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/InventoryScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/ReorderRuleFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/ReorderRulesListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/RequisitionCreateScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/RequisitionDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/RequisitionsListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockAdjustmentDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockAdjustmentScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockAdjustmentsListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockBalanceDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockCountCreateScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockCountDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockCountsListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockTransferDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockTransferScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/StockTransfersListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/WarehouseDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/WarehouseFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/inventory/WarehousesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/kitchen/KitchenOrderScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/kitchen/KitchenPrintJobsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/kitchen/KitchenScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/kitchen/KitchenStationFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/kitchen/KitchenStationsListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/kitchen/KitchenTicketPreviewScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/notifications/NotificationsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/CashMovementSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/CloseRegisterSessionSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/HoldCartsSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/ModifierPickerSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/POSScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/PosCustomerPickerTrigger.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/PosPaymentDeliverySection.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/PosPaymentModal.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/PosTablesModal.tsx",
+      "status": "PARTIAL",
+      "runtimeInspected": false,
+      "staticSourceReviewed": true,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Source-only loading/effect refactor; no running UI interaction"
+    },
+    {
+      "file": "src/screens/pos/PosTabletScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/QuickCustomerSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/RegisterSessionGateSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/SplitPaymentSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/pos/VariantPickerSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/BarcodePrintInfoScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/CategoriesReorderScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/CategoriesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/CategoryDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/CategoryFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/ProductDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/ProductFormModifiersScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/ProductFormRecipeScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/ProductFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/ProductInsightsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/ProductsReorderScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/products/ProductsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/purchases/CreatePurchaseReturnScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/purchases/CreatePurchaseScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/purchases/EditPurchaseScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/purchases/PurchaseDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/purchases/PurchaseReturnDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/purchases/PurchaseReturnsListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/purchases/PurchasesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/refunds/PartialRefundScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/refunds/RefundsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/BaseReportScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/LegacyReportsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/RecipeReportsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportBarChart.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportBranchFilter.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportDateRangePicker.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportExportActions.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportFilterChips.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportFilterSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportListCards.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportSummaryCards.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportViewerScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/ReportsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/SavedReportsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/RawMaterialsReportScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/ReportBreakdownSection.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/ReportKpiRow.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/ReportTabBar.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/ReportTableSection.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/TabbedReportScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/rawMaterialsTabColumns.ts",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/reports/tabbed/recipesTabColumns.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/sales/BillSplitSheet.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/sales/LayawayScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/sales/SaleDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/sales/SalesByProductScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/sales/SalesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/ActivityLogDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/ActivityLogsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/BackupInfoScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/BranchDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/BranchSwitcherScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/BranchesListScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/BudgetFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/BudgetsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/FinancialAccountDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/FinancialAccountsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/GiftCardDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/GiftCardsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/KitchenRoutingFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/KitchenRoutingScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/MoreScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/PaymentsLedgerScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/PrintQueueScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/PrinterDiagnosticsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/PrinterProfileFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/PrinterProfilesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/ProfileScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/PromotionFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/PromotionsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/RolesScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/SettingsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/SyncStatusScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/TenantSettingsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/UserFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/UsersScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/branches/BranchFormScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/branches/BranchKitchenRoutingScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/branches/BranchPosSettingsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/branches/BranchPrintHubScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/branches/BranchPrintSettingsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/settings/branches/BranchSettingsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/shared/DetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/shared/ParityModuleScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/shifts/RegisterManagerDashboardScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/shifts/RegisterReconciliationScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/shifts/RegisterSessionDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/suppliers/SupplierDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/suppliers/SupplierPaymentsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/suppliers/SupplierReportScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/suppliers/SupplierStatementScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/suppliers/SuppliersScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/vaults/ShiftScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/vaults/VaultTransactionDetailScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/vaults/VaultTransactionsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    },
+    {
+      "file": "src/screens/vaults/VaultsScreen.tsx",
+      "status": "NOT TESTED",
+      "runtimeInspected": false,
+      "staticSourceReviewed": false,
+      "actions": [],
+      "evidence": [],
+      "acceptance": "Inventoried by path only"
+    }
+  ]
+}

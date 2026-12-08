@@ -25,3 +25,11 @@ Status: **PARTIAL** (shared transport, interceptor race guards, error normalizat
 - `npm run typecheck`: **PASS**
 - `npm run test:unit` (41 suites including `clientAndErrors.spec.ts` and `clientInterceptors.spec.ts`): **PASS**
 - Focused ESLint on all modified/added files: **PASS** (0 errors, 0 warnings)
+
+## Deep recovery update — 2026-12-08 (supersedes earlier parity claims)
+
+- Current AST inventory contains 724 Backend routes, 675 Web service candidates, and 465 Mobile service candidates. 369 feature rows have a Mobile route/service candidate; 355 have both Web and Mobile candidates. These are static candidates only: **0 complete request/response contract matches are proven**.
+- Static field inventory: 657 field rows (623 NOT TESTED, 34 MISSING FIELD); 812 conditional fields. A route path or key being present is not runtime parity evidence.
+- The previous `back.test` 502 was a `php artisan serve` child-process environment propagation issue. A safe local PHP server now listens on `127.0.0.1:8082` with separate local QA base/central/tenant schemas, external HTTP blocked, and live payment variables disabled.
+- Actual negative API evidence: valid QA tenant routing reached login validation (synthetic invalid email → 422), unauthenticated `/api/auth/me` → 401, unknown tenant → 404. No authenticated request or business mutation was run. Current status remains **PARTIAL**.
+- Local Backend and Web `main` worktrees are each one E2E commit ahead of their remotes; those unrelated E2E changes were preserved. This makes full three-repository `main` readiness **BLOCKED** until those sources are reconciled by their owner.

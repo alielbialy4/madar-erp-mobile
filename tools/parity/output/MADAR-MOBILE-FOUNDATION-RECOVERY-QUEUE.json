@@ -1,0 +1,799 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08",
+  "status": "PARTIAL",
+  "title": "MADAR Mobile Phase 01–05 Recovery Queue",
+  "policy": {
+    "mainOnly": true,
+    "productionDeployment": false,
+    "storeRelease": false,
+    "livePayments": false,
+    "realFinancialMutations": false,
+    "closeOnlyWithEvidence": true
+  },
+  "repositories": {
+    "mobile": {
+      "branch": "main",
+      "codeSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "originMainSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "verifiedRemote": true
+    },
+    "backend": {
+      "branch": "main",
+      "localHead": "cce65a8e250d3e270e322c19a442813d066487d8",
+      "originMain": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+      "sourceSnapshotSha": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3",
+      "inSync": false,
+      "localE2EWorkPreserved": true
+    },
+    "web": {
+      "branch": "main",
+      "localHead": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+      "originMain": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+      "sourceSnapshotSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+      "inSync": false,
+      "localE2EWorkPreserved": true
+    }
+  },
+  "statusVocabulary": [
+    "NOT STARTED",
+    "IN PROGRESS",
+    "IMPLEMENTED",
+    "VERIFIED",
+    "PARTIAL",
+    "BLOCKED",
+    "INTENTIONALLY OUT OF SCOPE"
+  ],
+  "tasks": [
+    {
+      "requirementId": "P01-SESSION-LIFECYCLE",
+      "phase": "Phase 01",
+      "module": "authentication/session",
+      "backendFiles": [
+        "auth middleware/logout"
+      ],
+      "webFiles": [
+        "src/store/authSlice.ts",
+        "src/services/session/clearLocalSessionData.ts"
+      ],
+      "mobileFiles": [
+        "src/store/authStore.ts",
+        "src/services/session/clearLocalSessionData.ts",
+        "src/services/storage/transaction.ts"
+      ],
+      "existingImplementation": "Serialized session storage, generation fencing, captured-token logout, tombstone cleanup and partial-write regressions are implemented; native storage and actual server revocation remain unverified.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Serialized session storage, generation fencing, captured-token logout, tombstone cleanup and partial-write regressions are implemented; native storage and actual server revocation remain unverified.",
+      "severity": "P1",
+      "requiredCorrection": "Serialized session storage, generation fencing, captured-token logout, tombstone cleanup and partial-write regressions are implemented; native storage and actual server revocation remain unverified.",
+      "requiredRegression": [
+        "npm run test:unit",
+        "src/store/authAndBranchRaces.spec.ts"
+      ],
+      "requiredRuntimeVerification": [
+        "Real QA login/logout A→login B and server rejection of revoked A token"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+      ]
+    },
+    {
+      "requirementId": "P01-BRANCH-CONTEXT-RACES",
+      "phase": "Phase 01",
+      "module": "branch/session context",
+      "backendFiles": [
+        "GET /api/auth/branches",
+        "POST /api/auth/current-branch"
+      ],
+      "webFiles": [
+        "src/store/branchSlice.ts",
+        "src/api/axiosConfig.ts"
+      ],
+      "mobileFiles": [
+        "src/store/branchStore.ts",
+        "src/services/session/generation.ts",
+        "src/api/client.ts"
+      ],
+      "existingImplementation": "Per-session switch queues, pending counts, generations, authorized selection and bootstrap wait are covered deterministically; effective server role/branch rules remain unverified.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Per-session switch queues, pending counts, generations, authorized selection and bootstrap wait are covered deterministically; effective server role/branch rules remain unverified.",
+      "severity": "P1",
+      "requiredCorrection": "Per-session switch queues, pending counts, generations, authorized selection and bootstrap wait are covered deterministically; effective server role/branch rules remain unverified.",
+      "requiredRegression": [
+        "src/store/authAndBranchRaces.spec.ts",
+        "src/api/clientInterceptors.spec.ts"
+      ],
+      "requiredRuntimeVerification": [
+        "Authenticated two-branch QA session, A→B→A, revoked branch, tenant switch"
+      ],
+      "dependencies": [
+        "P01-SESSION-LIFECYCLE"
+      ],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+      ]
+    },
+    {
+      "requirementId": "P01-MUTATION-ACKNOWLEDGEMENT",
+      "phase": "Phase 01",
+      "module": "mutation outcomes",
+      "backendFiles": [
+        "sale/payment/refund mutation routes"
+      ],
+      "webFiles": [
+        "src/api/axiosConfig.ts",
+        "src/utils/errors.ts"
+      ],
+      "mobileFiles": [
+        "src/api/client.ts",
+        "src/utils/errors.ts"
+      ],
+      "existingImplementation": "Stale successful mutations retain original identity; explicit errors and ambiguous 2xx outcomes are classified separately. No financial persistence/reconciliation was exercised.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Stale successful mutations retain original identity; explicit errors and ambiguous 2xx outcomes are classified separately. No financial persistence/reconciliation was exercised.",
+      "severity": "P1",
+      "requiredCorrection": "Stale successful mutations retain original identity; explicit errors and ambiguous 2xx outcomes are classified separately. No financial persistence/reconciliation was exercised.",
+      "requiredRegression": [
+        "src/api/clientInterceptors.spec.ts",
+        "src/api/clientAndErrors.spec.ts"
+      ],
+      "requiredRuntimeVerification": [
+        "Isolated synthetic mutation commit/lost-response/retry identity and exact ledger/inventory effects"
+      ],
+      "dependencies": [
+        "P01-SESSION-LIFECYCLE"
+      ],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P01-TENANT-ISOLATION",
+      "phase": "Phase 01",
+      "module": "tenant/network isolation",
+      "backendFiles": [
+        "tenant middleware",
+        "auth routes"
+      ],
+      "webFiles": [
+        "src/api/axiosConfig.ts"
+      ],
+      "mobileFiles": [
+        "src/api/client.ts",
+        "src/api/auth.ts"
+      ],
+      "existingImplementation": "Valid QA tenant routing and unknown-tenant denial verified. Cross-tenant authenticated data isolation was not exercised.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Valid QA tenant routing and unknown-tenant denial verified. Cross-tenant authenticated data isolation was not exercised.",
+      "severity": "P1",
+      "requiredCorrection": "Valid QA tenant routing and unknown-tenant denial verified. Cross-tenant authenticated data isolation was not exercised.",
+      "requiredRegression": [
+        "Negative login and unknown-tenant runtime probe"
+      ],
+      "requiredRuntimeVerification": [
+        "Two synthetic tenants with disjoint records; prove tenant B cannot read/write A"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+      ]
+    },
+    {
+      "requirementId": "P01-API-REQUEST-RESPONSE-CONTRACTS",
+      "phase": "Phase 01/03",
+      "module": "API parity",
+      "backendFiles": [
+        "routes/api.php",
+        "app/Http/Requests",
+        "app/Http/Resources"
+      ],
+      "webFiles": [
+        "src/api",
+        "src/types"
+      ],
+      "mobileFiles": [
+        "src/api",
+        "src/types/api.ts",
+        "src/api/formData.ts"
+      ],
+      "existingImplementation": "724 routes, 465 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "724 routes, 465 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
+      "severity": "P1",
+      "requiredCorrection": "724 routes, 465 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
+      "requiredRegression": [
+        "scripts/parity/discover.mjs",
+        "test:parity-discovery"
+      ],
+      "requiredRuntimeVerification": [
+        "Adjudicate foundational operation request/response/authorization/persistence keys including null/zero/false/empty/omitted cases"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P01-FORM-DATA-PRESERVATION",
+      "phase": "Phase 01",
+      "module": "product/form serialization",
+      "backendFiles": [
+        "app/Http/Requests/ProductRequest.php",
+        "app/Http/Controllers/ProductController.php"
+      ],
+      "webFiles": [
+        "src/Pages/Products/components/ProductFormFields.tsx",
+        "src/api/products.ts"
+      ],
+      "mobileFiles": [
+        "src/utils/productRawMaterialSpecs.ts",
+        "src/api/formData.ts",
+        "src/hooks/useProductForm.ts"
+      ],
+      "existingImplementation": "Focused specs cover unknown spec preservation, explicit clear/zero and alternate-unit price serialization; no entity was persisted and compared cross-client.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Focused specs cover unknown spec preservation, explicit clear/zero and alternate-unit price serialization; no entity was persisted and compared cross-client.",
+      "severity": "P1",
+      "requiredCorrection": "Focused specs cover unknown spec preservation, explicit clear/zero and alternate-unit price serialization; no entity was persisted and compared cross-client.",
+      "requiredRegression": [
+        "src/utils/productRawMaterialSpecs.spec.ts",
+        "npm run test:product-parity-contract"
+      ],
+      "requiredRuntimeVerification": [
+        "Create/edit synthetic record through visible Web and Mobile UI then inspect persisted values"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P01-OFFLINE-QUEUE-PRESERVATION",
+      "phase": "Phase 01",
+      "module": "offline synchronization",
+      "backendFiles": [
+        "app/Http/Controllers/Api/SyncController.php"
+      ],
+      "webFiles": [
+        "src/services/offline",
+        "src/store/posStore.ts"
+      ],
+      "mobileFiles": [
+        "src/services/offline",
+        "src/store/posStore.ts"
+      ],
+      "existingImplementation": "Structured conflict quarantine and ownership-preservation contracts pass; no native queue restart or server reconciliation was run.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Structured conflict quarantine and ownership-preservation contracts pass; no native queue restart or server reconciliation was run.",
+      "severity": "P1",
+      "requiredCorrection": "Structured conflict quarantine and ownership-preservation contracts pass; no native queue restart or server reconciliation was run.",
+      "requiredRegression": [
+        "npm run test:offline-sync-safety"
+      ],
+      "requiredRuntimeVerification": [
+        "Native queue restart, retry identity, duplicate prevention, authoritative ledger/inventory reconciliation"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-DEFECT-REGISTER.json"
+      ]
+    },
+    {
+      "requirementId": "P02-PRINTER-PROFILE-OWNERSHIP",
+      "phase": "Phase 02",
+      "module": "printing profile/job lifecycle",
+      "backendFiles": [
+        "printer profile CRUD routes"
+      ],
+      "webFiles": [
+        "src/services/printing",
+        "src/store/printSlice.ts"
+      ],
+      "mobileFiles": [
+        "src/services/printing/printerProfiles.ts",
+        "src/services/printing/printQueue.ts",
+        "src/store/printStore.ts"
+      ],
+      "existingImplementation": "Tenant/device/employee ownership and preservation regressions are implemented; static inventory is refreshed. Durable native storage and actual printer lifecycle remain unverified.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Tenant/device/employee ownership and preservation regressions are implemented; static inventory is refreshed. Durable native storage and actual printer lifecycle remain unverified.",
+      "severity": "P1",
+      "requiredCorrection": "Tenant/device/employee ownership and preservation regressions are implemented; static inventory is refreshed. Durable native storage and actual printer lifecycle remain unverified.",
+      "requiredRegression": [
+        "npm run parity:printing:mobile-check",
+        "printer unit specs"
+      ],
+      "requiredRuntimeVerification": [
+        "Upgrade representative profiles/jobs in native storage; prove no cross-account leakage/loss"
+      ],
+      "dependencies": [
+        "P01-SESSION-LIFECYCLE"
+      ],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-PRINTER-CONFIGURATION-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P02-NATIVE-AND-PHYSICAL-PRINT",
+      "phase": "Phase 02",
+      "module": "hardware printing",
+      "backendFiles": [
+        "printer bridge routes"
+      ],
+      "webFiles": [
+        "printing services"
+      ],
+      "mobileFiles": [
+        "src/services/printing",
+        "modules/madar-thermal-printer"
+      ],
+      "existingImplementation": "Software byte/transport/Arabic/raster tests pass. No native device, authorized printer, paper/cut or duplicate-output evidence.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Software byte/transport/Arabic/raster tests pass. No native device, authorized printer, paper/cut or duplicate-output evidence.",
+      "severity": "P1",
+      "requiredCorrection": "Software byte/transport/Arabic/raster tests pass. No native device, authorized printer, paper/cut or duplicate-output evidence.",
+      "requiredRegression": [
+        "npm run test:unit"
+      ],
+      "requiredRuntimeVerification": [
+        "Android/iOS client plus authorized QA printer; record actual output and job identity"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-RUNTIME-ENVIRONMENT-STATUS.md"
+      ]
+    },
+    {
+      "requirementId": "P03-BACKEND-RUNTIME-AND-TENANT",
+      "phase": "Phase 03",
+      "module": "local Backend QA",
+      "backendFiles": [
+        "routes/api.php",
+        "tenant resolution"
+      ],
+      "webFiles": [
+        "src/api/axiosConfig.ts"
+      ],
+      "mobileFiles": [
+        "src/api/client.ts",
+        "app configuration"
+      ],
+      "existingImplementation": "Direct local PHP front controller avoids lost child environment; valid tenant resolves to QA schemas. Only validation/authorization negative paths were exercised.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Direct local PHP front controller avoids lost child environment; valid tenant resolves to QA schemas. Only validation/authorization negative paths were exercised.",
+      "severity": "P1",
+      "requiredCorrection": "Direct local PHP front controller avoids lost child environment; valid tenant resolves to QA schemas. Only validation/authorization negative paths were exercised.",
+      "requiredRegression": [
+        "runtime/mobile-expo-web-smoke.json"
+      ],
+      "requiredRuntimeVerification": [
+        "Synthetic login, authenticated /me, branch list and expected limited-role denial"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+      ]
+    },
+    {
+      "requirementId": "P03-COMPLETE-CONTRACT-MATRIX",
+      "phase": "Phase 03",
+      "module": "API acceptance",
+      "backendFiles": [
+        "routes/api.php",
+        "app/Http/Requests",
+        "app/Http/Resources"
+      ],
+      "webFiles": [
+        "src/api",
+        "src/types"
+      ],
+      "mobileFiles": [
+        "src/api",
+        "src/types"
+      ],
+      "existingImplementation": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend/Web local branches are ahead of origin.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend/Web local branches are ahead of origin.",
+      "severity": "P1",
+      "requiredCorrection": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend/Web local branches are ahead of origin.",
+      "requiredRegression": [
+        "npm run parity:discover",
+        "npm run test:parity-discovery"
+      ],
+      "requiredRuntimeVerification": [
+        "Reconcile remote source SHAs, then exact operation/key adjudication"
+      ],
+      "dependencies": [
+        "P03-BACKEND-RUNTIME-AND-TENANT"
+      ],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P04-ROLE-PERMISSION-AND-SUBSCRIPTION",
+      "phase": "Phase 04",
+      "module": "authorization/feature gating",
+      "backendFiles": [
+        "policies",
+        "authorization/subscription middleware"
+      ],
+      "webFiles": [
+        "src/utils/permissions.ts",
+        "src/navigation"
+      ],
+      "mobileFiles": [
+        "src/utils/permissions.ts",
+        "src/navigation",
+        "src/api/client.ts"
+      ],
+      "existingImplementation": "Permission helper tests and one unauthenticated 401 pass; no authenticated role, branch restriction or subscription gate was exercised.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Permission helper tests and one unauthenticated 401 pass; no authenticated role, branch restriction or subscription gate was exercised.",
+      "severity": "P1",
+      "requiredCorrection": "Permission helper tests and one unauthenticated 401 pass; no authenticated role, branch restriction or subscription gate was exercised.",
+      "requiredRegression": [
+        "npm run test:unit"
+      ],
+      "requiredRuntimeVerification": [
+        "Synthetic owner/cashier/waiter/kitchen and disabled-plan identities; assert UI and direct API denial without writes"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+      ]
+    },
+    {
+      "requirementId": "P04-STALE-401-SESSION-REPLACEMENT",
+      "phase": "Phase 04",
+      "module": "authentication interceptor",
+      "backendFiles": [
+        "auth middleware/logout"
+      ],
+      "webFiles": [
+        "src/api/axiosConfig.ts",
+        "src/store/authSlice.ts"
+      ],
+      "mobileFiles": [
+        "src/api/client.ts",
+        "src/store/authStore.ts"
+      ],
+      "existingImplementation": "Session/generation fencing and delayed/concurrent 401 regressions pass with mocked adapter; real revocation remains unverified.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Session/generation fencing and delayed/concurrent 401 regressions pass with mocked adapter; real revocation remains unverified.",
+      "severity": "P1",
+      "requiredCorrection": "Session/generation fencing and delayed/concurrent 401 regressions pass with mocked adapter; real revocation remains unverified.",
+      "requiredRegression": [
+        "src/api/clientInterceptors.spec.ts",
+        "src/store/authAndBranchRaces.spec.ts"
+      ],
+      "requiredRuntimeVerification": [
+        "Delayed Backend 401 from tenant A after valid tenant B login; prove B remains valid and A token is revoked"
+      ],
+      "dependencies": [
+        "P01-SESSION-LIFECYCLE"
+      ],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+      ]
+    },
+    {
+      "requirementId": "P05-SCREEN-BY-SCREEN-ACCEPTANCE",
+      "phase": "Phase 05",
+      "module": "screen/UI acceptance",
+      "backendFiles": [
+        "relevant UI contracts"
+      ],
+      "webFiles": [
+        "src/pages/**",
+        "src/Routes"
+      ],
+      "mobileFiles": [
+        "src/screens/**/*.tsx",
+        "App.tsx"
+      ],
+      "existingImplementation": "175 screen files inventoried; one Arabic login screen rendered/operated; one POS modal received targeted source review. Remaining runtime behavior is untested.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "175 screen files inventoried; one Arabic login screen rendered/operated; one POS modal received targeted source review. Remaining runtime behavior is untested.",
+      "severity": "P1",
+      "requiredCorrection": "175 screen files inventoried; one Arabic login screen rendered/operated; one POS modal received targeted source review. Remaining runtime behavior is untested.",
+      "requiredRegression": [
+        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json"
+      ],
+      "requiredRuntimeVerification": [
+        "Visible interactions across all applicable screens/devices/roles; record validations and persistence"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P05-RTL-RESPONSIVE-THEME",
+      "phase": "Phase 05",
+      "module": "visual/layout system",
+      "backendFiles": [
+        "n/a"
+      ],
+      "webFiles": [
+        "responsive/theme sources"
+      ],
+      "mobileFiles": [
+        "src/constants/layout.ts",
+        "src/bootstrap/rtl.ts",
+        "src/components/printing/PrintCaptureHost.tsx"
+      ],
+      "existingImplementation": "RTL/no-overflow proven only on Arabic login at 1280×800. Layout tokens and print capture fixed; no phone/tablet, landscape, theme or language switch campaign.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "RTL/no-overflow proven only on Arabic login at 1280×800. Layout tokens and print capture fixed; no phone/tablet, landscape, theme or language switch campaign.",
+      "severity": "P1",
+      "requiredCorrection": "RTL/no-overflow proven only on Arabic login at 1280×800. Layout tokens and print capture fixed; no phone/tablet, landscape, theme or language switch campaign.",
+      "requiredRegression": [
+        "runtime/mobile-expo-web-smoke.json",
+        "check:colors",
+        "check:ui",
+        "check:locales"
+      ],
+      "requiredRuntimeVerification": [
+        "360/390/430 phone, tablet, orientations, locales, light/dark, persisted preferences"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P05-ACCESSIBILITY",
+      "phase": "Phase 05",
+      "module": "accessibility",
+      "backendFiles": [
+        "n/a"
+      ],
+      "webFiles": [
+        "src/components"
+      ],
+      "mobileFiles": [
+        "src/components/ui",
+        "src/screens"
+      ],
+      "existingImplementation": "A historical shared button accessibility label exists; names/roles/focus/dynamic type/contrast were not audited across screens.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "A historical shared button accessibility label exists; names/roles/focus/dynamic type/contrast were not audited across screens.",
+      "severity": "P1",
+      "requiredCorrection": "A historical shared button accessibility label exists; names/roles/focus/dynamic type/contrast were not audited across screens.",
+      "requiredRegression": [
+        "check:ui",
+        "static review"
+      ],
+      "requiredRuntimeVerification": [
+        "Screen-reader/focus pass, touch targets, dynamic type, reduced motion and WCAG 2.2 AA review"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json"
+      ]
+    },
+    {
+      "requirementId": "P05-PERFORMANCE-LIFECYCLE",
+      "phase": "Phase 05",
+      "module": "startup/performance",
+      "backendFiles": [
+        "n/a"
+      ],
+      "webFiles": [
+        "app startup"
+      ],
+      "mobileFiles": [
+        "App.tsx",
+        "src/providers",
+        "src/store"
+      ],
+      "existingImplementation": "Expo Web startup/login rendered; cold/warm timings, large QA lists, backgrounding and native lifecycle were not measured.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Expo Web startup/login rendered; cold/warm timings, large QA lists, backgrounding and native lifecycle were not measured.",
+      "severity": "P2",
+      "requiredCorrection": "Expo Web startup/login rendered; cold/warm timings, large QA lists, backgrounding and native lifecycle were not measured.",
+      "requiredRegression": [
+        "runtime/mobile-expo-web-smoke.json"
+      ],
+      "requiredRuntimeVerification": [
+        "Measure cold/warm startup and long lists on actual native hardware with synthetic data"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-RUNTIME-ENVIRONMENT-STATUS.md"
+      ]
+    },
+    {
+      "requirementId": "ENV-ANDROID-NATIVE",
+      "phase": "Phase 01–05",
+      "module": "Android environment",
+      "backendFiles": [
+        "n/a"
+      ],
+      "webFiles": [],
+      "mobileFiles": [
+        "app.config.js",
+        "package.json"
+      ],
+      "existingImplementation": "No usable Java, Android SDK, adb, emulator, Android Studio or native build path found.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "No usable Java, Android SDK, adb, emulator, Android Studio or native build path found.",
+      "severity": "P1",
+      "requiredCorrection": "No usable Java, Android SDK, adb, emulator, Android Studio or native build path found.",
+      "requiredRegression": [],
+      "requiredRuntimeVerification": [
+        "Provide approved Java/Android toolchain and ARM64 emulator/device"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-RUNTIME-ENVIRONMENT-STATUS.md"
+      ]
+    },
+    {
+      "requirementId": "ENV-IOS-NATIVE",
+      "phase": "Phase 01–05",
+      "module": "iOS environment",
+      "backendFiles": [
+        "n/a"
+      ],
+      "webFiles": [],
+      "mobileFiles": [
+        "app.config.js",
+        "package.json"
+      ],
+      "existingImplementation": "Only Command Line Tools are selected; no full Xcode, simctl or simulator runtime.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Only Command Line Tools are selected; no full Xcode, simctl or simulator runtime.",
+      "severity": "P1",
+      "requiredCorrection": "Only Command Line Tools are selected; no full Xcode, simctl or simulator runtime.",
+      "requiredRegression": [],
+      "requiredRuntimeVerification": [
+        "Select/install full Xcode and simulator runtime or authorized iOS development device"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-RUNTIME-ENVIRONMENT-STATUS.md"
+      ]
+    },
+    {
+      "requirementId": "ENV-LINT-BASELINE",
+      "phase": "Phase 01–05",
+      "module": "quality gate",
+      "backendFiles": [
+        "n/a"
+      ],
+      "webFiles": [],
+      "mobileFiles": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "App.tsx"
+      ],
+      "existingImplementation": "Global ESLint reports 159 errors and 43 warnings over 826 files; modified source paths have zero findings.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Global ESLint reports 159 errors and 43 warnings over 826 files; modified source paths have zero findings.",
+      "severity": "P1",
+      "requiredCorrection": "Global ESLint reports 159 errors and 43 warnings over 826 files; modified source paths have zero findings.",
+      "requiredRegression": [
+        "npm run lint"
+      ],
+      "requiredRuntimeVerification": [
+        "Resolve repository-wide hook/immutability/unused-variable findings without weakening rules"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md"
+      ]
+    },
+    {
+      "requirementId": "ENV-DEPENDENCY-AUDIT",
+      "phase": "Phase 01–05",
+      "module": "dependency security",
+      "backendFiles": [
+        "n/a"
+      ],
+      "webFiles": [],
+      "mobileFiles": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "existingImplementation": "Compatible lockfile updates reduced audit to six; one high Zod and five moderate Expo/toolchain/plugin advisories remain.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Compatible lockfile updates reduced audit to six; one high Zod and five moderate Expo/toolchain/plugin advisories remain.",
+      "severity": "P1",
+      "requiredCorrection": "Compatible lockfile updates reduced audit to six; one high Zod and five moderate Expo/toolchain/plugin advisories remain.",
+      "requiredRegression": [
+        "npm audit --json"
+      ],
+      "requiredRuntimeVerification": [
+        "Evaluate Zod 3→4 and Expo/plugin major changes with full compatibility and native-build evidence"
+      ],
+      "dependencies": [],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md"
+      ]
+    },
+    {
+      "requirementId": "ENV-CROSS-REPO-MAIN-SYNC",
+      "phase": "Phase 01–05",
+      "module": "source readiness",
+      "backendFiles": [
+        "Backend main"
+      ],
+      "webFiles": [
+        "Web main"
+      ],
+      "mobileFiles": [
+        "Mobile main"
+      ],
+      "existingImplementation": "Mobile is verified on origin/main. Backend and Web local main each have one preserved E2E commit not on origin; discovery flags both roots out of sync.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Mobile is verified on origin/main. Backend and Web local main each have one preserved E2E commit not on origin; discovery flags both roots out of sync.",
+      "severity": "P1",
+      "requiredCorrection": "Mobile is verified on origin/main. Backend and Web local main each have one preserved E2E commit not on origin; discovery flags both roots out of sync.",
+      "requiredRegression": [
+        "parity:discover output"
+      ],
+      "requiredRuntimeVerification": [
+        "Reconcile preserved commits, refetch source main and rerun discovery/check"
+      ],
+      "dependencies": [],
+      "status": "BLOCKED",
+      "evidenceReferences": [
+        "MADAR-MOBILE-IMPLEMENTATION-CHECKPOINT.json"
+      ]
+    },
+    {
+      "requirementId": "ENV-CI-RESULTS",
+      "phase": "Phase 01–05",
+      "module": "CI",
+      "backendFiles": [
+        ".github/workflows"
+      ],
+      "webFiles": [],
+      "mobileFiles": [
+        ".github/workflows"
+      ],
+      "existingImplementation": "Mobile Parity Unit, Supplier Payment and Financial PR gates all completed successfully on exact source SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b.",
+      "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
+      "actualDiscrepancy": "Required Mobile CI for the validated code commit passed; no CI result is claimed for the later evidence-only artifact commit.",
+      "severity": "P1",
+      "requiredCorrection": "Three checks started for exact Mobile code SHA 1d851f87; they were in progress at last poll.",
+      "requiredRegression": [
+        "GitHub runs 47996657734, 47996657745, 47996657838"
+      ],
+      "requiredRuntimeVerification": [
+        "Record completed exact-SHA results; do not label pending checks PASS"
+      ],
+      "dependencies": [],
+      "status": "VERIFIED",
+      "evidenceReferences": [
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657734",
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657745",
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657838"
+      ]
+    }
+  ]
+}

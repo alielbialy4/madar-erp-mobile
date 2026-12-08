@@ -20,6 +20,7 @@
     "test:product-parity-contract": "tsx src/utils/productRawMaterialSpecs.spec.ts",
     "test:offline-sync-safety": "tsx src/utils/offlineSyncConflictPolicy.spec.ts && tsx src/utils/offlineOwnership.spec.ts && tsx src/utils/sessionStoragePolicy.spec.ts && tsx src/utils/serviceChargePolicySnapshot.spec.ts",
     "test:parity-discovery": "node --test scripts/parity/*.spec.mjs",
+    "test:expo-network-policy": "node scripts/check-expo-network-policy.cjs",
     "parity:printing:discover": "node scripts/parity/discover-printing.mjs --write",
     "parity:printing:check": "node scripts/parity/discover-printing.mjs --check",
     "parity:printing:mobile-check": "node scripts/parity/check-printing-mobile-matrix.mjs",

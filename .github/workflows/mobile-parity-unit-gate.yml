@@ -20,6 +20,8 @@ on:
       - 'scripts/parity/**'
       - 'tools/parity/output/MADAR-MOBILE-PRINTER-CONFIGURATION-MATRIX.json'
       - 'scripts/check-mobile-locales.mjs'
+      - 'scripts/check-expo-network-policy.cjs'
+      - 'app.config.js'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mobile-parity-unit-gate.yml'
@@ -42,6 +44,8 @@ on:
       - 'scripts/parity/**'
       - 'tools/parity/output/MADAR-MOBILE-PRINTER-CONFIGURATION-MATRIX.json'
       - 'scripts/check-mobile-locales.mjs'
+      - 'scripts/check-expo-network-policy.cjs'
+      - 'app.config.js'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/mobile-parity-unit-gate.yml'
@@ -63,6 +67,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript safety
         run: npm run typecheck
+      - name: Expo development HTTP scope
+        run: npm run test:expo-network-policy
       - name: Product form request and parity contract
         run: npm run test:product-parity-contract
       - name: Supplier payment request and permission contracts

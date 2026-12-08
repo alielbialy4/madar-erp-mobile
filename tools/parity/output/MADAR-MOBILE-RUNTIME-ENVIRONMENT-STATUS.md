@@ -2,7 +2,7 @@
 
 Date: 2026-12-08
 Status: **PARTIAL**
-Current Mobile source: 5a0b21772a8fdc0a6e8c7059959df91ade944d0e (origin/main verified). Authenticated QA evidence below was captured on earlier source 558cef9518dabf06b3355272505d9b7ea4719e60; current source has separate typecheck, unit, parity, and Expo Web export evidence.
+Current Mobile source: fc523c7f819ae8062d94b4d25c62ef9399681f23 (origin/main verified). Authenticated QA evidence below was captured on earlier source 558cef9518dabf06b3355272505d9b7ea4719e60; current source has separate typecheck, unit, parity, and Expo Web export evidence.
 
 ## Available local runtime
 
@@ -27,7 +27,7 @@ No SDK installation or paid native build was attempted. No Android/iOS build or 
 
 ## Latest build check
 
-- Expo Web export succeeded for current Mobile source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e, using `EXPO_PUBLIC_API_URL=http://back.test/api` and the isolated QA tenant slug. Metro bundled 5,495 modules and emitted a 15 MB web bundle to `/tmp/madar-mobile-expo-web-export`.
+- Expo Web export succeeded for current Mobile source fc523c7f819ae8062d94b4d25c62ef9399681f23, using `EXPO_PUBLIC_API_URL=http://back.test/api` and the isolated QA tenant slug. Metro bundled 5,495 modules and emitted a 15 MB web bundle to `/tmp/madar-mobile-expo-web-export`.
 - Metro emitted a Moti package-exports fallback warning; it fell back to file resolution and completed the export. The output is a bundle check, not a new interactive runtime session or native acceptance.
 - `npm run test:expo-network-policy` passed. No production API URL or live payment integration was configured for the export.
 

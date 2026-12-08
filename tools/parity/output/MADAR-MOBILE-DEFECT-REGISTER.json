@@ -12,7 +12,7 @@
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "head": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -60,7 +60,7 @@
       "severity": "P1",
       "status": "PARTIAL",
       "featureId": "engineering validation",
-      "discrepancy": "Global lint fails at 117 errors and 0 warnings across 826 files (113 set-state-in-effect, 2 refs, and 2 immutability). The ProductFormContext ref findings were removed in the latest main commit.",
+      "discrepancy": "Global lint fails at 117 errors and 0 warnings across 827 files (113 set-state-in-effect, 2 refs, and 2 immutability). The ProductFormContext ref findings were removed in the latest main commit.",
       "requiredCorrection": "Resolve repository-wide React hook/immutability/unused-variable findings without disabling rules.",
       "evidenceReferences": [
         "MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md"
@@ -126,6 +126,7 @@
       "mobileSource": [
         "src/api/formData.ts",
         "src/api/products.ts",
+        "src/components/products/ProductFormContext.spec.ts",
         "src/components/products/ProductFormContext.tsx",
         "src/components/products/ProductFormFields.tsx",
         "src/components/products/ProductFormSection.tsx",
@@ -151,7 +152,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+        "mobile": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -176,6 +177,7 @@
       "mobileSource": [
         "src/api/formData.ts",
         "src/api/products.ts",
+        "src/components/products/ProductFormContext.spec.ts",
         "src/components/products/ProductFormContext.tsx",
         "src/components/products/ProductFormFields.tsx",
         "src/components/products/ProductFormSection.tsx",
@@ -201,7 +203,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+        "mobile": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -235,7 +237,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+        "mobile": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -268,7 +270,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+        "mobile": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -303,7 +305,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+        "mobile": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -335,7 +337,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+        "mobile": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -367,7 +369,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+        "mobile": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     }

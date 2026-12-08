@@ -684,7 +684,7 @@
     "mobile": {
       "repository": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
-      "head": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+      "head": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
       "shaMeaning": "Latest commit touching a Mobile source/configuration input in this matrix; evidence-only commits do not invalidate the snapshot.",
       "sourceInputPaths": [
         "app.config.js",
@@ -3607,7 +3607,7 @@
       },
       {
         "path": "package.json",
-        "sha256": "88f8cfc6c8c8d07beaaf2fb02f7c2c0ceefe6c626b2ae4f5b6adfe66e04fb8b2"
+        "sha256": "cce873f38d3b7461938c1df37352c1e7e9373d789fc3f1e569d4e3148d11766e"
       },
       {
         "path": "package-lock.json",

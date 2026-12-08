@@ -12,7 +12,7 @@
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "head": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -2279,7 +2279,7 @@
       "modules/madar-thermal-printer/package.json": "f3d0e78a287faa5e781f1ac770e81d5ac693a6907b030f3104007b16b39410a6",
       "modules/madar-thermal-printer/src/index.ts": "86b1bc7bd04d29aa186005a5263459f38b14ccb27fe3e38a333014efa76e727f",
       "package-lock.json": "cb984abd67863ad4ac58e73799fb1832bf94adfe7b0c5207cbfc10822812810c",
-      "package.json": "88f8cfc6c8c8d07beaaf2fb02f7c2c0ceefe6c626b2ae4f5b6adfe66e04fb8b2",
+      "package.json": "cce873f38d3b7461938c1df37352c1e7e9373d789fc3f1e569d4e3148d11766e",
       "scripts/parity/README.md": "c99df79388a1dc1c5fbc3b9df874b9f1a02af5dbe4f2bfd24920140e592a1920",
       "scripts/parity/check-printing-mobile-matrix.mjs": "6e35630cdc54c0d4d5bb586de313cb81036740104a4feeaaa3cc0c27e3f45174",
       "scripts/parity/discover-printing.mjs": "15f274f5ac9ef94b315cbee1a8470850ae8835924911857dcd3671be04850b93",
@@ -2514,7 +2514,8 @@
       "src/components/products/ProductDetailVariantsSection.tsx": "edbaf8ddbf6b242583c280c4ac3fb559fc7b77fbf7c56b071836605620e2bc20",
       "src/components/products/ProductFiltersPanel.tsx": "26953295bbb63385e910692d9c2d8c35ab518b345d913c99fd4777c3bab49a25",
       "src/components/products/ProductFiltersSheet.tsx": "2585a8ce2150bd71c03ec334b52dfe2ee22dd158641cca892f35356a59ceac6b",
-      "src/components/products/ProductFormContext.tsx": "2aac8a0d09ea5f3f5f6201d13bd84ce20e4bd3e1e0a09c950c9a5f8c1da9c2e5",
+      "src/components/products/ProductFormContext.spec.ts": "98ab4cfe879741bbcfe6f8fac2ff92b8d1554668361fa32accdecdf772a59bc4",
+      "src/components/products/ProductFormContext.tsx": "5aa1f57af5d72deb4e7f0847e4894f092ce2985c0fc2dc618435fd9a52f360fb",
       "src/components/products/ProductFormFields.tsx": "3d3bc38b800863b80c1689ffbf0ab95c9a57958e930e03a1da9e6da89060b930",
       "src/components/products/ProductFormSection.tsx": "2e13ec4346751fc9445e8bd406855c412b25fe7de5c63b8ec7dc33ce0ef0540d",
       "src/components/products/ProductFormSummaryStrip.tsx": "d229bd7992a02b86ba499fde0126cd32df09c4a7755f5746199edd18fbd0bd37",
@@ -4591,6 +4592,35 @@
       "phase": "UNASSIGNED: phase-specific impact review required",
       "criticality": "REVIEW",
       "status": "NEW SOURCE DRIFT"
+    },
+    {
+      "platform": "mobile",
+      "path": "package.json",
+      "previousFingerprint": "88f8cfc6c8c8d07beaaf2fb02f7c2c0ceefe6c626b2ae4f5b6adfe66e04fb8b2",
+      "currentFingerprint": "cce873f38d3b7461938c1df37352c1e7e9373d789fc3f1e569d4e3148d11766e",
+      "affectedModule": "package.json",
+      "phase": "UNASSIGNED: phase-specific impact review required",
+      "criticality": "REVIEW",
+      "status": "NEW SOURCE DRIFT"
+    },
+    {
+      "platform": "mobile",
+      "path": "src/components/products/ProductFormContext.tsx",
+      "previousFingerprint": "2aac8a0d09ea5f3f5f6201d13bd84ce20e4bd3e1e0a09c950c9a5f8c1da9c2e5",
+      "currentFingerprint": "5aa1f57af5d72deb4e7f0847e4894f092ce2985c0fc2dc618435fd9a52f360fb",
+      "affectedModule": "src/components/products",
+      "phase": "UNASSIGNED: phase-specific impact review required",
+      "criticality": "REVIEW",
+      "status": "NEW SOURCE DRIFT"
+    },
+    {
+      "platform": "mobile",
+      "path": "src/components/products/ProductFormContext.spec.ts",
+      "currentFingerprint": "98ab4cfe879741bbcfe6f8fac2ff92b8d1554668361fa32accdecdf772a59bc4",
+      "affectedModule": "src/components/products",
+      "phase": "UNASSIGNED: newly discovered source",
+      "criticality": "REVIEW",
+      "status": "NEW SOURCE FILE"
     }
   ],
   "routeCoverage": {

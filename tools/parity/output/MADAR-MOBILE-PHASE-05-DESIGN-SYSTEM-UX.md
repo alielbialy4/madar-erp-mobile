@@ -23,10 +23,10 @@ Status: **PARTIAL** (175 paths inventoried; Login, Dashboard and POS received pa
 
 - Current source inventory finds 175 paths under `src/screens/`; this is discovery only. Chromium inspected Login, Dashboard and POS for one synthetic cashier; authorized branch/shift state appeared without retry, and a product was added to POS cart without checkout. Desktop 1280px and phone 390px widths had no horizontal overflow.
 - `PosTablesModal` fetch/loading state was refactored to avoid a synchronous state write from an effect. Shared layout direction uses `writingDirection`; print capture host no longer widens the Web viewport. Local checks for colors, UI adoption, and en/ar/fr locale coverage pass.
-- Full lint remains **FAIL** at 117 errors and 0 warnings / 826 files. The latest ProductFormContext change is lint-clean; full lint findings remain across the existing effect/ref patterns, with no rule suppression. Native device, landscape/tablet, accessibility, and broad screen acceptance remain **NOT TESTED/BLOCKED**. See the consolidated report.
+- Full lint remains **FAIL** at 117 errors and 0 warnings / 827 files. The latest ProductFormContext change is lint-clean; full lint findings remain across the existing effect/ref patterns, with no rule suppression. Native device, landscape/tablet, accessibility, and broad screen acceptance remain **NOT TESTED/BLOCKED**. See the consolidated report.
 
 ## Continuation update — 2026-12-08
 
 - Visible Chromium inspection now covers Login, Dashboard, and POS (3 of 175 discovered paths). The synthetic cashier reached branch/shift state without retry, opened POS, and added a synthetic product to the cart without checkout.
 - Dashboard/POS were inspected at 1280px desktop and 390px phone widths with no horizontal overflow. The optional theme request returned 403. No tablet/landscape/native accessibility campaign or broad screen acceptance is claimed; 172 screen paths remain untested and none is fully accepted.
-- Full ESLint is 117 errors and 0 warnings across 826 files; no findings overlap newly added lines. Broad zero-warning lint and screen-by-screen modernization remain open.
+- Full ESLint is 117 errors and 0 warnings across 827 files; no findings overlap newly added lines. Broad zero-warning lint and screen-by-screen modernization remain open.

@@ -98,7 +98,7 @@ jobs:
             src/utils/shiftOpenPayload.spec.ts; do
             if test -f "$spec"; then
               echo "::group::$spec"
-              tsx "$spec"
+              ./node_modules/.bin/tsx "$spec"
               echo "::endgroup::"
               count=$((count+1))
             fi

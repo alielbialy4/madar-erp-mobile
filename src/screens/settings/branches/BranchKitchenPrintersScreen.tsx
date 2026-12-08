@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   kitchenPrintersAPI,
   type KitchenPrinter,
@@ -13,7 +14,7 @@ import {
   AppListItem,
   AppSelect,
 } from '@/components/ui';
-import { MadarSection, MadarSurface } from '@/components/madar';
+import { MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppErrorState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
 import {
@@ -65,8 +66,6 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
 
   const load = useCallback(async () => {
     if (!branchId) return;
-    setLoading(true);
-    setError(null);
     try {
       const [list, profiles, map] = await Promise.all([
         kitchenPrintersAPI.list(branchId),
@@ -83,9 +82,9 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
     }
   }, [branchId]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [load]);
+  }, [load]));
 
   const localOptions = useMemo<SelectOption[]>(
     () => [
@@ -161,6 +160,8 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
         toast.success('تم إضافة طابعة المطبخ');
       }
       cancelEdit();
+      setLoading(true);
+      setError(null);
       await load();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -176,6 +177,8 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
       await kitchenPrintersAPI.remove(printer.id);
       toast.success('تم حذف الطابعة');
       if (editingId === printer.id) cancelEdit();
+      setLoading(true);
+      setError(null);
       await load();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -211,7 +214,11 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
       title="طابعات المطبخ"
       subtitle="سجلات السيرفر"
       onBack={navigation.goBack}
-      onRefresh={() => void load()}
+      onRefresh={() => {
+        setLoading(true);
+        setError(null);
+        void load();
+      }}
       refreshing={loading}
       hero={{
         eyebrow: 'الفرع',
@@ -221,7 +228,11 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
       }}
     >
       <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
-        {error ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
+        {error ? <AppErrorState message={error} onRetry={() => {
+          setLoading(true);
+          setError(null);
+          void load();
+        }} /> : null}
 
         <AppInlineAlert
           tone="info"

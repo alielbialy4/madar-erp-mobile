@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "updatedAt": "2026-12-08",
   "status": "PARTIAL",
-  "codeSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-  "remoteMainSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+  "codeSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+  "remoteMainSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
   "isolation": {
     "appEnv": "local",
     "backendOrigin": "http://127.0.0.1:8082",
@@ -24,7 +24,7 @@
     "productionDomainAttempts": 0,
     "livePaymentAttempts": 0,
     "financialOrInventoryMutations": 0,
-    "isolationNote": "Read-only schema inspection and negative validation/authorization probes only; no transaction was performed."
+    "isolationNote": "Authenticated synthetic QA cashier UI session, protected branch/shift reads, responsive smoke, and UI logout were verified in the disposable local tenant. No financial or inventory mutation occurred; all records remain synthetic."
   },
   "runtimeChecks": [
     {
@@ -45,6 +45,34 @@
       "method": "POST /api/auth/login",
       "result": "404 tenant_not_found",
       "meaning": "Unknown slug did not resolve to QA tenant."
+    },
+    {
+      "id": "AUTHENTICATED-QA-UI-BOOTSTRAP",
+      "method": "Visible Expo Web/Chromium login; GET /api/auth/branches; GET /api/shifts/current",
+      "result": "200 / 200 / 200",
+      "evidence": "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+      "meaning": "Synthetic QA cashier authenticated; authorized branch and current shift appeared without a retry. Desktop 1280px and phone 390px had no horizontal overflow."
+    },
+    {
+      "id": "OPTIONAL-TENANT-THEME-RESPONSE",
+      "method": "GET /api/tenant/theme during authenticated UI bootstrap",
+      "result": "403",
+      "evidence": "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+      "meaning": "The theme endpoint was denied for this session; dashboard and POS continued to render. This remains a role/contract follow-up."
+    },
+    {
+      "id": "VISIBLE-UI-LOGOUT-REVOCATION",
+      "method": "Visible UI logout followed by read-only lookup of the just-issued token row in the isolated tenant database",
+      "result": "UI returned to login; token row absent",
+      "evidence": "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+      "meaning": "The issued session was revoked by UI logout. No token value or credential was stored in evidence."
+    },
+    {
+      "id": "POS-CART-NO-CHECKOUT",
+      "method": "Visible POS navigation; resume register; select synthetic QA product into cart",
+      "result": "Cart rendered; no checkout request sent",
+      "evidence": "runtime/mobile-qa-pos-cart.png; runtime/mobile-qa-pos-mobile.png",
+      "meaning": "Protected POS and synthetic catalog navigation work; sale/payment and inventory effects remain zero."
     }
   ],
   "automatedSecurityRegressions": {
@@ -65,7 +93,8 @@
       "branch list during switch",
       "old-session switch during replacement login",
       "bootstrap at successful switch commit",
-      "stale mutation success/error/unknown classification"
+      "stale mutation success/error/unknown classification",
+      "global-view shift opening request scope includes explicit X-Branch-Id and matching branch_id; adapter regression verifies outbound config"
     ],
     "independentReview": "Focused independent review reported no remaining actionable issue for the session/branch queue path."
   },
@@ -77,14 +106,25 @@
   },
   "screenshots": [
     "runtime/mobile-login-expo-web.png",
-    "runtime/mobile-login-validation.png"
+    "runtime/mobile-login-validation.png",
+    "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+    "runtime/mobile-qa-authenticated-home.png",
+    "runtime/mobile-qa-branch-bootstrap-final.png",
+    "runtime/mobile-qa-branch-bootstrap-phone.png",
+    "runtime/mobile-qa-home-no-retry.png",
+    "runtime/mobile-qa-pos-cart.png",
+    "runtime/mobile-qa-pos-mobile.png",
+    "runtime/mobile-qa-pos-open.png",
+    "runtime/mobile-qa-pos-ready.png",
+    "runtime/mobile-qa-pos-register-select.png"
   ],
   "trace": "runtime/mobile-phase02-login-validation.zip",
   "limitations": [
-    "No valid QA credentials were located or used.",
-    "No authenticated role/branch permission scenario ran against Backend.",
-    "No server-side old-token revocation assertion was possible.",
-    "No cross-tenant record read/write attempt was made.",
-    "Mocked storage regressions are not native SecureStore certification."
+    "Only one synthetic QA tenant, one authorized branch, and a cashier session were available; two-branch switching, denied-branch attempts, and cross-tenant authenticated record access remain unverified.",
+    "UI logout was confirmed by token-row deletion; a subsequent protected request using the revoked bearer and network-loss logout behavior were not exercised against the live Backend.",
+    "The optional tenant theme endpoint returned 403 during authenticated bootstrap; its role contract needs review.",
+    "POS was opened and a synthetic item was added to the cart; checkout was intentionally not submitted. No sale, payment, inventory movement, expense, return, transfer, or shift reconciliation was created.",
+    "No Android/iOS native runtime, hardware device, or authorized QA printer was available. Expo Web does not certify native behavior.",
+    "Screens other than Login, Dashboard, and POS remain outside runtime acceptance; complete API field and persistence parity is still open."
   ]
 }

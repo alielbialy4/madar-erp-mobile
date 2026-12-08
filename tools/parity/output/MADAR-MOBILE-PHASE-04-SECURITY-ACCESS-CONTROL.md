@@ -1,7 +1,7 @@
 # MADAR Mobile — Phase 04: Authentication, Security, Tenant Isolation, Branch Access, Permissions & Subscription Parity (Remediated)
 
 Date: 2026-12-08
-Status: **PARTIAL** (serialized SecureStore persistence queue, session-epoch race guards, branch-epoch & revoked-branch storage cleanup, and runtime store/interceptor/permission tests verified; native Android/iOS runtime acceptance and live QA Backend verification remain blocked by missing local SDK/Xcode and local `back.test` returning HTTP 502).
+Status: **PARTIAL** (serialized session persistence, generation fences, store/interceptor regressions, and one synthetic Chromium cashier session verified; multi-branch/tenant authorization matrix and native runtime acceptance remain open).
 
 ## Security & Isolation Fixes
 1. **Serialized `SecureStore` persistence & session-epoch guards (`src/store/authStore.ts`)**:
@@ -19,4 +19,10 @@ Status: **PARTIAL** (serialized SecureStore persistence queue, session-epoch rac
 
 - Current code adds generation-fenced credentials/branch context, a shared serialized storage transaction helper, a logout invalidation tombstone for failed SecureStore cleanup, captured-token revocation, stale mutation outcome classification, and authorized-branch fail-closed behavior.
 - Deterministic production-store/client regressions cover overlapping login, logout during refresh/network failure, partial AsyncStorage/SecureStore writes, delayed same-token 401 handling, concurrent 401 dedupe, A→B→A branch identity, branch list/switch overlap, and old-session switches racing replacement login. Focused independent review confirmed the branch/bootstrap queue fix.
-- Runtime proof is narrower than mocks: valid QA tenant resolution and invalid-login 422; unauthenticated protected route 401; unknown tenant 404. Effective per-role permissions, authenticated branch isolation, tenant A→B data boundaries, and server-side old-token revocation were not exercised. Phase 04 remains **PARTIAL**.
+- Runtime proof is narrower than mocks: one cashier session loaded an authorized branch and current shift; UI logout was confirmed by removal of the issued token row. The full role matrix, denied branch, tenant A→B data boundary, follow-up use of the revoked bearer, and network-loss logout remain unverified. Phase 04 remains **PARTIAL**.
+
+## Continuation update — 2026-12-08
+
+- The isolated local QA Backend and visible Expo Web/Chromium session are available. One synthetic cashier login, authorized branch/current-shift reads, and visible logout were exercised; a read-only lookup confirmed the issued token row was absent after logout. Credentials and token values were not saved in the repository.
+- Runtime scope is one tenant and one branch. A second branch, denied-branch attempt, tenant-to-tenant authenticated record isolation, subscription denial matrix, and protected request using the revoked bearer remain unverified. The optional tenant theme endpoint returned 403 during bootstrap.
+- Deterministic store/Axios permission and race tests pass, including a global-view shift-open request carrying explicit target branch scope. Phase 04 remains **PARTIAL**; no financial or inventory operation was submitted.

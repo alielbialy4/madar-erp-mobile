@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "updatedAt": "2026-12-08",
   "status": "PARTIAL",
-  "codeSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+  "codeSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
   "summary": {
     "screensDiscovered": 175,
-    "screensWithRunningRuntimeInspection": 1,
+    "screensWithRunningRuntimeInspection": 3,
     "screensWithStaticTargetedReview": 1,
     "screensFullyAccepted": 0,
     "formsInteracted": 1,
-    "successfulLogins": 0,
-    "protectedScreensOpened": 0,
+    "successfulLogins": 1,
+    "protectedScreensOpened": 2,
     "businessTransactions": 0
   },
-  "evidence": "One Arabic login screen; synthetic invalid-email submit. Other screen paths are inventory only.",
+  "evidence": "Authenticated synthetic QA cashier flow in Chromium: visible login/logout, branch and shift bootstrap, responsive Dashboard, POS register/catalog/cart. No checkout or business mutation. Evidence is under runtime/mobile-qa-* and mobile-phase02-authenticated-bootstrap-smoke.json.",
   "screens": [
     {
       "file": "src/screens/auth/LoginScreen.tsx",
@@ -22,13 +22,16 @@
       "staticSourceReviewed": false,
       "actions": [
         "Loaded Arabic login screen",
-        "Submitted synthetic invalid email using visible UI control"
+        "Submitted synthetic invalid email using visible UI control",
+        "Authenticated with synthetic QA cashier through visible UI",
+        "Logged out through visible UI and confirmed the issued token row was removed"
       ],
       "evidence": [
         "runtime/mobile-login-validation.png",
-        "runtime/mobile-phase02-login-validation.zip"
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+        "runtime/mobile-qa-authenticated-home.png"
       ],
-      "acceptance": "HTTP 422 email validation rendered; no authenticated session or protected-screen navigation"
+      "acceptance": "Invalid email returned HTTP 422. Synthetic QA login and UI logout succeeded; token revocation was verified by read-only isolated database lookup. Session/network-loss edge cases and native SecureStore remain unverified."
     },
     {
       "file": "src/screens/coupons/CouponFormScreen.tsx",
@@ -68,12 +71,21 @@
     },
     {
       "file": "src/screens/dashboard/DashboardScreen.tsx",
-      "status": "NOT TESTED",
-      "runtimeInspected": false,
+      "status": "PARTIAL",
+      "runtimeInspected": true,
       "staticSourceReviewed": false,
-      "actions": [],
-      "evidence": [],
-      "acceptance": "Inventoried by path only"
+      "actions": [
+        "Opened protected dashboard after synthetic cashier login",
+        "Verified branch and current shift without retry",
+        "Inspected 1280px desktop and 390px phone widths"
+      ],
+      "evidence": [
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+        "runtime/mobile-qa-branch-bootstrap-final.png",
+        "runtime/mobile-qa-branch-bootstrap-phone.png",
+        "runtime/mobile-qa-home-no-retry.png"
+      ],
+      "acceptance": "Visible branch/shift state at desktop and phone widths with no horizontal overflow; no financial or inventory mutation. Theme endpoint returned 403 and did not block the screen."
     },
     {
       "file": "src/screens/delivery/DeliveryDetailScreen.tsx",
@@ -626,12 +638,23 @@
     },
     {
       "file": "src/screens/pos/POSScreen.tsx",
-      "status": "NOT TESTED",
-      "runtimeInspected": false,
+      "status": "PARTIAL",
+      "runtimeInspected": true,
       "staticSourceReviewed": false,
-      "actions": [],
-      "evidence": [],
-      "acceptance": "Inventoried by path only"
+      "actions": [
+        "Opened protected POS",
+        "Resumed synthetic QA register",
+        "Selected a synthetic product and added it to cart",
+        "Did not submit checkout"
+      ],
+      "evidence": [
+        "runtime/mobile-qa-pos-open.png",
+        "runtime/mobile-qa-pos-ready.png",
+        "runtime/mobile-qa-pos-register-select.png",
+        "runtime/mobile-qa-pos-cart.png",
+        "runtime/mobile-qa-pos-mobile.png"
+      ],
+      "acceptance": "POS and cart rendered for the synthetic QA cashier; no checkout request, sale, payment, or inventory effect. Phone-width layout inspected; native/tablet acceptance remains open."
     },
     {
       "file": "src/screens/pos/PosCustomerPickerTrigger.tsx",

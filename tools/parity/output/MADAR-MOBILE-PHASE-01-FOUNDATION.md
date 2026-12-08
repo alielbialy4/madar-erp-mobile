@@ -26,22 +26,30 @@ Exact SHAs and final validation results are in `MADAR-MOBILE-IMPLEMENTATION-CHEC
 
 Final exact check commands and results are in the checkpoint. Node 22.13.0 was selected because the local default is 22.12.0 and the project requires `>=22.13.0`. The complete unit suite (including printing regressions), product, offline-safety, supplier-payment, and parity-discovery tests passed, as did TypeScript, focused ESLint, color tokens, and UI adoption. Full repository ESLint still fails on the pre-existing broad baseline, recorded in the checkpoint. No automatic dependency remediation was applied.
 
-The final audit found 33 dependency advisories (1 low, 16 moderate, 14 high, and 2 critical), including `cross-spawn` and `shell-quote`. Npm marks several fixes available, but the framework dependency tree was not automatically remediated; review compatibility separately.
+Historical audit at the initial baseline found 33 dependency advisories. The latest compatible lockfile audit reports 6 (1 high, 5 moderate, 0 critical); the direct Zod high advisory and compatible major migration review remain open.
 
 ## Explicitly blocked evidence
 
 - No Android SDK/`adb` or native Android project directory was available in the clean Mobile main worktree.
 - No usable iOS simulator toolchain was available (`xcrun simctl` was unavailable and `xcodebuild` was not a functioning developer tool); the clean main worktree has no native iOS directory.
-- No identified disposable QA tenant, authorized test account, or live API host was available for a Web-created, Mobile-edited, independently persisted entity fixture. No customer or production data was used.
+- The synthetic local QA tenant and account are available and were exercised through visible UI. No customer or production data was used. Cross-tenant and second-branch denied-access proof remains open.
 - No physical QA printer was connected. Printer source/tests were preserved and software regressions are tracked; hardware output remains unverified.
 - Printer profiles and print jobs currently do not survive session cleanup. Phase 01 leaves this behavior unchanged pending explicit tenant/device ownership and migration tests; see the printing baseline and defect register.
 
-Therefore application startup, login, session restore, branch selection, native navigation, keyboard/safe-area/back/background/rotation, device layouts, product create/edit persistence, effective permissions, financial/inventory effects, and physical printing are **BLOCKED or NOT TESTED**, not certified. Re-run full source discovery and phase-specific runtime verification before every later implementation phase.
+Therefore native startup/session restore, native navigation/lifecycle, broader device layouts, product create/edit persistence, complete effective permissions, financial/inventory effects, and physical printing remain **BLOCKED or NOT TESTED**, not certified. Re-run full source discovery and phase-specific runtime verification before every later implementation phase.
 
 ## Deep recovery update — 2026-12-08 (supersedes earlier runtime/audit notes)
 
-- Validated Mobile source commit: `1d851f8743f18f4d4bebaf462e2c4311dea0a67b` on `main`, verified on `origin/main`.
+- Validated Mobile source commit: `558cef9518dabf06b3355272505d9b7ea4719e60` on `main`, verified on `origin/main`.
 - Session cleanup and auth persistence now share a serialized storage transaction boundary; logout revokes with the captured old bearer even when local secure deletion fails; bootstrap refuses an invalidated persisted token. Deterministic login/logout/refresh and partial-write regressions pass.
 - Branch switching is serialized per session generation. Same-session branch loads wait for pending switches and re-read committed stored context; a replacement session is not blocked by old work. The independent focused review found no remaining actionable issue in this path.
-- The disposable QA tenant is now identified and isolated. Runtime evidence is limited to an invalid synthetic login submission (HTTP 422), an unauthenticated protected-route denial (401), and an unknown-tenant denial (404); no successful login or persisted business entity was verified. See `MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json`.
-- Current dependency audit is 6 advisories (5 moderate, 1 high, 0 critical) after compatible lockfile updates; the high Zod fix requires a major upgrade. Full lint is 159 errors / 43 warnings across 826 files; changed paths have no lint findings. Phase 01 remains **PARTIAL**.
+- A disposable QA tenant is isolated. Current Chromium evidence includes invalid-login validation (422), a synthetic cashier session with authorized branch/current-shift reads (200), visible Dashboard/POS navigation, and UI logout followed by read-only confirmation that the issued token row was removed. No business transaction or entity write was created; see the security/runtime evidence.
+- Current dependency audit is 6 advisories (5 moderate, 1 high, 0 critical). Full lint is 122 errors / 43 warnings across 826 files; changed-source findings are on prior lines. Phase 01 remains **PARTIAL**.
+
+## Continuation update — 2026-12-08
+
+- Current Mobile source commit `558cef9518dabf06b3355272505d9b7ea4719e60` is on `main` and was verified on `origin/main`. The original checkout and unrelated work remain preserved.
+- Visible Chromium QA now authenticates one synthetic cashier; branch and shift reads returned 200, the Dashboard and POS opened at 1280px/390px, and UI logout removed the issued token row. POS cart was inspected without checkout; no business transaction was created.
+- TypeScript and all 41 unit spec files pass. Full ESLint is 122 errors/43 warnings across 826 files; changed-source lint findings are on pre-existing lines, with no findings on added lines.
+- Current AST inventory: 724 Backend routes, 675 Web services, 466 Mobile services, 657 field rows (34 statically missing), 812 conditional fields and 1,469 unresolved items. This is still partial evidence, not phase acceptance.
+- Cross-tenant and multi-branch authorization, business-record/ledger/inventory reconciliation, all-screen acceptance, native runtime, printer, and dependency audit remain open. See the consolidated report and checkpoint.

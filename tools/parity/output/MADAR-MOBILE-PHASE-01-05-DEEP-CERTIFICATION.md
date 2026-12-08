@@ -3,19 +3,19 @@
 Date: 2026-12-08
 Overall status: **PARTIAL**
 Production deployment / store release: **NONE**
-Validated code commit on main: 1d851f8743f18f4d4bebaf462e2c4311dea0a67b (origin/main verified equal). Evidence batch commit 305b047bac52ffb2182d3e2df0ae00995c5e5160 was also pushed and verified on origin/main.
+Validated code commit on main: 558cef9518dabf06b3355272505d9b7ea4719e60 (origin/main verified equal). The source batch is pushed; exact-SHA checks were still running at the latest query.
 
 ## Executive result
 
-Recovered the local QA Backend and Expo Web runtime, implemented and tested foundational session/branch race protections, improved Web startup/RTL/print-capture behavior, regenerated cross-client source inventories, and committed the code batch to Mobile main. The strongest evidence is deterministic store/Axios regressions plus a negative runtime login probe in a disposable local tenant.
+Recovered the local QA Backend and Expo Web runtime, implemented foundational session/branch race protections, and verified them with deterministic store/Axios regressions. Visible Chromium acceptance now covers synthetic cashier login/logout, branch and current-shift bootstrap, Dashboard, and a POS cart at desktop and phone widths. The target branch on shift-opening requests is now explicit and covered by an outbound-request regression.
 
-Phases 01–05 are **not fully certified**. There was no valid synthetic login, authenticated role or branch session, business workflow write, persisted record reconciliation, Android/iOS runtime, or hardware printer. Static route/key presence is not contract parity. Full lint and dependency audit remain open; cross-repository readiness is blocked because local Backend/Web main worktrees contain preserved E2E commits not present on their remotes.
+Phases 01–05 remain **PARTIAL**. The authenticated UI run used one synthetic cashier, one tenant, and one authorized branch; it did not submit checkout or create a business transaction. Two-branch/tenant isolation, broad screen and API acceptance, Android/iOS runtime, and printer verification remain open. Static route/key presence is not contract parity. Full lint and dependency audit remain open; Backend/Web main each retain one unrelated local E2E commit ahead of origin.
 
 ## Recovered QA and safety boundary
 
 The prior back.test 502 came from environment overrides not reaching the child spawned by artisan serve. A direct local PHP front controller now runs at 127.0.0.1:8082 with APP_ENV=local, separate central/base/tenant schemas, localhost CORS, external HTTP blocked, and live payment-provider settings disabled. Expo Web runs at 127.0.0.1:3001.
 
-Read-only tenant resolution succeeded. The login form submitted a synthetic invalid email and received 422 validation; no authentication. No-bearer /api/auth/me received 401; an unknown tenant received 404. No sale, payment, inventory, expense, return, transfer or shift mutation was issued; zero business transaction identities were created.
+The visible UI rejected a synthetic invalid email with 422, then authenticated a synthetic QA cashier. Branch and current-shift reads returned 200; the dashboard and POS opened, and a synthetic item was added to a cart without checkout. Visible UI logout returned to login and a read-only lookup confirmed the issued token row was absent. The optional /api/tenant/theme request returned 403 while the screens continued. No sale, payment, inventory, expense, return, transfer or shift reconciliation was submitted; business transaction identities remain zero. No-bearer /api/auth/me returned 401 and an unknown tenant returned 404.
 
 ## Implementation verified on Mobile main
 
@@ -36,7 +36,7 @@ Independent reviewer checked the session/branch queue edge after fixes and repor
 |---|---:|---|
 | Backend routes | 724 | AST discovered |
 | Web API service candidates | 675 | Static candidate |
-| Mobile API service candidates | 465 | Static candidate |
+| Mobile API service candidates | 466 | Static candidate |
 | Routes with Mobile candidate | 369 | Not semantic contract matches |
 | Routes with Web and Mobile candidate | 355 | Not semantic contract matches |
 | Complete request/response contract matches proven | 0 | None completed |
@@ -45,12 +45,13 @@ Independent reviewer checked the session/branch queue edge after fixes and repor
 | Backend response-resource fields | 901 | Parsed statically |
 | Mobile / Web response-type fields | 217 / 565 | No full response review |
 | Conditional form fields | 812 ({"PARTIAL":411,"NOT TESTED":401}) | Static condition discovery |
+| Explicit unresolved static/runtime items | 1,469 | Not a defect count; includes dynamic and unverified behavior |
 | Screens discovered | 175 | Inventory only |
-| Screens inspected in running app | 1 | Arabic login only |
+| Screens inspected in running app | 3 | Login, Dashboard, POS; partial acceptance |
 | Screens fully accepted | 0 | No broad screen acceptance |
-| Runtime API endpoints exercised | 2 distinct | Invalid login + unauthenticated /me |
-| Authenticated runtime role checks | 0 | Not run |
-| Persisted business records verified | 0 | Not run |
+| Runtime API endpoints exercised | 6 distinct | Login, logout, branches, current shift, optional theme, /me |
+| Authenticated UI role sessions | 1 | Synthetic cashier; full authorization matrix not run |
+| Persisted business records verified | 0 | No business write; only logout token deletion checked |
 | Native Android/iOS builds or sessions | 0 / 0 | Toolchains absent |
 
 Detailed route/key and screen matrices: MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.json and MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json.
@@ -59,7 +60,7 @@ Detailed route/key and screen matrices: MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.j
 
 | Check | Result |
 |---|---|
-| npm run test:unit | PASS — 41 spec files, including auth/branch, interceptor and permission regressions |
+| npm run test:unit | PASS — 41 spec files, including explicit global-view shift-open request-scope regression |
 | npm run typecheck | PASS |
 | Offline sync safety | PASS |
 | Product parity contract | PASS |
@@ -68,7 +69,7 @@ Detailed route/key and screen matrices: MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.j
 | Expo local-network policy | PASS |
 | Colors / UI adoption / locales | PASS |
 | Printer mobile inventory | PASS — 26 profile fields, 19 job fields |
-| Full ESLint (826 files) | FAIL — 159 errors, 43 warnings; changed files: 0 findings |
+| Full ESLint (826 files) | FAIL — 122 errors, 43 warnings; 22 errors and 10 warnings on pre-existing lines of modified files; zero findings overlap added lines |
 | npm audit | REVIEW REQUIRED — 1 high, 5 moderate, 0 critical |
 | Native Android/iOS runtime | BLOCKED |
 | Physical printer | BLOCKED |
@@ -77,18 +78,18 @@ Remaining high is direct zod@3.25.76; available fix requires Zod 4. Five moderat
 
 ## Source readiness and CI
 
-- Mobile code commit 1d851f8743f18f4d4bebaf462e2c4311dea0a67b is on main and matches origin/main at discovery.
+- Mobile code commit 558cef9518dabf06b3355272505d9b7ea4719e60 is on main and matches origin/main by `git ls-remote`.
 - Backend local main cce65a8e250d3e270e322c19a442813d066487d8 vs remote 42ab5bdc0d4482ed87ca397531881ea7fd7f45ac; Web local main a710c765c6252c25ce8a96b86f6d0f839552294d vs remote cdf830d53639e715d5271545dba2cb06ea6cfeff. Each local tree has one extra E2E commit; preserved, not modified. Discovery reports Backend/Web source readiness blocked.
-- All three GitHub checks completed successfully on exact Mobile code SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b: [Mobile Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657734), [Mobile Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657745), and [Mobile Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657838).
+- The three push checks were running when queried for 558cef9518dabf06b3355272505d9b7ea4719e60: [Mobile Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106), [Mobile Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046), and [Mobile Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459). They were not awaited.
 
 ## Open acceptance gates
 
-1. Obtain valid synthetic QA credentials through secure local source; run visible login/logout and inspect actual server-side old-token revocation.
-2. Exercise authenticated roles, branch/tenant isolation and subscription denial without financial writes.
+1. Provision a second synthetic branch and restricted test identity; verify A→B→A, revoked-branch denial, tenant isolation, and subscription denial without business writes.
+2. Verify a protected request using the revoked bearer is rejected and exercise logout during network failure.
 3. Reconcile Backend/Web source snapshots to remote main; rerun discovery and read-only freshness check.
 4. Complete request/response/persistence proof for foundational API keys; adjudicate all 34 statically missing field rows.
 5. Restore approved native SDK/device runtime; run Android/iOS startup, lifecycle, phone/tablet, theme, accessibility and printer scenarios.
-6. Resolve global lint baseline and review compatible dependency remediation, especially Zod 4.
-7. Complete applicable CI and broad UI acceptance before any Phase 01–05 closure.
+6. Reduce the full ESLint result from 122 errors/43 warnings to zero and review compatible dependency remediation, especially the direct Zod high advisory.
+7. Complete exact-SHA CI, representative API/record reconciliation, and broad UI acceptance before any Phase 01–05 closure.
 
 Do not begin Phase 06 until these gates are resolved or explicitly accepted.

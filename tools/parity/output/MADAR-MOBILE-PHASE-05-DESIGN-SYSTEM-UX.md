@@ -1,7 +1,7 @@
 # MADAR Mobile — Phase 05: Design System, UI/UX Modernization, Navigation & Localization Parity (Remediated)
 
 Date: 2026-12-08
-Status: **PARTIAL** (146 screen files inventoried, all 36 shared UI components in `src/components/ui/` brought to 0 ESLint errors including `react-hooks/refs` fixes across `AppButton`, `AppCard`, `ModuleCard`, `PressableScale`, and `AppSkeleton`, plus accessibility/locale/color/UI-adoption checks passing; native Android/iOS and Expo Web live QA visual acceptance remain blocked by missing local SDK/Xcode and local `back.test` HTTP 502).
+Status: **PARTIAL** (175 paths inventoried; Login, Dashboard and POS received partial Chromium inspection; shared UI, locale, color and UI-adoption checks pass. Native Android/iOS and broad screen acceptance remain blocked/open).
 
 ## Design System & Shared Component Improvements
 - **Shared UI Components (`src/components/ui/`)**:
@@ -21,6 +21,12 @@ Status: **PARTIAL** (146 screen files inventoried, all 36 shared UI components i
 
 ## Deep recovery update — 2026-12-08 (supersedes screen/runtime/lint counts above)
 
-- Current source inventory finds 175 files under `src/screens/`; this is discovery only, not screen acceptance. One Expo Web page (Arabic login) was inspected and operated at 1280×800, RTL, with document width equal to viewport width. One synthetic invalid-email submission showed the validation response. No valid login, protected screen, or business form was exercised.
+- Current source inventory finds 175 paths under `src/screens/`; this is discovery only. Chromium inspected Login, Dashboard and POS for one synthetic cashier; authorized branch/shift state appeared without retry, and a product was added to POS cart without checkout. Desktop 1280px and phone 390px widths had no horizontal overflow.
 - `PosTablesModal` fetch/loading state was refactored to avoid a synchronous state write from an effect. Shared layout direction uses `writingDirection`; print capture host no longer widens the Web viewport. Local checks for colors, UI adoption, and en/ar/fr locale coverage pass.
-- Full lint remains **FAIL** at 159 errors and 43 warnings / 826 files. The changed source paths have no ESLint findings; the global baseline remains open. Native device, phone/tablet landscape, theme switching, accessibility, and broad screen modernization are **NOT TESTED/BLOCKED**. See the consolidated certification report.
+- Full lint remains **FAIL** at 122 errors and 43 warnings / 826 files. Twenty two errors and ten warnings remain on pre-existing lines within modified files; no finding overlaps added lines. Native device, landscape/tablet, accessibility, and broad screen acceptance remain **NOT TESTED/BLOCKED**. See the consolidated report.
+
+## Continuation update — 2026-12-08
+
+- Visible Chromium inspection now covers Login, Dashboard, and POS (3 of 175 discovered paths). The synthetic cashier reached branch/shift state without retry, opened POS, and added a synthetic product to the cart without checkout.
+- Dashboard/POS were inspected at 1280px desktop and 390px phone widths with no horizontal overflow. The optional theme request returned 403. No tablet/landscape/native accessibility campaign or broad screen acceptance is claimed; 172 screen paths remain untested and none is fully accepted.
+- Full ESLint is 122 errors and 43 warnings across 826 files; no findings overlap newly added lines. Broad zero-warning lint and screen-by-screen modernization remain open.

@@ -28,8 +28,14 @@ Status: **PARTIAL** (shared transport, interceptor race guards, error normalizat
 
 ## Deep recovery update — 2026-12-08 (supersedes earlier parity claims)
 
-- Current AST inventory contains 724 Backend routes, 675 Web service candidates, and 465 Mobile service candidates. 369 feature rows have a Mobile route/service candidate; 355 have both Web and Mobile candidates. These are static candidates only: **0 complete request/response contract matches are proven**.
+- Current AST inventory contains 724 Backend routes, 675 Web service candidates, and 466 Mobile service candidates. 369 feature rows have a Mobile route/service candidate; 355 have both Web and Mobile candidates. These are static candidates only: **0 complete request/response contract matches are proven**.
 - Static field inventory: 657 field rows (623 NOT TESTED, 34 MISSING FIELD); 812 conditional fields. A route path or key being present is not runtime parity evidence.
 - The previous `back.test` 502 was a `php artisan serve` child-process environment propagation issue. A safe local PHP server now listens on `127.0.0.1:8082` with separate local QA base/central/tenant schemas, external HTTP blocked, and live payment variables disabled.
-- Actual negative API evidence: valid QA tenant routing reached login validation (synthetic invalid email → 422), unauthenticated `/api/auth/me` → 401, unknown tenant → 404. No authenticated request or business mutation was run. Current status remains **PARTIAL**.
+- Runtime evidence now includes synthetic cashier login, authenticated branch/current-shift reads (200), optional tenant-theme denial (403), and visible UI logout with token-row deletion. No business mutation was submitted. Current status remains **PARTIAL**.
 - Local Backend and Web `main` worktrees are each one E2E commit ahead of their remotes; those unrelated E2E changes were preserved. This makes full three-repository `main` readiness **BLOCKED** until those sources are reconciled by their owner.
+
+## Continuation update — 2026-12-08
+
+- Current static scan reports 724 Backend routes, 675 Web service candidates, and 466 Mobile service candidates; 369 route candidates include Mobile and 355 include both Web and Mobile. These counts do not prove semantic or persisted parity. The refreshed inventory preserves all 657 field rows, including 34 `MISSING FIELD` findings, and 1,469 unresolved static/runtime items.
+- A synthetic cashier authenticated in Chromium; branch and shift reads returned 200. The optional `/api/tenant/theme` endpoint returned 403 and did not block the UI. A global-view shift-open request now carries an explicit `X-Branch-Id` and matching body `branch_id`; the Axios adapter regression verifies the outgoing config. Multi-branch server authorization/persistence remains unverified.
+- No business workflow write was issued. Typecheck and unit tests pass; full request/response, persisted record, ledger, inventory and cross-client effect reconciliation remain **PARTIAL**.

@@ -28,11 +28,11 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
-      "sourceSnapshotSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-      "originMainSha": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
+      "sha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "sourceSnapshotSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "originMainSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
       "remoteVerified": true,
-      "codeCommitSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b"
+      "codeCommitSha": "558cef9518dabf06b3355272505d9b7ea4719e60"
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
@@ -43,18 +43,20 @@
     "Cross-repository AST discovery and printer inventory regenerated against recorded local source snapshots.",
     "Runtime screenshots, trace and smoke JSON saved under tools/parity/output/runtime/.",
     "Independent focused session/branch review completed with no remaining actionable finding.",
-    "Evidence batch 305b047bac52ffb2182d3e2df0ae00995c5e5160 pushed to origin/main and verified by git ls-remote; repository source snapshot remains code SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b."
+    "Evidence batch 305b047bac52ffb2182d3e2df0ae00995c5e5160 pushed to origin/main and verified by git ls-remote; historical source snapshot was 1d851f8743f18f4d4bebaf462e2c4311dea0a67b; current source is recorded below.",
+    "Authenticated synthetic QA cashier login, protected branch/shift bootstrap, responsive Dashboard/POS cart inspection, and UI logout token-row deletion verified in isolated Chromium runtime; no business transaction created.",
+    "Explicit target-branch scope for mobile shift opening added and outbound request regression verifies X-Branch-Id plus matching body branch_id."
   ],
   "blockedOrNotTested": [
-    "Valid synthetic QA authentication, protected navigation, effective roles/branches and server-side logout revocation.",
-    "Cross-tenant authenticated record isolation and authenticated branch authorization.",
-    "Full field-by-field API contract/persistence acceptance; route/path candidates are not semantic proof.",
-    "Android and iOS native SDKs, builds, devices/simulators and physical QA printer.",
-    "Full screen/UI acceptance: only Arabic login was operated in a running app.",
-    "Global ESLint remains 159 errors and 43 warnings across 826 files.",
-    "npm audit remains 1 high and 5 moderate; Zod/framework majors are not migrated.",
-    "Backend and Web local main each have one preserved E2E commit not present on origin/main; parity readiness incomplete.",
-    "Exact-SHA GitHub checks were in progress at last poll."
+    "Two-branch authenticated switching, revoked-branch denial, and cross-tenant record isolation.",
+    "Live server authorization/persistence for global-view filtered shift opening; client request scope regression passes.",
+    "Full field-by-field API contract and representative business record/ledger/inventory reconciliation.",
+    "Android/iOS native SDKs, builds, devices/simulators, and authorized QA printer.",
+    "Broad visual/functional acceptance for the remaining 172 of 175 inventoried screen paths.",
+    "Full ESLint reports 122 errors and 43 warnings across 826 files; 22 errors and 10 warnings remain in 15 modified files, all at pre-existing lines outside this change batch.",
+    "npm audit review remains open: 1 high and 5 moderate advisories; no major dependency migration was performed.",
+    "Backend and Web local main retain one preserved E2E commit each ahead of origin/main.",
+    "Exact-SHA GitHub checks for the current Mobile commit were in progress when this checkpoint was written."
   ],
   "preservation": {
     "unrelatedOriginalMobileWorkingTreeModified": false,
@@ -71,7 +73,7 @@
     {
       "command": "npm run test:unit",
       "result": "PASS",
-      "details": "41 spec files including auth/branch, Axios interceptor/error, permission and printing regressions."
+      "details": "41 spec files pass, including deterministic session/branch races and explicit global-view shift-open request scope."
     },
     {
       "command": "npm run typecheck",
@@ -124,12 +126,12 @@
     {
       "command": "npm run parity:discover",
       "result": "PASS_WITH_SOURCE_READINESS_BLOCKER",
-      "details": "724 Backend routes, 675 Web and 465 Mobile service candidates; zero stale matrices. Backend/Web local main remain one E2E commit ahead of origin."
+      "details": "724 Backend routes, 675 Web and 466 Mobile service candidates; 1,469 unresolved static/runtime items; 118 source changes since prior scan; zero stale matrices. Mobile source snapshot 558cef9518dabf06b3355272505d9b7ea4719e60 is clean and synchronized; Backend/Web local main remain one preserved E2E commit ahead of origin. Printer discovery: 26 profile fields, 19 job fields, 3 Backend validation methods."
     },
     {
       "command": "Full ESLint on src/**/*.{ts,tsx} App.tsx",
       "result": "FAIL_BASELINE",
-      "details": "826 files, 159 errors, 43 warnings; changed source paths have zero findings."
+      "details": "826 files: 122 errors, 43 warnings. Among 29 modified source files: 22 errors and 10 warnings in 15 files; lint locations are unchanged/pre-existing lines (zero findings overlap added lines)."
     },
     {
       "command": "npm audit --json",
@@ -138,8 +140,8 @@
     },
     {
       "command": "Expo Web Chromium runtime smoke",
-      "result": "PARTIAL",
-      "details": "Arabic login; synthetic invalid email -> 422; no login or mutation."
+      "result": "PARTIAL_AUTHENTICATED",
+      "details": "Visible synthetic cashier login; branches and current shift returned 200; Dashboard/POS rendered at 1280px and 390px; UI logout token row absent after logout; no business mutation. Optional /api/tenant/theme returned 403."
     },
     {
       "command": "GET /api/auth/me without bearer",
@@ -157,19 +159,24 @@
       "details": "Native SDK/simulator toolchains unavailable."
     },
     {
-      "command": "GitHub CI for Mobile code SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-      "result": "PASS",
-      "details": "All exact-code-SHA gates passed: Mobile Parity Unit Gate 47996657734, Mobile Supplier Payment Gate 47996657745, Mobile Financial PR Gate 47996657838."
+      "command": "GitHub push checks for Mobile code SHA 558cef9518dabf06b3355272505d9b7ea4719e60",
+      "result": "IN_PROGRESS_AT_CHECKPOINT",
+      "details": "Exact SHA 558cef9518dabf06b3355272505d9b7ea4719e60: Parity Unit 48124795106, Supplier Payment 48124795046, and Financial PR 48124795459 were in progress when queried; CI was not awaited."
     },
     {
       "command": "npm run parity:check",
       "result": "BLOCKED_SOURCE_READINESS",
-      "details": "Contracts, offline tests and discovery specs passed; staleMatrices=[]; check exits nonzero only because Backend/Web local main are not synchronized with origin/main."
+      "details": "Contract, offline, and discovery checks pass; staleMatrices=[]; command remains blocked only because Backend/Web local main are not synchronized with origin/main."
     },
     {
       "command": "GitHub workflow query for evidence commit 305b047bac52ffb2182d3e2df0ae00995c5e5160",
       "result": "NO_RUNS_FOUND_AT_QUERY_TIME",
       "details": "The evidence-only commit had no workflow run in the query result; validation gates passed for its parent implementation source SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b."
+    },
+    {
+      "command": "Authenticated Mobile Chromium UI bootstrap/logout",
+      "result": "PASS_WITH_OPTIONAL_THEME_403",
+      "details": "Synthetic cashier login and logout; branch/current-shift reads 200, UI logout token row absent. Desktop/phone widths 1280/390 with no overflow; optional tenant theme endpoint 403; no business mutation."
     }
   ],
   "dependencyAudit": {
@@ -197,8 +204,8 @@
     "automaticMajorUpgradesApplied": false
   },
   "remote": {
-    "implementationCommitSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-    "implementationRemoteMainSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+    "implementationCommitSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+    "implementationRemoteMainSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
     "implementationMainVerified": true,
     "evidenceBatchStatus": "PUSHED_AND_VERIFIED",
     "forcePushUsed": false,
@@ -210,13 +217,36 @@
       "mobileFinancialPrGate": "47996657838",
       "allPassed": true
     },
-    "implementationSourceSnapshotSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+    "implementationSourceSnapshotSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
     "implementationCommitOnOriginMain": true,
     "evidenceBatchCommitSha": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
     "evidenceBatchRemoteMainShaAtVerification": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
     "evidenceBatchVerified": true,
     "evidenceBatchVerificationMethod": "git ls-remote origin refs/heads/main matched the evidence commit; code commit is its direct parent.",
-    "evidenceCommitRunsAtQueryTime": []
+    "evidenceCommitRunsAtQueryTime": [],
+    "priorSourceCiResults": {
+      "sourceSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "mobileParityUnitGate": "47996657734",
+      "mobileSupplierPaymentGate": "47996657745",
+      "mobileFinancialPrGate": "47996657838",
+      "allPassed": true
+    },
+    "latestSourceCiResults": {
+      "sourceSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "mobileParityUnitGate": {
+        "runId": "48124795106",
+        "status": "in_progress"
+      },
+      "mobileSupplierPaymentGate": {
+        "runId": "48124795046",
+        "status": "in_progress"
+      },
+      "mobileFinancialPRGate": {
+        "runId": "48124795459",
+        "status": "in_progress"
+      },
+      "allPassed": null
+    }
   },
   "nextPhasePolicy": "Do not begin Phase 03 automatically. At the start of every later phase, fetch current main SHAs, rediscover Backend/Web/Mobile contracts and fields, compare all prior unresolved items, and expand acceptance scope.",
   "startingMainShas": {
@@ -254,12 +284,17 @@
       "sha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
       "message": "Persist printer evidence during rediscovery",
       "remoteMainVerified": true
+    },
+    {
+      "sha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "message": "Harden mobile branch and shift context",
+      "remoteMainVerified": true
     }
   ],
   "discoverySummary": {
     "backendRoutes": 724,
     "webApiServices": 675,
-    "mobileApiServices": 439,
+    "mobileApiServices": 466,
     "productValidationKeys": 71,
     "productFieldRows": 71,
     "conditionalFormFields": 812,
@@ -267,32 +302,35 @@
     "platformSourceFiles": {
       "backend": 967,
       "web": 1270,
-      "mobile": 839
+      "mobile": 846
     },
-    "explicitUnresolvedStaticOrRuntimeItems": 1464,
-    "changedFilesSincePreviousScan": 54,
+    "explicitUnresolvedStaticOrRuntimeItems": 1469,
+    "changedFilesSincePreviousScan": 118,
     "generatedStaleMatrices": 0,
-    "status": "STRUCTURE CURRENT; runtime parity remains PARTIAL until evidence is recorded"
+    "status": "STRUCTURE CURRENT; runtime parity remains PARTIAL until evidence is recorded",
+    "mainReadinessStatus": "SOURCE STATE NOT READY: backend, web; Mobile main is synchronized."
   },
   "nativeAndRuntimeEvidence": {
-    "status": "BLOCKED",
+    "status": "PARTIAL",
     "android": "No Android SDK/platform-tools/emulator/Java/Android Studio; no device available.",
     "ios": "Full Xcode, xcrun simctl, simulator runtime, and iOS device unavailable.",
-    "qaTenantOrCredentials": "Disposable synthetic QA tenant exists; not exercised through Web/native UI. Credentials remain outside repository.",
+    "qaTenantOrCredentials": "Disposable synthetic QA tenant exercised through visible Expo Web/Chromium login with synthetic cashier; credentials remain outside repository.",
     "physicalPrinter": "No authorized QA printer available.",
-    "testedPlatforms": [],
+    "testedPlatforms": [
+      "Expo Web (Chromium)"
+    ],
     "expoWebCountsAsNativeAcceptance": false
   },
   "runtimeParity": {
     "status": "PARTIAL",
     "printingPilot": "Static field discovery, serialization/ownership guards, migration fixtures, and local regressions pass; live UI, authorized tenant workflow, independent persistence, and physical print verification remain blocked.",
-    "permissionParity": "Printer profile and local permission rows are in the generated inventory; actual native permission dialog and effective server permissions are not runtime verified.",
+    "permissionParity": "One synthetic cashier session successfully loaded its authorized branch and shift in the UI; full role matrix, denied branch, plan gate, and cross-tenant access remain unverified.",
     "dataPreservation": "Local profile/job preservation and quarantine behavior are regression tested; real installed-version AsyncStorage migration and Web-to-Mobile persistence remain untested.",
-    "financialAndInventoryEffects": "No sale, payment, inventory, ledger, or report effects were triggered or independently verified."
+    "financialAndInventoryEffects": "No financial or inventory mutation was submitted. POS cart was inspected without checkout; token-row deletion after UI logout was verified separately."
   },
   "phase02": {
     "verdict": "PARTIAL",
-    "sourceMobileSha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+    "sourceMobileSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
     "sourceBackendSha": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
     "sourceWebSha": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
     "printerManifest": {
@@ -553,9 +591,9 @@
       "reason": "one preserved local E2E commit ahead"
     },
     "mobile": {
-      "localHeadAtCheckpointUpdate": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
-      "originMainAtCheckpointUpdate": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
-      "sourceSnapshotSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "localHeadAtCheckpointUpdate": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "originMainAtCheckpointUpdate": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "sourceSnapshotSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
       "ready": true
     }
   },

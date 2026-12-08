@@ -12,7 +12,7 @@
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "head": "558cef9518dabf06b3355272505d9b7ea4719e60",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -46,10 +46,10 @@
       "id": "FOUNDATION-AUTH-ROLE-RUNTIME-UNVERIFIED-001",
       "type": "acceptance-gap",
       "severity": "P1",
-      "status": "BLOCKED",
+      "status": "PARTIAL",
       "featureId": "authentication/permissions",
-      "discrepancy": "No valid synthetic account was used; effective role/branch/subscription access and server-side logout revocation remain untested against Backend.",
-      "requiredCorrection": "Run controlled disposable-tenant sessions for representative roles and denial paths without financial writes.",
+      "discrepancy": "One synthetic QA cashier authenticated through visible UI; authorized branch and shift reads succeeded and UI logout removed the token row. Full role/branch/subscription authorization and a revoked-token follow-up request remain untested.",
+      "requiredCorrection": "Run controlled disposable-tenant sessions for representative roles and allowed/denied branch and subscription paths without financial writes; verify the revoked bearer is rejected.",
       "evidenceReferences": [
         "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
       ]
@@ -60,7 +60,7 @@
       "severity": "P1",
       "status": "PARTIAL",
       "featureId": "engineering validation",
-      "discrepancy": "Global lint fails at 159 errors and 43 warnings across 826 files; changed files have zero findings.",
+      "discrepancy": "Global lint fails at 122 errors and 43 warnings across 826 files. Among modified source files, 22 errors and 10 warnings remain at pre-existing lines; no findings overlap added lines in the current batch.",
       "requiredCorrection": "Resolve repository-wide React hook/immutability/unused-variable findings without disabling rules.",
       "evidenceReferences": [
         "MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md"
@@ -88,6 +88,21 @@
       "requiredCorrection": "Reconcile preserved commits, refetch and regenerate/check source matrices.",
       "evidenceReferences": [
         "MADAR-MOBILE-IMPLEMENTATION-CHECKPOINT.json"
+      ]
+    },
+    {
+      "id": "FOUNDATION-GLOBAL-SHIFT-BRANCH-SCOPE-001",
+      "type": "authorization-acceptance-gap",
+      "severity": "P2",
+      "status": "PARTIAL",
+      "featureId": "global-view shift opening",
+      "discrepancy": "Mobile now sends an explicit target X-Branch-Id and matching body branch_id and filters vaults by branch. An outbound Axios regression passes and Backend source validates explicit branch access; allowed/denied multi-branch runtime proof is not yet available.",
+      "requiredCorrection": "Verify one allowed filtered global-view shift opening persists to the selected branch and an out-of-scope branch is denied without creating a shift.",
+      "evidenceReferences": [
+        "src/api/shifts.ts",
+        "src/api/clientInterceptors.spec.ts",
+        "app/Services/Security/UserBranchAccess.php",
+        "MADAR-MOBILE-FOUNDATION-RECOVERY-QUEUE.json"
       ]
     },
     {
@@ -136,7 +151,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+        "mobile": "558cef9518dabf06b3355272505d9b7ea4719e60",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -186,7 +201,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+        "mobile": "558cef9518dabf06b3355272505d9b7ea4719e60",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -220,7 +235,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+        "mobile": "558cef9518dabf06b3355272505d9b7ea4719e60",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -253,7 +268,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+        "mobile": "558cef9518dabf06b3355272505d9b7ea4719e60",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -288,7 +303,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+        "mobile": "558cef9518dabf06b3355272505d9b7ea4719e60",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -320,7 +335,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+        "mobile": "558cef9518dabf06b3355272505d9b7ea4719e60",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -352,7 +367,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+        "mobile": "558cef9518dabf06b3355272505d9b7ea4719e60",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     }
@@ -1312,8 +1327,8 @@
     "src/api/categories.ts:12 request builder expression requires runtime capture",
     "src/api/categories.ts:14 request builder expression requires runtime capture",
     "src/api/client.ts:344 dynamic FormData key requires runtime enumeration",
-    "src/api/clientInterceptors.spec.ts:276 request builder expression requires runtime capture",
-    "src/api/clientInterceptors.spec.ts:284 request builder expression requires runtime capture",
+    "src/api/clientInterceptors.spec.ts:292 request builder expression requires runtime capture",
+    "src/api/clientInterceptors.spec.ts:300 request builder expression requires runtime capture",
     "src/api/dining.ts:41 request builder expression requires runtime capture",
     "src/api/formData.ts:5 dynamic FormData key requires runtime enumeration",
     "src/api/inventory.ts:11 request builder expression requires runtime capture",
@@ -1343,6 +1358,8 @@
     "src/api/reports.ts:37 object spread (params || {}) may add request fields",
     "src/api/reports.ts:123 object spread filters may add request fields",
     "src/api/shifts.ts:13 request builder expression requires runtime capture",
+    "src/api/shifts.ts: spread payload at line 32",
+    "src/api/shifts.ts:32 object spread payload may add request fields",
     "src/api/supplierPayments.ts: spread params at line 59",
     "src/api/supplierPayments.ts:59 object spread params may add request fields",
     "src/api/supplierPayments.ts: spread params at line 61",

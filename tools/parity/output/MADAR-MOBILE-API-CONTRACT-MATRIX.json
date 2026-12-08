@@ -12,7 +12,7 @@
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "head": "558cef9518dabf06b3355272505d9b7ea4719e60",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -13916,168 +13916,175 @@
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:105",
+      "source": "src/api/clientInterceptors.spec.ts:106",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:120",
+      "source": "src/api/clientInterceptors.spec.ts:121",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:132",
+      "source": "src/api/clientInterceptors.spec.ts:133",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:155",
+      "source": "src/api/clientInterceptors.spec.ts:156",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/customers",
       "normalizedPath": "/customers",
-      "source": "src/api/clientInterceptors.spec.ts:155",
+      "source": "src/api/clientInterceptors.spec.ts:156",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:168",
+      "source": "src/api/clientInterceptors.spec.ts:169",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:181",
+      "source": "src/api/clientInterceptors.spec.ts:182",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:193",
+      "source": "src/api/clientInterceptors.spec.ts:194",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/products",
       "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:203",
-      "dynamicPath": false
-    },
-    {
-      "method": "GET",
-      "path": "/products",
-      "normalizedPath": "/products",
-      "source": "src/api/clientInterceptors.spec.ts:212",
+      "source": "src/api/clientInterceptors.spec.ts:204",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "X-Branch-Id",
       "normalizedPath": "X-Branch-Id",
-      "source": "src/api/clientInterceptors.spec.ts:222",
+      "source": "src/api/clientInterceptors.spec.ts:213",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "normalizedPath": "/products",
+      "source": "src/api/clientInterceptors.spec.ts:228",
+      "dynamicPath": false
+    },
+    {
+      "method": "GET",
+      "path": "X-Branch-Id",
+      "normalizedPath": "X-Branch-Id",
+      "source": "src/api/clientInterceptors.spec.ts:238",
       "dynamicPath": false
     },
     {
       "method": "PUT",
       "path": "/auth/current-branch",
       "normalizedPath": "/auth/current-branch",
-      "source": "src/api/clientInterceptors.spec.ts:225",
+      "source": "src/api/clientInterceptors.spec.ts:241",
       "dynamicPath": false
     },
     {
       "method": "POST",
       "path": "/pos/sales",
       "normalizedPath": "/pos/sales",
-      "source": "src/api/clientInterceptors.spec.ts:235",
+      "source": "src/api/clientInterceptors.spec.ts:251",
       "dynamicPath": false
     },
     {
       "method": "POST",
       "path": "/pos/sales",
       "normalizedPath": "/pos/sales",
-      "source": "src/api/clientInterceptors.spec.ts:246",
+      "source": "src/api/clientInterceptors.spec.ts:262",
       "dynamicPath": false
     },
     {
       "method": "POST",
       "path": "/expenses",
       "normalizedPath": "/expenses",
-      "source": "src/api/clientInterceptors.spec.ts:257",
+      "source": "src/api/clientInterceptors.spec.ts:273",
       "dynamicPath": false
     },
     {
       "method": "PUT",
       "path": "/products/1",
       "normalizedPath": "/products/1",
-      "source": "src/api/clientInterceptors.spec.ts:276",
+      "source": "src/api/clientInterceptors.spec.ts:292",
       "dynamicPath": false
     },
     {
       "method": "PUT",
       "path": "/products/1",
       "normalizedPath": "/products/1",
-      "source": "src/api/clientInterceptors.spec.ts:284",
+      "source": "src/api/clientInterceptors.spec.ts:300",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "_method",
       "normalizedPath": "_method",
-      "source": "src/api/clientInterceptors.spec.ts:298",
+      "source": "src/api/clientInterceptors.spec.ts:314",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "flag",
       "normalizedPath": "flag",
-      "source": "src/api/clientInterceptors.spec.ts:299",
+      "source": "src/api/clientInterceptors.spec.ts:315",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "zero",
       "normalizedPath": "zero",
-      "source": "src/api/clientInterceptors.spec.ts:300",
+      "source": "src/api/clientInterceptors.spec.ts:316",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "file",
       "normalizedPath": "file",
-      "source": "src/api/clientInterceptors.spec.ts:301",
+      "source": "src/api/clientInterceptors.spec.ts:317",
       "dynamicPath": false
     },
     {
       "method": "PUT",
       "path": "/products/1",
       "normalizedPath": "/products/1",
-      "source": "src/api/clientInterceptors.spec.ts:304",
+      "source": "src/api/clientInterceptors.spec.ts:320",
       "dynamicPath": false
     },
     {
       "method": "PUT",
       "path": "/products/1",
       "normalizedPath": "/products/1",
-      "source": "src/api/clientInterceptors.spec.ts:305",
+      "source": "src/api/clientInterceptors.spec.ts:321",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/branches",
       "normalizedPath": "/branches",
-      "source": "src/api/clientInterceptors.spec.ts:316",
+      "source": "src/api/clientInterceptors.spec.ts:332",
       "dynamicPath": false
     },
     {
@@ -16436,28 +16443,28 @@
       "method": "POST",
       "path": "/shifts/open",
       "normalizedPath": "/shifts/open",
-      "source": "src/api/shifts.ts:29",
+      "source": "src/api/shifts.ts:30",
       "dynamicPath": false
     },
     {
       "method": "GET",
       "path": "/shifts/${shiftId}/preview-close",
       "normalizedPath": "/shifts/:param/preview-close",
-      "source": "src/api/shifts.ts:30",
+      "source": "src/api/shifts.ts:35",
       "dynamicPath": true
     },
     {
       "method": "POST",
       "path": "/shifts/${shiftId}/close",
       "normalizedPath": "/shifts/:param/close",
-      "source": "src/api/shifts.ts:40",
+      "source": "src/api/shifts.ts:45",
       "dynamicPath": true
     },
     {
       "method": "GET",
       "path": "/shifts/${shiftId}/summary",
       "normalizedPath": "/shifts/:param/summary",
-      "source": "src/api/shifts.ts:41",
+      "source": "src/api/shifts.ts:46",
       "dynamicPath": true
     },
     {
@@ -45569,17 +45576,17 @@
     {
       "name": "parseNonNegativeMoney",
       "outputKeys": [],
-      "source": "src/components/shifts/CloseShiftSheet.tsx:207"
+      "source": "src/components/shifts/CloseShiftSheet.tsx:235"
     },
     {
       "name": "parsedNext",
       "outputKeys": [],
-      "source": "src/components/shifts/CloseShiftSheet.tsx:245"
+      "source": "src/components/shifts/CloseShiftSheet.tsx:273"
     },
     {
       "name": "depositParsed",
       "outputKeys": [],
-      "source": "src/components/shifts/CloseShiftSheet.tsx:253"
+      "source": "src/components/shifts/CloseShiftSheet.tsx:281"
     },
     {
       "name": "parseIsoDate",
@@ -47166,8 +47173,8 @@
     "src/api/categories.ts:12 request builder expression requires runtime capture",
     "src/api/categories.ts:14 request builder expression requires runtime capture",
     "src/api/client.ts:344 dynamic FormData key requires runtime enumeration",
-    "src/api/clientInterceptors.spec.ts:276 request builder expression requires runtime capture",
-    "src/api/clientInterceptors.spec.ts:284 request builder expression requires runtime capture",
+    "src/api/clientInterceptors.spec.ts:292 request builder expression requires runtime capture",
+    "src/api/clientInterceptors.spec.ts:300 request builder expression requires runtime capture",
     "src/api/dining.ts:41 request builder expression requires runtime capture",
     "src/api/formData.ts:5 dynamic FormData key requires runtime enumeration",
     "src/api/inventory.ts:11 request builder expression requires runtime capture",
@@ -47197,6 +47204,8 @@
     "src/api/reports.ts:37 object spread (params || {}) may add request fields",
     "src/api/reports.ts:123 object spread filters may add request fields",
     "src/api/shifts.ts:13 request builder expression requires runtime capture",
+    "src/api/shifts.ts: spread payload at line 32",
+    "src/api/shifts.ts:32 object spread payload may add request fields",
     "src/api/supplierPayments.ts: spread params at line 59",
     "src/api/supplierPayments.ts:59 object spread params may add request fields",
     "src/api/supplierPayments.ts: spread params at line 61",

@@ -14,8 +14,8 @@
   "repositories": {
     "mobile": {
       "branch": "main",
-      "codeSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-      "originMainSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "codeSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "originMainSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
       "verifiedRemote": true
     },
     "backend": {
@@ -61,11 +61,11 @@
         "src/services/session/clearLocalSessionData.ts",
         "src/services/storage/transaction.ts"
       ],
-      "existingImplementation": "Serialized session storage, generation fencing, captured-token logout, tombstone cleanup and partial-write regressions are implemented; native storage and actual server revocation remain unverified.",
+      "existingImplementation": "Serialized session storage, generation fencing, captured-token logout and partial-write regressions pass. One real synthetic UI logout also removed its token row from the isolated tenant DB.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Serialized session storage, generation fencing, captured-token logout, tombstone cleanup and partial-write regressions are implemented; native storage and actual server revocation remain unverified.",
+      "actualDiscrepancy": "Visible synthetic QA UI logout returned to Login and read-only inspection confirmed the issued token row was removed. A revoked-token follow-up request, offline logout, and native SecureStore behavior remain unverified.",
       "severity": "P1",
-      "requiredCorrection": "Serialized session storage, generation fencing, captured-token logout, tombstone cleanup and partial-write regressions are implemented; native storage and actual server revocation remain unverified.",
+      "requiredCorrection": "Keep serialized cleanup and captured-token revocation; verify the revoked bearer is rejected on a protected endpoint and run network-loss/native-storage cases when those environments are available.",
       "requiredRegression": [
         "npm run test:unit",
         "src/store/authAndBranchRaces.spec.ts"
@@ -76,7 +76,10 @@
       "dependencies": [],
       "status": "PARTIAL",
       "evidenceReferences": [
-        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json",
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+        "src/store/authAndBranchRaces.spec.ts",
+        "src/api/clientInterceptors.spec.ts"
       ]
     },
     {
@@ -96,24 +99,28 @@
         "src/services/session/generation.ts",
         "src/api/client.ts"
       ],
-      "existingImplementation": "Per-session switch queues, pending counts, generations, authorized selection and bootstrap wait are covered deterministically; effective server role/branch rules remain unverified.",
+      "existingImplementation": "Deterministic session/branch generation and request fencing pass; actual Chromium cashier bootstrap confirms one authorized branch and shift. Global-view shift opening now sends explicit branch scope and has an outbound Axios regression.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Per-session switch queues, pending counts, generations, authorized selection and bootstrap wait are covered deterministically; effective server role/branch rules remain unverified.",
+      "actualDiscrepancy": "Runtime evidence covers one branch only. Two-branch A→B→A, revoked-branch authorization, tenant-switch persistence, and live global-view shift opening remain unverified.",
       "severity": "P1",
-      "requiredCorrection": "Per-session switch queues, pending counts, generations, authorized selection and bootstrap wait are covered deterministically; effective server role/branch rules remain unverified.",
+      "requiredCorrection": "Keep fail-closed generation checks and explicit target-branch scope; add the second authorized branch and denied-branch runtime probes before closure.",
       "requiredRegression": [
         "src/store/authAndBranchRaces.spec.ts",
         "src/api/clientInterceptors.spec.ts"
       ],
       "requiredRuntimeVerification": [
-        "Authenticated two-branch QA session, A→B→A, revoked branch, tenant switch"
+        "Authenticated two-branch QA session: A→B→A and revoked branch",
+        "Global-view filtered shift opening with explicit target branch and server authorization",
+        "Tenant switch with authenticated record isolation"
       ],
       "dependencies": [
         "P01-SESSION-LIFECYCLE"
       ],
       "status": "PARTIAL",
       "evidenceReferences": [
-        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json",
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json",
+        "src/api/clientInterceptors.spec.ts"
       ]
     },
     {
@@ -201,17 +208,18 @@
         "src/types/api.ts",
         "src/api/formData.ts"
       ],
-      "existingImplementation": "724 routes, 465 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
+      "existingImplementation": "724 routes, 466 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "724 routes, 465 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
+      "actualDiscrepancy": "724 routes, 466 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
       "severity": "P1",
-      "requiredCorrection": "724 routes, 465 Mobile service candidates, 657 field rows and 901 response-resource fields are inventoried; full semantic and persistence parity is not proven.",
+      "requiredCorrection": "Adjudicate complete request/response, authorization, persistence and financial/inventory effects per operation; retain all 657 field rows and 34 statically missing-field findings until individually resolved.",
       "requiredRegression": [
         "scripts/parity/discover.mjs",
         "test:parity-discovery"
       ],
       "requiredRuntimeVerification": [
-        "Adjudicate foundational operation request/response/authorization/persistence keys including null/zero/false/empty/omitted cases"
+        "Authenticated representative request/response and persisted record comparison for each applicable foundational operation",
+        "Review every field row, conditional inclusion, omitted/null/zero behavior and applicable related effects"
       ],
       "dependencies": [],
       "status": "BLOCKED",
@@ -368,11 +376,11 @@
         "src/api/client.ts",
         "app configuration"
       ],
-      "existingImplementation": "Direct local PHP front controller avoids lost child environment; valid tenant resolves to QA schemas. Only validation/authorization negative paths were exercised.",
+      "existingImplementation": "Isolated local Backend resolves the synthetic tenant; visible cashier login, branch list and current-shift reads succeeded. Unknown tenant denial and unauthenticated /me denial were also observed.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Direct local PHP front controller avoids lost child environment; valid tenant resolves to QA schemas. Only validation/authorization negative paths were exercised.",
+      "actualDiscrepancy": "Only one tenant and one branch identity were exercised. Cross-tenant authenticated record isolation, denied branch, role matrix, and representative persisted business workflows are not verified.",
       "severity": "P1",
-      "requiredCorrection": "Direct local PHP front controller avoids lost child environment; valid tenant resolves to QA schemas. Only validation/authorization negative paths were exercised.",
+      "requiredCorrection": "Provision additional synthetic tenant/branch roles and prove authorized and denied reads/writes with persisted record reconciliation.",
       "requiredRegression": [
         "runtime/mobile-expo-web-smoke.json"
       ],
@@ -382,7 +390,8 @@
       "dependencies": [],
       "status": "PARTIAL",
       "evidenceReferences": [
-        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json",
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json"
       ]
     },
     {
@@ -439,11 +448,11 @@
         "src/navigation",
         "src/api/client.ts"
       ],
-      "existingImplementation": "Permission helper tests and one unauthenticated 401 pass; no authenticated role, branch restriction or subscription gate was exercised.",
+      "existingImplementation": "Permission helper tests and one visible synthetic cashier session are verified; authorized branch/current-shift reads passed. The full role, denied-branch, and subscription matrix is not run.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Permission helper tests and one unauthenticated 401 pass; no authenticated role, branch restriction or subscription gate was exercised.",
+      "actualDiscrepancy": "One cashier UI role session does not prove all protected action grants, branch denials, or subscription feature gates.",
       "severity": "P1",
-      "requiredCorrection": "Permission helper tests and one unauthenticated 401 pass; no authenticated role, branch restriction or subscription gate was exercised.",
+      "requiredCorrection": "Run representative owner/admin/cashier/waiter/limited roles and allowed/denied branch and feature scenarios in isolated tenants without business writes.",
       "requiredRegression": [
         "npm run test:unit"
       ],
@@ -451,9 +460,11 @@
         "Synthetic owner/cashier/waiter/kitchen and disabled-plan identities; assert UI and direct API denial without writes"
       ],
       "dependencies": [],
-      "status": "BLOCKED",
+      "status": "PARTIAL",
       "evidenceReferences": [
-        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json"
+        "MADAR-MOBILE-SECURITY-RUNTIME-EVIDENCE.json",
+        "src/utils/permissions.spec.ts",
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json"
       ]
     },
     {
@@ -506,11 +517,11 @@
         "src/screens/**/*.tsx",
         "App.tsx"
       ],
-      "existingImplementation": "175 screen files inventoried; one Arabic login screen rendered/operated; one POS modal received targeted source review. Remaining runtime behavior is untested.",
+      "existingImplementation": "175 screen paths are inventoried; Login, Dashboard and POS received partial Chromium runtime inspection. The other 172 paths are not runtime accepted, and no screen is fully accepted.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "175 screen files inventoried; one Arabic login screen rendered/operated; one POS modal received targeted source review. Remaining runtime behavior is untested.",
+      "actualDiscrepancy": "Three paths (Login, Dashboard, POS) received partial Chromium runtime inspection. The remaining 172 of 175 discovered paths are not runtime accepted; no path is fully accepted.",
       "severity": "P1",
-      "requiredCorrection": "175 screen files inventoried; one Arabic login screen rendered/operated; one POS modal received targeted source review. Remaining runtime behavior is untested.",
+      "requiredCorrection": "Continue visible workflow acceptance across all discovered screens with role fixtures and record screenshots, expected API contracts, and persisted effects for supported writes.",
       "requiredRegression": [
         "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json"
       ],
@@ -518,9 +529,10 @@
         "Visible interactions across all applicable screens/devices/roles; record validations and persistence"
       ],
       "dependencies": [],
-      "status": "BLOCKED",
+      "status": "PARTIAL",
       "evidenceReferences": [
-        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json"
+        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json",
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json"
       ]
     },
     {
@@ -538,11 +550,11 @@
         "src/bootstrap/rtl.ts",
         "src/components/printing/PrintCaptureHost.tsx"
       ],
-      "existingImplementation": "RTL/no-overflow proven only on Arabic login at 1280×800. Layout tokens and print capture fixed; no phone/tablet, landscape, theme or language switch campaign.",
+      "existingImplementation": "Dashboard/POS were inspected at Arabic RTL desktop 1280px and phone 390px widths with no horizontal overflow. Theme endpoint returned 403; landscape, tablet and broader theme acceptance remain open.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "RTL/no-overflow proven only on Arabic login at 1280×800. Layout tokens and print capture fixed; no phone/tablet, landscape, theme or language switch campaign.",
+      "actualDiscrepancy": "Arabic Dashboard and POS were inspected at 1280px and 390px with no horizontal overflow. Theme endpoint returned 403; landscape, tablet, theme switching and broader RTL acceptance remain open.",
       "severity": "P1",
-      "requiredCorrection": "RTL/no-overflow proven only on Arabic login at 1280×800. Layout tokens and print capture fixed; no phone/tablet, landscape, theme or language switch campaign.",
+      "requiredCorrection": "Run screen-by-screen portrait, landscape and tablet UI acceptance; review theme denial and effective theme contract.",
       "requiredRegression": [
         "runtime/mobile-expo-web-smoke.json",
         "check:colors",
@@ -555,7 +567,8 @@
       "dependencies": [],
       "status": "PARTIAL",
       "evidenceReferences": [
-        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json"
+        "MADAR-MOBILE-SCREEN-ACCEPTANCE-MATRIX.json",
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json"
       ]
     },
     {
@@ -689,11 +702,11 @@
         "src/**/*.tsx",
         "App.tsx"
       ],
-      "existingImplementation": "Global ESLint reports 159 errors and 43 warnings over 826 files; modified source paths have zero findings.",
+      "existingImplementation": "Global ESLint reports 122 errors and 43 warnings across 826 files. Modified files contain 22 errors and 10 warnings across 15 files, all on pre-existing lines; no finding overlaps added lines in this batch.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Global ESLint reports 159 errors and 43 warnings over 826 files; modified source paths have zero findings.",
+      "actualDiscrepancy": "Global ESLint reports 122 errors and 43 warnings across 826 files. Modified files contain 22 errors and 10 warnings across 15 files, all on pre-existing lines; no finding overlaps added lines in this batch.",
       "severity": "P1",
-      "requiredCorrection": "Global ESLint reports 159 errors and 43 warnings over 826 files; modified source paths have zero findings.",
+      "requiredCorrection": "Resolve repository-wide React hook/immutability/unused-variable findings without disabling rules; target zero errors and zero warnings.",
       "requiredRegression": [
         "npm run lint"
       ],
@@ -776,11 +789,11 @@
       "mobileFiles": [
         ".github/workflows"
       ],
-      "existingImplementation": "Mobile Parity Unit, Supplier Payment and Financial PR gates all completed successfully on exact source SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b.",
+      "existingImplementation": "Mobile source commit 558cef9518dabf06b3355272505d9b7ea4719e60 is present on origin/main. Exact-SHA Parity Unit, Supplier Payment, and Financial PR push checks were running at the last query.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Required Mobile CI for the validated code commit passed; no CI result is claimed for the later evidence-only artifact commit.",
+      "actualDiscrepancy": "Current exact-SHA checks have not been awaited; prior source-commit results do not substitute for this SHA.",
       "severity": "P1",
-      "requiredCorrection": "Three checks started for exact Mobile code SHA 1d851f87; they were in progress at last poll.",
+      "requiredCorrection": "Record results if available; do not delay source work solely to wait for CI.",
       "requiredRegression": [
         "GitHub runs 47996657734, 47996657745, 47996657838"
       ],
@@ -788,11 +801,54 @@
         "Record completed exact-SHA results; do not label pending checks PASS"
       ],
       "dependencies": [],
-      "status": "VERIFIED",
+      "status": "IN PROGRESS",
       "evidenceReferences": [
         "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657734",
         "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657745",
         "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657838"
+      ]
+    },
+    {
+      "requirementId": "P01-GLOBAL-SHIFT-OPEN-SCOPE",
+      "phase": "Phase 01",
+      "module": "shift opening / branch authorization",
+      "backendFiles": [
+        "app/Http/Middleware/BranchScope.php",
+        "app/Services/Security/UserBranchAccess.php",
+        "app/Http/Controllers/ShiftController.php",
+        "app/Http/Requests/ShiftOpenRequest.php"
+      ],
+      "webFiles": [
+        "src/screens/vaults/ShiftScreen.tsx",
+        "src/api/shifts.ts"
+      ],
+      "mobileFiles": [
+        "src/api/shifts.ts",
+        "src/components/shifts/OpenShiftSheet.tsx",
+        "src/components/shifts/CloseShiftSheet.tsx",
+        "src/api/clientInterceptors.spec.ts"
+      ],
+      "existingImplementation": "Mobile shift open used implicit context; the Axios client suppresses implicit branch headers in global mode. The API call now sends matching explicit X-Branch-Id and body branch_id, and the vault list is filtered by target branch.",
+      "expectedImplementation": "Every global-view shift opening must carry an explicit authorized target branch, bind vault selection to that branch, and reject a stale sheet after session/branch changes.",
+      "actualDiscrepancy": "A deterministic outbound request regression and Backend source inspection pass. Runtime authorization using a multi-branch QA identity has not been exercised.",
+      "severity": "P2",
+      "requiredCorrection": "Retain explicit target scoping and stale-context rejection; verify an allowed and a denied branch in a disposable multi-branch tenant.",
+      "requiredRegression": [
+        "src/api/clientInterceptors.spec.ts",
+        "src/store/authAndBranchRaces.spec.ts",
+        "npm run test:unit"
+      ],
+      "requiredRuntimeVerification": [
+        "Global view, select branch B, open shift, verify request scope and persisted branch B record",
+        "Attempt branch outside allowed list and verify server denial with no shift record"
+      ],
+      "dependencies": [
+        "P01-BRANCH-CONTEXT-RACES"
+      ],
+      "status": "PARTIAL",
+      "evidenceReferences": [
+        "app/Services/Security/UserBranchAccess.php",
+        "runtime/mobile-phase02-authenticated-bootstrap-smoke.json"
       ]
     }
   ]

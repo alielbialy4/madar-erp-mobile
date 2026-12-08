@@ -16,7 +16,7 @@ export type ProductFormValidationError = {
   sectionKey: ProductFormSectionKey;
 };
 
-class ProductFormStore {
+export class ProductFormStore {
   private readonly order: symbol[] = [];
   private readonly forms = new Map<symbol, ProductFormState>();
   private readonly listeners = new Set<() => void>();

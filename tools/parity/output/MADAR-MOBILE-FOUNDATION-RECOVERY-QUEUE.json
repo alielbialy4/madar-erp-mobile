@@ -14,8 +14,8 @@
   "repositories": {
     "mobile": {
       "branch": "main",
-      "codeSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
-      "originMainSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
+      "codeSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+      "originMainSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
       "verifiedRemote": true,
       "inSync": true,
       "inSyncWithOriginMain": true
@@ -743,7 +743,7 @@
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
       "actualDiscrepancy": "Five moderate advisories remain in Expo 57/toolchain/Babel paths. npm audit proposes Expo 52.0.49 as a major downgrade; no incompatible framework downgrade was applied.",
       "severity": "P1",
-      "requiredCorrection": "Review compatible updates or documented mitigations for the five remaining moderate findings, preserving the current Expo 57 framework and verifying installed/runtime compatibility.",
+      "requiredCorrection": "Review compatible updates or documented mitigations for the five remaining moderate findings, preserving Expo 57 and verifying installed/runtime compatibility.",
       "requiredRegression": [
         "npm audit --json"
       ],
@@ -769,7 +769,7 @@
       "mobileFiles": [
         "Mobile main"
       ],
-      "existingImplementation": "Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile dc0fd79a002b92e0123885656e9d7961c432a4ed are on main and match origin/main; parity:check reports all roots synchronized and zero stale matrices.",
+      "existingImplementation": "Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile fb39928e6e703578b51fe56da10c633bb65e73c5 are on main and match origin/main; parity:check reports all roots synchronized and zero stale matrices.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
       "actualDiscrepancy": "None for source readiness; semantic API and runtime parity remain separate open requirements.",
       "severity": "P1",
@@ -800,9 +800,9 @@
       "mobileFiles": [
         ".github/workflows"
       ],
-      "existingImplementation": "Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed are present on origin/main; all three exact-SHA push gates passed for both commits.",
+      "existingImplementation": "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed have passing exact-SHA checks. Current Mobile main fb39928e6e703578b51fe56da10c633bb65e73c5 is pushed; CI was not awaited.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "No outstanding Mobile CI failure; Backend/Web push gates for their newly synchronized commits were queued or running at the last non-blocking query.",
+      "actualDiscrepancy": "Current Mobile source exact-SHA workflow result was not awaited; Backend/Web exact-SHA check outcomes were not rechecked in this continuation. No deployment occurred.",
       "severity": "P1",
       "requiredCorrection": "Record Backend/Web exact-SHA results when available; do not wait for CI to proceed with independent source work.",
       "requiredRegression": [

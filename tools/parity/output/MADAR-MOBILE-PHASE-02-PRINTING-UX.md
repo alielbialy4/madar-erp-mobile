@@ -86,5 +86,5 @@ Phase 02 does not certify all printing workflows or begin Phase 03. The current 
 
 ## Continuation update — 2026-12-08
 
-- Printer inventory was regenerated against Mobile source `558cef9518dabf06b3355272505d9b7ea4719e60`: 26 profile fields, 19 job fields, 3 Backend validation methods. The discovery run completed with Backend, Web, and Mobile main synchronized to origin; source readiness passes while runtime parity remains partial.
+- Printer inventory was regenerated against current Mobile source `fb39928e6e703578b51fe56da10c633bb65e73c5`: 26 profile fields, 19 job fields, 3 Backend validation methods. Backend, Web, and Mobile main are synchronized to origin; source readiness passes while runtime parity remains partial.
 - Authenticated cashier UI testing did not open printer setup or exercise native storage/transport. No physical print, queue persistence, migration, or duplicate-output claim is made. Native and hardware acceptance remain blocked.

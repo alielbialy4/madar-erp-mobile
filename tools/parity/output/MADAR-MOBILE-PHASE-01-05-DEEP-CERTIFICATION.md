@@ -3,7 +3,7 @@
 Date: 2026-12-08
 Overall status: **PARTIAL**
 Production deployment / store release: **NONE**
-Validated Mobile source commit: 558cef9518dabf06b3355272505d9b7ea4719e60. Current Mobile main evidence commit: dc0fd79a002b92e0123885656e9d7961c432a4ed (origin/main verified equal). Exact-SHA Mobile gates passed for both commits.
+Current Mobile source on origin/main: fb39928e6e703578b51fe56da10c633bb65e73c5. Interactive QA evidence was captured on source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed; those prior exact-SHA gates passed. CI for fb39928e6e703578b51fe56da10c633bb65e73c5 was not awaited.
 
 ## Executive result
 
@@ -79,9 +79,9 @@ Five moderate findings remain in Expo 57/toolchain and Babel resolver paths. The
 
 ## Source readiness and CI
 
-- Mobile source commit 558cef9518dabf06b3355272505d9b7ea4719e60 is included on main; current origin/main is evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed.
-- Backend cce65a8e250d3e270e322c19a442813d066487d8 and Web a710c765c6252c25ce8a96b86f6d0f839552294d were reviewed and fast-forwarded to origin/main; Mobile evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed is current on origin/main. Discovery and parity checks pass with all repository mains synchronized.
-- Mobile source SHA 558cef9518dabf06b3355272505d9b7ea4719e60 passed [Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106), [Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046), and [Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459). Evidence SHA dc0fd79a002b92e0123885656e9d7961c432a4ed passed the same three gates (48126832560, 48126832515, 48126832724). Backend/Web gates were queued or running at the last query; no CI wait was performed.
+- Current Mobile main is fb39928e6e703578b51fe56da10c633bb65e73c5 and matches origin/main. Interactive smoke evidence remains tied to the earlier source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed.
+- Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile fb39928e6e703578b51fe56da10c633bb65e73c5 were verified on origin/main. Fresh discovery and parity checks pass with all repository mains synchronized and zero stale matrices.
+- Earlier Mobile source SHA 558cef9518dabf06b3355272505d9b7ea4719e60 passed [Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106), [Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046), and [Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459). Evidence SHA dc0fd79a002b92e0123885656e9d7961c432a4ed passed the same three gates (48126832560, 48126832515, 48126832724). CI for the current Mobile source fb39928e6e703578b51fe56da10c633bb65e73c5 was not awaited. No production deployment occurred.
 
 ## Open acceptance gates
 

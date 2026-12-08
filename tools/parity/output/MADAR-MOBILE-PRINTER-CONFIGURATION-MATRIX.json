@@ -684,7 +684,7 @@
     "mobile": {
       "repository": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
-      "head": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "head": "fb39928e6e703578b51fe56da10c633bb65e73c5",
       "shaMeaning": "Latest commit touching a Mobile source/configuration input in this matrix; evidence-only commits do not invalidate the snapshot.",
       "sourceInputPaths": [
         "app.config.js",
@@ -823,7 +823,7 @@
         "src/utils/sessionStoragePolicy.spec.ts",
         "src/utils/sessionStoragePolicy.ts"
       ],
-      "sourceDigest": "5b0135014dfba5687f94862adcc863d062661cfb6e6d0c46f2f64b0abe77722b",
+      "sourceDigest": "e38fef496abfae4d13148ab2ec1a96c9118600f22e79b70e6d22038f60509be1",
       "files": [
         {
           "path": "modules/madar-thermal-printer/src/index.ts",
@@ -935,11 +935,11 @@
         },
         {
           "path": "src/screens/kitchen/KitchenTicketPreviewScreen.tsx",
-          "sha256": "a61c67947203d55b1408b678a4a7ec661ad5bab66fca7157946673cb43458d77"
+          "sha256": "dcda24926dedaf346b854016f7a8d8576de938320b904dcad0065814bce6daff"
         },
         {
           "path": "src/screens/pos/POSScreen.tsx",
-          "sha256": "851c1797a0e836a16ec95f286e8a599299d31ba9205a2aea605b6e58a680c511"
+          "sha256": "75b120abba551afc726329fb5f4fdfbb72b80841c1c62aaa0ed471a2efca9ed1"
         },
         {
           "path": "src/screens/pos/PosTabletScreen.tsx",
@@ -987,7 +987,7 @@
         },
         {
           "path": "src/screens/settings/branches/BranchKitchenRoutingScreen.tsx",
-          "sha256": "030098b017236da0394fb8ea207c8d12dd2ebd87197d27fe7e58c79b620891fd"
+          "sha256": "132fa52ff03edbed5cc06b7c0ef769b242070133729d4ab8543902a5ef0d145d"
         },
         {
           "path": "src/screens/settings/branches/BranchPrintHubScreen.tsx",
@@ -3607,11 +3607,11 @@
       },
       {
         "path": "package.json",
-        "sha256": "b636cf450a3f69e101a3e3bc995dc2aa858ace8c7659d1d586790276ffa18e93"
+        "sha256": "88f8cfc6c8c8d07beaaf2fb02f7c2c0ceefe6c626b2ae4f5b6adfe66e04fb8b2"
       },
       {
         "path": "package-lock.json",
-        "sha256": "a35a2e081fa54b0160cdb2bb43220fd18a3c56782c62215fae3935d25af44413"
+        "sha256": "cb984abd67863ad4ac58e73799fb1832bf94adfe7b0c5207cbfc10822812810c"
       },
       {
         "path": "eas.json",
@@ -3878,7 +3878,7 @@
           "src/hooks/usePosDiningTable.ts:113",
           "src/hooks/usePosDiningTable.ts:121"
         ],
-        "omittedReferenceCount": 514,
+        "omittedReferenceCount": 511,
         "discoveryLimitations": []
       },
       {
@@ -3954,7 +3954,7 @@
           "src/screens/kitchen/KitchenTicketPreviewScreen.tsx:25",
           "src/screens/kitchen/KitchenTicketPreviewScreen.tsx:274"
         ],
-        "omittedReferenceCount": 248,
+        "omittedReferenceCount": 245,
         "discoveryLimitations": []
       },
       {
@@ -4241,7 +4241,7 @@
           "src/components/shifts/OpenShiftSheet.tsx:92",
           "src/components/shifts/ShiftSummarySheet.tsx:71",
           "src/screens/pos/POSScreen.tsx:1768",
-          "src/screens/pos/POSScreen.tsx:839",
+          "src/screens/pos/POSScreen.tsx:840",
           "src/screens/pos/POSScreen.tsx:95",
           "src/screens/refunds/PartialRefundScreen.tsx:78",
           "src/screens/settings/PrintQueueScreen.tsx:171",
@@ -5460,11 +5460,11 @@
           "src/screens/kitchen/KitchenTicketPreviewScreen.tsx:244",
           "src/screens/kitchen/KitchenTicketPreviewScreen.tsx:246",
           "src/screens/pos/POSScreen.tsx:103",
-          "src/screens/pos/POSScreen.tsx:1065",
-          "src/screens/pos/POSScreen.tsx:841",
-          "src/screens/pos/POSScreen.tsx:871",
-          "src/screens/pos/POSScreen.tsx:928",
+          "src/screens/pos/POSScreen.tsx:1066",
+          "src/screens/pos/POSScreen.tsx:842",
+          "src/screens/pos/POSScreen.tsx:872",
           "src/screens/pos/POSScreen.tsx:929",
+          "src/screens/pos/POSScreen.tsx:930",
           "src/screens/refunds/PartialRefundScreen.tsx:125",
           "src/screens/refunds/PartialRefundScreen.tsx:325",
           "src/screens/sales/SaleDetailScreen.tsx:123",
@@ -5646,7 +5646,7 @@
           "src/components/shifts/OpenShiftSheet.tsx:92",
           "src/components/shifts/ShiftSummarySheet.tsx:71",
           "src/screens/pos/POSScreen.tsx:1768",
-          "src/screens/pos/POSScreen.tsx:839",
+          "src/screens/pos/POSScreen.tsx:840",
           "src/screens/pos/POSScreen.tsx:95",
           "src/screens/refunds/PartialRefundScreen.tsx:78",
           "src/screens/settings/PrintQueueScreen.tsx:171",
@@ -5888,11 +5888,11 @@
           "src/screens/kitchen/KitchenTicketPreviewScreen.tsx:244",
           "src/screens/kitchen/KitchenTicketPreviewScreen.tsx:246",
           "src/screens/pos/POSScreen.tsx:103",
-          "src/screens/pos/POSScreen.tsx:1065",
-          "src/screens/pos/POSScreen.tsx:841",
-          "src/screens/pos/POSScreen.tsx:871",
-          "src/screens/pos/POSScreen.tsx:928",
+          "src/screens/pos/POSScreen.tsx:1066",
+          "src/screens/pos/POSScreen.tsx:842",
+          "src/screens/pos/POSScreen.tsx:872",
           "src/screens/pos/POSScreen.tsx:929",
+          "src/screens/pos/POSScreen.tsx:930",
           "src/screens/refunds/PartialRefundScreen.tsx:125",
           "src/screens/refunds/PartialRefundScreen.tsx:325",
           "src/screens/sales/SaleDetailScreen.tsx:123",

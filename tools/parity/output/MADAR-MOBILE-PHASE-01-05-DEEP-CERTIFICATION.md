@@ -3,7 +3,7 @@
 Date: 2026-12-08
 Overall status: **PARTIAL**
 Production deployment / store release: **NONE**
-Current Mobile source on origin/main: fb39928e6e703578b51fe56da10c633bb65e73c5. Interactive QA evidence was captured on source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed; those prior exact-SHA gates passed. CI for fb39928e6e703578b51fe56da10c633bb65e73c5 was not awaited.
+Current Mobile source on origin/main: 5a0b21772a8fdc0a6e8c7059959df91ade944d0e. Interactive QA evidence was captured on source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed; those prior exact-SHA gates passed. CI for current source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e was not awaited.
 
 ## Executive result
 
@@ -29,6 +29,8 @@ The visible UI rejected a synthetic invalid email with 422, then authenticated a
 - Zod was upgraded from 3.25.76 to patched 4.6.7 after confirming the app uses three small validation schemas and the installed resolver supports Zod 4. TypeScript, unit, and Expo Web bundle checks passed; the audit high finding is cleared.
 
 Independent reviewer checked the session/branch queue edge after fixes and reported no remaining actionable issue in that focused path.
+
+- Product form context now exposes its active nested form from a `useSyncExternalStore` store rather than reading registry refs during render. Registration updates are keyed to the current form snapshot; the targeted file is lint-clean.
 
 ## Measured static inventory (not acceptance)
 
@@ -69,7 +71,7 @@ Detailed route/key and screen matrices: MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.j
 | Expo local-network policy | PASS |
 | Colors / UI adoption / locales | PASS |
 | Printer mobile inventory | PASS — 26 profile fields, 19 job fields |
-| Full ESLint (826 files) | FAIL — 122 errors, 0 warnings (113 `set-state-in-effect`, 7 `refs`, 2 `immutability`; no rule suppression) |
+| Full ESLint (826 files) | FAIL — 117 errors, 0 warnings (113 `set-state-in-effect`, 2 `refs`, 2 `immutability`; no rule suppression) |
 | npm audit | REVIEW REQUIRED — 0 high, 5 moderate, 0 critical |
 | Expo Web export | PASS — 5,495 modules bundled with `EXPO_PUBLIC_API_URL=http://back.test/api`; bundle output kept in `/tmp` |
 | Native Android/iOS runtime | BLOCKED |
@@ -79,9 +81,9 @@ Five moderate findings remain in Expo 57/toolchain and Babel resolver paths. The
 
 ## Source readiness and CI
 
-- Current Mobile main is fb39928e6e703578b51fe56da10c633bb65e73c5 and matches origin/main. Interactive smoke evidence remains tied to the earlier source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed.
-- Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile fb39928e6e703578b51fe56da10c633bb65e73c5 were verified on origin/main. Fresh discovery and parity checks pass with all repository mains synchronized and zero stale matrices.
-- Earlier Mobile source SHA 558cef9518dabf06b3355272505d9b7ea4719e60 passed [Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106), [Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046), and [Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459). Evidence SHA dc0fd79a002b92e0123885656e9d7961c432a4ed passed the same three gates (48126832560, 48126832515, 48126832724). CI for the current Mobile source fb39928e6e703578b51fe56da10c633bb65e73c5 was not awaited. No production deployment occurred.
+- Current Mobile main is 5a0b21772a8fdc0a6e8c7059959df91ade944d0e and matches origin/main. Interactive smoke evidence remains tied to the earlier source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed.
+- Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile 5a0b21772a8fdc0a6e8c7059959df91ade944d0e were verified on origin/main. Fresh discovery and parity checks pass with all repository mains synchronized and zero stale matrices.
+- Earlier Mobile source SHA 558cef9518dabf06b3355272505d9b7ea4719e60 passed [Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106), [Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046), and [Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459). Evidence SHA dc0fd79a002b92e0123885656e9d7961c432a4ed passed the same three gates (48126832560, 48126832515, 48126832724). CI for the current Mobile source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e was not awaited. No production deployment occurred.
 
 ## Open acceptance gates
 
@@ -89,7 +91,7 @@ Five moderate findings remain in Expo 57/toolchain and Babel resolver paths. The
 2. Verify a protected request using the revoked bearer is rejected and exercise logout during network failure.
 3. Complete request/response/persistence proof for foundational API keys; adjudicate all 34 statically missing field rows.
 4. Restore approved native SDK/device runtime; run Android/iOS startup, lifecycle, phone/tablet, theme, accessibility and printer scenarios.
-5. Reduce the full ESLint result from 122 errors/0 warnings to zero by addressing the cross-repository effect/ref patterns without weakening rules; review the remaining five moderate Expo/Babel advisories.
+5. Reduce the full ESLint result from 117 errors/0 warnings to zero by addressing the cross-repository effect/ref patterns without weakening rules; review the remaining five moderate Expo/Babel advisories.
 6. Record Backend/Web exact-SHA gate outcomes when available; Mobile source and evidence gates passed. Continue representative API/record reconciliation and broad UI acceptance before any Phase 01–05 closure.
 
 Do not begin Phase 06 until these gates are resolved or explicitly accepted.

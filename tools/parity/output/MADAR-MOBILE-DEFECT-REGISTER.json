@@ -12,7 +12,7 @@
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+      "head": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -60,7 +60,7 @@
       "severity": "P1",
       "status": "PARTIAL",
       "featureId": "engineering validation",
-      "discrepancy": "Global lint fails at 122 errors and 43 warnings across 826 files. Among modified source files, 22 errors and 10 warnings remain at pre-existing lines; no findings overlap added lines in the current batch.",
+      "discrepancy": "Global lint fails at 117 errors and 0 warnings across 826 files (113 set-state-in-effect, 2 refs, and 2 immutability). The ProductFormContext ref findings were removed in the latest main commit.",
       "requiredCorrection": "Resolve repository-wide React hook/immutability/unused-variable findings without disabling rules.",
       "evidenceReferences": [
         "MADAR-MOBILE-PHASE-01-05-DEEP-CERTIFICATION.md"
@@ -151,7 +151,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -201,7 +201,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -235,7 +235,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -268,7 +268,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -303,7 +303,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -335,7 +335,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -367,7 +367,7 @@
       "exactTestedShas": {
         "backend": "cce65a8e250d3e270e322c19a442813d066487d8",
         "web": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-        "mobile": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+        "mobile": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     }

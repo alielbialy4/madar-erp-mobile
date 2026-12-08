@@ -14,8 +14,8 @@
   "repositories": {
     "mobile": {
       "branch": "main",
-      "codeSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
-      "originMainSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+      "codeSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "originMainSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
       "verifiedRemote": true,
       "inSync": true,
       "inSyncWithOriginMain": true
@@ -710,9 +710,9 @@
         "src/**/*.tsx",
         "App.tsx"
       ],
-      "existingImplementation": "The full npm run lint command covers 826 files and currently reports 122 errors and 0 warnings: 113 set-state-in-effect, 7 refs, and 2 immutability findings.",
+      "existingImplementation": "The full npm run lint command covers 826 files and currently reports 117 errors and 0 warnings: 113 set-state-in-effect, 2 refs, and 2 immutability findings. ProductFormContext render-time ref findings were removed by the current source commit.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "The full npm run lint command covers 826 files and currently reports 122 errors and 0 warnings: 113 set-state-in-effect, 7 refs, and 2 immutability findings.",
+      "actualDiscrepancy": "The full npm run lint command covers 826 files and currently reports 117 errors and 0 warnings: 113 set-state-in-effect, 2 refs, and 2 immutability findings.",
       "severity": "P1",
       "requiredCorrection": "Resolve all remaining repository-wide React hook/ref/immutability findings without disabling or weakening rules; target zero errors and zero warnings.",
       "requiredRegression": [
@@ -769,7 +769,7 @@
       "mobileFiles": [
         "Mobile main"
       ],
-      "existingImplementation": "Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile fb39928e6e703578b51fe56da10c633bb65e73c5 are on main and match origin/main; parity:check reports all roots synchronized and zero stale matrices.",
+      "existingImplementation": "Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile 5a0b21772a8fdc0a6e8c7059959df91ade944d0e are on main and match origin/main; parity:check reports all roots synchronized and zero stale matrices.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
       "actualDiscrepancy": "None for source readiness; semantic API and runtime parity remain separate open requirements.",
       "severity": "P1",
@@ -800,11 +800,11 @@
       "mobileFiles": [
         ".github/workflows"
       ],
-      "existingImplementation": "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed have passing exact-SHA checks. Current Mobile main fb39928e6e703578b51fe56da10c633bb65e73c5 is pushed; CI was not awaited.",
+      "existingImplementation": "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed have passing exact-SHA checks. Current Mobile main 5a0b21772a8fdc0a6e8c7059959df91ade944d0e is pushed; CI was not awaited.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
       "actualDiscrepancy": "Current Mobile source exact-SHA workflow result was not awaited; Backend/Web exact-SHA check outcomes were not rechecked in this continuation. No deployment occurred.",
       "severity": "P1",
-      "requiredCorrection": "Record Backend/Web exact-SHA results when available; do not wait for CI to proceed with independent source work.",
+      "requiredCorrection": "Record current Mobile exact-SHA CI results if they are later needed; current work continued without waiting for CI, as instructed. Recheck Backend/Web exact-SHA results when available.",
       "requiredRegression": [
         "48124795106",
         "48124795046",
@@ -817,7 +817,7 @@
         "Exact-SHA GitHub result query for Mobile source and evidence commits"
       ],
       "dependencies": [],
-      "status": "VERIFIED",
+      "status": "PARTIAL",
       "evidenceReferences": [
         "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106",
         "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046",

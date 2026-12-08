@@ -12,7 +12,7 @@
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+      "head": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -2514,7 +2514,7 @@
       "src/components/products/ProductDetailVariantsSection.tsx": "edbaf8ddbf6b242583c280c4ac3fb559fc7b77fbf7c56b071836605620e2bc20",
       "src/components/products/ProductFiltersPanel.tsx": "26953295bbb63385e910692d9c2d8c35ab518b345d913c99fd4777c3bab49a25",
       "src/components/products/ProductFiltersSheet.tsx": "2585a8ce2150bd71c03ec334b52dfe2ee22dd158641cca892f35356a59ceac6b",
-      "src/components/products/ProductFormContext.tsx": "076e2ba19ae7073f339b9659c19400d4db2a46f20fe8fb7994c6a01bcaac6d99",
+      "src/components/products/ProductFormContext.tsx": "2aac8a0d09ea5f3f5f6201d13bd84ce20e4bd3e1e0a09c950c9a5f8c1da9c2e5",
       "src/components/products/ProductFormFields.tsx": "3d3bc38b800863b80c1689ffbf0ab95c9a57958e930e03a1da9e6da89060b930",
       "src/components/products/ProductFormSection.tsx": "2e13ec4346751fc9445e8bd406855c412b25fe7de5c63b8ec7dc33ce0ef0540d",
       "src/components/products/ProductFormSummaryStrip.tsx": "d229bd7992a02b86ba499fde0126cd32df09c4a7755f5746199edd18fbd0bd37",
@@ -4580,6 +4580,16 @@
       "affectedModule": "src/utils/paymentAvailability.ts",
       "phase": "UNASSIGNED: phase-specific impact review required",
       "criticality": "REVIEW IMMEDIATELY",
+      "status": "NEW SOURCE DRIFT"
+    },
+    {
+      "platform": "mobile",
+      "path": "src/components/products/ProductFormContext.tsx",
+      "previousFingerprint": "076e2ba19ae7073f339b9659c19400d4db2a46f20fe8fb7994c6a01bcaac6d99",
+      "currentFingerprint": "2aac8a0d09ea5f3f5f6201d13bd84ce20e4bd3e1e0a09c950c9a5f8c1da9c2e5",
+      "affectedModule": "src/components/products",
+      "phase": "UNASSIGNED: phase-specific impact review required",
+      "criticality": "REVIEW",
       "status": "NEW SOURCE DRIFT"
     }
   ],

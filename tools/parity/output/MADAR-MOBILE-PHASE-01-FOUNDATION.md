@@ -40,16 +40,16 @@ Therefore native startup/session restore, native navigation/lifecycle, broader d
 
 ## Deep recovery update — 2026-12-08 (supersedes earlier runtime/audit notes)
 
-- Validated Mobile source commit: `558cef9518dabf06b3355272505d9b7ea4719e60` on `main`, verified on `origin/main`.
+- The session hardening source commit `558cef9518dabf06b3355272505d9b7ea4719e60` was verified on `main`; Mobile main has since advanced to `5a0b21772a8fdc0a6e8c7059959df91ade944d0e`.
 - Session cleanup and auth persistence now share a serialized storage transaction boundary; logout revokes with the captured old bearer even when local secure deletion fails; bootstrap refuses an invalidated persisted token. Deterministic login/logout/refresh and partial-write regressions pass.
 - Branch switching is serialized per session generation. Same-session branch loads wait for pending switches and re-read committed stored context; a replacement session is not blocked by old work. The independent focused review found no remaining actionable issue in this path.
 - A disposable QA tenant is isolated. Current Chromium evidence includes invalid-login validation (422), a synthetic cashier session with authorized branch/current-shift reads (200), visible Dashboard/POS navigation, and UI logout followed by read-only confirmation that the issued token row was removed. No business transaction or entity write was created; see the security/runtime evidence.
-- Current dependency audit is 6 advisories (5 moderate, 1 high, 0 critical). Full lint is 122 errors / 43 warnings across 826 files; changed-source findings are on prior lines. Phase 01 remains **PARTIAL**.
+- Current dependency audit is 5 advisories (5 moderate, 0 high, 0 critical). Full lint is 117 errors / 0 warnings across 826 files; changed-source findings are on prior lines. Phase 01 remains **PARTIAL**.
 
 ## Continuation update — 2026-12-08
 
-- Current Mobile source commit `558cef9518dabf06b3355272505d9b7ea4719e60` is on `main` and was verified on `origin/main`. The original checkout and unrelated work remain preserved.
+- Current Mobile source commit `5a0b21772a8fdc0a6e8c7059959df91ade944d0e` is on `main` and was verified on `origin/main`. The original checkout and unrelated work remain preserved.
 - Visible Chromium QA now authenticates one synthetic cashier; branch and shift reads returned 200, the Dashboard and POS opened at 1280px/390px, and UI logout removed the issued token row. POS cart was inspected without checkout; no business transaction was created.
-- TypeScript and all 41 unit spec files pass. Full ESLint is 122 errors/43 warnings across 826 files; changed-source lint findings are on pre-existing lines, with no findings on added lines.
+- TypeScript and all 41 unit spec files pass. Full ESLint is 117 errors/0 warnings across 826 files; changed-source lint findings are on pre-existing lines, with no findings on added lines.
 - Current AST inventory: 724 Backend routes, 675 Web services, 466 Mobile services, 657 field rows (34 statically missing), 812 conditional fields and 1,469 unresolved items. This is still partial evidence, not phase acceptance.
 - Cross-tenant and multi-branch authorization, business-record/ledger/inventory reconciliation, all-screen acceptance, native runtime, printer, and dependency audit remain open. See the consolidated report and checkpoint.

@@ -28,11 +28,11 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
-      "sourceSnapshotSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
-      "originMainSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+      "sha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "sourceSnapshotSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "originMainSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
       "remoteVerified": true,
-      "codeCommitSha": "fb39928e6e703578b51fe56da10c633bb65e73c5"
+      "codeCommitSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e"
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
@@ -47,7 +47,8 @@
     "Authenticated synthetic QA cashier login, protected branch/shift bootstrap, responsive Dashboard/POS cart inspection, and UI logout token-row deletion verified in isolated Chromium runtime; no business transaction created.",
     "Explicit target-branch scope for mobile shift opening added and outbound request regression verifies X-Branch-Id plus matching body branch_id.",
     "Backend E2E QA tenant infrastructure commit cce65a8e250d3e270e322c19a442813d066487d8 and Web Playwright operations harness commit a710c765c6252c25ce8a96b86f6d0f839552294d are reviewed, fast-forwarded to origin/main, and verified; no deployment occurred.",
-    "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed passed exact-SHA CI; current Mobile main fb39928e6e703578b51fe56da10c633bb65e73c5 was pushed and verified, and its CI was not awaited."
+    "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed passed exact-SHA CI; Mobile main was subsequently advanced through source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e and verified on origin/main. CI for the current source was not awaited.",
+    "Product form registration moved from render-time refs into a useSyncExternalStore-backed store; targeted lint and typecheck pass, full unit suite passes, and the source commit is verified on origin/main."
   ],
   "blockedOrNotTested": [
     "Two-branch authenticated switching, revoked-branch denial, and cross-tenant record isolation.",
@@ -55,7 +56,7 @@
     "Full field-by-field API contract and representative business record/ledger/inventory reconciliation.",
     "Android/iOS native SDKs, builds, devices/simulators, and authorized QA printer; Node 22.23.1 is available and meets the project engine.",
     "Broad visual/functional acceptance for the remaining 172 of 175 inventoried screen paths.",
-    "Full npm run lint reports 122 errors and 0 warnings across 826 files: 113 set-state-in-effect, 7 refs, and 2 immutability findings.",
+    "Full npm run lint reports 117 errors and 0 warnings across 826 files: 113 set-state-in-effect, 2 refs, and 2 immutability findings.",
     "npm audit reports 0 high, 5 moderate, 0 critical after upgrading Zod to 4.6.7; Expo 57/Babel-related moderate findings remain.",
     "Backend/Web exact-SHA push checks for the synchronized E2E commits were queued or in progress at the last query; no CI wait was performed."
   ],
@@ -74,12 +75,12 @@
     {
       "command": "npm run test:unit",
       "result": "PASS",
-      "details": "41 spec files pass, including deterministic session/branch race and financial/printing regressions; run with Node v22.23.1."
+      "details": "41 spec files pass on current Mobile source 5a0b2177, including deterministic session/branch race and financial/printing regressions; Node v22.23.1."
     },
     {
       "command": "npm run typecheck",
       "result": "PASS",
-      "details": "PASS with Node v22.23.1, meeting the package engine requirement."
+      "details": "PASS on current Mobile source 5a0b2177 with Node v22.23.1, meeting the package engine requirement."
     },
     {
       "command": "npm run test:offline-sync-safety",
@@ -128,12 +129,12 @@
     {
       "command": "npm run parity:discover",
       "result": "PASS",
-      "details": "724 Backend routes, 675 Web and 466 Mobile service candidates; 71 product validation keys, 812 conditional fields, 1,469 unresolved static/runtime items; 149 source changes since prior scan; zero stale matrices. Backend cce65a8, Web a710c76, and Mobile fb39928e are synchronized to origin; Mobile source snapshot is fb39928e6e703578b51fe56da10c633bb65e73c5. Printer inventory: 26 profile fields, 19 job fields, 3 Backend validation methods."
+      "details": "724 Backend routes, 675 Web and 466 Mobile service candidates; 71 product validation keys, 812 conditional fields, 1,469 unresolved static/runtime items; 150 source changes since prior scan; zero stale matrices. Backend cce65a8, Web a710c76, and Mobile 5a0b2177 are synchronized to origin; Mobile source snapshot is 5a0b21772a8fdc0a6e8c7059959df91ade944d0e. Printer inventory: 26 profile fields, 19 job fields, 3 Backend validation methods."
     },
     {
       "command": "npm run lint",
       "result": "FAIL_PARTIAL",
-      "details": "826 files: 122 errors, 0 warnings (113 react-hooks/set-state-in-effect, 7 react-hooks/refs, 2 react-hooks/immutability). No lint rules were disabled."
+      "details": "826 files: 117 errors, 0 warnings (113 react-hooks/set-state-in-effect, 2 react-hooks/refs, 2 react-hooks/immutability). ProductFormContext refs findings were removed; no lint rules were disabled."
     },
     {
       "command": "npm audit --json",
@@ -169,7 +170,7 @@
     {
       "command": "npm run parity:check",
       "result": "PASS",
-      "details": "PASS after source synchronization: product contract, offline safety, discovery freshness, all three repository mains, and printer inventory; staleMatrices=[]. Dynamic semantic contracts and runtime acceptance remain partial."
+      "details": "PASS on current Mobile source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e: product contract, offline safety, discovery freshness, all three repository mains, and printer inventory; staleMatrices=[]. Dynamic semantic contracts and runtime acceptance remain partial."
     },
     {
       "command": "GitHub workflow query for evidence commit 305b047bac52ffb2182d3e2df0ae00995c5e5160",
@@ -200,7 +201,7 @@
     {
       "command": "Current Mobile source exact-SHA CI",
       "result": "NOT_WAITED",
-      "details": "Current source fb39928e6e703578b51fe56da10c633bb65e73c5 was pushed and parity verified. CI was not awaited per instruction; prior source and evidence exact-SHA gates passed as recorded above."
+      "details": "Current source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e was pushed and local parity verified. CI was not awaited per instruction; prior source and evidence exact-SHA gates passed as recorded above."
     }
   ],
   "dependencyAudit": {
@@ -271,7 +272,7 @@
       },
       "allPassed": true
     },
-    "currentRemoteMainSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+    "currentRemoteMainSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
     "currentRemoteMainVerified": true,
     "latestEvidenceCommitSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
     "latestEvidenceCommitVerified": true,
@@ -292,7 +293,7 @@
       "allPassed": true
     },
     "latestEvidenceBatchVerificationMethod": "git ls-remote origin refs/heads/main matched the evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed.",
-    "currentSourceCommitSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+    "currentSourceCommitSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
     "currentSourceCiStatus": "NOT_WAITED",
     "currentSourceVerificationMethod": "git ls-remote origin refs/heads/main matched local main after a fast-forward push."
   },
@@ -343,6 +344,12 @@
       "message": "Harden mobile dependencies and clear lint warnings",
       "remoteMainVerified": true,
       "validation": "typecheck, unit suite, Expo Web export passed; lint remains partial"
+    },
+    {
+      "sha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "message": "Replace product form refs with external store",
+      "remoteMainVerified": true,
+      "validation": "targeted lint, typecheck, full 41-file unit suite, Expo Web export, and parity:check passed; full lint remains partial at 117 errors/0 warnings"
     }
   ],
   "discoverySummary": {
@@ -645,9 +652,9 @@
       "reason": "Reviewed browser E2E harness commit is fast-forwarded and verified on origin/main."
     },
     "mobile": {
-      "localHeadAtCheckpointUpdate": "fb39928e6e703578b51fe56da10c633bb65e73c5",
-      "originMainAtCheckpointUpdate": "fb39928e6e703578b51fe56da10c633bb65e73c5",
-      "sourceSnapshotSha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
+      "localHeadAtCheckpointUpdate": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "originMainAtCheckpointUpdate": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
+      "sourceSnapshotSha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
       "ready": true
     }
   },

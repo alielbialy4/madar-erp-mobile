@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import type { Branch, User } from '@/types/api';
 import { branchesAPI } from '@/api/branches';
-import { storageDelete, storageGet, storageKeys, storageSet } from '@/services/storage';
+import { storageKeys, withStorageTransaction } from '@/services/storage';
+import { advanceBranchGeneration, beginBranchContextTransition, completeBranchContextTransition, getBranchGeneration, getSessionGeneration } from '@/services/session/generation';
 import { canUseGlobalView } from '@/utils/permissions';
 
 type ViewMode = 'branch' | 'global';
@@ -12,21 +13,56 @@ type BranchState = {
   viewMode: ViewMode;
   loading: boolean;
   bootstrap: (user?: User | null) => Promise<void>;
-  loadBranches: () => Promise<void>;
+  loadBranches: (preferredBranchId?: string | null) => Promise<void>;
   switchBranch: (branchId: string | null) => Promise<void>;
   clear: () => void;
 };
 
-/** Mirrors front `readInitialViewMode()` in branchSlice. */
-async function readInitialViewMode(): Promise<ViewMode> {
-  const storedMode = await storageGet<ViewMode>(storageKeys.branchViewMode);
-  if (storedMode === 'global' || storedMode === 'branch') return storedMode;
-  const storedBranch = await storageGet<Branch>(storageKeys.activeBranch);
-  return storedBranch ? 'branch' : 'global';
-}
-
 let autoSingleBranchBootstrapped = false;
 let branchEpoch = 0;
+let branchLoadEpoch = 0;
+let branchSwitchIntentEpoch = 0;
+const pendingBranchSwitchesBySession = new Map<number, number>();
+const branchSwitchQueuesBySession = new Map<number, Promise<void>>();
+
+function pendingBranchSwitches(sessionGeneration: number): number {
+  // Old, hung network calls must never block branch initialization in a replacement session.
+  for (const generation of pendingBranchSwitchesBySession.keys()) {
+    if (generation !== getSessionGeneration()) pendingBranchSwitchesBySession.delete(generation);
+  }
+  for (const generation of branchSwitchQueuesBySession.keys()) {
+    if (generation !== getSessionGeneration()) branchSwitchQueuesBySession.delete(generation);
+  }
+  return pendingBranchSwitchesBySession.get(sessionGeneration) ?? 0;
+}
+
+function changePendingBranchSwitches(sessionGeneration: number, delta: 1 | -1): void {
+  const next = Math.max(0, (pendingBranchSwitchesBySession.get(sessionGeneration) ?? 0) + delta);
+  if (next === 0) pendingBranchSwitchesBySession.delete(sessionGeneration);
+  else pendingBranchSwitchesBySession.set(sessionGeneration, next);
+}
+
+function branchSwitchQueueFor(sessionGeneration: number): Promise<void> {
+  for (const generation of branchSwitchQueuesBySession.keys()) {
+    if (generation !== getSessionGeneration()) branchSwitchQueuesBySession.delete(generation);
+  }
+  return branchSwitchQueuesBySession.get(sessionGeneration) ?? Promise.resolve();
+}
+
+const isCurrentBranchOperation = (operation: number, sessionGeneration: number) =>
+  operation === branchEpoch && sessionGeneration === getSessionGeneration();
+
+/** Mirrors front `readInitialViewMode()` in branchSlice. */
+async function readInitialBranchContext(): Promise<{ mode: ViewMode; branch: Branch | null }> {
+  return withStorageTransaction(async (storage) => {
+    const storedMode = await storage.get<ViewMode>(storageKeys.branchViewMode);
+    const storedBranch = await storage.get<Branch>(storageKeys.activeBranch);
+    return {
+      mode: storedMode === 'global' || storedMode === 'branch' ? storedMode : (storedBranch ? 'branch' : 'global'),
+      branch: storedBranch,
+    };
+  });
+}
 
 /** Mirrors front BranchSwitcher auto-select for single-branch users without global access. */
 async function maybeAutoSelectSingleBranch(
@@ -53,47 +89,52 @@ export const useBranchStore = create<BranchState>((set, get) => ({
   loading: false,
 
   bootstrap: async (user) => {
-    const storedBranch = await storageGet<Branch>(storageKeys.activeBranch);
-    const initialMode = await readInitialViewMode();
+    const sessionGeneration = getSessionGeneration();
+    if (pendingBranchSwitches(sessionGeneration) > 0) {
+      await branchSwitchQueueFor(sessionGeneration);
+      if (sessionGeneration !== getSessionGeneration()) return;
+      return get().bootstrap(user);
+    }
+    const operation = ++branchEpoch;
+    beginBranchContextTransition();
+    autoSingleBranchBootstrapped = false;
+    set({ loading: true });
 
-    if (initialMode === 'global' && canUseGlobalView(user)) {
-      await storageSet(storageKeys.branchViewMode, 'global');
-      set({ viewMode: 'global', activeBranch: null });
-    } else if (initialMode === 'branch' || storedBranch) {
-      const branch = storedBranch ?? user?.current_branch ?? null;
-      if (branch) {
-        set({ activeBranch: branch, viewMode: 'branch' });
-        await storageSet(storageKeys.activeBranch, branch);
-        await storageSet(storageKeys.branchViewMode, 'branch');
-      } else {
-        set({ viewMode: 'branch', activeBranch: null });
-      }
-    } else if (initialMode === 'global' && !canUseGlobalView(user)) {
-      const branch = user?.current_branch ?? null;
-      if (branch) {
-        set({ activeBranch: branch, viewMode: 'branch' });
-        await storageSet(storageKeys.activeBranch, branch);
-        await storageSet(storageKeys.branchViewMode, 'branch');
-      } else {
-        set({ viewMode: 'global', activeBranch: null });
-      }
+    const initial = await readInitialBranchContext();
+    if (!isCurrentBranchOperation(operation, sessionGeneration)) return;
+
+    let nextMode: ViewMode = initial.mode;
+    let preferredBranchId: string | null = initial.branch?.id ?? user?.current_branch?.id ?? null;
+    if (initial.mode === 'global' && canUseGlobalView(user)) {
+      nextMode = 'global';
     } else {
-      set({ viewMode: 'global', activeBranch: null });
-      if (canUseGlobalView(user)) {
-        await storageSet(storageKeys.branchViewMode, 'global');
-      }
+      nextMode = 'branch';
+      preferredBranchId = initial.branch?.id ?? user?.current_branch?.id ?? null;
     }
 
-    await get().loadBranches();
+    const persisted = await withStorageTransaction(async (storage) => {
+      if (!isCurrentBranchOperation(operation, sessionGeneration)) return false;
+      await storage.set(storageKeys.branchViewMode, nextMode);
+      return true;
+    });
+    if (!persisted || !isCurrentBranchOperation(operation, sessionGeneration)) return;
+    set({ viewMode: nextMode, activeBranch: null });
+
+    await get().loadBranches(preferredBranchId);
+    if (sessionGeneration !== getSessionGeneration()) return;
     await maybeAutoSelectSingleBranch(user, get, (branchId) => get().switchBranch(branchId));
+    if (sessionGeneration !== getSessionGeneration()) return;
 
     const active = get().activeBranch;
     if (active?.id) {
+      const generation = getSessionGeneration();
       try {
         const { migrateLegacyProfilesToBranch, migratePrinterEncodingV2 } = await import(
           '@/services/printing/printerProfiles'
         );
+        if (generation !== getSessionGeneration() || get().activeBranch?.id !== active.id) return;
         await migrateLegacyProfilesToBranch(active.id);
+        if (generation !== getSessionGeneration() || get().activeBranch?.id !== active.id) return;
         await migratePrinterEncodingV2();
       } catch {
         /* ignore — migration is best-effort */
@@ -101,70 +142,154 @@ export const useBranchStore = create<BranchState>((set, get) => ({
     }
   },
 
-  loadBranches: async () => {
-    const epoch = branchEpoch;
-    set({ loading: true });
+  loadBranches: async (preferredBranchId) => {
+    // Wait for same-session switches, then derive selection from the committed branch state.
+    const sessionGeneration = getSessionGeneration();
+    if (pendingBranchSwitches(sessionGeneration) > 0) {
+      await branchSwitchQueueFor(sessionGeneration);
+      if (sessionGeneration !== getSessionGeneration()) return;
+      const latestContext = await readInitialBranchContext();
+      if (sessionGeneration !== getSessionGeneration()) return;
+      if (get().viewMode !== latestContext.mode) set({ viewMode: latestContext.mode, activeBranch: null });
+      const latestBranchId = latestContext.mode === 'branch'
+        ? latestContext.branch?.id ?? get().activeBranch?.id ?? preferredBranchId
+        : null;
+      return get().loadBranches(latestBranchId);
+    }
+    const switchIntentAtStart = branchSwitchIntentEpoch;
+    const previouslySelectedBranchId = get().activeBranch?.id ?? null;
+    beginBranchContextTransition();
+    const operation = branchEpoch;
+    const request = ++branchLoadEpoch;
+    set({ activeBranch: null, loading: true });
     try {
       const response = await branchesAPI.listAccessible();
-      if (epoch !== branchEpoch) return;
+      if (
+        !isCurrentBranchOperation(operation, sessionGeneration) ||
+        request !== branchLoadEpoch ||
+        switchIntentAtStart !== branchSwitchIntentEpoch ||
+        pendingBranchSwitches(sessionGeneration) > 0
+      ) return;
       const branches = response.data?.branches ?? [];
-      let revokedStoredBranch = false;
-      set((state) => {
-        if (state.viewMode === 'global') {
-          return { branches, activeBranch: null, loading: false, viewMode: 'global' };
-        }
-        const matching = state.activeBranch
-          ? branches.find((branch) => branch.id === state.activeBranch?.id)
-          : undefined;
-        if (state.activeBranch && !matching) {
-          revokedStoredBranch = true;
-        }
-        const activeBranch = matching ?? branches[0] ?? null;
-        return { branches, activeBranch, loading: false, viewMode: 'branch' };
-      });
-      if (revokedStoredBranch) {
-        const nextActive = get().activeBranch;
-        if (nextActive) await storageSet(storageKeys.activeBranch, nextActive);
-        else await storageDelete(storageKeys.activeBranch);
+      const state = get();
+      let activeBranch: Branch | null = null;
+      let viewMode: ViewMode = state.viewMode;
+      if (state.viewMode === 'global') {
+        activeBranch = null;
+      } else {
+        const wantedId = preferredBranchId ?? previouslySelectedBranchId;
+        activeBranch = (wantedId ? branches.find((branch) => branch.id === wantedId) : undefined) ?? branches[0] ?? null;
+        viewMode = 'branch';
       }
-      const { activeBranch, viewMode } = get();
-      if (viewMode === 'global') {
-        await storageDelete(storageKeys.activeBranch);
-      } else if (activeBranch) {
-        await storageSet(storageKeys.activeBranch, activeBranch);
+
+      const contextChanged = (state.activeBranch?.id ?? null) !== (activeBranch?.id ?? null) || state.viewMode !== viewMode;
+      if (contextChanged) advanceBranchGeneration();
+      const committed = await withStorageTransaction(async (storage) => {
+        if (
+          !isCurrentBranchOperation(operation, sessionGeneration) ||
+          request !== branchLoadEpoch ||
+          switchIntentAtStart !== branchSwitchIntentEpoch ||
+          pendingBranchSwitches(sessionGeneration) > 0
+        ) return false;
+        if (viewMode === 'global' || !activeBranch) await storage.delete(storageKeys.activeBranch);
+        else await storage.set(storageKeys.activeBranch, activeBranch);
+        await storage.set(storageKeys.branchViewMode, viewMode);
+        set({ branches, activeBranch, viewMode, loading: false });
+        return true;
+      });
+      if (!committed) return;
+      // A branch-scoped session with no currently authorized branch must stay fail-closed.
+      // Global mode is usable without a selected branch; branch mode is not.
+      if (viewMode === 'global' || activeBranch) {
+        completeBranchContextTransition(getBranchGeneration());
       }
     } catch {
-      set({ loading: false });
+      if (isCurrentBranchOperation(operation, sessionGeneration) && request === branchLoadEpoch) {
+        set({ loading: false });
+      }
     }
   },
 
   switchBranch: async (branchId) => {
+    if (branchId !== null && !get().branches.some((branch) => branch.id === branchId)) {
+      throw new Error('الفرع غير موجود ضمن الفروع المتاحة لحسابك.');
+    }
+    const operation = ++branchEpoch;
+    branchLoadEpoch += 1;
+    branchSwitchIntentEpoch += 1;
+    const sessionGeneration = getSessionGeneration();
+    changePendingBranchSwitches(sessionGeneration, 1);
+    beginBranchContextTransition();
     set({ loading: true });
-    try {
-      await branchesAPI.switchCurrent(branchId);
-      if (!branchId) {
-        await storageSet(storageKeys.branchViewMode, 'global');
-        await storageDelete(storageKeys.activeBranch);
-        set({ activeBranch: null, viewMode: 'global', loading: false });
-      } else {
-        const branch = get().branches.find((item) => item.id === branchId) ?? null;
-        if (branch) await storageSet(storageKeys.activeBranch, branch);
-        await storageSet(storageKeys.branchViewMode, 'branch');
-        set({ activeBranch: branch, viewMode: 'branch', loading: false });
+    let requestStarted = false;
+    const postSwitch: { refresh: (() => Promise<void>) | null } = { refresh: null };
+
+    const previousQueue = branchSwitchQueueFor(sessionGeneration);
+    let resolveQueueTail!: () => void;
+    const queueTail = new Promise<void>((resolve) => { resolveQueueTail = resolve; });
+    const run = previousQueue.then(async () => {
+      if (!isCurrentBranchOperation(operation, sessionGeneration)) return;
+      const [{ useAuthStore }] = await Promise.all([import('./authStore')]);
+      const user = useAuthStore.getState().user;
+      if (branchId === null && !canUseGlobalView(user)) {
+        throw new Error('ليس لديك صلاحية لعرض جميع الفروع.');
       }
-      void import('./authStore').then(({ useAuthStore }) => {
-        void useAuthStore.getState().refreshMe();
+      if (branchId !== null && !get().branches.some((branch) => branch.id === branchId)) {
+        throw new Error('الفرع غير موجود ضمن الفروع المتاحة لحسابك.');
+      }
+
+      requestStarted = true;
+      await branchesAPI.switchCurrent(branchId);
+      if (!isCurrentBranchOperation(operation, sessionGeneration)) return;
+      const branch = branchId ? get().branches.find((item) => item.id === branchId) ?? null : null;
+      if (branchId && !branch) throw new Error('لم يعد الفرع متاحًا لهذا الحساب.');
+
+      const committed = await withStorageTransaction(async (storage) => {
+        if (!isCurrentBranchOperation(operation, sessionGeneration)) return false;
+        if (branchId === null) {
+          await storage.set(storageKeys.branchViewMode, 'global');
+          await storage.delete(storageKeys.activeBranch);
+        } else {
+          await storage.set(storageKeys.activeBranch, branch);
+          await storage.set(storageKeys.branchViewMode, 'branch');
+        }
+        const readyGeneration = advanceBranchGeneration();
+        set({ activeBranch: branch, viewMode: branchId === null ? 'global' : 'branch', loading: false });
+        completeBranchContextTransition(readyGeneration);
+        return true;
       });
+      if (!committed) return;
+
+      postSwitch.refresh = () => useAuthStore.getState().refreshMe();
       const { onBranchScopeChanged } = await import('./branchScopeEffects');
-      onBranchScopeChanged();
+      if (sessionGeneration === getSessionGeneration() && operation === branchEpoch) onBranchScopeChanged();
+    });
+
+    branchSwitchQueuesBySession.set(sessionGeneration, queueTail);
+    try {
+      await run;
     } catch (error) {
-      set({ loading: false });
+      if (isCurrentBranchOperation(operation, sessionGeneration)) {
+        set({ loading: false });
+        if (!requestStarted) completeBranchContextTransition(getBranchGeneration());
+      }
       throw error;
+    } finally {
+      changePendingBranchSwitches(sessionGeneration, -1);
+      if (branchSwitchQueuesBySession.get(sessionGeneration) === queueTail) {
+        branchSwitchQueuesBySession.delete(sessionGeneration);
+      }
+      resolveQueueTail();
+      if (postSwitch.refresh && isCurrentBranchOperation(operation, sessionGeneration)) {
+        void postSwitch.refresh().catch(() => undefined);
+      }
     }
   },
 
   clear: () => {
     branchEpoch += 1;
+    branchLoadEpoch += 1;
+    beginBranchContextTransition();
     autoSingleBranchBootstrapped = false;
     set({ branches: [], activeBranch: null, viewMode: 'global', loading: false });
   },

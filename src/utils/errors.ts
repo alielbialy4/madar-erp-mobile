@@ -8,6 +8,8 @@ export type NormalizedApiError = {
   code?: string;
   data?: unknown;
   isCanceled?: boolean;
+  committed?: boolean;
+  transactionId?: string | number | null;
 };
 
 function networkMessage(error: AxiosError): string {
@@ -40,6 +42,26 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
       message: error instanceof Error ? error.message : 'تم تجاهل الاستجابة لتغير الفرع أو الجلسة.',
       code: 'STALE_CONTEXT',
       isCanceled: true,
+    };
+  }
+  if (error && typeof error === 'object' && (error as { code?: string }).code === 'COMMITTED_CONTEXT_CHANGED') {
+    const committed = error as { message?: string; acknowledgement?: unknown; transactionId?: string | number | null };
+    return {
+      code: 'COMMITTED_CONTEXT_CHANGED',
+      message: committed.message || 'تم حفظ العملية في سياق سابق. لا تُعد تنفيذها قبل مراجعة سجل العملية.',
+      data: committed.acknowledgement,
+      committed: true,
+      transactionId: committed.transactionId ?? null,
+    };
+  }
+  if (error && typeof error === 'object' && (error as { code?: string }).code === 'MUTATION_OUTCOME_UNKNOWN') {
+    const uncertain = error as { message?: string; acknowledgement?: unknown; transactionId?: string | number | null };
+    return {
+      code: 'MUTATION_OUTCOME_UNKNOWN',
+      message: uncertain.message || 'تعذر تأكيد نتيجة العملية بعد تغيّر السياق. راجع السجل قبل إعادة المحاولة.',
+      data: uncertain.acknowledgement,
+      committed: false,
+      transactionId: uncertain.transactionId ?? null,
     };
   }
   if (error && typeof error === 'object' && 'isAxiosError' in error) {

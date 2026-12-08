@@ -29,6 +29,8 @@ export function applyWebDocumentDirection(language: string, rtl: boolean) {
 /** Ensure native RTL flag matches language; returns true if a reload is required. */
 export function ensureNativeRtl(rtl: boolean): boolean {
   I18nManager.allowRTL(true);
+  // Browsers use the document dir attribute; I18nManager.forceRTL would request a native-style reload forever.
+  if (Platform.OS === 'web') return false;
   if (I18nManager.isRTL === rtl) return false;
   I18nManager.forceRTL(rtl);
   return true;

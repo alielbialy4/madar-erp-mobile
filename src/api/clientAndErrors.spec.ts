@@ -66,6 +66,25 @@ const eCanceled = normalizeApiError({ isAxiosError: true, code: 'ERR_CANCELED', 
 assert.equal(eCanceled.code, 'ERR_CANCELED');
 assert.equal(eCanceled.isCanceled, true);
 
+const committedContext = normalizeApiError(Object.assign(new Error('Committed in the prior context'), {
+  code: 'COMMITTED_CONTEXT_CHANGED',
+  acknowledgement: { data: { sale_id: 555 } },
+  transactionId: 555,
+}));
+assert.equal(committedContext.code, 'COMMITTED_CONTEXT_CHANGED');
+assert.equal(committedContext.committed, true);
+assert.equal(committedContext.transactionId, 555);
+assert.deepEqual(committedContext.data, { data: { sale_id: 555 } });
+
+const unknownMutationContext = normalizeApiError(Object.assign(new Error('The result is uncertain'), {
+  code: 'MUTATION_OUTCOME_UNKNOWN',
+  acknowledgement: { data: { id: 556 } },
+  transactionId: 556,
+}));
+assert.equal(unknownMutationContext.code, 'MUTATION_OUTCOME_UNKNOWN');
+assert.equal(unknownMutationContext.committed, false);
+assert.equal(unknownMutationContext.transactionId, 556);
+
 const eTimeout = normalizeApiError({ isAxiosError: true, code: 'ECONNABORTED', message: 'timeout' });
 assert.equal(eTimeout.code, 'ECONNABORTED');
 

@@ -65,8 +65,13 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      await localeBootstrap();
-      if (!cancelled) setLocaleReady(true);
+      try {
+        await localeBootstrap();
+      } catch {
+        // Keep the login shell renderable if stored locale initialization fails.
+      } finally {
+        if (!cancelled) setLocaleReady(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -103,18 +108,20 @@ export default function App() {
               <AppToastProvider>
                 <AppDialogProvider>
                   <PrintCaptureHost />
-                  <NavigationContainer
-                    ref={navigationRef}
-                    direction={isRtl ? 'rtl' : 'ltr'}
-                    theme={navTheme}
-                    key={language}
-                  >
-                    <RootNavigator />
-                    <StatusBar
-                      style={theme === 'dark' ? 'light' : 'dark'}
-                      hidden={immersive}
-                    />
-                  </NavigationContainer>
+                  <React.Suspense fallback={<View style={[styles.root, styles.boot]}><ActivityIndicator /></View>}>
+                    <NavigationContainer
+                      ref={navigationRef}
+                      direction={isRtl ? 'rtl' : 'ltr'}
+                      theme={navTheme}
+                      key={language}
+                    >
+                      <RootNavigator />
+                      <StatusBar
+                        style={theme === 'dark' ? 'light' : 'dark'}
+                        hidden={immersive}
+                      />
+                    </NavigationContainer>
+                  </React.Suspense>
                 </AppDialogProvider>
               </AppToastProvider>
             </SafeAreaProvider>

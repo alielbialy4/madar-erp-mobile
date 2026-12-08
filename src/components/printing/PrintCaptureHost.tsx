@@ -1,7 +1,7 @@
 import { designColors } from '@/constants/colors';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { KitchenPrintContent } from '@/components/printing/KitchenPrintContent';
 import { ReceiptCaptureLiteProvider } from '@/components/printing/receiptCaptureLite';
@@ -220,10 +220,13 @@ export function PrintCaptureHost() {
     ({ kind: 'receipt', payload: PLACEHOLDER_RECEIPT, profile: PLACEHOLDER_PROFILE } as PrintCaptureJob);
 
   const captureWidthPx = thermalCaptureWidth(displayJob.profile.paper_width);
+  const captureHostStyle = Platform.OS === 'web'
+    ? { position: 'absolute' as const, top: 0, left: 0, width: captureWidthPx, opacity: 0.01, zIndex: -1 }
+    : { position: 'absolute' as const, top: 0, left: -12000, width: captureWidthPx, opacity: 0.01 };
 
   return (
     <View
-      style={{ position: 'absolute', top: 0, left: -12000, width: captureWidthPx, opacity: 0.01 }}
+      style={captureHostStyle}
       pointerEvents="none"
       collapsable={false}
     >

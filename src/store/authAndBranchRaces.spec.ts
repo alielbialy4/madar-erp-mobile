@@ -7,6 +7,15 @@ import Module from 'node:module';
 const secureStore = new Map<string, string>();
 const asyncStore = new Map<string, string>();
 const mockI18n = { language: 'ar', isInitialized: true };
+let failSecureDeletes = 0;
+let failAsyncSetKey: string | null = null;
+let failSecureSetAfterWrite = false;
+
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 const originalLoad = (Module as unknown as { _load: (...args: unknown[]) => unknown })._load;
 (Module as unknown as { _load: (...args: unknown[]) => unknown })._load = function (
@@ -44,10 +53,17 @@ const originalLoad = (Module as unknown as { _load: (...args: unknown[]) => unkn
     return {
       getItemAsync: async (k: string) => secureStore.get(k) ?? null,
       setItemAsync: async (k: string, v: string) => {
-        await new Promise((r) => setTimeout(r, 15));
         secureStore.set(k, v);
+        if (failSecureSetAfterWrite) {
+          failSecureSetAfterWrite = false;
+          throw new Error('simulated SecureStore partial write failure');
+        }
       },
       deleteItemAsync: async (k: string) => {
+        if (failSecureDeletes > 0) {
+          failSecureDeletes -= 1;
+          throw new Error('simulated SecureStore delete failure');
+        }
         secureStore.delete(k);
       },
     };
@@ -58,6 +74,10 @@ const originalLoad = (Module as unknown as { _load: (...args: unknown[]) => unkn
       default: {
         getItem: async (k: string) => asyncStore.get(k) ?? null,
         setItem: async (k: string, v: string) => {
+            if (failAsyncSetKey === k) {
+              failAsyncSetKey = null;
+              throw new Error('simulated AsyncStorage write failure');
+            }
           asyncStore.set(k, v);
         },
         removeItem: async (k: string) => {
@@ -81,14 +101,21 @@ async function run() {
   const { useAuthStore } = await import('./authStore');
   const { useBranchStore } = await import('./branchStore');
   const { storageKeys } = await import('@/services/storage/keys');
+  const { beginSessionTransition, activateSessionCredentials, isBranchContextReady } = await import('@/services/session/generation');
+  let logoutAuthorization: string | null = null;
 
   // 4D: Overlapping login A vs login B -> B must win in Zustand & SecureStore
+  const loginAStarted = deferred();
+  const releaseLoginA = deferred();
   apiClient.defaults.adapter = async (config) => {
     const url = String(config.url ?? '');
     if (url.includes('/auth/login')) {
       const body = JSON.parse(String(config.data ?? '{}')) as { email?: string };
       const isA = body.email === 'a@test.local';
-      await new Promise((r) => setTimeout(r, isA ? 40 : 5));
+      if (isA) {
+        loginAStarted.resolve();
+        await releaseLoginA.promise;
+      }
       return {
         data: {
           status: 'success',
@@ -103,7 +130,7 @@ async function run() {
         config,
       };
     }
-    if (url.includes('/branches/accessible')) {
+    if (url.includes('/auth/branches')) {
       return {
         data: { status: 'success', data: { branches: [{ id: 'b1', name: 'Main' }] } },
         status: 200,
@@ -116,20 +143,160 @@ async function run() {
   };
 
   const pA = useAuthStore.getState().login({ email: 'a@test.local', password: '123', tenant_slug: 't1' });
-  await new Promise((r) => setTimeout(r, 10));
+  await loginAStarted.promise;
   const pB = useAuthStore.getState().login({ email: 'b@test.local', password: '123', tenant_slug: 't1' });
-  const [resA, resB] = await Promise.all([pA, pB]);
+  const resB = await pB;
+  releaseLoginA.resolve();
+  const resA = await pA;
   assert.equal(resA, false, 'Stale login A must abort');
   assert.equal(resB, true, `Newer login B must succeed (error: ${useAuthStore.getState().error})`);
   assert.equal(useAuthStore.getState().token, 'token-B');
   const storedSession = JSON.parse(secureStore.get(storageKeys.authSession) ?? '{}');
   assert.equal(storedSession.token, 'token-B', 'SecureStore must hold token-B, not token-A');
 
-  // 4D: logout during refreshMe must not write stale credentials back
+  // Branch switches serialize the server's current-branch mutation and the newest intent wins.
+  useBranchStore.setState({
+    branches: [{ id: 'b1', name: 'Branch 1' }, { id: 'b2', name: 'Branch 2' }] as never,
+    activeBranch: { id: 'b1', name: 'Branch 1' } as never,
+    viewMode: 'branch',
+  });
+  const currentBranchCalls: string[] = [];
+  const branchAStarted = deferred();
+  const releaseBranchA = deferred();
+  apiClient.defaults.adapter = async (config) => {
+    if (String(config.url ?? '').includes('/auth/branches')) {
+      return {
+        data: { status: 'success', data: { branches: [{ id: 'b1', name: 'Branch 1' }, { id: 'b2', name: 'Branch 2' }] } },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    }
+    if (String(config.url ?? '').includes('/auth/current-branch')) {
+      const headers = config.headers as unknown as { get?: (key: string) => string | undefined; 'X-Branch-Id'?: string };
+      const target = headers.get?.('X-Branch-Id') ?? headers['X-Branch-Id'] ?? 'global';
+      currentBranchCalls.push(target);
+      if (target === 'b1') {
+        branchAStarted.resolve();
+        await releaseBranchA.promise;
+      }
+    }
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  const switchA = useBranchStore.getState().switchBranch('b1');
+  await branchAStarted.promise;
+  const switchB = useBranchStore.getState().switchBranch('b2');
+  releaseBranchA.resolve();
+  await Promise.allSettled([switchA, switchB]);
+  assert.deepEqual(currentBranchCalls, ['b1', 'b2'], 'Switch requests must reach the Backend serially in intent order');
+  assert.equal(useBranchStore.getState().activeBranch?.id, 'b2', 'The latest branch switch must own UI and persisted context');
+  await assert.rejects(() => useBranchStore.getState().switchBranch('not-accessible'));
+
+  // A branch list requested while a switch is in flight must not restore its old selection.
+  useBranchStore.setState({ activeBranch: { id: 'b1', name: 'Branch 1' } as never, viewMode: 'branch' });
+  const switchBStarted = deferred();
+  const releaseSwitchB = deferred();
+  let listCallsDuringSwitch = 0;
   apiClient.defaults.adapter = async (config) => {
     const url = String(config.url ?? '');
+    if (url.includes('/auth/branches')) {
+      listCallsDuringSwitch += 1;
+      return {
+        data: { status: 'success', data: { branches: [{ id: 'b1', name: 'Branch 1' }, { id: 'b2', name: 'Branch 2' }] } },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    }
+    if (url.includes('/auth/current-branch')) {
+      switchBStarted.resolve();
+      await releaseSwitchB.promise;
+    }
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  const switchDuringList = useBranchStore.getState().switchBranch('b2');
+  await switchBStarted.promise;
+  const branchListDuringSwitch = useBranchStore.getState().loadBranches('b1');
+  assert.equal(listCallsDuringSwitch, 0, 'A background branch refresh must defer while the server switch is pending');
+  releaseSwitchB.resolve();
+  await Promise.all([switchDuringList, branchListDuringSwitch]);
+  assert.ok(listCallsDuringSwitch > 0, 'The deferred branch refresh must run after the switch completes');
+  assert.equal(useBranchStore.getState().activeBranch?.id, 'b2', 'A refresh racing with a switch must not restore the pre-switch branch');
+
+  // A same-session bootstrap triggered at switch commit must wait, then refresh the new branch.
+  useBranchStore.setState({ activeBranch: { id: 'b1', name: 'Branch 1' } as never, viewMode: 'branch' });
+  asyncStore.set(storageKeys.activeBranch, JSON.stringify({ id: 'b1', name: 'Branch 1' }));
+  asyncStore.set(storageKeys.branchViewMode, JSON.stringify('branch'));
+  useAuthStore.setState({ user: { id: 2, name: 'User B', roles: ['owner'] } } as never);
+  let bootstrapBranchLists = 0;
+  const bootstrapCompleted = deferred();
+  let bootstrapTriggered = false;
+  const unsubscribeBootstrap = useBranchStore.subscribe((state) => {
+    if (!bootstrapTriggered && state.activeBranch?.id === 'b2' && !state.loading) {
+      bootstrapTriggered = true;
+      void useBranchStore.getState().bootstrap(useAuthStore.getState().user).then(() => bootstrapCompleted.resolve());
+    }
+  });
+  apiClient.defaults.adapter = async (config) => {
+    const url = String(config.url ?? '');
+    if (url.includes('/auth/branches')) {
+      bootstrapBranchLists += 1;
+      return { data: { status: 'success', data: { branches: [{ id: 'b1', name: 'Branch 1' }, { id: 'b2', name: 'Branch 2' }] } }, status: 200, statusText: 'OK', headers: {}, config };
+    }
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await useBranchStore.getState().switchBranch('b2');
+  await bootstrapCompleted.promise;
+  unsubscribeBootstrap();
+  assert.ok(bootstrapBranchLists > 0, 'A bootstrap refresh racing with commit must load accessible branches after the switch');
+  assert.equal(useBranchStore.getState().activeBranch?.id, 'b2', 'A same-session bootstrap must retain the committed branch');
+  assert.equal(isBranchContextReady(), true, 'A same-session bootstrap must complete the committed branch context');
+
+  // A normal logout clears storage and sends the original bearer for server-side revocation.
+  apiClient.defaults.adapter = async (config) => {
+    if (String(config.url ?? '').includes('/auth/logout')) {
+      const headers = config.headers as unknown as { Authorization?: string; authorization?: string; get?: (key: string) => string | undefined };
+      logoutAuthorization = headers.get?.('Authorization') ?? headers.Authorization ?? headers.authorization ?? null;
+    }
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await useAuthStore.getState().logout();
+  assert.equal(useAuthStore.getState().token, null, 'Normal logout must clear in-memory authentication');
+  assert.equal(secureStore.has(storageKeys.authSession), false, 'Normal logout must remove the persisted credential');
+  assert.equal(logoutAuthorization, 'Bearer token-B', 'Normal logout must send the original bearer for revocation');
+
+  apiClient.defaults.adapter = async (config) => {
+    if (String(config.url ?? '').includes('/auth/login')) {
+      return {
+        data: { status: 'success', data: { token: 'token-B2', user: { id: 2, name: 'User B', roles: ['owner'] } } },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    }
+    if (String(config.url ?? '').includes('/auth/branches')) {
+      return { data: { status: 'success', data: { branches: [{ id: 'b1', name: 'Main' }] } }, status: 200, statusText: 'OK', headers: {}, config };
+    }
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  assert.equal(await useAuthStore.getState().login({ email: 'b2@test.local', password: '123', tenant_slug: 't1' }), true);
+
+  // 4D: logout during refreshMe must not write stale credentials back
+  const refreshStarted = deferred();
+  const releaseRefresh = deferred();
+  apiClient.defaults.adapter = async (config) => {
+    const url = String(config.url ?? '');
+    if (url.includes('/auth/logout')) {
+      const headers = config.headers as unknown as { Authorization?: string; authorization?: string; get?: (key: string) => string | undefined };
+      logoutAuthorization = headers.get?.('Authorization') ?? headers.Authorization ?? headers.authorization ?? null;
+      throw Object.assign(new Error('simulated network outage'), { isAxiosError: true, code: 'ERR_NETWORK', config });
+    }
     if (url.includes('/auth/me')) {
-      await new Promise((r) => setTimeout(r, 40));
+      refreshStarted.resolve();
+      await releaseRefresh.promise;
       return {
         data: { status: 'success', data: { user: { id: 2, name: 'User B', email: 'u@test.local' } } },
         status: 200,
@@ -140,12 +307,48 @@ async function run() {
     }
     return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
   };
-  const refreshP = useAuthStore.getState().refreshMe();
-  await new Promise((r) => setTimeout(r, 10));
-  await useAuthStore.getState().logout();
+  const refreshP = useAuthStore.getState().refreshMe().catch((error: unknown) => error);
+  await refreshStarted.promise;
+  failSecureDeletes = 2;
+  await assert.rejects(() => useAuthStore.getState().logout(), /simulated SecureStore delete failure/);
+  releaseRefresh.resolve();
   await refreshP;
   assert.equal(useAuthStore.getState().token, null, 'Logout during refreshMe must stay logged out');
-  assert.equal(secureStore.has(storageKeys.authSession), false, 'SecureStore must remain cleared after delayed refreshMe');
+  assert.equal(secureStore.has(storageKeys.authSession), true, 'Failed SecureStore deletion is blocked by an invalidation tombstone');
+  assert.equal(asyncStore.get(storageKeys.authSessionInvalidated), JSON.stringify(true));
+  assert.equal(isBranchContextReady(), false, 'Logout must keep protected requests fenced during cleanup');
+  assert.equal(logoutAuthorization, 'Bearer token-B2', 'Logout revocation must send the captured prior token despite network and storage failures');
+  await useAuthStore.getState().bootstrap();
+  assert.equal(useAuthStore.getState().token, null, 'Bootstrap must refuse a session with an invalidation tombstone');
+  assert.equal(secureStore.has(storageKeys.authSession), false, 'Bootstrap removes a token invalidated by logout');
+
+  // A partial login persistence failure must not leave a credential that bootstrap can restore.
+  apiClient.defaults.adapter = async (config) => ({
+    data: { status: 'success', data: { token: 'token-C', user: { id: 3, name: 'User C', roles: ['owner'] } } },
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config,
+  });
+  failAsyncSetKey = storageKeys.cachedUser;
+  const loginC = await useAuthStore.getState().login({ email: 'c@test.local', password: '123', tenant_slug: 't1' });
+  assert.equal(loginC, false, 'A failed cached-user write must abort session creation');
+  assert.equal(secureStore.has(storageKeys.authSession), false, 'A partial login write must not persist an auth token');
+  assert.equal(asyncStore.get(storageKeys.authSessionInvalidated), JSON.stringify(true), 'Failed login cleanup leaves a bootstrap tombstone');
+
+  await useAuthStore.getState().bootstrap();
+  apiClient.defaults.adapter = async (config) => ({
+    data: { status: 'success', data: { token: 'token-D', user: { id: 4, name: 'User D', roles: ['owner'] } } },
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config,
+  });
+  failSecureSetAfterWrite = true;
+  const loginD = await useAuthStore.getState().login({ email: 'd@test.local', password: '123', tenant_slug: 't1' });
+  assert.equal(loginD, false, 'A SecureStore write that partially fails must abort login');
+  assert.equal(secureStore.has(storageKeys.authSession), false, 'A partially written SecureStore token must be deleted');
+  assert.equal(asyncStore.get(storageKeys.authSessionInvalidated), JSON.stringify(true), 'A partial SecureStore write leaves the invalidation tombstone');
 
   // 4E: Revoked branch in storage must be removed and replaced (or null if none accessible)
   asyncStore.set(storageKeys.activeBranch, JSON.stringify({ id: 'revoked-branch', name: 'Revoked' }));
@@ -162,6 +365,63 @@ async function run() {
   await useBranchStore.getState().loadBranches();
   assert.equal(useBranchStore.getState().activeBranch, null, 'No-accessible-branches must fail safely to null');
   assert.equal(asyncStore.has(storageKeys.activeBranch), false, 'Revoked branch must be removed from AsyncStorage');
+  assert.equal(isBranchContextReady(), false, 'Branch mode with no authorized branches must remain fail-closed');
+
+  const branchSessionGeneration = beginSessionTransition();
+  secureStore.set(storageKeys.authSession, JSON.stringify({
+    token: 'stale-branch-token',
+    tenant_slug: 't1',
+    user: { id: 3, current_branch_id: 'revoked-branch', roles: ['cashier'] },
+  }));
+  assert.equal(activateSessionCredentials(branchSessionGeneration), true);
+  let protectedRequestSent = false;
+  apiClient.defaults.adapter = async (config) => {
+    protectedRequestSent = true;
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await assert.rejects(() => apiClient.get('/products'));
+  assert.equal(protectedRequestSent, false, 'A stale user.current_branch_id must not bypass an empty authorized branch list');
+
+  // A pending old-session switch must not suppress replacement-session branch bootstrap.
+  const oldSessionGeneration = beginSessionTransition();
+  assert.equal(activateSessionCredentials(oldSessionGeneration), true);
+  useAuthStore.setState({ token: 'old-session-token', user: { id: 5, name: 'Old', roles: ['cashier'] }, tenantSlug: 'old-tenant' } as never);
+  useBranchStore.setState({
+    branches: [{ id: 'b1', name: 'Branch 1' }, { id: 'b2', name: 'Branch 2' }] as never,
+    activeBranch: { id: 'b1', name: 'Branch 1' } as never,
+    viewMode: 'branch',
+  });
+  const oldSwitchStarted = deferred();
+  const releaseOldSwitch = deferred();
+  apiClient.defaults.adapter = async (config) => {
+    const url = String(config.url ?? '');
+    if (url.includes('/auth/current-branch')) {
+      oldSwitchStarted.resolve();
+      await releaseOldSwitch.promise;
+    }
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  const oldSwitch = useBranchStore.getState().switchBranch('b2').catch((error: unknown) => error);
+  await oldSwitchStarted.promise;
+  await useAuthStore.getState().logout();
+
+  apiClient.defaults.adapter = async (config) => {
+    const url = String(config.url ?? '');
+    if (url.includes('/auth/login')) {
+      return { data: { status: 'success', data: { token: 'new-session-token', user: { id: 6, name: 'New', roles: ['cashier'] } } }, status: 200, statusText: 'OK', headers: {}, config };
+    }
+    if (url.includes('/auth/branches')) {
+      return { data: { status: 'success', data: { branches: [{ id: 'b1', name: 'Branch 1' }, { id: 'b2', name: 'Branch 2' }] } }, status: 200, statusText: 'OK', headers: {}, config };
+    }
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  assert.equal(await useAuthStore.getState().login({ email: 'new@test.local', password: '123', tenant_slug: 'new-tenant' }), true);
+  assert.equal(useBranchStore.getState().activeBranch?.id, 'b1', 'A replacement session must load its own authorized branch while an old switch is pending');
+  assert.equal(isBranchContextReady(), true, 'An old-session branch switch must not leave the replacement context unready');
+  releaseOldSwitch.resolve();
+  await oldSwitch;
+  assert.equal(useBranchStore.getState().activeBranch?.id, 'b1', 'A stale old-session switch response must not replace the new session branch');
+  assert.equal(isBranchContextReady(), true, 'Completing a stale switch must not invalidate the replacement branch context');
 
   console.log('authAndBranchRaces.spec.ts: OK');
 }

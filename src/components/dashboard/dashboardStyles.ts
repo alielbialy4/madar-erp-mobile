@@ -193,20 +193,20 @@ export function createDashboardStyles(c: AppColors) {
     },
     widgetGridTablet: {
       ...flexRow,
-      direction: 'ltr',
+      writingDirection: 'ltr',
       alignItems: 'stretch',
       gap: spacing.md,
       width: '100%',
     },
-    widgetMain: { flex: 2, minWidth: 0, direction: appContentDirection.direction, width: '100%' },
-    widgetSide: { flex: 1, minWidth: 0, maxWidth: 360, gap: spacing.md, direction: appContentDirection.direction, width: '100%' },
+    widgetMain: { flex: 2, minWidth: 0, writingDirection: appContentDirection.writingDirection, width: '100%' },
+    widgetSide: { flex: 1, minWidth: 0, maxWidth: 360, gap: spacing.md, writingDirection: appContentDirection.writingDirection, width: '100%' },
     dataGridTablet: {
       ...flexRow,
-      direction: 'ltr',
+      writingDirection: 'ltr',
       alignItems: 'flex-start',
       gap: spacing.md,
     },
-    dataGridCell: { flex: 1, minWidth: 0, direction: appContentDirection.direction },
+    dataGridCell: { flex: 1, minWidth: 0, writingDirection: appContentDirection.writingDirection },
 
     kpiCard: {
       borderRadius: radius.xxl,

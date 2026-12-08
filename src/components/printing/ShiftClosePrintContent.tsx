@@ -90,7 +90,7 @@ export function ShiftClosePrintContent({ payload, paperWidth, fontSizePx }: Prop
 }
 
 const styles = StyleSheet.create({
-  root: { backgroundColor: designColors.white, direction: appContentDirection.direction },
+  root: { backgroundColor: designColors.white, writingDirection: appContentDirection.writingDirection },
   title: { textAlign: 'center', color: designColors.black, fontWeight: '900', marginBottom: 4 },
   subtitle: { textAlign: 'center', color: designColors.black, fontWeight: '700' },
   meta: { color: designColors.black, textAlign: appTextAlignStart, marginBottom: 2 },

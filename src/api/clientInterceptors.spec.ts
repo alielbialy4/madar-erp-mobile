@@ -54,8 +54,9 @@ const originalLoad = (Module as unknown as { _load: (...args: unknown[]) => unkn
 };
 
 async function run() {
-  const { apiClient, putMultipart, setUnauthorizedHandler, StaleContextError } = await import('./client');
+  const { apiClient, putMultipart, setUnauthorizedHandler, StaleContextError, CommittedMutationContextError, MutationOutcomeUnknownContextError } = await import('./client');
   const { storageKeys } = await import('@/services/storage/keys');
+  const { activateSessionCredentials, advanceBranchGeneration, beginSessionTransition, completeBranchContextTransition, getBranchGeneration } = await import('@/services/session/generation');
 
   let unauthorizedCalls = 0;
   setUnauthorizedHandler(() => {
@@ -64,6 +65,10 @@ async function run() {
 
   // Helper to set active session & branch in storage
   const setSession = (token: string | null, tenantSlug: string | null, branchId: string | null, viewMode: 'branch' | 'global' = 'branch') => {
+    const generation = beginSessionTransition();
+    if (token) activateSessionCredentials(generation);
+    advanceBranchGeneration();
+    completeBranchContextTransition(getBranchGeneration());
     if (token) {
       secureStore.set(storageKeys.authSession, JSON.stringify({ token, tenant_slug: tenantSlug, user: { id: 1 } }));
     } else {
@@ -72,6 +77,14 @@ async function run() {
     if (tenantSlug) asyncStore.set(storageKeys.tenantSlug, JSON.stringify(tenantSlug));
     else asyncStore.delete(storageKeys.tenantSlug);
 
+    asyncStore.set(storageKeys.branchViewMode, JSON.stringify(viewMode));
+    if (branchId) asyncStore.set(storageKeys.activeBranch, JSON.stringify({ id: branchId, name: branchId }));
+    else asyncStore.delete(storageKeys.activeBranch);
+  };
+
+  const setBranch = (branchId: string | null, viewMode: 'branch' | 'global' = 'branch') => {
+    advanceBranchGeneration();
+    completeBranchContextTransition(getBranchGeneration());
     asyncStore.set(storageKeys.branchViewMode, JSON.stringify(viewMode));
     if (branchId) asyncStore.set(storageKeys.activeBranch, JSON.stringify({ id: branchId, name: branchId }));
     else asyncStore.delete(storageKeys.activeBranch);
@@ -92,6 +105,21 @@ async function run() {
   await assert.rejects(() => apiClient.get('/products'));
   assert.equal(unauthorizedCalls, 0, 'Stale 401 from Session A must not log out Session B');
 
+  // Same token reused across a new login still has a new session generation.
+  setSession('reused-token', 'tenant-1', 'branch-1');
+  apiClient.defaults.adapter = async (config) => {
+    const generation = beginSessionTransition();
+    activateSessionCredentials(generation);
+    const err = Object.assign(new Error('Unauthorized'), {
+      isAxiosError: true,
+      config,
+      response: { status: 401, data: { message: 'Unauthenticated' }, headers: {}, config },
+    });
+    throw err;
+  };
+  await assert.rejects(() => apiClient.get('/products'));
+  assert.equal(unauthorizedCalls, 0, 'A delayed 401 must not invalidate a later session that reused the same token');
+
   // Current session 401 MUST trigger unauthorizedHandler
   apiClient.defaults.adapter = async (config) => {
     const err = Object.assign(new Error('Unauthorized'), {
@@ -104,6 +132,32 @@ async function run() {
   await assert.rejects(() => apiClient.get('/products'));
   assert.equal(unauthorizedCalls, 1, 'Current session 401 must trigger unauthorizedHandler');
 
+  let concurrentInvalidations = 0;
+  let unauthorizedResponses = 0;
+  let releaseUnauthorizedHandler!: () => void;
+  let bothUnauthorizedResponses!: () => void;
+  const unauthorizedHandlerGate = new Promise<void>((resolve) => { releaseUnauthorizedHandler = resolve; });
+  const bothUnauthorizedGate = new Promise<void>((resolve) => { bothUnauthorizedResponses = resolve; });
+  setUnauthorizedHandler(async () => {
+    concurrentInvalidations += 1;
+    await unauthorizedHandlerGate;
+  });
+  apiClient.defaults.adapter = async (config) => {
+    unauthorizedResponses += 1;
+    if (unauthorizedResponses === 2) bothUnauthorizedResponses();
+    const err = Object.assign(new Error('Unauthorized'), {
+      isAxiosError: true,
+      config,
+      response: { status: 401, data: { message: 'Unauthenticated' }, headers: {}, config },
+    });
+    throw err;
+  };
+  const concurrent401Requests = Promise.allSettled([apiClient.get('/products'), apiClient.get('/customers')]);
+  await bothUnauthorizedGate;
+  releaseUnauthorizedHandler();
+  await concurrent401Requests;
+  assert.equal(concurrentInvalidations, 1, 'Concurrent 401s from one generation must trigger one invalidation');
+
   // 4B: Branch context switches (Branch A -> Branch B, Branch A -> Global, Global -> Branch A)
   setSession('token-B', 'tenant-1', 'branch-A', 'branch');
   apiClient.defaults.adapter = async (config) => {
@@ -114,6 +168,19 @@ async function run() {
     () => apiClient.get('/products'),
     (err: unknown) => err instanceof StaleContextError,
     'Implicit GET must reject when branch switches A -> B mid-flight',
+  );
+
+  // A -> B -> A must still be stale even though the branch identifier returns to A.
+  setSession('token-B', 'tenant-1', 'branch-A', 'branch');
+  apiClient.defaults.adapter = async (config) => {
+    setBranch('branch-B', 'branch');
+    setBranch('branch-A', 'branch');
+    return { data: { status: 'success', data: [] }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await assert.rejects(
+    () => apiClient.get('/products'),
+    (err: unknown) => err instanceof StaleContextError,
+    'A -> B -> A must be fenced by branch generation, even when final branch ID is unchanged',
   );
 
   // Branch A -> Global View
@@ -131,20 +198,66 @@ async function run() {
   // Explicit target-branch request while in Global View must NOT be rejected
   setSession('token-B', 'tenant-1', null, 'global');
   apiClient.defaults.adapter = async (config) => {
-    setSession('token-B', 'tenant-1', 'branch-A', 'branch');
     return { data: { status: 'success', data: { ok: true } }, status: 200, statusText: 'OK', headers: {}, config };
   };
   const explicitRes = await apiClient.get('/products', { params: { branch_id: 'branch-B' } });
   assert.equal(explicitRes.status, 200);
 
+  setSession('token-B', 'tenant-1', null, 'global');
+  apiClient.defaults.adapter = async (config) => {
+    setBranch('branch-A', 'branch');
+    return { data: { status: 'success', data: { ok: true } }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await assert.rejects(
+    () => apiClient.get('/products', { params: { branch_id: 'branch-B' } }),
+    (err: unknown) => err instanceof StaleContextError,
+    'An authorized explicit-branch result must be fenced when the presentation context changes',
+  );
+
+  // A global branch switch must not inherit the old X-Branch-Id header.
+  setSession('token-B', 'tenant-1', 'branch-A', 'branch');
+  let globalSwitchBranchHeader: string | null = null;
+  apiClient.defaults.adapter = async (config) => {
+    const headers = config.headers as unknown as { get?: (key: string) => string | undefined; 'X-Branch-Id'?: string };
+    globalSwitchBranchHeader = headers.get?.('X-Branch-Id') ?? headers['X-Branch-Id'] ?? null;
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await apiClient.put('/auth/current-branch', { branch_id: null });
+  assert.equal(globalSwitchBranchHeader, null, 'Switching to global view must not send the previous branch header');
+
   // 4C: Financial mutation (POST) must NOT be rejected with StaleContextError if UI branch changes mid-flight
   setSession('token-B', 'tenant-1', 'branch-A', 'branch');
   apiClient.defaults.adapter = async (config) => {
-    setSession('token-B', 'tenant-1', 'branch-B', 'branch');
+    setBranch('branch-B', 'branch');
     return { data: { status: 'success', data: { sale_id: 555 } }, status: 200, statusText: 'OK', headers: {}, config };
   };
-  const saleRes = await apiClient.post('/pos/sales', { total: 100 });
-  assert.equal((saleRes.data as { data: { sale_id: number } }).data.sale_id, 555);
+  await assert.rejects(
+    () => apiClient.post('/pos/sales', { total: 100 }),
+    (err: unknown) => err instanceof CommittedMutationContextError && err.committed && err.transactionId === 555,
+    'A committed mutation acknowledgement must be preserved and fenced from a different branch UI',
+  );
+
+  setSession('token-B', 'tenant-1', 'branch-A', 'branch');
+  apiClient.defaults.adapter = async (config) => {
+    setBranch('branch-B', 'branch');
+    return { data: { status: 'error', message: 'Insufficient stock' }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await assert.rejects(
+    () => apiClient.post('/pos/sales', { total: 100 }),
+    (err: unknown) => err instanceof StaleContextError && !(err instanceof CommittedMutationContextError),
+    'A business error in a 2xx envelope must not be represented as committed',
+  );
+
+  setSession('token-B', 'tenant-1', 'branch-A', 'branch');
+  apiClient.defaults.adapter = async (config) => {
+    setBranch('branch-B', 'branch');
+    return { data: { message: 'legacy acknowledgement without status', data: { id: 556 } }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await assert.rejects(
+    () => apiClient.post('/expenses', { amount: 10 }),
+    (err: unknown) => err instanceof MutationOutcomeUnknownContextError && !err.committed && err.transactionId === 556,
+    'A stale mutation without an explicit success envelope must remain outcome-unknown',
+  );
 
   // 4F: putMultipart must NOT duplicate _method on RN-style _parts FormData
   const rnFormData = {
@@ -163,6 +276,34 @@ async function run() {
   await putMultipart('/products/1', rnFormData as unknown as FormData);
   const methodCount = rnFormData._parts.filter(([k]) => k === '_method').length;
   assert.equal(methodCount, 1, 'putMultipart must not append duplicate _method');
+
+  const incorrectOverride = {
+    _parts: [['_method', 'PATCH'], ['name', 'Latte'], ['_method', 'POST'], ['enabled', false], ['quantity', 0]],
+    append(k: string, v: unknown) { this._parts.push([k, String(v)]); },
+  };
+  await putMultipart('/products/1', incorrectOverride as unknown as FormData);
+  assert.equal(incorrectOverride._parts.filter(([k]) => k === '_method').length, 1);
+  assert.equal(incorrectOverride._parts.find(([k]) => k === '_method')?.[1], 'PUT');
+  assert.deepEqual(incorrectOverride._parts.slice(1).map(([, v]) => v), ['Latte', false, 0], 'Other form fields must remain untouched');
+
+  const webFormData = new FormData();
+  webFormData.append('_method', 'POST');
+  webFormData.append('_method', 'PATCH');
+  webFormData.append('label', 'x');
+  webFormData.append('flag', 'false');
+  webFormData.append('zero', '0');
+  webFormData.append('file', new Blob(['synthetic-file']), 'synthetic.txt');
+  apiClient.defaults.adapter = async (config) => {
+    assert.equal((config.data as FormData).getAll('_method').length, 1);
+    assert.equal((config.data as FormData).get('_method'), 'PUT');
+    assert.equal((config.data as FormData).get('flag'), 'false');
+    assert.equal((config.data as FormData).get('zero'), '0');
+    assert.equal(((config.data as FormData).get('file') as File)?.name, 'synthetic.txt');
+    return { data: { status: 'success', data: {} }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await putMultipart('/products/1', webFormData);
+  await putMultipart('/products/1', webFormData);
+  assert.equal(webFormData.getAll('_method').length, 1, 'Repeated multipart PUT must keep exactly one override');
 
   // 4G: Locale header reflects ar, en, fr
   for (const lang of ['ar', 'en', 'fr'] as const) {

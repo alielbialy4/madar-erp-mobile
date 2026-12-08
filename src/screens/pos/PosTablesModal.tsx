@@ -117,6 +117,14 @@ function normalizeTableRows(rows: unknown[]): TableRow[] {
   return rows.filter(isTableRow).map(sanitizeTableRow);
 }
 
+async function fetchTableRows(branchId: string): Promise<TableRow[]> {
+  const response = await diningAPI.listTablesForBranch(branchId);
+  if (response.status === 'error') {
+    throw new Error(response.message || 'تعذر جلب الطاولات');
+  }
+  return normalizeTableRows(extractArray<TableRow>(response));
+}
+
 function cartTotalsFromSaleItems(items: unknown[]): number {
   return items.reduce<number>((sum, raw) => {
     const item = raw as { quantity?: number; unit_price?: number; discount?: number };
@@ -320,6 +328,7 @@ export function PosTablesModal({
   const [status, setStatus] = useState<StatusKey>('all');
   const [hallFilter, setHallFilter] = useState<string>('all');
   const [loading, setLoading] = useState(false);
+  const [loadedBranchId, setLoadedBranchId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [tableCartsMap, setTableCartsMap] = useState<TableCartsRecord>({});
   const [gridWidth, setGridWidth] = useState(0);
@@ -331,6 +340,7 @@ export function PosTablesModal({
   const layoutWidth = gridWidth > 0 ? gridWidth : windowWidth - spacing.lg * 2;
   const cardWidth = Math.max(96, Math.floor((layoutWidth - gridGap * (gridCols - 1)) / gridCols));
   const pendingSet = useMemo(() => new Set(pendingSyncTableIds.map(String)), [pendingSyncTableIds]);
+  const isLoading = loading || (visible && Boolean(branchId) && loadedBranchId !== branchId);
 
   const load = useCallback(async () => {
     if (!branchId || !visible) return;
@@ -338,11 +348,8 @@ export function PosTablesModal({
     setMessage(null);
     try {
       // Keep status/hall filtering client-side so hall options don't disappear on status change.
-      const response = await diningAPI.listTablesForBranch(branchId);
-      if (response.status === 'error') {
-        throw new Error(response.message || 'تعذر جلب الطاولات');
-      }
-      setTables(normalizeTableRows(extractArray<TableRow>(response)));
+      setTables(await fetchTableRows(branchId));
+      setLoadedBranchId(branchId);
     } catch (err) {
       if (__DEV__) {
         console.error('[PosTablesModal] load tables failed', err instanceof Error ? err.stack : err);
@@ -357,8 +364,28 @@ export function PosTablesModal({
   const occupiedTableKey = locallyOccupiedIds.join('|');
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!visible || !branchId) return;
+    let cancelled = false;
+    void fetchTableRows(branchId).then((rows) => {
+      if (cancelled) return;
+      setTables(rows);
+      setMessage(null);
+    }).catch((err: unknown) => {
+      if (cancelled) return;
+      if (__DEV__) {
+        console.error('[PosTablesModal] load tables failed', err instanceof Error ? err.stack : err);
+      }
+      setMessage(normalizeApiError(err).message);
+      setTables([]);
+    }).finally(() => {
+      if (cancelled) return;
+      setLoadedBranchId(branchId);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [branchId, visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -619,14 +646,14 @@ export function PosTablesModal({
           ))}
         </ScrollView>
 
-        {loading && tables.length === 0 ? (
+        {isLoading && tables.length === 0 ? (
           <View style={s.loadingBox}>
             <ActivityIndicator size="large" color={c.primary} />
             <Text style={s.loadingText}>جاري تحميل الطاولات...</Text>
           </View>
         ) : null}
 
-        {!loading && filteredTables.length === 0 ? (
+        {!isLoading && filteredTables.length === 0 ? (
           <View style={s.emptyWrap}>
             <AppEmptyState title="لا توجد طاولات" message="جرّب تغيير الفلتر." />
           </View>
@@ -755,7 +782,7 @@ function createStyles(c: AppColors) {
     },
     filtersScroll: {
       ...flexRow,
-      direction: appContentDirection.direction,
+      writingDirection: appContentDirection.writingDirection,
       alignItems: 'center',
       gap: spacing.xs,
       paddingHorizontal: spacing.md,
@@ -764,7 +791,7 @@ function createStyles(c: AppColors) {
     },
     filterChip: {
       ...flexRow,
-      direction: appContentDirection.direction,
+      writingDirection: appContentDirection.writingDirection,
       alignItems: 'center',
       alignSelf: 'center',
       gap: 4,

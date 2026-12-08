@@ -3,8 +3,9 @@ import type { AuthSession, User } from '@/types/api';
 import { authAPI } from '@/api/auth';
 import { tenantAPI } from '@/api/tenant';
 import { setUnauthorizedHandler } from '@/api/client';
-import { secureGet, secureSet, storageKeys, storageSet } from '@/services/storage';
+import { storageKeys, withStorageTransaction } from '@/services/storage';
 import { clearLocalSessionData } from '@/services/session/clearLocalSessionData';
+import { activateSessionCredentials, beginSessionTransition, getSessionGeneration } from '@/services/session/generation';
 import { normalizeApiError } from '@/utils/errors';
 import { useBranchStore } from './branchStore';
 import { useThemeStore } from './themeStore';
@@ -26,40 +27,61 @@ type AuthState = {
   login: (input: LoginInput) => Promise<boolean>;
   refreshMe: () => Promise<void>;
   logout: () => Promise<void>;
-  clearLocalSession: () => Promise<void>;
+  clearLocalSession: (expectedGeneration?: number) => Promise<void>;
 };
 
-let sessionEpoch = 0;
-let storageQueue: Promise<void> = Promise.resolve();
-
-function enqueueSessionStorage<T>(task: () => Promise<T>): Promise<T> {
-  const run = storageQueue.then(task, task);
-  storageQueue = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
-
-async function persistSession(session: AuthSession, expectedEpoch: number): Promise<boolean> {
-  return enqueueSessionStorage(async () => {
-    if (expectedEpoch !== sessionEpoch) return false;
-    await secureSet(storageKeys.authSession, session);
-    if (expectedEpoch !== sessionEpoch) {
-      await clearLocalSessionData();
-      return false;
+async function persistSession(
+  session: AuthSession,
+  expectedEpoch: number,
+  options: { clearCredentialOnFailure?: boolean } = {},
+): Promise<boolean> {
+  return withStorageTransaction(async (storage) => {
+    if (expectedEpoch !== getSessionGeneration()) return false;
+    try {
+      // Commit the credential last so a partial metadata write can never create a restorable login.
+      await storage.set(storageKeys.cachedUser, session.user);
+      if (session.tenant_slug) await storage.set(storageKeys.tenantSlug, session.tenant_slug);
+      else await storage.delete(storageKeys.tenantSlug);
+      if (expectedEpoch !== getSessionGeneration()) return false;
+      if (options.clearCredentialOnFailure) await storage.set(storageKeys.authSessionInvalidated, true);
+      await storage.secureSet(storageKeys.authSession, session);
+      if (expectedEpoch !== getSessionGeneration()) {
+        await storage.secureDelete(storageKeys.authSession);
+        return false;
+      }
+      if (options.clearCredentialOnFailure) {
+        await storage.delete(storageKeys.authSessionInvalidated);
+        if (expectedEpoch !== getSessionGeneration()) {
+          await storage.set(storageKeys.authSessionInvalidated, true);
+          await storage.secureDelete(storageKeys.authSession);
+          return false;
+        }
+      }
+      return true;
+    } catch (error) {
+      // A login starts from a cleared session. Remove any token written by this transaction
+      // before allowing a later bootstrap to see it; keep the original storage error visible.
+      if (options.clearCredentialOnFailure) {
+        try {
+          await storage.set(storageKeys.authSessionInvalidated, true);
+        } catch {
+          // Continue attempting secure credential removal even if the tombstone store is unavailable.
+        }
+        try {
+          await storage.secureDelete(storageKeys.authSession);
+        } catch {
+          // The caller still fails closed in memory; cleanup errors must not mask the root cause.
+        }
+      }
+      throw error;
     }
-    await storageSet(storageKeys.cachedUser, session.user);
-    if (session.tenant_slug && expectedEpoch === sessionEpoch) {
-      await storageSet(storageKeys.tenantSlug, session.tenant_slug);
-    }
-    return expectedEpoch === sessionEpoch;
   });
 }
 
-async function refreshTenantThemeColor(): Promise<void> {
+async function refreshTenantThemeColor(expectedGeneration: number): Promise<void> {
   try {
     const response = await tenantAPI.getTheme();
+    if (expectedGeneration !== getSessionGeneration()) return;
     const primary = String((response.data as { primary_hex?: string | null } | undefined)?.primary_hex ?? '').trim();
     if (/^#([0-9a-fA-F]{6})$/.test(primary)) {
       useThemeStore.getState().setPrimaryHex(primary);
@@ -70,8 +92,8 @@ async function refreshTenantThemeColor(): Promise<void> {
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {
-  setUnauthorizedHandler(async () => {
-    await get().clearLocalSession();
+  setUnauthorizedHandler(async (snapshot) => {
+    await get().clearLocalSession(snapshot?.sessionGeneration);
   });
 
   return {
@@ -83,36 +105,55 @@ export const useAuthStore = create<AuthState>((set, get) => {
     error: null,
 
     bootstrap: async () => {
-      const epoch = ++sessionEpoch;
-      set({ bootstrapping: true });
-      const session = await secureGet<AuthSession>(storageKeys.authSession);
-      if (epoch !== sessionEpoch) return;
+      const epoch = beginSessionTransition();
+      set({ bootstrapping: true, token: null, user: null, tenantSlug: null });
+      let session: AuthSession | null;
+      try {
+        session = await withStorageTransaction(async (storage) => {
+          const invalidated = await storage.get<boolean>(storageKeys.authSessionInvalidated);
+          if (invalidated) {
+            await storage.secureDelete(storageKeys.authSession);
+            await storage.delete(storageKeys.authSessionInvalidated);
+            return null;
+          }
+          return storage.secureGet<AuthSession>(storageKeys.authSession);
+        });
+      } catch {
+        if (epoch === getSessionGeneration()) set({ bootstrapping: false });
+        return;
+      }
+      if (epoch !== getSessionGeneration()) return;
       if (!session?.token) {
         set({ bootstrapping: false, token: null, user: null });
         return;
       }
+      if (!activateSessionCredentials(epoch)) return;
       set({ token: session.token, user: session.user, tenantSlug: session.tenant_slug ?? null });
       await useBranchStore.getState().bootstrap(session.user);
-      if (epoch !== sessionEpoch) return;
-      void refreshTenantThemeColor();
+      if (epoch !== getSessionGeneration()) return;
+      void refreshTenantThemeColor(epoch);
       try {
         await get().refreshMe();
       } catch {
-        if (epoch === sessionEpoch) {
+        if (epoch === getSessionGeneration()) {
           set({ bootstrapping: false });
         }
       }
     },
 
     login: async ({ email, password, tenant_slug }) => {
-      const epoch = ++sessionEpoch;
-      set({ loading: true, error: null });
+      const epoch = beginSessionTransition();
+      set({ token: null, user: null, tenantSlug: null, loading: true, error: null });
       try {
-        await clearLocalSessionData();
-        if (epoch !== sessionEpoch) return false;
-        set({ token: null, user: null, tenantSlug: null });
+        await clearLocalSessionData(epoch);
+        if (epoch !== getSessionGeneration()) return false;
         const slug = tenant_slug?.trim();
-        if (slug) await storageSet(storageKeys.tenantSlug, slug);
+        await withStorageTransaction(async (storage) => {
+          if (epoch !== getSessionGeneration()) return;
+          if (slug) await storage.set(storageKeys.tenantSlug, slug);
+          else await storage.delete(storageKeys.tenantSlug);
+        });
+        if (epoch !== getSessionGeneration()) return false;
         const cleanEmail = email.trim();
         const response = await authAPI.login(
           {
@@ -121,19 +162,19 @@ export const useAuthStore = create<AuthState>((set, get) => {
           },
           slug ? { 'X-Tenant-Slug': slug } : undefined,
         );
-        if (epoch !== sessionEpoch) return false;
+        if (epoch !== getSessionGeneration()) return false;
         const token = response.data?.token;
         const user = response.data?.user;
         if (!token || !user) throw new Error(response.message || 'تعذر تسجيل الدخول');
         const session: AuthSession = { token, user, tenant_slug: slug || undefined };
-        const persisted = await persistSession(session, epoch);
-        if (!persisted || epoch !== sessionEpoch) return false;
+        const persisted = await persistSession(session, epoch, { clearCredentialOnFailure: true });
+        if (!persisted || !activateSessionCredentials(epoch) || epoch !== getSessionGeneration()) return false;
         set({ token, user, tenantSlug: slug || null, loading: false });
         await useBranchStore.getState().bootstrap(user);
-        void refreshTenantThemeColor();
+        void refreshTenantThemeColor(epoch);
         return true;
       } catch (error) {
-        if (epoch !== sessionEpoch) return false;
+        if (epoch !== getSessionGeneration()) return false;
         const normalized = normalizeApiError(error);
         set({ loading: false, error: normalized.message });
         return false;
@@ -141,16 +182,16 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     refreshMe: async () => {
-      const epoch = sessionEpoch;
+      const epoch = getSessionGeneration();
       const token = get().token;
       if (!token) return;
       const response = await authAPI.me();
-      if (epoch !== sessionEpoch || get().token !== token) return;
+      if (epoch !== getSessionGeneration() || get().token !== token) return;
       const user = response.data?.user;
       if (user) {
         const session: AuthSession = { token, user, tenant_slug: get().tenantSlug ?? undefined };
         const persisted = await persistSession(session, epoch);
-        if (!persisted || epoch !== sessionEpoch || get().token !== token) return;
+        if (!persisted || epoch !== getSessionGeneration() || get().token !== token) return;
         set({ user, bootstrapping: false });
         await useBranchStore.getState().bootstrap(user);
       } else {
@@ -159,20 +200,32 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     logout: async () => {
-      sessionEpoch += 1;
-      await enqueueSessionStorage(() => clearLocalSessionData());
+      const previous = get();
+      const oldToken = previous.token;
+      const oldTenantSlug = previous.tenantSlug;
+      const logoutGeneration = beginSessionTransition();
       set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
+      let cleanupError: unknown;
       try {
-        await authAPI.logout();
-      } catch {
-        // Local logout remains source of truth when the revoke call fails.
+        await clearLocalSessionData(logoutGeneration);
+      } catch (error) {
+        cleanupError = error;
       }
+      if (oldToken) {
+        // Revocation uses the captured old identity even if local cleanup failed or a new login began.
+        await Promise.race([
+          authAPI.logout({ token: oldToken, tenantSlug: oldTenantSlug }).catch(() => undefined),
+          new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+        ]);
+      }
+      if (cleanupError) throw cleanupError;
     },
 
-    clearLocalSession: async () => {
-      sessionEpoch += 1;
-      await enqueueSessionStorage(() => clearLocalSessionData());
+    clearLocalSession: async (expectedGeneration) => {
+      if (expectedGeneration !== undefined && expectedGeneration !== getSessionGeneration()) return;
+      beginSessionTransition();
       set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
+      await clearLocalSessionData(getSessionGeneration());
     },
   };
 });

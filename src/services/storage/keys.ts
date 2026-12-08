@@ -1,5 +1,6 @@
 export const storageKeys = {
   authSession: 'madar.auth.session',
+  authSessionInvalidated: 'madar.auth.session_invalidated',
   tenantSlug: 'madar.tenant.slug',
   tenantPrimaryHex: 'madar.tenant.primary_hex',
   activeBranch: 'madar.branch.active',

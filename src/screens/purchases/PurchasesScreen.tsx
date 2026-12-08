@@ -10,7 +10,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { isTablet } from '@/constants/responsive';
 import { statusTone } from '@/utils/statusTone';
-import { dateText, money } from '@/utils/format';
+import { dateText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 
 export function PurchasesScreen({ navigation }: { navigation: any }) {

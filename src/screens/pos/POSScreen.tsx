@@ -477,6 +477,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     allowManualDiscount,
     notes,
     restoreCartContext,
+    tx,
   ]);
 
   const handleSelectTakeaway = useCallback(() => {
@@ -501,7 +502,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       return;
     }
     switchToTakeaway();
-  }, [selectedTable, cart.length, setDiningTable, dialog]);
+  }, [selectedTable, cart.length, setDiningTable, dialog, tx]);
 
   const handleSelectDineIn = useCallback(() => {
     setTablesOpen(true);
@@ -526,7 +527,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setTablesOpen(false);
       setPosNotice(tx('mobile.pos.tableSelected', { name: table.name ?? tx('mobile.pos.table') }));
     },
-    [setDiningTable],
+    [setDiningTable, tx],
   );
 
   const handleTransferTableFromSheet = useCallback(
@@ -616,7 +617,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         return withoutSource.includes(table.id) ? withoutSource : [...withoutSource, table.id];
       });
     },
-    [cancelPendingTableDraftSync, mergeDiningTable, setDiningTable],
+    [cancelPendingTableDraftSync, mergeDiningTable, setDiningTable, tx],
   );
 
   const cartItemCount = useMemo(() => cart.reduce((sum, line) => sum + line.quantity, 0), [cart]);
@@ -883,7 +884,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     return () => {
       cancelled = true;
     };
-  }, [totals.total, manualDiscountAmount, checkoutTotals.gross, checkoutTotals.promotionDiscount, isOnline, selectedCustomer?.id, activeBranch?.id, coupons, appliedCoupon, setAppliedCoupon]);
+  }, [totals.total, manualDiscountAmount, checkoutTotals.gross, checkoutTotals.promotionDiscount, isOnline, selectedCustomer?.id, activeBranch?.id, coupons, appliedCoupon, setAppliedCoupon, tx]);
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
@@ -1176,9 +1177,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
       current === 'layaway' || current === 'split' || current === 'wallet' ? 'cash' : current,
     );
     setPaid(paymentType === 'credit' || paymentType === 'layaway' ? '0' : String(effectiveTotal));
-    checkoutClientUuidRef.current = createUuid();
     setCheckoutOpen(true);
-  }, [effectiveTotal, paymentType, registerMode, registerSessionReady, shift]);
+  }, [effectiveTotal, paymentType, registerMode, registerSessionReady, shift, tx]);
 
   const handleExitCategory = useCallback(() => {
     setShowCategoryCards(true);
@@ -1257,7 +1257,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     } finally {
       setDrawerBusy(false);
     }
-  }, [activeBranch?.id, catalogSettings, drawerBusy, toast]);
+  }, [activeBranch, catalogSettings, drawerBusy, toast, tx]);
 
   const shiftToolbarProps = useMemo(
     () => ({
@@ -1296,7 +1296,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           navigation.goBack();
         }
       });
-  }, [cart.length, navigation, dialog]);
+  }, [cart.length, navigation, dialog, tx]);
 
   const showCatalog = isTablet || mobileTab === 'catalog';
   const showCart = isTablet || mobileTab === 'cart';
@@ -1322,7 +1322,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     } catch (err) {
       setPosNotice(normalizeApiError(err).message);
     }
-  }, [activeBranch?.id, activeBranch?.name, cart, products, selectedTableName, catalogSettings]);
+  }, [activeBranch, cart, products, selectedTableName, catalogSettings, tx]);
 
   const handlePrintTableInvoice = useCallback(async () => {
     if (!activeBranch?.id) {
@@ -1357,8 +1357,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setPosNotice(normalizeApiError(err).message);
     }
   }, [
-    activeBranch?.id,
-    activeBranch?.name,
+    activeBranch,
     cart,
     categories,
     catalogSettings,
@@ -1369,7 +1368,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
     products,
     selectedTable,
     selectedTableName,
-    user?.name,
+    user,
+    tx,
   ]);
 
   const printKitchenAction = useCallback(() => {

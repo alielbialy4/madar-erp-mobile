@@ -8,7 +8,6 @@ import type { MoreStackParamList } from '@/types/navigation';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import {
   AppAmountInput,
-  AppBadge,
   AppButton,
   AppInput,
   AppPicker,
@@ -23,7 +22,7 @@ import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
-import { dateText, money, numberText } from '@/utils/format';
+import { dateText, money } from '@/utils/format';
 import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';

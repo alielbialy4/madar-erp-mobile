@@ -50,7 +50,6 @@ const INFLOW_KEYS = new Set([
 const OUTFLOW_KEYS = new Set(['refunds', 'payouts', 'cash_movements_out', 'withdrawals']);
 
 export function RegisterSessionDetailScreen({ route, navigation }: { route: { params: { id: string } }; navigation: any }) {
-  const c = useColors();
   const user = useAuthStore((state) => state.user);
   const canView = hasPermission(user, [
     'view_register_session_reconciliation',
@@ -189,9 +188,9 @@ export function RegisterSessionDetailScreen({ route, navigation }: { route: { pa
 }
 
 type EntryGroups = {
-  inflow: Array<[string, string | boolean | null]>;
-  outflow: Array<[string, string | boolean | null]>;
-  other: Array<[string, string | boolean | null]>;
+  inflow: [string, string | boolean | null][];
+  outflow: [string, string | boolean | null][];
+  other: [string, string | boolean | null][];
 };
 
 function InfoRow({ label, value, mono, tone }: { label: string; value: string; mono?: boolean; tone?: 'positive' | 'negative' | 'warning' }) {

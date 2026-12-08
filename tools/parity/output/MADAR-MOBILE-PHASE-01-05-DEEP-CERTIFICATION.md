@@ -3,13 +3,13 @@
 Date: 2026-12-08
 Overall status: **PARTIAL**
 Production deployment / store release: **NONE**
-Validated code commit on main: 558cef9518dabf06b3355272505d9b7ea4719e60 (origin/main verified equal). The source batch is pushed; exact-SHA checks were still running at the latest query.
+Validated Mobile source commit: 558cef9518dabf06b3355272505d9b7ea4719e60. Current Mobile main evidence commit: dc0fd79a002b92e0123885656e9d7961c432a4ed (origin/main verified equal). Exact-SHA Mobile gates passed for both commits.
 
 ## Executive result
 
 Recovered the local QA Backend and Expo Web runtime, implemented foundational session/branch race protections, and verified them with deterministic store/Axios regressions. Visible Chromium acceptance now covers synthetic cashier login/logout, branch and current-shift bootstrap, Dashboard, and a POS cart at desktop and phone widths. The target branch on shift-opening requests is now explicit and covered by an outbound-request regression.
 
-Phases 01–05 remain **PARTIAL**. The authenticated UI run used one synthetic cashier, one tenant, and one authorized branch; it did not submit checkout or create a business transaction. Two-branch/tenant isolation, broad screen and API acceptance, Android/iOS runtime, and printer verification remain open. Static route/key presence is not contract parity. Full lint and dependency audit remain open; Backend/Web main each retain one unrelated local E2E commit ahead of origin.
+Phases 01–05 remain **PARTIAL**. The authenticated UI run used one synthetic cashier, one tenant, and one authorized branch; it did not submit checkout or create a business transaction. Two-branch/tenant isolation, broad screen and API acceptance, Android/iOS runtime, and printer verification remain open. Static route/key presence is not contract parity. Full lint and dependency audit remain open. Backend, Web, and Mobile main are synchronized with origin; no deployment occurred.
 
 ## Recovered QA and safety boundary
 
@@ -26,7 +26,7 @@ The visible UI rejected a synthetic invalid email with 422, then authenticated a
 - Axios snapshots fence stale 401/read responses and classify stale mutations as committed, rejected, or outcome-unknown without automatic replay.
 - Layout direction uses a valid React Native Web style, i18n/font initialization has safe fallbacks, and print capture no longer expands the browser viewport.
 - POS table modal fetch/loading transition avoids synchronous state write from an effect.
-- Compatible lockfile updates reduced npm audit from the prior 17 advisories to 6; no force/major migration was applied.
+- Zod was upgraded from 3.25.76 to patched 4.6.7 after confirming the app uses three small validation schemas and the installed resolver supports Zod 4. TypeScript, unit, and Expo Web bundle checks passed; the audit high finding is cleared.
 
 Independent reviewer checked the session/branch queue edge after fixes and reported no remaining actionable issue in that focused path.
 
@@ -69,27 +69,27 @@ Detailed route/key and screen matrices: MADAR-MOBILE-API-KEY-ACCEPTANCE-MATRIX.j
 | Expo local-network policy | PASS |
 | Colors / UI adoption / locales | PASS |
 | Printer mobile inventory | PASS — 26 profile fields, 19 job fields |
-| Full ESLint (826 files) | FAIL — 122 errors, 43 warnings; 22 errors and 10 warnings on pre-existing lines of modified files; zero findings overlap added lines |
-| npm audit | REVIEW REQUIRED — 1 high, 5 moderate, 0 critical |
+| Full ESLint (826 files) | FAIL — 122 errors, 0 warnings (113 `set-state-in-effect`, 7 `refs`, 2 `immutability`; no rule suppression) |
+| npm audit | REVIEW REQUIRED — 0 high, 5 moderate, 0 critical |
+| Expo Web export | PASS — 5,495 modules bundled with `EXPO_PUBLIC_API_URL=http://back.test/api`; bundle output kept in `/tmp` |
 | Native Android/iOS runtime | BLOCKED |
 | Physical printer | BLOCKED |
 
-Remaining high is direct zod@3.25.76; available fix requires Zod 4. Five moderate items are in Expo/toolchain and Babel resolver paths; major changes were not attempted. Installed Node is v22.12.0 but project engine requires >=22.13.0.
+Five moderate findings remain in Expo 57/toolchain and Babel resolver paths. The audit's automatic Expo suggestion would downgrade the framework to Expo 52, so that incompatible major change was not applied. A preinstalled Node 22.23.1 meets the project engine requirement; Java, Android SDK, full Xcode, simulators, and authorized printer hardware remain unavailable.
 
 ## Source readiness and CI
 
-- Mobile code commit 558cef9518dabf06b3355272505d9b7ea4719e60 is on main and matches origin/main by `git ls-remote`.
-- Backend local main cce65a8e250d3e270e322c19a442813d066487d8 vs remote 42ab5bdc0d4482ed87ca397531881ea7fd7f45ac; Web local main a710c765c6252c25ce8a96b86f6d0f839552294d vs remote cdf830d53639e715d5271545dba2cb06ea6cfeff. Each local tree has one extra E2E commit; preserved, not modified. Discovery reports Backend/Web source readiness blocked.
-- The three push checks were running when queried for 558cef9518dabf06b3355272505d9b7ea4719e60: [Mobile Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106), [Mobile Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046), and [Mobile Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459). They were not awaited.
+- Mobile source commit 558cef9518dabf06b3355272505d9b7ea4719e60 is included on main; current origin/main is evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed.
+- Backend cce65a8e250d3e270e322c19a442813d066487d8 and Web a710c765c6252c25ce8a96b86f6d0f839552294d were reviewed and fast-forwarded to origin/main; Mobile evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed is current on origin/main. Discovery and parity checks pass with all repository mains synchronized.
+- Mobile source SHA 558cef9518dabf06b3355272505d9b7ea4719e60 passed [Parity Unit Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106), [Supplier Payment Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046), and [Financial PR Gate](https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459). Evidence SHA dc0fd79a002b92e0123885656e9d7961c432a4ed passed the same three gates (48126832560, 48126832515, 48126832724). Backend/Web gates were queued or running at the last query; no CI wait was performed.
 
 ## Open acceptance gates
 
 1. Provision a second synthetic branch and restricted test identity; verify A→B→A, revoked-branch denial, tenant isolation, and subscription denial without business writes.
 2. Verify a protected request using the revoked bearer is rejected and exercise logout during network failure.
-3. Reconcile Backend/Web source snapshots to remote main; rerun discovery and read-only freshness check.
-4. Complete request/response/persistence proof for foundational API keys; adjudicate all 34 statically missing field rows.
-5. Restore approved native SDK/device runtime; run Android/iOS startup, lifecycle, phone/tablet, theme, accessibility and printer scenarios.
-6. Reduce the full ESLint result from 122 errors/43 warnings to zero and review compatible dependency remediation, especially the direct Zod high advisory.
-7. Complete exact-SHA CI, representative API/record reconciliation, and broad UI acceptance before any Phase 01–05 closure.
+3. Complete request/response/persistence proof for foundational API keys; adjudicate all 34 statically missing field rows.
+4. Restore approved native SDK/device runtime; run Android/iOS startup, lifecycle, phone/tablet, theme, accessibility and printer scenarios.
+5. Reduce the full ESLint result from 122 errors/0 warnings to zero by addressing the cross-repository effect/ref patterns without weakening rules; review the remaining five moderate Expo/Babel advisories.
+6. Record Backend/Web exact-SHA gate outcomes when available; Mobile source and evidence gates passed. Continue representative API/record reconciliation and broad UI acceptance before any Phase 01–05 closure.
 
 Do not begin Phase 06 until these gates are resolved or explicitly accepted.

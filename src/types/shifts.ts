@@ -164,7 +164,7 @@ export type ShiftDetailedSummary = {
     note: string | null;
     created_at: string;
   }[];
-  sessions?: Array<{
+  sessions?: {
     id: string;
     status: string;
     cashier: { id: number | null; name: string | null };
@@ -173,7 +173,7 @@ export type ShiftDetailedSummary = {
     expected_cash: string;
     counted_cash: string | null;
     variance: string | null;
-  }>;
+  }[];
 };
 
 export type ActiveShiftExtended = {

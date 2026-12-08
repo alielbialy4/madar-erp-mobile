@@ -4,7 +4,7 @@
  * Template `label` values are i18n keys (same as web `nav.*`), translated at build time.
  */
 
-import i18n from '@/i18n';
+import { i18n } from '@/i18n';
 import { webLinkToNav, type SidebarNavAction } from './sidebarNavMap';
 
 type PlanFeatureKey = string;
@@ -621,11 +621,11 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  },
  ];
 
-function translateMenuLabels(items: SidebarMenuItem[]): SidebarMenuItem[] {
+function translateMenuLabels(items: SidebarMenuItem[], language?: string): SidebarMenuItem[] {
   return items.map((item) => ({
     ...item,
-    label: i18n.t(item.label),
-    subItems: item.subItems ? translateMenuLabels(item.subItems) : undefined,
+    label: i18n.t(item.label, language ? { lng: language } : undefined),
+    subItems: item.subItems ? translateMenuLabels(item.subItems, language) : undefined,
   }));
 }
 
@@ -634,10 +634,11 @@ export function buildSidebarMenu(
  hasPermission: HasPermission,
  viewMode?: string,
  hasFeature: HasFeature = () => true,
+  language?: string,
 ): SidebarMenuItem[] {
  const mode = normalizeViewMode(viewMode)
  const filtered = filterItems(SIDEBAR_MENU_TEMPLATE, isSuperAdmin, hasPermission, hasFeature, mode)
- return translateMenuLabels(filtered)
+ return translateMenuLabels(filtered, language)
 }
 
 export type MobileSidebarMenuItem = {
@@ -715,7 +716,8 @@ export function buildMobileSidebarMenu(
   hasPermission: HasPermission,
   viewMode?: string,
   hasFeature: HasFeature = () => true,
+  language?: string,
 ): MobileSidebarMenuItem[] {
-  const webMenu = buildSidebarMenu(isSuperAdmin, hasPermission, viewMode, hasFeature);
+  const webMenu = buildSidebarMenu(isSuperAdmin, hasPermission, viewMode, hasFeature, language);
   return dropEmptySections(toMobileItems(webMenu));
 }

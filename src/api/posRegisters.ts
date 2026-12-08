@@ -106,7 +106,7 @@ export type RegisterManagerDashboard = {
     variance_severity?: string | null
     sessions?: RegisterRollupSession[]
   } | null
-  registers?: Array<{
+  registers?: {
     uuid: string
     code: string
     name?: string
@@ -117,7 +117,7 @@ export type RegisterManagerDashboard = {
       expected_cash?: string | null
       cashier?: { id?: number; name?: string | null } | null
     } | null
-  }> | null
+  }[] | null
 }
 
 export const posRegistersAPI = {

@@ -9,9 +9,9 @@
       "path": "/Volumes/UGREEN/ERP/madar-back",
       "branch": "main",
       "sha": "cce65a8e250d3e270e322c19a442813d066487d8",
-      "originMainSha": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+      "originMainSha": "cce65a8e250d3e270e322c19a442813d066487d8",
       "sourceSnapshotSha": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3",
-      "localAheadByOne": true,
+      "localAheadByOne": false,
       "unrelatedLocalE2ECommitPreserved": true
     },
     "web": {
@@ -19,18 +19,18 @@
       "path": "/Volumes/UGREEN/ERP/front",
       "branch": "main",
       "sha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-      "originMainSha": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+      "originMainSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
       "sourceSnapshotSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-      "localAheadByOne": true,
+      "localAheadByOne": false,
       "unrelatedLocalE2ECommitPreserved": true
     },
     "mobile": {
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "sha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
       "sourceSnapshotSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
-      "originMainSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "originMainSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
       "remoteVerified": true,
       "codeCommitSha": "558cef9518dabf06b3355272505d9b7ea4719e60"
     },
@@ -45,18 +45,19 @@
     "Independent focused session/branch review completed with no remaining actionable finding.",
     "Evidence batch 305b047bac52ffb2182d3e2df0ae00995c5e5160 pushed to origin/main and verified by git ls-remote; historical source snapshot was 1d851f8743f18f4d4bebaf462e2c4311dea0a67b; current source is recorded below.",
     "Authenticated synthetic QA cashier login, protected branch/shift bootstrap, responsive Dashboard/POS cart inspection, and UI logout token-row deletion verified in isolated Chromium runtime; no business transaction created.",
-    "Explicit target-branch scope for mobile shift opening added and outbound request regression verifies X-Branch-Id plus matching body branch_id."
+    "Explicit target-branch scope for mobile shift opening added and outbound request regression verifies X-Branch-Id plus matching body branch_id.",
+    "Backend E2E QA tenant infrastructure commit cce65a8e250d3e270e322c19a442813d066487d8 and Web Playwright operations harness commit a710c765c6252c25ce8a96b86f6d0f839552294d are reviewed, fast-forwarded to origin/main, and verified; no deployment occurred.",
+    "Mobile source and evidence exact-SHA CI gates passed for 558cef9518dabf06b3355272505d9b7ea4719e60 and dc0fd79a002b92e0123885656e9d7961c432a4ed; current origin/main is dc0fd79a002b92e0123885656e9d7961c432a4ed."
   ],
   "blockedOrNotTested": [
     "Two-branch authenticated switching, revoked-branch denial, and cross-tenant record isolation.",
     "Live server authorization/persistence for global-view filtered shift opening; client request scope regression passes.",
     "Full field-by-field API contract and representative business record/ledger/inventory reconciliation.",
-    "Android/iOS native SDKs, builds, devices/simulators, and authorized QA printer.",
+    "Android/iOS native SDKs, builds, devices/simulators, and authorized QA printer; Node 22.23.1 is available and meets the project engine.",
     "Broad visual/functional acceptance for the remaining 172 of 175 inventoried screen paths.",
-    "Full ESLint reports 122 errors and 43 warnings across 826 files; 22 errors and 10 warnings remain in 15 modified files, all at pre-existing lines outside this change batch.",
-    "npm audit review remains open: 1 high and 5 moderate advisories; no major dependency migration was performed.",
-    "Backend and Web local main retain one preserved E2E commit each ahead of origin/main.",
-    "Exact-SHA GitHub checks for the current Mobile commit were in progress when this checkpoint was written."
+    "Full npm run lint reports 122 errors and 0 warnings across 826 files: 113 set-state-in-effect, 7 refs, and 2 immutability findings.",
+    "npm audit reports 0 high, 5 moderate, 0 critical after upgrading Zod to 4.6.7; Expo 57/Babel-related moderate findings remain.",
+    "Backend/Web exact-SHA push checks for the synchronized E2E commits were queued or in progress at the last query; no CI wait was performed."
   ],
   "preservation": {
     "unrelatedOriginalMobileWorkingTreeModified": false,
@@ -125,18 +126,18 @@
     },
     {
       "command": "npm run parity:discover",
-      "result": "PASS_WITH_SOURCE_READINESS_BLOCKER",
-      "details": "724 Backend routes, 675 Web and 466 Mobile service candidates; 1,469 unresolved static/runtime items; 118 source changes since prior scan; zero stale matrices. Mobile source snapshot 558cef9518dabf06b3355272505d9b7ea4719e60 is clean and synchronized; Backend/Web local main remain one preserved E2E commit ahead of origin. Printer discovery: 26 profile fields, 19 job fields, 3 Backend validation methods."
+      "result": "PASS",
+      "details": "724 Backend routes, 675 Web and 466 Mobile service candidates; 1,469 unresolved static/runtime items; 118 source changes since prior scan; zero stale matrices. Backend cce65a8, Web a710c76, and Mobile main dc0fd79 are synchronized to origin; Mobile source snapshot is 558cef9518dabf06b3355272505d9b7ea4719e60. Printer discovery: 26 profile fields, 19 job fields, 3 Backend validation methods."
     },
     {
       "command": "Full ESLint on src/**/*.{ts,tsx} App.tsx",
       "result": "FAIL_BASELINE",
-      "details": "826 files: 122 errors, 43 warnings. Among 29 modified source files: 22 errors and 10 warnings in 15 files; lint locations are unchanged/pre-existing lines (zero findings overlap added lines)."
+      "details": "826 files: 122 errors, 0 warnings (113 react-hooks/set-state-in-effect, 7 react-hooks/refs, 2 react-hooks/immutability). No lint rules were disabled."
     },
     {
       "command": "npm audit --json",
       "result": "REVIEW_REQUIRED",
-      "details": "6 advisories: 0 critical, 1 high, 5 moderate, 0 low."
+      "details": "5 advisories: 0 critical, 0 high, 5 moderate, 0 low. Direct Zod is 4.6.7; remaining findings are Expo/toolchain/Babel related."
     },
     {
       "command": "Expo Web Chromium runtime smoke",
@@ -160,13 +161,13 @@
     },
     {
       "command": "GitHub push checks for Mobile code SHA 558cef9518dabf06b3355272505d9b7ea4719e60",
-      "result": "IN_PROGRESS_AT_CHECKPOINT",
-      "details": "Exact SHA 558cef9518dabf06b3355272505d9b7ea4719e60: Parity Unit 48124795106, Supplier Payment 48124795046, and Financial PR 48124795459 were in progress when queried; CI was not awaited."
+      "result": "PASS",
+      "details": "Exact source SHA 558cef9518dabf06b3355272505d9b7ea4719e60: Parity Unit 48124795106, Supplier Payment 48124795046, and Financial PR 48124795459 all completed successfully."
     },
     {
       "command": "npm run parity:check",
-      "result": "BLOCKED_SOURCE_READINESS",
-      "details": "Contract, offline, and discovery checks pass; staleMatrices=[]; command remains blocked only because Backend/Web local main are not synchronized with origin/main."
+      "result": "PASS",
+      "details": "Product contract, offline safety, discovery freshness, repository main synchronization, and printer checks passed; staleMatrices=[]. Dynamic semantic contracts and runtime acceptance remain partial."
     },
     {
       "command": "GitHub workflow query for evidence commit 305b047bac52ffb2182d3e2df0ae00995c5e5160",
@@ -177,6 +178,21 @@
       "command": "Authenticated Mobile Chromium UI bootstrap/logout",
       "result": "PASS_WITH_OPTIONAL_THEME_403",
       "details": "Synthetic cashier login and logout; branch/current-shift reads 200, UI logout token row absent. Desktop/phone widths 1280/390 with no overflow; optional tenant theme endpoint 403; no business mutation."
+    },
+    {
+      "command": "GitHub push checks for Mobile evidence SHA dc0fd79a002b92e0123885656e9d7961c432a4ed",
+      "result": "PASS",
+      "details": "Exact evidence SHA dc0fd79a002b92e0123885656e9d7961c432a4ed: Parity Unit 48126832560, Supplier Payment 48126832515, and Financial PR 48126832724 all completed successfully."
+    },
+    {
+      "command": "Backend and Web exact-SHA push checks",
+      "result": "QUEUED_OR_IN_PROGRESS_AT_LAST_QUERY",
+      "details": "Backend cce65a8e250d3e270e322c19a442813d066487d8: Security Gate 48127614206 and Ordering Release Gate 48127614002 were queued. Web a710c765c6252c25ce8a96b86f6d0f839552294d: Frontend Security Gate 48127635799 was queued; NSIS production artifact build 48127635879 and Desktop MSIX artifact build 48127635601 were in progress. No CI wait; no production deployment or publication occurred."
+    },
+    {
+      "command": "Expo Web export",
+      "result": "PASS_BUNDLE_ONLY",
+      "details": "Actual Mobile source bundled 5,495 modules to /tmp/madar-mobile-expo-web-export using local QA API http://back.test/api and isolated QA tenant slug. Moti package-exports fallback warning; export completed. This is not runtime/native acceptance."
     }
   ],
   "dependencyAudit": {
@@ -184,13 +200,11 @@
     "counts": {
       "low": 0,
       "moderate": 5,
-      "high": 1,
+      "high": 0,
       "critical": 0,
-      "total": 6
+      "total": 5
     },
-    "remainingHighPackages": [
-      "zod 3.25.76; compatible fix requires Zod 4"
-    ],
+    "remainingHighPackages": [],
     "remainingModeratePackages": [
       "@expo/fingerprint",
       "babel-plugin-module-resolver",
@@ -199,9 +213,11 @@
       "minimatch"
     ],
     "appliedCompatibleUpdates": [
-      "npm audit fix without --force updated compatible lockfile dependencies; package.json unchanged"
+      "npm audit fix without --force updated compatible lockfile dependencies; package.json unchanged",
+      "Upgraded direct Zod to 4.6.7 after reviewing the three simple schema call sites; typecheck, unit suite, and Expo Web export passed."
     ],
-    "automaticMajorUpgradesApplied": false
+    "automaticMajorUpgradesApplied": false,
+    "reviewNote": "No Expo major downgrade was applied: npm audit suggests Expo 52.0.49 although the project is on Expo 57.0.34. Remaining moderate advisories need a compatible toolchain/plugin remediation review."
   },
   "remote": {
     "implementationCommitSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
@@ -235,18 +251,39 @@
       "sourceSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
       "mobileParityUnitGate": {
         "runId": "48124795106",
-        "status": "in_progress"
+        "status": "success"
       },
       "mobileSupplierPaymentGate": {
         "runId": "48124795046",
-        "status": "in_progress"
+        "status": "success"
       },
       "mobileFinancialPRGate": {
         "runId": "48124795459",
-        "status": "in_progress"
+        "status": "success"
       },
-      "allPassed": null
-    }
+      "allPassed": true
+    },
+    "currentRemoteMainSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
+    "currentRemoteMainVerified": true,
+    "latestEvidenceCommitSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
+    "latestEvidenceCommitVerified": true,
+    "latestEvidenceCommitCiResults": {
+      "sourceSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
+      "mobileParityUnitGate": {
+        "runId": "48126832560",
+        "status": "success"
+      },
+      "mobileSupplierPaymentGate": {
+        "runId": "48126832515",
+        "status": "success"
+      },
+      "mobileFinancialPRGate": {
+        "runId": "48126832724",
+        "status": "success"
+      },
+      "allPassed": true
+    },
+    "latestEvidenceBatchVerificationMethod": "git ls-remote origin refs/heads/main matched the evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed."
   },
   "nextPhasePolicy": "Do not begin Phase 03 automatically. At the start of every later phase, fetch current main SHAs, rediscover Backend/Web/Mobile contracts and fields, compare all prior unresolved items, and expand acceptance scope.",
   "startingMainShas": {
@@ -308,7 +345,7 @@
     "changedFilesSincePreviousScan": 118,
     "generatedStaleMatrices": 0,
     "status": "STRUCTURE CURRENT; runtime parity remains PARTIAL until evidence is recorded",
-    "mainReadinessStatus": "SOURCE STATE NOT READY: backend, web; Mobile main is synchronized."
+    "mainReadinessStatus": "ALL THREE REPOSITORY MAINS SYNCHRONIZED; runtime parity remains PARTIAL."
   },
   "nativeAndRuntimeEvidence": {
     "status": "PARTIAL",
@@ -580,19 +617,19 @@
   "mainReadiness": {
     "backend": {
       "localHead": "cce65a8e250d3e270e322c19a442813d066487d8",
-      "originMain": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
-      "ready": false,
-      "reason": "one preserved local E2E commit ahead"
+      "originMain": "cce65a8e250d3e270e322c19a442813d066487d8",
+      "ready": true,
+      "reason": "Reviewed QA infrastructure commit is fast-forwarded and verified on origin/main."
     },
     "web": {
       "localHead": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-      "originMain": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-      "ready": false,
-      "reason": "one preserved local E2E commit ahead"
+      "originMain": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+      "ready": true,
+      "reason": "Reviewed browser E2E harness commit is fast-forwarded and verified on origin/main."
     },
     "mobile": {
-      "localHeadAtCheckpointUpdate": "558cef9518dabf06b3355272505d9b7ea4719e60",
-      "originMainAtCheckpointUpdate": "558cef9518dabf06b3355272505d9b7ea4719e60",
+      "localHeadAtCheckpointUpdate": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
+      "originMainAtCheckpointUpdate": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
       "sourceSnapshotSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
       "ready": true
     }

@@ -16,7 +16,7 @@ import {
   AppSearchField,
   AppSelect,
 } from '@/components/ui';
-import { MadarSection, MadarSurface } from '@/components/madar';
+import { MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppErrorState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
 import {

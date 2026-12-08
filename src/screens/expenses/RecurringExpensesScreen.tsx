@@ -17,7 +17,7 @@ import { useNetworkStore } from '@/store/networkStore';
 import { spacing } from '@/constants/spacing';
 import { extractArray } from '@/utils/data';
 import { isManualExpenseCategory } from '@/utils/expenseCategories';
-import { dateText, money } from '@/utils/format';
+import { dateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import type { ExpenseCategory, RecurringExpense, RecurringExpensePage } from '@/types/expenses';
 import type { MoreStackParamList } from '@/types/navigation';

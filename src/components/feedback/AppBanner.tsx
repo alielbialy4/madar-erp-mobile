@@ -69,7 +69,7 @@ export function AppBanner({ message, tone = 'warning', icon, actionLabel, onActi
           paddingTop: 2,
         },
       }),
-    [c.surface, palette],
+    [c.surface, c.text, palette],
   );
 
   return (

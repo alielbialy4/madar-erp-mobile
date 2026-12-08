@@ -1,5 +1,5 @@
 /** Auth copy via i18n — keys align with front/src/locales (auth.*). */
-import i18n from '@/i18n';
+import { i18n } from '@/i18n';
 
 export const authCopy = {
   get brandName() {

@@ -20,7 +20,6 @@ function amount(value: unknown): number {
 
 /** Dense sales index row — Stripe/Linear scanning density. */
 export function SaleInvoiceCard({ sale, onPress, selected }: Props) {
-  const c = useColors();
   const customer = sale.customer?.name ?? 'عميل نقدي';
   const total = amount(sale.total);
   const paid = amount(sale.paid);

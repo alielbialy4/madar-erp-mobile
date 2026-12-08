@@ -73,7 +73,7 @@ export type Payslip = {
 };
 
 export type PayrollPaymentPayload = {
-  payments: Array<{
+  payments: {
     payslip_id: number;
     vault_id?: string;
     financial_account_id?: string;
@@ -82,7 +82,7 @@ export type PayrollPaymentPayload = {
     paid_at?: string;
     reference?: string;
     idempotency_key: string;
-  }>;
+  }[];
   vault_id?: string;
   financial_account_id?: string;
   idempotency_key?: string;
@@ -106,7 +106,7 @@ export const hrAPI = {
     bulk: (payload: {
       branch_id: string;
       date: string;
-      rows: Array<{ user_id: number; status: AttendanceStatus; check_in?: string; notes?: string }>;
+      rows: { user_id: number; status: AttendanceStatus; check_in?: string; notes?: string }[];
     }) => post<{ updated?: number }>('/hr/attendance/bulk', payload),
     summary: (params: { user_id: number; year: number; month: number; branch_id?: string }) =>
       get<Record<string, unknown>>('/hr/attendance/summary', params),

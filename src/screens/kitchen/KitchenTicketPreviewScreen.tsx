@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { AppScreen } from '@/components/layout';
 import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
-import { MadarSection, MadarSurface } from '@/components/madar';
+import { MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { kitchenAPI } from '@/api/kitchen';

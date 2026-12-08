@@ -2,7 +2,7 @@ import type { MobileSidebarMenuItem } from './buildSidebarMenu';
 import type { SidebarNavAction } from './sidebarNavMap';
 import { webLinkToNav } from './sidebarNavMap';
 import { tu } from '@/i18n/tu';
-import i18n from '@/i18n';
+import { i18n } from '@/i18n';
 
 export type MoreHubGroupId =
   | 'operations'

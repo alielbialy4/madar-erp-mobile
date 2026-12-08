@@ -36,7 +36,7 @@ export function SidebarPanel({
   expandActiveGroups = false,
 }: SidebarPanelProps) {
   const c = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const dialog = useAppDialog();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
@@ -44,10 +44,11 @@ export function SidebarPanel({
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
   const isSuperAdmin = Boolean(user?.is_super_admin);
+  const language = i18n.resolvedLanguage ?? i18n.language;
 
   const menu = useMemo(
-    () => buildMobileSidebarMenu(isSuperAdmin, (perm) => hasPermission(user, perm), viewMode, (feature) => hasFeature(user, feature)),
-    [isSuperAdmin, user, viewMode],
+    () => buildMobileSidebarMenu(isSuperAdmin, (perm) => hasPermission(user, perm), viewMode, (feature) => hasFeature(user, feature), language),
+    [isSuperAdmin, user, viewMode, language],
   );
 
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});

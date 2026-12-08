@@ -52,7 +52,7 @@ export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props)
         setExpected(null);
       }
     })();
-  }, [visible]);
+  }, [onClose, visible]);
 
   const close = async () => {
     const sessionId = await getActiveRegisterSessionId();

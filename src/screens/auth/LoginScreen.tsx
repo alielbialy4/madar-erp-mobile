@@ -22,7 +22,6 @@ import { responsive } from '@/constants/responsive';
 import { env } from '@/config/env';
 import { useAuthStore } from '@/store/authStore';
 import { useColors } from '@/hooks/useColors';
-import { useLocaleStore } from '@/store/localeStore';
 
 type LoginForm = {
   tenant_slug?: string;
@@ -33,7 +32,6 @@ type LoginForm = {
 export function LoginScreen() {
   const { t } = useTranslation();
   const c = useColors();
-  const language = useLocaleStore((s) => s.language);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
@@ -52,7 +50,7 @@ export function LoginScreen() {
         email: z.string().min(1, t('auth.emailRequired')).email(t('auth.emailInvalid')),
         password: z.string().min(6, t('auth.passwordMinLength')),
       }),
-    [t, language],
+    [t],
   );
 
   const keyboardVerticalOffset = Platform.OS === 'ios' ? insets.top : 0;

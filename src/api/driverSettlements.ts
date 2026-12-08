@@ -26,7 +26,7 @@ export type DriverSettlementDepositContext = {
     drawer_ledger_enabled?: boolean;
   } | null;
   default_deposit_target: DriverSettlementDepositTarget;
-  available_vaults: Array<{ id: string; name: string }>;
+  available_vaults: { id: string; name: string }[];
 };
 
 export type DriverSettlementUnsettledRow = {

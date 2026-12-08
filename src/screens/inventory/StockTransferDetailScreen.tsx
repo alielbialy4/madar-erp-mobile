@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { stockTransfersAPI } from '@/api/stockTransfers';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
-import { dateText, numberText , asText } from '@/utils/format';
+import { dateText, numberText, asText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 

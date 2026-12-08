@@ -15,24 +15,32 @@
     "mobile": {
       "branch": "main",
       "codeSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
-      "originMainSha": "558cef9518dabf06b3355272505d9b7ea4719e60",
-      "verifiedRemote": true
+      "originMainSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
+      "verifiedRemote": true,
+      "inSync": true,
+      "inSyncWithOriginMain": true
     },
     "backend": {
       "branch": "main",
       "localHead": "cce65a8e250d3e270e322c19a442813d066487d8",
-      "originMain": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+      "originMain": "cce65a8e250d3e270e322c19a442813d066487d8",
       "sourceSnapshotSha": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3",
-      "inSync": false,
-      "localE2EWorkPreserved": true
+      "inSync": true,
+      "localE2EWorkPreserved": true,
+      "originMainSha": "cce65a8e250d3e270e322c19a442813d066487d8",
+      "inSyncWithOriginMain": true,
+      "localAheadByOne": false
     },
     "web": {
       "branch": "main",
       "localHead": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-      "originMain": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+      "originMain": "a710c765c6252c25ce8a96b86f6d0f839552294d",
       "sourceSnapshotSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
-      "inSync": false,
-      "localE2EWorkPreserved": true
+      "inSync": true,
+      "localE2EWorkPreserved": true,
+      "originMainSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+      "inSyncWithOriginMain": true,
+      "localAheadByOne": false
     }
   },
   "statusVocabulary": [
@@ -411,11 +419,11 @@
         "src/api",
         "src/types"
       ],
-      "existingImplementation": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend/Web local branches are ahead of origin.",
+      "existingImplementation": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend and Web main are now synchronized with origin; dynamic contract mapping and persistence verification remain incomplete.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend/Web local branches are ahead of origin.",
+      "actualDiscrepancy": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend and Web main are now synchronized with origin; dynamic contract mapping and persistence verification remain incomplete.",
       "severity": "P1",
-      "requiredCorrection": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend/Web local branches are ahead of origin.",
+      "requiredCorrection": "Static inventory is current to recorded local snapshots; request builders, dynamic rules, response normalization, auth and persistence are not all mapped. Backend and Web main are now synchronized with origin; dynamic contract mapping and persistence verification remain incomplete.",
       "requiredRegression": [
         "npm run parity:discover",
         "npm run test:parity-discovery"
@@ -702,11 +710,11 @@
         "src/**/*.tsx",
         "App.tsx"
       ],
-      "existingImplementation": "Global ESLint reports 122 errors and 43 warnings across 826 files. Modified files contain 22 errors and 10 warnings across 15 files, all on pre-existing lines; no finding overlaps added lines in this batch.",
+      "existingImplementation": "The full npm run lint command covers 826 files and currently reports 122 errors and 0 warnings: 113 set-state-in-effect, 7 refs, and 2 immutability findings.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Global ESLint reports 122 errors and 43 warnings across 826 files. Modified files contain 22 errors and 10 warnings across 15 files, all on pre-existing lines; no finding overlaps added lines in this batch.",
+      "actualDiscrepancy": "The full npm run lint command covers 826 files and currently reports 122 errors and 0 warnings: 113 set-state-in-effect, 7 refs, and 2 immutability findings.",
       "severity": "P1",
-      "requiredCorrection": "Resolve repository-wide React hook/immutability/unused-variable findings without disabling rules; target zero errors and zero warnings.",
+      "requiredCorrection": "Resolve all remaining repository-wide React hook/ref/immutability findings without disabling or weakening rules; target zero errors and zero warnings.",
       "requiredRegression": [
         "npm run lint"
       ],
@@ -731,16 +739,16 @@
         "package.json",
         "package-lock.json"
       ],
-      "existingImplementation": "Compatible lockfile updates reduced audit to six; one high Zod and five moderate Expo/toolchain/plugin advisories remain.",
+      "existingImplementation": "Direct Zod was upgraded from 3.25.76 to 4.6.7; current npm audit has 0 high and 5 moderate advisories.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Compatible lockfile updates reduced audit to six; one high Zod and five moderate Expo/toolchain/plugin advisories remain.",
+      "actualDiscrepancy": "Five moderate advisories remain in Expo 57/toolchain/Babel paths. npm audit proposes Expo 52.0.49 as a major downgrade; no incompatible framework downgrade was applied.",
       "severity": "P1",
-      "requiredCorrection": "Compatible lockfile updates reduced audit to six; one high Zod and five moderate Expo/toolchain/plugin advisories remain.",
+      "requiredCorrection": "Review compatible updates or documented mitigations for the five remaining moderate findings, preserving the current Expo 57 framework and verifying installed/runtime compatibility.",
       "requiredRegression": [
         "npm audit --json"
       ],
       "requiredRuntimeVerification": [
-        "Evaluate Zod 3→4 and Expo/plugin major changes with full compatibility and native-build evidence"
+        "Run full unit and type checks plus supported Expo/native build after any toolchain dependency change."
       ],
       "dependencies": [],
       "status": "PARTIAL",
@@ -761,21 +769,24 @@
       "mobileFiles": [
         "Mobile main"
       ],
-      "existingImplementation": "Mobile is verified on origin/main. Backend and Web local main each have one preserved E2E commit not on origin; discovery flags both roots out of sync.",
+      "existingImplementation": "Backend cce65a8e250d3e270e322c19a442813d066487d8, Web a710c765c6252c25ce8a96b86f6d0f839552294d, and Mobile dc0fd79a002b92e0123885656e9d7961c432a4ed are on main and match origin/main; parity:check reports all roots synchronized and zero stale matrices.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Mobile is verified on origin/main. Backend and Web local main each have one preserved E2E commit not on origin; discovery flags both roots out of sync.",
+      "actualDiscrepancy": "None for source readiness; semantic API and runtime parity remain separate open requirements.",
       "severity": "P1",
-      "requiredCorrection": "Mobile is verified on origin/main. Backend and Web local main each have one preserved E2E commit not on origin; discovery flags both roots out of sync.",
+      "requiredCorrection": "Keep all three main branches synchronized and rerun npm run parity:check after future source changes.",
       "requiredRegression": [
-        "parity:discover output"
+        "npm run parity:check",
+        "npm run parity:discover"
       ],
       "requiredRuntimeVerification": [
-        "Reconcile preserved commits, refetch source main and rerun discovery/check"
+        "Exact local HEAD/origin/main SHA equality in discovery output"
       ],
       "dependencies": [],
-      "status": "BLOCKED",
+      "status": "VERIFIED",
       "evidenceReferences": [
-        "MADAR-MOBILE-IMPLEMENTATION-CHECKPOINT.json"
+        "MADAR-MOBILE-IMPLEMENTATION-CHECKPOINT.json",
+        "npm run parity:discover output",
+        "npm run parity:check output"
       ]
     },
     {
@@ -789,23 +800,31 @@
       "mobileFiles": [
         ".github/workflows"
       ],
-      "existingImplementation": "Mobile source commit 558cef9518dabf06b3355272505d9b7ea4719e60 is present on origin/main. Exact-SHA Parity Unit, Supplier Payment, and Financial PR push checks were running at the last query.",
+      "existingImplementation": "Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed are present on origin/main; all three exact-SHA push gates passed for both commits.",
       "expectedImplementation": "Meet the phase requirement with source, deterministic regression, applicable visible UI/runtime evidence, and persisted-state proof where the workflow writes data.",
-      "actualDiscrepancy": "Current exact-SHA checks have not been awaited; prior source-commit results do not substitute for this SHA.",
+      "actualDiscrepancy": "No outstanding Mobile CI failure; Backend/Web push gates for their newly synchronized commits were queued or running at the last non-blocking query.",
       "severity": "P1",
-      "requiredCorrection": "Record results if available; do not delay source work solely to wait for CI.",
+      "requiredCorrection": "Record Backend/Web exact-SHA results when available; do not wait for CI to proceed with independent source work.",
       "requiredRegression": [
-        "GitHub runs 47996657734, 47996657745, 47996657838"
+        "48124795106",
+        "48124795046",
+        "48124795459",
+        "48126832560",
+        "48126832515",
+        "48126832724"
       ],
       "requiredRuntimeVerification": [
-        "Record completed exact-SHA results; do not label pending checks PASS"
+        "Exact-SHA GitHub result query for Mobile source and evidence commits"
       ],
       "dependencies": [],
-      "status": "IN PROGRESS",
+      "status": "VERIFIED",
       "evidenceReferences": [
-        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657734",
-        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657745",
-        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/47996657838"
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795106",
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795046",
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48124795459",
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48126832560",
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48126832515",
+        "https://github.com/alielbialy4/madar-erp-mobile/actions/runs/48126832724"
       ]
     },
     {

@@ -61,7 +61,7 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     } finally {
       setSubmitting(false);
     }
-  }, [navigation, notes, warehouseId]);
+  }, [navigation, notes, toast, warehouseId]);
 
   if (!canOperateDocuments) {
     return (

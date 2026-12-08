@@ -2,7 +2,7 @@
 
 Date: 2026-12-08
 Status: **PARTIAL**
-Validated Mobile source: 558cef9518dabf06b3355272505d9b7ea4719e60 (main; remote main matches).
+Validated Mobile source: 558cef9518dabf06b3355272505d9b7ea4719e60. Current evidence commit: dc0fd79a002b92e0123885656e9d7961c432a4ed (origin/main matches).
 
 ## Available local runtime
 
@@ -16,7 +16,7 @@ Validated Mobile source: 558cef9518dabf06b3355272505d9b7ea4719e60 (main; remote 
 
 | Requirement | Observed | Status |
 |---|---|---|
-| Node | v22.12.0; package requires >=22.13.0 | PARTIAL |
+| Node | v22.23.1 available in the existing Herd NVM installation; package requires >=22.13.0 | PASS |
 | Java | /usr/bin/java exists but java -version fails | BLOCKED |
 | Android SDK / adb / emulator / sdkmanager | Not found | BLOCKED |
 | Android Studio | Not found | BLOCKED |
@@ -24,6 +24,12 @@ Validated Mobile source: 558cef9518dabf06b3355272505d9b7ea4719e60 (main; remote 
 | Authorized printer | None available | BLOCKED |
 
 No SDK installation or paid native build was attempted. No Android/iOS build or native session completed.
+
+## Latest build check
+
+- Expo Web export succeeded with the actual Mobile source, using `EXPO_PUBLIC_API_URL=http://back.test/api` and the isolated QA tenant slug. Metro bundled 5,495 modules and emitted a 15 MB web bundle to `/tmp/madar-mobile-expo-web-export`.
+- Metro emitted a Moti package-exports fallback warning; it fell back to file resolution and completed the export. The output is a bundle check, not a new interactive runtime session or native acceptance.
+- `npm run test:expo-network-policy` passed. No production API URL or live payment integration was configured for the export.
 
 ## Runtime actions and boundaries
 

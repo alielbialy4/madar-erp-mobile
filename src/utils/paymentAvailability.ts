@@ -16,17 +16,16 @@ type Input = {
   online: boolean;
 };
 
-const CONFIGURABLE = [
-  'cash',
-  'card',
-  'electronic_wallet',
-  'instapay',
-  'bank_transfer',
-  'payment_gateway',
-  'wallet',
-  'credit',
-  'layaway',
-] as const;
+type ConfigurablePaymentMethod =
+  | 'cash'
+  | 'card'
+  | 'electronic_wallet'
+  | 'instapay'
+  | 'bank_transfer'
+  | 'payment_gateway'
+  | 'wallet'
+  | 'credit'
+  | 'layaway';
 
 const SPLIT_LINE_METHODS = new Set<string>([
   'cash',
@@ -44,7 +43,7 @@ export function selectMobilePaymentMethods(input: Input): {
 } {
   const available = new Set<string>();
   const policy = input.branchSettings?.pos_accepted_payment_methods;
-  const permits = (method: (typeof CONFIGURABLE)[number]) => {
+  const permits = (method: ConfigurablePaymentMethod) => {
     if (!input.branchId) return false;
     if (!policy || typeof policy !== 'object' || Array.isArray(policy)) return true;
     return (policy as Record<string, unknown>)[method] === true;

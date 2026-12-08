@@ -79,7 +79,7 @@ export function MainTabs() {
   }, [showTabletSidebar]);
 
   const menu = useMemo(
-    () => buildMobileSidebarMenu(isSuperAdmin, (perm) => hasPermission(user, perm), viewMode, (feature) => hasFeature(user, feature)),
+    () => buildMobileSidebarMenu(isSuperAdmin, (perm) => hasPermission(user, perm), viewMode, (feature) => hasFeature(user, feature), language),
     [isSuperAdmin, user, viewMode, language],
   );
 

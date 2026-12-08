@@ -26,7 +26,6 @@ const scopeOptions: SelectOption[] = [
 ];
 
 type PendingAction = { type: 'activate' | 'close' | 'delete'; budget: Budget } | null;
-const money = (value: unknown) => Number(value ?? 0).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const statusLabel = (status: BudgetStatus) => ({ draft: 'مسودة', active: 'نشط', closed: 'مغلق' })[status];
 const statusTone = (status: BudgetStatus): 'default' | 'success' | 'warning' => status === 'active' ? 'success' : status === 'closed' ? 'default' : 'warning';
 

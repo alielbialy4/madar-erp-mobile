@@ -109,11 +109,10 @@ export const useBranchStore = create<BranchState>((set, get) => ({
         if (state.viewMode === 'global') {
           return { branches, activeBranch: null, loading: false, viewMode: 'global' };
         }
-        const activeBranch =
-          state.activeBranch ??
-          branches.find((branch) => branch.id === state.activeBranch?.id) ??
-          branches[0] ??
-          null;
+        const matching = state.activeBranch
+          ? branches.find((branch) => branch.id === state.activeBranch?.id)
+          : undefined;
+        const activeBranch = matching ?? branches[0] ?? null;
         return { branches, activeBranch, loading: false, viewMode: 'branch' };
       });
       const { activeBranch, viewMode } = get();

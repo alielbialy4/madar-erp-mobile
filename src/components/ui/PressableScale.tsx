@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 type Props = PressableProps & {
@@ -18,7 +18,7 @@ export function PressableScale({
   onPressOut,
   ...rest
 }: Props) {
-  const scaleRef = useRef(new Animated.Value(1)).current;
+  const [scaleRef] = useState(() => new Animated.Value(1));
 
   const handlePressIn = useCallback(
     (e: Parameters<NonNullable<PressableProps['onPressIn']>>[0]) => {

@@ -1,4 +1,4 @@
-import React, { PropsWithChildren, useRef, useCallback } from 'react';
+import React, { PropsWithChildren, useState, useCallback } from 'react';
 import { Animated, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
@@ -13,7 +13,7 @@ type Props = PropsWithChildren<{
 
 export function AppCard({ children, style, padded = true, onPress, elevated = false, variant = 'default' }: Props) {
   const c = useColors();
-  const scaleRef = useRef(new Animated.Value(1)).current;
+  const [scaleRef] = useState(() => new Animated.Value(1));
 
   const handlePressIn = useCallback(() => {
     if (onPress) {

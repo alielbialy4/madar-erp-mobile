@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
@@ -22,7 +22,7 @@ type Props = {
 
 export function ModuleCard({ title, subtitle, icon, iconColor, iconBg, badge, badgeTone, onPress, disabled }: Props) {
   const c = useColors();
-  const scaleRef = useRef(new Animated.Value(1)).current;
+  const [scaleRef] = useState(() => new Animated.Value(1));
 
   const handlePressIn = useCallback(() => {
     if (onPress && !disabled) {

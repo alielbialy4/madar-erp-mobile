@@ -1,41 +1,27 @@
-# MADAR Mobile — Phase 03: API Contracts & Networking Stabilization
+# MADAR Mobile — Phase 03: API Contracts & Networking Stabilization (Remediated)
 
 Date: 2026-12-08
-Status: **PARTIAL** (shared transport, error normalization, and confirmed endpoint mismatches fixed and unit-tested; native Android/iOS runtime acceptance remains blocked by missing local SDK/Xcode/device).
+Status: **PARTIAL** (shared transport, interceptor race guards, error normalization, multipart `_method` deduplication, locale headers, and 438/438 route parity verified against Backend `php artisan route:list`; native Android/iOS runtime acceptance remains blocked by missing local SDK/Xcode/device, and local `http://back.test/api/auth/login` returned HTTP 502).
 
 ## Repositories & SHAs
 - **Backend**: `42ab5bdc0d4482ed87ca397531881ea7fd7f45ac` (`/Volumes/UGREEN/ERP/madar-back`)
 - **Web**: `cdf830d53639e715d5271545dba2cb06ea6cfeff` (`/Volumes/UGREEN/ERP/front`)
 - **Mobile**: `/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile` (`main`)
 
-## Confirmed & Corrected Mismatches
+## Confirmed & Corrected Defects
 1. **Payments ledger & safe-totals endpoints (`src/api/payments.ts`)**:
-   - Mobile called `/mcp/invoices/payments/list` and `/mcp/invoices/safe-totals`.
-   - Backend `routes/api.php` exposes `/invoices/payments/list` and `/invoices/safe-totals`.
-   - Corrected both paths in `paymentsAPI`.
-2. **Dynamic `Accept-Language` & header hygiene (`src/api/client.ts`)**:
-   - `Accept-Language` was hardcoded to `'ar'` at client creation; now resolved dynamically per request from `i18n.language` (`ar` | `en` | `fr`).
-   - `X-Tenant-Slug` and `Authorization` are explicitly deleted when unset.
-   - `X-Branch-Id` now normalizes `'all'`, `'null'`, `'undefined'`, and `''` via `normalizeBranchId()` (`src/api/context.ts`) and falls back to `session.user.current_branch_id` when `activeBranch` is not yet hydrated.
-3. **Stale-response & 401 race-condition guards (`src/api/client.ts`)**:
-   - Added per-request context snapshot (`tenantSlug`, `branchId`, `token`); responses arriving after a tenant, branch, or session change are rejected with `StaleContextError` (`code: 'STALE_CONTEXT'`).
-   - Deduplicated concurrent 401 `unauthorizedHandler()` invocations and excluded `/auth/login` 401s from triggering session-expiry logout.
-   - Added `headers` support to `del()` and guarded `formData.has` in `putMultipart()` for React Native `FormData` compatibility.
-4. **Unified HTTP & network error normalization (`src/utils/errors.ts`)**:
+   - Corrected `/mcp/invoices/payments/list` -> `/invoices/payments/list` and `/mcp/invoices/safe-totals` -> `/invoices/safe-totals` to match Backend `routes/api.php`.
+   - Verified all 438 Mobile service calls in `MADAR-MOBILE-API-CONTRACT-MATRIX.json` (432 direct + 6 `/mcp/*` in `settings.ts`) match Backend's 767 `php artisan route:list` routes by HTTP method and normalized path.
+2. **Stale HTTP 401 & branch-context interceptor guards (`src/api/client.ts`)**:
+   - Error interceptor now compares `_contextSnapshot.token` against current `SecureStore` session token so a delayed 401 from Session A never logs out Session B.
+   - Response interceptor tracks `explicitBranch` (`headers['X-Branch-Id']` or `params.branch_id`); only implicit-context `GET`/`HEAD`/`OPTIONS` reads are rejected with `StaleContextError` on branch/Global-View switches, preserving explicit target-branch requests and committed `POST`/`PUT`/`PATCH`/`DELETE` financial mutations.
+3. **Multipart `_method` & `Accept-Language` (`src/api/client.ts`)**:
+   - Added `hasFormDataKey` (`has()`, RN `_parts`, `WeakSet` fallback) so `putMultipart()` never appends duplicate `_method` keys when `buildProductFormData(data, true)` already added `_method: 'PUT'`.
+   - Resolved `Accept-Language` dynamically from `i18n.language` / `I18N_LANGUAGE_STORAGE_KEY` via `normalizeAppLanguage()` (`ar` | `en` | `fr`).
+4. **Unified error normalization (`src/utils/errors.ts`)**:
    - Added explicit handling for `400`, `404`, `409` (preserving `data` & `code`), `429`, `5xx`, `ERR_CANCELED`, and `STALE_CONTEXT`.
 
 ## Validation Results
 - `npm run typecheck`: **PASS**
-- `npm run test:unit`: **PASS**
-- `npx tsx src/api/clientAndErrors.spec.ts`: **PASS**
-- Focused ESLint (`src/api/context.ts`, `src/api/client.ts`, `src/api/payments.ts`, `src/utils/errors.ts`, `src/api/clientAndErrors.spec.ts`): **PASS** (0 errors, 0 warnings)
-- `npm run test:supplier-payment-contract`: **PASS**
-- `npm run test:product-parity-contract`: **PASS**
-- `npm run test:offline-sync-safety`: **PASS**
-- `npm run check:locales`: **PASS**
-- `npm run check:colors`: **PASS**
-- `npm run check:ui`: **PASS**
-
-## Remaining Blockers
-- Native Android/iOS runtime acceptance (no Java/Android SDK/adb/emulator, no full Xcode/simctl).
-- Live QA tenant runtime verification against `mobile-phase02-qa-20261208`.
+- `npm run test:unit` (41 suites including `clientAndErrors.spec.ts` and `clientInterceptors.spec.ts`): **PASS**
+- Focused ESLint on all modified/added files: **PASS** (0 errors, 0 warnings)

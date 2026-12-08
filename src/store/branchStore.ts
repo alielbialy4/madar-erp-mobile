@@ -26,6 +26,7 @@ async function readInitialViewMode(): Promise<ViewMode> {
 }
 
 let autoSingleBranchBootstrapped = false;
+let branchEpoch = 0;
 
 /** Mirrors front BranchSwitcher auto-select for single-branch users without global access. */
 async function maybeAutoSelectSingleBranch(
@@ -101,10 +102,13 @@ export const useBranchStore = create<BranchState>((set, get) => ({
   },
 
   loadBranches: async () => {
+    const epoch = branchEpoch;
     set({ loading: true });
     try {
       const response = await branchesAPI.listAccessible();
+      if (epoch !== branchEpoch) return;
       const branches = response.data?.branches ?? [];
+      let revokedStoredBranch = false;
       set((state) => {
         if (state.viewMode === 'global') {
           return { branches, activeBranch: null, loading: false, viewMode: 'global' };
@@ -112,9 +116,17 @@ export const useBranchStore = create<BranchState>((set, get) => ({
         const matching = state.activeBranch
           ? branches.find((branch) => branch.id === state.activeBranch?.id)
           : undefined;
+        if (state.activeBranch && !matching) {
+          revokedStoredBranch = true;
+        }
         const activeBranch = matching ?? branches[0] ?? null;
         return { branches, activeBranch, loading: false, viewMode: 'branch' };
       });
+      if (revokedStoredBranch) {
+        const nextActive = get().activeBranch;
+        if (nextActive) await storageSet(storageKeys.activeBranch, nextActive);
+        else await storageDelete(storageKeys.activeBranch);
+      }
       const { activeBranch, viewMode } = get();
       if (viewMode === 'global') {
         await storageDelete(storageKeys.activeBranch);
@@ -152,6 +164,7 @@ export const useBranchStore = create<BranchState>((set, get) => ({
   },
 
   clear: () => {
+    branchEpoch += 1;
     autoSingleBranchBootstrapped = false;
     set({ branches: [], activeBranch: null, viewMode: 'global', loading: false });
   },

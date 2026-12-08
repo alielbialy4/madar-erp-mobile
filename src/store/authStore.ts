@@ -29,12 +29,32 @@ type AuthState = {
   clearLocalSession: () => Promise<void>;
 };
 
-async function persistSession(session: AuthSession): Promise<void> {
-  await secureSet(storageKeys.authSession, session);
-  await storageSet(storageKeys.cachedUser, session.user);
-  if (session.tenant_slug) {
-    await storageSet(storageKeys.tenantSlug, session.tenant_slug);
-  }
+let sessionEpoch = 0;
+let storageQueue: Promise<void> = Promise.resolve();
+
+function enqueueSessionStorage<T>(task: () => Promise<T>): Promise<T> {
+  const run = storageQueue.then(task, task);
+  storageQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function persistSession(session: AuthSession, expectedEpoch: number): Promise<boolean> {
+  return enqueueSessionStorage(async () => {
+    if (expectedEpoch !== sessionEpoch) return false;
+    await secureSet(storageKeys.authSession, session);
+    if (expectedEpoch !== sessionEpoch) {
+      await clearLocalSessionData();
+      return false;
+    }
+    await storageSet(storageKeys.cachedUser, session.user);
+    if (session.tenant_slug && expectedEpoch === sessionEpoch) {
+      await storageSet(storageKeys.tenantSlug, session.tenant_slug);
+    }
+    return expectedEpoch === sessionEpoch;
+  });
 }
 
 async function refreshTenantThemeColor(): Promise<void> {
@@ -48,8 +68,6 @@ async function refreshTenantThemeColor(): Promise<void> {
     // Theme color is cosmetic; auth/bootstrap should never fail because it cannot load.
   }
 }
-
-let sessionEpoch = 0;
 
 export const useAuthStore = create<AuthState>((set, get) => {
   setUnauthorizedHandler(async () => {
@@ -108,8 +126,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const user = response.data?.user;
         if (!token || !user) throw new Error(response.message || 'تعذر تسجيل الدخول');
         const session: AuthSession = { token, user, tenant_slug: slug || undefined };
-        await persistSession(session);
-        if (epoch !== sessionEpoch) return false;
+        const persisted = await persistSession(session, epoch);
+        if (!persisted || epoch !== sessionEpoch) return false;
         set({ token, user, tenantSlug: slug || null, loading: false });
         await useBranchStore.getState().bootstrap(user);
         void refreshTenantThemeColor();
@@ -131,8 +149,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
       const user = response.data?.user;
       if (user) {
         const session: AuthSession = { token, user, tenant_slug: get().tenantSlug ?? undefined };
-        await persistSession(session);
-        if (epoch !== sessionEpoch || get().token !== token) return;
+        const persisted = await persistSession(session, epoch);
+        if (!persisted || epoch !== sessionEpoch || get().token !== token) return;
         set({ user, bootstrapping: false });
         await useBranchStore.getState().bootstrap(user);
       } else {
@@ -142,19 +160,18 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     logout: async () => {
       sessionEpoch += 1;
-      set({ loading: true });
+      await enqueueSessionStorage(() => clearLocalSessionData());
+      set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
       try {
         await authAPI.logout();
       } catch {
         // Local logout remains source of truth when the revoke call fails.
-      } finally {
-        await get().clearLocalSession();
       }
     },
 
     clearLocalSession: async () => {
       sessionEpoch += 1;
-      await clearLocalSessionData();
+      await enqueueSessionStorage(() => clearLocalSessionData());
       set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
     },
   };

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Animated, StyleSheet, View, ViewStyle } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
@@ -14,7 +14,7 @@ type Props = {
 export function AppSkeleton({ width = '100%', height = 16, style, rounded }: Props) {
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
-  const opacity = useRef(new Animated.Value(0.35)).current;
+  const [opacity] = useState(() => new Animated.Value(0.35));
 
   useEffect(() => {
     const loop = Animated.loop(

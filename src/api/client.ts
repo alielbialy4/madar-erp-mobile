@@ -1,6 +1,9 @@
 import { create, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { env } from '@/config/env';
 import type { ApiEnvelope, AuthSession, Branch } from '@/types/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import i18n from '@/i18n';
+import { I18N_LANGUAGE_STORAGE_KEY, normalizeAppLanguage } from '@/i18n/locale';
 import { secureGet, storageGet, storageKeys } from '@/services/storage';
 import { normalizeBranchId, StaleContextError } from './context';
 
@@ -18,6 +21,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler) {
 type RequestContextSnapshot = {
   tenantSlug: string | null;
   branchId: string | null;
+  explicitBranch: boolean;
   token: string | null;
 };
 
@@ -56,12 +60,17 @@ async function resolveBranchHeader(
 }
 
 async function resolveLocaleHeader(): Promise<string> {
+  if (i18n?.isInitialized && i18n.language) {
+    return normalizeAppLanguage(i18n.language);
+  }
   try {
-    const mod = await import('@/i18n');
-    const lang = mod.default?.language;
-    if (lang === 'en' || lang === 'fr' || lang === 'ar') return lang;
+    const stored = await AsyncStorage.getItem(I18N_LANGUAGE_STORAGE_KEY);
+    if (stored) return normalizeAppLanguage(stored);
   } catch {
-    // Fallback to default locale if i18n is not yet initialized
+    // Fallback to i18n.language or default
+  }
+  if (i18n?.language) {
+    return normalizeAppLanguage(i18n.language);
   }
   return 'ar';
 }
@@ -78,6 +87,10 @@ apiClient.interceptors.request.use(async (config) => {
   if (session?.token) config.headers.set('Authorization', `Bearer ${session.token}`);
   else config.headers.delete('Authorization');
 
+  const explicitHeader = normalizeBranchId(config.headers?.['X-Branch-Id']);
+  const params = config.params as Record<string, unknown> | undefined;
+  const explicitParam = normalizeBranchId(params?.branch_id);
+  const explicitBranch = Boolean(explicitHeader || explicitParam);
   const branchId = await resolveBranchHeader(config, session);
   if (branchId) config.headers.set('X-Branch-Id', branchId);
   else config.headers.delete('X-Branch-Id');
@@ -85,6 +98,7 @@ apiClient.interceptors.request.use(async (config) => {
   (config as ConfigWithContext)._contextSnapshot = {
     tenantSlug: tenantSlug ?? null,
     branchId: branchId ?? null,
+    explicitBranch,
     token: session?.token ?? null,
   };
   return config;
@@ -95,22 +109,24 @@ let permissionsRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 apiClient.interceptors.response.use(
   async (response) => {
     const reqUrl = String(response.config?.url ?? '');
+    const method = String(response.config?.method ?? 'GET').toUpperCase();
+    const isReadMethod = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
     const isAuthEndpoint = reqUrl.includes('/auth/me') || reqUrl.includes('/auth/login') || reqUrl.includes('/auth/logout');
     const snapshot = (response.config as ConfigWithContext | undefined)?._contextSnapshot;
-    if (!isAuthEndpoint && snapshot) {
+    if (isReadMethod && !isAuthEndpoint && snapshot) {
       const currentSession = await secureGet<AuthSession>(storageKeys.authSession);
       const currentTenant = await getTenantSlug(currentSession);
       const currentToken = currentSession?.token ?? null;
       if (snapshot.token !== currentToken || snapshot.tenantSlug !== (currentTenant ?? null)) {
         return Promise.reject(new StaleContextError());
       }
-      if (snapshot.branchId !== null) {
+      if (!snapshot.explicitBranch) {
         const mode = await storageGet<'branch' | 'global'>(storageKeys.branchViewMode);
         const activeBranch = await storageGet<Branch>(storageKeys.activeBranch);
         const currentBranch = mode === 'global'
           ? null
           : (normalizeBranchId(activeBranch?.id) ?? normalizeBranchId(currentSession?.user?.current_branch_id));
-        if (currentBranch !== null && snapshot.branchId !== currentBranch) {
+        if (snapshot.branchId !== currentBranch) {
           return Promise.reject(new StaleContextError());
         }
       }
@@ -141,6 +157,13 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<ApiEnvelope>) => {
     const reqUrl = String(error.config?.url ?? '');
     if (error.response?.status === 401 && unauthorizedHandler && !reqUrl.includes('/auth/login')) {
+      const snapshot = (error.config as ConfigWithContext | undefined)?._contextSnapshot;
+      if (snapshot) {
+        const currentSession = await secureGet<AuthSession>(storageKeys.authSession);
+        if (snapshot.token !== (currentSession?.token ?? null)) {
+          return Promise.reject(error);
+        }
+      }
       if (!unauthorizedInFlight) {
         unauthorizedInFlight = Promise.resolve(unauthorizedHandler()).finally(() => {
           unauthorizedInFlight = null;
@@ -190,9 +213,23 @@ export async function postMultipart<T = unknown>(url: string, formData: FormData
   return response.data;
 }
 
+const appendedMethodOverride = new WeakSet<FormData>();
+
+function hasFormDataKey(formData: FormData, key: string): boolean {
+  if (typeof formData.has === 'function') {
+    return formData.has(key);
+  }
+  const rnParts = (formData as unknown as { _parts?: Array<[string, unknown]> })._parts;
+  if (Array.isArray(rnParts)) {
+    return rnParts.some(([k]) => k === key);
+  }
+  return appendedMethodOverride.has(formData);
+}
+
 export async function putMultipart<T = unknown>(url: string, formData: FormData): Promise<ApiEnvelope<T>> {
-  if (typeof formData.has !== 'function' || !formData.has('_method')) {
+  if (!hasFormDataKey(formData, '_method')) {
     formData.append('_method', 'PUT');
+    appendedMethodOverride.add(formData);
   }
   const response = await apiClient.post<ApiEnvelope<T>>(url, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

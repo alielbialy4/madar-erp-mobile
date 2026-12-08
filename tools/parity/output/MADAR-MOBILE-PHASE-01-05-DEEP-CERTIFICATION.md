@@ -3,7 +3,7 @@
 Date: 2026-12-08
 Overall status: **PARTIAL**
 Production deployment / store release: **NONE**
-Validated code commit on main: 1d851f8743f18f4d4bebaf462e2c4311dea0a67b (origin/main verified equal).
+Validated code commit on main: 1d851f8743f18f4d4bebaf462e2c4311dea0a67b (origin/main verified equal). Evidence batch commit 305b047bac52ffb2182d3e2df0ae00995c5e5160 was also pushed and verified on origin/main.
 
 ## Executive result
 

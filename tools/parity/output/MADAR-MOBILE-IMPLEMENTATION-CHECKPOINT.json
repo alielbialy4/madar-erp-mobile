@@ -28,10 +28,11 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "sha": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
       "sourceSnapshotSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-      "originMainSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-      "remoteVerified": true
+      "originMainSha": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
+      "remoteVerified": true,
+      "codeCommitSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b"
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
@@ -41,7 +42,8 @@
     "Expo Web and isolated local QA Backend restored; negative validation/authorization probes recorded.",
     "Cross-repository AST discovery and printer inventory regenerated against recorded local source snapshots.",
     "Runtime screenshots, trace and smoke JSON saved under tools/parity/output/runtime/.",
-    "Independent focused session/branch review completed with no remaining actionable finding."
+    "Independent focused session/branch review completed with no remaining actionable finding.",
+    "Evidence batch 305b047bac52ffb2182d3e2df0ae00995c5e5160 pushed to origin/main and verified by git ls-remote; repository source snapshot remains code SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b."
   ],
   "blockedOrNotTested": [
     "Valid synthetic QA authentication, protected navigation, effective roles/branches and server-side logout revocation.",
@@ -157,12 +159,17 @@
     {
       "command": "GitHub CI for Mobile code SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
       "result": "PASS",
-      "details": "Exact SHA checks passed: Mobile Parity Unit Gate 47996657734, Mobile Supplier Payment Gate 47996657745, Mobile Financial PR Gate 47996657838."
+      "details": "All exact-code-SHA gates passed: Mobile Parity Unit Gate 47996657734, Mobile Supplier Payment Gate 47996657745, Mobile Financial PR Gate 47996657838."
     },
     {
       "command": "npm run parity:check",
       "result": "BLOCKED_SOURCE_READINESS",
       "details": "Contracts, offline tests and discovery specs passed; staleMatrices=[]; check exits nonzero only because Backend/Web local main are not synchronized with origin/main."
+    },
+    {
+      "command": "GitHub workflow query for evidence commit 305b047bac52ffb2182d3e2df0ae00995c5e5160",
+      "result": "NO_RUNS_FOUND_AT_QUERY_TIME",
+      "details": "The evidence-only commit had no workflow run in the query result; validation gates passed for its parent implementation source SHA 1d851f8743f18f4d4bebaf462e2c4311dea0a67b."
     }
   ],
   "dependencyAudit": {
@@ -193,7 +200,7 @@
     "implementationCommitSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
     "implementationRemoteMainSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
     "implementationMainVerified": true,
-    "evidenceBatchStatus": "READY_TO_COMMIT",
+    "evidenceBatchStatus": "PUSHED_AND_VERIFIED",
     "forcePushUsed": false,
     "branchProtectionBypassed": false,
     "deploymentOrStoreRelease": false,
@@ -202,7 +209,14 @@
       "mobileSupplierPaymentGate": "47996657745",
       "mobileFinancialPrGate": "47996657838",
       "allPassed": true
-    }
+    },
+    "implementationSourceSnapshotSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+    "implementationCommitOnOriginMain": true,
+    "evidenceBatchCommitSha": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
+    "evidenceBatchRemoteMainShaAtVerification": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
+    "evidenceBatchVerified": true,
+    "evidenceBatchVerificationMethod": "git ls-remote origin refs/heads/main matched the evidence commit; code commit is its direct parent.",
+    "evidenceCommitRunsAtQueryTime": []
   },
   "nextPhasePolicy": "Do not begin Phase 03 automatically. At the start of every later phase, fetch current main SHAs, rediscover Backend/Web/Mobile contracts and fields, compare all prior unresolved items, and expand acceptance scope.",
   "startingMainShas": {
@@ -539,8 +553,9 @@
       "reason": "one preserved local E2E commit ahead"
     },
     "mobile": {
-      "localHead": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
-      "originMain": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
+      "localHeadAtCheckpointUpdate": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
+      "originMainAtCheckpointUpdate": "305b047bac52ffb2182d3e2df0ae00995c5e5160",
+      "sourceSnapshotSha": "1d851f8743f18f4d4bebaf462e2c4311dea0a67b",
       "ready": true
     }
   },

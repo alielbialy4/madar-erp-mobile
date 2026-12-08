@@ -885,6 +885,30 @@ const dataTests = updateRoutes.map((route) => {
     exactTestedShas,
   };
 });
+dataTests.push({
+  id: 'LOCAL printer profiles and print-job preservation',
+  featureId: 'printing',
+  operationId: 'local-profile-upsert-and-legacy-claim',
+  entity: 'device-local-printer-profiles-and-user-scoped-print-jobs',
+  webSource: [],
+  mobileSource: ['src/services/printing/printerProfiles.ts', 'src/services/printing/printQueue.ts', 'src/services/printing/printerScope.ts', 'src/services/printing/legacyPrinterRecovery.ts'],
+  authoritativeSource: 'Mobile local storage contract; Backend KitchenPrinter is separate branch-scoped routing metadata.',
+  status: 'PARTIAL',
+  scenario: [
+    'Seed distinctive TCP text/raster, Bluetooth, AirPrint, shared, branch-specific, disabled, custom Arabic/code-page, and unknown fields; change only the profile name through Mobile and compare every omitted property.',
+    'Change only paper width and role/branch settings; verify custom port, character width, encoding, cut flag, enabled value, profile ID, and shared scope are preserved.',
+    'Switch same-tenant employee, branch-restricted user, another tenant, and return to the original tenant; verify profile/job visibility follows the ownership matrix.',
+    'Claim ambiguous legacy profiles/jobs only after manager confirmation; repeat and interrupt the claim; verify source data and payload snapshots remain and no output occurs.',
+    'Run the same cases through a real Android/iOS installation and inspect durable storage after logout, process termination, and authentication expiry.',
+  ],
+  destructiveMethodSemantics: 'Device-local merge semantics: omitted/undefined profile keys preserve existing values; explicit null clears nullable connection fields; deactivation retains the profile and queue references.',
+  isolatedFixtureRequired: true,
+  environmentalStatus: 'PARTIAL: isolated storage-stub regressions pass; native AsyncStorage/SecureStore and Web-created profile comparison are blocked.',
+  financialRisk: 'Low direct effect; queue retry must preserve historical receipt payload and sale identity and cannot replay sale/payment/inventory effects.',
+  inventoryRisk: 'Low direct effect; missing or duplicate kitchen tickets remain an operational risk.',
+  requiredEvidence: ['Profile and queue regression results', 'native account/branch switching', 'durable store before/after snapshots', 'authorized printer output when available', 'independent business transaction identity check'],
+  exactTestedShas,
+});
 
 const previousDrift = readJson('MADAR-MOBILE-PLATFORM-DRIFT-REGISTER.json', {});
 const changedFiles = Array.isArray(previousDrift.changedFiles) ? [...previousDrift.changedFiles] : [];
@@ -1043,15 +1067,15 @@ const knownDefects = [
     authoritativeSource: 'Mobile app-local persistence and session cleanup behavior.',
     webSource: [],
     mobileSource: ['src/services/session/clearLocalSessionData.ts', 'src/services/storage/keys.ts', 'src/services/printing/printerProfiles.ts', 'src/services/printing/printQueue.ts'],
-    status: 'DATA LOSS RISK',
-    discrepancy: 'Current session cleanup removes saved printer profiles and queued print jobs. They are not preserved by the Phase 01 transaction queue policy because printer profiles/jobs do not carry explicit tenant/device ownership. No migration or print transport code was changed.',
-    financialRisk: 'LOW direct financial effect; duplicate or missing receipts can affect operational evidence.',
-    inventoryRisk: 'LOW direct effect; missing kitchen tickets can delay preparation.',
-    securityRisk: 'Retaining unscoped profiles/jobs across tenant changes could expose or use another tenant printer configuration.',
-    requiredCorrection: 'Before simplifying printing settings, design tenant/device ownership and migration fixtures that preserve identities, roles, connection details, widths, modes, and queued job snapshots without crossing tenants.',
-    requiredRegression: 'Representative logout/relogin and upgrade fixtures for branch-scoped, shared legacy, Bluetooth, TCP, AirPrint, custom profile, disabled profile, and queued jobs; no automatic print during migration.',
-    nativeEvidence: 'NOT TESTED: no native runtime or authorized QA printer available.',
-    assignedPhase: 'Printing UX phase; rediscover before implementation.',
+    status: 'PARTIAL',
+    discrepancy: 'Phase 02 adds tenant/device profile scope, tenant/device/employee queue and diagnostics scope, branch snapshots/guards, explicit confirmed legacy claims, and preservation tests. Native AsyncStorage/SecureStore, logout/account switching, process interruption, and physical printer behavior remain unverified.',
+    financialRisk: 'LOW direct effect; receipt payload privacy and duplicate output still require native queue lifecycle and printer verification.',
+    inventoryRisk: 'LOW direct effect; an incorrectly routed or duplicated kitchen ticket remains an operational risk.',
+    securityRisk: 'MEDIUM: owner and branch checks are implemented and storage-stub tested; effective per-user authorization and cross-tenant behavior require real native sessions.',
+    requiredCorrection: 'Phase 02 implementation is in place: profiles use tenant/device scope; jobs and diagnostics add employee scope; legacy rows require explicit manager confirmation and are never auto-printed. Complete native account/branch-switch, durable-store upgrade, and active-worker interruption checks before release.',
+    requiredRegression: 'src/services/printing/printerProfiles.spec.ts; src/services/printing/printQueue.spec.ts; src/services/printing/printerExecutionSnapshot.spec.ts; native logout/relogin, tenant/user/branch switch, app-termination, and authorized-printer cases.',
+    nativeEvidence: 'BLOCKED: isolated QA tenant exists, but Android SDK/device, full Xcode/iOS Simulator, native UI session, and authorized QA printer are unavailable.',
+    assignedPhase: 'Phase 02; native ownership and physical printer acceptance remain open.',
     exactTestedShas,
   },
   {
@@ -1095,11 +1119,29 @@ const allUnresolved = [...new Set([
 ])];
 
 const outputs = {
-  'MADAR-MOBILE-FEATURE-PARITY-MATRIX.json': { schemaVersion: 1, sourceShas, discovery: 'AST-discovered Backend product routes matched to Web/Mobile API services; dynamic and runtime coverage is explicitly unresolved.', features: mergeOldMissing(features, previousFeature, 'id', (item) => item.id, 'Previously discovered route not present in the latest static scan; review source change and retain history.') },
+  'MADAR-MOBILE-FEATURE-PARITY-MATRIX.json': { schemaVersion: 1, sourceShas, discovery: 'AST-discovered Backend product routes matched to Web/Mobile API services; dynamic and runtime coverage is explicitly unresolved. Local printing profiles and jobs are tracked as a separate device-local feature.', features: mergeOldMissing([...features, {
+    id: 'LOCAL printer setup, management, and queue', featureId: 'printing', backendRoute: null,
+    webServiceSource: [], mobileServiceSource: ['src/screens/settings/PrinterProfileFormScreen.tsx', 'src/screens/settings/PrinterProfilesScreen.tsx', 'src/screens/settings/PrintQueueScreen.tsx', 'src/services/printing/printerProfiles.ts', 'src/services/printing/printQueue.ts'],
+    webApiPresent: false, mobileApiPresent: false,
+    formInventory: ['Typed profile fields and detected conditional form branches are inventoried in MADAR-MOBILE-PRINTER-CONFIGURATION-MATRIX.json'],
+    navigationInventory: ['SettingsScreen -> PrinterProfiles -> PrinterProfileForm / PrintQueue / PrinterDiagnostics'],
+    permissionInventory: ['manage_branches OR manage_settings for local profile management'], stateStoreInventory: ['src/store/printStore.ts', 'src/store/authStore.ts', 'src/store/branchStore.ts'],
+    status: 'PARTIAL', discrepancy: 'Six-step setup and explicit tenant/device/branch/user ownership are implemented with automated storage-stub regressions; native UI, durable-store lifecycle, Web/Mobile runtime comparison, and physical printing remain blocked.',
+    financialRisk: 'No sale or payment is created by setup; retry preserves the original transaction identity. Live financial and inventory effects remain unverified.',
+    inventoryRisk: 'A missing or duplicated kitchen print could affect operations; uncertain delivery is not automatically replayed.',
+    securityRisk: 'Profiles are tenant/device scoped; jobs and diagnostics add employee scope. Effective permissions and cross-tenant behavior still require real-session QA.',
+    assignedPhase: 'Phase 02; native and physical acceptance remain open.', exactTestedShas,
+  }], previousFeature, 'id', (item) => item.id, 'Previously discovered route not present in the latest static scan; review source change and retain history.') },
   'MADAR-MOBILE-FIELD-PARITY-MATRIX.json': { schemaVersion: 1, sourceShas, discovery: 'Backend FormRequest rule arrays parsed with nikic/PHP-Parser; TypeScript API DTOs, call arguments, and FormData append keys parsed with the TypeScript compiler API. Client payload variables and nested runtime-generated keys remain unresolved until exact source-to-request mapping is established.', detectedFieldAliases: uniqueDetectedFieldAliases, fields: mergeOldMissing([...fields, ...genericContractFields], existingField, 'id', (item) => item.id, 'Previously discovered key absent from current scan; review rename, deletion, alias, or dynamic generation.') },
   'MADAR-MOBILE-API-CONTRACT-MATRIX.json': { schemaVersion: 1, sourceShas, backendRoutes: backend.routes, webServices: web.services, mobileServices: mobile.services, backendValidationByFormRequest: backend.validation, backendControllerActions: backend.controllerActions, responseResourceFields: backend.resources, mobileResponseTypes: mobile.types, webResponseTypes: web.types, webValidationSchemas: web.validationSchemas, mobileValidationSchemas: mobile.validationSchemas, webResponseNormalizers: web.responseNormalizers, mobileResponseNormalizers: mobile.responseNormalizers, unresolved: allUnresolved, status: 'PARTIAL' },
   'MADAR-MOBILE-CONDITIONAL-FIELD-MATRIX.json': { schemaVersion: 1, sourceShas, fields: conditionalRows, navigation: mobile.navigation, webRoutes: web.navigation, featureFlags: [...web.featureFlags, ...mobile.featureFlags], localizationInventory, unresolved: allUnresolved },
-  'MADAR-MOBILE-PERMISSION-PARITY-MATRIX.json': { schemaVersion: 1, sourceShas, operations: permissionMatrix, discoveredMobilePermissionCalls: mobile.permissions, discoveredWebPermissionCalls: web.permissions, unresolved: 'Effective per-user permissions and plan/feature entitlement behavior require runtime verification.' },
+  'MADAR-MOBILE-PERMISSION-PARITY-MATRIX.json': { schemaVersion: 1, sourceShas, operations: [...permissionMatrix, {
+    id: 'LOCAL printer profile management', featureId: 'printing', operationId: 'local-profile-create-edit-disable-and-legacy-claim',
+    backendRequirements: [], webGuards: [], mobileGuards: ['manage_branches OR manage_settings via hasPermission and assertCanManagePrinterProfiles'],
+    mobileNavigation: ['PrinterProfiles', 'PrinterProfileForm'], status: 'PARTIAL',
+    discrepancy: 'Static guard and storage-stub permission denial are verified; effective role, branch, global-view, and feature entitlement behavior requires native session execution.',
+    source: 'src/services/printing/printerScope.ts::assertCanManagePrinterProfiles', exactTestedShas,
+  }], discoveredMobilePermissionCalls: mobile.permissions, discoveredWebPermissionCalls: web.permissions, unresolved: 'Effective per-user permissions and plan/feature entitlement behavior require runtime verification.' },
   'MADAR-MOBILE-DATA-PRESERVATION-TESTS.json': { schemaVersion: 1, sourceShas, tests: mergeOldMissing(dataTests, previousData, 'id', (item) => item.id, 'Previously discovered update operation not present after scan; review route deletion or source parser coverage.') },
   'MADAR-MOBILE-PLATFORM-DRIFT-REGISTER.json': driftRegister,
   'MADAR-MOBILE-DEFECT-REGISTER.json': { schemaVersion: 1, sourceShas, defects, unresolved: allUnresolved },

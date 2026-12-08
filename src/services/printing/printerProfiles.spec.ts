@@ -117,6 +117,8 @@ async function main() {
     await mod.upsertPrinterProfile({ id: 'b', name: 'Restricted user edit', role: 'cashier' }, 'branch-1');
     persisted = JSON.parse(stub.kv[stub.keyFor()]) as { id: string; name: string }[];
     assert.equal(persisted.find((profile) => profile.id === 'c')?.name, 'B2', 'branch-restricted users preserve inaccessible branch records');
+    stub.scope.owner = { ...stub.scope.owner, user_id: 11 };
+    assert.deepEqual((await mod.getPrinterProfiles()).map((profile: { id: string }) => profile.id).sort(), ['a', 'b'], 'another employee can use shared and authorized branch profiles only');
     stub.scope.owner = { ...stub.scope.owner, tenant_slug: 'tenant-b' };
     assert.equal((await mod.getPrinterProfiles()).length, 0, 'another tenant cannot read this device’s profiles');
   }
@@ -147,6 +149,11 @@ async function main() {
     assert.equal(edited.encoding, 'windows1256');
     assert.deepEqual(edited.code_page_table, { cp864: 37, windows1256: 16 });
     assert.equal(edited.customFutureFlag.preserve, true);
+    const resized = await mod.upsertPrinterProfile({ id: original.id, name: 'Renamed', role: 'cashier', paper_width: '80mm' }, 'branch-1');
+    assert.equal(resized.paper_width, '80mm');
+    assert.equal(resized.characters_per_line, 31, 'paper-size edits preserve customized character width');
+    assert.equal(resized.cut_paper, false, 'paper-size edits preserve explicit false settings');
+    assert.equal(resized.port, 9200, 'paper-size edits preserve a custom port');
     await mod.upsertPrinterProfile({ id: original.id, name: 'Renamed', role: 'cashier', ip: null }, 'branch-1');
     assert.equal((await mod.getPrinterProfile(original.id))?.ip, null, 'explicit null clears; omission preserves');
     const shared = { ...original, id: 'shared', branch_id: null };
@@ -181,6 +188,49 @@ async function main() {
     const { mod } = await fresh();
     assert.equal(await mod.migrateLegacyProfilesToBranch('branch-1'), 0, 'ambiguous legacy records are never assigned automatically');
     assert.equal(await mod.migratePrinterEncodingV2(), 0, 'custom print mode is not rewritten during migration');
+  }
+  {
+    const { mod, stub } = await fresh();
+    const legacyFixtures = [
+      {
+        id: 'legacy-tcp-text-58', name: 'Legacy text 58', role: 'cashier', connection_type: 'network_tcp', paper_width: '58mm',
+        branch_id: 'branch-1', ip: '10.0.0.41', port: 9100, mode: 'escpos_text', encoding: 'windows1256',
+        code_page_preset: 'epson', code_page_table: { cp864: 37, windows1256: 16 }, characters_per_line: 32,
+        cut_paper: false, enabled: true, customDriverFlag: 'tcp-text',
+      },
+      {
+        id: 'legacy-tcp-raster-80', name: 'Legacy raster 80', role: 'bar', connection_type: 'network_tcp', paper_width: '80mm',
+        branch_id: null, ip: '10.0.0.42', port: 9200, mode: 'escpos_image', encoding: 'utf8_image',
+        characters_per_line: 48, cut_paper: true, enabled: false, customDriverFlag: 'tcp-raster',
+      },
+      {
+        id: 'legacy-bluetooth', name: 'Legacy Bluetooth', role: 'kitchen', connection_type: 'bluetooth_android', paper_width: '80mm',
+        branch_id: 'branch-2', bluetoothAddress: 'AA:BB:CC:DD:EE:01', mode: 'escpos_image', encoding: 'utf8_image',
+        enabled: true, customDriverFlag: 'paired-device',
+      },
+      {
+        id: 'legacy-airprint', name: 'Legacy AirPrint', role: 'report', connection_type: 'airprint_ios', paper_width: '80mm',
+        branch_id: null, airprintName: 'Front Desk Printer', mode: 'escpos_image', encoding: 'utf8_image',
+        enabled: true, customDriverFlag: 'system-picker',
+      },
+      {
+        id: 'legacy-disabled', name: 'Legacy disabled', role: 'shift', connection_type: 'disabled', paper_width: '58mm',
+        branch_id: 'branch-1', enabled: false, customDriverFlag: 'parked-profile',
+      },
+    ];
+    await stub.storageSet(stub.storageKeys.printerProfiles, legacyFixtures);
+    assert.equal((await mod.getLegacyPrinterProfileSummaries(true)).length, legacyFixtures.length);
+    assert.deepEqual(await mod.claimLegacyPrinterProfiles(legacyFixtures.map((p) => p.id), true), { claimed: 5, skipped: 0 });
+    const claimed = await mod.getPrinterProfiles();
+    assert.equal(claimed.length, legacyFixtures.length, 'shared, branch-specific, and disabled profiles all remain available in their authorized scope');
+    for (const legacy of legacyFixtures) {
+      const recovered = claimed.find((profile: { id: string }) => profile.id === legacy.id);
+      assert.ok(recovered, `profile ${legacy.id} retains its identity`);
+      for (const [key, value] of Object.entries(legacy)) assert.deepEqual(recovered[key], value, `${legacy.id}.${key} survives the claim`);
+      assert.deepEqual(recovered.owner, { tenant_slug: 'tenant-a', device_id: 'device-a' });
+    }
+    assert.deepEqual(JSON.parse(stub.kv[stub.storageKeys.printerProfiles]), legacyFixtures, 'all ambiguous source profiles remain available for recovery');
+    assert.deepEqual(await mod.claimLegacyPrinterProfiles(legacyFixtures.map((p) => p.id), true), { claimed: 0, skipped: 5 }, 'multi-profile recovery is idempotent');
   }
   console.log('printerProfiles.spec.ts: OK');
 }

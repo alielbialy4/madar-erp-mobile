@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
@@ -20,11 +20,12 @@ type Props = {
   style?: ViewStyle;
   fullWidth?: boolean;
   icon?: React.ReactNode;
+  accessibilityLabel?: string;
 };
 
-export function AppButton({ title, onPress, disabled, loading, variant = 'primary', size = 'default', style, fullWidth, icon }: Props) {
+export function AppButton({ title, onPress, disabled, loading, variant = 'primary', size = 'default', style, fullWidth, icon, accessibilityLabel }: Props) {
   const c = useColors();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
   const isDisabled = Boolean(disabled || loading);
 
   const handlePressIn = useCallback(() => {
@@ -68,6 +69,7 @@ export function AppButton({ title, onPress, disabled, loading, variant = 'primar
     <Animated.View style={[{ transform: [{ scale }] }, fullWidth && styles.fullWidth]}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
         accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
         onPress={isDisabled ? undefined : onPress}
         onPressIn={handlePressIn}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -66,7 +66,7 @@ export function PosTopBar({
   const c = useColors();
   const bar = usePosHeaderBarStyle();
   const styles = useMemo(() => createStyles(c), [c]);
-  const cartScale = useRef(new Animated.Value(1)).current;
+  const [cartScale] = useState(() => new Animated.Value(1));
   const [menuOpen, setMenuOpen] = useState(false);
   const { navigate } = useNavShell();
   const immersive = useImmersiveStore((s) => s.enabled);

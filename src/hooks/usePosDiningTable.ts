@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { diningAPI } from '@/api/dining';
 import type { Coupon, Customer } from '@/types/api';
 import {
@@ -53,7 +53,9 @@ export function usePosDiningTable({
   const [selectedTable, setSelectedTableRaw] = useState<PosDiningTableSelection | null>(null);
   const [switching, setSwitching] = useState(false);
   const linesRef = useRef(lines);
-  linesRef.current = lines;
+  useLayoutEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
 
   const loadActiveOrder = useCallback(
     async (tableId: string): Promise<{ sale: Record<string, unknown>; table: PosDiningTableSelection } | null> => {

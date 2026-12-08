@@ -55,6 +55,7 @@ const originalLoad = (Module as unknown as { _load: (...args: unknown[]) => unkn
 
 async function run() {
   const { apiClient, putMultipart, setUnauthorizedHandler, StaleContextError, CommittedMutationContextError, MutationOutcomeUnknownContextError } = await import('./client');
+  const { shiftsAPI } = await import('./shifts');
   const { storageKeys } = await import('@/services/storage/keys');
   const { activateSessionCredentials, advanceBranchGeneration, beginSessionTransition, completeBranchContextTransition, getBranchGeneration } = await import('@/services/session/generation');
 
@@ -202,6 +203,21 @@ async function run() {
   };
   const explicitRes = await apiClient.get('/products', { params: { branch_id: 'branch-B' } });
   assert.equal(explicitRes.status, 200);
+
+  let openShiftRequest: { url?: string; data?: unknown; branchHeader?: string | null } | null = null;
+  apiClient.defaults.adapter = async (config) => {
+    const headers = config.headers as unknown as { get?: (key: string) => string | undefined; 'X-Branch-Id'?: string };
+    openShiftRequest = {
+      url: config.url,
+      data: typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
+      branchHeader: headers.get?.('X-Branch-Id') ?? headers['X-Branch-Id'] ?? null,
+    };
+    return { data: { status: 'success', data: { id: 'shift-1' } }, status: 201, statusText: 'Created', headers: {}, config };
+  };
+  await shiftsAPI.open({ vault_id: 'vault-1', starting_cash: 0 }, 'branch-B');
+  assert.equal(openShiftRequest?.url, '/shifts/open');
+  assert.equal(openShiftRequest?.branchHeader, 'branch-B', 'Shift opening must carry its explicit authorized branch scope in global view');
+  assert.equal((openShiftRequest?.data as { branch_id?: string } | undefined)?.branch_id, 'branch-B');
 
   setSession('token-B', 'tenant-1', null, 'global');
   apiClient.defaults.adapter = async (config) => {

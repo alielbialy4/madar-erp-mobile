@@ -82,7 +82,7 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
         setRefreshing(false);
       }
     },
-    [canView, filterBranchId],
+    [canView, filterBranchId, setRefreshing, setLoading, setError, setItems],
   );
 
   useEffect(() => {

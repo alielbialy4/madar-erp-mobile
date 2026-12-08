@@ -211,7 +211,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     } catch {
       setDebtPaymentSources([]);
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch]);
 
   const submitDebtCollection = useCallback(async () => {
     const parsed = Number(debtAmount);
@@ -289,7 +289,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     } finally {
       setWalletSubmitting(false);
     }
-  }, [activeBranch?.id, id, loadWallet, walletAction, walletAmount, walletDescription]);
+  }, [activeBranch, id, loadWallet, walletAction, walletAmount, walletDescription]);
 
   if (!hasValidId) {
     return (

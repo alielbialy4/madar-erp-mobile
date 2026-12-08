@@ -62,7 +62,7 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
     const currentPage = pageRef.current;
     if (pagination?.last_page && currentPage >= pagination.last_page) return;
     void load(currentPage + 1, 'append');
-  }, [load, loading, loadingMore, pagination?.last_page]);
+  }, [load, loading, loadingMore, pagination]);
 
   return { items, loading, refreshing, loadingMore, error, pagination, refresh, loadMore };
 }

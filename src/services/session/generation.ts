@@ -3,6 +3,18 @@ let branchGeneration = 0;
 let sessionCredentialsActive = false;
 let branchContextReady = false;
 
+export type BranchContextRequestSnapshot = {
+  branchId: string | null;
+  sessionGeneration: number;
+  branchGeneration: number;
+};
+
+export type BranchMutationSnapshot = {
+  context: BranchContextRequestSnapshot;
+  targetBranchId: string | null;
+  recordId: string | number | null;
+};
+
 export function getSessionGeneration(): number {
   return sessionGeneration;
 }
@@ -47,4 +59,41 @@ export function completeBranchContextTransition(expectedGeneration: number): boo
 
 export function isBranchContextReady(): boolean {
   return branchContextReady;
+}
+
+export function captureBranchContextRequest(branchId: string | null): BranchContextRequestSnapshot {
+  return { branchId, sessionGeneration, branchGeneration };
+}
+
+export function isBranchContextRequestCurrent(
+  snapshot: BranchContextRequestSnapshot,
+  activeBranchId: string | null,
+): boolean {
+  return branchContextReady &&
+    snapshot.branchId === activeBranchId &&
+    snapshot.sessionGeneration === sessionGeneration &&
+    snapshot.branchGeneration === branchGeneration;
+}
+
+export function captureBranchMutationSnapshot(
+  activeBranchId: string | null,
+  targetBranchId: string | null,
+  recordId: string | number | null = null,
+): BranchMutationSnapshot {
+  return {
+    context: captureBranchContextRequest(activeBranchId),
+    targetBranchId,
+    recordId,
+  };
+}
+
+export function isBranchMutationSnapshotCurrent(
+  snapshot: BranchMutationSnapshot,
+  activeBranchId: string | null,
+  targetBranchId: string | null,
+  recordId: string | number | null = null,
+): boolean {
+  return isBranchContextRequestCurrent(snapshot.context, activeBranchId) &&
+    snapshot.targetBranchId === targetBranchId &&
+    snapshot.recordId === recordId;
 }

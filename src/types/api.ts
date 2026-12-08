@@ -40,8 +40,8 @@ export type Branch = {
 
 export type PlanAccess = {
   can_operate?: boolean;
-  features?: string[];
-  enabled_features?: string[];
+  features?: string[] | Record<string, boolean>;
+  enabled_features?: string[] | Record<string, boolean>;
   limits?: Record<string, unknown>;
   is_tenant_active?: boolean;
   is_subscription_valid?: boolean;

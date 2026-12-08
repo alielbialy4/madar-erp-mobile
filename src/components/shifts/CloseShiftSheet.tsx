@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppBadge, AppButton, AppChip, AppInput, AppSelect, AppText } from '@/components/ui';
 import { shiftsAPI } from '@/api/shifts';
+import { useBranchStore } from '@/store/branchStore';
+import { captureBranchMutationSnapshot, isBranchMutationSnapshotCurrent, type BranchMutationSnapshot } from '@/services/session/generation';
 import { vaultsAPI } from '@/api/vaults';
 import { extractArray, extractData } from '@/utils/data';
 import { printShiftSummaryForShift } from '@/services/printing/shiftSummaryPrint';
@@ -113,6 +115,32 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
   const [closedShiftId, setClosedShiftId] = useState<string | null>(null);
   const [printFailed, setPrintFailed] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const mutationContextRef = useRef<BranchMutationSnapshot | null>(null);
+
+  useLayoutEffect(() => {
+    if (!visible) {
+      mutationContextRef.current = null;
+      return;
+    }
+    if (mutationContextRef.current) return;
+    const activeBranchId = useBranchStore.getState().activeBranch?.id ?? null;
+    mutationContextRef.current = captureBranchMutationSnapshot(
+      activeBranchId,
+      shift?.branch_id ?? null,
+      shift?.id ?? null,
+    );
+  }, [shift?.branch_id, shift?.id, visible]);
+
+  const mutationContextIsCurrent = () => {
+    const context = mutationContextRef.current;
+    const activeBranchId = useBranchStore.getState().activeBranch?.id ?? null;
+    return Boolean(context && isBranchMutationSnapshotCurrent(
+      context,
+      activeBranchId,
+      shift?.branch_id ?? null,
+      shift?.id ?? null,
+    ));
+  };
 
   useEffect(() => {
     if (!visible || !shift?.id) {
@@ -264,6 +292,10 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
       setErrorMsg('اختر خزنة الإيداع');
       return;
     }
+    if (!mutationContextIsCurrent()) {
+      setErrorMsg('تغير الفرع أو الحساب. أعد فتح النموذج قبل المحاولة.');
+      return;
+    }
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -291,12 +323,19 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
         toast.success('تم إغلاق الوردية وطباعة التقرير');
       }
 
-      if (openNextShift && vaultIdForNext) {
-        try {
-          await shiftsAPI.open({ vault_id: vaultIdForNext, starting_cash: nextStart });
-          toast.success('تم فتح وردية جديدة');
-        } catch (err) {
-          toast.show(normalizeApiError(err).message || 'فشل فتح الوردية التالية', 'warning');
+      if (openNextShift && vaultIdForNext && shift?.branch_id) {
+        if (!mutationContextIsCurrent()) {
+          toast.show('تم إغلاق الوردية، ولم تُفتح وردية تالية لأن سياق الفرع تغيّر.', 'warning');
+        } else {
+          try {
+            await shiftsAPI.open(
+              { vault_id: vaultIdForNext, starting_cash: nextStart },
+              shift.branch_id,
+            );
+            toast.success('تم فتح وردية جديدة');
+          } catch (err) {
+            toast.show(normalizeApiError(err).message || 'فشل فتح الوردية التالية', 'warning');
+          }
         }
       }
 

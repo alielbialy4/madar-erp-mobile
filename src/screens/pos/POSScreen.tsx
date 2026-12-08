@@ -653,7 +653,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     } finally {
       setShiftLoading(false);
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch]);
 
   useEffect(() => {
     let mounted = true;

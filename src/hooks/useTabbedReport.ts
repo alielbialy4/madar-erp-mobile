@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBranchStore } from '@/store/branchStore';
 import { normalizeApiError } from '@/utils/errors';
 import type { TabbedReportData } from '@/utils/inventoryReportNormalizers';
@@ -75,8 +75,10 @@ export function useTabbedReport<TTab extends string>({
   const fetchRef = useRef(fetch);
   const normalizeRef = useRef(normalize);
 
-  fetchRef.current = fetch;
-  normalizeRef.current = normalize;
+  useLayoutEffect(() => {
+    fetchRef.current = fetch;
+    normalizeRef.current = normalize;
+  }, [fetch, normalize]);
 
   useEffect(() => {
     if (viewMode === 'branch' && activeBranch?.id) {
@@ -154,7 +156,9 @@ export function useTabbedReport<TTab extends string>({
   );
 
   const loadFullRef = useRef(loadFull);
-  loadFullRef.current = loadFull;
+  useLayoutEffect(() => {
+    loadFullRef.current = loadFull;
+  }, [loadFull]);
 
   useEffect(() => {
     skipTablePageEffect.current = true;

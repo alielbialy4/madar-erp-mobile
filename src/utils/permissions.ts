@@ -42,7 +42,24 @@ export function hasFeature(user: User | null | undefined, feature?: string): boo
   const plan = user.plan_access;
   if (!plan) return true;
   if (plan.can_operate === false) return false;
-  const features = [...(plan.features ?? []), ...(plan.enabled_features ?? [])];
-  if (features.length === 0) return true;
-  return features.includes(feature);
+  const configuredFeatures = [plan.features, plan.enabled_features].filter((value) => value != null);
+  if (configuredFeatures.some((value) => !Array.isArray(value) && typeof value !== 'object')) return false;
+
+  const featureMaps = configuredFeatures.filter(
+    (value): value is Record<string, boolean> => !Array.isArray(value),
+  );
+  for (const featureMap of featureMaps) {
+    if (Object.prototype.hasOwnProperty.call(featureMap, feature)) {
+      return featureMap[feature] === true;
+    }
+  }
+
+  const featureLists = configuredFeatures.filter((value): value is string[] => Array.isArray(value));
+  if (
+    featureLists.every((features) => features.length === 0) &&
+    featureMaps.every((features) => Object.keys(features).length === 0)
+  ) {
+    return true;
+  }
+  return featureLists.some((features) => features.includes(feature));
 }

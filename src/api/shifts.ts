@@ -26,7 +26,12 @@ export const shiftsAPI = {
     opening_cash_source?: 'vault' | 'manual';
     for_user_id?: number;
     print_sequence_start?: number;
-  }) => post<ActiveShift>('/shifts/open', payload),
+  }, branchId: string) =>
+    post<ActiveShift>(
+      '/shifts/open',
+      { ...payload, branch_id: branchId },
+      { 'X-Branch-Id': branchId },
+    ),
   previewClose: (shiftId: string) => get<ClosePreview>(`/shifts/${shiftId}/preview-close`),
   close: (
     shiftId: string,

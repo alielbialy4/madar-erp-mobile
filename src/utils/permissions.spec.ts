@@ -51,6 +51,20 @@ assert.equal(hasFeature(null, 'pos'), false);
 assert.equal(hasFeature(baseUser, 'pos'), true);
 assert.equal(hasFeature(baseUser, 'printing'), true);
 assert.equal(hasFeature(baseUser, 'manufacturing'), false);
+const mappedPlanUser: User = {
+  ...baseUser,
+  plan_access: {
+    can_operate: true,
+    features: { pos: true, inventory: false, reports: true },
+  },
+};
+assert.equal(hasFeature(mappedPlanUser, 'pos'), true);
+assert.equal(hasFeature(mappedPlanUser, 'inventory'), false);
+assert.equal(hasFeature(mappedPlanUser, 'unknown'), false);
+assert.equal(
+  hasFeature({ ...mappedPlanUser, plan_access: { can_operate: true, features: {} } }, 'unknown'),
+  true,
+);
 assert.equal(
   hasFeature({ ...baseUser, plan_access: { can_operate: false, features: ['pos'] } }, 'pos'),
   false,

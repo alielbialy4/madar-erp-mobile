@@ -101,7 +101,18 @@ async function run() {
   const { useAuthStore } = await import('./authStore');
   const { useBranchStore } = await import('./branchStore');
   const { storageKeys } = await import('@/services/storage/keys');
-  const { beginSessionTransition, activateSessionCredentials, isBranchContextReady } = await import('@/services/session/generation');
+  const {
+    beginSessionTransition,
+    activateSessionCredentials,
+    isBranchContextReady,
+    beginBranchContextTransition,
+    advanceBranchGeneration,
+    completeBranchContextTransition,
+    captureBranchContextRequest,
+    isBranchContextRequestCurrent,
+    captureBranchMutationSnapshot,
+    isBranchMutationSnapshotCurrent,
+  } = await import('@/services/session/generation');
   let logoutAuthorization: string | null = null;
 
   // 4D: Overlapping login A vs login B -> B must win in Zustand & SecureStore
@@ -252,6 +263,7 @@ async function run() {
   unsubscribeBootstrap();
   assert.ok(bootstrapBranchLists > 0, 'A bootstrap refresh racing with commit must load accessible branches after the switch');
   assert.equal(useBranchStore.getState().activeBranch?.id, 'b2', 'A same-session bootstrap must retain the committed branch');
+  assert.equal(useBranchStore.getState().contextReady, true, 'A completed bootstrap must publish a ready branch context to subscribers');
   assert.equal(isBranchContextReady(), true, 'A same-session bootstrap must complete the committed branch context');
 
   // A normal logout clears storage and sends the original bearer for server-side revocation.
@@ -364,8 +376,17 @@ async function run() {
   });
   await useBranchStore.getState().loadBranches();
   assert.equal(useBranchStore.getState().activeBranch, null, 'No-accessible-branches must fail safely to null');
+  assert.equal(useBranchStore.getState().contextReady, false, 'A branch-scoped user with no accessible branch must remain unready');
+  assert.equal(useBranchStore.getState().contextError, null, 'An empty authorized branch list is distinguished from a fetch failure');
   assert.equal(asyncStore.has(storageKeys.activeBranch), false, 'Revoked branch must be removed from AsyncStorage');
   assert.equal(isBranchContextReady(), false, 'Branch mode with no authorized branches must remain fail-closed');
+
+  apiClient.defaults.adapter = async () => {
+    throw new Error('simulated branch list outage');
+  };
+  await useBranchStore.getState().loadBranches();
+  assert.equal(useBranchStore.getState().contextReady, false, 'A branch list outage must remain fail-closed');
+  assert.ok(useBranchStore.getState().contextError, 'A branch list outage must expose a retryable context error');
 
   const branchSessionGeneration = beginSessionTransition();
   secureStore.set(storageKeys.authSession, JSON.stringify({
@@ -422,6 +443,23 @@ async function run() {
   await oldSwitch;
   assert.equal(useBranchStore.getState().activeBranch?.id, 'b1', 'A stale old-session switch response must not replace the new session branch');
   assert.equal(isBranchContextReady(), true, 'Completing a stale switch must not invalidate the replacement branch context');
+
+  // A context snapshot must reject A→B→A responses even when the final identifier matches.
+  let snapshotGeneration = beginBranchContextTransition();
+  assert.equal(completeBranchContextTransition(snapshotGeneration), true);
+  const originalBranchARequest = captureBranchContextRequest('b1');
+  beginBranchContextTransition();
+  snapshotGeneration = advanceBranchGeneration();
+  assert.equal(completeBranchContextTransition(snapshotGeneration), true);
+  beginBranchContextTransition();
+  snapshotGeneration = advanceBranchGeneration();
+  assert.equal(completeBranchContextTransition(snapshotGeneration), true);
+  assert.equal(isBranchContextRequestCurrent(originalBranchARequest, 'b1'), false, 'A→B→A must reject the original request by generation');
+  assert.equal(isBranchContextRequestCurrent(originalBranchARequest, 'b2'), false, 'An A request must not be accepted for branch B');
+  const closeBranchA = captureBranchMutationSnapshot('b1', 'b1', 'shift-17');
+  assert.equal(isBranchMutationSnapshotCurrent(closeBranchA, 'b1', 'b1', 'shift-17'), true, 'A mutation may proceed in its captured branch and record');
+  assert.equal(isBranchMutationSnapshotCurrent(closeBranchA, 'b1', 'b2', 'shift-17'), false, 'An open form must not retarget its mutation to another branch');
+  assert.equal(isBranchMutationSnapshotCurrent(closeBranchA, 'b1', 'b1', 'shift-18'), false, 'A close form must not retarget to a different shift');
 
   console.log('authAndBranchRaces.spec.ts: OK');
 }

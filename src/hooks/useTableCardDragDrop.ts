@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { isValidDropTarget, type TableDragMode, type TableDropParticipant } from '@/utils/tableDropRules';
 
@@ -43,9 +43,11 @@ export function useTableCardDragDrop(
   const [hoverTargetId, setHoverTargetId] = useState<string | null>(null);
   const layoutsRef = useRef<Record<string, LayoutRect>>({});
   const sessionRef = useRef<TableDragSession | null>(null);
-  sessionRef.current = session;
   const tablesRef = useRef(tables);
-  tablesRef.current = tables;
+  useLayoutEffect(() => {
+    sessionRef.current = session;
+    tablesRef.current = tables;
+  }, [session, tables]);
 
   const registerLayout = useCallback((tableId: string, rect: LayoutRect) => {
     layoutsRef.current[tableId] = rect;

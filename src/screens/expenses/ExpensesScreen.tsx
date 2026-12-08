@@ -94,7 +94,7 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
     sort_by: 'expense_date',
     sort_dir: 'desc',
     focus_version: focusVersion,
-  }), [activeBranch?.id, debouncedQuery, filters, focusVersion, globalView]);
+  }), [activeBranch, debouncedQuery, filters, focusVersion, globalView]);
 
   const loader = useCallback(async (params: ListParams): Promise<ApiEnvelope<Expense[]>> => {
     const requestParams = { ...params };

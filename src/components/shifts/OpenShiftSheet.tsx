@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppInput, AppSelect, AppText } from '@/components/ui';
 import { shiftsAPI } from '@/api/shifts';
 import { vaultsAPI } from '@/api/vaults';
 import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { usePosStore } from '@/store/posStore';
+import { captureBranchMutationSnapshot, isBranchMutationSnapshotCurrent, type BranchMutationSnapshot } from '@/services/session/generation';
 import { parsePrintSequenceMode } from '@/utils/printSequencePolicy';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -55,6 +57,17 @@ export function OpenShiftSheet({
   const [loadingVaults, setLoadingVaults] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const mutationContextRef = useRef<BranchMutationSnapshot | null>(null);
+
+  useLayoutEffect(() => {
+    if (!visible) {
+      mutationContextRef.current = null;
+      return;
+    }
+    if (mutationContextRef.current) return;
+    const activeBranchId = useBranchStore.getState().activeBranch?.id ?? null;
+    mutationContextRef.current = captureBranchMutationSnapshot(activeBranchId, branchId);
+  }, [branchId, visible]);
 
   const canAssignShiftOwner = Boolean(
     user &&
@@ -74,15 +87,24 @@ export function OpenShiftSheet({
   useEffect(() => {
     if (!visible || !branchId) return;
     setLoadingVaults(true);
+    let current = true;
     vaultsAPI
-      .list({ active_only: true })
+      .list({ active_only: true, branch_id: branchId })
       .then((res) => {
+        if (!current) return;
         const list = extractArray<Record<string, unknown>>(res);
         setVaults(list);
         setVaultId((prev) => (prev && list.some((v) => String(v.id) === prev) ? prev : list[0]?.id ? String(list[0].id) : null));
       })
-      .catch(() => setVaults([]))
-      .finally(() => setLoadingVaults(false));
+      .catch(() => {
+        if (current) setVaults([]);
+      })
+      .finally(() => {
+        if (current) setLoadingVaults(false);
+      });
+    return () => {
+      current = false;
+    };
   }, [visible, branchId]);
 
   useEffect(() => {
@@ -116,6 +138,15 @@ export function OpenShiftSheet({
       setErrorMsg('أدخل مبلغ افتتاح صحيح');
       return;
     }
+    const mutationContext = mutationContextRef.current;
+    const currentBranchId = useBranchStore.getState().activeBranch?.id ?? null;
+    if (
+      !mutationContext ||
+      !isBranchMutationSnapshotCurrent(mutationContext, currentBranchId, branchId)
+    ) {
+      setErrorMsg('تغير الفرع أو الحساب. أعد فتح النموذج قبل المحاولة.');
+      return;
+    }
     const meId = user?.id;
     const selectedOwner = Number(shiftOwnerId);
     const forUserId =
@@ -137,7 +168,7 @@ export function OpenShiftSheet({
         ...(showManualPrintStart && printSequenceStart.trim() !== ''
           ? { print_sequence_start: Number(printSequenceStart) }
           : {}),
-      });
+      }, branchId);
       if (!isRequired) {
         toast.success('تم فتح الوردية بنجاح');
       }

@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppBadge } from '@/components/ui';
 import { AppErrorState } from '@/components/feedback';
 import { AttentionBand, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
@@ -12,6 +13,11 @@ import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import {
+  captureBranchContextRequest,
+  isBranchContextRequestCurrent,
+  type BranchContextRequestSnapshot,
+} from '@/services/session/generation';
 import { shiftsAPI } from '@/api/shifts';
 import { money } from '@/utils/format';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
@@ -59,22 +65,36 @@ function toExtendedShift(shift: ActiveShift): ActiveShiftExtended {
 }
 
 export function CashierDashboardView({ shell, navigation }: Props) {
+  const { t } = useTranslation();
   const c = useColors();
   const ds = useMemo(() => createDashboardStyles(c), [c]);
   const user = useAuthStore((s) => s.user);
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branchLoading = useBranchStore((s) => s.loading);
+  const branchContextReady = useBranchStore((s) => s.contextReady);
+  const branchContextError = useBranchStore((s) => s.contextError);
   const branchId = activeBranch?.id ?? null;
+  const branchUsable = Boolean(branchId && branchContextReady && !branchLoading);
 
   const [myShift, setMyShift] = useState<ActiveShift | null>(null);
+  const [shiftContext, setShiftContext] = useState<BranchContextRequestSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [openSheet, setOpenSheet] = useState(false);
   const [closeSheet, setCloseSheet] = useState(false);
+  const [openSheetContext, setOpenSheetContext] = useState<BranchContextRequestSnapshot | null>(null);
+  const [closeSheetContext, setCloseSheetContext] = useState<BranchContextRequestSnapshot | null>(null);
+  const shiftRequestEpoch = useRef(0);
 
   const canOpenShift = hasPermission(user, 'open_shift');
-  const canPos = hasPermission(user, 'process_sales');
+  const canPos = hasPermission(user, 'process_sales') && branchUsable;
+  const visibleShift = branchUsable && shiftContext && isBranchContextRequestCurrent(shiftContext, branchId)
+    ? myShift
+    : null;
+  const shiftReady = Boolean(branchUsable && shiftContext && isBranchContextRequestCurrent(shiftContext, branchId));
   const isAdmin = Boolean(user?.is_super_admin || hasPermission(user, 'access_admin_routes'));
   const canCloseShift =
+    branchUsable &&
     hasPermission(user, 'close_shift') &&
     cashierMayCloseBranchShift({
       isCashier: Boolean(user?.roles?.some((role) => String(role).toLowerCase() === 'cashier')),
@@ -86,8 +106,13 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     });
 
   const load = useCallback(async () => {
+    if (branchLoading || !branchContextReady) return;
+    const requestEpoch = ++shiftRequestEpoch.current;
+    const requestContext = captureBranchContextRequest(branchId);
     if (!branchId) {
       setMyShift(null);
+      setShiftContext(requestContext);
+      setLoadError(null);
       setLoading(false);
       return;
     }
@@ -95,37 +120,86 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     setLoadError(null);
     try {
       const cur = await shiftsAPI.current(branchId);
+      if (
+        requestEpoch !== shiftRequestEpoch.current ||
+        !isBranchContextRequestCurrent(requestContext, useBranchStore.getState().activeBranch?.id ?? null)
+      ) return;
       const shift = extractData<ActiveShift | null>(cur) ?? null;
       setMyShift(shift);
+      setShiftContext(requestContext);
     } catch (err) {
-      setLoadError(normalizeApiError(err).message);
-      setMyShift(null);
+      if (
+        requestEpoch === shiftRequestEpoch.current &&
+        isBranchContextRequestCurrent(requestContext, useBranchStore.getState().activeBranch?.id ?? null)
+      ) {
+        setLoadError(normalizeApiError(err).message);
+        setMyShift(null);
+        setShiftContext(null);
+      }
     } finally {
-      setLoading(false);
+      if (
+        requestEpoch === shiftRequestEpoch.current &&
+        isBranchContextRequestCurrent(requestContext, useBranchStore.getState().activeBranch?.id ?? null)
+      ) setLoading(false);
     }
-  }, [branchId]);
+  }, [branchId, branchContextReady, branchLoading]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (branchLoading || !branchContextReady) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void load();
+    });
+    return () => {
+      active = false;
+    };
+  }, [branchContextReady, branchLoading, load]);
 
   const handleRefresh = () => {
     shell.onRefresh();
-    void load();
+    if (!branchLoading && branchContextReady) void load();
+    else if (!branchLoading && user) void useBranchStore.getState().bootstrap(user);
+  };
+
+  const retryBranchContext = () => {
+    if (user) void useBranchStore.getState().bootstrap(user);
   };
 
   const scopeBadges = (
     <>
-      <DashboardScopePill variant="hero" label={activeBranch?.name ?? '—'} dotColor={c.info} />
       <DashboardScopePill
         variant="hero"
-        label={myShift ? 'وردية مفتوحة' : 'لا وردية'}
-        dotColor={myShift ? c.success : c.warning}
+        label={branchUsable ? activeBranch?.name ?? '—' : 'جارٍ التحقق من الفرع'}
+        dotColor={c.info}
+      />
+      <DashboardScopePill
+        variant="hero"
+        label={visibleShift ? 'وردية مفتوحة' : 'لا وردية'}
+        dotColor={visibleShift ? c.success : c.warning}
       />
     </>
   );
 
-  if (loading && !myShift && !loadError) {
+  if (!branchLoading && !branchContextReady && user) {
+    return (
+      <View style={ds.page}>
+        <DashboardHero
+          title="لوحة الكاشير"
+          subtitle="حالة الوردية أولاً — ثم إجراء واحد واضح للبيع أو الإغلاق."
+          scopeBadges={scopeBadges}
+          lastUpdatedLabel={shell.lastUpdatedLabel}
+          isLoading={false}
+          onRefresh={handleRefresh}
+        />
+        <AppErrorState
+          message={branchContextError ?? t('No branches available')}
+          onRetry={retryBranchContext}
+        />
+      </View>
+    );
+  }
+
+  if ((loading || branchLoading || !branchContextReady || (branchUsable && !shiftReady)) && !visibleShift && !loadError) {
     return (
       <View style={ds.page}>
         <DashboardHero
@@ -142,7 +216,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   }
 
   const actions = [
-    canPos
+    canPos && shiftReady
       ? {
           id: 'pos',
           label: 'نقطة البيع',
@@ -151,20 +225,26 @@ export function CashierDashboardView({ shell, navigation }: Props) {
           tone: 'accent' as const,
         }
       : null,
-    canOpenShift && !myShift
+    branchUsable && shiftReady && canOpenShift && !visibleShift
       ? {
           id: 'open-shift',
           label: 'فتح وردية',
           icon: 'clock' as const,
-          onPress: () => setOpenSheet(true),
+          onPress: () => {
+            setOpenSheetContext(captureBranchContextRequest(branchId));
+            setOpenSheet(true);
+          },
         }
       : null,
-    canCloseShift && myShift
+    canCloseShift && visibleShift
       ? {
           id: 'close-shift',
           label: 'إغلاق الوردية',
           icon: 'logout' as const,
-          onPress: () => setCloseSheet(true),
+          onPress: () => {
+            setCloseSheetContext(captureBranchContextRequest(branchId));
+            setCloseSheet(true);
+          },
           tone: 'danger' as const,
         }
       : null,
@@ -189,7 +269,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
 
       {loadError ? <AppErrorState message={loadError} onRetry={() => void load()} /> : null}
 
-      {!loading && !myShift && !loadError ? (
+      {!loading && shiftReady && branchUsable && !visibleShift && !loadError ? (
         <AttentionBand
           items={[
             {
@@ -199,28 +279,31 @@ export function CashierDashboardView({ shell, navigation }: Props) {
                 ? 'افتح وردية لتفعيل نقطة البيع ومتابعة الصندوق.'
                 : 'ليس لديك صلاحية فتح وردية. راجع المشرف.',
               tone: 'warning',
-              onPress: canOpenShift ? () => setOpenSheet(true) : undefined,
+              onPress: branchUsable && shiftReady && canOpenShift ? () => {
+                setOpenSheetContext(captureBranchContextRequest(branchId));
+                setOpenSheet(true);
+              } : undefined,
             },
           ]}
         />
       ) : null}
 
-      {myShift ? (
+      {visibleShift ? (
         <MadarSection title="وردية نشطة">
           <MadarSurface style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
-              <AppBadge label={`وردية #${myShift.shift_no ?? '—'}`} tone="info" />
+              <AppBadge label={`وردية #${visibleShift.shift_no ?? '—'}`} tone="info" />
               <AppBadge label={activeBranch?.name ?? 'الفرع'} tone="neutral" />
             </View>
             <Text style={ds.sectionHint}>
-              {myShift.vault?.name ?? 'خزينة'}
-              {myShift.opened_at
-                ? ` · افتتحت ${new Date(myShift.opened_at).toLocaleString('ar-EG-u-nu-latn')}`
+              {visibleShift.vault?.name ?? 'خزينة'}
+              {visibleShift.opened_at
+                ? ` · افتتحت ${new Date(visibleShift.opened_at).toLocaleString('ar-EG-u-nu-latn')}`
                 : ''}
             </Text>
             <MetricBlock
               label="رصيد الافتتاح"
-              value={money(numFromApi(myShift.starting_cash))}
+              value={money(numFromApi(visibleShift.starting_cash))}
               level="B"
               tone="info"
             />
@@ -231,23 +314,31 @@ export function CashierDashboardView({ shell, navigation }: Props) {
       <QuickActionBar actions={actions} />
 
       <OpenShiftSheet
-        visible={openSheet}
+        visible={openSheet && Boolean(openSheetContext) && isBranchContextRequestCurrent(openSheetContext!, branchId)}
         branchId={branchId}
-        onClose={() => setOpenSheet(false)}
+        onClose={() => {
+          setOpenSheet(false);
+          setOpenSheetContext(null);
+        }}
         onSuccess={() => {
           setOpenSheet(false);
+          setOpenSheetContext(null);
           void load();
         }}
       />
 
       {canCloseShift ? (
       <CloseShiftSheet
-        visible={closeSheet}
-        shift={myShift ? toExtendedShift(myShift) : null}
+        visible={closeSheet && Boolean(closeSheetContext) && isBranchContextRequestCurrent(closeSheetContext!, branchId)}
+        shift={visibleShift ? toExtendedShift(visibleShift) : null}
         isAdmin={isAdmin}
-        onClose={() => setCloseSheet(false)}
+        onClose={() => {
+          setCloseSheet(false);
+          setCloseSheetContext(null);
+        }}
         onSuccess={() => {
           setCloseSheet(false);
+          setCloseSheetContext(null);
           void load();
         }}
       />

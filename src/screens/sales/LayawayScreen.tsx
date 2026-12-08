@@ -177,7 +177,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
     } finally {
       setSubmitting(false);
     }
-  }, [detailsPlan?.id, drawerSession, drawerSessionCount, drawerSessionId, openDetails, payAmount, paymentAccountId, paymentSources, paymentTarget, refresh, toast]);
+  }, [detailsPlan, drawerSession, drawerSessionCount, drawerSessionId, openDetails, payAmount, paymentAccountId, paymentSources, paymentTarget, refresh, toast]);
 
   const nextDue = useMemo(() => {
     return installments

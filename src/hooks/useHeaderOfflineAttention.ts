@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { countByStatus, getPendingOrders } from '@/services/offline/posOrders';
 import { getOfflineQueue } from '@/services/offline/queue';
@@ -58,9 +58,6 @@ function sameAttention(a: AttentionSnapshot, b: AttentionSnapshot): boolean {
 export function useHeaderOfflineAttention(): HeaderOfflineAttention {
   const pendingOrdersLen = usePosStore((s) => s.pendingOrders.length);
   const [state, setState] = useState(EMPTY);
-  const stateRef = useRef(state);
-  stateRef.current = state;
-
   const refresh = useCallback(async () => {
     try {
       const [orders, mutations, tableOps, lastSuccessAt] = await Promise.all([
@@ -101,13 +98,9 @@ export function useHeaderOfflineAttention(): HeaderOfflineAttention {
         lastSuccessAt: typeof lastSuccessAt === 'string' ? lastSuccessAt : null,
       };
 
-      if (!sameAttention(stateRef.current, next)) {
-        setState(next);
-      }
+      setState((current) => (sameAttention(current, next) ? current : next));
     } catch {
-      if (!sameAttention(stateRef.current, EMPTY)) {
-        setState(EMPTY);
-      }
+      setState((current) => (sameAttention(current, EMPTY) ? current : EMPTY));
     }
   }, []);
 

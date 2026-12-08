@@ -55,7 +55,7 @@ function BaseReportScreenContent({
     const f = defaultReportFilters();
     if (viewMode === 'branch' && activeBranch?.id) f.branch_id = activeBranch.id;
     return { ...f, ...(routeFilters ?? {}) };
-  }, [activeBranch?.id, viewMode, routeFilters]);
+  }, [activeBranch, viewMode, routeFilters]);
 
   const [filters, setFilters] = useState(initialReportFilters);
   const [filterOpen, setFilterOpen] = useState(false);

@@ -53,7 +53,7 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
     } finally {
       setLoading(false);
     }
-  }, [activeBranch?.id, canView, viewMode]);
+  }, [activeBranch, canView, viewMode]);
 
   useEffect(() => {
     void load();

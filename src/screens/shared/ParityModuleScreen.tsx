@@ -166,7 +166,7 @@ export function ParityModuleScreen({ route, navigation }: Props) {
         else setLoading(false);
       }
     },
-    [debouncedQuery, endpoint, params?.params, params?.searchParam],
+    [debouncedQuery, endpoint, params],
   );
 
   useEffect(() => {

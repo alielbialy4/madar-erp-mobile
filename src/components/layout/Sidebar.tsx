@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -42,7 +42,7 @@ export function Sidebar({
   const { width: screenWidth } = useWindowDimensions();
   const drawerWidth = drawerWidthForScreen(screenWidth);
   const closedX = drawerClosedTranslateX(drawerWidth);
-  const slideX = useRef(new Animated.Value(closedX)).current;
+  const [slideX] = useState(() => new Animated.Value(closedX));
   const drawerLeft = screenWidth - drawerWidth;
   const panelElevation = useMemo(() => elevation(c, 'lg'), [c]);
 

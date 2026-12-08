@@ -71,7 +71,7 @@ export function DashboardScreen({ navigation }: Props) {
         setRefreshing(false);
       }
     },
-    [isGlobalView, canAccessBranch, activeBranch?.id],
+    [isGlobalView, canAccessBranch, activeBranch],
   );
 
   useEffect(() => {

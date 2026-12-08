@@ -4,6 +4,7 @@ import { branchesAPI } from '@/api/branches';
 import { storageKeys, withStorageTransaction } from '@/services/storage';
 import { advanceBranchGeneration, beginBranchContextTransition, completeBranchContextTransition, getBranchGeneration, getSessionGeneration } from '@/services/session/generation';
 import { canUseGlobalView } from '@/utils/permissions';
+import { normalizeApiError } from '@/utils/errors';
 
 type ViewMode = 'branch' | 'global';
 
@@ -12,6 +13,8 @@ type BranchState = {
   activeBranch: Branch | null;
   viewMode: ViewMode;
   loading: boolean;
+  contextReady: boolean;
+  contextError: string | null;
   bootstrap: (user?: User | null) => Promise<void>;
   loadBranches: (preferredBranchId?: string | null) => Promise<void>;
   switchBranch: (branchId: string | null) => Promise<void>;
@@ -87,6 +90,8 @@ export const useBranchStore = create<BranchState>((set, get) => ({
   activeBranch: null,
   viewMode: 'branch',
   loading: false,
+  contextReady: false,
+  contextError: null,
 
   bootstrap: async (user) => {
     const sessionGeneration = getSessionGeneration();
@@ -98,7 +103,7 @@ export const useBranchStore = create<BranchState>((set, get) => ({
     const operation = ++branchEpoch;
     beginBranchContextTransition();
     autoSingleBranchBootstrapped = false;
-    set({ loading: true });
+    set({ loading: true, contextReady: false, contextError: null });
 
     const initial = await readInitialBranchContext();
     if (!isCurrentBranchOperation(operation, sessionGeneration)) return;
@@ -161,7 +166,7 @@ export const useBranchStore = create<BranchState>((set, get) => ({
     beginBranchContextTransition();
     const operation = branchEpoch;
     const request = ++branchLoadEpoch;
-    set({ activeBranch: null, loading: true });
+    set({ activeBranch: null, loading: true, contextReady: false, contextError: null });
     try {
       const response = await branchesAPI.listAccessible();
       if (
@@ -201,11 +206,11 @@ export const useBranchStore = create<BranchState>((set, get) => ({
       // A branch-scoped session with no currently authorized branch must stay fail-closed.
       // Global mode is usable without a selected branch; branch mode is not.
       if (viewMode === 'global' || activeBranch) {
-        completeBranchContextTransition(getBranchGeneration());
+        if (completeBranchContextTransition(getBranchGeneration())) set({ contextReady: true });
       }
-    } catch {
+    } catch (error) {
       if (isCurrentBranchOperation(operation, sessionGeneration) && request === branchLoadEpoch) {
-        set({ loading: false });
+        set({ loading: false, contextReady: false, contextError: normalizeApiError(error).message });
       }
     }
   },
@@ -220,7 +225,7 @@ export const useBranchStore = create<BranchState>((set, get) => ({
     const sessionGeneration = getSessionGeneration();
     changePendingBranchSwitches(sessionGeneration, 1);
     beginBranchContextTransition();
-    set({ loading: true });
+    set({ loading: true, contextReady: false, contextError: null });
     let requestStarted = false;
     const postSwitch: { refresh: (() => Promise<void>) | null } = { refresh: null };
 
@@ -254,8 +259,8 @@ export const useBranchStore = create<BranchState>((set, get) => ({
           await storage.set(storageKeys.branchViewMode, 'branch');
         }
         const readyGeneration = advanceBranchGeneration();
-        set({ activeBranch: branch, viewMode: branchId === null ? 'global' : 'branch', loading: false });
-        completeBranchContextTransition(readyGeneration);
+        const contextReady = completeBranchContextTransition(readyGeneration);
+        set({ activeBranch: branch, viewMode: branchId === null ? 'global' : 'branch', loading: false, contextReady, contextError: null });
         return true;
       });
       if (!committed) return;
@@ -270,8 +275,12 @@ export const useBranchStore = create<BranchState>((set, get) => ({
       await run;
     } catch (error) {
       if (isCurrentBranchOperation(operation, sessionGeneration)) {
-        set({ loading: false });
-        if (!requestStarted) completeBranchContextTransition(getBranchGeneration());
+        if (!requestStarted) {
+          const contextReady = completeBranchContextTransition(getBranchGeneration());
+          set({ loading: false, contextReady, contextError: null });
+        } else {
+          set({ loading: false, contextReady: false, contextError: normalizeApiError(error).message });
+        }
       }
       throw error;
     } finally {
@@ -291,6 +300,6 @@ export const useBranchStore = create<BranchState>((set, get) => ({
     branchLoadEpoch += 1;
     beginBranchContextTransition();
     autoSingleBranchBootstrapped = false;
-    set({ branches: [], activeBranch: null, viewMode: 'global', loading: false });
+    set({ branches: [], activeBranch: null, viewMode: 'global', loading: false, contextReady: false, contextError: null });
   },
 }));

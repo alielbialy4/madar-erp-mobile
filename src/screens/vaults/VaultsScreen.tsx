@@ -52,7 +52,7 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
     } finally {
       setLoading(false);
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch]);
 
   useEffect(() => { void load(); }, [load]);
 

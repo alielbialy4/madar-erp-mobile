@@ -1,6 +1,6 @@
 # MADAR Mobile printer setup simplification plan
 
-Status: backlog proposal for a dedicated early printing UX phase. Existing profiles and printing paths remain the compatibility baseline.
+Status: the six-step setup, management, queue, troubleshooting, and profile-scoping changes are implemented on Mobile `main`. This document remains the design and acceptance checklist; native and physical acceptance are blocked. See [Phase 02 printing evidence](MADAR-MOBILE-PHASE-02-PRINTING-UX.md).
 
 ## Employee setup flow
 

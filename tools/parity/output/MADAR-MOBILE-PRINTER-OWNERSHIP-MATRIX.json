@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "featureId": "printing",
+  "status": "PARTIAL",
+  "sourceShas": {
+    "backendMain": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+    "backendRelevantSourceSnapshot": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3",
+    "webMain": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+    "webRelevantSourceSnapshot": "d1b14d0399b9e8f488b3a356d4381e1f191d7f79",
+    "mobileSource": "4a83c0acb207554acfc5e9d17d5210075ca301ce"
+  },
+  "identity": {
+    "tenant": "Authenticated tenantSlug; required before printing storage is read.",
+    "device": "Persistent device-local UUID stored at madar.print.installation_id.",
+    "employee": "Authenticated numeric user ID; used for private print jobs and diagnostics, not shared printer profiles.",
+    "missingIdentityBehavior": "Storage reads return no scoped rows and mutations fail closed until authenticated tenant and user are available."
+  },
+  "records": [
+    {
+      "entity": "printer profiles",
+      "storageKey": "madar.print.profiles.v3.{encoded tenant_slug}.{encoded device_id}",
+      "ownerFields": ["tenant_slug", "device_id"],
+      "sameTenantSameDeviceAccess": "Profiles are available to authorized employees on the same tenant and device.",
+      "otherTenantOrDeviceAccess": "Filtered and inaccessible.",
+      "branchRules": "Shared profiles have branch_id null. Branch profiles are visible only in the selected accessible branch; global-view users see accessible branches. Writes recheck branch context before and after persistence.",
+      "managementPermission": ["manage_branches", "manage_settings"],
+      "status": "PARTIAL",
+      "automatedEvidence": "printerProfiles.spec.ts verifies tenant/device filtering, same-tenant employee sharing, shared and branch scope, inaccessible branch retention, and manager-only mutation using a storage stub.",
+      "nativeEvidence": "BLOCKED: actual AsyncStorage, account switching, and branch switching were not exercised in a native client."
+    },
+    {
+      "entity": "print jobs and receipt payload snapshots",
+      "storageKey": "madar.print.jobs.v3.{encoded tenant_slug}.{encoded device_id}.{user_id}",
+      "ownerFields": ["tenant_slug", "device_id", "user_id"],
+      "branchSnapshotFields": ["branch_id", "branch_context_id", "branch_context_global_view"],
+      "otherEmployeeAccess": "A different employee cannot read another employee's stored customer and financial payload snapshots.",
+      "otherTenantOrDeviceAccess": "Filtered and inaccessible.",
+      "retryRules": "Requires current owner, authorized branch context, matching saved profile, and explicit duplicate-output confirmation for failed jobs.",
+      "uncertainDeliveryRules": "Stale printing work is marked failed and held for inspection; it is not automatically replayed.",
+      "status": "PARTIAL",
+      "automatedEvidence": "printQueue.spec.ts verifies owner and branch isolation, payload and server-sale identity preservation, explicit duplicate confirmation, legacy claim quarantine, and stale-job recovery.",
+      "nativeEvidence": "BLOCKED: no native logout/login, active worker interruption, or actual printer delivery was available."
+    },
+    {
+      "entity": "print diagnostics",
+      "storageKey": "madar.print.diagnostics.v2.{encoded tenant_slug}.{encoded device_id}.{user_id}",
+      "ownerFields": ["tenant_slug", "device_id", "user_id"],
+      "otherTenantOrEmployeeAccess": "Scoped to the current tenant, device, and employee.",
+      "status": "PARTIAL",
+      "nativeEvidence": "BLOCKED: persisted diagnostics isolation was not tested against the platform storage implementation."
+    },
+    {
+      "entity": "legacy recovery claim ledger",
+      "storageKey": "madar.print.recovery_claims.v1",
+      "claimValue": "Profile claims record tenant and device; job claims record tenant, device, and employee.",
+      "sensitivePayloadStored": false,
+      "accessRule": "Legacy data remains hidden until an authorized manager explicitly reviews and confirms ownership; claim checks prevent a later tenant from taking an already claimed row.",
+      "failureRule": "Original legacy rows are retained. A same-owner retry can resume after interruption; repeated successful claims are idempotent.",
+      "status": "PARTIAL",
+      "automatedEvidence": "Interrupted-write and retry cases pass with mocked storage.",
+      "nativeEvidence": "BLOCKED: process termination and durable-store failure were not tested on device."
+    },
+    {
+      "entity": "Backend KitchenPrinter routing metadata",
+      "storage": "Server-managed, branch-scoped Backend resource; separate from a device-local PrinterProfile.",
+      "localBinding": "Mobile local routing maps the server printer identifier to a scoped local printer profile.",
+      "backendAuthority": "Backend route authorization and branch ownership remain authoritative.",
+      "status": "PARTIAL",
+      "staticEvidence": "TypeScript AST and PHP-Parser discovery found all eight Web request properties aligned with Backend store validation. Update branch ownership is server-locked and the Web edit builder omits branch_id.",
+      "runtimeEvidence": "NOT TESTED: effective permissions, request headers, and create/edit behavior were not exercised through Web and native Mobile sessions."
+    }
+  ],
+  "executionGuards": [
+    "Snapshot tenant, device, user, branch, and global-view context before queued printing.",
+    "Recheck the owner and branch before transport dispatch and after asynchronous dispatch returns.",
+    "Do not execute a profile claimed by a different tenant/device.",
+    "Do not retry a branch job while another restricted branch is active.",
+    "Logout retains the scoped profiles/jobs/diagnostics and recovery ledger; it does not add unowned printer keys to a global preservation allowlist."
+  ],
+  "automatedTests": [
+    { "file": "src/services/printing/printerProfiles.spec.ts", "status": "PASS", "coverage": "Tenant/device scope, employee sharing, role/default creation, branch restriction, omitted versus null, profile field preservation, explicit confirmation, interrupted claim, idempotence, and manager permission." },
+    { "file": "src/services/printing/printQueue.spec.ts", "status": "PASS", "coverage": "User/tenant/device/branch isolation, hidden-but-retained jobs, payload snapshot, explicit duplicate retry, legacy claim, and stale delivery quarantine." },
+    { "file": "src/services/printing/printerExecutionSnapshot.spec.ts", "status": "PASS", "coverage": "Rejects tenant, employee, branch, and global-view changes during an execution snapshot." },
+    { "file": "src/utils/sessionStoragePolicy.spec.ts", "status": "PASS", "coverage": "Existing session preservation policy regression; not native logout acceptance." }
+  ],
+  "unresolvedRuntimeChecks": [
+    "Same-user logout/login and app termination during logout on native storage.",
+    "Different authorized employee and different tenant account switching on one physical device.",
+    "Branch-restricted and global-view permission outcomes through real sessions.",
+    "An active native print worker racing logout or authentication expiry.",
+    "Diagnostics retention and customer-payload privacy on actual AsyncStorage/SecureStore implementations.",
+    "Backend authorization and Web/Mobile KitchenPrinter CRUD using isolated sessions."
+  ]
+}

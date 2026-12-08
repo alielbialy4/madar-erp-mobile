@@ -1,5 +1,7 @@
 # MADAR Mobile printing baseline
 
+Historical Phase 01 source baseline, captured before Phase 02. The session-cleanup risk described below was addressed in the Phase 02 implementation with tenant/device/profile and tenant/device/employee/job scopes plus explicit legacy recovery. Native persistence and account-switch behavior are still blocked; see [Phase 02 printing evidence](MADAR-MOBILE-PHASE-02-PRINTING-UX.md) and [the ownership matrix](MADAR-MOBILE-PRINTER-OWNERSHIP-MATRIX.json).
+
 Status: source inspection and automated regression baseline. No physical printer was connected during this phase; hardware behavior is not certified.
 
 ## Existing implementation to preserve

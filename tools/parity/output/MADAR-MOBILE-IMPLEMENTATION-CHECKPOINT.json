@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "phase": "Phase 01",
+  "phase": "Phase 02 of 20",
   "status": "PARTIAL",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "repositories": {
     "backend": {
       "url": "https://github.com/alielbialy4/madar-back",
@@ -22,56 +22,59 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "e930e4c625172573086bb9576e160a4e89ef5f7f",
-      "sourceSnapshotSha": "e930e4c625172573086bb9576e160a4e89ef5f7f"
+      "sha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+      "sourceSnapshotSha": "4a83c0acb207554acfc5e9d17d5210075ca301ce"
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
   "completed": [
-    "AST-based Laravel routes, request validation, resources, controller actions, and model fillable discovery using nikic/PHP-Parser",
-    "TypeScript compiler API discovery across Web and Mobile services, request candidates, form fields, conditional branches, validators, normalizers, permissions, feature flags, navigation, state, and localization",
-    "Eight executable machine-readable feature, field, API, conditional, permission, data-preservation, drift, and defect inventories",
-    "Per-key product raw-material preservation and alternate-unit price correction with explicit null, empty, zero, and undefined serialization regression",
-    "Offline pending financial rows survive session cleanup and are owner/tenant filtered before display, retry, and synchronization",
-    "Offline conflict codes/actions are quarantined; unchanged retry is allowed only when the Backend explicitly permits retry_unchanged",
-    "Offline service-charge policy snapshot propagation and localized FIN-1 deferred Book1 adjustment warning",
-    "Printing engine preserved; baseline and simplified printer setup/management/migration plan documented",
-    "Drift register retains change history and parity:check now passes repeatedly after regeneration"
+    "Six-step native printer setup and simplified printer management implemented on main; existing transport and receipt engines preserved.",
+    "Tenant/device profile ownership and tenant/device/employee job ownership with branch snapshots, cleanup guards, and explicit legacy recovery added.",
+    "Safe legacy profile/job migration and retry behavior covered by deterministic fixtures and ownership/preservation regressions.",
+    "Printer-specific AST/source inventory, field manifest, feature/permission/data-preservation rows, migration evidence, ownership evidence, and runtime gaps generated and checked.",
+    "Expo Android cleartext traffic narrowed to explicit local QA host allowlist with regression and CI check.",
+    "Phase 02 source commits pushed to origin/main; latest source SHA verified as 4a83c0acb207554acfc5e9d17d5210075ca301ce.",
+    "Current three-platform parity discovery completed; all broad matrices are current and unresolved dynamic/runtime scope is retained."
   ],
   "blockedOrNotTested": [
-    "Native Android startup and workflows: clean main checkout has no Android directory; no Android SDK or adb is available",
-    "Native iOS startup and workflows: clean main checkout has no iOS directory; xcrun simctl and usable xcodebuild are unavailable",
-    "Web-created to Mobile-edited product create/edit persistence and all unrelated-field preservation on an isolated QA tenant",
-    "Independent Backend persistence, financial ledger, inventory movement, report, and historical snapshot effects",
-    "Effective user permission scenarios and runtime HTTP header/validation behavior",
-    "Physical printer output; no authorized QA printer is connected",
-    "Dynamic Laravel rules, service/observer effects, runtime-generated client fields, and indirect response normalization"
+    "Android native startup and UI workflows: Android SDK, emulator, Java, and Android Studio are unavailable.",
+    "iOS native startup and UI workflows: full Xcode, simctl, and simulator runtimes are unavailable.",
+    "Native Web-to-Mobile printer/profile runtime workflow and AsyncStorage upgrade from real representative customer configurations.",
+    "Physical print output, Bluetooth/TCP/AirPrint behavior, paper feed, cut, and duplicate-output checks: no authorized QA printer is available.",
+    "Live Backend/Web kitchen-printer authorization, persistence, and effective request/response behavior on the disposable QA tenant.",
+    "Dynamic service/observer effects and application-level end-to-end parity beyond static extraction and deterministic local tests.",
+    "Full repository lint has 187 errors and 45 warnings; changed printer files pass focused lint.",
+    "Dependency audit still reports 17 total advisories (0 critical, 2 high, 14 moderate, 1 low; production scope 11)."
   ],
   "preservation": {
     "unrelatedOriginalMobileWorkingTreeModified": false,
     "implementationOnMainOnly": true,
     "productionDeployment": false,
     "storeRelease": false,
-    "printerTransportRewrite": false,
+    "printerEngineRewrite": false,
+    "existingPrinterProfilesAndJobsReset": false,
     "historicalOfflineRecoveryFlagsEnabled": false,
-    "automaticDependencyUpgrade": false,
-    "originalCheckoutBranchLeftUntouched": "cert/mobile-final-independent-verification"
+    "originalCheckoutBranchLeftUntouched": "cert/mobile-final-independent-verification",
+    "originalCheckoutPathLeftUntouched": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
   "validation": [
     {
-      "command": "npm exec --yes --package=node@22.13.0 -- npm ci",
+      "command": "npm ci (Node 22.13.0)",
       "result": "PASS",
-      "details": "Clean ordinary lockfile install; 946 packages added, 948 audited."
+      "details": "Clean lockfile install; 940 packages added, 942 audited."
     },
     {
       "command": "npm run typecheck",
-      "result": "PASS",
-      "details": "TypeScript check passed under Node 22.13.0."
+      "result": "PASS"
     },
     {
       "command": "npm run test:unit",
       "result": "PASS",
-      "details": "Full existing unit and printing regression suite passed."
+      "details": "Existing unit and printing regressions, including Arabic, raster, TCP, profile, queue, and error behavior."
+    },
+    {
+      "command": "npm run test:supplier-payment-contract",
+      "result": "PASS"
     },
     {
       "command": "npm run test:product-parity-contract",
@@ -79,32 +82,20 @@
     },
     {
       "command": "npm run test:offline-sync-safety",
-      "result": "PASS",
-      "details": "Conflict policy, tenant/user ownership, session storage preservation, and service-charge snapshot tests passed."
-    },
-    {
-      "command": "npm run test:supplier-payment-contract",
       "result": "PASS"
     },
     {
       "command": "npm run test:parity-discovery",
-      "result": "PASS",
-      "details": "Nested indexed and dynamic FormData key normalization tests passed."
+      "result": "PASS"
     },
     {
-      "command": "npm run parity:discover",
-      "result": "PASS",
-      "details": "Fetched current origin/main; generated all eight inventories from current source snapshots."
-    },
-    {
-      "command": "npm run parity:check",
-      "result": "PASS",
-      "details": "Tests and read-only fetch/check passed; zero stale matrices; all three repositories on main, synchronized, and source-clean."
+      "command": "npm run test:expo-network-policy",
+      "result": "PASS"
     },
     {
       "command": "npm run check:locales",
       "result": "PASS",
-      "details": "Changed shift-close warning translated in en/ar/fr."
+      "details": "English, Arabic, French printer labels and messages checked."
     },
     {
       "command": "npm run check:colors",
@@ -112,72 +103,123 @@
     },
     {
       "command": "npm run check:ui",
-      "result": "PASS",
-      "details": "40 list layouts, 28 form layouts, 38 AppListItem usages; no CrudListScreen; one parity route."
+      "result": "PASS"
     },
     {
-      "command": "Focused ESLint on changed TypeScript files",
+      "command": "npm run parity:printing:mobile-check",
       "result": "PASS",
-      "details": "CloseShiftSheet.tsx excluded because its existing set-state-in-effect violation is present unchanged at starting HEAD."
+      "details": "26 profile properties and 19 print-job properties compared."
+    },
+    {
+      "command": "npm run parity:printing:discover && npm run parity:printing:check",
+      "result": "PASS"
+    },
+    {
+      "command": "npm run parity:discover",
+      "result": "PASS",
+      "details": "Backend, Web, and Mobile main snapshots fetched and inventories regenerated."
+    },
+    {
+      "command": "npm run parity:check",
+      "result": "PASS",
+      "details": "Focused contracts, offline safety, discovery tests, fetched read-only source check, and printer freshness passed; zero stale matrices."
+    },
+    {
+      "command": "Focused ESLint on changed printer TypeScript paths",
+      "result": "PASS"
     },
     {
       "command": "npm run lint",
       "result": "FAIL_PREEXISTING_BASELINE",
-      "details": "191 errors and 48 warnings across the existing repository; react-hooks/set-state-in-effect in CloseShiftSheet.tsx also exists in original HEAD."
+      "details": "187 errors and 45 warnings across 819 files; changed printer paths are clean."
     },
     {
       "command": "npm audit --json",
       "result": "REVIEW_REQUIRED",
-      "details": "33 advisories: 1 low, 16 moderate, 14 high, 2 critical; critical packages include cross-spawn and shell-quote. No automated remediation applied."
+      "details": "17 advisories: 0 critical, 2 high, 14 moderate, 1 low. Production-scope: 11 (2 high, 8 moderate, 1 low)."
     },
     {
-      "command": "PHP/JavaScript syntax checks and git diff --check",
-      "result": "PASS",
-      "details": "PHP-Parser extractor and parity/localization scripts parse; clean diff whitespace."
+      "command": "Native Android/iOS runtime startup",
+      "result": "BLOCKED",
+      "details": "No usable native SDK/simulator/device toolchain on this host."
+    },
+    {
+      "command": "Physical printer validation",
+      "result": "BLOCKED",
+      "details": "No authorized QA printer available."
     }
   ],
   "dependencyAudit": {
     "status": "REVIEW_REQUIRED",
     "counts": {
       "low": 1,
-      "moderate": 16,
-      "high": 14,
-      "critical": 2,
-      "total": 33
+      "moderate": 14,
+      "high": 2,
+      "critical": 0,
+      "total": 17
     },
-    "criticalPackages": [
-      "cross-spawn",
-      "shell-quote"
+    "productionCounts": {
+      "low": 1,
+      "moderate": 8,
+      "high": 2,
+      "critical": 0,
+      "total": 11
+    },
+    "remainingHighPackages": [
+      "@expo/cli 57.0.28 in the Expo toolchain",
+      "zod 3.25.76; compatible fix requires a major version"
+    ],
+    "appliedCompatibleUpdates": [
+      "axios 1.16.1 → 1.22.0",
+      "cross-spawn 7.0.6 → 7.1.2",
+      "shell-quote 1.8.3 → 1.12.0"
     ],
     "automaticFixesApplied": false
   },
   "remote": {
-    "pushStatus": "PUSHED_AND_VERIFIED",
-    "implementationOriginMainShaAfterPush": "e930e4c625172573086bb9576e160a4e89ef5f7f",
-    "verificationMethod": "After each implementation push, git ls-remote origin refs/heads/main matched the validated commit; latest verified source commit is e930e4c625172573086bb9576e160a4e89ef5f7f.",
+    "pushStatus": "IMPLEMENTATION_PUSHED_AND_VERIFIED; evidence batch pending",
+    "implementationOriginMainShaAfterPush": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+    "lastObservedOriginMainSha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+    "verificationMethod": "git ls-remote origin refs/heads/main matched the validated implementation commit before preparing the evidence batch; evidence batch still requires its own fast-forward push and resulting SHA verification.",
     "forcePushUsed": false,
-    "branchProtectionBypassed": false
+    "branchProtectionBypassed": false,
+    "deploymentOrStoreRelease": false
   },
-  "nextPhasePolicy": "Rediscover current Backend, Web, and Mobile sources, rebuild the complete applicable operation/field acceptance inventory, and review all accumulated platform drift at the start of every later phase.",
+  "nextPhasePolicy": "Do not begin Phase 03 automatically. At the start of every later phase, fetch current main SHAs, rediscover Backend/Web/Mobile contracts and fields, compare all prior unresolved items, and expand acceptance scope.",
   "startingMainShas": {
     "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
     "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-    "mobile": "ff97cef5b6b34d7888c1f852a30fe6589875c99d"
+    "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f"
   },
   "validatedImplementationCommits": [
     {
-      "sha": "58b149393240210a69a5120084cd2cf73d740bff",
-      "message": "Establish Phase 01 mobile parity and offline safety",
+      "sha": "f0f2d8a6e717939e2bc511d854cfd67bfbbd6baf",
+      "message": "Simplify printer setup and scope saved print work",
       "remoteMainVerified": true
     },
     {
-      "sha": "bd5058040db21f9fa22954e7adc309b75e01fee6",
-      "message": "Keep platform drift evidence stable across parity checks",
+      "sha": "2eb3b1f49705918122b2782b8d73cda8d722f24b",
+      "message": "Fix printer parity CI runner and branch refresh",
       "remoteMainVerified": true
     },
     {
-      "sha": "e930e4c625172573086bb9576e160a4e89ef5f7f",
-      "message": "Document exact parity command behavior",
+      "sha": "c216b89f3436e06d55d92ef8d6102a10050d5ccb",
+      "message": "Cover representative legacy printer recovery",
+      "remoteMainVerified": true
+    },
+    {
+      "sha": "6ff8fbfbbeed086a6070fd1177bee81059cad177",
+      "message": "Limit Android cleartext to local QA hosts",
+      "remoteMainVerified": true
+    },
+    {
+      "sha": "a5bdee9791efb4da92ed8337cb51bbde1fd82f38",
+      "message": "Fingerprint runtime Expo printer configuration",
+      "remoteMainVerified": true
+    },
+    {
+      "sha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+      "message": "Persist printer evidence during rediscovery",
       "remoteMainVerified": true
     }
   ],
@@ -187,30 +229,281 @@
     "mobileApiServices": 439,
     "productValidationKeys": 71,
     "productFieldRows": 71,
-    "conditionalFormFields": 813,
+    "conditionalFormFields": 812,
     "updateOperations": 76,
     "platformSourceFiles": {
       "backend": 967,
       "web": 1270,
-      "mobile": 829
+      "mobile": 839
     },
-    "explicitUnresolvedStaticOrRuntimeItems": 1451,
-    "generatedStaleMatrices": 0
+    "explicitUnresolvedStaticOrRuntimeItems": 1464,
+    "changedFilesSincePreviousScan": 54,
+    "generatedStaleMatrices": 0,
+    "status": "STRUCTURE CURRENT; runtime parity remains PARTIAL until evidence is recorded"
   },
   "nativeAndRuntimeEvidence": {
     "status": "BLOCKED",
-    "android": "No native Android project directory, Android SDK, or adb in the clean main worktree/environment",
-    "ios": "No native iOS project directory; xcrun simctl unavailable and xcodebuild not usable",
-    "qaTenantOrCredentials": "No isolated disposable tenant, test account, or identified live API host was supplied",
-    "physicalPrinter": "No authorized QA printer available",
+    "android": "No Android SDK/platform-tools/emulator/Java/Android Studio; no device available.",
+    "ios": "Full Xcode, xcrun simctl, simulator runtime, and iOS device unavailable.",
+    "qaTenantOrCredentials": "Disposable synthetic QA tenant exists; not exercised through Web/native UI. Credentials remain outside repository.",
+    "physicalPrinter": "No authorized QA printer available.",
     "testedPlatforms": [],
     "expoWebCountsAsNativeAcceptance": false
   },
   "runtimeParity": {
     "status": "PARTIAL",
-    "productPilot": "Request serialization and local regression pass; actual cross-client persistence and database effects remain blocked without an isolated QA service.",
-    "offlineFinancialSnapshot": "Mobile stores the Backend-signed service-charge policy snapshot with the exact offline receipt; no real sync/server economic verification was possible.",
-    "fin1ShiftClose": "Localized warning consumes Backend book1_adjustment_deferred response; no native close/report/ledger runtime verification was possible.",
-    "permissionParity": "Static permission references discovered; effective permission scenarios remain blocked."
+    "printingPilot": "Static field discovery, serialization/ownership guards, migration fixtures, and local regressions pass; live UI, authorized tenant workflow, independent persistence, and physical print verification remain blocked.",
+    "permissionParity": "Printer profile and local permission rows are in the generated inventory; actual native permission dialog and effective server permissions are not runtime verified.",
+    "dataPreservation": "Local profile/job preservation and quarantine behavior are regression tested; real installed-version AsyncStorage migration and Web-to-Mobile persistence remain untested.",
+    "financialAndInventoryEffects": "No sale, payment, inventory, ledger, or report effects were triggered or independently verified."
+  },
+  "phase02": {
+    "verdict": "PARTIAL",
+    "sourceMobileSha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
+    "sourceBackendSha": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+    "sourceWebSha": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+    "printerManifest": {
+      "profiles": 26,
+      "jobs": 19,
+      "conditionalBranches": 22
+    },
+    "githubChecksAtSourceSha": {
+      "mobileParityUnitGate": {
+        "runId": "47982227815",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      "mobileFinancialPRGate": {
+        "runId": "47982227724",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      "mobileSupplierPaymentGate": {
+        "runId": "47982227763",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    "qaTenantSlug": "mobile-phase02-qa-20261208",
+    "qaTenantCredentialsInRepository": false,
+    "nativePlatformAcceptance": "BLOCKED",
+    "physicalPrinterAcceptance": "BLOCKED",
+    "doesNotStartPhase03": true
+  },
+  "phaseHistory": {
+    "Phase 01": {
+      "status": "PARTIAL",
+      "updatedAt": "2026-12-07",
+      "repositories": {
+        "backend": {
+          "url": "https://github.com/alielbialy4/madar-back",
+          "path": "/Volumes/UGREEN/ERP/madar-back",
+          "branch": "main",
+          "sha": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+          "sourceSnapshotSha": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3"
+        },
+        "web": {
+          "url": "https://github.com/alielbialy4/erp-front",
+          "path": "/Volumes/UGREEN/ERP/front",
+          "branch": "main",
+          "sha": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+          "sourceSnapshotSha": "d1b14d0399b9e8f488b3a356d4381e1f191d7f79"
+        },
+        "mobile": {
+          "url": "https://github.com/alielbialy4/madar-erp-mobile",
+          "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
+          "branch": "main",
+          "sha": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+          "sourceSnapshotSha": "e930e4c625172573086bb9576e160a4e89ef5f7f"
+        },
+        "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
+      },
+      "completed": [
+        "AST-based Laravel routes, request validation, resources, controller actions, and model fillable discovery using nikic/PHP-Parser",
+        "TypeScript compiler API discovery across Web and Mobile services, request candidates, form fields, conditional branches, validators, normalizers, permissions, feature flags, navigation, state, and localization",
+        "Eight executable machine-readable feature, field, API, conditional, permission, data-preservation, drift, and defect inventories",
+        "Per-key product raw-material preservation and alternate-unit price correction with explicit null, empty, zero, and undefined serialization regression",
+        "Offline pending financial rows survive session cleanup and are owner/tenant filtered before display, retry, and synchronization",
+        "Offline conflict codes/actions are quarantined; unchanged retry is allowed only when the Backend explicitly permits retry_unchanged",
+        "Offline service-charge policy snapshot propagation and localized FIN-1 deferred Book1 adjustment warning",
+        "Printing engine preserved; baseline and simplified printer setup/management/migration plan documented",
+        "Drift register retains change history and parity:check now passes repeatedly after regeneration"
+      ],
+      "blockedOrNotTested": [
+        "Native Android startup and workflows: clean main checkout has no Android directory; no Android SDK or adb is available",
+        "Native iOS startup and workflows: clean main checkout has no iOS directory; xcrun simctl and usable xcodebuild are unavailable",
+        "Web-created to Mobile-edited product create/edit persistence and all unrelated-field preservation on an isolated QA tenant",
+        "Independent Backend persistence, financial ledger, inventory movement, report, and historical snapshot effects",
+        "Effective user permission scenarios and runtime HTTP header/validation behavior",
+        "Physical printer output; no authorized QA printer is connected",
+        "Dynamic Laravel rules, service/observer effects, runtime-generated client fields, and indirect response normalization"
+      ],
+      "preservation": {
+        "unrelatedOriginalMobileWorkingTreeModified": false,
+        "implementationOnMainOnly": true,
+        "productionDeployment": false,
+        "storeRelease": false,
+        "printerTransportRewrite": false,
+        "historicalOfflineRecoveryFlagsEnabled": false,
+        "automaticDependencyUpgrade": false,
+        "originalCheckoutBranchLeftUntouched": "cert/mobile-final-independent-verification"
+      },
+      "validation": [
+        {
+          "command": "npm exec --yes --package=node@22.13.0 -- npm ci",
+          "result": "PASS",
+          "details": "Clean ordinary lockfile install; 946 packages added, 948 audited."
+        },
+        {
+          "command": "npm run typecheck",
+          "result": "PASS",
+          "details": "TypeScript check passed under Node 22.13.0."
+        },
+        {
+          "command": "npm run test:unit",
+          "result": "PASS",
+          "details": "Full existing unit and printing regression suite passed."
+        },
+        {
+          "command": "npm run test:product-parity-contract",
+          "result": "PASS"
+        },
+        {
+          "command": "npm run test:offline-sync-safety",
+          "result": "PASS",
+          "details": "Conflict policy, tenant/user ownership, session storage preservation, and service-charge snapshot tests passed."
+        },
+        {
+          "command": "npm run test:supplier-payment-contract",
+          "result": "PASS"
+        },
+        {
+          "command": "npm run test:parity-discovery",
+          "result": "PASS",
+          "details": "Nested indexed and dynamic FormData key normalization tests passed."
+        },
+        {
+          "command": "npm run parity:discover",
+          "result": "PASS",
+          "details": "Fetched current origin/main; generated all eight inventories from current source snapshots."
+        },
+        {
+          "command": "npm run parity:check",
+          "result": "PASS",
+          "details": "Tests and read-only fetch/check passed; zero stale matrices; all three repositories on main, synchronized, and source-clean."
+        },
+        {
+          "command": "npm run check:locales",
+          "result": "PASS",
+          "details": "Changed shift-close warning translated in en/ar/fr."
+        },
+        {
+          "command": "npm run check:colors",
+          "result": "PASS"
+        },
+        {
+          "command": "npm run check:ui",
+          "result": "PASS",
+          "details": "40 list layouts, 28 form layouts, 38 AppListItem usages; no CrudListScreen; one parity route."
+        },
+        {
+          "command": "Focused ESLint on changed TypeScript files",
+          "result": "PASS",
+          "details": "CloseShiftSheet.tsx excluded because its existing set-state-in-effect violation is present unchanged at starting HEAD."
+        },
+        {
+          "command": "npm run lint",
+          "result": "FAIL_PREEXISTING_BASELINE",
+          "details": "191 errors and 48 warnings across the existing repository; react-hooks/set-state-in-effect in CloseShiftSheet.tsx also exists in original HEAD."
+        },
+        {
+          "command": "npm audit --json",
+          "result": "REVIEW_REQUIRED",
+          "details": "33 advisories: 1 low, 16 moderate, 14 high, 2 critical; critical packages include cross-spawn and shell-quote. No automated remediation applied."
+        },
+        {
+          "command": "PHP/JavaScript syntax checks and git diff --check",
+          "result": "PASS",
+          "details": "PHP-Parser extractor and parity/localization scripts parse; clean diff whitespace."
+        }
+      ],
+      "dependencyAudit": {
+        "status": "REVIEW_REQUIRED",
+        "counts": {
+          "low": 1,
+          "moderate": 16,
+          "high": 14,
+          "critical": 2,
+          "total": 33
+        },
+        "criticalPackages": [
+          "cross-spawn",
+          "shell-quote"
+        ],
+        "automaticFixesApplied": false
+      },
+      "remote": {
+        "pushStatus": "PUSHED_AND_VERIFIED",
+        "implementationOriginMainShaAfterPush": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "verificationMethod": "After each implementation push, git ls-remote origin refs/heads/main matched the validated commit; latest verified source commit is e930e4c625172573086bb9576e160a4e89ef5f7f.",
+        "forcePushUsed": false,
+        "branchProtectionBypassed": false
+      },
+      "startingMainShas": {
+        "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+        "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+        "mobile": "ff97cef5b6b34d7888c1f852a30fe6589875c99d"
+      },
+      "validatedImplementationCommits": [
+        {
+          "sha": "58b149393240210a69a5120084cd2cf73d740bff",
+          "message": "Establish Phase 01 mobile parity and offline safety",
+          "remoteMainVerified": true
+        },
+        {
+          "sha": "bd5058040db21f9fa22954e7adc309b75e01fee6",
+          "message": "Keep platform drift evidence stable across parity checks",
+          "remoteMainVerified": true
+        },
+        {
+          "sha": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+          "message": "Document exact parity command behavior",
+          "remoteMainVerified": true
+        }
+      ],
+      "discoverySummary": {
+        "backendRoutes": 724,
+        "webApiServices": 675,
+        "mobileApiServices": 439,
+        "productValidationKeys": 71,
+        "productFieldRows": 71,
+        "conditionalFormFields": 813,
+        "updateOperations": 76,
+        "platformSourceFiles": {
+          "backend": 967,
+          "web": 1270,
+          "mobile": 829
+        },
+        "explicitUnresolvedStaticOrRuntimeItems": 1451,
+        "generatedStaleMatrices": 0
+      },
+      "nativeAndRuntimeEvidence": {
+        "status": "BLOCKED",
+        "android": "No native Android project directory, Android SDK, or adb in the clean main worktree/environment",
+        "ios": "No native iOS project directory; xcrun simctl unavailable and xcodebuild not usable",
+        "qaTenantOrCredentials": "No isolated disposable tenant, test account, or identified live API host was supplied",
+        "physicalPrinter": "No authorized QA printer available",
+        "testedPlatforms": [],
+        "expoWebCountsAsNativeAcceptance": false
+      },
+      "runtimeParity": {
+        "status": "PARTIAL",
+        "productPilot": "Request serialization and local regression pass; actual cross-client persistence and database effects remain blocked without an isolated QA service.",
+        "offlineFinancialSnapshot": "Mobile stores the Backend-signed service-charge policy snapshot with the exact offline receipt; no real sync/server economic verification was possible.",
+        "fin1ShiftClose": "Localized warning consumes Backend book1_adjustment_deferred response; no native close/report/ledger runtime verification was possible.",
+        "permissionParity": "Static permission references discovered; effective permission scenarios remain blocked."
+      },
+      "nextPhasePolicy": "Rediscover current Backend, Web, and Mobile sources, rebuild the complete applicable operation/field acceptance inventory, and review all accumulated platform drift at the start of every later phase."
+    }
   }
 }

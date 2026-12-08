@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "featureId": "printer-profile-and-queue-migration",
+  "status": "PARTIAL",
+  "sourceShas": {
+    "backendMain": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+    "webMain": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+    "mobileSource": "4a83c0acb207554acfc5e9d17d5210075ca301ce"
+  },
+  "policy": {
+    "automaticOwnershipInference": false,
+    "automaticMigrationPrint": false,
+    "automaticJobReplay": false,
+    "legacySourceRowsDeleted": false,
+    "legacyProfileMigrationFunctions": "The old blanket migration helpers now return zero and do not auto-assign branch or rewrite encoding. A manager must review and explicitly claim selected legacy profiles.",
+    "legacyJobRecovery": "Requires manager confirmation, binds the selected branch and current tenant/device/employee, preserves payload and financial identity, and changes pending/printing/failed legacy work to failed for manual inspection."
+  },
+  "profileFixtures": [
+    { "fixtureId": "legacy-tcp-text-58", "connection": "network_tcp", "paper": "58mm", "branch": "branch-1", "customFields": ["windows1256", "epson code page", "custom port", "characters_per_line=32", "cut_paper=false", "customDriverFlag"], "expected": "All original keys and ID remain; ownership is added only after explicit claim." },
+    { "fixtureId": "legacy-tcp-raster-80", "connection": "network_tcp", "paper": "80mm", "scope": "shared", "customFields": ["escpos_image", "utf8_image", "custom port", "disabled state", "customDriverFlag"], "expected": "Custom raster configuration, shared scope, and disabled state remain unchanged." },
+    { "fixtureId": "legacy-bluetooth", "connection": "bluetooth_android", "paper": "80mm", "branch": "branch-2", "customFields": ["paired-device address", "customDriverFlag"], "expected": "Identity, address, role, branch, and forward-compatible fields remain unchanged." },
+    { "fixtureId": "legacy-airprint", "connection": "airprint_ios", "paper": "80mm", "scope": "shared", "customFields": ["AirPrint name", "customDriverFlag"], "expected": "System-picker identity and shared scope remain unchanged." },
+    { "fixtureId": "legacy-disabled", "connection": "disabled", "paper": "58mm", "branch": "branch-1", "customFields": ["disabled state", "customDriverFlag"], "expected": "Disabled profile remains present and does not become enabled during claim." }
+  ],
+  "automatedEvidence": [
+    {
+      "id": "profile-edit-preserves-hidden-and-advanced-fields",
+      "test": "src/services/printing/printerProfiles.spec.ts",
+      "status": "PASS",
+      "assertions": ["Name-only update preserves connection/IP/custom port/paper/code page/character width/cut/disabled/unknown properties.", "Paper-width-only update preserves customized character width, port, and explicit false cut behavior.", "Omitted IP keeps its prior value; explicit null clears it.", "Editing a shared profile does not silently bind it to the active branch."]
+    },
+    {
+      "id": "legacy-profile-claim-and-interrupted-recovery",
+      "test": "src/services/printing/printerProfiles.spec.ts",
+      "status": "PASS",
+      "assertions": ["Five TCP text/raster, Bluetooth, AirPrint, and disabled fixtures retain their IDs and all original fields.", "Source legacy rows remain unchanged.", "An interrupted scoped write is resumable for the same tenant/device.", "Repeated claim is idempotent.", "A second tenant cannot view or claim an already claimed row.", "Automatic branch and encoding migrations remain no-op."]
+    },
+    {
+      "id": "legacy-job-claim-and-queue-integrity",
+      "test": "src/services/printing/printQueue.spec.ts",
+      "status": "PASS",
+      "assertions": ["Legacy receipt summaries omit payload_snapshot.", "Interrupted claim can resume.", "Claim preserves historical payload, sale ID, printer ID, and branch snapshot.", "Pending legacy jobs become failed and do not auto-replay.", "Explicit duplicate-output confirmation is required to retry.", "Wrong-branch jobs remain stored and hidden."]
+    }
+  ],
+  "nativeStoreUpgradeStatus": "BLOCKED",
+  "nativeStoreUpgradeBlocker": "No Android SDK/device, iOS Simulator/full Xcode, or authorized printer is available. Current migration regression tests use an isolated storage stub; they do not simulate real AsyncStorage/SecureStore durability or process-kill behavior.",
+  "unverifiedCases": [
+    "Byte-for-byte existing installation upgrade using real historical TCP, Bluetooth, AirPrint, custom Arabic/code-page profiles and branch assignments.",
+    "App termination between recovery-ledger write and scoped profile/job write on native storage.",
+    "Logout/login, tenant switch, original tenant return, and active worker interruption using the rendered UI.",
+    "Actual TCP, Bluetooth, AirPrint, paper width, Arabic text, raster, and cut output.",
+    "Proof that print retries do not create any additional sale, payment, inventory movement, or financial ledger effect in a live Backend fixture."
+  ],
+  "rollbackAndRetention": "Legacy global source keys are retained after claim; local profile deletion deactivates the record; job history is not deleted by migration. No migration action prints or submits a business transaction."
+}

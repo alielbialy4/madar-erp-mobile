@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "featureId": "printer-setup-and-management",
+  "status": "PARTIAL",
+  "sourceShas": {
+    "backendMain": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
+    "backendRelevantSourceSnapshot": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3",
+    "webMain": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
+    "webRelevantSourceSnapshot": "d1b14d0399b9e8f488b3a356d4381e1f191d7f79",
+    "mobileSource": "4a83c0acb207554acfc5e9d17d5210075ca301ce"
+  },
+  "screens": {
+    "primaryManagement": "src/screens/settings/PrinterProfilesScreen.tsx",
+    "setupAndEdit": "src/screens/settings/PrinterProfileFormScreen.tsx",
+    "queue": "src/screens/settings/PrintQueueScreen.tsx",
+    "troubleshooting": "src/screens/settings/PrinterDiagnosticsScreen.tsx",
+    "settingsEntry": "src/screens/settings/SettingsScreen.tsx",
+    "serverKitchenMetadata": "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx"
+  },
+  "previousExperience": "The profile editor presented low-level connection, code-page, text/raster, and character-width controls in the main form; profile management, queue, diagnostics, branch assignments, and server kitchen records were separate surfaces. Existing logout cleanup discarded unowned global printer records.",
+  "guidedSetup": [
+    { "step": 1, "id": "connection", "behavior": "Show only platform-supported connection choices with human descriptions." },
+    { "step": 2, "id": "selection-and-details", "behavior": "Use Android paired Bluetooth devices when available; otherwise guide pairing. Network uses manual IP with existing compatible port 9100. iOS uses the supported system picker. No fake discovery is shown." },
+    { "step": 3, "id": "paper", "behavior": "Choose existing 58 mm or 80 mm options; edit defaults do not overwrite a saved width." },
+    { "step": 4, "id": "purpose", "behavior": "Uses existing cashier, kitchen, bar, shift, and report roles and current role resolution." },
+    { "step": 5, "id": "test", "behavior": "Explicit user action with progress, classified error, transport-sent result, and separate user physical-output confirmation." },
+    { "step": 6, "id": "review-and-save", "behavior": "Review, go back without dropping draft state, save, or finish. Unsigned physical output remains saved-but-unverified." }
+  ],
+  "management": {
+    "emptyState": "One primary Add printer action with short setup guidance.",
+    "profileCards": ["name", "connection", "paper width", "existing role/purpose", "branch or shared scope", "enabled state", "resolved receipt default when applicable", "last test/transport evidence"],
+    "actions": ["test", "edit", "enable/disable", "queue", "troubleshooting"],
+    "removal": "Management deactivates instead of deleting profile IDs or queue references.",
+    "defaultAssignment": "Uses the existing branch receipt binding and resolveReceiptProfile logic; this phase adds no competing default semantics.",
+    "advanced": ["text/raster mode", "encoding", "code-page preset and table", "characters per line", "cut behavior", "transport diagnostics and compatibility options"],
+    "advancedPreservation": "Profile form and storage update with existing values; omitted fields keep their values, explicit null clears nullable connection details, unknown stored fields survive object merges."
+  },
+  "queueAndErrors": {
+    "documentedStates": ["pending", "printing", "printed/transport complete", "failed", "cancelled where supported"],
+    "ambiguousDelivery": "Stale printing becomes failed; the queue does not claim exactly-once paper output or replay uncertain deliveries.",
+    "retry": "Requires explicit duplicate-output confirmation and preserves the original payload snapshot and sale identity.",
+    "localizedErrorCategories": ["transport unavailable", "permission denied", "invalid address", "timeout", "unreachable printer", "unknown failure"],
+    "physicalEvidence": "A completed socket write is labeled sent; only explicit user confirmation records physical output confirmed.",
+    "troubleshooting": "Adds connection-specific guidance while retaining technical diagnostics in the existing troubleshooting screen; no unsupported automatic repair is claimed."
+  },
+  "contractInventory": {
+    "generatedManifest": "MADAR-MOBILE-PRINTER-CONFIGURATION-MATRIX.json",
+    "mobileProfileKeys": 26,
+    "mobilePrintJobKeys": 19,
+    "detectedFormConditionalBranches": 22,
+    "backendKitchenPrinterValidationMethods": 3,
+    "webKitchenPrinterRequestPropertiesAlignedStatically": 8,
+    "webBackendKitchenCreateBranchRule": "Web create builder supplies branch_id from the selected branch; Backend requires it.",
+    "webBackendKitchenUpdateBranchRule": "Backend locks branch ownership and the Web update builder omits branch_id.",
+    "nativeDynamicGaps": "Platform picker/discovery, permissions, storage durability, physical transport, and rendered conditional states require native runtime evidence."
+  },
+  "preservationReview": {
+    "receiptGeneration": "Existing receipt models and payload builders remain; no receipt total or business transaction code was changed.",
+    "transport": "ESC/POS builders, Arabic shaping, raster generation, TCP/Bluetooth/AirPrint/native transport implementations were not rewritten.",
+    "scopedChanges": "Print execution and branch/user context guards, owner-scoped queue/profile persistence, legacy claim policy, and safe test-result classification were added around existing paths.",
+    "automatedRegression": "Full print suite passes, including ESC/POS text/raster, Arabic encoding, receipt raster/capture, TCP queue/pool/write, profile preservation, queue lifecycle, and print-path resolution.",
+    "actualOutput": "BLOCKED: no native app or authorized physical printer was available; transport-level unit tests are not physical print evidence."
+  },
+  "automatedChecks": [
+    { "command": "npm exec --yes --package=node@22.13.0 -- npm run typecheck", "status": "PASS" },
+    { "command": "npm exec --yes --package=node@22.13.0 -- npm run test:unit", "status": "PASS" },
+    { "command": "npm run test:supplier-payment-contract", "status": "PASS" },
+    { "command": "npm run test:product-parity-contract", "status": "PASS" },
+    { "command": "npm run test:offline-sync-safety", "status": "PASS" },
+    { "command": "npm run test:parity-discovery", "status": "PASS" },
+    { "command": "npm run check:locales", "status": "PASS", "details": "Printer namespaces complete in English, Arabic, and French." },
+    { "command": "npm run check:colors", "status": "PASS" },
+    { "command": "npm run check:ui", "status": "PASS" },
+    { "command": "npm run parity:printing:mobile-check", "status": "PASS" },
+    { "command": "npm run test:expo-network-policy", "status": "PASS", "details": "Development local HTTP remains available; preview/production HTTPS disables Android cleartext." },
+    { "command": "npm run parity:printing:check", "status": "PASS after current matrix generation." },
+    { "command": "npm run parity:discover", "status": "PASS with all three source repositories synchronized to main; broad runtime parity remains PARTIAL." },
+    { "command": "Focused ESLint on changed printing paths", "status": "PASS" },
+    { "command": "Full ESLint", "status": "PARTIAL", "details": "187 errors and 45 warnings remain across 819 files; no current changed printing file has a lint error or warning." }
+  ],
+  "nativeAcceptance": "BLOCKED: no Android SDK/device, full Xcode/iOS Simulator, native development client, or authorized printer was available.",
+  "crossClientRuntime": "NOT TESTED: the isolated Backend QA tenant exists, but native networking, Web/Mobile request/response comparison, persisted record comparison, financial effects, and physical output were not exercised."
+}

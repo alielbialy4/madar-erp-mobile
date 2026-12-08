@@ -12,7 +12,7 @@
       "dirtySourceFiles": []
     },
     "mobile": {
-      "head": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+      "head": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
       "sourceFilesDirty": false,
       "dirtySourceFiles": []
     }
@@ -64,7 +64,7 @@
       "exactTestedShas": {
         "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
         "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -114,7 +114,7 @@
       "exactTestedShas": {
         "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
         "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -148,7 +148,7 @@
       "exactTestedShas": {
         "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
         "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -181,7 +181,7 @@
       "exactTestedShas": {
         "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
         "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -216,7 +216,7 @@
       "exactTestedShas": {
         "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
         "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -236,19 +236,19 @@
         "src/services/printing/printerProfiles.ts",
         "src/services/printing/printQueue.ts"
       ],
-      "status": "DATA LOSS RISK",
-      "discrepancy": "Current session cleanup removes saved printer profiles and queued print jobs. They are not preserved by the Phase 01 transaction queue policy because printer profiles/jobs do not carry explicit tenant/device ownership. No migration or print transport code was changed.",
-      "financialRisk": "LOW direct financial effect; duplicate or missing receipts can affect operational evidence.",
-      "inventoryRisk": "LOW direct effect; missing kitchen tickets can delay preparation.",
-      "securityRisk": "Retaining unscoped profiles/jobs across tenant changes could expose or use another tenant printer configuration.",
-      "requiredCorrection": "Before simplifying printing settings, design tenant/device ownership and migration fixtures that preserve identities, roles, connection details, widths, modes, and queued job snapshots without crossing tenants.",
-      "requiredRegression": "Representative logout/relogin and upgrade fixtures for branch-scoped, shared legacy, Bluetooth, TCP, AirPrint, custom profile, disabled profile, and queued jobs; no automatic print during migration.",
-      "nativeEvidence": "NOT TESTED: no native runtime or authorized QA printer available.",
-      "assignedPhase": "Printing UX phase; rediscover before implementation.",
+      "status": "PARTIAL",
+      "discrepancy": "Phase 02 adds tenant/device profile scope, tenant/device/employee queue and diagnostics scope, branch snapshots/guards, explicit confirmed legacy claims, and preservation tests. Native AsyncStorage/SecureStore, logout/account switching, process interruption, and physical printer behavior remain unverified.",
+      "financialRisk": "LOW direct effect; receipt payload privacy and duplicate output still require native queue lifecycle and printer verification.",
+      "inventoryRisk": "LOW direct effect; an incorrectly routed or duplicated kitchen ticket remains an operational risk.",
+      "securityRisk": "MEDIUM: owner and branch checks are implemented and storage-stub tested; effective per-user authorization and cross-tenant behavior require real native sessions.",
+      "requiredCorrection": "Phase 02 implementation is in place: profiles use tenant/device scope; jobs and diagnostics add employee scope; legacy rows require explicit manager confirmation and are never auto-printed. Complete native account/branch-switch, durable-store upgrade, and active-worker interruption checks before release.",
+      "requiredRegression": "src/services/printing/printerProfiles.spec.ts; src/services/printing/printQueue.spec.ts; src/services/printing/printerExecutionSnapshot.spec.ts; native logout/relogin, tenant/user/branch switch, app-termination, and authorized-printer cases.",
+      "nativeEvidence": "BLOCKED: isolated QA tenant exists, but Android SDK/device, full Xcode/iOS Simulator, native UI session, and authorized QA printer are unavailable.",
+      "assignedPhase": "Phase 02; native ownership and physical printer acceptance remain open.",
       "exactTestedShas": {
         "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
         "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     },
@@ -280,7 +280,7 @@
       "exactTestedShas": {
         "backend": "42ab5bdc0d4482ed87ca397531881ea7fd7f45ac",
         "web": "cdf830d53639e715d5271545dba2cb06ea6cfeff",
-        "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f",
+        "mobile": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
         "mobileMeaning": "Mobile source-snapshot SHA; generated evidence-only commits do not change the tested code snapshot"
       }
     }
@@ -1611,21 +1611,34 @@
     "src/screens/settings/PaymentsLedgerScreen.tsx:155 object spread textStart may add request fields",
     "src/screens/settings/PaymentsLedgerScreen.tsx:156 object spread textStart may add request fields",
     "src/screens/settings/PaymentsLedgerScreen.tsx:157 object spread flexRow may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:55 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:126 object spread emptyTiming may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:203 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:204 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:210 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:215 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:216 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:222 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:223 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:226 object spread textStart may add request fields",
-    "src/screens/settings/PrinterDiagnosticsScreen.tsx:229 object spread textStart may add request fields",
-    "src/screens/settings/PrinterProfileFormScreen.tsx:108 object spread (cp864Table.trim() ? { cp864: parseInt(cp864Table, 10) } : {}) may add request fields",
-    "src/screens/settings/PrinterProfileFormScreen.tsx:109 object spread (w1256Table.trim() ? { windows1256: parseInt(w1256Table, 10) } : {}) may add request fields",
-    "src/screens/settings/PrinterProfileFormScreen.tsx:189 object spread flexRow may add request fields",
-    "src/screens/settings/PrinterProfileFormScreen.tsx:280 object spread flexRow may add request fields",
+    "src/screens/settings/PrintQueueScreen.tsx:84 dynamic localization key requires runtime expansion",
+    "src/screens/settings/PrintQueueScreen.tsx:176 dynamic localization key requires runtime expansion",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:56 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:128 object spread emptyTiming may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:194 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:197 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:224 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:225 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:231 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:236 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:237 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:243 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:244 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:247 object spread textStart may add request fields",
+    "src/screens/settings/PrinterDiagnosticsScreen.tsx:250 object spread textStart may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:92 object spread option may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:134 object spread (original ?? {}) may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:164 object spread (cp864Table.trim() ? { cp864: Number.parseInt(cp864Table, 10) } : {}) may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:165 object spread (cp720Table.trim() ? { cp720: Number.parseInt(cp720Table, 10) } : {}) may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:166 object spread (w1256Table.trim() ? { windows1256: Number.parseInt(w1256Table, 10) } : {}) may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:318 object spread flexRow may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:358 object spread flexRow may add request fields",
+    "src/screens/settings/PrinterProfileFormScreen.tsx:366 object spread flexRow may add request fields",
+    "src/screens/settings/PrinterProfilesScreen.tsx:93 object spread profile may add request fields",
+    "src/screens/settings/PrinterProfilesScreen.tsx:120 object spread profile may add request fields",
+    "src/screens/settings/PrinterProfilesScreen.tsx:127 object spread profile may add request fields",
+    "src/screens/settings/PrinterProfilesScreen.tsx:216 dynamic localization key requires runtime expansion",
+    "src/screens/settings/PrinterProfilesScreen.tsx:229 dynamic localization key requires runtime expansion",
     "src/screens/settings/ProfileScreen.tsx:58 object spread flexRow may add request fields",
     "src/screens/settings/PromotionFormScreen.tsx:121 object spread scopeConfig may add request fields",
     "src/screens/settings/SettingsScreen.tsx:79 object spread flexRow may add request fields",
@@ -1640,15 +1653,15 @@
     "src/screens/settings/UserFormScreen.tsx:66 object spread payload may add request fields",
     "src/screens/settings/branches/BranchFormScreen.tsx:126 object spread f may add request fields",
     "src/screens/settings/branches/BranchFormScreen.tsx:126 object spread partial may add request fields",
-    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:129 object spread d may add request fields",
-    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:149 object spread draft may add request fields",
-    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:250 object spread d may add request fields",
+    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:128 object spread d may add request fields",
+    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:148 object spread draft may add request fields",
     "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:261 object spread d may add request fields",
-    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:267 object spread d may add request fields",
     "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:272 object spread d may add request fields",
     "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:278 object spread d may add request fields",
-    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:285 object spread d may add request fields",
-    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:288 object spread flexRow may add request fields",
+    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:283 object spread d may add request fields",
+    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:289 object spread d may add request fields",
+    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:296 object spread d may add request fields",
+    "src/screens/settings/branches/BranchKitchenPrintersScreen.tsx:299 object spread flexRow may add request fields",
     "src/screens/settings/branches/BranchKitchenRoutingScreen.tsx:299 object spread flexRow may add request fields",
     "src/screens/settings/branches/BranchKitchenRoutingScreen.tsx:318 object spread textStart may add request fields",
     "src/screens/settings/branches/BranchKitchenRoutingScreen.tsx:356 object spread flexRow may add request fields",

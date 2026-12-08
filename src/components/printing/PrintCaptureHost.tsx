@@ -23,6 +23,7 @@ import type {
   PaperWidth,
 } from '@/types/printing';
 import { assertViewShotAvailable } from '@/utils/viewShotAvailability';
+import { assertProfileExecutionCurrent } from '@/services/printing/printerScope';
 
 type InternalJob = PrintCaptureJob & {
   resolve: (result: PrintCaptureResult) => void;
@@ -127,6 +128,7 @@ export function PrintCaptureHost() {
       const uri = await withCaptureTimeout(
         captureRef(shotRef, buildCaptureOptions(next.profile.paper_width, layoutSizeRef.current)),
       );
+      await assertProfileExecutionCurrent(next.profile);
       recordPrintTimingSync({ view_shot_ms: Date.now() - viewShotStartedAt });
 
       if (!uri?.trim()) {
@@ -143,7 +145,10 @@ export function PrintCaptureHost() {
       next.resolve({ pngUri: uri });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'فشل التقاط الطباعة';
-      recordCaptureFailureSync(next.profile.id, next.profile.name, reason);
+      try {
+        await assertProfileExecutionCurrent(next.profile);
+        recordCaptureFailureSync(next.profile.id, next.profile.name, reason);
+      } catch { /* A stale capture after logout is discarded from diagnostics. */ }
       recordPrintTimingSync({
         capture_total_ms: Date.now() - captureStartedAt,
         capture_gates_ms: 0,

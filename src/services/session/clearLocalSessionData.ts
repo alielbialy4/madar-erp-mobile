@@ -40,6 +40,14 @@ export async function resetInMemorySessionState(): Promise<void> {
   usePosStore.getState().resetSession();
   usePrintStore.getState().reset();
   useThemeStore.getState().setPrimaryHex(null);
+  const [{ invalidatePrinterProfilesCache }, { invalidatePrintJobsCache }, { resetPendingPrintDiagnostics }] = await Promise.all([
+    import('@/services/printing/printerProfiles'),
+    import('@/services/printing/printQueue'),
+    import('@/services/printing/printDiagnostics'),
+  ]);
+  invalidatePrinterProfilesCache();
+  invalidatePrintJobsCache();
+  resetPendingPrintDiagnostics();
 }
 
 export async function clearLocalSessionData(): Promise<void> {

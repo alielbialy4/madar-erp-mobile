@@ -15,6 +15,7 @@ export const storageKeys = {
   printJobsQueue: 'madar.print.jobs',
   kitchenRoutingRules: 'madar.print.kitchen_routing',
   printDiagnostics: 'madar.print.diagnostics',
+  printerRecoveryClaims: 'madar.print.recovery_claims.v1',
   heldCartsLocal: 'madar.pos.held_carts_local',
   recentRoutes: 'madar.nav.recent',
   reportsRecent: 'reports_recent',
@@ -24,4 +25,5 @@ export const storageKeys = {
   posActiveRegisterSessionId: 'madar.pos.active_register_session_id',
   posActiveSessionDrawerFa: 'madar.pos.active_session_drawer_fa',
   posDeviceUuid: 'madar.pos.device_uuid',
+  printerInstallationId: 'madar.print.installation_id',
 };

@@ -1,9 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, View , Platform } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppScreen } from '@/components/layout';
 import { AppInlineAlert } from '@/components/feedback';
 import { AppBadge, AppButton, AppListItem, AppSectionHeader, AppText as Text } from '@/components/ui';
-import { MadarSection, MadarSurface } from '@/components/madar';
+import { MadarSurface } from '@/components/madar';
 import { getPrinterProfiles, getPrinterProfilesStrict } from '@/services/printing/printerProfiles';
 import { printEngine } from '@/services/printing/printEngine';
 import {
@@ -109,6 +110,7 @@ function TimingBreakdown({ timing, muted }: { timing: PrintTimingSnapshot; muted
 }
 
 export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
+  const { t } = useTranslation();
   const c = useColors();
   const routeBranchId = route.params?.branchId;
   const refreshPrint = usePrintStore((s) => s.refresh);
@@ -146,10 +148,12 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
   }, [selectedId, refreshPrint, routeBranchId]);
 
   React.useEffect(() => {
-    void load();
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const selected = profiles.find((p) => p.id === selectedId) ?? profiles[0];
+  const editBranchId = routeBranchId ?? useBranchStore.getState().activeBranch?.id;
 
   const run = async (action: 'test' | 'page' | 'arabic' | 'capture') => {
     if (!selected) {
@@ -185,6 +189,23 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
       {!viewShotReady ? (
         <AppInlineAlert tone="warning" message={VIEW_SHOT_UNAVAILABLE_MESSAGE} />
       ) : null}
+      <MadarSurface>
+        <AppSectionHeader title={t('printerTroubleshooting.title')} />
+        <Text style={{ ...textStart, color: c.textMuted }}>{t('printerTroubleshooting.intro')}</Text>
+        {selected ? (
+          <>
+            <Text style={{ ...textStart, color: c.text }}>{t(`printerTroubleshooting.connection.${selected.connection_type}`)}</Text>
+            {diag.last_error && diag.last_profile_id === selected.id ? (
+              <AppInlineAlert tone="warning" message={t('printerTroubleshooting.unknownCause')} />
+            ) : null}
+            <AppButton
+              title={t('printerTroubleshooting.editProfile')}
+              variant="outline"
+              onPress={() => navigation.navigate('PrinterProfileForm', { id: selected.id, branchId: editBranchId })}
+            />
+          </>
+        ) : null}
+      </MadarSurface>
       <MadarSurface>
         <AppSectionHeader title="الطابعة" />
         {profiles.map((p) => (

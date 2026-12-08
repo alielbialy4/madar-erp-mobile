@@ -10,12 +10,15 @@ on:
       - 'src/components/**'
       - 'src/hooks/**'
       - 'src/types/**'
+      - 'src/constants/**'
       - 'src/i18n/locales/**'
       - 'src/services/offline/**'
       - 'src/services/sync/**'
       - 'src/services/session/**'
+      - 'src/services/printing/**'
       - 'src/store/**'
       - 'scripts/parity/**'
+      - 'tools/parity/output/MADAR-MOBILE-PRINTER-CONFIGURATION-MATRIX.json'
       - 'scripts/check-mobile-locales.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -29,12 +32,15 @@ on:
       - 'src/components/**'
       - 'src/hooks/**'
       - 'src/types/**'
+      - 'src/constants/**'
       - 'src/i18n/locales/**'
       - 'src/services/offline/**'
       - 'src/services/sync/**'
       - 'src/services/session/**'
+      - 'src/services/printing/**'
       - 'src/store/**'
       - 'scripts/parity/**'
+      - 'tools/parity/output/MADAR-MOBILE-PRINTER-CONFIGURATION-MATRIX.json'
       - 'scripts/check-mobile-locales.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -65,6 +71,8 @@ jobs:
         run: npm run test:offline-sync-safety
       - name: Parity discovery key normalization
         run: npm run test:parity-discovery
+      - name: Printer field inventory freshness
+        run: npm run parity:printing:mobile-check
       - name: Run available focused mobile parity specs
         shell: bash
         run: |

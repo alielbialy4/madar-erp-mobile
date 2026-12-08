@@ -101,12 +101,6 @@ export function BranchPrintHubScreen({ navigation, route }: Props) {
             onPress={() => navigation.navigate('BranchKitchenRouting', { branchId })}
             showDivider
           />
-          <DenseRow
-            primary="تشخيص الطباعة"
-            secondary="اختبار اتصال وقائمة انتظار"
-            onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })}
-            showDivider={false}
-          />
         </MadarSurface>
       </ScrollView>
     </ListScreenLayout>

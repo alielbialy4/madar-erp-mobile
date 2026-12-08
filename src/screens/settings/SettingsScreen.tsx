@@ -193,16 +193,14 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             <DenseRow primary={tx('حالة المزامنة')} secondary={tx('اطلع على حالة الاتصال والمزامنة')} onPress={() => navigation?.navigate('SyncStatus')} showDivider />
             <DenseRow
               primary={tx('ملفات الطابعات')}
-              secondary={tx('إعداد طابعات الفرع النشط')}
+              secondary={tx('إعداد الطابعات والاختبارات وقائمة الطباعة')}
               onPress={() => {
                 const activeId = useBranchStore.getState().activeBranch?.id;
-                if (activeId) navigation.navigate('BranchDetail', { id: activeId });
+                if (activeId) navigation.navigate('PrinterProfiles', { branchId: activeId });
                 else navigation.navigate('BranchesList');
               }}
               showDivider
             />
-            <DenseRow primary={tx('تشخيص الطباعة')} secondary={tx('اختبار اتصال وطباعة عربية')} onPress={() => navigation?.navigate('PrinterDiagnostics')} showDivider />
-            <DenseRow primary={tx('قائمة انتظار الطباعة')} secondary={tx('إعادة محاولة المهام الفاشلة')} onPress={() => navigation?.navigate('PrintQueue')} showDivider />
             <DenseRow primary={tx('الإشعارات')} secondary={tx('الإشعارات غير المقروءة')} onPress={() => navigation?.navigate('Notifications')} showDivider={false} />
           </MadarSurface>
         </View>

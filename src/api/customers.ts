@@ -16,6 +16,12 @@ export type CustomerOpenDebts = {
   credit_sales: { id: number; invoice_number?: string | null; remaining: number; sale_date?: string | null }[];
 };
 
+export type CustomerBalanceAdjustment = {
+  amount: number;
+  type: 'credit' | 'debit';
+  notes: string;
+};
+
 export const customersAPI = {
   getAll: (params?: ListParams) => get<Customer[]>('/customers', params),
   getById: (id: number) => get<Customer>(`/customers/${id}`),
@@ -37,9 +43,13 @@ export const customersAPI = {
     vault_name?: string | null;
     created_at?: string | null;
   }[]>(`/customers/${id}/history`),
+  addBalance: (id: number, payload: CustomerBalanceAdjustment) => post<Customer>(`/customers/${id}/balance`, payload),
   getLoyaltyTransactions: (id: number, params?: ListParams) => get(`/customers/${id}/loyalty-transactions`, params),
   getAddresses: (id: number) => get<CustomerAddress[]>(`/customers/${id}/addresses`),
   addAddress: (id: number, payload: Partial<CustomerAddress>) => post(`/customers/${id}/addresses`, payload),
+  updateAddress: (id: number, addressId: string, payload: Partial<CustomerAddress>) => put(`/customers/${id}/addresses/${addressId}`, payload),
+  deleteAddress: (id: number, addressId: string) => del(`/customers/${id}/addresses/${addressId}`),
+  setDefaultAddress: (id: number, addressId: string) => post(`/customers/${id}/addresses/${addressId}/default`),
   lookupForPos: (phone: string) => get('/pos/customers/lookup', { phone }),
   quickCreateForPos: (payload: CustomerPayload & { address?: Record<string, unknown> }) => post('/pos/customers/quick-create', payload),
   getOpenDebts: (id: number) => get<CustomerOpenDebts>(`/customers/${id}/open-debts`),

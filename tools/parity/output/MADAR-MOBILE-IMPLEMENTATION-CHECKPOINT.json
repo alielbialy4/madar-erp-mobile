@@ -675,14 +675,21 @@
   },
   "rapidDevelopment": {
     "startedAt": "2026-12-10",
-    "currentModule": "01 Authentication and access — shared form validation",
+    "currentModule": "15 Customers — balance, address book, and list parity",
     "completedFeatures": [
       "Started Expo Web at http://localhost:3001 under Node 22.23.1 using the isolated loopback API URL.",
       "Started the Laravel Backend at http://127.0.0.1:8082, bound to loopback, using the existing synthetic tenant and dedicated QA schemas; APP_ENV=e2e blocks stray outbound HTTP and payment integrations are disabled.",
       "Visible Expo login submission now renders required-email, minimum-password, and malformed-email feedback after upgrading the Zod resolver; the previous uncaught ZodError is fixed.",
-      "Captured the original active state of 16 GitHub Actions workflows, then manually disabled them across Backend, Web, and Mobile; no workflow run was triggered."
+      "Captured the original active state of 16 GitHub Actions workflows, then manually disabled them across Backend, Web, and Mobile; no workflow run was triggered.",
+      "Added a permission-gated customer credit/debit adjustment flow matching the Backend validation contract, with a confirmation step and no-retry review state for uncertain outcomes.",
+      "Separated customer credit balance from wallet cash in customer lists and details.",
+      "Customer create/edit now includes notes, credit limits, global-view branch assignment, and additional phone payloads; create validation follows the Backend phone rules.",
+      "Expo Web hot reload and Mobile TypeScript typecheck completed for this customer batch; no financial mutation was submitted.",
+      "Customer profile now loads the address book and supports add, edit, confirmed delete, set-default confirmation, and branch-scoped delivery-zone selection through the existing Backend routes.",
+      "Address writes with ambiguous outcomes require closing and reviewing the refreshed address list before retrying.",
+      "Customer list now supports branch, address, delivery-zone, debt, wallet, points, and last-order date filters using the Web query parameters."
     ],
-    "currentFinding": "The shared @hookform/resolvers 3.10.0 did not recognize Zod 4.6.7 validation errors. Upgraded to 7.0.13; Expo Web confirms field-level login feedback.",
+    "currentFinding": "Mobile now separates customer credit from wallet cash and implements balance adjustment, customer create/edit payload fields, address management, and the Web list filters. Duplicate-phone warnings and authenticated browser review remain.",
     "runtime": {
       "expoWebUrl": "http://localhost:3001",
       "backendUrl": "http://127.0.0.1:8082",
@@ -696,12 +703,21 @@
     "developmentQueue": [
       {
         "module": "01 Authentication and access",
-        "missingFunctionality": "Positive login, session restoration, tenant/branch selection, permissions, and gated navigation remain to be exercised through the visible app.",
-        "missingFields": "No missing login fields observed; tenant slug, email, and password controls are present.",
-        "implementationStatus": "PARTIAL — form validation verified in Expo Web.",
-        "remainingWork": "Obtain the existing synthetic cashier credentials, complete visible login, then continue Web/Backend/Mobile parity through the remaining modules.",
-        "blocker": null,
-        "nextTask": "Locate the existing isolated QA login credential source and load a populated authenticated Mobile screen through the UI."
+        "missingFunctionality": "Positive login, session restoration, tenant/branch selection, permissions, and gated navigation still need visible authenticated review.",
+        "missingFields": "Login exposes tenant slug, email, and password; no form field gap found.",
+        "implementationStatus": "PARTIAL — required and malformed email feedback verified in Expo Web; authenticated screens not yet exercised.",
+        "remainingWork": "Use the isolated synthetic cashier sign-in path and review populated screens through the visible app.",
+        "blocker": "No reusable credential source for the isolated tenant has been identified; code parity work continues meanwhile.",
+        "nextTask": "Establish the local synthetic QA login path and inspect authenticated mobile screens."
+      },
+      {
+        "module": "15 Customers",
+        "missingFunctionality": "Duplicate-phone warnings and visible end-to-end customer-flow review remain; list filters and address create/edit/delete/default are implemented.",
+        "missingFields": "Customer create/edit, balance adjustment, and address forms include the inspected Web/Backend fields; customer filters include branch, address, delivery zone, debt, wallet, points, and last-order date.",
+        "implementationStatus": "PARTIAL — customer parity code compiles and locale keys are present; authenticated interface interaction remains pending.",
+        "remainingWork": "Add duplicate-phone lookup feedback and exercise customer create, address, balance, and filter controls through Expo Web.",
+        "blocker": "Authenticated browser review awaits a reusable synthetic QA credential source.",
+        "nextTask": "Add duplicate-phone lookup feedback, then move to Dashboard parity."
       }
     ],
     "ciSuspension": {

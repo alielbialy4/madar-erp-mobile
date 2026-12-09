@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
+import { CommittedMutationContextError, MutationOutcomeUnknownContextError } from '@/api/client';
 import { textStart, flexRow } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { customersAPI } from '@/api/customers';
+import { deliveryZonesAPI } from '@/api/deliveryZones';
 import { walletAPI, type WalletTransaction } from '@/api/wallet';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { shiftsAPI } from '@/api/shifts';
@@ -12,8 +15,8 @@ import { AppErrorState, ConfirmDialog } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import type { Customer } from '@/types/api';
-import { extractData } from '@/utils/data';
+import type { Customer, CustomerAddress, DeliveryZone } from '@/types/api';
+import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
@@ -23,10 +26,27 @@ import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/se
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 
 type RefreshAction = () => void;
 
 type WalletAction = 'deposit' | 'withdraw';
+type CustomerBalanceType = 'credit' | 'debit';
+type CustomerAddressDraft = {
+  label: string;
+  address_line_1: string;
+  address_line_2: string;
+  city: string;
+  area: string;
+  notes: string;
+  delivery_zone_id: string;
+  is_default: boolean;
+};
+
+function emptyAddressDraft(): CustomerAddressDraft {
+  return { label: '', address_line_1: '', address_line_2: '', city: '', area: '', notes: '', delivery_zone_id: '', is_default: true };
+}
 
 function paymentEntryLabel(entryType?: string | null) {
   switch (entryType) {
@@ -51,11 +71,33 @@ function walletTypeLabel(type?: string | null) {
 }
 
 export function CustomerDetailScreen({ route, navigation }: { route: any; navigation: any }) {
+  const { t } = useTranslation();
+  const user = useAuthStore((s) => s.user);
+  const canManageCustomers = hasPermission(user, 'manage_customers');
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const viewMode = useBranchStore((s) => s.viewMode);
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', credit_limit: '' });
+  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', notes: '', credit_limit: '', branch_id: '' });
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [addressesError, setAddressesError] = useState<string | null>(null);
+  const [addressOpen, setAddressOpen] = useState(false);
+  const [addressTarget, setAddressTarget] = useState<CustomerAddress | null>(null);
+  const [addressForm, setAddressForm] = useState<CustomerAddressDraft>(emptyAddressDraft);
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [addressNeedsReview, setAddressNeedsReview] = useState(false);
+  const [addressBranchId, setAddressBranchId] = useState('');
+  const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>([]);
+  const [deliveryZonesLoading, setDeliveryZonesLoading] = useState(false);
+  const [addressDeleteTarget, setAddressDeleteTarget] = useState<CustomerAddress | null>(null);
+  const [addressDeleteOpen, setAddressDeleteOpen] = useState(false);
+  const [addressDefaultTarget, setAddressDefaultTarget] = useState<CustomerAddress | null>(null);
+  const [addressDefaultOpen, setAddressDefaultOpen] = useState(false);
+  const [addressActionSaving, setAddressActionSaving] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [walletLoading, setWalletLoading] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
@@ -66,6 +108,15 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const [walletDescription, setWalletDescription] = useState('');
   const [walletConfirmOpen, setWalletConfirmOpen] = useState(false);
   const [walletSubmitting, setWalletSubmitting] = useState(false);
+  const [balanceOpen, setBalanceOpen] = useState(false);
+  const [balanceCustomerName, setBalanceCustomerName] = useState('');
+  const [balanceType, setBalanceType] = useState<CustomerBalanceType>('credit');
+  const [balanceAmount, setBalanceAmount] = useState('');
+  const [balanceNotes, setBalanceNotes] = useState('');
+  const [balanceError, setBalanceError] = useState<string | null>(null);
+  const [balanceConfirmOpen, setBalanceConfirmOpen] = useState(false);
+  const [balanceSubmitting, setBalanceSubmitting] = useState(false);
+  const [balanceNeedsReview, setBalanceNeedsReview] = useState(false);
   const [debtOpen, setDebtOpen] = useState(false);
   const [debtAmount, setDebtAmount] = useState('');
   const [debtNotes, setDebtNotes] = useState('');
@@ -98,6 +149,159 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const hasValidId = rawId !== undefined && rawId !== null && rawId !== '' && !Number.isNaN(id);
   const styles = useMemo(() => createStyles(), []);
 
+  const loadAddresses = useCallback(async () => {
+    if (!hasValidId) return;
+    setAddressesLoading(true);
+    setAddressesError(null);
+    try {
+      setAddresses(extractArray<CustomerAddress>(extractData(await customersAPI.getAddresses(id))));
+    } catch (err) {
+      setAddressesError(normalizeApiError(err).message);
+    } finally {
+      setAddressesLoading(false);
+    }
+  }, [hasValidId, id]);
+
+  const openAddressEditor = useCallback((customer: Customer, address?: CustomerAddress) => {
+    setAddressTarget(address ?? null);
+    setAddressForm({
+      ...emptyAddressDraft(),
+      label: address?.label ?? '',
+      address_line_1: address?.address_line_1 ?? '',
+      address_line_2: address?.address_line_2 ?? '',
+      city: address?.city ?? '',
+      area: address?.area ?? '',
+      notes: address?.notes ?? '',
+      delivery_zone_id: address?.delivery_zone_id ?? '',
+      is_default: address?.is_default ?? (!addressesLoading && addresses.length === 0),
+    });
+    setAddressBranchId(customer.branch_id ?? activeBranch?.id ?? '');
+    setDeliveryZones([]);
+    setAddressError(null);
+    setAddressNeedsReview(false);
+    setAddressOpen(true);
+  }, [activeBranch?.id, addresses.length, addressesLoading]);
+
+  const closeAddressEditor = useCallback(() => {
+    if (addressSaving) return;
+    if (addressNeedsReview) {
+      void loadAddresses();
+      refreshRef.current?.();
+    }
+    setAddressOpen(false);
+    setAddressTarget(null);
+    setAddressForm(emptyAddressDraft());
+    setAddressError(null);
+    setAddressNeedsReview(false);
+  }, [addressNeedsReview, addressSaving, loadAddresses]);
+
+  const saveAddress = useCallback(async () => {
+    if (!addressForm.address_line_1.trim()) {
+      setAddressError(t('customers.validation.addressRequired'));
+      return;
+    }
+    if (addressForm.delivery_zone_id && !addressBranchId) {
+      setAddressError(t('customers.validation.branchRequired'));
+      return;
+    }
+    setAddressSaving(true);
+    setAddressError(null);
+    try {
+      const payload: Partial<CustomerAddress> = {
+        label: addressForm.label.trim() || null,
+        address_line_1: addressForm.address_line_1.trim(),
+        address_line_2: addressForm.address_line_2.trim() || null,
+        city: addressForm.city.trim() || null,
+        area: addressForm.area.trim() || null,
+        notes: addressForm.notes.trim() || null,
+        delivery_zone_id: addressForm.delivery_zone_id || null,
+        is_default: addressTarget?.is_default ? true : addressForm.is_default,
+      };
+      const response = addressTarget
+        ? await customersAPI.updateAddress(id, addressTarget.id, payload)
+        : await customersAPI.addAddress(id, payload);
+      if (response.status === 'error') {
+        setAddressError(response.message || t('customers.validation.operationFailed'));
+        return;
+      }
+      setAddressOpen(false);
+      setAddressTarget(null);
+      setAddressForm(emptyAddressDraft());
+      await loadAddresses();
+      refreshRef.current?.();
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const uncertain = err instanceof CommittedMutationContextError || status == null || status >= 500;
+      setAddressNeedsReview(uncertain);
+      setAddressError(uncertain
+        ? `${normalized.message} ${t('customers.addresses.reviewBeforeRetry')}`
+        : normalized.message);
+    } finally {
+      setAddressSaving(false);
+    }
+  }, [addressBranchId, addressForm, addressTarget, id, loadAddresses, t]);
+
+  const deleteAddress = useCallback(async () => {
+    if (!addressDeleteTarget) return;
+    setAddressActionSaving(true);
+    try {
+      const response = await customersAPI.deleteAddress(id, addressDeleteTarget.id);
+      if (response.status === 'error') {
+        setAddressesError(response.message || t('customers.validation.operationFailed'));
+        return;
+      }
+      setAddressDeleteOpen(false);
+      setAddressDeleteTarget(null);
+      await loadAddresses();
+      refreshRef.current?.();
+    } catch (err) {
+      setAddressesError(normalizeApiError(err).message);
+    } finally {
+      setAddressActionSaving(false);
+    }
+  }, [addressDeleteTarget, id, loadAddresses, t]);
+
+  const setAddressAsDefault = useCallback(async () => {
+    if (!addressDefaultTarget) return;
+    setAddressActionSaving(true);
+    try {
+      const response = await customersAPI.setDefaultAddress(id, addressDefaultTarget.id);
+      if (response.status === 'error') {
+        setAddressesError(response.message || t('customers.validation.operationFailed'));
+        return;
+      }
+      setAddressDefaultOpen(false);
+      setAddressDefaultTarget(null);
+      await loadAddresses();
+      refreshRef.current?.();
+    } catch (err) {
+      setAddressesError(normalizeApiError(err).message);
+    } finally {
+      setAddressActionSaving(false);
+    }
+  }, [addressDefaultTarget, id, loadAddresses, t]);
+
+  useEffect(() => {
+    if (!addressOpen || !addressBranchId) {
+      setDeliveryZones([]);
+      return;
+    }
+    let active = true;
+    setDeliveryZonesLoading(true);
+    void deliveryZonesAPI.getActive({ branch_id: addressBranchId })
+      .then((response) => {
+        if (active) setDeliveryZones(extractArray<DeliveryZone>(extractData(response)));
+      })
+      .catch((err) => {
+        if (active) setAddressError(normalizeApiError(err).message);
+      })
+      .finally(() => {
+        if (active) setDeliveryZonesLoading(false);
+      });
+    return () => { active = false; };
+  }, [addressBranchId, addressOpen]);
+
   const openEdit = useCallback((item: Customer, refresh: RefreshAction) => {
     refreshRef.current = refresh;
     setEditError(null);
@@ -105,14 +309,16 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       name: item.name ?? '',
       phone: item.phone ?? item.primary_phone ?? '',
       email: item.email ?? '',
+      notes: item.notes ?? '',
       credit_limit: item.credit_limit != null && item.credit_limit !== '' ? String(item.credit_limit) : '',
+      branch_id: item.branch_id ?? '',
     });
     setEditOpen(true);
   }, []);
 
   const saveEdit = useCallback(async () => {
     if (!editForm.name.trim() || !editForm.phone.trim()) {
-      setEditError('اسم العميل ورقم الهاتف مطلوبان.');
+      setEditError(!editForm.name.trim() ? t('customers.validation.nameRequired') : t('customers.validation.phoneRequired'));
       return;
     }
     setEditSaving(true);
@@ -120,14 +326,16 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     try {
       const creditParsed = editForm.credit_limit.trim() === '' ? null : Number(editForm.credit_limit);
       if (editForm.credit_limit.trim() !== '' && (!Number.isFinite(creditParsed) || (creditParsed as number) < 0)) {
-        setEditError('حد ائتمان غير صالح.');
+        setEditError(t('customers.validation.invalidCreditLimit'));
         return;
       }
       await customersAPI.update(id, {
         name: editForm.name.trim(),
         phone: editForm.phone.trim(),
-        email: editForm.email.trim() || undefined,
+        email: editForm.email.trim(),
+        notes: editForm.notes.trim(),
         credit_limit: creditParsed,
+        ...(viewMode === 'global' && editForm.branch_id ? { branch_id: editForm.branch_id } : {}),
       });
       setEditOpen(false);
       refreshRef.current?.();
@@ -136,7 +344,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     } finally {
       setEditSaving(false);
     }
-  }, [editForm.credit_limit, editForm.email, editForm.name, editForm.phone, id]);
+  }, [editForm.branch_id, editForm.credit_limit, editForm.email, editForm.name, editForm.notes, editForm.phone, id, t, viewMode]);
 
   const loadWallet = useCallback(async () => {
     setWalletLoading(true);
@@ -178,9 +386,84 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     }
   }, [hasValidId, id]);
 
+  const openBalanceAdjustment = useCallback((item: Customer, refresh: RefreshAction) => {
+    refreshRef.current = refresh;
+    setBalanceCustomerName(item.name ?? '');
+    setBalanceType('credit');
+    setBalanceAmount('');
+    setBalanceNotes('');
+    setBalanceError(null);
+    setBalanceNeedsReview(false);
+    setBalanceOpen(true);
+  }, []);
+
+  const closeBalanceAdjustment = useCallback(() => {
+    if (balanceSubmitting) return;
+    setBalanceOpen(false);
+    setBalanceConfirmOpen(false);
+    setBalanceAmount('');
+    setBalanceNotes('');
+    setBalanceError(null);
+    if (balanceNeedsReview) {
+      refreshRef.current?.();
+      void loadPayments();
+    }
+    setBalanceNeedsReview(false);
+  }, [balanceNeedsReview, balanceSubmitting, loadPayments]);
+
+  const submitBalanceAdjustment = useCallback(async () => {
+    const parsed = Number(balanceAmount);
+    if (!Number.isFinite(parsed) || parsed < 0.01) {
+      setBalanceError(t('customers.balance.amountInvalid'));
+      return;
+    }
+    if (balanceType === 'debit' && !balanceNotes.trim()) {
+      setBalanceError(t('Debit notes required'));
+      return;
+    }
+
+    setBalanceSubmitting(true);
+    setBalanceError(null);
+    try {
+      await customersAPI.addBalance(id, {
+        amount: parsed,
+        type: balanceType,
+        notes: balanceNotes,
+      });
+      setBalanceConfirmOpen(false);
+      setBalanceOpen(false);
+      setBalanceAmount('');
+      setBalanceNotes('');
+      setBalanceNeedsReview(false);
+      refreshRef.current?.();
+      void loadPayments();
+    } catch (err) {
+      setBalanceConfirmOpen(false);
+      const normalized = normalizeApiError(err);
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const uncertain =
+        err instanceof CommittedMutationContextError ||
+        err instanceof MutationOutcomeUnknownContextError ||
+        status == null ||
+        status >= 500;
+      setBalanceNeedsReview(uncertain);
+      setBalanceError(
+        uncertain
+          ? `${normalized.message} ${t('customers.balance.reviewBeforeRetry')}`
+          : normalized.message,
+      );
+    } finally {
+      setBalanceSubmitting(false);
+    }
+  }, [balanceAmount, balanceNotes, balanceType, id, loadPayments, t]);
+
   useEffect(() => {
     if (hasValidId) void loadPayments();
   }, [hasValidId, loadPayments]);
+
+  useEffect(() => {
+    if (hasValidId) void loadAddresses();
+  }, [hasValidId, loadAddresses]);
 
   const openDebtCollection = useCallback(async (item: Customer, refresh: RefreshAction) => {
     refreshRef.current = refresh;
@@ -310,7 +593,8 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           { label: 'الاسم', value: (item) => item.name },
           { label: 'الهاتف', value: (item) => item.phone ?? item.primary_phone, ltr: true },
           { label: 'البريد', value: (item) => item.email, ltr: true },
-          { label: 'رصيد المحفظة', value: (item) => money(item.wallet_balance ?? item.balance ?? 0) },
+          { label: t('customers.balance.creditBalance'), value: (item) => money(item.balance ?? 0) },
+          { label: 'رصيد المحفظة', value: (item) => item.wallet_balance != null ? money(item.wallet_balance) : '—' },
           { label: 'الدين', value: (item) => money(item.debt ?? 0) },
           { label: 'حد الائتمان', value: (item) => item.credit_limit != null && item.credit_limit !== '' ? money(item.credit_limit) : '—' },
           { label: 'النقاط', value: (item) => String(item.points_balance ?? 0) },
@@ -323,19 +607,54 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 actions={[
                   { id: 'edit', label: 'تعديل', icon: 'pencil', onPress: () => openEdit(item, actions.refresh) },
                   { id: 'wallet', label: 'المحفظة', icon: 'wallet', onPress: () => openWallet(actions.refresh), tone: 'accent' },
+                  ...(canManageCustomers
+                    ? [{ id: 'balance', label: t('Add Balance'), icon: 'wallet' as const, onPress: () => openBalanceAdjustment(item, actions.refresh) }]
+                    : []),
                   ...(Number(item.debt) > 0
                     ? [{ id: 'debt', label: 'تحصيل دين', icon: 'wallet', onPress: () => void openDebtCollection(item, actions.refresh) }]
                     : []),
                 ]}
               />
             </MadarSection>
-            <MadarSection title="العناوين">
+            <MadarSection title={t('customers.addresses.title')}>
               <MadarSurface>
-                {(item.addresses ?? []).length === 0 ? <Text style={{ ...textStart }}>لا توجد عناوين</Text> : item.addresses?.map((address) => (
-                  <Text key={address.id} style={{ ...textStart }}>
-                    {address.label ? `${address.label}: ` : ''}{address.address_line_1 ?? ''} {address.area ?? ''} {address.city ?? ''}
-                  </Text>
+                {addressesLoading ? <Text style={styles.note}>{t('Loading...')}</Text> : null}
+                {addressesError ? <AppErrorState message={addressesError} onRetry={() => void loadAddresses()} /> : null}
+                {!addressesLoading && addresses.length === 0 ? (
+                  <View style={{ gap: spacing.xs }}>
+                    <Text style={{ ...textStart }}>{t('customers.addresses.empty.title')}</Text>
+                    <Text style={styles.note}>{t('customers.addresses.empty.description')}</Text>
+                  </View>
+                ) : null}
+                {addresses.map((address) => (
+                  <View key={address.id} style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
+                    <Text style={{ ...textStart, fontWeight: '700' }}>{address.label || t('customers.addresses.fallbackLabel')}</Text>
+                    <Text style={{ ...textStart }}>
+                      {[address.address_line_1, address.address_line_2, address.area, address.city, address.delivery_zone?.name]
+                        .filter(Boolean).join(' · ')}
+                    </Text>
+                    {address.is_default ? <AppBadge label={t('customers.addresses.default')} tone="success" /> : null}
+                    {address.notes ? <Text style={styles.note}>{address.notes}</Text> : null}
+                    {canManageCustomers ? (
+                      <View style={{ gap: spacing.xs }}>
+                        <AppButton title={t('customers.addresses.editTitle')} variant="outline" onPress={() => openAddressEditor(item, address)} />
+                        {!address.is_default ? (
+                          <AppButton
+                            title={t('customers.addresses.setDefault')}
+                            variant="outline"
+                            onPress={() => { setAddressDefaultTarget(address); setAddressDefaultOpen(true); }}
+                          />
+                        ) : null}
+                        <AppButton
+                          title={t('customers.addresses.deleteTitle')}
+                          variant="danger"
+                          onPress={() => { setAddressDeleteTarget(address); setAddressDeleteOpen(true); }}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
                 ))}
+                {canManageCustomers ? <AppButton title={t('customers.addresses.add')} onPress={() => openAddressEditor(item)} disabled={addressesLoading} /> : null}
               </MadarSurface>
             </MadarSection>
             <MadarSection title="سجل الديون والرصيد">
@@ -356,14 +675,141 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         )}
       </DetailScreen>
 
-      <AppBottomSheet visible={editOpen} onClose={() => setEditOpen(false)} title="تعديل العميل">
+      <AppBottomSheet visible={editOpen} onClose={() => setEditOpen(false)} title={t('customers.update.title')}>
         <View style={{ gap: spacing.md }}>
-          <AppInput label="الاسم" value={editForm.name} onChangeText={(value) => setEditForm((f) => ({ ...f, name: value }))} />
-          <AppInput label="الهاتف" value={editForm.phone} onChangeText={(value) => setEditForm((f) => ({ ...f, phone: value }))} keyboardType="phone-pad" />
-          <AppInput label="البريد" value={editForm.email} onChangeText={(value) => setEditForm((f) => ({ ...f, email: value }))} keyboardType="email-address" />
-          <AppInput label="حد الائتمان" value={editForm.credit_limit} onChangeText={(value) => setEditForm((f) => ({ ...f, credit_limit: value }))} keyboardType="decimal-pad" placeholder="اختياري" />
+          <AppInput label={t('customers.create.name')} value={editForm.name} onChangeText={(value) => setEditForm((f) => ({ ...f, name: value }))} />
+          <AppInput label={t('customers.create.phone')} value={editForm.phone} onChangeText={(value) => setEditForm((f) => ({ ...f, phone: value }))} keyboardType="phone-pad" maxLength={20} />
+          <AppInput label={t('customers.create.email')} value={editForm.email} onChangeText={(value) => setEditForm((f) => ({ ...f, email: value }))} keyboardType="email-address" />
+          <AppInput label={t('Credit limit')} value={editForm.credit_limit} onChangeText={(value) => setEditForm((f) => ({ ...f, credit_limit: value }))} keyboardType="decimal-pad" placeholder={t('Credit limit optional')} />
+          <AppInput label={t('customers.create.notes')} value={editForm.notes} onChangeText={(value) => setEditForm((f) => ({ ...f, notes: value }))} multiline numberOfLines={3} />
+          {viewMode === 'global' ? (
+            <AppSelect
+              label={t('customers.create.branch')}
+              value={editForm.branch_id}
+              options={[
+                { label: '—', value: '' },
+                ...branches.map((branch) => ({ label: branch.name, value: branch.id })),
+              ]}
+              onChange={(value) => setEditForm((f) => ({ ...f, branch_id: value }))}
+            />
+          ) : null}
           {editError ? <AppErrorState message={editError} /> : null}
           <AppButton title="حفظ التعديل" onPress={() => void saveEdit()} loading={editSaving} />
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet
+        visible={addressOpen}
+        onClose={closeAddressEditor}
+        title={addressTarget ? t('customers.addresses.editTitle') : t('customers.addresses.addTitle')}
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppInput
+            label={t('customers.form.addressLabel')}
+            value={addressForm.label}
+            onChangeText={(value) => setAddressForm((current) => ({ ...current, label: value }))}
+            maxLength={255}
+            editable={!addressNeedsReview}
+          />
+          <AppInput
+            label={t('customers.form.address')}
+            value={addressForm.address_line_1}
+            onChangeText={(value) => setAddressForm((current) => ({ ...current, address_line_1: value }))}
+            placeholder={t('customers.form.addressPlaceholder')}
+            required
+            maxLength={255}
+            editable={!addressNeedsReview}
+          />
+          <AppInput
+            label={t('customers.form.addressDetails')}
+            value={addressForm.address_line_2}
+            onChangeText={(value) => setAddressForm((current) => ({ ...current, address_line_2: value }))}
+            maxLength={255}
+            editable={!addressNeedsReview}
+          />
+          <AppInput label={t('customers.form.city')} value={addressForm.city} onChangeText={(value) => setAddressForm((current) => ({ ...current, city: value }))} maxLength={255} editable={!addressNeedsReview} />
+          <AppInput label={t('customers.form.area')} value={addressForm.area} onChangeText={(value) => setAddressForm((current) => ({ ...current, area: value }))} maxLength={255} editable={!addressNeedsReview} />
+          <AppSelect
+            label={deliveryZonesLoading ? t('customers.form.deliveryZoneLoading') : t('customers.form.deliveryZone')}
+            value={addressForm.delivery_zone_id}
+            options={[
+              { label: t('customers.form.noZone'), value: '' },
+              ...deliveryZones.map((zone) => ({
+                label: `${zone.name}${zone.delivery_fee != null ? ` · ${money(zone.delivery_fee)}` : ''}`,
+                value: zone.id,
+              })),
+            ]}
+            onChange={(value) => setAddressForm((current) => ({ ...current, delivery_zone_id: value }))}
+          />
+          <AppInput
+            label={t('customers.form.addressNotes')}
+            value={addressForm.notes}
+            onChangeText={(value) => setAddressForm((current) => ({ ...current, notes: value }))}
+            multiline
+            numberOfLines={3}
+            editable={!addressNeedsReview}
+          />
+          <AppSelect
+            label={t('customers.form.setDefault')}
+            value={addressForm.is_default ? 'yes' : 'no'}
+            options={[{ label: t('Yes'), value: 'yes' }, { label: t('No'), value: 'no' }]}
+            onChange={(value) => setAddressForm((current) => ({ ...current, is_default: value === 'yes' }))}
+          />
+          {addressError ? <AppErrorState message={addressError} /> : null}
+          {addressNeedsReview ? (
+            <AppButton title={t('customers.addresses.closeAndReview')} variant="outline" onPress={closeAddressEditor} />
+          ) : (
+            <AppButton title={t('customers.addresses.saveAddress')} onPress={() => void saveAddress()} loading={addressSaving} />
+          )}
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet visible={balanceOpen} onClose={closeBalanceAdjustment} title={t('Add Balance')}>
+        <View style={{ gap: spacing.md }}>
+          <Text style={styles.note}>{t('Add balance to customer')} {balanceCustomerName}</Text>
+          <View style={styles.actions}>
+            <AppButton
+              title={t('Credit (+ Balance)')}
+              variant={balanceType === 'credit' ? 'primary' : 'outline'}
+              onPress={() => { setBalanceType('credit'); setBalanceError(null); }}
+              disabled={balanceNeedsReview}
+            />
+            <AppButton
+              title={t('Debit (+ Debt)')}
+              variant={balanceType === 'debit' ? 'danger' : 'outline'}
+              onPress={() => { setBalanceType('debit'); setBalanceError(null); }}
+              disabled={balanceNeedsReview}
+            />
+          </View>
+          {balanceType === 'debit' ? <Text style={styles.note}>{t('Manual debt warning')}</Text> : null}
+          <AppInput
+            label={t('Amount')}
+            value={balanceAmount}
+            onChangeText={(value) => { setBalanceAmount(value); setBalanceError(null); }}
+            keyboardType="decimal-pad"
+            required
+            editable={!balanceNeedsReview}
+          />
+          <AppInput
+            label={t('Notes')}
+            value={balanceNotes}
+            onChangeText={(value) => { setBalanceNotes(value); setBalanceError(null); }}
+            multiline
+            numberOfLines={3}
+            maxLength={2000}
+            required={balanceType === 'debit'}
+            editable={!balanceNeedsReview}
+          />
+          {balanceError ? <AppErrorState message={balanceError} /> : null}
+          {balanceNeedsReview ? (
+            <AppButton title={t('customers.balance.closeAndReview')} variant="outline" onPress={closeBalanceAdjustment} />
+          ) : (
+            <AppButton
+              title={t('Save')}
+              onPress={() => setBalanceConfirmOpen(true)}
+              disabled={!Number.isFinite(Number(balanceAmount)) || Number(balanceAmount) < 0.01 || (balanceType === 'debit' && !balanceNotes.trim())}
+            />
+          )}
         </View>
       </AppBottomSheet>
 
@@ -459,6 +905,40 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           <AppButton title="تأكيد التحصيل" onPress={() => setDebtConfirmOpen(true)} disabled={!Number(debtAmount) || Number(debtAmount) <= 0 || !debtPaymentAccountId} />
         </View>
       </AppBottomSheet>
+
+      <ConfirmDialog
+        visible={addressDeleteOpen}
+        title={t('customers.addresses.deleteTitle')}
+        message={t('customers.addresses.deleteConfirm', { label: addressDeleteTarget?.label || t('customers.addresses.fallbackLabel') })}
+        confirmLabel={t('Delete')}
+        loading={addressActionSaving}
+        variant="danger"
+        onConfirm={() => void deleteAddress()}
+        onCancel={() => { setAddressDeleteOpen(false); setAddressDeleteTarget(null); }}
+      />
+
+      <ConfirmDialog
+        visible={addressDefaultOpen}
+        title={t('customers.addresses.setDefault')}
+        message={t('customers.addresses.setDefaultConfirm')}
+        confirmLabel={t('customers.addresses.setDefault')}
+        loading={addressActionSaving}
+        onConfirm={() => void setAddressAsDefault()}
+        onCancel={() => { setAddressDefaultOpen(false); setAddressDefaultTarget(null); }}
+      />
+
+      <ConfirmDialog
+        visible={balanceConfirmOpen}
+        title={balanceType === 'credit' ? t('customers.balance.confirmCreditTitle') : t('customers.balance.confirmDebitTitle')}
+        message={balanceType === 'credit'
+          ? t('customers.balance.confirmCredit', { amount: money(Number(balanceAmount)) })
+          : t('customers.balance.confirmDebit', { amount: money(Number(balanceAmount)) })}
+        confirmLabel={t('Save')}
+        loading={balanceSubmitting}
+        variant={balanceType === 'debit' ? 'danger' : 'primary'}
+        onConfirm={() => void submitBalanceAdjustment()}
+        onCancel={() => setBalanceConfirmOpen(false)}
+      />
 
       <ConfirmDialog
         visible={debtConfirmOpen}

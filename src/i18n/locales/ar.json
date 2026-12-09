@@ -11770,5 +11770,21 @@
   "printerTroubleshooting.connection.vendor_sdk": "طريقة الاتصال القديمة هذه غير متاحة في الإعداد الموجّه على هذا الجهاز. اختر طريقة مدعومة قبل الطباعة.",
   "printerTroubleshooting.connection.disabled": "هذه الطابعة معطّلة. راجع إعداداتها وفعّلها قبل الاختبار.",
   "printerTroubleshooting.unknownCause": "لم يتمكن التطبيق من تحديد سبب دقيق. راجع تفاصيل الاتصال والنتيجة التقنية أدناه.",
-  "printerTroubleshooting.editProfile": "مراجعة إعدادات الطابعة"
+  "printerTroubleshooting.editProfile": "مراجعة إعدادات الطابعة",
+  "customers.balance.creditBalance": "رصيد العميل",
+  "customers.balance.confirmCreditTitle": "تأكيد إضافة رصيد العميل",
+  "customers.balance.confirmDebitTitle": "تأكيد زيادة دين العميل",
+  "customers.balance.confirmCredit": "إضافة {{amount}} إلى رصيد العميل؟",
+  "customers.balance.confirmDebit": "زيادة دين العميل بمبلغ {{amount}} مع تسجيل السبب؟",
+  "customers.balance.amountInvalid": "أدخل مبلغًا لا يقل عن 0.01.",
+  "customers.balance.reviewBeforeRetry": "راجع سجل العميل قبل إعادة المحاولة حتى لا يتكرر التعديل.",
+  "customers.balance.closeAndReview": "إغلاق ومراجعة سجل العميل",
+  "customers.validation.invalidCreditLimit": "أدخل حد ائتمان صحيحاً لا يقل عن صفر.",
+  "customers.validation.nameTooLong": "يجب ألا يتجاوز اسم العميل 255 حرفاً.",
+  "customers.validation.phoneInvalid": "أدخل رقم هاتف من 5 إلى 20 خانة ويتضمن رقماً واحداً على الأقل.",
+  "customers.validation.emailInvalid": "أدخل بريداً إلكترونياً صحيحاً.",
+  "customers.addresses.reviewBeforeRetry": "راجع قائمة العناوين قبل إعادة الحفظ حتى لا يتكرر العنوان.",
+  "customers.addresses.closeAndReview": "إغلاق ومراجعة العناوين",
+  "Yes": "نعم",
+  "No": "لا"
 }

@@ -284,9 +284,11 @@ export type ProductInsightsPayload = Record<string, unknown>;
 export type Customer = {
   id: number;
   name: string;
+  branch_id?: string | null;
   phone?: string | null;
   primary_phone?: string | null;
   email?: string | null;
+  notes?: string | null;
   balance?: number | string | null;
   debt?: number | string | null;
   credit_limit?: number | string | null;
@@ -301,10 +303,15 @@ export type CustomerAddress = {
   id: string;
   label?: string | null;
   address_line_1?: string | null;
+  address_line_2?: string | null;
   area?: string | null;
   city?: string | null;
+  notes?: string | null;
   is_default?: boolean;
+  delivery_zone_id?: string | null;
+  delivery_zone?: DeliveryZone | null;
   delivery_fee?: number | string | null;
+  last_used_at?: string | null;
 };
 
 export type SaleItemPayload = {

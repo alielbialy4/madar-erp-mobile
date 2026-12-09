@@ -11768,5 +11768,21 @@
   "printerTroubleshooting.connection.vendor_sdk": "This legacy connection is not available in the guided setup on this device. Choose a supported connection before printing.",
   "printerTroubleshooting.connection.disabled": "This printer is disabled. Edit its settings and enable it before testing.",
   "printerTroubleshooting.unknownCause": "The app could not identify an exact cause. Check the connection details and review the technical result below.",
-  "printerTroubleshooting.editProfile": "Review printer settings"
+  "printerTroubleshooting.editProfile": "Review printer settings",
+  "customers.balance.creditBalance": "Customer credit",
+  "customers.balance.confirmCreditTitle": "Add customer credit",
+  "customers.balance.confirmDebitTitle": "Increase customer debt",
+  "customers.balance.confirmCredit": "Add {{amount}} to this customer's credit balance?",
+  "customers.balance.confirmDebit": "Increase this customer's debt by {{amount}} and record the reason?",
+  "customers.balance.amountInvalid": "Enter an amount of at least 0.01.",
+  "customers.balance.reviewBeforeRetry": "Check the customer ledger before retrying this adjustment.",
+  "customers.balance.closeAndReview": "Close and review the customer ledger",
+  "customers.validation.invalidCreditLimit": "Enter a valid credit limit of zero or more.",
+  "customers.validation.nameTooLong": "Customer name must be 255 characters or fewer.",
+  "customers.validation.phoneInvalid": "Enter a phone number with 5–20 valid characters and at least one digit.",
+  "customers.validation.emailInvalid": "Enter a valid email address.",
+  "customers.addresses.reviewBeforeRetry": "Check the address list before trying this save again.",
+  "customers.addresses.closeAndReview": "Close and review addresses",
+  "Yes": "Yes",
+  "No": "No"
 }

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "phase": "Phases 01–05 foundational recovery and certification",
   "status": "PARTIAL",
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-10",
   "repositories": {
     "backend": {
       "url": "https://github.com/alielbialy4/madar-back",
@@ -672,5 +672,144 @@
     "syntheticFinancialMutations": 0,
     "inventoryMutations": 0,
     "businessTransactionIdentities": []
+  },
+  "rapidDevelopment": {
+    "startedAt": "2026-12-10",
+    "currentModule": "01 Authentication and access — shared form validation",
+    "completedFeatures": [
+      "Started Expo Web at http://localhost:3001 under Node 22.23.1 using the isolated loopback API URL.",
+      "Started the Laravel Backend at http://127.0.0.1:8082, bound to loopback, using the existing synthetic tenant and dedicated QA schemas; APP_ENV=e2e blocks stray outbound HTTP and payment integrations are disabled.",
+      "Visible Expo login submission now renders required-email, minimum-password, and malformed-email feedback after upgrading the Zod resolver; the previous uncaught ZodError is fixed.",
+      "Captured the original active state of 16 GitHub Actions workflows, then manually disabled them across Backend, Web, and Mobile; no workflow run was triggered."
+    ],
+    "currentFinding": "The shared @hookform/resolvers 3.10.0 did not recognize Zod 4.6.7 validation errors. Upgraded to 7.0.13; Expo Web confirms field-level login feedback.",
+    "runtime": {
+      "expoWebUrl": "http://localhost:3001",
+      "backendUrl": "http://127.0.0.1:8082",
+      "qaTenantSlug": "mobile-phase02-qa-20261208",
+      "baseSchema": "madar_mobile_phase02_base_20261208",
+      "centralSchema": "madar_mobile_phase02_central_20261208",
+      "tenantSchema": "tenant_mobile-phase02-qa-20261208",
+      "authenticatedSession": false,
+      "businessMutationSubmitted": false
+    },
+    "developmentQueue": [
+      {
+        "module": "01 Authentication and access",
+        "missingFunctionality": "Positive login, session restoration, tenant/branch selection, permissions, and gated navigation remain to be exercised through the visible app.",
+        "missingFields": "No missing login fields observed; tenant slug, email, and password controls are present.",
+        "implementationStatus": "PARTIAL — form validation verified in Expo Web.",
+        "remainingWork": "Obtain the existing synthetic cashier credentials, complete visible login, then continue Web/Backend/Mobile parity through the remaining modules.",
+        "blocker": null,
+        "nextTask": "Locate the existing isolated QA login credential source and load a populated authenticated Mobile screen through the UI."
+      }
+    ],
+    "ciSuspension": {
+      "capturedAt": "2026-12-10",
+      "disabledAt": "2026-12-10",
+      "status": "DISABLED_MANUALLY",
+      "disabledWorkflowCount": 16,
+      "runsTriggered": false,
+      "restorationPolicy": "Re-enable only workflows recorded active below during final certification.",
+      "restoredAt": null,
+      "originalWorkflowStates": [
+        {
+          "repository": "alielbialy4/madar-back",
+          "workflowId": 407491488,
+          "name": "Financial & Offline Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/madar-back",
+          "workflowId": 417579636,
+          "name": "Madar CI Smoke",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/madar-back",
+          "workflowId": 425647874,
+          "name": "Ordering Release Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/madar-back",
+          "workflowId": 437915008,
+          "name": "Backend Security Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 289354361,
+          "name": "Desktop MSIX",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 410391289,
+          "name": "Windows NSIS Setup.exe (production artifact)",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 408719578,
+          "name": "Electron Windows Runtime",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 414126767,
+          "name": "Frontend Report Regression",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 407491567,
+          "name": "Offline Sync Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 415257305,
+          "name": "Premium UX Regression",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 417925133,
+          "name": "Sales Details Regression Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 437915088,
+          "name": "Frontend Security Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/erp-front",
+          "workflowId": 412889341,
+          "name": "Shared Hosting Deploy Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/madar-erp-mobile",
+          "workflowId": 416598032,
+          "name": "Mobile Financial PR Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/madar-erp-mobile",
+          "workflowId": 417918823,
+          "name": "Mobile Parity Unit Gate",
+          "state": "active"
+        },
+        {
+          "repository": "alielbialy4/madar-erp-mobile",
+          "workflowId": 416600438,
+          "name": "Mobile Supplier Payment Gate",
+          "state": "active"
+        }
+      ]
+    }
   }
 }

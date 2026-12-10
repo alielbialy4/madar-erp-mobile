@@ -1,0 +1,101 @@
+{
+  "campaign": "MADAR Mobile — Final Development Closure, Real Restaurant Workflows & Intensive Browser-Based Defect Discovery",
+  "baseCommit": "1bde33d0f6fc2fb163da0f2cc6e25b2c0a120b6f",
+  "qaTenant": "mobile-phase02-qa-20261208",
+  "expoWebUrl": "http://localhost:3001",
+  "webReferenceUrl": "http://127.0.0.1:3000",
+  "backendUrl": "http://127.0.0.1:8082",
+  "updatedAt": "2026-12-10T22:40:00.000Z",
+  "operationCounters": {
+    "sales_target": 20,
+    "sales_completed_via_ui": 0,
+    "purchases_target": 10,
+    "purchases_completed_via_ui": 0,
+    "inventory_target": 10,
+    "inventory_completed_via_ui": 0,
+    "dining_kitchen_target": 10,
+    "dining_kitchen_completed_via_ui": 1,
+    "delivery_target": 10,
+    "delivery_completed_via_ui": 2,
+    "financial_target": 10,
+    "financial_completed_via_ui": 3,
+    "returns_target": 5,
+    "returns_completed_via_ui": 0,
+    "shifts_target": 5,
+    "shifts_completed_via_ui": 0,
+    "cross_client_web_mobile_roundtrips": 6
+  },
+  "waves": [
+    {
+      "id": "WAVE-1",
+      "title": "Restaurant Setup, Cross-Client Web<->Mobile Roundtrips & Complete Product/Catalog/BOM Creation",
+      "status": "BROWSER EXERCISED",
+      "browserInteractions": [
+        "Created 3 non-cash financial accounts in Mobile (QA Card Terminal Visa, QA InstaPay Account, QA Electronic Wallet) and verified in Web",
+        "Configured Branch POS Settings (accepted payment methods policy + 14% tax + 12% dine-in service charge)",
+        "Created Dining Hall صالة التراس QA and 3 tables (T-QA-3, T-QA-4, T-QA-5), Delivery Zone منطقة المعادي QA (35 EGP), and Driver كابتن محمود QA",
+        "Created Promotion عرض الغداء QA (10%, 2026-12-01..2026-12-31), Coupon MADAR15 (15%), and Gift Card QA-GIFT-500 (500 EGP)",
+        "Created Categories مشويات مدار QA & مشروبات طازجة QA, Raw Materials لحم بقري طازج QA (alt unit صندوق 10 كجم) & خبز برجر طازج QA (alt unit كرتونة 24), Recipe Product برجر مدار سيجنتشر QA (BOM 0.2kg beef + 1 bun, modifiers +20/+10), and Beverage عصير مانجو فريش QA (alt unit جالون عائلي factor 4 @ 195); verified 100% field parity in Web",
+        "Created Product بيتزا نابولي مشترك QA, Customer عميل مشترك ويب QA, and Supplier مورد اللحوم المشترك QA in Web, edited single fields in Mobile, and reloaded in Web confirming 100% preservation of unrelated recipes, modifiers, barcodes, credit limits, phones, and addresses"
+      ],
+      "defectsFound": [
+        "Calendar dates serialized by PHP Carbon::toIso8601String() with explicit local-midnight timezone offset (e.g. 2026-12-01T00:00:00+03:00 in Asia/Riyadh tenant) shifted -1 day when formatted in Africa/Cairo (+02:00), and DATE_CAST_UTC_RE had 4 capture groups reading month instead of hour",
+        "FinancialAccountsScreen Create Payment Method modal lacked capability toggles (requiring a second Edit step for card expense capability) and hid create entry point in Branch View",
+        "ProductRecipeBuilder required typing >=3 chars before showing any ingredients in المكون dropdown",
+        "AppSwitch & SwitchRow lacked Web aria-checked and nested duplicate role=switch, and QuickActionBar lacked accessibilityRole=button",
+        "Duplicate required asterisks (* *) on PromotionFormScreen, GiftCardsScreen, PosPaymentModal, and TableReservationsPanel; DriversListScreen used المندوبون instead of Web السائقون"
+      ],
+      "fixesApplied": [
+        "2e79a16b: Added LOCAL_MIDNIGHT_OFFSET_RE + fixed DATE_CAST_UTC_RE capture groups in format.ts & dateLocal.ts + synced setAppTimezone from authStore + regression tests in format.spec.ts",
+        "2e79a16b: Preloaded eligible BOM recipe ingredients on mount and lowered live filter to 1+ char in ProductRecipeBuilder.tsx",
+        "2e79a16b: Added one-step capability toggles + Branch-View global switch CTA on FinancialAccountsScreen.tsx",
+        "2e79a16b: Added aria-checked + decorative inner switch suppression on AppSwitch/SwitchRow and accessibilityRole=button on QuickActionBar",
+        "2e79a16b: Removed duplicate required asterisks and unified السائقون terminology"
+      ]
+    },
+    {
+      "id": "WAVE-2",
+      "title": "Purchasing (>=10 ops: suppliers, cash/credit/partial purchases, supplier payments, purchase returns) & Inventory/Manufacturing (>=10 ops: transfers, adjustments, counts, requisitions, production)",
+      "status": "IN PROGRESS",
+      "browserInteractions": [],
+      "defectsFound": [],
+      "fixesApplied": []
+    },
+    {
+      "id": "WAVE-3",
+      "title": "Shift & Multi-Register Lifecycles (>=5 shift lifecycles) & Intensive POS Sales (>=20 sales across cash, card, electronic, mixed, credit, layaway, modifiers, alt units, discounts, coupons, promotions, taxes, service charges)",
+      "status": "NOT STARTED",
+      "browserInteractions": [],
+      "defectsFound": [],
+      "fixesApplied": []
+    },
+    {
+      "id": "WAVE-4",
+      "title": "Dining, Waiter & Kitchen (>=10 ops: table orders, modifiers/notes, kitchen prep->ready->served, add items, split bill, settle) + Delivery & Drivers (>=10 ops: zones, drivers, COD & prepaid orders, statuses, settlements) + Sales Returns (>=5 ops: partial & full returns)",
+      "status": "NOT STARTED",
+      "browserInteractions": [],
+      "defectsFound": [],
+      "fixesApplied": []
+    },
+    {
+      "id": "WAVE-5",
+      "title": "Financial Operations (>=10 ops: deposits, withdrawals, transfers, expenses, budgets, customer debt/wallet, supplier payments, statements) + Employees/HR/Payroll + Multi-Role Logins (Owner, Manager, Cashier, Waiter, Kitchen) + Settings & Printing",
+      "status": "NOT STARTED",
+      "browserInteractions": [],
+      "defectsFound": [],
+      "fixesApplied": []
+    },
+    {
+      "id": "WAVE-6",
+      "title": "Populated Reports Reconciliation (Mobile vs Web Reference across filters, sorting, pagination & exports) + Responsive/Theme/Trilingual Final Sweep",
+      "status": "NOT STARTED",
+      "browserInteractions": [],
+      "defectsFound": [],
+      "fixesApplied": []
+    }
+  ],
+  "remainingBlockers": [
+    "Physical ESC/POS TCP and Bluetooth thermal printer hardware transport cannot execute from an Expo Web browser sandbox; native print engines and queue safeguards remain preserved for physical-device certification."
+  ],
+  "nextTask": "Execute WAVE-2 (>=10 Purchasing ops + >=10 Inventory/Manufacturing ops + re-verify Wave-1 fixes) in live Expo Web"
+}

@@ -289,12 +289,10 @@ export function FinancialAccountsScreen({
         });
         const created = extractData<FinancialAccount>(createRes);
         if (created?.id) {
-          const branchScope =
-            paymentScope === 'all'
+          const branchScope: 'selected_branches' | 'all_branches' =
+            paymentScope === 'all' || created.branch_scope === 'all_branches'
               ? 'all_branches'
-              : paymentScope === 'selected'
-                ? 'selected_branches'
-                : (created.branch_scope ?? 'unlinked');
+              : 'selected_branches';
           await financialAccountsAPI
             .update(String(created.id), {
               name: createName.trim(),

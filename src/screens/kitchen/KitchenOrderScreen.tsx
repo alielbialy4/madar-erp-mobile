@@ -1,15 +1,53 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { kitchenAPI } from '@/api/kitchen';
-import { AppListItem } from '@/components/ui';
-import { AppText as Text } from '@/components/ui/AppText';
+import { kitchenStationsAPI } from '@/api/kitchenStations';
+import { AppButton, AppInput, AppListItem, AppSelect, AppText as Text } from '@/components/ui';
+import { FormSection, SwitchRow } from '@/components/forms';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
-import { ConfirmDialog } from '@/components/feedback';
-import { AppScreen } from '@/components/layout';
+import { ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import type { KitchenOrder } from '@/types/api';
+import { extractArray } from '@/utils/data';
 import { dateText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import { fonts } from '@/constants/fonts';
+import { useColors } from '@/hooks/useColors';
+import { hapticError, hapticSuccess } from '@/utils/haptics';
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'انتظار',
+  preparing: 'قيد التحضير',
+  ready: 'جاهز',
+  served: 'تم التقديم',
+};
+
+function formatItemDetails(item: Record<string, unknown>): string {
+  const parts: string[] = [`الكمية: ${numberText(item.quantity ?? 1)}`];
+  const variant = (item.variant as Record<string, unknown> | undefined)?.name;
+  const unit = (item.unit as Record<string, unknown> | undefined)?.name;
+  const station = (item.kitchen_station as Record<string, unknown> | undefined)?.name;
+  if (unit) parts.push(String(unit));
+  if (variant) parts.push(String(variant));
+  if (station) parts.push(`محطة: ${String(station)}`);
+  const opts = Array.isArray(item.options) ? (item.options as Record<string, unknown>[]) : [];
+  const optLabels = opts
+    .map((o) => {
+      if (Array.isArray(o.options)) {
+        const names = (o.options as { name?: string }[]).map((x) => x.name).filter(Boolean).join('، ');
+        return names ? `${o.group_title ?? ''}: ${names}` : '';
+      }
+      return String(o.product_option_name ?? '');
+    })
+    .filter(Boolean);
+  if (optLabels.length > 0) parts.push(optLabels.join(' · '));
+  if (item.notes) parts.push(`ملاحظة: ${String(item.notes)}`);
+  return parts.join(' · ');
+}
 
 export function KitchenOrderScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawId = route.params?.id;
@@ -24,52 +62,142 @@ export function KitchenOrderScreen({ route, navigation }: { route: any; navigati
 }
 
 function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) {
+  const c = useColors();
+  const toast = useToast();
   const [message, setMessage] = useState<string | null>(null);
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
-  const [pendingItem, setPendingItem] = useState<{ itemId: number; status: string } | null>(null);
+  const [selectedItem, setSelectedItem] = useState<Record<string, unknown> | null>(null);
+  const [stations, setStations] = useState<{ label: string; value: string }[]>([
+    { label: 'المحطة العامة', value: '' },
+  ]);
+  const [targetStationId, setTargetStationId] = useState('');
+  const [rerouteReason, setRerouteReason] = useState('');
+  const [allowReadyOverride, setAllowReadyOverride] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const loader = useCallback(() => kitchenAPI.getOrder(id), [id]);
+
+  useEffect(() => {
+    void kitchenStationsAPI
+      .active()
+      .then((res) => {
+        const rows = extractArray<Record<string, unknown>>(res);
+        setStations([
+          { label: 'المحطة العامة', value: '' },
+          ...rows.map((s) => ({ label: String(s.name), value: String(s.id) })),
+        ]);
+      })
+      .catch(() => {});
+  }, []);
 
   const updateOrder = async (status: string) => {
     setBusy(true);
     try {
       const response = await kitchenAPI.updateStatus(id, status);
-      setMessage(response.message || 'تم تحديث الحالة');
+      const msg = response.message || 'تم تحديث الحالة';
+      setMessage(msg);
+      toast.success(msg);
+      void hapticSuccess();
       setRefreshKey((k) => k + 1);
     } catch (err) {
-      setMessage(normalizeApiError(err).message);
+      const msg = normalizeApiError(err).message;
+      setMessage(msg);
+      toast.error(msg);
+      void hapticError();
     } finally {
       setBusy(false);
       setPendingStatus(null);
     }
   };
 
-  const updateItem = async (itemId: number, status: string) => {
+  const openItemSheet = (item: Record<string, unknown>) => {
+    setSelectedItem(item);
+    setTargetStationId(String(item.kitchen_station_id ?? ''));
+    setRerouteReason('');
+    setAllowReadyOverride(false);
+  };
+
+  const updateItemStatus = async (status: string) => {
+    if (!selectedItem?.id) return;
     setBusy(true);
     try {
-      await kitchenAPI.updateItemStatus(id, itemId, status);
-      setMessage('تم تحديث صنف');
+      await kitchenAPI.updateItemStatus(id, Number(selectedItem.id), status);
+      toast.success(`تم تحديث الصنف إلى ${STATUS_LABELS[status] ?? status}`);
+      void hapticSuccess();
+      setSelectedItem(null);
       setRefreshKey((k) => k + 1);
     } catch (err) {
-      setMessage(normalizeApiError(err).message);
+      toast.error(normalizeApiError(err).message);
+      void hapticError();
     } finally {
       setBusy(false);
-      setPendingItem(null);
     }
   };
+
+  const handleReroute = async () => {
+    if (!selectedItem?.id) return;
+    const isReady = String(selectedItem.kitchen_status ?? '') === 'ready';
+    if (isReady && !allowReadyOverride) {
+      toast.show('الصنف جاهز بالفعل — فعّل تجاوز الحالة الجاهزة لإعادة التوجيه.', 'warning');
+      return;
+    }
+    setBusy(true);
+    try {
+      await kitchenAPI.rerouteItem(id, Number(selectedItem.id), {
+        kitchen_station_id: targetStationId || null,
+        reason: rerouteReason.trim() || null,
+        ...(isReady ? { allow_ready_override: allowReadyOverride } : {}),
+      });
+      toast.success('تم إعادة توجيه الصنف للمحطة');
+      void hapticSuccess();
+      setSelectedItem(null);
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+      void hapticError();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReprint = async () => {
+    setBusy(true);
+    try {
+      await kitchenAPI.reprintOrder(id);
+      toast.success('تم إرسال إعادة طباعة للمطبخ');
+      void hapticSuccess();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+      void hapticError();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        row: { ...flexRow, gap: spacing.xs, flexWrap: 'wrap' },
+        sheetTitle: { ...textStart, fontSize: typography.sectionTitle, fontFamily: fonts.extraBold, color: c.text },
+        sheetSub: { ...textStart, fontSize: typography.small, color: c.textMuted },
+      }),
+    [c],
+  );
 
   return (
     <>
       <DetailScreen<KitchenOrder & Record<string, unknown>>
         key={refreshKey}
-        title={`طلب مطبخ ${id}`}
+        title={`طلب مطبخ #${id}`}
         onBack={navigation.goBack}
-        loader={() => kitchenAPI.getOrder(id)}
+        loader={loader}
         fields={[
           { label: 'الفاتورة', value: (item) => item.invoice_number, ltr: true },
-          { label: 'الحالة', value: (item) => item.kitchen_status ?? item.status },
+          { label: 'الحالة', value: (item) => STATUS_LABELS[String(item.kitchen_status ?? item.status ?? '')] ?? String(item.kitchen_status ?? item.status ?? '—') },
           { label: 'نوع الطلب', value: (item) => item.order_type },
           { label: 'وقت الإنشاء', value: (item) => dateText(item.created_at) },
+          { label: 'ملاحظات المطبخ', value: (item) => String(item.kitchen_notes ?? item.notes ?? '') || undefined },
           {
             label: 'الطاولة',
             value: (item) => {
@@ -81,25 +209,29 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
       >
         {(order) => (
           <>
-            <MadarSection title="الأصناف">
+            <MadarSection title="الأصناف (اضغط لتحديث الحالة أو إعادة التوجيه)">
               <MadarSurface padded={false}>
-                {(order.items ?? []).map((item: Record<string, unknown>, index: number) => (
-                  <AppListItem
-                    key={String(item.id ?? index)}
-                    title={String((item.product as Record<string, unknown>)?.name ?? 'صنف')}
-                    subtitle={`الكمية: ${numberText(item.quantity)}`}
-                    meta={String(item.kitchen_status ?? '')}
-                    onPress={() => setPendingItem({ itemId: Number(item.id), status: 'ready' })}
-                  />
-                ))}
+                {(order.items ?? []).map((item: Record<string, unknown>, index: number) => {
+                  const st = String(item.kitchen_status ?? 'pending');
+                  return (
+                    <AppListItem
+                      key={String(item.id ?? index)}
+                      title={String((item.product as Record<string, unknown>)?.name ?? 'صنف')}
+                      subtitle={formatItemDetails(item)}
+                      meta={STATUS_LABELS[st] ?? st}
+                      onPress={() => openItemSheet(item)}
+                    />
+                  );
+                })}
               </MadarSurface>
             </MadarSection>
-            <MadarSection title="حالة الطلب">
+            <MadarSection title="حالة الطلب والتذكرة">
               <MadarSurface>
-                {message ? <Text style={{ ...textStart, marginBottom: 8 }}>{message}</Text> : null}
+                {message ? <Text style={{ ...textStart, marginBottom: 8, color: c.info }}>{message}</Text> : null}
                 <QuickActionBar
                   actions={[
-                    { id: 'ticket', label: 'تذكرة', icon: 'print', onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
+                    { id: 'ticket', label: 'معاينة تذكرة', icon: 'receipt', onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
+                    { id: 'reprint', label: 'إعادة طباعة', icon: 'print', onPress: () => void handleReprint() },
                     { id: 'preparing', label: 'قيد التحضير', icon: 'timer', onPress: () => setPendingStatus('preparing') },
                     { id: 'ready', label: 'جاهز', icon: 'check-circle', onPress: () => setPendingStatus('ready'), tone: 'accent' },
                     { id: 'served', label: 'تم التقديم', icon: 'restaurant', onPress: () => setPendingStatus('served') },
@@ -110,22 +242,69 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
           </>
         )}
       </DetailScreen>
+
+      <AppBottomSheet visible={Boolean(selectedItem)} onClose={() => setSelectedItem(null)} size="form">
+        {selectedItem ? (
+          <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+            <Text style={styles.sheetTitle}>
+              {String((selectedItem.product as Record<string, unknown>)?.name ?? 'صنف')}
+            </Text>
+            <Text style={styles.sheetSub}>{formatItemDetails(selectedItem)}</Text>
+
+            <FormSection title="تحديث حالة الصنف" icon="restaurant-menu">
+              <View style={styles.row}>
+                {(['pending', 'preparing', 'ready', 'served'] as const).map((st) => (
+                  <AppButton
+                    key={st}
+                    title={STATUS_LABELS[st]}
+                    size="sm"
+                    variant={selectedItem.kitchen_status === st ? 'primary' : 'outline'}
+                    loading={busy}
+                    onPress={() => void updateItemStatus(st)}
+                  />
+                ))}
+              </View>
+            </FormSection>
+
+            <FormSection title="إعادة توجيه لمحطة أخرى" icon="swap-horiz">
+              <AppSelect
+                label="المحطة المستهدفة"
+                value={targetStationId}
+                onChange={(v) => setTargetStationId(v ?? '')}
+                options={stations}
+              />
+              <AppInput
+                label="السبب (اختياري)"
+                value={rerouteReason}
+                onChangeText={setRerouteReason}
+                placeholder="ضغط العمل / تعديل المحطة"
+              />
+              {selectedItem.kitchen_status === 'ready' ? (
+                <SwitchRow
+                  label="السماح بإعادة التوجيه لصنف جاهز"
+                  value={allowReadyOverride}
+                  onValueChange={setAllowReadyOverride}
+                />
+              ) : null}
+              <AppButton
+                title="نقل إلى المحطة المحددة"
+                variant="secondary"
+                loading={busy}
+                onPress={() => void handleReroute()}
+                fullWidth
+              />
+            </FormSection>
+          </View>
+        ) : null}
+      </AppBottomSheet>
+
       <ConfirmDialog
         visible={pendingStatus !== null}
         title="تأكيد تحديث الحالة"
-        message={`تغيير حالة الطلب إلى «${pendingStatus}»؟`}
+        message={`تغيير حالة الطلب إلى «${pendingStatus ? (STATUS_LABELS[pendingStatus] ?? pendingStatus) : ''}»؟`}
         confirmLabel="تأكيد"
         onConfirm={() => pendingStatus && void updateOrder(pendingStatus)}
         onCancel={() => setPendingStatus(null)}
-        loading={busy}
-      />
-      <ConfirmDialog
-        visible={pendingItem !== null}
-        title="تحديث صنف"
-        message="تعيين الصنف كـ «جاهز»؟"
-        confirmLabel="جاهز"
-        onConfirm={() => pendingItem && void updateItem(pendingItem.itemId, pendingItem.status)}
-        onCancel={() => setPendingItem(null)}
         loading={busy}
       />
     </>

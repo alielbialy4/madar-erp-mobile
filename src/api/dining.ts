@@ -54,4 +54,8 @@ export const diningAPI = {
     post(`/branches/${branchId}/dining-halls`, payload, { 'X-Branch-Id': branchId }),
   updateHall: (id: string, payload: Record<string, unknown>) => put(`/dining-halls/${id}`, payload),
   deleteHall: (id: string) => del(`/dining-halls/${id}`),
+  createTable: (hallId: string, payload: { name: string; number?: string | null; capacity?: number; shape?: 'square' | 'round' | 'rectangle' }) =>
+    post<DiningTable>(`/dining-halls/${hallId}/tables`, payload),
+  updateTable: (tableId: string, payload: { name?: string; number?: string | null; capacity?: number; shape?: 'square' | 'round' | 'rectangle'; dining_hall_id?: string | null }) =>
+    put<DiningTable>(`/tables/${tableId}`, payload),
 };

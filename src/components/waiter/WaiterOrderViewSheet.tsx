@@ -20,6 +20,14 @@ type OrderItem = {
   notes?: string | null;
   kitchen_status?: string;
   product?: { name?: string };
+  variant?: { name?: string } | null;
+  unit?: { name?: string } | null;
+  options?: Array<{
+    product_option_group_title?: string;
+    product_option_name?: string;
+    group_title?: string;
+    options?: Array<{ name?: string }>;
+  }>;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -36,9 +44,11 @@ type Props = {
   order: Record<string, unknown>;
   busy: boolean;
   canSettle: boolean;
+  canMarkServed?: boolean;
   onClose: () => void;
   onStartAdd: () => void;
   onSendKitchen: () => void;
+  onMarkServed?: () => void;
   onSettle: () => void;
   onOpenTableOrder: () => void;
 };
@@ -48,9 +58,11 @@ export function WaiterOrderViewSheet({
   order,
   busy,
   canSettle,
+  canMarkServed = false,
   onClose,
   onStartAdd,
   onSendKitchen,
+  onMarkServed,
   onSettle,
   onOpenTableOrder,
 }: Props) {
@@ -118,11 +130,25 @@ export function WaiterOrderViewSheet({
                   <View style={styles.lineRow}>
                     <Text style={[styles.lineName, { color: c.text }]} numberOfLines={2}>
                       {it.product?.name ?? 'صنف'}
+                      {it.unit?.name ? ` (${it.unit.name})` : ''}
+                      {it.variant?.name ? ` · ${it.variant.name}` : ''}
                     </Text>
                     <Text style={[styles.linePrice, { color: c.text }]}>{money(lineTotal)}</Text>
                   </View>
+                  {Array.isArray(it.options) && it.options.length > 0 ? (
+                    <Text style={[styles.lineNotes, { color: c.textCaption }]}>
+                      {it.options
+                        .map((o) =>
+                          Array.isArray(o.options)
+                            ? `${o.group_title ?? ''}: ${o.options.map((x) => x.name).filter(Boolean).join('، ')}`
+                            : o.product_option_name ?? '',
+                        )
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  ) : null}
                   {it.notes ? (
-                    <Text style={[styles.lineNotes, { color: c.textMuted }]}>{it.notes}</Text>
+                    <Text style={[styles.lineNotes, { color: c.textMuted }]}>ملاحظة: {it.notes}</Text>
                   ) : null}
                 </View>
               </View>
@@ -155,6 +181,9 @@ export function WaiterOrderViewSheet({
             style={styles.halfBtn}
           />
         </View>
+        {canMarkServed && onMarkServed ? (
+          <AppButton title="تأكيد التقديم" variant="outline" onPress={onMarkServed} loading={busy} fullWidth />
+        ) : null}
         {canSettle ? (
           <AppButton title="تحصيل" onPress={onSettle} loading={busy} fullWidth />
         ) : null}

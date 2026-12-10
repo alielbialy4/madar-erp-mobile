@@ -8,8 +8,8 @@
       "url": "https://github.com/alielbialy4/madar-back",
       "path": "/Volumes/UGREEN/ERP/madar-back",
       "branch": "main",
-      "sha": "cce65a8e250d3e270e322c19a442813d066487d8",
-      "originMainSha": "cce65a8e250d3e270e322c19a442813d066487d8",
+      "sha": "b40f9c28356c9911d79ad431378c2e974127b289",
+      "originMainSha": "b40f9c28356c9911d79ad431378c2e974127b289",
       "sourceSnapshotSha": "16338c560eb2a8bb14741a0cce6e06b5c7bf59c3",
       "localAheadByOne": false,
       "unrelatedLocalE2ECommitPreserved": true
@@ -28,11 +28,11 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "b2edf10461e3ca322e13c86c397f84257d03d288",
+      "sha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
       "sourceSnapshotSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
-      "originMainSha": "b2edf10461e3ca322e13c86c397f84257d03d288",
+      "originMainSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
       "remoteVerified": true,
-      "codeCommitSha": "b2edf10461e3ca322e13c86c397f84257d03d288"
+      "codeCommitSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff"
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
@@ -49,7 +49,9 @@
     "Backend E2E QA tenant infrastructure commit cce65a8e250d3e270e322c19a442813d066487d8 and Web Playwright operations harness commit a710c765c6252c25ce8a96b86f6d0f839552294d are reviewed, fast-forwarded to origin/main, and verified; no deployment occurred.",
     "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed passed exact-SHA CI; Mobile main was subsequently advanced through source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e and verified on origin/main. CI for the current source was not awaited.",
     "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed passed exact-SHA CI; Mobile main was subsequently advanced through sources 5a0b21772a8fdc0a6e8c7059959df91ade944d0e and fc523c7f819ae8062d94b4d25c62ef9399681f23, and current main is verified on origin/main. CI for current source was not awaited.",
-    "Added ProductFormContext.spec.ts to the unit suite; nested form activation, parent restoration after unregister, idempotent registration, and unsubscribe behavior pass on Mobile main."
+    "Added ProductFormContext.spec.ts to the unit suite; nested form activation, parent restoration after unregister, idempotent registration, and unsubscribe behavior pass on Mobile main.",
+    "Owner-authenticated Module 03 product/category review and Module 04 alternative-unit lifecycle review completed through Expo Web; temporary non-stock product was soft-deleted and product count returned to baseline.",
+    "Raw-material list summary/sorting parity and recipe ingredient eligibility/cost parity implemented on Mobile main; owner Expo Web flows confirmed raw-material and recipe creation/detail behavior, then restored QA lists to baseline."
   ],
   "blockedOrNotTested": [
     "Two-branch authenticated switching, revoked-branch denial, and cross-tenant record isolation.",
@@ -203,6 +205,11 @@
       "command": "Current Mobile source exact-SHA CI",
       "result": "NOT_WAITED",
       "details": "Current source fc523c7f819ae8062d94b4d25c62ef9399681f23 was pushed and local parity verified. CI was not awaited per instruction; prior source and evidence exact-SHA gates passed as recorded above."
+    },
+    {
+      "command": "npm run typecheck",
+      "result": "PASS",
+      "details": "PASS after raw-material summary/sort and recipe ingredient eligibility/avg_cost changes, committed as Mobile 8a5dea39; no test suite or CI was run."
     }
   ],
   "dependencyAudit": {
@@ -273,7 +280,7 @@
       },
       "allPassed": true
     },
-    "currentRemoteMainSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
+    "currentRemoteMainSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
     "currentRemoteMainVerified": true,
     "latestEvidenceCommitSha": "dc0fd79a002b92e0123885656e9d7961c432a4ed",
     "latestEvidenceCommitVerified": true,
@@ -294,9 +301,10 @@
       "allPassed": true
     },
     "latestEvidenceBatchVerificationMethod": "git ls-remote origin refs/heads/main matched the evidence commit dc0fd79a002b92e0123885656e9d7961c432a4ed.",
-    "currentSourceCommitSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
+    "currentSourceCommitSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
     "currentSourceCiStatus": "NOT_WAITED",
-    "currentSourceVerificationMethod": "git ls-remote origin refs/heads/main matched local main after a fast-forward push."
+    "currentSourceVerificationMethod": "git ls-remote origin refs/heads/main matched local Mobile main; CI was not awaited per rapid-development instructions.",
+    "currentSourceStatus": "NOT_WAITED"
   },
   "nextPhasePolicy": "Do not begin Phase 03 automatically. At the start of every later phase, fetch current main SHAs, rediscover Backend/Web/Mobile contracts and fields, compare all prior unresolved items, and expand acceptance scope.",
   "startingMainShas": {
@@ -400,7 +408,7 @@
     "printingPilot": "Static field discovery, serialization/ownership guards, migration fixtures, and local regressions pass; live UI, authorized tenant workflow, independent persistence, and physical print verification remain blocked.",
     "permissionParity": "One synthetic cashier session successfully loaded its authorized branch and shift in the UI; full role matrix, denied branch, plan gate, and cross-tenant access remain unverified.",
     "dataPreservation": "Local profile/job preservation and quarantine behavior are regression tested; real installed-version AsyncStorage migration and Web-to-Mobile persistence remain untested.",
-    "financialAndInventoryEffects": "No financial or inventory mutation was submitted. POS cart was inspected without checkout; token-row deletion after UI logout was verified separately."
+    "financialAndInventoryEffects": "No positive stock quantity or financial transaction was submitted. Temporary non-stock product and zero-stock raw-material/recipe fixtures were created and soft-deleted; product and raw-material list counts returned to baseline."
   },
   "phase02": {
     "verdict": "PARTIAL",
@@ -665,8 +673,8 @@
       "reason": "Reviewed browser E2E harness commit is fast-forwarded and verified on origin/main."
     },
     "mobile": {
-      "localHeadAtCheckpointUpdate": "1ae6bc3b91acca372d9954b3d75a280eea72f622",
-      "originMainAtCheckpointUpdate": "1ae6bc3b91acca372d9954b3d75a280eea72f622",
+      "localHeadAtCheckpointUpdate": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
+      "originMainAtCheckpointUpdate": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
       "sourceSnapshotSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
       "ready": true
     }
@@ -681,7 +689,7 @@
   },
   "rapidDevelopment": {
     "startedAt": "2026-12-10",
-    "currentModule": "03 Products and categories — parity",
+    "currentModule": "06 Inventory and procurement parity",
     "completedFeatures": [
       "Started Expo Web at http://localhost:3001 under Node 22.23.1 using the isolated loopback API URL.",
       "Started the Laravel Backend at http://127.0.0.1:8082, bound to loopback, using the existing synthetic tenant and dedicated QA schemas; APP_ENV=e2e blocks stray outbound HTTP and payment integrations are disabled.",
@@ -699,9 +707,19 @@
       "Added the canonical Dashboard home API contract, last-30-days and all-time report controls, localized net/gross/refund/order/profit/expense KPIs, and period-specific charts for branch and global views; profit appears only when Backend COGS is available.",
       "Added a browser-native date input for Expo Web and guarded dashboard refresh results against stale branch, period, and request contexts.",
       "Mobile TypeScript typecheck and locale JSON validation passed; visible Expo Web hot reload kept the cashier dashboard rendering. Admin-only canonical dashboard states still need authenticated interaction.",
-      "Module 03: added active/inactive filtering and Web-matched product sort keys/directions; TypeScript passes and Backend sort contracts were inspected. The live cashier product route returns a permission denial; no role or tenant data was changed."
+      "Module 03: added active/inactive filtering and Web-matched product sort keys/directions; TypeScript passes and Backend sort contracts were inspected. The live cashier product route returns a permission denial; no role or tenant data was changed.",
+      "After explicit approval, created a separate synthetic owner fixture in mobile-phase02-qa-20261208; credentials are not stored in the repository.",
+      "Owner-authenticated Expo Web review verified global dashboard date-range selection, all-time toggle, selected-period KPIs/charts, and live product/category administration.",
+      "Module 03 owner UI review covered product search, active/inactive filtering, server-backed sorting, detail, create/edit forms, category filtering/detail/reorder; category details now report the same product count as the category list after a Backend withCount fix.",
+      "Created a disposable non-stock QA product with QA Pack conversion factor 6 and separate barcode; verified detail and edit values, saved a price change and confirmed it after refresh, then soft-deleted the product. The list returned to 14 items; no stock or financial transaction was created.",
+      "Module 04 alternative-unit create, detail, and edit-load behavior verified in Expo Web, including name, factor, price, and barcode.",
+      "Raw-material list UI now matches Web summary cards for total, active, and low-stock counts, and exposes Web sort keys for role, stock quantity, average cost, minimum stock, and active status.",
+      "Owner UI reviewed raw-material search/filter, create form, detail, and edit-loaded values; inactive filtering returned no results for the active fixture, and a zero-stock raw-material fixture was removed after review.",
+      "Recipe builder now filters ingredient search to stock-tracked recipe ingredients or raw-material roles, matching Web, and keeps the returned avg_cost for estimated costing.",
+      "Owner UI created a temporary raw material and recipe product, selected the ingredient, set quantity 2 kg and 10% waste, confirmed the 19.25 EGP estimate persisted in recipe detail, then soft-deleted both. Product list returned to 14 and raw-material list to 0; no positive stock quantity or financial transaction was created.",
+      "Recipe cost report screen and six tabs opened in Expo Web; the isolated QA tenant returned its current-plan feature-unavailable message, so live report data remains unverified."
     ],
-    "currentFinding": "Mobile product forms already cover the inspected Web fields. Added the Web-matched active/inactive product filter and server-backed sorting for the Web sortable columns; TypeScript passes. Expo Web visibly denies the product route for the synthetic cashier. The seeded admin@pos.com fixture is absent; no account or permission was changed, and no business mutation was submitted. Continue Module 04 while manager-only product interactions remain blocked.",
+    "currentFinding": "Owner-authenticated Expo Web review completed product/category, raw-material, unit, and recipe setup workflows. Raw-material list summaries and sort fields now match Web; recipe ingredient search now enforces the Web eligibility rule and recipe costing preserves avg_cost. Recipe report access is visibly gated by the QA tenant plan. All temporary product/raw-material/recipe fixtures were soft-deleted and list counts returned to baseline. Continue with stock and purchase workflows.",
     "runtime": {
       "expoWebUrl": "http://localhost:3001",
       "backendUrl": "http://127.0.0.1:8082",
@@ -709,41 +727,73 @@
       "baseSchema": "madar_mobile_phase02_base_20261208",
       "centralSchema": "madar_mobile_phase02_central_20261208",
       "tenantSchema": "tenant_mobile-phase02-qa-20261208",
-      "authenticatedSession": false,
-      "businessMutationSubmitted": false
+      "authenticatedSession": true,
+      "businessMutationSubmitted": true,
+      "sessionRole": "owner",
+      "syntheticOwnerFixture": {
+        "email": "mobile.owner.qa@example.test",
+        "tenantSlug": "mobile-phase02-qa-20261208",
+        "passwordStoredInRepository": false
+      },
+      "financialOrInventoryMutationSubmitted": false,
+      "qaDataRestoredToBaseline": true
     },
     "developmentQueue": [
       {
         "module": "01 Authentication and access",
         "missingFunctionality": "Session restoration and the broader permission/branch matrix still need review.",
         "missingFields": "Login exposes tenant slug, email, and password; no form field gap found.",
-        "implementationStatus": "PARTIAL — positive synthetic cashier login, branch selection, and authenticated Dashboard/customer navigation were verified in Expo Web.",
+        "implementationStatus": "PARTIAL — synthetic cashier and owner sessions, branch selection, and authenticated navigation were verified in Expo Web.",
         "remainingWork": "Review session restoration, branch switching, and permission-denied states during later module passes.",
         "nextTask": "Continue session and permission review during role-specific modules."
       },
       {
         "module": "02 Dashboard",
-        "missingFunctionality": "Exercise the new owner/admin canonical report, custom dates, all-time mode, and selected-period drill-downs in authenticated Expo Web.",
-        "missingFields": "Revenue/profit/expense fields follow the canonical Backend payload; verify role-hidden finance and COGS-unavailable cases in the UI.",
-        "implementationStatus": "PARTIAL — canonical home API, date range controls, financial availability gates, and period charts are implemented; typecheck passes and cashier rendering remains intact.",
-        "remainingWork": "Review branch/global states with the synthetic admin role and exercise date changes and available drill-downs.",
-        "nextTask": "Continue with 03 Products and categories."
+        "missingFunctionality": "Report drill-down destinations and role-hidden finance/COGS cases remain.",
+        "missingFields": "Revenue/profit/expense fields follow the canonical Backend payload; role and COGS availability variants still need review.",
+        "implementationStatus": "PARTIAL — canonical home API, date range controls, all-time toggle, global KPIs, and period charts are implemented and visibly exercised under the owner role.",
+        "remainingWork": "Review branch-level dashboard, drill-down destinations, and hidden finance/COGS states; legacy 30-day charts match Web behavior.",
+        "nextTask": "Continue dashboard review after inventory workflows."
+      },
+      {
+        "module": "03 Products and categories",
+        "missingFunctionality": "Conditional tax and association fields still need a final role-aware review.",
+        "missingFields": "Product/category forms cover inspected Web fields; status, units, and current category form fields were exercised.",
+        "implementationStatus": "PARTIAL — owner UI verified list/search/status/sort, product detail/create/edit, category list/filter/detail/form/reorder; category detail count now matches its list.",
+        "remainingWork": "Review conditional tax/association fields if they apply, then close Module 03.",
+        "nextTask": "Continue Module 04 unit usage through purchasing."
+      },
+      {
+        "module": "04 Units and alternative units",
+        "missingFunctionality": "No standalone unit administration route was found; purchase and stock transactions still need unit-conversion review.",
+        "missingFields": "Product-associated unit name, factor, selling price, barcode, and base-unit selector are present and persisted.",
+        "implementationStatus": "PARTIAL — product unit creation, detail, and edit-load were verified with QA Pack factor 6; no separate unit CRUD surface appears in Web routing.",
+        "remainingWork": "Verify conversion behavior in purchase, stock, and POS operations during their module passes.",
+        "nextTask": "Continue Module 06 inventory and procurement."
+      },
+      {
+        "module": "05 Raw materials and recipes",
+        "missingFunctionality": "Live recipe report data is gated by the synthetic tenant plan; raw-material stock/purchase reconciliation remains for later workflow review.",
+        "missingFields": "Raw-material cost, role, units, expiry/batch, storage/supplier/specification fields and recipe component, unit, quantity, waste, variant, modifier, and warehouse controls are present.",
+        "implementationStatus": "PARTIAL — owner UI exercised raw-material list/filter/create/edit/detail and recipe ingredient/product create/detail; report screen displayed a plan feature gate. Temporary fixtures were soft-deleted.",
+        "remainingWork": "Review purchase/stock workflows for raw materials and recipe reports when the tenant plan exposes them.",
+        "nextTask": "Continue stock and purchase workflows."
+      },
+      {
+        "module": "06 Inventory and procurement",
+        "missingFunctionality": "Stock overview, balances, adjustments, transfers, counts, purchase creation/editing, and receipt reconciliation still need owner UI review.",
+        "missingFields": "Product and raw-material unit fields are implemented; movement payloads, batch/expiry behavior, and purchase line conversion remain to inspect in live flows.",
+        "implementationStatus": "NOT STARTED — next parity pass.",
+        "remainingWork": "Use isolated synthetic records and zero-quantity drafts where possible; avoid financial settlement or positive stock posting unless a specific QA flow requires it.",
+        "nextTask": "Review stock overview and inventory movement forms."
       },
       {
         "module": "15 Customers",
         "missingFunctionality": "Customer detail, address, and balance flows still need a customer record for read-only review; the isolated QA tenant currently has none.",
-        "missingFields": "Customer create/edit, balance adjustment, and address forms include the inspected Web/Backend fields; customer filters include branch, address, delivery zone, debt, wallet, points, and last-order date.",
-        "implementationStatus": "PARTIAL — list, create, and filter surfaces were reviewed in authenticated Expo Web; duplicate lookup code compiles, and no customer write was submitted.",
+        "missingFields": "Customer create/edit, balance adjustment, and address forms include inspected Web/Backend fields; customer filters include branch, address, delivery zone, debt, wallet, points, and last-order date.",
+        "implementationStatus": "PARTIAL — list, create, and filter surfaces were reviewed; no customer write was submitted.",
         "remainingWork": "Review detail/address/balance controls when an approved disposable customer fixture is available.",
-        "nextTask": "Continue with 03 Products and categories."
-      },
-      {
-        "module": "03 Products and categories",
-        "missingFunctionality": "Admin-only product list, search, filter, sort, detail, and category actions need visible interaction with a manager identity.",
-        "missingFields": "Prior field review found mobile product and category forms cover the inspected Web fields; confirm conditional tax and association fields during manager UI review.",
-        "implementationStatus": "PARTIAL — product forms are implemented; status and server sorting filters added. TypeScript passes; live product route is denied to the cashier role.",
-        "remainingWork": "Review product list/search/status/sorting, product create/edit/detail, and category list/form/reorder in Expo Web under a manager identity.",
-        "nextTask": "Continue Module 04 Units and alternative units while manager-only product interactions are blocked."
+        "nextTask": "Continue customer detail/address review after core modules."
       }
     ],
     "ciSuspension": {
@@ -853,7 +903,7 @@
         }
       ]
     },
-    "implementationCommitSha": "b2edf10461e3ca322e13c86c397f84257d03d288",
+    "implementationCommitSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
     "implementationRemoteVerified": true,
     "pushStatus": "PUSHED_AND_VERIFIED"
   }

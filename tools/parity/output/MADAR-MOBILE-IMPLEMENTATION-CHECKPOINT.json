@@ -28,11 +28,11 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "289b0593d723aa44444cac4c08093ef02f7c84ac",
+      "sha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
       "sourceSnapshotSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
-      "originMainSha": "289b0593d723aa44444cac4c08093ef02f7c84ac",
+      "originMainSha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
       "remoteVerified": true,
-      "codeCommitSha": "289b0593d723aa44444cac4c08093ef02f7c84ac"
+      "codeCommitSha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef"
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
@@ -357,6 +357,12 @@
       "message": "Test nested product form context lifecycle",
       "remoteMainVerified": true,
       "validation": "42-spec unit suite, typecheck, targeted lint, and Expo Web export passed."
+    },
+    {
+      "sha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
+      "message": "feat(mobile): add customer duplicate phone checks",
+      "remoteMainVerified": true,
+      "validation": "Typecheck passed; authenticated Expo Web cashier, customer list/create/filter, and no-match phone lookup were reviewed; no business mutation submitted."
     }
   ],
   "discoverySummary": {
@@ -827,7 +833,7 @@
         }
       ]
     },
-    "implementationCommitSha": "289b0593d723aa44444cac4c08093ef02f7c84ac",
+    "implementationCommitSha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
     "implementationRemoteVerified": true,
     "pushStatus": "PUSHED_AND_VERIFIED"
   }

@@ -25,6 +25,7 @@ import type { MainTabParamList } from '@/types/navigation';
 function shortcutColumns(width: number): number {
   if (width >= 1120) return 4;
   if (width >= 820) return 3;
+  if (width < 350) return 1;
   return 2;
 }
 
@@ -59,7 +60,7 @@ export function DashboardShortcutsHub({ navigation }: Props) {
 
   if (groups.length === 0) return null;
 
-  const basisPercent = columns === 4 ? '24%' : columns === 3 ? '32%' : '48.5%';
+  const basisPercent = columns === 4 ? '24%' : columns === 3 ? '32%' : columns === 1 ? '100%' : '48%';
 
   return (
     <View style={styles.section}>
@@ -118,7 +119,12 @@ export function DashboardShortcutsHub({ navigation }: Props) {
                         <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={2}>
                           {item.label}
                         </Text>
-                        <MaterialIcons name={chevronForwardIcon()} size={15} color={c.textCaption} />
+                        <MaterialIcons
+                          name={chevronForwardIcon()}
+                          size={15}
+                          color={c.textCaption}
+                          style={{ flexShrink: 0 }}
+                        />
                       </Pressable>
                     );
                   })}
@@ -206,14 +212,15 @@ const styles = StyleSheet.create({
   },
   shortcutCard: {
     ...flexRow,
-    minWidth: 140,
+    minWidth: 0,
     minHeight: 46,
     borderRadius: radius.button,
     borderWidth: 1,
-    paddingHorizontal: spacing.sm + 2,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs + 2,
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
     alignItems: 'center',
+    overflow: 'hidden',
   },
   shortcutIcon: {
     width: 30,
@@ -227,6 +234,8 @@ const styles = StyleSheet.create({
   shortcutLabel: {
     ...textStart,
     flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
     fontSize: 12.5,
     fontFamily: fonts.bold,
     lineHeight: 16,

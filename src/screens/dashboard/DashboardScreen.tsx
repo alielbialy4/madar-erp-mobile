@@ -9,6 +9,7 @@ import { CashierDashboardView } from '@/components/dashboard/CashierDashboardVie
 import { dashboardAPI, type DashboardHomeData } from '@/api/dashboard';
 import { useBranchStore } from '@/store/branchStore';
 import { useAuthStore } from '@/store/authStore';
+import { useLocaleStore } from '@/store/localeStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { canAccessBranchOperationalDashboard } from '@/utils/permissions';
@@ -27,6 +28,7 @@ export function DashboardScreen({ navigation }: Props) {
   const tx = useTu();
   const isFocused = useIsFocused();
   const user = useAuthStore((s) => s.user);
+  const language = useLocaleStore((s) => s.language);
   const viewMode = useBranchStore((s) => s.viewMode);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const branchContextReady = useBranchStore((s) => s.contextReady);
@@ -46,13 +48,12 @@ export function DashboardScreen({ navigation }: Props) {
   const scopeKeyRef = useRef<string | null>(null);
   const reportRangeKeyRef = useRef<string | null>(null);
 
-  const lastUpdatedLabel = useMemo(
-    () =>
-      lastUpdatedAt
-        ? lastUpdatedAt.toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
-        : '—',
-    [lastUpdatedAt],
-  );
+  const lastUpdatedLabel = useMemo(() => {
+    if (!lastUpdatedAt) return '—';
+    const timeLocale =
+      language === 'fr' ? 'fr-FR' : language === 'en' ? 'en-US' : 'ar-EG-u-nu-latn';
+    return lastUpdatedAt.toLocaleTimeString(timeLocale, { hour: '2-digit', minute: '2-digit' });
+  }, [language, lastUpdatedAt]);
 
   const refreshNow = useCallback(
     async (opts?: { silent?: boolean }) => {

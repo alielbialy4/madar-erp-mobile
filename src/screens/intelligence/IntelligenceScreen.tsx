@@ -262,7 +262,7 @@ function RecommendationActionCard({
   canManage: boolean;
 }) {
   const c = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const [record, setRecord] = useState<RecommendationActionRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -571,7 +571,7 @@ export function IntelligenceScreen({
   };
 }) {
   const c = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
 
@@ -1031,7 +1031,13 @@ export function IntelligenceScreen({
                   {period === 'TODAY' ? (
                     <View style={[flexRow, { justifyContent: 'flex-end' }]}>
                       <AppButton
-                        title={t('intelligence.hero.viewLastCompleted', { defaultValue: 'عرض آخر فترة مكتملة (أمس)' })}
+                        title={t('intelligence.hero.viewLastCompleted', {
+                          defaultValue: i18n.language?.startsWith('fr')
+                            ? 'Voir la dernière période terminée (Hier)'
+                            : i18n.language?.startsWith('en')
+                              ? 'View last completed period (Yesterday)'
+                              : 'عرض آخر فترة مكتملة (أمس)',
+                        })}
                         size="sm"
                         variant="ghost"
                         onPress={() => selectPreset('YESTERDAY')}
@@ -1134,7 +1140,13 @@ export function IntelligenceScreen({
                       {paceMetrics?.ORDERS_PACE ? (
                         <View style={[flexRow, { gap: spacing.md, flexWrap: 'wrap' }]}>
                           <MetricBlock
-                            label={t('intelligence.pace.ordersActual', { defaultValue: 'طلبات فعلية' })}
+                            label={t('intelligence.pace.ordersActual', {
+                              defaultValue: i18n.language?.startsWith('fr')
+                                ? 'Commandes réelles'
+                                : i18n.language?.startsWith('en')
+                                  ? 'Actual orders'
+                                  : 'طلبات فعلية',
+                            })}
                             value={
                               paceMetrics.ORDERS_PACE.actual != null
                                 ? String(paceMetrics.ORDERS_PACE.actual)

@@ -65,14 +65,39 @@ export function activityActionLabel(action: string, t: any, i18n: any): string {
       if (val && val !== key) return val;
     }
   }
-  const FALLBACK_ACTIONS_AR: Record<string, string> = {
-    sale_completed: 'إتمام عملية بيع',
-    sale_completed_offline_sync: 'مزامنة عملية بيع (أوفلاين)',
-    sale_refunded: 'استرداد فاتورة بيع',
-    shift_opened: 'فتح وردية',
-    shift_closed: 'إغلاق وردية',
+  const lang = String(i18n?.language || 'ar');
+  const FALLBACK_ACTIONS: Record<string, { ar: string; en: string; fr: string }> = {
+    sale_completed: { ar: 'إتمام عملية بيع', en: 'Sale completed', fr: 'Vente terminée' },
+    sale_completed_offline_sync: {
+      ar: 'مزامنة عملية بيع (أوفلاين)',
+      en: 'Offline sale synced',
+      fr: 'Vente hors-ligne synchronisée',
+    },
+    sale_refunded: { ar: 'استرداد فاتورة بيع', en: 'Sale refunded', fr: 'Vente remboursée' },
+    shift_opened: { ar: 'فتح وردية', en: 'Shift opened', fr: 'Caisse ouverte' },
+    shift_closed: { ar: 'إغلاق وردية', en: 'Shift closed', fr: 'Caisse clôturée' },
+    purchase_metadata_updated: {
+      ar: 'تحديث بيانات فاتورة الشراء',
+      en: 'Purchase metadata updated',
+      fr: 'Métadonnées d’achat mises à jour',
+    },
+    document_updated: { ar: 'تحديث مستند', en: 'Document updated', fr: 'Document mis à jour' },
+    cash_drawer_open: { ar: 'فتح درج النقدية', en: 'Cash drawer opened', fr: 'Tiroir-caisse ouvert' },
+    financial_configuration: {
+      ar: 'تحديث الإعدادات المالية',
+      en: 'Financial configuration updated',
+      fr: 'Configuration financière mise à jour',
+    },
   };
-  return FALLBACK_ACTIONS_AR[action] ?? action.replace(/_/g, ' ');
+  const fallbackEntry = FALLBACK_ACTIONS[action];
+  if (fallbackEntry) {
+    return lang.startsWith('fr')
+      ? fallbackEntry.fr
+      : lang.startsWith('en')
+        ? fallbackEntry.en
+        : fallbackEntry.ar;
+  }
+  return action.replace(/_/g, ' ');
 }
 
 export function activityModelLabel(modelType: string | null | undefined, t: any, i18n: any): string {

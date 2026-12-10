@@ -440,6 +440,66 @@ export function ImportExportScreen({
 
   const progressPct =
     active && active.total > 0 ? Math.min(100, Math.round((active.processed / active.total) * 100)) : 0;
+  const activeImport = active?.type === 'import' ? active : null;
+  const activeExport = active?.type === 'export' ? active : null;
+
+  const formatPreviewDecisionRow = (sampleRow: Record<string, unknown>, idx: number) => {
+    const rawAction = String(sampleRow.action ?? '');
+    const actionLabel =
+      rawAction === 'create'
+        ? copy.createStat
+        : rawAction === 'update'
+          ? copy.updateStat
+          : rawAction === 'skip'
+            ? copy.skipStat
+            : rawAction === 'error'
+              ? copy.errorStat
+              : rawAction || `#${idx + 1}`;
+    const actionTone: 'success' | 'info' | 'warning' | 'danger' | 'neutral' =
+      rawAction === 'create'
+        ? 'success'
+        : rawAction === 'update'
+          ? 'info'
+          : rawAction === 'skip'
+            ? 'warning'
+            : rawAction === 'error'
+              ? 'danger'
+              : 'neutral';
+    const sourceRow = sampleRow.source_row != null ? Number(sampleRow.source_row) : idx + 1;
+    const rowLabel = lang.startsWith('fr')
+      ? `Ligne ${sourceRow}`
+      : lang.startsWith('en')
+        ? `Row ${sourceRow}`
+        : `صف ${sourceRow}`;
+    const metaObj =
+      sampleRow.meta && typeof sampleRow.meta === 'object'
+        ? (sampleRow.meta as Record<string, unknown>)
+        : null;
+    const nestedRow =
+      metaObj?.row && typeof metaObj.row === 'object'
+        ? (metaObj.row as Record<string, unknown>)
+        : null;
+    const fieldsSource = nestedRow ?? sampleRow;
+    const ignored = new Set([
+      '_source_row',
+      'action',
+      'source_row',
+      'logical_key',
+      'error_code',
+      'error_message',
+      'diffs',
+      'meta',
+    ]);
+    const summaryPairs = Object.entries(fieldsSource)
+      .filter(([k, v]) => !ignored.has(k) && v !== null && v !== undefined && String(v).trim() !== '')
+      .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+      .join(' · ');
+    const errorMsg =
+      typeof sampleRow.error_message === 'string' && sampleRow.error_message.trim()
+        ? sampleRow.error_message.trim()
+        : null;
+    return { actionLabel, actionTone, rowLabel, summaryPairs, errorMsg };
+  };
 
   return (
     <AppScreen
@@ -548,23 +608,23 @@ export function ImportExportScreen({
               icon={<MaterialIcons name="upload" size={16} color={c.primaryForeground} />}
               onPress={() => void startImport()}
             />
-            {active?.status === 'preview_ready' ? (
+            {activeImport?.status === 'preview_ready' ? (
               <AppButton
                 title={copy.confirmImport}
                 variant="success"
                 size="sm"
                 disabled={busy}
-                onPress={() => void confirmAndProcess(active)}
+                onPress={() => void confirmAndProcess(activeImport)}
               />
             ) : null}
           </View>
 
-          {active ? (
+          {activeImport ? (
             <View style={[styles.progressBox, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
               <View style={styles.progressHeader}>
-                <AppBadge label={formatStatusLabel(active.status, lang)} tone={statusTone(active.status)} />
+                <AppBadge label={formatStatusLabel(activeImport.status, lang)} tone={statusTone(activeImport.status)} />
                 <Text numeric translate={false} style={[styles.progressCount, { color: c.text }]}>
-                  {`${active.processed}/${active.total} (${progressPct}%)`}
+                  {`${activeImport.processed ?? 0}/${activeImport.total ?? 0} (${progressPct}%)`}
                 </Text>
               </View>
               <View style={[styles.progressTrack, { backgroundColor: c.border }]}>
@@ -575,51 +635,59 @@ export function ImportExportScreen({
                   ]}
                 />
               </View>
-              <Text style={[styles.progressSummaryLabeled, { color: c.textMuted }]}>
-                {`${copy.createStat}: ${active.created} · ${copy.updateStat}: ${active.updated} · ${copy.skipStat}: ${active.skipped} · ${copy.errorStat}: ${active.failed}`}
+              <Text translate={false} style={[styles.progressSummaryLabeled, { color: c.textMuted }]}>
+                {`${copy.createStat}: ${activeImport.created ?? 0} · ${copy.updateStat}: ${activeImport.updated ?? 0} · ${copy.skipStat}: ${activeImport.skipped ?? 0} · ${copy.errorStat}: ${activeImport.failed ?? 0}`}
               </Text>
-              {['processing', 'preview_processing', 'validating', 'confirmed'].includes(active.status) ? (
+              {['processing', 'preview_processing', 'validating', 'confirmed'].includes(activeImport.status) ? (
                 <Text style={[styles.policyNote, { color: c.textMuted }]}>{copy.pauseHint}</Text>
               ) : null}
-              <View style={styles.actionsRow}>
-                {active.type === 'export' && (active.status === 'completed' || active.download_ready) ? (
-                  <AppButton
-                    title={copy.downloadResult}
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onPress={() => void handleDownloadJobResult(active)}
-                  />
-                ) : null}
-                {active.failed > 0 ? (
+              {(activeImport.failed ?? 0) > 0 ? (
+                <View style={styles.actionsRow}>
                   <AppButton
                     title={copy.downloadErrors}
                     size="sm"
                     variant="outline"
                     disabled={busy}
-                    onPress={() => void handleDownloadJobErrors(active)}
+                    onPress={() => void handleDownloadJobErrors(activeImport)}
                   />
-                ) : null}
-              </View>
+                </View>
+              ) : null}
 
-              {Array.isArray(active.preview_sample) && active.preview_sample.length > 0 ? (
+              {Array.isArray(activeImport.preview_sample) && activeImport.preview_sample.length > 0 ? (
                 <View style={styles.previewBox}>
                   <Text style={[styles.policyNote, { color: c.text }]}>{copy.previewSampleTitle}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View style={{ gap: 4 }}>
-                      {active.preview_sample.slice(0, 5).map((sampleRow, sIdx) => (
-                        <Text
+                  <View style={{ gap: spacing.xs }}>
+                    {activeImport.preview_sample.slice(0, 5).map((sampleRow, sIdx) => {
+                      const formatted = formatPreviewDecisionRow(sampleRow as Record<string, unknown>, sIdx);
+                      return (
+                        <View
                           key={`preview-${sIdx}`}
-                          translate={false}
-                          style={[styles.previewRowText, { color: c.textMuted }]}
+                          style={{
+                            ...flexRow,
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: spacing.xs,
+                            paddingVertical: 4,
+                          }}
                         >
-                          {Object.entries(sampleRow)
-                            .map(([k, v]) => `${k}: ${v == null ? '—' : String(v)}`)
-                            .join(' | ')}
-                        </Text>
-                      ))}
-                    </View>
-                  </ScrollView>
+                          <AppBadge label={formatted.actionLabel} tone={formatted.actionTone} />
+                          <Text translate={false} style={[styles.policyNote, { color: c.text }]}>
+                            {formatted.rowLabel}
+                          </Text>
+                          {formatted.summaryPairs ? (
+                            <Text translate={false} style={[styles.previewRowText, { color: c.textMuted }]}>
+                              {formatted.summaryPairs}
+                            </Text>
+                          ) : null}
+                          {formatted.errorMsg ? (
+                            <Text translate={false} style={[styles.policyNote, { color: c.danger }]}>
+                              {formatted.errorMsg}
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
                 </View>
               ) : null}
             </View>
@@ -648,6 +716,35 @@ export function ImportExportScreen({
             />
           </View>
           <Text style={[styles.policyNote, { color: c.textMuted }]}>{copy.largeCsvHint}</Text>
+          {activeExport ? (
+            <View style={[styles.progressBox, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <View style={styles.progressHeader}>
+                <AppBadge label={formatStatusLabel(activeExport.status, lang)} tone={statusTone(activeExport.status)} />
+                <Text numeric translate={false} style={[styles.progressCount, { color: c.text }]}>
+                  {`${activeExport.processed ?? 0}/${activeExport.total ?? 0} (${progressPct}%)`}
+                </Text>
+              </View>
+              <View style={[styles.progressTrack, { backgroundColor: c.border }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { backgroundColor: c.accent, width: `${progressPct}%` as `${number}%` },
+                  ]}
+                />
+              </View>
+              {activeExport.status === 'completed' || activeExport.download_ready ? (
+                <View style={styles.actionsRow}>
+                  <AppButton
+                    title={copy.downloadResult}
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onPress={() => void handleDownloadJobResult(activeExport)}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </MadarSurface>
       </MadarSection>
 

@@ -66,7 +66,9 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const l = PREF_LABELS[language === 'en' ? 'en' : language === 'fr' ? 'fr' : 'ar'];
   const canDiagnostics = hasPermission(user, 'view_activity_logs');
   const canUsers = hasPermission(user, 'manage_users');
-  const canBranches = hasPermission(user, 'manage_branches') || canUseGlobalView(user);
+  const canBranches =
+    (hasPermission(user, 'manage_branches') || canUseGlobalView(user)) &&
+    (viewMode === 'global' || canUseGlobalView(user));
   const canSalesChannels = hasPermission(user, 'manage_sales_channels') && hasFeature(user, 'sales_channels');
   const canTenantSettings = hasPermission(user, ['manage_settings', 'manage_branches', 'access_admin_routes']);
   const canActivityLogs = hasPermission(user, 'view_activity_logs');
@@ -277,7 +279,19 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 </>
               ) : null}
               {canBranches ? (
-                <DenseRow primary={tx('الفروع')} secondary={tx('إعدادات POS والضريبة لكل فرع')} onPress={() => navigation.navigate('BranchesList')} showDivider />
+                <DenseRow
+                  primary={tx('الفروع')}
+                  secondary={tx('إعدادات POS والضريبة لكل فرع')}
+                  onPress={() => {
+                    void (async () => {
+                      if (viewMode !== 'global' && canUseGlobalView(user)) {
+                        await useBranchStore.getState().switchBranch(null);
+                      }
+                      navigation.navigate('BranchesList');
+                    })();
+                  }}
+                  showDivider
+                />
               ) : null}
               {canSalesChannels ? (
                 <DenseRow primary={tx('قنوات البيع')} secondary={tx('إعدادات وأسعار تطبيقات التوصيل والقنوات')} onPress={() => navigation.navigate('SalesChannels')} showDivider />

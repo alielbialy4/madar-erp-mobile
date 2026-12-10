@@ -576,7 +576,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       return;
     }
     let alive = true;
-    const op = walletAction === 'deposit' ? 'wallet_deposit' : 'wallet_withdrawal';
+    const op = walletAction === 'deposit' ? 'customer_wallet_deposit' : 'customer_wallet_withdrawal';
     financialAccountsAPI
       .paymentSources({ operation: op, branch_id: effBranch, include_unavailable: true })
       .catch(() =>

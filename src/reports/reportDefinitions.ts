@@ -1996,6 +1996,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         title: 'البيانات المالية',
         extractRows: (p) =>
           reportRows(p, [
+            'groups',
             'accounts',
             'by_method',
             'by_account',

@@ -5,6 +5,7 @@ import { AppScreen, ModuleHeader } from '@/components/layout';
 import { AppBadge, AppSearchField, AppText } from '@/components/ui';
 import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useLocaleStore } from '@/store/localeStore';
 import { REPORT_GROUPS, listReportHubItems } from '@/reports/reportDefinitions';
 import type { ReportGroupId, ReportId } from '@/reports/types';
 import { useColors } from '@/hooks/useColors';
@@ -30,6 +31,68 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
   const tablet = isProductTablet(getProductLayoutTier(width));
   const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
   const { can, hasFeature } = usePermissions();
+  const language = useLocaleStore((s) => s.language);
+  const canViewTargets = hasFeature('intelligence_targets');
+  const copy = useMemo(
+    () =>
+      language === 'fr'
+        ? {
+            title: 'Centre de rapports',
+            eyebrow: 'Analyses financières et opérationnelles',
+            subtitleCount: (count: number) => `${count} rapports disponibles selon vos autorisations`,
+            searchPlaceholder: 'Rechercher un rapport ou une métrique...',
+            recentlyOpened: 'Récemment consultés',
+            specializedSection: 'Parcours analytiques spécialisés',
+            savedTitle: 'Rapports enregistrés',
+            savedSub: 'Exécuter et modifier vos rapports personnalisés enregistrés',
+            finAccountsTitle: 'Comptes financiers et flux de trésorerie',
+            finAccountsSub: 'Soldes des comptes, encaissements, remboursements, transferts et flux',
+            recipeTitle: 'Coût des recettes',
+            recipeSub: 'Consommation, coût et marge, manquants et écarts attendus',
+            targetsTitle: 'Objectifs de vente',
+            targetsSub: 'Suivi et configuration des objectifs mensuels par succursale',
+            legacyTitle: 'Rapports classiques',
+            legacySub: 'Ventes, achats, clients, fournisseurs, paiements et stocks',
+          }
+        : language === 'en'
+          ? {
+              title: 'Reports Hub',
+              eyebrow: 'Financial & Operational Analytics',
+              subtitleCount: (count: number) => `${count} reports available for your permissions and branch scope`,
+              searchPlaceholder: 'Search by report name or output...',
+              recentlyOpened: 'Recently opened',
+              specializedSection: 'Specialized Analytical Tracks',
+              savedTitle: 'Saved Reports',
+              savedSub: 'Run and edit your previously saved custom reports',
+              finAccountsTitle: 'Financial Accounts & Cash Flows',
+              finAccountsSub: 'Account balances, collections, refunds, transfers, and cash flow',
+              recipeTitle: 'Recipe Costing',
+              recipeSub: 'Consumption, cost & margin, missing recipes, and expected variance',
+              targetsTitle: 'Sales Targets',
+              targetsSub: 'Track and configure monthly sales targets across branches',
+              legacyTitle: 'Classic Reports',
+              legacySub: 'Sales, purchases, customers, suppliers, payments, and inventory',
+            }
+          : {
+              title: 'مركز التقارير',
+              eyebrow: 'التحليلات المالية والتشغيلية',
+              subtitleCount: (count: number) => `${count} تقريرًا متاحًا حسب صلاحياتك وسياق الفرع`,
+              searchPlaceholder: 'ابحث باسم التقرير أو مخرجاته...',
+              recentlyOpened: 'فُتح مؤخرًا',
+              specializedSection: 'مسارات تحليلية متخصصة',
+              savedTitle: 'التقارير المحفوظة',
+              savedSub: 'تشغيل وتعديل التقارير المخصصة المحفوظة مسبقاً',
+              finAccountsTitle: 'تقارير الحسابات المالية والتدفقات',
+              finAccountsSub: 'أرصدة الحسابات، التحصيلات، المرتجعات، التحويلات، والتدفق النقدي',
+              recipeTitle: 'تكلفة الوصفات',
+              recipeSub: 'استهلاك، تكلفة وهامش، نواقص، فروق متوقعة',
+              targetsTitle: 'أهداف المبيعات',
+              targetsSub: 'متابعة وإدارة الأهداف الشهرية للمبيعات حسب الفرع',
+              legacyTitle: 'التقارير الكلاسيكية',
+              legacySub: 'مبيعات ومشتريات وعملاء وموردون ومدفوعات ومخزون',
+            },
+    [language],
+  );
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<ReportId[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,7 +147,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
 
   return (
     <AppScreen
-      title="مركز التقارير"
+      title={copy.title}
       noHeader
       refreshing={refreshing}
       onRefresh={onRefresh}
@@ -93,9 +156,9 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
     >
       <View style={styles.frame}>
         <ModuleHeader
-          eyebrow="التحليلات المالية والتشغيلية"
-          title="مركز التقارير"
-          subtitle={`${items.length} تقريرًا متاحًا حسب صلاحياتك وسياق الفرع`}
+          eyebrow={copy.eyebrow}
+          title={copy.title}
+          subtitle={copy.subtitleCount(items.length)}
           onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
           onRefresh={onRefresh}
           refreshing={refreshing}
@@ -106,12 +169,12 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
           <AppSearchField
             value={query}
             onChangeText={setQuery}
-            placeholder="ابحث باسم التقرير أو مخرجاته..."
+            placeholder={copy.searchPlaceholder}
             compact
           />
           {recentItems.length ? (
             <View style={styles.recentBlock}>
-              <AppText style={styles.overline}>فُتح مؤخرًا</AppText>
+              <AppText translate={false} style={styles.overline}>{copy.recentlyOpened}</AppText>
               <View style={styles.recentWrap}>
                 {recentItems.map((item) => (
                   <Pressable
@@ -135,32 +198,41 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {!query.trim() ? (
-            <MadarSection title="مسارات تحليلية متخصصة">
+            <MadarSection title={copy.specializedSection}>
               <MadarSurface padded={false}>
                 <DenseRow
-                  primary="التقارير المحفوظة"
-                  secondary="تشغيل وتعديل التقارير المخصصة المحفوظة مسبقاً"
+                  primary={copy.savedTitle}
+                  secondary={copy.savedSub}
                   height={rowHeight.entity}
                   leading={<RowIcon name="bookmark" />}
                   onPress={() => openReport('saved-reports')}
                 />
                 <DenseRow
-                  primary="تقارير الحسابات المالية والتدفقات"
-                  secondary="أرصدة الحسابات، التحصيلات، المرتجعات، التحويلات، والتدفق النقدي"
+                  primary={copy.finAccountsTitle}
+                  secondary={copy.finAccountsSub}
                   height={rowHeight.entity}
                   leading={<RowIcon name="account-balance" />}
                   onPress={() => openReport('financial-accounts')}
                 />
                 <DenseRow
-                  primary="تكلفة الوصفات"
-                  secondary="استهلاك، تكلفة وهامش، نواقص، فروق متوقعة"
+                  primary={copy.recipeTitle}
+                  secondary={copy.recipeSub}
                   height={rowHeight.entity}
                   leading={<RowIcon name="restaurant" />}
                   onPress={() => navigation.navigate('RecipeReports')}
                 />
+                {canViewTargets ? (
+                  <DenseRow
+                    primary={copy.targetsTitle}
+                    secondary={copy.targetsSub}
+                    height={rowHeight.entity}
+                    leading={<RowIcon name="track-changes" />}
+                    onPress={() => navigation.navigate('IntelligenceTargets')}
+                  />
+                ) : null}
                 <DenseRow
-                  primary="التقارير الكلاسيكية"
-                  secondary="مبيعات ومشتريات وعملاء وموردون ومدفوعات ومخزون"
+                  primary={copy.legacyTitle}
+                  secondary={copy.legacySub}
                   height={rowHeight.entity}
                   showDivider={false}
                   leading={<RowIcon name="history" />}

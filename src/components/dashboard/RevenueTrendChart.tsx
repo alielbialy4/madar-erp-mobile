@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from '@/hooks/useColors';
-import { numberText } from '@/utils/format';
+import { useLocaleStore } from '@/store/localeStore';
+import { normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { contentAreaRtl, flexRow, isRtl, textLtr, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -26,19 +27,22 @@ type AxisDateParts = { day: string; month: string };
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})/;
 const MONTH_SHORT_AR = ['', 'ينا', 'فبر', 'مار', 'أبر', 'مايو', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
+const MONTH_SHORT_EN = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_SHORT_FR = ['', 'Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 
-function parseAxisDate(raw: string): AxisDateParts | null {
+function parseAxisDate(raw: string, lang: string = 'ar'): AxisDateParts | null {
   const match = ISO_DATE_RE.exec((raw || '').trim());
   if (!match) return null;
   const monthIndex = Number(match[2]);
+  const table = lang.startsWith('fr') ? MONTH_SHORT_FR : lang.startsWith('en') ? MONTH_SHORT_EN : MONTH_SHORT_AR;
   return {
     day: match[3],
-    month: MONTH_SHORT_AR[monthIndex] ?? match[2],
+    month: table[monthIndex] ?? match[2],
   };
 }
 
-function formatAxisRangeLabel(raw: string): string {
-  const parts = parseAxisDate(raw);
+function formatAxisRangeLabel(raw: string, lang: string = 'ar'): string {
+  const parts = parseAxisDate(raw, lang);
   if (!parts) return raw;
   return `${parts.day} ${parts.month}`;
 }
@@ -111,7 +115,9 @@ function CurrencyAmount({
       >
         {display}
       </Text>
-      <Text style={[styles.currencyUnit, { color: mutedColor }]}>{CURRENCY}</Text>
+      <Text translate={false} style={[styles.currencyUnit, { color: mutedColor }]}>
+        {normalizeCurrencyLabel(CURRENCY)}
+      </Text>
     </View>
   );
 }
@@ -149,19 +155,20 @@ export function RevenueTrendChart({
   valueKind = 'money',
 }: Props) {
   const c = useColors();
+  const language = useLocaleStore((s) => s.language);
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const isPortrait = screenHeight > screenWidth;
   const [containerWidth, setContainerWidth] = useState(0);
 
-  const axisDates = useMemo(() => days.map((day) => parseAxisDate(day)), [days]);
+  const axisDates = useMemo(() => days.map((day) => parseAxisDate(day, language)), [days, language]);
 
   const dateRangeLabel = useMemo(() => {
     if (!days.length) return null;
-    const first = formatAxisRangeLabel(days[0]);
-    const last = formatAxisRangeLabel(days[days.length - 1]);
+    const first = formatAxisRangeLabel(days[0], language);
+    const last = formatAxisRangeLabel(days[days.length - 1], language);
     if (first === last) return first;
     return `${first} → ${last}`;
-  }, [days]);
+  }, [days, language]);
 
   const values = useMemo(() => revenue.map((n) => Number(n) || 0), [revenue]);
   const peak = useMemo(() => Math.max(...values, 0), [values]);
@@ -284,12 +291,12 @@ export function RevenueTrendChart({
             <View key={`date-${index}`} style={[styles.dateSlot, { width: slotWidth }]}>
               {show && parts ? (
                 <View style={styles.dateStack}>
-                  <Text style={[styles.dateDay, { color: c.text }]}>{parts.day}</Text>
-                  <Text style={[styles.dateMonth, { color: c.textMuted }]}>{parts.month}</Text>
+                  <Text translate={false} style={[styles.dateDay, { color: c.text }]}>{parts.day}</Text>
+                  <Text translate={false} style={[styles.dateMonth, { color: c.textMuted }]}>{parts.month}</Text>
                 </View>
               ) : show ? (
-                <Text style={[styles.dateFallback, { color: c.textMuted }]} numberOfLines={2}>
-                  {formatAxisRangeLabel(days[index] ?? '')}
+                <Text translate={false} style={[styles.dateFallback, { color: c.textMuted }]} numberOfLines={2}>
+                  {formatAxisRangeLabel(days[index] ?? '', language)}
                 </Text>
               ) : null}
             </View>
@@ -360,7 +367,7 @@ export function RevenueTrendChart({
                 </View>
               </View>
               {dateRangeLabel ? (
-                <Text style={[styles.rangeHint, { color: c.textMuted }]}>{dateRangeLabel}</Text>
+                <Text translate={false} style={[styles.rangeHint, { color: c.textMuted }]}>{dateRangeLabel}</Text>
               ) : null}
               <View style={[styles.footer, { borderTopColor: c.borderSubtle }]}>
                 <View style={styles.footerItem}>

@@ -13,6 +13,7 @@ export const REPORT_FALLBACK = {
 
 const NAME_KEYS = [
   'name',
+  'account',
   'product_name',
   'customer_name',
   'supplier_name',
@@ -22,6 +23,7 @@ const NAME_KEYS = [
   'warehouse_name',
   'branch_name',
   'category_name',
+  'group',
   'title',
   'label',
 ];
@@ -63,6 +65,53 @@ export function reportSummary(payload: unknown): Record<string, unknown> {
   const data = extractData<Record<string, unknown>>(payload as never);
   const root = (data ?? payload) as Record<string, unknown>;
   if (!root || typeof root !== 'object') return {};
+  const sumNum = (vals: unknown[]) =>
+    vals.reduce<number>((acc, v) => acc + (Number.isFinite(Number(v)) ? Number(v) : 0), 0);
+  if (Array.isArray(root)) {
+    const rows = root as Record<string, unknown>[];
+    return {
+      total_balance: sumNum(
+        rows.map(
+          (r) =>
+            r.current_balance ??
+            r.closing_balance ??
+            r.net_collections ??
+            r.collected ??
+            r.refunded ??
+            r.amount ??
+            0,
+        ),
+      ),
+      total_inflows: sumNum(rows.map((r) => r.total_in ?? r.sales_received ?? r.collected ?? 0)),
+      total_outflows: sumNum(
+        rows.map((r) => r.total_out ?? r.refunds ?? r.refunded ?? r.total_paid ?? 0),
+      ),
+      net_cash_flow: sumNum(
+        rows.map(
+          (r) =>
+            r.period_net ??
+            r.net_collections ??
+            r.collected ??
+            (r.refunded ? -Number(r.refunded) : 0),
+        ),
+      ),
+    };
+  }
+  if (Array.isArray(root.groups)) {
+    const groups = root.groups as Record<string, unknown>[];
+    const netFlow = Number(
+      root.global_liquidity_change_excluding_internal_transfers ??
+        sumNum(groups.map((g) => g.net_amount)),
+    );
+    return {
+      total_balance: netFlow,
+      total_inflows: sumNum(groups.map((g) => (Number(g.net_amount ?? 0) > 0 ? Number(g.net_amount) : 0))),
+      total_outflows: sumNum(
+        groups.map((g) => (Number(g.net_amount ?? 0) < 0 ? Math.abs(Number(g.net_amount)) : 0)),
+      ),
+      net_cash_flow: netFlow,
+    };
+  }
   if (root.summary && typeof root.summary === 'object') {
     return normalizeMetrics(root.summary as Record<string, unknown>);
   }
@@ -249,6 +298,17 @@ const REPORT_CODE_LABELS_AR: Record<string, string> = {
   expired_batch: 'منتهي الصلاحية',
   near_expiry: 'قريب الانتهاء',
   valid: 'صالح',
+  reconciled: 'مطابق',
+  cache_mismatch: 'فرق رصيد',
+  operating_sales: 'تحصيلات المبيعات',
+  operating_expenses: 'مصروفات التشغيل',
+  supplier_payments: 'مدفوعات الموردين',
+  payroll: 'مدفوعات الرواتب',
+  capital_owner: 'حركات رأس المال والملاك',
+  loans: 'القروض والتمويل',
+  internal_transfers: 'تحويلات داخلية',
+  other_inflows: 'مقبوضات أخرى',
+  other_outflows: 'مدفوعات أخرى',
 };
 
 function translateReportCode(raw: unknown, fallback: string): string {
@@ -282,7 +342,32 @@ export function formatRowField(
     raw = row.net_revenue ?? row.gross_revenue ?? row.revenue ?? row.total_sales;
   }
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'total' || field.key === 'line_total')) {
-    raw = row.line_total ?? row.net_revenue ?? row.total ?? row.amount;
+    raw =
+      row.line_total ??
+      row.net_revenue ??
+      row.total ??
+      row.period_net ??
+      row.net_collections ??
+      row.sales_received ??
+      row.collected ??
+      row.refunded ??
+      row.net_amount ??
+      row.total_in ??
+      row.amount;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'balance') {
+    raw =
+      row.current_balance ??
+      row.closing_balance ??
+      row.calculated_balance ??
+      row.net_collections ??
+      row.collected ??
+      row.net_amount ??
+      row.refunded ??
+      row.amount;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'count') {
+    raw = row.sale_count ?? row.refund_count ?? row.employees_paid ?? row.orders_count ?? row.orders;
   }
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'orders_count' || field.key === 'orders')) {
     raw = row.orders ?? row.orders_count ?? row.sale_count ?? row.count;
@@ -321,7 +406,17 @@ export function formatRowField(
     raw = row.cashier_name ?? (row.user as Record<string, unknown> | undefined)?.name;
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'name') {
+    const transferTitle =
+      row.source && row.destination ? `${String(row.source)} → ${String(row.destination)}` : undefined;
+    const groupTitle = row.group ? translateReportCode(row.group, String(row.group)) : undefined;
+    const methodTitle =
+      !row.account && row.payment_method
+        ? translateReportCode(row.payment_method, String(row.payment_method))
+        : undefined;
     raw =
+      row.account ??
+      transferTitle ??
+      groupTitle ??
       row.product_name ??
       row.invoice_number ??
       row.vault_name ??
@@ -329,7 +424,8 @@ export function formatRowField(
       row.supplier_name ??
       row.user_name ??
       row.title ??
-      row.label;
+      row.label ??
+      methodTitle;
   }
   switch (field.format) {
     case 'money':

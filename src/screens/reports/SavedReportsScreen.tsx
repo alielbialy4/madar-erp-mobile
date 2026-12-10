@@ -15,6 +15,7 @@ import { dateText, numberText } from '@/utils/format';
 import { textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
+import { useBranchStore } from '@/store/branchStore';
 
 type SavedReportRow = {
   id?: string | number;
@@ -70,6 +71,7 @@ function localizedReportTypeLabel(row: SavedReportRow): string {
 export function SavedReportsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const toast = useToast();
+  const branches = useBranchStore((s) => s.branches);
   const [rows, setRows] = useState<SavedReportRow[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -179,11 +181,16 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
               {rows.map((row) => {
                 const id = String(row.id ?? row._id ?? '');
                 const reportId = resolveReportId(row);
+                const resolvedBranchName =
+                  row.branch_name ||
+                  (row.branch_id
+                    ? branches.find((b) => String(b.id) === String(row.branch_id))?.name ?? 'فرع محدد'
+                    : 'كل الفروع');
                 return (
                   <View key={id} style={{ gap: spacing.sm }}>
                     <AppListItem
                       title={String(row.name ?? 'تقرير محفوظ')}
-                      subtitle={`${localizedReportTypeLabel(row)} • ${row.branch_name ?? (row.branch_id ? `فرع #${row.branch_id}` : 'كل الفروع')}${row.is_shared ? ' • مشترك' : ''} • ${dateText(row.created_at ?? undefined)}`}
+                      subtitle={`${localizedReportTypeLabel(row)} • ${resolvedBranchName}${row.is_shared ? ' • مشترك' : ''} • ${dateText(row.created_at ?? undefined)}`}
                     />
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                       <AppButton

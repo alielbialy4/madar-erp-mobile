@@ -138,7 +138,7 @@ export const reportsAPI = {
   multiRegisterRollout: (params?: ReportQueryParams) => get('/multi-register/operations-report', params),
   expensesReport: (params?: ReportQueryParams) => get('/reports/expenses', params),
   financialReportByTab: (tab: string, params?: ReportQueryParams) =>
-    get(`/financial-reports/${tab || 'overview'}`, params),
+    get(`/financial-reports/${tab || 'account-balances'}`, params),
   exportReport: (type: string, format: 'pdf' | 'excel', filters?: ReportQueryParams) => {
     const payload: Record<string, unknown> = { type, format, ...filters };
     if (type === 'products' || type === 'inventory') payload.export_on_hand = 1;

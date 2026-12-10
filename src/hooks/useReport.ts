@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { inventoryAPI } from '@/api/inventory';
 import { partnerReportsAPI } from '@/api/partnerReports';
-import { callReportApi, type ReportsApiKey } from '@/api/reports';
+import { callReportApi, reportsAPI, type ReportsApiKey } from '@/api/reports';
 import type { ReportDefinition, ReportFilters } from '@/reports/types';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateToLocalDateString } from '@/utils/dateLocal';
 import { metricValue, normalizeMetrics, reportPagination, reportSummary } from '@/utils/reportNormalizers';
 
-function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, page: number): Record<string, string | number | boolean | (string | number)[] | undefined> {
+export function buildReportQueryParams(
+  definition: ReportDefinition,
+  filters: ReportFilters,
+  page: number,
+  forExport = false,
+): Record<string, string | number | boolean | (string | number)[] | undefined> {
   const params: Record<string, string | number | boolean | (string | number)[] | undefined> = {};
   if (definition.filters.includes('dateRange')) {
     if (filters.from_date) params.from_date = filters.from_date;
     if (filters.to_date) params.to_date = filters.to_date;
+  }
+  if (definition.filters.includes('yearMonth')) {
+    if (filters.year) params.year = filters.year;
+    if (filters.month) params.month = filters.month;
   }
   if (definition.usePartnerApi) {
     if (filters.from_date) params.start_date = filters.from_date;
@@ -20,7 +29,12 @@ function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, 
   }
   if (definition.filters.includes('branch') && filters.branch_id) params.branch_id = filters.branch_id;
   if (definition.filters.includes('warehouse') && filters.warehouse_id) params.warehouse_id = filters.warehouse_id;
-  if (definition.filters.includes('category') && filters.category_id) params.category_id = filters.category_id;
+  if (definition.filters.includes('category') && filters.category_id) {
+    params.category_id = Number(filters.category_id) || filters.category_id;
+    if (definition.id === 'sales-by-category') {
+      params.category_ids = [Number(filters.category_id)];
+    }
+  }
   if (definition.filters.includes('product') && filters.product_id) params.product_id = Number(filters.product_id);
   if (definition.id === 'sales-product-detail' && filters.product_id) params.product_ids = [Number(filters.product_id)];
   if (definition.id === 'sales-category-detail' && filters.category_id) params.category_ids = [Number(filters.category_id)];
@@ -32,8 +46,19 @@ function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, 
   }
   if (definition.filters.includes('search') && filters.search) params.search = filters.search;
   if (definition.filters.includes('couponCode') && filters.coupon_code) params.coupon_code = filters.coupon_code;
-  if (definition.filters.includes('status') && filters.status) params.status = filters.status;
-  if (definition.filters.includes('paymentMethod') && filters.payment_method) params.payment_method = filters.payment_method;
+  if (definition.filters.includes('status')) {
+    if (filters.status) params.status = filters.status;
+    else if (definition.id === 'sales-refunds') params.status = 'completed';
+  }
+  if (definition.filters.includes('overdueOnly') && filters.overdue_only) {
+    params.overdue_only = true;
+  }
+  if (definition.filters.includes('paymentMethod') && filters.payment_method) {
+    params.payment_method = filters.payment_method;
+    if (definition.id === 'legacy-comprehensive') {
+      params.payment_type = filters.payment_method;
+    }
+  }
   if (definition.filters.includes('type') && filters.type) params.type = filters.type;
   if (definition.filters.includes('expiryOptions')) {
     params.days_threshold = filters.days_threshold;
@@ -43,12 +68,14 @@ function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, 
   if (definition.filters.includes('movementType') && filters.type) {
     params.movement_type = filters.type;
   }
-  if (definition.useAggregates && page === 1) {
-    params.include_aggregates = true;
-  }
-  if (definition.paginated || definition.filters.includes('perPage')) {
-    params.page = page;
-    params.per_page = filters.per_page;
+  if (!forExport) {
+    if (definition.useAggregates && page === 1) {
+      params.include_aggregates = true;
+    }
+    if (definition.paginated || definition.filters.includes('perPage')) {
+      params.page = page;
+      params.per_page = filters.per_page;
+    }
   }
   return params;
 }
@@ -57,29 +84,48 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
   const summary = normalizeMetrics(reportSummary(payload));
   if (definition.id === 'sales-dashboard') {
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
+    const kpis = (data.kpis as Record<string, unknown> | undefined) ?? {};
     const salesSummary = (data.sales_summary as Record<string, unknown> | undefined)?.summary as Record<string, unknown> | undefined;
-    return normalizeMetrics({ ...summary, ...(salesSummary ?? {}) });
+    const merged = { ...summary, ...kpis, ...(salesSummary ?? {}) };
+    return normalizeMetrics({
+      ...merged,
+      orders_count: merged.orders_count ?? merged.total_orders ?? merged.sales_count ?? 0,
+      total_revenue: merged.total_revenue ?? merged.gross_revenue ?? merged.net_sales ?? 0,
+      total_paid: merged.total_paid ?? merged.net_revenue ?? merged.net_sales ?? 0,
+    });
   }
   if (definition.id === 'sales-hourly') {
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
     const rows = (data.hourly ?? data.hours) as Record<string, unknown>[] | undefined;
     const list = Array.isArray(rows) ? rows : [];
+    const rowRev = (r?: Record<string, unknown>) =>
+      Number(r?.net_revenue ?? r?.gross_revenue ?? r?.revenue ?? 0);
     let peak = list[0];
     for (const row of list) {
-      if (Number(row.revenue ?? 0) > Number(peak?.revenue ?? 0)) peak = row;
+      if (rowRev(row) > rowRev(peak)) peak = row;
     }
-    const total = list.reduce((acc, r) => acc + Number(r.revenue ?? 0), 0);
+    const total = list.reduce((acc, r) => acc + rowRev(r), 0);
+    const totalOrders = list.reduce((acc, r) => acc + Number(r.orders ?? r.orders_count ?? 0), 0);
     const rawPeak = summary.peak_hour;
     const peakObj = rawPeak && typeof rawPeak === 'object' ? (rawPeak as Record<string, unknown>) : null;
     const resolvedPeakHour =
       (peakObj ? peakObj.hour ?? peakObj.label : rawPeak) ?? peak?.hour ?? '—';
     const resolvedPeakRevenue =
-      (peakObj ? peakObj.revenue : summary.peak_revenue) ?? peak?.revenue ?? 0;
+      (peakObj ? peakObj.net_revenue ?? peakObj.revenue : summary.peak_revenue) ?? rowRev(peak);
     return normalizeMetrics({
       ...summary,
       peak_hour: String(resolvedPeakHour),
       peak_revenue: resolvedPeakRevenue,
-      total_revenue: summary.total_revenue ?? total,
+      total_revenue: summary.total_revenue ?? summary.net_revenue ?? summary.gross_revenue ?? total,
+      total_orders: summary.total_orders ?? summary.orders_count ?? totalOrders,
+    });
+  }
+  if (definition.id === 'sales-refunds') {
+    return normalizeMetrics({
+      ...summary,
+      total_refunds: summary.total_refunds ?? summary.total_amount ?? 0,
+      count: summary.total_count ?? summary.count ?? 0,
+      average: summary.average_refund ?? summary.average ?? 0,
     });
   }
   if (definition.id === 'inventory-valuation') {
@@ -122,11 +168,17 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
   }
   if (definition.id === 'sales-layaway') {
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
-    const s = (data.summary as Record<string, unknown>) ?? summary;
+    const rawSummary = (data.summary as Record<string, unknown>) ?? summary;
+    const portfolio =
+      rawSummary.portfolio && typeof rawSummary.portfolio === 'object'
+        ? (rawSummary.portfolio as Record<string, unknown>)
+        : {};
+    const s = { ...rawSummary, ...portfolio };
     return normalizeMetrics({
-      totalPlans: s.totalPlans ?? s.total_plans ?? 0,
+      totalPlans: s.totalPlans ?? s.total_plans ?? s.plans_count ?? 0,
       activePlans: s.activePlans ?? s.active_plans ?? 0,
-      totalRemaining: s.totalRemaining ?? s.total_remaining ?? 0,
+      overduePlans: s.overduePlans ?? s.overdue_plans ?? 0,
+      totalRemaining: s.totalRemaining ?? s.total_remaining ?? s.remaining_balance ?? 0,
       totalAmount: s.totalAmount ?? s.total_amount ?? 0,
       totalPaid: s.totalPaid ?? s.total_paid ?? 0,
       ...s,
@@ -137,10 +189,60 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
     const s = normalizeMetrics((data.summary as Record<string, unknown>) ?? summary);
     return {
       total_shifts: s.total_shifts ?? 0,
+      total_sales_count: s.total_sales_count ?? s.sales_count ?? 0,
       total_sales_total: s.total_sales_total ?? s.total_sales ?? 0,
       avg_discrepancy: s.avg_discrepancy ?? s.average_discrepancy ?? 0,
       ...s,
     };
+  }
+  if (definition.id === 'suppliers-payments' || definition.id === 'supplier-cash-out') {
+    return normalizeMetrics({
+      total_payments: summary.total_payments ?? summary.payments_count ?? summary.count ?? 0,
+      total_amount: summary.money_paid_amount ?? summary.total_amount ?? summary.activity_amount ?? 0,
+      money_paid_amount: summary.money_paid_amount ?? summary.total_amount ?? 0,
+      credit_allocated_amount: summary.credit_allocated_amount ?? 0,
+      balance_settled_amount: summary.balance_settled_amount ?? summary.total_amount ?? 0,
+      cash_total: summary.cash_total ?? 0,
+      bank_total: summary.bank_total ?? 0,
+      ...summary,
+    });
+  }
+  if (definition.id === 'marketing-coupons') {
+    return normalizeMetrics({
+      total_usages: summary.total_usages ?? summary.usage_count ?? 0,
+      total_coupon_discount:
+        summary.total_coupon_discount ?? summary.coupon_discount ?? summary.total_discount ?? 0,
+      net_sales_after_coupon: summary.net_sales_after_coupon ?? summary.net_sales ?? 0,
+      ...summary,
+    });
+  }
+  if (definition.id === 'marketing-promotions') {
+    return normalizeMetrics({
+      total_promotions: summary.total_promotions ?? summary.count ?? 0,
+      active: summary.active ?? summary.active_promotions ?? 0,
+      total_usages: summary.total_usages ?? summary.usages_count ?? 0,
+      total_discount: summary.total_discount ?? summary.discount_total ?? 0,
+      ...summary,
+    });
+  }
+  if (definition.id === 'gift-cards') {
+    return normalizeMetrics({
+      total_cards: summary.total_cards ?? summary.total_issued ?? 0,
+      active_cards: summary.active_cards ?? summary.total_active ?? 0,
+      total_remaining: summary.total_remaining ?? summary.total_outstanding_balance ?? 0,
+      total_used: summary.total_used ?? summary.total_redeemed_amount ?? 0,
+      ...summary,
+    });
+  }
+  if (definition.id === 'budget-vs-actual') {
+    const data = extractData<Record<string, unknown>>(payload as never) ?? {};
+    const ytd = (data.ytd as Record<string, unknown> | undefined) ?? {};
+    return normalizeMetrics({
+      ...ytd,
+      ...summary,
+      ytd_budget_revenue: ytd.budget_revenue ?? summary.ytd_budget_revenue,
+      ytd_actual_revenue: ytd.actual_revenue ?? summary.ytd_actual_revenue,
+    });
   }
   if (definition.id === 'partner-performance') {
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
@@ -157,6 +259,20 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
     return normalizeMetrics({
       total_debt: summary.total_debt ?? summary.total ?? 0,
       total_customers: summary.total_customers ?? summary.customer_count ?? 0,
+      current: summary.current ?? summary.bucket_0_30 ?? 0,
+      days_30: summary.days_30 ?? summary.bucket_31_60 ?? 0,
+      days_60: summary.days_60 ?? summary.bucket_61_90 ?? 0,
+      days_90_plus: summary.days_90_plus ?? summary.bucket_90_plus ?? 0,
+      ...summary,
+    });
+  }
+  if (definition.id === 'suppliers-aging') {
+    return normalizeMetrics({
+      total_balance: summary.total_balance ?? summary.total ?? 0,
+      total_suppliers: summary.total_suppliers ?? summary.supplier_count ?? 0,
+      current: summary.current ?? summary.bucket_0_30 ?? 0,
+      days_30: summary.days_30 ?? summary.bucket_31_60 ?? 0,
+      days_60: summary.days_60 ?? summary.bucket_61_90 ?? 0,
       days_90_plus: summary.days_90_plus ?? summary.bucket_90_plus ?? 0,
       ...summary,
     });
@@ -165,10 +281,10 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
     const first = Array.isArray(data.branches) ? (data.branches[0] as Record<string, unknown> | undefined) : undefined;
     return normalizeMetrics({
-      health: first?.health ?? '—',
-      risk: first?.risk ?? '—',
-      mode: first?.mode ?? '—',
-      registers: first?.registers ?? 0,
+      health: first?.health ?? summary.health ?? '—',
+      risk: first?.risk ?? summary.risk ?? '—',
+      mode: first?.mode ?? summary.mode ?? '—',
+      registers: first?.registers ?? summary.registers ?? 0,
       ...summary,
     });
   }
@@ -211,10 +327,12 @@ export function useReport(definition: ReportDefinition, filters: ReportFilters) 
         return;
       }
       try {
-        const params = buildQueryParams(definition, filters, nextPage);
+        const params = buildReportQueryParams(definition, filters, nextPage);
         let response: unknown;
         if (definition.useInventoryExpiry) {
           response = await inventoryAPI.expiryStock(params);
+        } else if (definition.useFinancialTabApi) {
+          response = await reportsAPI.financialReportByTab(filters.financial_tab || 'overview', params);
         } else if (definition.usePartnerApi) {
           response = await partnerReportsAPI.getPerformance({
             start_date: params.start_date as string | undefined,
@@ -236,7 +354,19 @@ export function useReport(definition: ReportDefinition, filters: ReportFilters) 
         setHasMore(definition.paginated ? nextPage < lastPage : false);
         pageRef.current = nextPage;
         setPage(nextPage);
-      } catch (err) {
+      } catch (err: any) {
+        const status = err?.response?.status;
+        const body = err?.response?.data;
+        if (
+          definition.id === 'budget-vs-actual' &&
+          status === 409 &&
+          (body?.status === 'missing_budget' || body?.data?.status === 'missing_budget' || body?.code === 'missing_budget')
+        ) {
+          setPayload({ status: 'missing_budget', message: body?.message, data: { status: 'missing_budget', ...(body?.data ?? {}) } });
+          setMetrics({});
+          setHasMore(false);
+          return;
+        }
         setError(normalizeApiError(err).message);
         if (mode === 'replace') setPayload(null);
       } finally {
@@ -291,10 +421,12 @@ function mergePaginatedPayload(prev: unknown, next: unknown): unknown {
   const prevData = extractData<Record<string, unknown>>(prev as never) ?? (prev as Record<string, unknown>);
   const nextData = extractData<Record<string, unknown>>(next as never) ?? (next as Record<string, unknown>);
   const keys = [
+    'lines', 'by_category', 'plans', 'refunds', 'shifts', 'cards',
+    'customers', 'suppliers', 'accounts', 'movements',
     'usages', 'data', 'rows', 'products', 'items', 'batches',
     'counts', 'adjustments', 'transfers', 'warehouses', 'variants',
     'transactions', 'payments', 'requisitions', 'reservations',
-    'settlements', 'orders', 'top_items', 'expenses',
+    'settlements', 'orders', 'top_items', 'expenses', 'deliveries',
   ];
   for (const key of keys) {
     const a = prevData[key];

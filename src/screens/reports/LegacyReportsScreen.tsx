@@ -10,6 +10,7 @@ import { ReportFilterSheet } from './ReportFilterSheet';
 import { ReportFilterChips } from './ReportFilterChips';
 import { ReportSummaryCards } from './ReportSummaryCards';
 import { ReportListCards } from './ReportListCards';
+import { ReportExportActions } from './ReportExportActions';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -55,6 +56,19 @@ const ROW_KEYS: Record<LegacyTab, string[]> = {
   comprehensive: ['rows', 'items', 'data'],
 };
 
+const LEGACY_EXPORT_TYPES: Record<LegacyTab, string> = {
+  'comprehensive-sales': 'sales',
+  'comprehensive-purchases': 'purchases',
+  products: 'products',
+  customers: 'customers',
+  suppliers: 'suppliers',
+  employees: 'employees',
+  payments: 'payments',
+  'profit-loss': 'profit_loss',
+  inventory: 'inventory',
+  comprehensive: 'comprehensive',
+};
+
 function legacyDefinition(tab: LegacyTab): ReportDefinition {
   const metrics: ReportDefinition['metrics'] =
     tab === 'comprehensive-sales'
@@ -93,8 +107,35 @@ function legacyDefinition(tab: LegacyTab): ReportDefinition {
     apiMethod: TABS.find((t) => t.id === tab)?.apiMethod ?? 'comprehensiveSales',
     filters: ['dateRange', 'branch', 'customer', 'supplier', 'cashier', 'status', 'paymentMethod', 'perPage'],
     paginated: tab === 'products' || tab === 'customers',
+    exportSupported: true,
+    exportType: LEGACY_EXPORT_TYPES[tab],
     metrics,
     sections: [
+      ...(tab === 'comprehensive-sales'
+        ? [
+            {
+              id: 'by-channel',
+              title: 'المبيعات حسب قناة البيع',
+              extractRows: (p: unknown) => reportRows(p, ['sales_by_channel']),
+              fields: [
+                { key: 'channel_name', label: 'القناة', format: 'text' as const, primary: true },
+                { key: 'orders_count', label: 'الطلبات', format: 'number' as const },
+                { key: 'total_sales', label: 'المبيعات', format: 'money' as const },
+              ],
+            },
+            {
+              id: 'products-by-channel',
+              title: 'الأصناف المباعة حسب القناة',
+              extractRows: (p: unknown) => reportRows(p, ['products_sold_by_channel']),
+              fields: [
+                { key: 'product_name', label: 'المنتج', format: 'text' as const, primary: true },
+                { key: 'channel_name', label: 'القناة', format: 'text' as const },
+                { key: 'quantity', label: 'الكمية', format: 'number' as const },
+                { key: 'total_sales', label: 'المبيعات', format: 'money' as const },
+              ],
+            },
+          ]
+        : []),
       {
         id: 'rows',
         title: 'البيانات',
@@ -149,8 +190,11 @@ export function LegacyReportsScreen({ navigation }: { navigation: { goBack: () =
   const { payload, metrics, loading, refreshing, error, refresh, loadMore, hasMore, loadingMore } = useReport(definition, filters);
 
   const resolvedMetrics = useMemo(() => reportSummary(payload) as Record<string, unknown>, [payload]);
-  const section = definition.sections[0];
-  const rows = section?.extractRows(payload) ?? [];
+  const sectionsContent = useMemo(
+    () => definition.sections.map((section) => ({ section, rows: section.extractRows(payload) })),
+    [definition.sections, payload],
+  );
+  const hasAnyRows = sectionsContent.some((s) => s.rows.length > 0);
 
   const subtitle = `${filters.from_date} — ${filters.to_date}`;
 
@@ -174,9 +218,16 @@ export function LegacyReportsScreen({ navigation }: { navigation: { goBack: () =
       {error && !payload ? <AppErrorState message={error} onRetry={() => void refresh()} /> : null}
       {payload ? (
         <>
-          <ReportFilterChips definition={definition} filters={filters} />
+          <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs }}>
+            <ReportFilterChips definition={definition} filters={filters} />
+            <ReportExportActions definition={definition} filters={filters} />
+          </View>
           <ReportSummaryCards definition={definition} metrics={{ ...metrics, ...resolvedMetrics }} />
-          {rows.length && section ? <ReportListCards section={section} rows={rows} /> : (
+          {hasAnyRows ? (
+            sectionsContent.map(({ section, rows }) =>
+              rows.length ? <ReportListCards key={section.id} section={section} rows={rows} /> : null,
+            )
+          ) : (
             <AppEmptyState title="لا توجد بيانات لهذا التقرير في الفترة المحددة." />
           )}
           {hasMore ? (

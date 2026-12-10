@@ -73,14 +73,40 @@ export function reportPagination(payload: unknown): PaginationMeta | undefined {
   return extractPagination(payload);
 }
 
+const NULLABLE_PROFIT_KEYS = new Set([
+  'cogs',
+  'total_cogs',
+  'gross_profit',
+  'gross_margin_pct',
+  'prime_cost',
+  'prime_cost_pct',
+  'net_profit',
+  'net_margin_pct',
+  'profit_margin',
+]);
+
 export function normalizeMetrics(summary: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...summary };
+  const cogsUnavailable = summary.cogs_status === 'unavailable';
   for (const [key, value] of Object.entries(out)) {
     if (value === null || value === undefined) {
-      if (key.includes('count') || key.includes('quantity') || key.includes('Plans')) out[key] = 0;
-      else if (typeof summary[key] === 'number' || key.includes('total') || key.includes('amount') || key.includes('revenue') || key.includes('debt') || key.includes('balance') || key.includes('discrepancy')) {
+      if (NULLABLE_PROFIT_KEYS.has(key) && (cogsUnavailable || value === null)) {
+        out[key] = null;
+      } else if (key.includes('count') || key.includes('quantity') || key.includes('Plans')) {
         out[key] = 0;
-      } else out[key] = value;
+      } else if (
+        typeof summary[key] === 'number' ||
+        key.includes('total') ||
+        key.includes('amount') ||
+        key.includes('revenue') ||
+        key.includes('debt') ||
+        key.includes('balance') ||
+        key.includes('discrepancy')
+      ) {
+        out[key] = 0;
+      } else {
+        out[key] = value;
+      }
     }
   }
   return out;
@@ -108,11 +134,14 @@ function fallbackForNameKey(key: string): (typeof REPORT_FALLBACK)[keyof typeof 
 
 export function metricValue(summary: Record<string, unknown>, key: string): unknown {
   const camel = key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+  if (key in summary && summary[key] === null && NULLABLE_PROFIT_KEYS.has(key)) return null;
+  if (camel in summary && summary[camel] === null && NULLABLE_PROFIT_KEYS.has(key)) return null;
   if (key in summary && summary[key] !== null && summary[key] !== undefined) return summary[key];
   if (camel in summary && summary[camel] !== null && summary[camel] !== undefined) return summary[camel];
   const nested = summary.summary;
   if (nested && typeof nested === 'object') {
     const n = nested as Record<string, unknown>;
+    if (key in n && n[key] === null && NULLABLE_PROFIT_KEYS.has(key)) return null;
     if (key in n) return n[key] ?? 0;
     if (camel in n) return n[camel] ?? 0;
   }
@@ -168,9 +197,58 @@ const REPORT_CODE_LABELS_AR: Record<string, string> = {
   card: 'بطاقة',
   bank_transfer: 'تحويل بنكي',
   electronic_wallet: 'محفظة إلكترونية',
-  wallet: 'محفظة إلكترونية',
+  wallet: 'محفظة العميل',
   instapay: 'إنستا باي',
   payment_gateway: 'بوابة دفع',
+  vodafone_cash: 'فودافون كاش',
+  credit: 'آجل',
+  layaway: 'تقسيط',
+  posted: 'مرحّل',
+  draft: 'مسودة',
+  in_transit: 'في الطريق',
+  submitted: 'مقدم',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+  fulfilled: 'منجز',
+  confirmed: 'مؤكد',
+  force_closed: 'إغلاق قسري',
+  partially_used: 'مستخدم جزئياً',
+  used: 'مستخدم بالكامل',
+  overdue: 'متأخر',
+  paid: 'مدفوع',
+  unpaid: 'غير مدفوع',
+  partial: 'مدفوع جزئياً',
+  addition: 'إضافة مخزنية',
+  subtraction: 'خصم مخزني',
+  transfer: 'تحويل مخزني',
+  adjustment: 'تسوية مخزنية',
+  deposit: 'إيداع',
+  withdrawal: 'سحب',
+  current: 'جاري (0-30 يوم)',
+  days_30: '30 يوماً',
+  days_60: '60 يوماً',
+  days_90_plus: '90+ يوم',
+  '0-30': '0 - 30 يوم',
+  '31-60': '31 - 60 يوم',
+  '61-90': '61 - 90 يوم',
+  '90+': 'أكثر من 90 يوم',
+  warning: 'تنبيه',
+  critical: 'حرج',
+  ready: 'جاهز',
+  blocked: 'محظور',
+  action_required: 'يتطلب إجراء',
+  true: 'نعم',
+  false: 'لا',
+  percentage: 'نسبة مئوية',
+  fixed: 'مبلغ ثابت',
+  buy_x_get_y: 'اشتر X واحصل على Y',
+  bundle: 'عرض حزمة',
+  dine_in: 'صالة',
+  takeaway: 'تيك أواي',
+  delivery: 'توصيل',
+  expired_batch: 'منتهي الصلاحية',
+  near_expiry: 'قريب الانتهاء',
+  valid: 'صالح',
 };
 
 function translateReportCode(raw: unknown, fallback: string): string {
@@ -191,8 +269,50 @@ export function formatRowField(
   formatters: { money: (v: unknown) => string; number: (v: unknown) => string; date: (v?: string | null) => string; text: (v: unknown, f?: string) => string },
 ): string {
   let raw = row[field.key];
+  if (raw === null && NULLABLE_PROFIT_KEYS.has(field.key)) {
+    return 'غير متاح';
+  }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'line_value') {
     raw = row.total_value ?? row.stock_value ?? row.value ?? Number(row.quantity ?? 0) * Number(row.unit_cost ?? 0);
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'qty' || field.key === 'qty_sold' || field.key === 'quantity')) {
+    raw = row.qty_sold ?? row.quantity ?? row.qty;
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'revenue' || field.key === 'gross_revenue')) {
+    raw = row.net_revenue ?? row.gross_revenue ?? row.revenue ?? row.total_sales;
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'total' || field.key === 'line_total')) {
+    raw = row.line_total ?? row.net_revenue ?? row.total ?? row.amount;
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'orders_count' || field.key === 'orders')) {
+    raw = row.orders ?? row.orders_count ?? row.sale_count ?? row.count;
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'coupon_code' || field.key === 'code')) {
+    raw = row.code ?? row.coupon_code;
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'discount_amount' || field.key === 'coupon_discount')) {
+    raw = row.coupon_discount ?? row.discount_amount ?? row.total_discount;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'customer_name') {
+    raw = row.customer ?? (row.customer as Record<string, unknown> | undefined)?.name;
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'fee' || field.key === 'total_fees')) {
+    raw = row.fees ?? row.total_fees ?? row.fee ?? row.delivery_fee;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'remaining_balance') {
+    raw = row.current_balance ?? row.balance;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'discrepancy') {
+    raw = row.variance ?? row.raw_variance;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'starting_cash') {
+    raw = row.opening_cash;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'actual_cash') {
+    raw = row.closing_cash ?? row.counted_cash;
+  }
+  if (typeof raw === 'boolean') {
+    return raw ? 'نعم' : 'لا';
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'vault_name') {
     raw = row.name ?? (row.vault as Record<string, unknown> | undefined)?.name;

@@ -10,6 +10,7 @@ import { spacing } from '@/constants/spacing';
 type Props = { definition: ReportDefinition; metrics: Record<string, unknown> };
 
 function formatMetric(value: unknown, format?: string): string {
+  if (value === null) return 'غير متاح';
   if (format === 'money') return money(value);
   if (format === 'number') return numberText(value);
   if (format === 'percent') {

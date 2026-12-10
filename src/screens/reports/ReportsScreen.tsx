@@ -138,6 +138,20 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
             <MadarSection title="مسارات تحليلية متخصصة">
               <MadarSurface padded={false}>
                 <DenseRow
+                  primary="التقارير المحفوظة"
+                  secondary="تشغيل وتعديل التقارير المخصصة المحفوظة مسبقاً"
+                  height={rowHeight.entity}
+                  leading={<RowIcon name="bookmark" />}
+                  onPress={() => openReport('saved-reports')}
+                />
+                <DenseRow
+                  primary="تقارير الحسابات المالية والتدفقات"
+                  secondary="أرصدة الحسابات، التحصيلات، المرتجعات، التحويلات، والتدفق النقدي"
+                  height={rowHeight.entity}
+                  leading={<RowIcon name="account-balance" />}
+                  onPress={() => openReport('financial-accounts')}
+                />
+                <DenseRow
                   primary="تكلفة الوصفات"
                   secondary="استهلاك، تكلفة وهامش، نواقص، فروق متوقعة"
                   height={rowHeight.entity}

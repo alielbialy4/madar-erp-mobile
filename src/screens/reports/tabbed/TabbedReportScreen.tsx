@@ -85,7 +85,8 @@ export function TabbedReportScreen({
   const branches = useBranchStore((s) => s.branches);
   const loadBranches = useBranchStore((s) => s.loadBranches);
   const isGlobalView = viewMode === 'global';
-  const { warehouses } = useReportFilterOptions(['warehouse']);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const { warehouses, products, suppliers } = useReportFilterOptions(['warehouse', 'product', 'supplier']);
 
   useEffect(() => {
     if (isGlobalView && branches.length === 0) void loadBranches();
@@ -99,6 +100,16 @@ export function TabbedReportScreen({
   const warehouseOptions = useMemo(
     () => [{ label: 'كل المستودعات', value: '' }, ...warehouses.map((w) => ({ label: w.label, value: w.id }))],
     [warehouses],
+  );
+
+  const productOptions = useMemo(
+    () => [{ label: 'كل المنتجات', value: '' }, ...products.map((p) => ({ label: p.label, value: p.id }))],
+    [products],
+  );
+
+  const supplierOptions = useMemo(
+    () => [{ label: 'كل الموردين', value: '' }, ...suppliers.map((s) => ({ label: s.label, value: s.id }))],
+    [suppliers],
   );
 
   const headerRight = (
@@ -202,6 +213,22 @@ export function TabbedReportScreen({
             options={warehouseOptions}
             onChange={(v) => onFiltersChange({ ...filters, warehouse_id: v ?? '' })}
           />
+          {productOptions.length > 1 ? (
+            <AppSelect
+              label="المنتج / الخامة"
+              value={filters.product_id || null}
+              options={productOptions}
+              onChange={(v) => onFiltersChange({ ...filters, product_id: v ?? '' })}
+            />
+          ) : null}
+          {supplierOptions.length > 1 ? (
+            <AppSelect
+              label="المورد"
+              value={filters.supplier_id || null}
+              options={supplierOptions}
+              onChange={(v) => onFiltersChange({ ...filters, supplier_id: v ?? '' })}
+            />
+          ) : null}
           {needsDates ? (
             <AppDateRangePicker
               fromDate={filters.from_date}
@@ -214,17 +241,61 @@ export function TabbedReportScreen({
             />
           ) : null}
           {supportsComparison ? (
-            <AppSelect
-              label="مقارنة الفترة"
-              value={filters.include_comparison ? 'yes' : 'no'}
-              options={[
-                { label: 'بدون مقارنة', value: 'no' },
-                { label: 'مع مقارنة', value: 'yes' },
-              ]}
-              onChange={(v) => onFiltersChange({ ...filters, include_comparison: v === 'yes' })}
-            />
+            <>
+              <AppSelect
+                label="مقارنة الفترة"
+                value={filters.include_comparison ? 'yes' : 'no'}
+                options={[
+                  { label: 'بدون مقارنة', value: 'no' },
+                  { label: 'مع مقارنة', value: 'yes' },
+                ]}
+                onChange={(v) => onFiltersChange({ ...filters, include_comparison: v === 'yes' })}
+              />
+              {filters.include_comparison ? (
+                <AppDateRangePicker
+                  title="فترة المقارنة المخصصة (اختياري)"
+                  fromDate={filters.compare_from_date ?? ''}
+                  toDate={filters.compare_to_date ?? ''}
+                  onChangeFrom={(compare_from_date) =>
+                    onFiltersChange({ ...filters, compare_from_date, comparison_mode: compare_from_date ? 'custom' : 'previous_period' })
+                  }
+                  onChangeTo={(compare_to_date) =>
+                    onFiltersChange({ ...filters, compare_to_date, comparison_mode: compare_to_date ? 'custom' : 'previous_period' })
+                  }
+                  onApplyRange={(compare_from_date, compare_to_date) =>
+                    onFiltersChange({
+                      ...filters,
+                      compare_from_date,
+                      compare_to_date,
+                      comparison_mode: compare_from_date && compare_to_date ? 'custom' : 'previous_period',
+                    })
+                  }
+                />
+              ) : null}
+            </>
           ) : null}
-          <AppButton title="تطبيق" onPress={() => setFilterOpen(false)} />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إعادة ضبط"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => {
+                onFiltersChange({
+                  ...filters,
+                  branch_id: isGlobalView ? '' : (activeBranch?.id ?? ''),
+                  warehouse_id: '',
+                  product_id: '',
+                  supplier_id: '',
+                  include_comparison: false,
+                  compare_from_date: '',
+                  compare_to_date: '',
+                  comparison_mode: 'previous_period',
+                });
+                setFilterOpen(false);
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />
+          </View>
         </View>
       </AppBottomSheet>
     </AppScreen>

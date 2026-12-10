@@ -1,15 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppScreen, ReportScreenLayout } from '@/components/layout';
-import { AppButton, AppDateRangePicker, AppIconButton } from '@/components/ui';
-import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppBottomSheet, AppScreen, ReportScreenLayout } from '@/components/layout';
+import { AppButton, AppDateRangePicker, AppIconButton, AppInput } from '@/components/ui';
+import { SwitchRow } from '@/components/forms/FormSection';
+import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
+import { reportsAPI } from '@/api/reports';
 import { defaultReportFilters, useReport } from '@/hooks/useReport';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getReportDefinition } from '@/reports/reportDefinitions';
 import type { ReportDefinition, ReportId } from '@/reports/types';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
+import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
@@ -23,7 +26,7 @@ import { ReportBarChart } from './ReportBarChart';
 type Props = {
   reportId: ReportId;
   initialFilters?: Record<string, string | number | boolean | undefined>;
-  navigation: { goBack: () => void };
+  navigation: { goBack: () => void; navigate?: (screen: string, params?: Record<string, unknown>) => void };
 };
 
 export function BaseReportScreen({ reportId, initialFilters, navigation }: Props) {
@@ -45,9 +48,10 @@ function BaseReportScreenContent({
 }: {
   definition: ReportDefinition;
   initialFilters?: Record<string, string | number | boolean | undefined>;
-  navigation: { goBack: () => void };
+  navigation: { goBack: () => void; navigate?: (screen: string, params?: Record<string, unknown>) => void };
 }) {
   const c = useColors();
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
   const { can, hasFeature } = usePermissions();
@@ -56,12 +60,26 @@ function BaseReportScreenContent({
 
   const initialReportFilters = useMemo(() => {
     const f = defaultReportFilters();
+    if (definition.id === 'budget-vs-actual') {
+      const now = new Date();
+      const yr = now.getFullYear();
+      const mo = String(now.getMonth() + 1).padStart(2, '0');
+      const dy = String(now.getDate()).padStart(2, '0');
+      f.from_date = `${yr}-${mo}-01`;
+      f.to_date = `${yr}-${mo}-${dy}`;
+      f.year = yr;
+      f.month = now.getMonth() + 1;
+    }
     if (viewMode === 'branch' && activeBranch?.id) f.branch_id = activeBranch.id;
     return { ...f, ...(routeFilters ?? {}) };
-  }, [activeBranch, viewMode, routeFilters]);
+  }, [activeBranch, definition.id, viewMode, routeFilters]);
 
   const [filters, setFilters] = useState(initialReportFilters);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [savedName, setSavedName] = useState('');
+  const [savedShared, setSavedShared] = useState(false);
+  const [savingPreset, setSavingPreset] = useState(false);
 
   const allowed = can(definition.permission) && (!definition.feature || hasFeature(definition.feature));
 
@@ -71,9 +89,46 @@ function BaseReportScreenContent({
   );
 
   const hasDateRange = definition.filters.includes('dateRange');
+  const canSavePreset = definition.id !== 'saved-reports';
+
+  const handleSaveReport = async () => {
+    if (!savedName.trim()) {
+      toast.error('أدخل اسم التقرير المحفوظ');
+      return;
+    }
+    setSavingPreset(true);
+    try {
+      await reportsAPI.savedCreate({
+        type: definition.savedReportType ?? definition.id,
+        name: savedName.trim(),
+        branch_id: filters.branch_id || undefined,
+        filters: filters as unknown as Record<string, unknown>,
+        is_shared: savedShared,
+      });
+      toast.success('تم حفظ التقرير بنجاح');
+      setSaveOpen(false);
+      setSavedName('');
+      setSavedShared(false);
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setSavingPreset(false);
+    }
+  };
 
   const headerRight = (
     <View style={styles.headerActions}>
+      {canSavePreset ? (
+        <AppIconButton
+          icon="bookmark-border"
+          variant="default"
+          accessibilityLabel="حفظ التقرير"
+          onPress={() => {
+            setSavedName(`${definition.title} (${filters.to_date})`);
+            setSaveOpen(true);
+          }}
+        />
+      ) : null}
       <AppButton
         title="تصفية"
         variant="outline"
@@ -88,6 +143,12 @@ function BaseReportScreenContent({
   const subtitle = hasDateRange
     ? `${definition.description} · ${filters.from_date} → ${filters.to_date}`
     : definition.description;
+
+  const missingBudget = useMemo(() => {
+    if (definition.id !== 'budget-vs-actual' || !payload) return false;
+    const obj = (payload as { status?: string; data?: { status?: string } }) ?? {};
+    return obj.status === 'missing_budget' || obj.data?.status === 'missing_budget';
+  }, [definition.id, payload]);
 
   const sectionsContent = useMemo(() => {
     if (!payload) return [];
@@ -137,36 +198,59 @@ function BaseReportScreenContent({
       {loading && !payload ? <AppLoadingState /> : null}
       {error && !payload ? <AppErrorState message={error} onRetry={() => void refresh()} /> : null}
       {payload ? (
-        <>
-          <ReportSummaryCards definition={definition} metrics={metrics} />
-          {definition.chart && payload
-            ? (() => {
-                const chartSection = sectionsContent.find((s) => s.section.id === definition.chart!.sectionId);
-                if (!chartSection?.rows.length) return null;
-                return (
-                  <ReportBarChart
-                    title="مخطط ملخص"
-                    rows={chartSection.rows}
-                    labelKey={definition.chart.labelKey}
-                    valueKey={definition.chart.valueKey}
-                    valueFormat={definition.chart.valueFormat}
-                  />
-                );
-              })()
-            : null}
-          {sectionsContent.map(({ section, rows }) =>
-            rows.length ? <ReportListCards key={section.id} section={section} rows={rows} /> : null,
-          )}
-          {!hasRows ? <AppEmptyState title="لا توجد بيانات لهذا التقرير في الفترة المحددة." /> : null}
-          {hasMore ? (
-            <AppButton
-              title={loadingMore ? 'جاري التحميل...' : 'تحميل المزيد'}
-              variant="secondary"
-              disabled={loadingMore}
-              onPress={() => void loadMore()}
+        missingBudget ? (
+          <View style={{ gap: spacing.md }}>
+            <AppBanner
+              tone="warning"
+              message="لا توجد موازنة مالية معتمدة لهذه الفترة والفرع. أنشئ موازنة أولاً لمقارنة الأداء الفعلي بالمخطط."
             />
-          ) : null}
-        </>
+            {navigation.navigate ? (
+              <AppButton
+                title="إدارة الموازنات"
+                variant="secondary"
+                onPress={() => navigation.navigate?.('Budgets')}
+              />
+            ) : null}
+          </View>
+        ) : (
+          <>
+            <ReportSummaryCards definition={definition} metrics={metrics} />
+            {definition.chart && payload
+              ? (() => {
+                  const chartSection = sectionsContent.find((s) => s.section.id === definition.chart!.sectionId);
+                  if (!chartSection?.rows.length) return null;
+                  return (
+                    <ReportBarChart
+                      title="مخطط ملخص"
+                      rows={chartSection.rows}
+                      labelKey={definition.chart.labelKey}
+                      valueKey={definition.chart.valueKey}
+                      valueFormat={definition.chart.valueFormat}
+                    />
+                  );
+                })()
+              : null}
+            {sectionsContent.map(({ section, rows }) =>
+              rows.length ? (
+                <ReportListCards
+                  key={section.id}
+                  section={section}
+                  rows={rows}
+                  onNavigate={navigation.navigate}
+                />
+              ) : null,
+            )}
+            {!hasRows ? <AppEmptyState title="لا توجد بيانات لهذا التقرير في الفترة المحددة." /> : null}
+            {hasMore ? (
+              <AppButton
+                title={loadingMore ? 'جاري التحميل...' : 'تحميل المزيد'}
+                variant="secondary"
+                disabled={loadingMore}
+                onPress={() => void loadMore()}
+              />
+            ) : null}
+          </>
+        )
       ) : null}
       <ReportFilterSheet
         visible={filterOpen}
@@ -175,6 +259,31 @@ function BaseReportScreenContent({
         onClose={() => setFilterOpen(false)}
         onApply={setFilters}
       />
+      <AppBottomSheet
+        visible={saveOpen}
+        onClose={() => setSaveOpen(false)}
+        title="حفظ التقرير والفلاتر"
+        size="form"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppInput
+            label="اسم التقرير المحفوظ *"
+            value={savedName}
+            onChangeText={setSavedName}
+            placeholder="مثال: مبيعات الشهر الحالي"
+          />
+          <SwitchRow
+            label="مشاركة التقرير مع الفريق"
+            value={savedShared}
+            onValueChange={setSavedShared}
+          />
+          <AppButton
+            title="حفظ"
+            loading={savingPreset}
+            onPress={() => void handleSaveReport()}
+          />
+        </View>
+      </AppBottomSheet>
     </ReportScreenLayout>
   );
 }

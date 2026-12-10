@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppBadge, AppSectionHeader, AppText } from '@/components/ui';
 import type { ReportRowField, ReportRowSection } from '@/reports/types';
 import { formatRowField, pickRowTitle, REPORT_FALLBACK } from '@/utils/reportNormalizers';
@@ -21,9 +22,24 @@ const formatters = {
 type Props = {
   section: ReportRowSection;
   rows: Record<string, unknown>[];
+  onNavigate?: (screen: string, params?: Record<string, unknown>) => void;
 };
 
-function ReportDataRow({ row, fields, titleKey, metaKey, tablet }: { row: Record<string, unknown>; fields: ReportRowField[]; titleKey?: string; metaKey?: string; tablet: boolean }) {
+function ReportDataRow({
+  row,
+  fields,
+  titleKey,
+  metaKey,
+  tablet,
+  onPress,
+}: {
+  row: Record<string, unknown>;
+  fields: ReportRowField[];
+  titleKey?: string;
+  metaKey?: string;
+  tablet: boolean;
+  onPress?: () => void;
+}) {
   const c = useColors();
   const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
   const primary = fields.find((f) => f.primary) ?? fields[0];
@@ -35,11 +51,14 @@ function ReportDataRow({ row, fields, titleKey, metaKey, tablet }: { row: Record
   const meta = metaKey ? formatRowField(row, { key: metaKey, format: 'money' }, formatters) : undefined;
   const secondary = fields.filter((f) => f !== primary);
 
-  return (
+  const content = (
     <View style={styles.row} accessibilityLabel={`${title}${meta ? `، ${meta}` : ''}`}>
       <View style={styles.identity}>
         <AppText style={styles.title} numberOfLines={2}>{title}</AppText>
-        {meta ? <AppText style={styles.meta} numberOfLines={1}>{meta}</AppText> : null}
+        <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+          {meta ? <AppText style={styles.meta} numberOfLines={1}>{meta}</AppText> : null}
+          {onPress ? <MaterialIcons name="chevron-left" size={18} color={c.textMuted} /> : null}
+        </View>
       </View>
       <View style={styles.fieldGrid}>
         {secondary.map((field) => {
@@ -67,9 +86,15 @@ function ReportDataRow({ row, fields, titleKey, metaKey, tablet }: { row: Record
       </View>
     </View>
   );
+  if (!onPress) return content;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button">
+      {content}
+    </Pressable>
+  );
 }
 
-export function ReportListCards({ section, rows }: Props) {
+export function ReportListCards({ section, rows, onNavigate }: Props) {
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
   const c = useColors();
@@ -81,16 +106,20 @@ export function ReportListCards({ section, rows }: Props) {
     <View style={styles.section}>
       <AppSectionHeader title={section.title} />
       <View style={styles.table}>
-        {rows.map((row, index) => (
-          <ReportDataRow
-            key={`${section.id}-${String(row.id ?? row.product_id ?? index)}`}
-            row={row}
-            fields={section.fields}
-            titleKey={section.titleKey}
-            metaKey={section.metaKey}
-            tablet={isTablet}
-          />
-        ))}
+        {rows.map((row, index) => {
+          const target = section.drillDown ? section.drillDown(row) : null;
+          return (
+            <ReportDataRow
+              key={`${section.id}-${String(row.id ?? row.product_id ?? index)}`}
+              row={row}
+              fields={section.fields}
+              titleKey={section.titleKey}
+              metaKey={section.metaKey}
+              tablet={isTablet}
+              onPress={target && onNavigate ? () => onNavigate(target.screen, target.params) : undefined}
+            />
+          );
+        })}
       </View>
     </View>
   );

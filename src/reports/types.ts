@@ -61,7 +61,9 @@ export type ReportId =
   | 'operations-device-sync-manifest'
   | 'operations-drawer-reconciliation'
   | 'operations-multi-register-rollout'
-  | 'expenses-detail';
+  | 'expenses-detail'
+  | 'supplier-cash-out'
+  | 'financial-accounts';
 
 export type ReportFilterKey =
   | 'dateRange'
@@ -79,7 +81,10 @@ export type ReportFilterKey =
   | 'expiryOptions'
   | 'type'
   | 'movementType'
-  | 'perPage';
+  | 'perPage'
+  | 'yearMonth'
+  | 'overdueOnly'
+  | 'financialReportTab';
 
 export type ReportFilters = {
   from_date: string;
@@ -101,6 +106,10 @@ export type ReportFilters = {
   days_threshold: number;
   expired_only: boolean;
   near_expiry_only: boolean;
+  year?: number;
+  month?: number;
+  overdue_only?: boolean;
+  financial_tab?: string;
 };
 
 export type ReportMetric = {
@@ -124,6 +133,7 @@ export type ReportRowSection = {
   fields: ReportRowField[];
   titleKey?: string;
   metaKey?: string;
+  drillDown?: (row: Record<string, unknown>) => { screen: string; params?: Record<string, unknown> } | null;
 };
 
 export type ReportDefinition = {
@@ -133,11 +143,12 @@ export type ReportDefinition = {
   group: ReportGroupId;
   icon: keyof typeof MaterialIcons.glyphMap;
   webRoute: string;
-  permission: string;
+  permission: string | string[];
   feature?: string;
   apiMethod: string;
   useInventoryExpiry?: boolean;
   usePartnerApi?: boolean;
+  useFinancialTabApi?: boolean;
   useAggregates?: boolean;
   filters: ReportFilterKey[];
   metrics: ReportMetric[];
@@ -146,8 +157,13 @@ export type ReportDefinition = {
   /** Optional bar chart for a report section (matches web ApexCharts summaries). */
   chart?: { sectionId: string; labelKey: string; valueKey: string; valueFormat?: 'money' | 'number' };
   exportSupported?: boolean;
-  /** POST /reports/export `type` when exportSupported */
+  /** Modular GET export endpoint accepting `?format=xlsx|csv|pdf` */
+  exportEndpoint?: string;
+  exportFormats?: ('xlsx' | 'csv' | 'pdf')[];
+  /** Legacy POST /reports/export `type` when exportSupported without exportEndpoint */
   exportType?: string;
+  /** Canonical saved-report `type` sent to POST /reports/saved */
+  savedReportType?: string;
   /** Some canonical report endpoints require an explicit selected entity. */
   requiredFilter?: 'product' | 'category';
   lockedReason?: string;

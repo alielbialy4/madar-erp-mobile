@@ -1,4 +1,4 @@
-import { del, get, postBlob } from './client';
+import { del, get, post, postBlob, put } from './client';
 
 export type ReportQueryParams = Record<string, string | number | boolean | (string | number)[] | undefined>;
 
@@ -63,6 +63,22 @@ export const reportsAPI = {
   },
   shiftPerformance: (params?: ReportQueryParams) => get('/reports/shifts/performance', params),
   savedList: (params?: ReportQueryParams) => get('/reports/saved', params),
+  savedCreate: (payload: {
+    type: string;
+    name: string;
+    branch_id?: string | null;
+    filters?: Record<string, unknown>;
+    is_shared?: boolean;
+  }) => post('/reports/saved', payload),
+  savedUpdate: (
+    id: string,
+    payload: {
+      name?: string;
+      branch_id?: string | null;
+      filters?: Record<string, unknown>;
+      is_shared?: boolean;
+    },
+  ) => put(`/reports/saved/${id}`, payload),
   savedDelete: (id: string) => del(`/reports/saved/${id}`),
   refunds: (params?: ReportQueryParams) => get('/reports/refunds', params),
   salesReturnsByProduct: (params?: ReportQueryParams) => get('/reports/sales-returns-by-product', params),
@@ -110,6 +126,7 @@ export const reportsAPI = {
   loyalty: (params?: ReportQueryParams) => get('/reports/loyalty', params),
   wallet: (params?: ReportQueryParams) => get('/reports/wallet', params),
   supplierPaymentsDetail: (params?: ReportQueryParams) => get('/reports/supplier-payments', params),
+  supplierCashOut: (params?: ReportQueryParams) => get('/reports/supplier-cash-out', params),
   purchaseRequisitions: (params?: ReportQueryParams) => get('/reports/purchase-requisitions', params),
   tableReservations: (params?: ReportQueryParams) => get('/reports/table-reservations', params),
   driverSettlements: (params?: ReportQueryParams) => get('/reports/driver-settlements', params),
@@ -120,6 +137,8 @@ export const reportsAPI = {
   drawerReconciliation: (params?: ReportQueryParams) => get('/reports/drawer-reconciliation', params),
   multiRegisterRollout: (params?: ReportQueryParams) => get('/multi-register/operations-report', params),
   expensesReport: (params?: ReportQueryParams) => get('/reports/expenses', params),
+  financialReportByTab: (tab: string, params?: ReportQueryParams) =>
+    get(`/financial-reports/${tab || 'overview'}`, params),
   exportReport: (type: string, format: 'pdf' | 'excel', filters?: ReportQueryParams) => {
     const payload: Record<string, unknown> = { type, format, ...filters };
     if (type === 'products' || type === 'inventory') payload.export_on_hand = 1;

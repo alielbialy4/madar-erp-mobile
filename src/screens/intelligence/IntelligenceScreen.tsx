@@ -158,6 +158,102 @@ function formatSignedPct(pct?: number | null): string | null {
   return `${sign}${pct.toFixed(1)}%`;
 }
 
+function resolveAttentionCopy(
+  obs: IntelligenceInsight,
+  t: (key: string, opts?: Record<string, unknown>) => string,
+): { title: string; body: string; ctaLabel: string; ctaKind: 'refunds' | 'discounts' | 'reconciliation' | 'channels' | 'sales' } {
+  const params = (obs.params ?? {}) as Record<string, unknown>;
+  if (obs.key === 'channel_decline') {
+    const mode = String(params.service_mode ?? 'DINE_IN').toUpperCase();
+    const title = t(`intelligence.attention.channel_decline.${mode}.title`, {
+      defaultValue: t('intelligence.attention.generic.title', { defaultValue: 'تراجع في قناة البيع يحتاج مراجعة' }),
+    });
+    const body = t(`intelligence.attention.channel_decline.${mode}.body`, {
+      ...params,
+      defaultValue: t(`intelligence.attention.channel_decline.${mode}.bodyPartial`, {
+        ...params,
+        defaultValue: '',
+      }),
+    });
+    return {
+      title,
+      body,
+      ctaLabel: t('intelligence.attention.cta.details', { defaultValue: 'عرض القنوات' }),
+      ctaKind: 'channels',
+    };
+  }
+  if (obs.key === 'refund_high') {
+    const hasRates = params.baseline_rate != null && params.current_rate != null;
+    const title = t('intelligence.attention.refund_high.title', {
+      defaultValue: 'ارتفاع في قيمة المرتجعات',
+    });
+    const body = hasRates
+      ? t('intelligence.attention.refund_high.bodyRate', { ...params, defaultValue: '' })
+      : t('intelligence.attention.refund_high.bodyAmount', { ...params, defaultValue: '' });
+    return {
+      title,
+      body,
+      ctaLabel: t('intelligence.attention.cta.refunds', { defaultValue: 'مراجعة المرتجعات' }),
+      ctaKind: 'refunds',
+    };
+  }
+  if (obs.key === 'discount_high') {
+    const title = t('intelligence.attention.discount_high.title', {
+      defaultValue: 'الخصومات أعلى من المعتاد',
+    });
+    const body = t('intelligence.attention.discount_high.body', {
+      ...params,
+      defaultValue: '',
+    });
+    return {
+      title,
+      body,
+      ctaLabel: t('intelligence.attention.cta.discounts', { defaultValue: 'مراجعة الفواتير' }),
+      ctaKind: 'discounts',
+    };
+  }
+  if (obs.key === 'cash_variance') {
+    const title = t('intelligence.attention.cash_variance.title', {
+      defaultValue: 'فرق نقدي يحتاج مراجعة',
+    });
+    const body = params.register
+      ? t('intelligence.attention.cash_variance.body', { ...params, defaultValue: '' })
+      : t('intelligence.attention.cash_variance.bodyNoRegister', { ...params, defaultValue: '' });
+    return {
+      title,
+      body,
+      ctaLabel: t('intelligence.attention.cta.reconciliation', { defaultValue: 'عرض التسويات' }),
+      ctaKind: 'reconciliation',
+    };
+  }
+  if (obs.key === 'pace_behind') {
+    const title = t('intelligence.attention.pace_behind.title', {
+      defaultValue: 'وتيرة المبيعات اليوم أقل من المعتاد',
+    });
+    const body = t('intelligence.attention.pace_behind.body', {
+      ...params,
+      defaultValue: t('intelligence.attention.pace_behind.bodyPartial', { ...params, defaultValue: '' }),
+    });
+    return {
+      title,
+      body,
+      ctaLabel: t('intelligence.attention.cta.details', { defaultValue: 'تحليل المبيعات' }),
+      ctaKind: 'sales',
+    };
+  }
+  return {
+    title: t(`intelligence.attention.${obs.key}.title`, {
+      defaultValue: t('intelligence.attention.generic.title', { defaultValue: 'مؤشر يحتاج مراجعة' }),
+    }),
+    body: t(`intelligence.attention.${obs.key}.body`, {
+      ...params,
+      defaultValue: t('intelligence.attention.generic.body', { defaultValue: 'يوجد مؤشر تشغيلي يستحق المراجعة.' }),
+    }),
+    ctaLabel: t('intelligence.attention.cta.details', { defaultValue: 'عرض التفاصيل' }),
+    ctaKind: 'sales',
+  };
+}
+
 function RecommendationActionCard({
   item,
   canManage,
@@ -500,6 +596,7 @@ export function IntelligenceScreen({
   const [branchSheetOpen, setBranchSheetOpen] = useState(false);
   const [compareDatesOpen, setCompareDatesOpen] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceId>('overview');
+  const [selectedAttention, setSelectedAttention] = useState<IntelligenceInsight | null>(null);
 
   const [data, setData] = useState<IntelligenceOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -608,6 +705,11 @@ export function IntelligenceScreen({
   const risingProducts = data?.sections?.product_movement?.payload?.rising ?? [];
   const decliningProducts = data?.sections?.product_movement?.payload?.declining ?? [];
   const pairOpportunities = data?.sections?.basket_opportunity?.payload?.items ?? [];
+  const hourlyActivity = data?.sections?.hourly_order_activity?.payload?.hours ?? [];
+  const peakHourInfo = data?.sections?.hourly_order_activity?.payload?.peak_hour ?? null;
+  const dataHealthState = data?.sections?.data_health?.state ?? null;
+  const dataHealthPayload = data?.sections?.data_health?.payload ?? null;
+  const financialUnavailable = data?.sections?.financial_core?.state === 'DATA_UNAVAILABLE';
   const recommendations = useMemo(
     () =>
       (data?.sections?.recommendations?.payload?.items ?? []).filter(
@@ -926,22 +1028,74 @@ export function IntelligenceScreen({
                       </Text>
                     </View>
                   </View>
+                  {period === 'TODAY' ? (
+                    <View style={[flexRow, { justifyContent: 'flex-end' }]}>
+                      <AppButton
+                        title={t('intelligence.hero.viewLastCompleted', { defaultValue: 'عرض آخر فترة مكتملة (أمس)' })}
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => selectPreset('YESTERDAY')}
+                      />
+                    </View>
+                  ) : null}
                 </View>
 
-                {/* Sales Pace (when TODAY) & Financial Ledger */}
+                {financialUnavailable ? (
+                  <MadarSurface>
+                    <Text style={{ fontSize: typography.small, color: c.warning, ...textStart }}>
+                      {t('intelligence.error.dataUnavailable', {
+                        defaultValue: 'بيانات المبيعات المعتمدة غير متاحة بالكامل لهذه الفترة؛ قد تظهر بعض المؤشرات غير مكتملة.',
+                      })}
+                    </Text>
+                  </MadarSurface>
+                ) : null}
+
+                {/* Executive Brief & Comparative Findings */}
+                {drivers?.sales ? (
+                  <MadarSurface style={{ gap: spacing.xs }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
+                      {t('intelligence.executiveBrief.title', { defaultValue: 'الملخص التنفيذي والمقارنة المعتمدة' })}
+                    </Text>
+                    <View style={[flexRow, { gap: spacing.sm, flexWrap: 'wrap' }]}>
+                      <AppBadge
+                        label={`${t('intelligence.hero.netSales')}: ${formatSignedPct(drivers.sales.net_sales?.percentage_change) ?? '—'}`}
+                        tone={(drivers.sales.net_sales?.percentage_change ?? 0) >= 0 ? 'success' : 'danger'}
+                      />
+                      {drivers.orders?.percentage_change != null ? (
+                        <AppBadge
+                          label={`${t('intelligence.hero.orders')}: ${formatSignedPct(drivers.orders.percentage_change) ?? '—'}`}
+                          tone={drivers.orders.percentage_change >= 0 ? 'success' : 'warning'}
+                        />
+                      ) : null}
+                      {drivers.average_ticket?.percentage_change != null ? (
+                        <AppBadge
+                          label={`${t('intelligence.hero.averageTicket')}: ${formatSignedPct(drivers.average_ticket.percentage_change) ?? '—'}`}
+                          tone={drivers.average_ticket.percentage_change >= 0 ? 'info' : 'warning'}
+                        />
+                      ) : null}
+                    </View>
+                    {drivers.comparison_periods?.previous_from && drivers.comparison_periods?.previous_to ? (
+                      <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
+                        {`${t('reports.common.comparison.compareRangeLabel', { defaultValue: 'فترة المقارنة' })}: ${drivers.comparison_periods.previous_from} → ${drivers.comparison_periods.previous_to}`}
+                      </Text>
+                    ) : null}
+                  </MadarSurface>
+                ) : null}
+
+                {/* Sales & Orders Pace (when TODAY) & Financial Ledger */}
                 <View
                   style={[
                     isWide ? flexRow : { flexDirection: 'column' },
                     { gap: spacing.md, alignItems: 'stretch' },
                   ]}
                 >
-                  {period === 'TODAY' && paceMetrics?.SALES_PACE ? (
+                  {period === 'TODAY' && (paceMetrics?.SALES_PACE || paceMetrics?.ORDERS_PACE) ? (
                     <MadarSurface style={{ flex: 1, gap: spacing.sm }}>
                       <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
                         <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text }}>
-                          {t('intelligence.pace.title', { defaultValue: 'وتيرة المبيعات مقابل المعتاد' })}
+                          {t('intelligence.pace.title', { defaultValue: 'وتيرة اليوم مقابل المعتاد' })}
                         </Text>
-                        {paceMetrics.SALES_PACE.classification ? (
+                        {paceMetrics?.SALES_PACE?.classification ? (
                           <AppBadge
                             label={t(
                               `intelligence.pace.classification.${paceMetrics.SALES_PACE.classification}`,
@@ -957,24 +1111,46 @@ export function IntelligenceScreen({
                           />
                         ) : null}
                       </View>
-                      <View style={[flexRow, { gap: spacing.md, flexWrap: 'wrap' }]}>
-                        <MetricBlock
-                          label={t('intelligence.targets.actual', { defaultValue: 'الفعلي' })}
-                          value={
-                            paceMetrics.SALES_PACE.actual != null
-                              ? money(paceMetrics.SALES_PACE.actual)
-                              : '—'
-                          }
-                        />
-                        <MetricBlock
-                          label={t('intelligence.targets.usual', { defaultValue: 'المعتاد' })}
-                          value={
-                            paceMetrics.SALES_PACE.expected != null
-                              ? money(paceMetrics.SALES_PACE.expected)
-                              : '—'
-                          }
-                        />
-                      </View>
+                      {paceMetrics?.SALES_PACE ? (
+                        <View style={[flexRow, { gap: spacing.md, flexWrap: 'wrap' }]}>
+                          <MetricBlock
+                            label={t('intelligence.targets.actual', { defaultValue: 'مبيعات فعلية' })}
+                            value={
+                              paceMetrics.SALES_PACE.actual != null
+                                ? money(paceMetrics.SALES_PACE.actual)
+                                : '—'
+                            }
+                          />
+                          <MetricBlock
+                            label={t('intelligence.targets.usual', { defaultValue: 'مبيعات معتادة' })}
+                            value={
+                              paceMetrics.SALES_PACE.expected != null
+                                ? money(paceMetrics.SALES_PACE.expected)
+                                : '—'
+                            }
+                          />
+                        </View>
+                      ) : null}
+                      {paceMetrics?.ORDERS_PACE ? (
+                        <View style={[flexRow, { gap: spacing.md, flexWrap: 'wrap' }]}>
+                          <MetricBlock
+                            label={t('intelligence.pace.ordersActual', { defaultValue: 'طلبات فعلية' })}
+                            value={
+                              paceMetrics.ORDERS_PACE.actual != null
+                                ? String(paceMetrics.ORDERS_PACE.actual)
+                                : '—'
+                            }
+                          />
+                          <MetricBlock
+                            label={t('intelligence.pace.ordersUsual', { defaultValue: 'طلبات معتادة' })}
+                            value={
+                              paceMetrics.ORDERS_PACE.expected != null
+                                ? String(Math.round(paceMetrics.ORDERS_PACE.expected))
+                                : '—'
+                            }
+                          />
+                        </View>
+                      ) : null}
                     </MadarSurface>
                   ) : null}
 
@@ -1029,28 +1205,28 @@ export function IntelligenceScreen({
                     {attentionList.length > 0 ? (
                       <AppBadge label={String(attentionList.length)} tone="warning" />
                     ) : (
-                      <AppBadge label="OK" tone="success" />
+                      <AppBadge
+                        label={t('intelligence.attention.stableBadge', { defaultValue: 'مستقر' })}
+                        tone="success"
+                      />
                     )}
                   </View>
 
                   {attentionList.length > 0 ? (
-                    attentionList.slice(0, 4).map((obs, idx) => (
-                      <DenseRow
-                        key={`${obs.key}-${idx}`}
-                        primary={t(`intelligence.attention.items.${obs.key}.title`, {
-                          defaultValue: obs.key.replace(/_/g, ' '),
-                        })}
-                        secondary={
-                          obs.category ||
-                          obs.classification ||
-                          t('intelligence.owner.shortNav.actions')
-                        }
-                        meta={
-                          obs.evidence?.current != null ? String(obs.evidence.current) : undefined
-                        }
-                        onPress={() => setWorkspace('follow-up')}
-                      />
-                    ))
+                    attentionList.slice(0, 4).map((obs, idx) => {
+                      const copy = resolveAttentionCopy(obs, t);
+                      return (
+                        <DenseRow
+                          key={`${obs.key}-${idx}`}
+                          primary={copy.title}
+                          secondary={copy.body || t('intelligence.owner.shortNav.actions')}
+                          meta={
+                            obs.evidence?.current != null ? String(obs.evidence.current) : undefined
+                          }
+                          onPress={() => setSelectedAttention(obs)}
+                        />
+                      );
+                    })
                   ) : (
                     <Text style={{ fontSize: typography.small, color: c.textMuted, ...textStart }}>
                       {t('intelligence.attention.stable.body')}
@@ -1162,7 +1338,9 @@ export function IntelligenceScreen({
                   </View>
                 </MadarSurface>
 
-                {drivers?.gross_sales_drivers ? (
+                {drivers?.gross_sales_drivers &&
+                (!drivers.gross_sales_drivers.reconciliation?.state ||
+                  drivers.gross_sales_drivers.reconciliation.state === 'MATCHED') ? (
                   <MadarSurface style={{ gap: spacing.sm }}>
                     <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
                       {t('intelligence.salesChange.grossDrivers')}
@@ -1229,6 +1407,37 @@ export function IntelligenceScreen({
                     ))
                   )}
                 </MadarSurface>
+
+                {/* Hourly Order Activity & Demand Peaks */}
+                {hourlyActivity.length > 0 ? (
+                  <MadarSurface style={{ gap: spacing.sm }}>
+                    <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs }]}>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
+                        {t('intelligence.hourlyActivity.title', { defaultValue: 'النشاط بالساعة وذروة الطلب' })}
+                      </Text>
+                      {peakHourInfo ? (
+                        <AppBadge
+                          label={`${t('intelligence.hourlyActivity.peak', { defaultValue: 'ذروة الطلب' })}: ${String(peakHourInfo.hour).padStart(2, '0')}:00 (${peakHourInfo.orders})`}
+                          tone="info"
+                        />
+                      ) : null}
+                    </View>
+                    {hourlyActivity
+                      .filter((h) => h.orders > 0 || (h.net_sales ?? 0) > 0)
+                      .map((h) => (
+                        <DenseRow
+                          key={`hr-${h.hour}`}
+                          primary={`${String(h.hour).padStart(2, '0')}:00`}
+                          secondary={`${h.orders} ${t('intelligence.hero.orders')}`}
+                          trailing={
+                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
+                              {h.net_sales != null ? money(h.net_sales) : '—'}
+                            </Text>
+                          }
+                        />
+                      ))}
+                  </MadarSurface>
+                ) : null}
               </View>
             ) : null}
 
@@ -1457,23 +1666,45 @@ export function IntelligenceScreen({
                       {t('intelligence.attention.stable.body')}
                     </Text>
                   ) : (
-                    attentionList.map((obs, idx) => (
-                      <DenseRow
-                        key={`att-${obs.key}-${idx}`}
-                        primary={t(`intelligence.attention.items.${obs.key}.title`, {
-                          defaultValue: obs.key.replace(/_/g, ' '),
-                        })}
-                        secondary={t(`intelligence.attention.items.${obs.key}.body`, {
-                          ...(obs.params as Record<string, unknown>),
-                          defaultValue: obs.category || obs.classification || '',
-                        })}
-                        meta={
-                          obs.evidence?.current != null ? String(obs.evidence.current) : undefined
-                        }
-                      />
-                    ))
+                    attentionList.map((obs, idx) => {
+                      const copy = resolveAttentionCopy(obs, t);
+                      return (
+                        <DenseRow
+                          key={`att-${obs.key}-${idx}`}
+                          primary={copy.title}
+                          secondary={copy.body}
+                          meta={
+                            obs.evidence?.current != null ? String(obs.evidence.current) : undefined
+                          }
+                          onPress={() => setSelectedAttention(obs)}
+                        />
+                      );
+                    })
                   )}
                 </MadarSurface>
+
+                {dataHealthState || dataHealthPayload ? (
+                  <MadarSurface style={{ gap: spacing.xs }}>
+                    <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
+                        {t('intelligence.dataHealth.title', { defaultValue: 'سلامة وتغطية البيانات' })}
+                      </Text>
+                      <AppBadge
+                        label={
+                          dataHealthState === 'READY' || dataHealthState === 'HEALTHY'
+                            ? t('intelligence.attention.stableBadge', { defaultValue: 'سليمة' })
+                            : String(dataHealthState ?? 'معتمدة')
+                        }
+                        tone={dataHealthState === 'DATA_UNAVAILABLE' ? 'warning' : 'success'}
+                      />
+                    </View>
+                    {data?.coverage ? (
+                      <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
+                        {`${t('intelligence.scope.selectBranches')}: ${data.coverage.effective_branch_count ?? 1} / ${data.coverage.authorized_branch_count ?? 1}`}
+                      </Text>
+                    ) : null}
+                  </MadarSurface>
+                ) : null}
 
                 {recommendations.length > 0 ? (
                   <View style={{ gap: spacing.sm }}>
@@ -1520,6 +1751,64 @@ export function IntelligenceScreen({
           </>
         ) : null}
       </View>
+
+      {/* Attention Evidence & Drill-down Sheet */}
+      <AppBottomSheet
+        visible={Boolean(selectedAttention)}
+        onClose={() => setSelectedAttention(null)}
+        title={selectedAttention ? resolveAttentionCopy(selectedAttention, t).title : ''}
+      >
+        {selectedAttention ? (
+          (() => {
+            const copy = resolveAttentionCopy(selectedAttention, t);
+            return (
+              <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+                {copy.body ? (
+                  <Text style={{ fontSize: typography.body, color: c.text, ...textStart }}>
+                    {copy.body}
+                  </Text>
+                ) : null}
+                {selectedAttention.evidence ? (
+                  <MadarSurface padded={false}>
+                    {selectedAttention.evidence.current != null ? (
+                      <DenseRow
+                        primary={t('intelligence.attention.why.current', { defaultValue: 'القيمة في الفترة الحالية' })}
+                        trailing={<Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>{String(selectedAttention.evidence.current)}</Text>}
+                      />
+                    ) : null}
+                    {selectedAttention.evidence.baseline != null ? (
+                      <DenseRow
+                        primary={t('intelligence.attention.why.baseline', { defaultValue: 'القيمة في فترة المقارنة' })}
+                        trailing={<Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>{String(selectedAttention.evidence.baseline)}</Text>}
+                      />
+                    ) : null}
+                    {selectedAttention.evidence.difference != null ? (
+                      <DenseRow
+                        primary={t('intelligence.attention.why.difference', { defaultValue: 'الفرق' })}
+                        showDivider={false}
+                        trailing={<Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>{String(selectedAttention.evidence.difference)}</Text>}
+                      />
+                    ) : null}
+                  </MadarSurface>
+                ) : null}
+                <AppButton
+                  title={copy.ctaLabel}
+                  variant="primary"
+                  onPress={() => {
+                    const kind = copy.ctaKind;
+                    setSelectedAttention(null);
+                    if (kind === 'refunds') navigation.navigate('Refunds');
+                    else if (kind === 'discounts') navigation.navigate('Sales');
+                    else if (kind === 'reconciliation') navigation.navigate('RegisterReconciliation');
+                    else if (kind === 'channels') setWorkspace('branches');
+                    else setWorkspace('sales');
+                  }}
+                />
+              </View>
+            );
+          })()
+        ) : null}
+      </AppBottomSheet>
 
       {/* Multi-Branch Scope Refinement Dialog / Sheet */}
       <AppBottomSheet

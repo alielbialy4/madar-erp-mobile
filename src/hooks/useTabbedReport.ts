@@ -6,6 +6,8 @@ import type { TabbedReportData } from '@/utils/inventoryReportNormalizers';
 export type TabbedReportFilters = {
   branch_id: string;
   warehouse_id: string;
+  product_id?: string;
+  supplier_id?: string;
   from_date: string;
   to_date: string;
   include_comparison: boolean;
@@ -18,6 +20,8 @@ export type TabbedFetchParams = {
   tab: string;
   branch_id?: string;
   warehouse_id?: string;
+  product_id?: number | string;
+  supplier_id?: number | string;
   from_date?: string;
   to_date?: string;
   page?: number;
@@ -41,6 +45,8 @@ export function defaultTabbedFilters(): TabbedReportFilters {
   return {
     branch_id: '',
     warehouse_id: '',
+    product_id: '',
+    supplier_id: '',
     from_date: fmt(from),
     to_date: fmt(to),
     include_comparison: false,
@@ -95,6 +101,8 @@ export function useTabbedReport<TTab extends string>({
     tab,
     filters.branch_id,
     filters.warehouse_id,
+    filters.product_id ?? '',
+    filters.supplier_id ?? '',
     filters.from_date,
     filters.to_date,
     filters.include_comparison,
@@ -109,6 +117,8 @@ export function useTabbedReport<TTab extends string>({
         tab,
         branch_id: filters.branch_id || undefined,
         warehouse_id: filters.warehouse_id || undefined,
+        product_id: filters.product_id ? Number(filters.product_id) || filters.product_id : undefined,
+        supplier_id: filters.supplier_id ? Number(filters.supplier_id) || filters.supplier_id : undefined,
         page: targetPage,
         per_page: PER_PAGE,
         include_aggregates: includeAggregates,

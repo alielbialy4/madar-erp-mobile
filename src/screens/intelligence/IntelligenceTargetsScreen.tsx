@@ -269,7 +269,9 @@ export function IntelligenceTargetsScreen({
         ? t('intelligence.targets.globalRestricted')
         : loadError === 'certified_sales_unavailable'
           ? t('intelligence.targets.certifiedSalesUnavailable')
-          : loadError || t('intelligence.targets.loadError');
+          : loadError === 'request_failed' || !loadError
+            ? t('intelligence.targets.loadError', { defaultValue: 'تعذر تحميل بيانات الأهداف' })
+            : loadError;
 
   const progressRatio =
     performance?.achievement_percent != null
@@ -606,6 +608,22 @@ export function IntelligenceTargetsScreen({
                   </Text>
                 </View>
               </View>
+
+              {performance.period.state === 'FUTURE' ? (
+                <AppInlineAlert
+                  tone="info"
+                  message={t('intelligence.targets.futurePeriodNotice', {
+                    defaultValue: 'هذه الفترة لم تبدأ بعد؛ سيتم احتساب نسبة الإنجاز تلقائياً فور بدء الفترة وتسجيل مبيعات معتمدة.',
+                  })}
+                />
+              ) : performance.target && Number(performance.target.amount) === 0 ? (
+                <AppInlineAlert
+                  tone="warning"
+                  message={t('intelligence.targets.zeroTargetProgress', {
+                    defaultValue: 'قيمة الهدف مضبوطة على صفر؛ حدّث قيمة الهدف لعرض نسبة التقدم والإنجاز.',
+                  })}
+                />
+              ) : null}
 
               {/* Progress Bar */}
               {performance.target && performance.achievement_percent != null ? (

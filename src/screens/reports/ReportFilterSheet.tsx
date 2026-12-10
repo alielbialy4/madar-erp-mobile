@@ -101,6 +101,34 @@ const PER_PAGE_OPTIONS = [
   { value: '100', label: '100 صف' },
 ];
 
+const FINANCIAL_TAB_OPTIONS = [
+  { value: 'overview', label: 'نظرة عامة مالية' },
+  { value: 'account-balances', label: 'أرصدة الحسابات المالية' },
+  { value: 'collections-by-method', label: 'التحصيلات حسب طريقة الدفع' },
+  { value: 'collections-by-account', label: 'التحصيلات حسب الحساب' },
+  { value: 'refunds', label: 'المرتجعات حسب الحساب' },
+  { value: 'expenses', label: 'المصروفات حسب الحساب' },
+  { value: 'transfers', label: 'التحويلات بين الحسابات' },
+  { value: 'cash-flow', label: 'التدفقات النقدية' },
+  { value: 'liabilities', label: 'الالتزامات والذمم' },
+];
+
+const MONTH_OPTIONS = [
+  { value: '', label: 'كل أشهر الفترة' },
+  { value: '1', label: 'يناير (1)' },
+  { value: '2', label: 'فبراير (2)' },
+  { value: '3', label: 'مارس (3)' },
+  { value: '4', label: 'أبريل (4)' },
+  { value: '5', label: 'مايو (5)' },
+  { value: '6', label: 'يونيو (6)' },
+  { value: '7', label: 'يوليو (7)' },
+  { value: '8', label: 'أغسطس (8)' },
+  { value: '9', label: 'سبتمبر (9)' },
+  { value: '10', label: 'أكتوبر (10)' },
+  { value: '11', label: 'نوفمبر (11)' },
+  { value: '12', label: 'ديسمبر (12)' },
+];
+
 type Props = {
   visible: boolean;
   definition: ReportDefinition;
@@ -132,8 +160,20 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
 
   const reset = () => {
     const base = defaultReportFilters();
+    if (definition.id === 'budget-vs-actual') {
+      const now = new Date();
+      const yr = now.getFullYear();
+      const mo = String(now.getMonth() + 1).padStart(2, '0');
+      const dy = String(now.getDate()).padStart(2, '0');
+      base.from_date = `${yr}-${mo}-01`;
+      base.to_date = `${yr}-${mo}-${dy}`;
+      base.year = yr;
+      base.month = now.getMonth() + 1;
+    }
     if (viewMode === 'branch' && activeBranch?.id) base.branch_id = activeBranch.id;
     setDraft(base);
+    onApply(base);
+    onClose();
   };
 
   const toSelectOpts = (items: { id: string; label: string }[]) => [
@@ -156,6 +196,72 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
       }
     >
       <View style={{ gap: spacing.md }}>
+        {definition.filters.includes('financialReportTab') ? (
+          <AppSelect
+            label="القسم المالي"
+            value={draft.financial_tab || 'overview'}
+            options={FINANCIAL_TAB_OPTIONS}
+            onChange={(financial_tab) => patch({ financial_tab: financial_tab || 'overview' })}
+          />
+        ) : null}
+
+        {definition.filters.includes('yearMonth') ? (
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <AppInput
+                label="السنة الميلادية"
+                value={String(draft.year ?? new Date().getFullYear())}
+                onChangeText={(v) => {
+                  const yr = parseInt(v.replace(/\D/g, ''), 10);
+                  if (Number.isFinite(yr) && yr >= 2000 && yr <= 2100) {
+                    const mo = draft.month ? String(draft.month).padStart(2, '0') : '01';
+                    const lastDay = draft.month
+                      ? new Date(yr, draft.month, 0).getDate()
+                      : 31;
+                    const endMo = draft.month ? mo : '12';
+                    patch({
+                      year: yr,
+                      from_date: `${yr}-${mo}-01`,
+                      to_date: `${yr}-${endMo}-${String(lastDay).padStart(2, '0')}`,
+                    });
+                  } else {
+                    patch({ year: undefined });
+                  }
+                }}
+                keyboardType="number-pad"
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الشهر"
+                value={draft.month ? String(draft.month) : ''}
+                options={MONTH_OPTIONS}
+                onChange={(v) => {
+                  const yr = draft.year ?? new Date().getFullYear();
+                  const moNum = v ? Number(v) : undefined;
+                  if (moNum) {
+                    const mo = String(moNum).padStart(2, '0');
+                    const lastDay = new Date(yr, moNum, 0).getDate();
+                    patch({
+                      year: yr,
+                      month: moNum,
+                      from_date: `${yr}-${mo}-01`,
+                      to_date: `${yr}-${mo}-${String(lastDay).padStart(2, '0')}`,
+                    });
+                  } else {
+                    patch({
+                      year: yr,
+                      month: undefined,
+                      from_date: `${yr}-01-01`,
+                      to_date: `${yr}-12-31`,
+                    });
+                  }
+                }}
+              />
+            </View>
+          </View>
+        ) : null}
+
         {definition.filters.includes('dateRange') ? (
           <ReportDateRangePicker
             title="الفترة الزمنية"
@@ -308,6 +414,14 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
               onValueChange={(v) => patch({ near_expiry_only: v, expired_only: v ? false : draft.expired_only })}
             />
           </>
+        ) : null}
+
+        {definition.filters.includes('overdueOnly') ? (
+          <SwitchRow
+            label="الخطط المتأخرة فقط"
+            value={Boolean(draft.overdue_only)}
+            onValueChange={(v) => patch({ overdue_only: v })}
+          />
         ) : null}
 
         {definition.filters.includes('perPage') ? (

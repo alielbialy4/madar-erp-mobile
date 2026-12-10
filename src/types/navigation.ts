@@ -31,6 +31,7 @@ export type ProductsStackParamList = {
   CategoryForm: { id?: number };
   CategoriesReorder: undefined;
   ProductsReorder: undefined;
+  BarcodePrintInfo: { productId?: number } | undefined;
 };
 
 export type SalesStackParamList = {
@@ -156,7 +157,7 @@ export type MoreStackParamList = {
   ActivityLogs: undefined;
   ActivityLogDetail: { id: number };
   BackupInfo: undefined;
-  BarcodePrintInfo: undefined;
+  BarcodePrintInfo: { productId?: number } | undefined;
   Reports: undefined;
   ReportViewer: { reportId: ReportId; initialFilters?: Record<string, string | number | boolean | undefined> };
   RawMaterialsReport: undefined;

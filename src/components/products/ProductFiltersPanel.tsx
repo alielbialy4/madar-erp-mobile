@@ -205,6 +205,20 @@ export function ProductFiltersPanel({ categories, filters, onChange, resultCount
         </View>
       ) : null}
 
+      {!rawMaterialMode && isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>نطاق الكتالوج</Text> : null}
+      {!rawMaterialMode ? (
+        <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
+          <Pressable
+            onPress={() => onChange({ ...filters, include_raw_materials: !filters.include_raw_materials })}
+            style={[cs.filterPill, filters.include_raw_materials && cs.filterPillActive]}
+          >
+            <Text style={[cs.filterText, filters.include_raw_materials && cs.filterTextActive]}>
+              تضمين الخامات والمواد
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الترتيب</Text> : null}
       <AppSelect
         label={isSidebar ? undefined : 'ترتيب حسب'}

@@ -18,6 +18,7 @@ type Props = {
   onAdd?: () => void;
   onReorder?: () => void;
   onCategories?: () => void;
+  onBarcodePrint?: () => void;
   categoryHint?: string | null;
   eyebrow?: string;
   title?: string;
@@ -49,6 +50,7 @@ export function ProductsHero({
   onAdd,
   onReorder,
   onCategories,
+  onBarcodePrint,
   categoryHint,
   eyebrow = 'الكتالوج',
   title = 'المنتجات',
@@ -90,6 +92,9 @@ export function ProductsHero({
     <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap', width: '100%' }}>
       {onCategories ? (
         <HeroActionChip label="التصنيفات" icon="category" onPress={onCategories} fill />
+      ) : null}
+      {onBarcodePrint ? (
+        <HeroActionChip label="باركود" icon="qr-code-2" onPress={onBarcodePrint} fill />
       ) : null}
       {canManage && onReorder ? (
         <HeroActionChip label="ترتيب POS" icon="swap-vert" onPress={onReorder} fill />

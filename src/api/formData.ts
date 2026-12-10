@@ -63,7 +63,7 @@ export function buildProductFormData(data: ProductPayload, forUpdate = false): F
   } else if (data.barcode) {
     formData.append('barcode', data.barcode);
   }
-  if (data.description) formData.append('description', data.description);
+  if (forUpdate || data.description) formData.append('description', data.description ?? '');
   if (data.category_id !== undefined) formData.append('category_id', data.category_id == null ? '' : String(data.category_id));
   formData.append('cost_price', String(data.cost_price));
   formData.append('selling_price', String(data.selling_price));
@@ -128,7 +128,7 @@ export function buildProductFormData(data: ProductPayload, forUpdate = false): F
     });
   }
   appendOptionGroupsToFormData(formData, data.option_groups);
-  if (mode === 'recipe_product') {
+  if (mode === 'recipe_product' || data.product_role === 'semi_finished') {
     if (Array.isArray(data.recipes) && data.recipes.length > 0) appendRecipesToFormData(formData, data.recipes);
     else formData.append('recipes_clear', '1');
   }
@@ -146,7 +146,7 @@ export function buildCategoryFormData(data: CategoryPayload, forUpdate = false):
   const formData = new FormData();
   if (forUpdate) formData.append('_method', 'PUT');
   formData.append('name', data.name);
-  if (data.description) formData.append('description', data.description);
+  if (forUpdate || data.description) formData.append('description', data.description ?? '');
   if (data.active !== undefined) formData.append('active', String(Number(data.active)));
   appendPickedImage(formData, 'image', data.image);
   return formData;

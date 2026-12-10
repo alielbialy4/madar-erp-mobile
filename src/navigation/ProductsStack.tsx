@@ -12,6 +12,7 @@ import { CategoryDetailScreen } from '@/screens/products/CategoryDetailScreen';
 import { CategoryFormScreen } from '@/screens/products/CategoryFormScreen';
 import { CategoriesReorderScreen } from '@/screens/products/CategoriesReorderScreen';
 import { ProductsReorderScreen } from '@/screens/products/ProductsReorderScreen';
+import { BarcodePrintInfoScreen } from '@/screens/products/BarcodePrintInfoScreen';
 import type { ProductsStackParamList } from '@/types/navigation';
 import { rtlStackScreenOptions } from './rtlScreenOptions';
 
@@ -32,6 +33,7 @@ export function ProductsStack() {
         <Stack.Screen name="CategoryForm" component={CategoryFormScreen} />
         <Stack.Screen name="CategoriesReorder" component={CategoriesReorderScreen} />
         <Stack.Screen name="ProductsReorder" component={ProductsReorderScreen} />
+        <Stack.Screen name="BarcodePrintInfo" component={BarcodePrintInfoScreen} />
       </Stack.Navigator>
     </ProductFormProvider>
   );

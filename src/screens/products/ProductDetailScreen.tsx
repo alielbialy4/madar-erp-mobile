@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
@@ -157,9 +158,13 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     [rawId],
   );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const hasLoadedRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      void load(hasLoadedRef.current ? { silent: true } : undefined);
+      hasLoadedRef.current = true;
+    }, [load]),
+  );
 
   const contentStyle = useMemo(
     () => [styles.content, isTablet && styles.contentTablet],
@@ -212,6 +217,11 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
               canManage={canManage}
               isRawMaterial={isRawMaterial}
               onInsights={() => navigation.navigate('ProductInsights', { id, name: product.name })}
+              onBarcodePrint={
+                canManage && (product.barcode || (product.barcodes && product.barcodes.length > 0))
+                  ? () => navigation.navigate('BarcodePrintInfo', { productId: id })
+                  : undefined
+              }
               onEdit={
                 canManage
                   ? () =>

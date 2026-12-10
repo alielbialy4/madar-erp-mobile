@@ -75,7 +75,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
       sort_dir: filters.sort_by ? filters.sort_dir ?? 'asc' : undefined,
       product_role: isRawMaterials && filters.product_role ? filters.product_role : undefined,
       scope: isRawMaterials ? 'raw_materials' : undefined,
-      include_raw_materials: isRawMaterials ? 1 : undefined,
+      include_raw_materials: isRawMaterials || filters.include_raw_materials ? 1 : undefined,
       per_page: 50,
     }),
     [debounced, filters, isRawMaterials],
@@ -133,6 +133,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
     onRefresh: () => void refresh(),
     canManage,
     onCategories: isRawMaterials ? undefined : () => navigation.navigate('Categories'),
+    onBarcodePrint: !isRawMaterials && canManage ? () => navigation.navigate('BarcodePrintInfo') : undefined,
     onReorder: !isRawMaterials && canManage ? () => navigation.navigate('ProductsReorder') : undefined,
     onAdd: canManage ? () => navigation.navigate('ProductForm', isRawMaterials ? { mode: 'raw_material' } : {}) : undefined,
     categoryHint,
@@ -235,7 +236,10 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
       onEndReached={loadMore}
       onEndReachedThreshold={0.35}
       ListEmptyComponent={
-        <AppEmptyState title="لا توجد منتجات" message={canManage ? 'أضف أول منتج أو غيّر الفلاتر' : undefined} />
+        <AppEmptyState
+          title={isRawMaterials ? 'لا توجد خامات' : 'لا توجد منتجات'}
+          message={canManage ? (isRawMaterials ? 'أضف أول خامة أو غيّر الفلاتر' : 'أضف أول منتج أو غيّر الفلاتر') : undefined}
+        />
       }
       renderItem={renderProductItem}
     />

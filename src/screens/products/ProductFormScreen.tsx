@@ -13,7 +13,8 @@ import type { ProductsStackParamList } from '@/types/navigation';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { AppText as UiText } from '@/components/ui/AppText';
-import { hapticError } from '@/utils/haptics';
+import { hapticError, hapticSuccess } from '@/utils/haptics';
+import { useToast } from '@/components/feedback';
 
 type Nav = NativeStackNavigationProp<ProductsStackParamList, 'ProductForm'>;
 type Route = RouteProp<ProductsStackParamList, 'ProductForm'>;
@@ -82,14 +83,22 @@ export function ProductFormScreen({ navigation, route }: { navigation: Nav; rout
       ? 'إنشاء الخامة'
       : 'إنشاء المنتج';
 
+  const toast = useToast();
   const handleSave = async () => {
     const err = await form.save();
     if (err) {
       void hapticError();
+      toast.error(err.message);
       setExpandedSections((prev) => ({ ...prev, [err.sectionKey]: true }));
       requestAnimationFrame(() => scrollToSection(err.sectionKey));
       return;
     }
+    void hapticSuccess();
+    toast.success(
+      form.isEdit
+        ? (form.rawMaterialMode ? 'تم تحديث الخامة بنجاح' : 'تم تحديث المنتج بنجاح')
+        : (form.rawMaterialMode ? 'تم إنشاء الخامة بنجاح' : 'تم إنشاء المنتج بنجاح'),
+    );
     navigation.goBack();
   };
 

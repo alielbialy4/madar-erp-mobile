@@ -39,6 +39,21 @@ type Options = {
   initialRawMaterial?: boolean;
 };
 
+function mapApiFieldToSection(validation?: Record<string, string[] | string>): ProductFormSectionKey {
+  if (!validation) return 'basics';
+  const keys = Object.keys(validation);
+  if (keys.some((k) => k.startsWith('option_groups'))) return 'modifiers';
+  if (keys.some((k) => k.startsWith('recipes'))) return 'recipe';
+  if (keys.some((k) => ['selling_price', 'cost_price', 'is_promotional', 'promotional_price', 'promotional_start_date', 'promotional_end_date'].includes(k))) {
+    return 'pricing';
+  }
+  if (keys.some((k) => k.startsWith('units') || k.startsWith('opening_stock') || ['min_stock_alert', 'inventory_mode', 'track_inventory', 'track_expiry', 'track_batch', 'storage_type', 'preferred_supplier_id', 'default_warehouse_id', 'default_shelf_life_days'].includes(k) || k.startsWith('specs'))) {
+    return 'inventory';
+  }
+  if (keys.some((k) => ['description'].includes(k))) return 'extra';
+  return 'basics';
+}
+
 export function useProductForm({ id, initialRawMaterial }: Options) {
   const isEdit = Boolean(id);
   const [rawMaterialMode, setRawMaterialMode] = useState(initialRawMaterial ?? false);
@@ -237,7 +252,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         setIsRecipeIngredient(p.is_recipe_ingredient ?? loadedIsRaw);
         setName(p.name);
         setDescription(p.description ?? '');
-        setCategoryId(loadedIsRaw ? null : p.category_id ? String(p.category_id) : null);
+        setCategoryId(p.category_id != null ? String(p.category_id) : null);
         const specs = p.specs && typeof p.specs === 'object' ? (p.specs as Record<string, unknown>) : {};
         setExistingSpecs(specs);
         setTrackBatch(Boolean(p.track_batch));
@@ -358,7 +373,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       return {
         name: name.trim(),
         description: description.trim() || undefined,
-        category_id: rawMaterialMode ? null : categoryId ? Number(categoryId) : undefined,
+        category_id: categoryId ? Number(categoryId) : rawMaterialMode ? null : undefined,
         barcodes: cleanBarcodes,
         barcode: cleanBarcodes[0],
         cost_price: Number(costPrice) || 0,
@@ -397,7 +412,9 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         units: baseUnits,
         opening_stock: !isEdit && isStockMode ? openingStock.filter((r) => r.warehouse_id) : undefined,
         option_groups: isEdit && !rawMaterialMode ? normalizedGroups : rawMaterialMode ? [] : normalizedGroups.length ? normalizedGroups : undefined,
-        recipes: !rawMaterialMode && effectiveInventoryMode === 'recipe_product' ? normalizedRecipes : undefined,
+        recipes: (!rawMaterialMode && effectiveInventoryMode === 'recipe_product') || productRole === 'semi_finished'
+          ? normalizedRecipes
+          : undefined,
       };
     },
     [
@@ -460,7 +477,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     if (units.some((unit) => !unit.is_base && !isValidOptionalUnitSellingPrice(unit.selling_price))) {
       return { message: 'سعر بيع الوحدة يجب أن يكون صفراً أو أكبر وبحد أقصى منزلتين عشريتين', sectionKey: 'inventory' };
     }
-    const recipeValidation = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active);
+    const recipeValidation = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active, productRole);
     if (recipeValidation.error) return { message: recipeValidation.error, sectionKey: 'recipe' };
     if (!rawMaterialMode) {
       if (optionGroups.filter((group) => group.price_behavior === 'defines_base_price').length > 1) {
@@ -499,7 +516,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     setSectionError(null);
     setErrorSectionKey(null);
     try {
-      const recipeResult = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active);
+      const recipeResult = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active, productRole);
       if (recipeResult.error) {
         const recipeErr: ProductFormValidationError = { message: recipeResult.error, sectionKey: 'recipe' };
         setFormError(recipeErr.message);
@@ -512,12 +529,32 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       else await productsAPI.create(payload);
       return null;
     } catch (e) {
-      setFormError(normalizeApiError(e).message);
-      return null;
+      const normalized = normalizeApiError(e);
+      const apiErr: ProductFormValidationError = {
+        message: normalized.message,
+        sectionKey: mapApiFieldToSection(normalized.validation),
+      };
+      setFormError(apiErr.message);
+      setSectionError(apiErr.message);
+      setErrorSectionKey(apiErr.sectionKey);
+      return apiErr;
     } finally {
       setSubmitting(false);
     }
-  }, [validate, recipes, inventoryMode, rawMaterialMode, active, buildPayload, isEdit, id]);
+  }, [validate, recipes, inventoryMode, rawMaterialMode, active, productRole, buildPayload, isEdit, id]);
+
+  const selectableCategories = useMemo(() => {
+    const activeOnly = categories.filter((cat) => cat.active !== false);
+    if (!categoryId) return activeOnly;
+    const current = categories.find((cat) => String(cat.id) === String(categoryId));
+    if (current && current.active === false) {
+      return [
+        { ...current, name: `${current.name} (غير نشط)` },
+        ...activeOnly.filter((cat) => String(cat.id) !== String(current.id)),
+      ];
+    }
+    return activeOnly;
+  }, [categories, categoryId]);
 
   return {
     productId: id,
@@ -530,7 +567,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     errorSectionKey,
     setFormError,
     setErrorSectionKey,
-    categories,
+    categories: selectableCategories,
     warehouses,
     suppliers,
     name,

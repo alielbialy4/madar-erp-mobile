@@ -20,6 +20,7 @@ export function countActiveProductFilters(filters: ProductListFilters, rawMateri
   if (filters.stock_status) count += 1;
   if (filters.featured) count += 1;
   if (filters.active) count += 1;
+  if (filters.include_raw_materials) count += 1;
   return count;
 }
 
@@ -28,6 +29,7 @@ export const EMPTY_PRODUCT_FILTERS: ProductListFilters = {
   stock_status: null,
   featured: null,
   active: null,
+  include_raw_materials: false,
   sort_by: null,
   sort_dir: 'asc',
   product_role: null,
@@ -120,6 +122,13 @@ export function getActiveProductFilterChips(
       key: 'active',
       label: ACTIVE_LABELS[filters.active] ?? filters.active,
       clear: (prev) => ({ ...prev, active: null }),
+    });
+  }
+  if (filters.include_raw_materials) {
+    chips.push({
+      key: 'include_raw_materials',
+      label: 'شامل الخامات',
+      clear: (prev) => ({ ...prev, include_raw_materials: false }),
     });
   }
   return chips;

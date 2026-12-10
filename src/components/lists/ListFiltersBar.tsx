@@ -10,6 +10,8 @@ export type ProductListFilters = {
   active?: '0' | '1' | null;
   sort_by?: 'name' | 'barcode' | 'category' | 'cost_price' | 'selling_price' | 'stock_quantity' | 'inventory_mode' | 'active' | 'featured' | 'product_role' | 'avg_cost' | 'min_stock_alert' | null;
   sort_dir?: 'asc' | 'desc' | null;
+  /** Include raw materials when listing regular products */
+  include_raw_materials?: boolean;
   /** Raw materials list: filter by product_role */
   product_role?: string | null;
   /** Raw materials list: all | low | expiry | inactive */

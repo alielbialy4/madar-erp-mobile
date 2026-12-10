@@ -46,7 +46,7 @@ function createStyles(c: ReturnType<typeof useColors>, tone: Tone, compact?: boo
     pill: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.xs,
+      gap: 6,
       minHeight: compact ? 36 : 42,
       paddingHorizontal: compact ? spacing.md : spacing.lg,
       paddingVertical: compact ? spacing.xs : spacing.sm,

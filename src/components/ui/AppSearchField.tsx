@@ -24,13 +24,21 @@ export function AppSearchField({ value, onChangeText, compact, ...props }: Props
         onChangeText={onChangeText}
         placeholder={props.placeholder ?? 'بحث...'}
         returnKeyType="search"
-        style={compact ? { minHeight: 40 } : undefined}
+        style={[compact ? { minHeight: 40 } : undefined, value.length > 0 ? { paddingEnd: 40 } : undefined, props.style]}
         {...props}
       />
       {value.length > 0 ? (
         <Pressable
           onPress={() => onChangeText('')}
-          style={{ position: 'absolute', end: spacing.md, top: compact ? 10 : 12 }}
+          style={{
+            position: 'absolute',
+            end: spacing.sm,
+            top: compact ? 6 : 8,
+            width: 28,
+            height: 28,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
           accessibilityRole="button"
           accessibilityLabel="مسح البحث"
         >

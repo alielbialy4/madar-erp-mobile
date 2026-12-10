@@ -28,6 +28,7 @@ type Props = {
   onEdit?: () => void;
   onDelete?: () => void;
   onInsights?: () => void;
+  onBarcodePrint?: () => void;
   onRefresh?: () => void;
   isLoading?: boolean;
   loading?: boolean;
@@ -41,6 +42,7 @@ export function ProductDetailHero({
   onEdit,
   onDelete,
   onInsights,
+  onBarcodePrint,
   onRefresh,
   isLoading,
   loading,
@@ -77,7 +79,7 @@ export function ProductDetailHero({
   );
 
   const subtitle = product.barcode
-    ? `الباركود: ${product.barcode}`
+    ? `الباركود · ${product.barcode}`
     : isRawMaterial
       ? 'خامة / مادة — تفاصيل التكلفة والمخزون.'
       : 'تفاصيل المنتج — التسعير والمخزون والخيارات.';
@@ -108,7 +110,7 @@ export function ProductDetailHero({
     </>
   );
 
-  const hasActions = Boolean(onInsights || (canManage && (onEdit || onDelete)) || onRefresh);
+  const hasActions = Boolean(onInsights || onBarcodePrint || (canManage && (onEdit || onDelete)) || onRefresh);
 
   return (
     <View style={styles.container}>
@@ -140,6 +142,9 @@ export function ProductDetailHero({
           <View style={styles.actionsRow}>
             {onInsights ? (
               <HeroActionChip label="تحليلات" icon="insights" variant="primary" fill onPress={onInsights} />
+            ) : null}
+            {onBarcodePrint ? (
+              <HeroActionChip label="باركود" icon="qr-code-2" fill onPress={onBarcodePrint} />
             ) : null}
             {canManage && onEdit ? (
               <HeroActionChip label="تعديل" icon="edit" fill onPress={onEdit} />
@@ -201,6 +206,7 @@ function createStyles(c: ReturnType<typeof useColors>, isTablet: boolean) {
       ...flexRow,
       gap: spacing.sm,
       width: '100%',
+      flexWrap: 'wrap',
       alignItems: 'stretch',
     },
     refreshChip: {
@@ -216,7 +222,7 @@ function createStyles(c: ReturnType<typeof useColors>, isTablet: boolean) {
       ...textStart,
       fontSize: typography.micro,
       fontFamily: fonts.medium,
-      color: HERO_MUTED_FG,
+      color: c.textMuted,
       paddingHorizontal: spacing.xs,
     },
   });

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Switch, View , Pressable } from 'react-native';
+import { View , Pressable } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { OPTION_GROUPS_HELPER_AR } from './productFormLabels';
 import { flexRow, appTextAlignStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -172,11 +172,11 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
           ) : null}
           <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ color: c.text }}>إلزامي</Text>
-            <Switch disabled={group.price_behavior === 'defines_base_price'} value={Boolean(group.is_required)} onValueChange={(is_required) => updateGroup(gi, { is_required })} />
+            <AppSwitch disabled={group.price_behavior === 'defines_base_price'} value={Boolean(group.is_required)} onValueChange={(is_required) => updateGroup(gi, { is_required })} accessibilityLabel="إلزامي" />
           </View>
           <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ color: c.text }}>نشط</Text>
-            <Switch disabled={group.price_behavior === 'defines_base_price'} value={group.is_active !== false} onValueChange={(is_active) => updateGroup(gi, { is_active })} />
+            <AppSwitch disabled={group.price_behavior === 'defines_base_price'} value={group.is_active !== false} onValueChange={(is_active) => updateGroup(gi, { is_active })} accessibilityLabel="نشط" />
           </View>
           {(group.options ?? []).map((opt, oi) => (
             <View key={oi} style={{ gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: c.borderSubtle }}>
@@ -226,8 +226,9 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
               ) : null}
               <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ color: c.text }}>نشط</Text>
-                <Switch
+                <AppSwitch
                   value={opt.is_active !== false}
+                  accessibilityLabel="نشط"
                   onValueChange={(is_active) => {
                     const options = [...(group.options ?? [])];
                     options[oi] = { ...options[oi], is_active };

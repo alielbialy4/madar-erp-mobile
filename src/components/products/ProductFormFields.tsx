@@ -61,7 +61,7 @@ export function ProductFormFields({
   const f = form;
 
   const isStockMode = f.rawMaterialMode || f.inventoryMode === 'stock_product';
-  const showRecipeNav = !f.rawMaterialMode && f.inventoryMode === 'recipe_product';
+  const showRecipeNav = (!f.rawMaterialMode && f.inventoryMode === 'recipe_product') || f.productRole === 'semi_finished';
   const showModifiersNav = !f.rawMaterialMode;
 
   const canEditSellable = !f.rawMaterialMode && (f.productRole === 'sellable_product' || f.inventoryMode === 'recipe_product');

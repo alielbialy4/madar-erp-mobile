@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { textStart } from '@/constants/layout';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppTextInput as TextInput } from '@/components/ui/AppTextInput';
 import { salesAPI } from '@/api/sales';
@@ -8,7 +8,7 @@ import type { RefundPreview } from '@/api/pos';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { AppBanner, ConfirmDialog, AppLoadingState, AppErrorState } from '@/components/feedback';
 import { MadarSection, MetricBlock } from '@/components/madar';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -439,12 +439,13 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
                       </Pressable>
                     </View>
                     <View style={styles.restockRow}>
-                      <Switch
+                      <AppSwitch
                         value={line.restock}
                         onValueChange={() => toggleRestock(itemId)}
                         trackColor={{ false: c.border, true: c.primary }}
                         thumbColor={c.surface}
                         disabled={availableQty <= 0}
+                        accessibilityLabel="إعادة للمخزون"
                       />
                       <Text style={styles.restockLabel}>إعادة للمخزون</Text>
                     </View>

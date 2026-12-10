@@ -101,6 +101,7 @@ const PARITY_FALLBACKS: Record<string, ParityFallback> = {};
 /** Maps web `link` paths from `front/Layouts/buildSidebarMenu.ts` to mobile navigation targets. */
 export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined> = {
   '/': { kind: 'tab', tab: 'DashboardTab' },
+  '/profile': { kind: 'more', screen: 'Profile' },
   '/pos': { kind: 'tab', tab: 'POSTab' },
   '/products': { kind: 'products', screen: 'ProductsHome' },
   '/raw-materials': { kind: 'products', screen: 'ProductsHome', params: { scope: 'raw_materials' } },

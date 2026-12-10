@@ -1,12 +1,20 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { branchesManageAPI } from '@/api/branchesManage';
 import { diningAPI } from '@/api/dining';
 import { DiningTableFormSheet } from '@/components/dining/DiningTableFormSheet';
 import { TableReservationsPanel } from '@/components/dining/TableReservationsPanel';
 import { AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppSearchField, AppSegmentedControl, AppText as Text } from '@/components/ui';
+import {
+  AppBadge,
+  AppButton,
+  AppSearchField,
+  AppSegmentedControl,
+  AppSelect,
+  AppText as Text,
+} from '@/components/ui';
 import { MadarSection, MadarSurface } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
@@ -40,9 +48,26 @@ type TableStatusFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'closed
 
 export function DiningScreen({ navigation }: { navigation: any }) {
   const c = useColors();
+  const viewMode = useBranchStore((s) => s.viewMode);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_dining');
+
+  const [branches, setBranches] = useState<{ label: string; value: string }[]>([]);
+  const [formBranchId, setFormBranchId] = useState<string>('');
+  const effectiveBranchId = viewMode === 'global' ? formBranchId : activeBranch?.id ?? '';
+
+  useEffect(() => {
+    if (viewMode !== 'global') return;
+    branchesManageAPI
+      .list({ per_page: 100 } as never)
+      .then((res) => {
+        const list = extractArray<{ id: string; name: string }>(res);
+        setBranches(list.map((b) => ({ label: b.name, value: String(b.id) })));
+        if (!formBranchId && list[0]?.id) setFormBranchId(String(list[0].id));
+      })
+      .catch(() => {});
+  }, [formBranchId, viewMode]);
 
   const [tab, setTab] = useState<DiningTab>('halls');
   const [halls, setHalls] = useState<HallRow[]>([]);
@@ -59,7 +84,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
   const [editingTable, setEditingTable] = useState<TableRow | null>(null);
 
   const load = useCallback(async () => {
-    if (!activeBranch?.id) {
+    if (!effectiveBranchId) {
       setLoading(false);
       return;
     }
@@ -67,8 +92,8 @@ export function DiningScreen({ navigation }: { navigation: any }) {
     setError(null);
     try {
       const [hallsRes, tablesRes] = await Promise.all([
-        diningAPI.listHalls(activeBranch.id),
-        diningAPI.listTablesForBranch(activeBranch.id),
+        diningAPI.listHalls(effectiveBranchId),
+        diningAPI.listTablesForBranch(effectiveBranchId),
       ]);
       const hallRows = extractArray<HallRow>(hallsRes);
       const tblData = tablesRes.data as { tables?: TableRow[]; status_counts?: Record<string, number> };
@@ -81,7 +106,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
     } finally {
       setLoading(false);
     }
-  }, [activeBranch?.id]);
+  }, [effectiveBranchId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -223,16 +248,42 @@ export function DiningScreen({ navigation }: { navigation: any }) {
       refreshing={loading}
       onRefresh={load}
     >
-      {!activeBranch ? <AppEmptyState title="اختر فرعاً أولاً" /> : null}
+      {viewMode === 'global' && branches.length > 0 ? (
+        <View style={{ marginBottom: spacing.md }}>
+          <AppSelect
+            label="فرع القاعات والطاولات"
+            value={formBranchId}
+            onChange={setFormBranchId}
+            options={branches}
+          />
+        </View>
+      ) : null}
+
+      {!effectiveBranchId ? <AppEmptyState title="اختر فرعاً أولاً" /> : null}
 
       <View style={styles.actionsRow}>
         <AppButton title="وضع النادل" onPress={() => navigation.navigate('WaiterPos')} />
-        {canManage ? (
-          <AppButton title="+ قاعة جديدة" variant="secondary" onPress={() => navigation.navigate('DiningHallForm', {})} />
+        {canManage && effectiveBranchId ? (
+          <AppButton
+            title="+ قاعة جديدة"
+            variant="secondary"
+            onPress={() => navigation.navigate('DiningHallForm', { branchId: effectiveBranchId })}
+          />
+        ) : null}
+        {Boolean(searchQuery.trim() || statusFilter !== 'all' || hallActiveFilter !== 'all') ? (
+          <AppButton
+            title="مسح الفلاتر"
+            variant="outline"
+            onPress={() => {
+              setSearchQuery('');
+              setStatusFilter('all');
+              setHallActiveFilter('all');
+            }}
+          />
         ) : null}
       </View>
 
-      {activeBranch ? (
+      {effectiveBranchId ? (
         <View style={{ marginBottom: spacing.md }}>
           <AppSegmentedControl
             value={tab}
@@ -245,16 +296,16 @@ export function DiningScreen({ navigation }: { navigation: any }) {
         </View>
       ) : null}
 
-      {activeBranch && tab === 'reservations' ? (
+      {effectiveBranchId && tab === 'reservations' ? (
         <TableReservationsPanel
-          branchId={activeBranch.id}
+          branchId={effectiveBranchId}
           halls={mergedHalls}
           canManage={canManage}
           onTablesChanged={() => void load()}
         />
       ) : null}
 
-      {activeBranch && tab === 'halls' ? (
+      {effectiveBranchId && tab === 'halls' ? (
         <>
           <MadarSurface style={styles.filterSurface}>
             <AppSearchField

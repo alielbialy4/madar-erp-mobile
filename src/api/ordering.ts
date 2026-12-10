@@ -1,5 +1,7 @@
 import { apiClient } from './client';
+import { appendPickedImage } from './formData';
 import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
+import type { PickedImage } from '@/types/api';
 
 export type StaffOrderingRequestItem = {
   product_name: string;
@@ -174,6 +176,48 @@ export const orderingAPI = {
   ): Promise<OrderingSettings> {
     const res = await apiClient.put('/ordering/settings', payload, branchHeader(branchId));
     return res.data.data as OrderingSettings;
+  },
+
+  async uploadLogo(
+    image: PickedImage,
+    scope: 'tenant' | 'branch',
+    branchId?: string | null,
+  ): Promise<{ data: OrderingSettings; meta?: { logo_url?: string | null } }> {
+    const fd = new FormData();
+    appendPickedImage(fd, 'logo', image);
+    fd.append('scope', scope);
+    if (branchId) fd.append('preview_branch_id', branchId);
+    const res = await apiClient.post('/ordering/settings/logo', fd, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        ...(branchId ? { 'X-Branch-Id': branchId } : {}),
+      },
+    });
+    return {
+      data: (res.data?.data ?? {}) as OrderingSettings,
+      meta: res.data?.meta as { logo_url?: string | null } | undefined,
+    };
+  },
+
+  async uploadCover(
+    image: PickedImage,
+    scope: 'tenant' | 'branch',
+    branchId?: string | null,
+  ): Promise<{ data: OrderingSettings; meta?: { cover_url?: string | null } }> {
+    const fd = new FormData();
+    appendPickedImage(fd, 'cover', image);
+    fd.append('scope', scope);
+    if (branchId) fd.append('preview_branch_id', branchId);
+    const res = await apiClient.post('/ordering/settings/cover', fd, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        ...(branchId ? { 'X-Branch-Id': branchId } : {}),
+      },
+    });
+    return {
+      data: (res.data?.data ?? {}) as OrderingSettings,
+      meta: res.data?.meta as { cover_url?: string | null } | undefined,
+    };
   },
 
   async listQrTokens(branchId?: string | null): Promise<OrderingQrToken[]> {

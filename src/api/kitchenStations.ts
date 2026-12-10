@@ -16,7 +16,7 @@ export type KitchenStationPayload = {
 };
 
 export const kitchenStationsAPI = {
-  list: (params?: ListParams & { is_active?: boolean; branch_id?: string }) => get('/kitchen-stations', params),
+  list: (params?: ListParams & { is_active?: boolean }) => get('/kitchen-stations', params),
   active: (params?: { branch_id?: string }) => get('/kitchen-stations/active', params),
   get: (id: string) => get(`/kitchen-stations/${id}`),
   create: (payload: KitchenStationPayload) => post('/kitchen-stations', payload),

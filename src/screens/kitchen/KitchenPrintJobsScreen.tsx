@@ -1,29 +1,45 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { kitchenPrintJobsAPI } from '@/api/kitchenPrintJobs';
-import { AppScreen } from '@/components/layout';
-import { ConfirmDialog } from '@/components/feedback';
-import { AppBadge, AppButton, AppListItem, AppSelect } from '@/components/ui';
-import { AppText as Text } from '@/components/ui/AppText';
+import { ListScreenLayout } from '@/components/layout';
+import { ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBadge, AppButton, AppSelect } from '@/components/ui';
+import { DenseRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
 import { asText, dateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
-import { useColors } from '@/hooks/useColors';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 
+function printJobStatusLabel(status?: string | null): string {
+  switch (status) {
+    case 'printed':
+      return 'مطبوع';
+    case 'failed':
+      return 'فشل';
+    case 'pending':
+      return 'معلق';
+    default:
+      return status || 'معلق';
+  }
+}
+
 export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
-  const c = useColors();
+  const toast = useToast();
   const [status, setStatus] = useState('');
   const [retryId, setRetryId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const params = useMemo(() => ({ per_page: 50, ...(status ? { status } : {}) }), [status]);
 
   const loader = useCallback(
-    (p: ListParams) => kitchenPrintJobsAPI.list(p as Parameters<typeof kitchenPrintJobsAPI.list>[0]) as Promise<ApiEnvelope<Record<string, unknown>[]>>,
+    (p: ListParams) =>
+      kitchenPrintJobsAPI.list(p as Parameters<typeof kitchenPrintJobsAPI.list>[0]) as Promise<
+        ApiEnvelope<Record<string, unknown>[]>
+      >,
     [],
   );
 
@@ -34,36 +50,69 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
     setBusy(true);
     try {
       await kitchenPrintJobsAPI.retry(retryId);
-      setMessage('تمت إعادة المحاولة');
+      toast.success('تمت إعادة إرسال مهمة الطباعة');
       await refresh();
     } catch (err) {
-      setMessage(normalizeApiError(err).message);
+      toast.error(normalizeApiError(err).message);
     } finally {
       setBusy(false);
       setRetryId(null);
     }
   };
 
+  const handleBulkRetry = async () => {
+    setBulkBusy(true);
+    try {
+      await kitchenPrintJobsAPI.retryFailedBulk();
+      toast.success('تمت إعادة محاولة المهام الفاشلة');
+      await refresh();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   return (
-    <AppScreen title="طابور طباعة المطبخ" onBack={navigation.goBack} scroll={false}>
-      <View style={{ padding: spacing.lg, gap: spacing.sm }}>
-        <AppSelect
-          label="الحالة"
-          value={status || null}
-          onChange={(v) => setStatus(v ?? '')}
-          options={[
-            { label: 'الكل', value: '' },
-            { label: 'معلق', value: 'pending' },
-            { label: 'فشل', value: 'failed' },
-            { label: 'مطبوع', value: 'printed' },
-          ]}
-        />
-        <AppButton title="إعادة محاولة الكل الفاشلة" variant="secondary" onPress={() => void kitchenPrintJobsAPI.retryFailedBulk().then(() => refresh())} />
-        <Text style={{ fontSize: 12, color: c.textMuted }}>
-          مسار تذكرة الويب /kitchen/ticket/:id للمعاينة في المتصفح. الطباعة المحلية عبر ملفات الطابعة في الإعدادات.
-        </Text>
-        {message ? <Text style={{ color: c.info }}>{message}</Text> : null}
-      </View>
+    <ListScreenLayout
+      title="طابور طباعة المطبخ"
+      subtitle="متابعة تذاكر المطبخ وإعادة إرسال المهام المتعثرة"
+      noHeader
+      onBack={navigation.goBack}
+      onRefresh={refresh}
+      refreshing={refreshing}
+      filters={
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-end' }}>
+          <View style={{ minWidth: 160 }}>
+            <AppSelect
+              label="الحالة"
+              value={status || null}
+              onChange={(v) => setStatus(v ?? '')}
+              options={[
+                { label: 'كل الحالات', value: '' },
+                { label: 'معلق', value: 'pending' },
+                { label: 'فشل', value: 'failed' },
+                { label: 'مطبوع', value: 'printed' },
+              ]}
+            />
+          </View>
+          <AppButton
+            title="إعادة محاولة المهام الفاشلة"
+            variant="secondary"
+            size="sm"
+            loading={bulkBusy}
+            onPress={() => void handleBulkRetry()}
+          />
+        </View>
+      }
+      hero={{
+        eyebrow: 'المطبخ',
+        title: 'طابور طباعة المطبخ',
+        subtitle: 'معاينة التذاكر المرتبطة بالطلبات وإعادة محاولة الطباعة عند التعثر',
+        compact: true,
+        stats: [{ label: 'المهام', value: items.length }],
+      }}
+    >
       <ResourceList
         data={items}
         loading={loading}
@@ -71,28 +120,45 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
         error={error}
         onRefresh={refresh}
         onEndReached={loadMore}
-        emptyTitle="لا مهام طباعة"
+        emptyTitle="لا توجد مهام طباعة"
         keyExtractor={(row, i) => String(row.id ?? i)}
-        renderItem={({ item }) => (
-          <AppListItem
-            title={asText(item.printer_name, 'طابعة')}
-            subtitle={`${asText((item.kitchen_station as Record<string, unknown>)?.name, 'عام')} • ${dateText(asText(item.created_at, ''))}${item.sale_id ? ' • اضغط لمعاينة التذكرة' : ''}`}
-            meta={asText(item.last_error, '')}
-            badge={
-              <AppBadge
-                label={String(item.status ?? 'pending')}
-                tone={item.status === 'failed' ? 'danger' : item.status === 'printed' ? 'success' : 'warning'}
-              />
-            }
-            onPress={
-              item.sale_id
-                ? () => navigation.navigate('KitchenTicketPreview', { id: Number(item.sale_id) })
-                : item.status === 'failed'
-                  ? () => setRetryId(String(item.id))
-                  : undefined
-            }
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const st = String(item.status ?? 'pending');
+          const saleId = item.sale_id ? Number(item.sale_id) : null;
+          return (
+            <DenseRow
+              primary={asText(item.printer_name, 'طابعة المطبخ')}
+              secondary={[
+                asText((item.kitchen_station as Record<string, unknown>)?.name, 'المحطة العامة'),
+                dateText(asText(item.created_at, '')),
+                saleId ? `فاتورة #${saleId}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              meta={asText(item.last_error, '') || undefined}
+              status={
+                <AppBadge
+                  label={printJobStatusLabel(st)}
+                  tone={st === 'failed' ? 'danger' : st === 'printed' ? 'success' : 'warning'}
+                />
+              }
+              trailing={
+                st === 'failed' ? (
+                  <AppButton
+                    title="إعادة"
+                    size="sm"
+                    variant="outline"
+                    onPress={() => setRetryId(String(item.id))}
+                  />
+                ) : undefined
+              }
+              onPress={
+                saleId ? () => navigation.navigate('KitchenTicketPreview', { id: saleId }) : undefined
+              }
+              showDivider={index < items.length - 1}
+            />
+          );
+        }}
       />
       <ConfirmDialog
         visible={retryId !== null}
@@ -103,6 +169,6 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
         onCancel={() => setRetryId(null)}
         loading={busy}
       />
-    </AppScreen>
+    </ListScreenLayout>
   );
 }

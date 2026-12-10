@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { diningAPI } from '@/api/dining';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms';
-import { AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppInlineAlert, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppInput } from '@/components/ui';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
@@ -12,6 +12,7 @@ import { hapticError, hapticSuccess } from '@/utils/haptics';
 export function DiningHallFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = route.params?.id as string | undefined;
   const branch = useBranchStore((s) => s.activeBranch);
+  const effectiveBranchId = (route.params?.branchId as string | undefined) ?? branch?.id;
   const toast = useToast();
   const [name, setName] = useState(route.params?.name ?? '');
   const [description, setDescription] = useState('');
@@ -53,7 +54,7 @@ export function DiningHallFormScreen({ route, navigation }: { route: any; naviga
   }, [id]);
 
   const save = async () => {
-    if (!branch?.id || !name.trim()) {
+    if ((!id && !effectiveBranchId) || !name.trim()) {
       setError('اسم القاعة والفرع مطلوبان');
       return;
     }
@@ -70,7 +71,7 @@ export function DiningHallFormScreen({ route, navigation }: { route: any; naviga
       if (id) {
         await diningAPI.updateHall(id, payload);
       } else {
-        await diningAPI.createHall(branch.id, payload);
+        await diningAPI.createHall(effectiveBranchId!, payload);
       }
       toast.success(id ? 'تم تحديث القاعة' : 'تم إنشاء القاعة');
       void hapticSuccess();
@@ -120,9 +121,9 @@ export function DiningHallFormScreen({ route, navigation }: { route: any; naviga
       saveLoading={busy}
       onDelete={id ? () => setDeleteConfirm(true) : undefined}
     >
+      {error ? <AppInlineAlert tone="danger" message={error} /> : null}
       <FormSection title="بيانات القاعة" icon="restaurant">
-        {error ? <AppInput label="خطأ" value={error} editable={false} /> : null}
-        <AppInput label="اسم القاعة *" value={name} onChangeText={setName} />
+        <AppInput label="اسم القاعة" required value={name} onChangeText={setName} />
         <AppInput label="وصف (اختياري)" value={description} onChangeText={setDescription} multiline />
         <AppInput label="ترتيب العرض" value={sortOrder} onChangeText={setSortOrder} keyboardType="number-pad" />
         <SwitchRow label="القاعة نشطة" value={isActive} onValueChange={setIsActive} />

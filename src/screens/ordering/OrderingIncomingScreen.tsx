@@ -1,17 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { orderingAPI, type StaffOrderingRequest } from '@/api/ordering';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBadge, AppButton, AppInput, AppSegmentedControl, AppTabs } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { EntityRow, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
-import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import {
+  AppBanner,
+  AppEmptyState,
+  AppErrorState,
+  AppLoadingState,
+  ConfirmDialog,
+  useToast,
+} from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { useTu } from '@/i18n/useTu';
 import { normalizeApiError } from '@/utils/errors';
-import { money } from '@/utils/format';
+import { dateText, money } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -32,6 +40,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const tx = useTu();
   const toast = useToast();
+  const isFocused = useIsFocused();
   const { can } = usePermissions();
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const canManage = can(['manage_ordering', 'process_sales', 'manage_dining']);
@@ -48,33 +57,106 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [priceDecreaseConfirm, setPriceDecreaseConfirm] = useState<{ row: StaffOrderingRequest; freshTotal: number } | null>(null);
+  const [sessionRequiredMsg, setSessionRequiredMsg] = useState<string | null>(null);
+  const [staleIncreaseTotal, setStaleIncreaseTotal] = useState<number | null>(null);
+  const [priceDecreaseConfirm, setPriceDecreaseConfirm] = useState<{
+    row: StaffOrderingRequest;
+    freshTotal: number;
+  } | null>(null);
 
-  const load = useCallback(async (opts?: { refresh?: boolean; cursor?: string | null }) => {
-    if (opts?.cursor) setLoadingMore(true);
-    else if (opts?.refresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      const page = await orderingAPI.listRequests({
-        ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-        ...(channelFilter !== 'all' ? { channel: channelFilter } : {}),
-        ...(opts?.cursor ? { cursor: opts.cursor } : {}),
-      });
-      setRows((prev) => (opts?.cursor ? [...prev, ...page.data] : page.data));
-      setNextCursor(page.meta.next_cursor);
-    } catch (err) {
-      setError(normalizeApiError(err).message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+  const statusLabel = (st?: string | null) => {
+    switch (st) {
+      case 'submitted':
+        return tx('جديد');
+      case 'seen':
+        return tx('شوهد');
+      case 'accepted':
+        return tx('مقبول');
+      case 'rejected':
+        return tx('مرفوض');
+      case 'cancelled':
+        return tx('ملغي');
+      case 'expired':
+        return tx('منتهي');
+      default:
+        return st || '—';
     }
-  }, [statusFilter, channelFilter]);
+  };
+
+  const fulfillmentLabel = (st?: string | null) => {
+    switch (st) {
+      case 'preparing':
+        return tx('قيد التحضير');
+      case 'ready':
+        return tx('جاهز');
+      case 'collected':
+        return tx('تم الاستلام');
+      case 'out_for_delivery':
+        return tx('خرج للتوصيل');
+      case 'delivered':
+        return tx('تم التوصيل');
+      default:
+        return st || '';
+    }
+  };
+
+  const load = useCallback(
+    async (opts?: { refresh?: boolean; silent?: boolean; cursor?: string | null }) => {
+      if (opts?.cursor) setLoadingMore(true);
+      else if (opts?.refresh) setRefreshing(true);
+      else if (!opts?.silent) setLoading(true);
+      if (!opts?.silent) setError(null);
+      try {
+        const page = await orderingAPI.listRequests({
+          ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+          ...(channelFilter !== 'all' ? { channel: channelFilter } : {}),
+          ...(opts?.cursor ? { cursor: opts.cursor } : {}),
+        });
+        setRows((prev) => {
+          if (opts?.cursor) return [...prev, ...page.data];
+          if (opts?.silent) {
+            const merged = new Map(prev.map((row) => [row.id, row]));
+            page.data.forEach((row) => merged.set(row.id, row));
+            return Array.from(merged.values())
+              .filter(
+                (row) =>
+                  (statusFilter === 'all' || row.status === statusFilter) &&
+                  (channelFilter === 'all' || (row.channel || 'dine_in') === channelFilter),
+              )
+              .sort(
+                (a, b) =>
+                  (b.created_at || '').localeCompare(a.created_at || '') || b.id.localeCompare(a.id),
+              );
+          }
+          return page.data;
+        });
+        if (!opts?.silent) setNextCursor(page.meta.next_cursor);
+        setSelected((prev) => {
+          if (!prev) return null;
+          return page.data.find((r) => r.id === prev.id) ?? prev;
+        });
+      } catch (err) {
+        if (!opts?.silent) setError(normalizeApiError(err).message);
+      } finally {
+        if (!opts?.silent) setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
+    },
+    [statusFilter, channelFilter],
+  );
 
   useEffect(() => {
     void load();
   }, [load, activeBranch?.id]);
+
+  useEffect(() => {
+    if (!isFocused) return;
+    const timer = setInterval(() => {
+      void load({ silent: true });
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [isFocused, load]);
 
   const updateRowState = (updated: StaffOrderingRequest) => {
     setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
@@ -105,7 +187,13 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
       const res = await orderingAPI.accept(row.id, options?.expected ?? row.quoted_total, options);
       updateRowState(res.request);
       setPriceDecreaseConfirm(null);
-      if (res.warning || !res.kitchen_dispatched) {
+      setStaleIncreaseTotal(null);
+      setSessionRequiredMsg(null);
+      if (
+        res.warning === 'accepted_kitchen_pending' ||
+        res.warning === 'accepted_kitchen_uncertain' ||
+        !res.kitchen_dispatched
+      ) {
         toast.success(tx(`تم قبول الطلب #${res.sale_id} (المطبخ بانتظار الإرسال)`));
       } else {
         toast.success(tx(`تم قبول الطلب #${res.sale_id} وإرساله للمطبخ`));
@@ -114,12 +202,30 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
       const data = err?.response?.data;
       const code = data?.code;
       const freshTotal = Number(data?.data?.quoted_total);
-      if (code === 'stale_quote_decrease' && Number.isFinite(freshTotal)) {
+      if (code === 'register_session_required' || code === 'shift_required') {
+        const msg =
+          code === 'register_session_required'
+            ? tx('يلزم فتح جلسة كاشير نشطة في نقطة البيع قبل قبول الطلبات.')
+            : tx('يلزم فتح وردية نشطة في نقطة البيع قبل قبول الطلبات.');
+        setSessionRequiredMsg(msg);
+        toast.error(msg);
+      } else if (code === 'table_register_session_mismatch') {
+        const msg = tx('هذه الطاولة مرتبطة بجلسة كاشير أخرى. راجع نقطة البيع.');
+        setSessionRequiredMsg(msg);
+        toast.error(msg);
+      } else if (code === 'stale_quote_requires_guest_resubmit') {
+        setStaleIncreaseTotal(Number.isFinite(freshTotal) ? freshTotal : 0);
+        setPriceDecreaseConfirm(null);
+        toast.error(tx('ارتفع سعر الأصناف بعد إرسال الطلب؛ يلزم رفض الطلب ليُعيد العميل إرساله بالسعر الجديد.'));
+      } else if (code === 'stale_quote_decrease' && Number.isFinite(freshTotal)) {
+        setStaleIncreaseTotal(null);
         setPriceDecreaseConfirm({ row, freshTotal });
+      } else if (code === 'unavailable_items') {
+        toast.error(tx('توجد أصناف غير متوفرة حالياً في هذا الطلب.'));
       } else {
         toast.error(normalizeApiError(err).message);
       }
-      void load({ refresh: true });
+      void load({ silent: true });
     } finally {
       setBusy(false);
     }
@@ -133,6 +239,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
       updateRowState(updated);
       setRejectOpen(false);
       setRejectReason('');
+      setStaleIncreaseTotal(null);
       toast.success(tx('تم رفض الطلب'));
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -161,10 +268,15 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
         compact: true,
         stats: [{ label: tx('الطلبات'), value: rows.length }],
         actions: can('manage_ordering') ? (
-          <AppButton title={tx('إعدادات QR')} variant="secondary" onPress={() => navigation.navigate('OrderingSettings')} />
+          <AppButton
+            title={tx('إعدادات QR')}
+            variant="secondary"
+            size="sm"
+            onPress={() => navigation.navigate('OrderingSettings')}
+          />
         ) : undefined,
       }}
-      filters={(
+      filters={
         <View style={{ width: '100%', gap: spacing.sm }}>
           <AppSegmentedControl
             value={channelFilter}
@@ -189,7 +301,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
             ]}
           />
         </View>
-      )}
+      }
     >
       {loading && rows.length === 0 ? <AppLoadingState /> : null}
       {error && rows.length === 0 ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
@@ -200,24 +312,34 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
       <ScrollView contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.xl }}>
         <MadarSurface padded={false}>
           {rows.map((row, idx) => {
-            const tableInfo = row.table?.number || row.table?.name
-              ? `${tx('طاولة')} ${row.table.number ?? row.table.name}`
-              : channelLabel(row.channel);
+            const tableInfo =
+              row.table?.number || row.table?.name
+                ? `${tx('طاولة')} ${row.table.number ?? row.table.name}`
+                : channelLabel(row.channel);
             const metaParts = [
               tableInfo,
               row.customer_name || row.customer_phone || undefined,
               `${row.items?.length ?? 0} ${tx('صنف')}`,
               money(row.quoted_total),
+              row.created_at ? dateText(row.created_at) : undefined,
             ].filter(Boolean);
             return (
               <EntityRow
                 key={row.id}
                 primary={`#${row.public_id} · ${channelLabel(row.channel)}`}
                 secondary={metaParts.join(' · ')}
-                meta={row.fulfillment_status ? `${tx('التجهيز')}: ${row.fulfillment_status}` : undefined}
-                badgeLabel={row.status}
+                meta={
+                  row.fulfillment_status
+                    ? `${tx('التجهيز')}: ${fulfillmentLabel(row.fulfillment_status)}`
+                    : undefined
+                }
+                badgeLabel={statusLabel(row.status)}
                 badgeTone={requestTone(row.status)}
-                onPress={() => setSelected(row)}
+                onPress={() => {
+                  setStaleIncreaseTotal(null);
+                  setSessionRequiredMsg(null);
+                  setSelected(row);
+                }}
                 showDivider={idx < rows.length - 1}
               />
             );
@@ -238,6 +360,8 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
         onClose={() => {
           setSelected(null);
           setRejectOpen(false);
+          setStaleIncreaseTotal(null);
+          setSessionRequiredMsg(null);
         }}
         title={selected ? `${tx('طلب')} #${selected.public_id}` : ''}
         size="form"
@@ -245,11 +369,81 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
         {selected ? (
           <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}>
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-              <AppBadge label={selected.status} tone={requestTone(selected.status)} />
+              <AppBadge label={statusLabel(selected.status)} tone={requestTone(selected.status)} />
               <AppBadge label={channelLabel(selected.channel)} tone="info" />
-              {selected.fulfillment_status ? <AppBadge label={selected.fulfillment_status} tone="warning" /> : null}
-              {selected.sale_id ? <AppBadge label={`Sale #${selected.sale_id}`} tone="success" /> : null}
+              {selected.fulfillment_status ? (
+                <AppBadge label={fulfillmentLabel(selected.fulfillment_status)} tone="warning" />
+              ) : null}
+              {selected.payment_method === 'cod' ? (
+                <AppBadge label={tx('الدفع عند الاستلام (COD)')} tone="warning" />
+              ) : null}
+              {selected.sale_id ? <AppBadge label={`${tx('فاتورة')} #${selected.sale_id}`} tone="success" /> : null}
             </View>
+
+            {selected.awaiting_pos_settle ? (
+              <AppBanner tone="warning" message={tx('بانتظار تسوية الدفع في نقطة البيع.')} />
+            ) : null}
+            {selected.awaiting_driver_cod ? (
+              <AppBanner tone="warning" message={tx('بانتظار تحصيل المبلغ النقدي (COD) عبر السائق.')} />
+            ) : null}
+            {selected.awaiting_driver_settlement ? (
+              <AppBanner tone="info" message={tx('تم التوصيل وبانتظار تسوية عهدة السائق.')} />
+            ) : null}
+            {selected.kitchen_dispatch_status &&
+            selected.kitchen_dispatch_status !== 'events_emitted' ? (
+              <AppBanner
+                tone="warning"
+                message={
+                  selected.kitchen_dispatch_status === 'uncertain_print' ||
+                  selected.kitchen_dispatch_status === 'failed'
+                    ? tx('حالة طباعة المطبخ غير مؤكدة — راجع طابور طباعة المطبخ.')
+                    : tx('بانتظار إرسال التذكرة إلى شاشة المطبخ.')
+                }
+              />
+            ) : selected.kitchen_dispatch_status === 'events_emitted' &&
+              selected.kitchen_print_confirmed === false ? (
+              <AppBanner
+                tone="info"
+                message={tx('وصل الطلب لشاشة المطبخ وبانتظار تأكيد الطابعة الحرارية.')}
+              />
+            ) : null}
+
+            {staleIncreaseTotal !== null ? (
+              <MadarSurface style={{ gap: spacing.xs, borderColor: c.danger, borderWidth: 1 }}>
+                <Text style={{ ...textStart, color: c.danger, fontFamily: fonts.bold }}>
+                  {`${tx('ارتفع إجمالي الطلب إلى')} ${money(staleIncreaseTotal)}`}
+                </Text>
+                <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>
+                  {tx('لا يمكن تحصيل سعر أعلى من المقتبس للعميل تلقائياً؛ ارفض الطلب ليُعيد العميل إرساله.')}
+                </Text>
+                {canManage ? (
+                  <AppButton
+                    title={tx('رفض لإعادة الإرسال')}
+                    variant="danger"
+                    size="sm"
+                    disabled={busy}
+                    onPress={() => setRejectOpen(true)}
+                  />
+                ) : null}
+              </MadarSurface>
+            ) : null}
+
+            {sessionRequiredMsg ? (
+              <MadarSurface style={{ gap: spacing.xs, borderColor: c.warning, borderWidth: 1 }}>
+                <Text style={{ ...textStart, color: c.warning, fontFamily: fonts.bold }}>
+                  {sessionRequiredMsg}
+                </Text>
+                <AppButton
+                  title={tx('فتح نقطة البيع')}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    setSelected(null);
+                    navigation.getParent?.()?.navigate?.('POSTab');
+                  }}
+                />
+              </MadarSurface>
+            ) : null}
 
             <MadarSection title={tx('بيانات العميل والطلب')}>
               <MadarSurface style={{ gap: spacing.xs }}>
@@ -258,35 +452,86 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                     {tx('الطاولة')}: {selected.table.number ?? selected.table.name ?? '—'}
                   </Text>
                 ) : null}
-                {selected.customer_name ? <Text style={{ ...textStart, color: c.text }}>{tx('العميل')}: {selected.customer_name}</Text> : null}
-                {selected.customer_phone ? <Text style={{ ...textStart, color: c.textMuted }}>{tx('الهاتف')}: {selected.customer_phone}</Text> : null}
-                {selected.delivery_address ? <Text style={{ ...textStart, color: c.textMuted }}>{tx('العنوان')}: {selected.delivery_address}</Text> : null}
-                {selected.customer_notes ? <Text style={{ ...textStart, color: c.warning }}>{tx('ملاحظات')}: {selected.customer_notes}</Text> : null}
-                {selected.reject_reason ? <Text style={{ ...textStart, color: c.danger }}>{tx('سبب الرفض')}: {selected.reject_reason}</Text> : null}
+                {selected.customer_name ? (
+                  <Text style={{ ...textStart, color: c.text }}>
+                    {tx('العميل')}: {selected.customer_name}
+                  </Text>
+                ) : null}
+                {selected.customer_phone ? (
+                  <Text style={{ ...textStart, color: c.textMuted }}>
+                    {tx('الهاتف')}: {selected.customer_phone}
+                  </Text>
+                ) : null}
+                {selected.delivery_address ? (
+                  <Text style={{ ...textStart, color: c.textMuted }}>
+                    {tx('العنوان')}: {selected.delivery_address}
+                  </Text>
+                ) : null}
+                {selected.customer_notes ? (
+                  <Text style={{ ...textStart, color: c.warning }}>
+                    {tx('ملاحظات')}: {selected.customer_notes}
+                  </Text>
+                ) : null}
+                {selected.reject_reason ? (
+                  <Text style={{ ...textStart, color: c.danger }}>
+                    {tx('سبب الرفض')}: {selected.reject_reason}
+                  </Text>
+                ) : null}
               </MadarSurface>
             </MadarSection>
 
             <MadarSection title={tx('الأصناف')}>
               <MadarSurface padded={false}>
-                {(selected.items ?? []).map((item, i) => (
-                  <EntityRow
-                    key={`${item.product_name}-${i}`}
-                    primary={`${item.quantity} × ${item.product_name}`}
-                    secondary={item.notes ?? undefined}
-                    meta={money(item.line_total)}
-                    showDivider={i < selected.items.length - 1}
-                  />
-                ))}
+                {(selected.items ?? []).map((item, i) => {
+                  const itemNotes = [
+                    item.options_price > 0 ? `${tx('إضافات')}: +${money(item.options_price)}` : null,
+                    item.notes || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <EntityRow
+                      key={`${item.product_name}-${i}`}
+                      primary={`${item.quantity} × ${item.product_name}`}
+                      secondary={itemNotes || undefined}
+                      meta={money(item.line_total)}
+                      showDivider={i < selected.items.length - 1}
+                    />
+                  );
+                })}
               </MadarSurface>
             </MadarSection>
 
             <MadarSurface padded={false}>
               <FinancialRow primary={tx('المجموع الفرعي')} amount={selected.quoted_subtotal} showDivider />
-              {selected.quoted_tax ? <FinancialRow primary={tx('الضريبة')} amount={selected.quoted_tax} showDivider /> : null}
-              {selected.quoted_service_charge ? <FinancialRow primary={tx('رسوم الخدمة')} amount={selected.quoted_service_charge} showDivider /> : null}
-              {selected.quoted_delivery_fee ? <FinancialRow primary={tx('رسوم التوصيل')} amount={selected.quoted_delivery_fee} showDivider /> : null}
-              <FinancialRow primary={tx('الإجمالي')} amount={selected.quoted_total} amountTone="positive" showDivider={false} />
+              {selected.quoted_tax ? (
+                <FinancialRow primary={tx('الضريبة')} amount={selected.quoted_tax} showDivider />
+              ) : null}
+              {selected.quoted_service_charge ? (
+                <FinancialRow primary={tx('رسوم الخدمة')} amount={selected.quoted_service_charge} showDivider />
+              ) : null}
+              {selected.quoted_delivery_fee ? (
+                <FinancialRow primary={tx('رسوم التوصيل')} amount={selected.quoted_delivery_fee} showDivider />
+              ) : null}
+              <FinancialRow
+                primary={tx('الإجمالي')}
+                amount={selected.quoted_total}
+                amountTone="positive"
+                showDivider={false}
+              />
             </MadarSurface>
+
+            {selected.sale_id ? (
+              <AppButton
+                title={`${tx('عرض الفاتورة')} #${selected.sale_id}`}
+                variant="outline"
+                onPress={() => {
+                  const sid = Number(selected.sale_id);
+                  setSelected(null);
+                  navigation.navigate('SaleDetail', { id: sid });
+                }}
+              />
+            ) : null}
 
             {canManage ? (
               <View style={{ gap: spacing.sm }}>
@@ -295,7 +540,9 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                     title={tx('تمت المشاهدة')}
                     variant="secondary"
                     loading={busy}
-                    onPress={() => void runSimpleAction(() => orderingAPI.markSeen(selected.id), 'تم تعليم الطلب كمشاهد')}
+                    onPress={() =>
+                      void runSimpleAction(() => orderingAPI.markSeen(selected.id), 'تم تعليم الطلب كمشاهد')
+                    }
                   />
                 ) : null}
 
@@ -304,6 +551,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                     <AppButton
                       title={tx('قبول الطلب')}
                       loading={busy}
+                      disabled={busy || staleIncreaseTotal !== null}
                       style={{ flex: 1 }}
                       onPress={() => void handleAccept(selected)}
                     />
@@ -319,7 +567,14 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
 
                 {selected.status === 'accepted' ? (
                   <View style={{ gap: spacing.xs }}>
-                    <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.small, color: c.textMuted }}>
+                    <Text
+                      style={{
+                        ...textStart,
+                        fontFamily: fonts.bold,
+                        fontSize: typography.small,
+                        color: c.textMuted,
+                      }}
+                    >
                       {tx('تحديث حالة التنفيذ')}
                     </Text>
                     <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
@@ -327,13 +582,17 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                         title={tx('قيد التحضير')}
                         variant="secondary"
                         disabled={busy}
-                        onPress={() => void runSimpleAction(() => orderingAPI.markPreparing(selected.id), 'تم التحديث إلى قيد التحضير')}
+                        onPress={() =>
+                          void runSimpleAction(() => orderingAPI.markPreparing(selected.id), 'تم التحديث إلى قيد التحضير')
+                        }
                       />
                       <AppButton
                         title={tx('جاهز')}
                         variant="secondary"
                         disabled={busy}
-                        onPress={() => void runSimpleAction(() => orderingAPI.markReady(selected.id), 'تم التحديث إلى جاهز')}
+                        onPress={() =>
+                          void runSimpleAction(() => orderingAPI.markReady(selected.id), 'تم التحديث إلى جاهز')
+                        }
                       />
                       {selected.channel === 'delivery' ? (
                         <>
@@ -341,13 +600,20 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                             title={tx('خرج للتوصيل')}
                             variant="outline"
                             disabled={busy}
-                            onPress={() => void runSimpleAction(() => orderingAPI.markOutForDelivery(selected.id), 'تم تحديث حالة التوصيل')}
+                            onPress={() =>
+                              void runSimpleAction(
+                                () => orderingAPI.markOutForDelivery(selected.id),
+                                'تم تحديث حالة التوصيل',
+                              )
+                            }
                           />
                           <AppButton
                             title={tx('مزامنة التوصيل')}
                             variant="ghost"
                             disabled={busy}
-                            onPress={() => void runSimpleAction(() => orderingAPI.syncDelivery(selected.id), 'تمت مزامنة حالة التوصيل')}
+                            onPress={() =>
+                              void runSimpleAction(() => orderingAPI.syncDelivery(selected.id), 'تمت مزامنة حالة التوصيل')
+                            }
                           />
                         </>
                       ) : selected.channel === 'pickup' ? (
@@ -355,7 +621,9 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                           title={tx('تم الاستلام')}
                           variant="outline"
                           disabled={busy}
-                          onPress={() => void runSimpleAction(() => orderingAPI.markCollected(selected.id), 'تم تأكيد استلام الطلب')}
+                          onPress={() =>
+                            void runSimpleAction(() => orderingAPI.markCollected(selected.id), 'تم تأكيد استلام الطلب')
+                          }
                         />
                       ) : null}
                     </View>
@@ -367,11 +635,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
         ) : null}
       </AppBottomSheet>
 
-      <AppBottomSheet
-        visible={rejectOpen}
-        onClose={() => setRejectOpen(false)}
-        title={tx('رفض الطلب')}
-      >
+      <AppBottomSheet visible={rejectOpen} onClose={() => setRejectOpen(false)} title={tx('رفض الطلب')}>
         <View style={{ gap: spacing.md }}>
           <AppInput
             label={tx('سبب الرفض (اختياري)')}
@@ -380,8 +644,19 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
             placeholder={tx('مثال: صنف غير متوفر حاليًا')}
           />
           <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title={tx('إلغاء')} variant="outline" style={{ flex: 1 }} onPress={() => setRejectOpen(false)} />
-            <AppButton title={tx('تأكيد الرفض')} variant="danger" loading={busy} style={{ flex: 1 }} onPress={() => void handleReject()} />
+            <AppButton
+              title={tx('إلغاء')}
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => setRejectOpen(false)}
+            />
+            <AppButton
+              title={tx('تأكيد الرفض')}
+              variant="danger"
+              loading={busy}
+              style={{ flex: 1 }}
+              onPress={() => void handleReject()}
+            />
           </View>
         </View>
       </AppBottomSheet>

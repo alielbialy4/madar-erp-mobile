@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText } from '@/components/ui/AppText';
@@ -19,6 +20,7 @@ import { fonts } from '@/constants/fonts';
 
 export function ProfileScreen() {
   const c = useColors();
+  const { t } = useTranslation();
   const toast = useToast();
   const navigation = useNavigation<any>();
   const user = useAuthStore((state) => state.user);
@@ -122,7 +124,10 @@ export function ProfileScreen() {
   };
 
   return (
-    <AppScreen title="الملف الشخصي">
+    <AppScreen
+      title={t('Profile', { defaultValue: 'الملف الشخصي' })}
+      onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
+    >
       <DocumentHeader
         title={user?.name ?? 'مستخدم'}
         subtitle={user?.email ?? user?.phone ?? undefined}
@@ -194,7 +199,11 @@ export function ProfileScreen() {
         <MadarSurface padded={false}>
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, padding: spacing.lg }}>
             {(user?.roles ?? []).map((role) => (
-              <AppBadge key={role} label={role} tone="info" />
+              <AppBadge
+                key={role}
+                label={t(`labels.roles.${role}`, { defaultValue: role })}
+                tone="info"
+              />
             ))}
           </View>
           <AppListItem title="الصلاحيات" subtitle={`${permCount} صلاحية فعالة`} />

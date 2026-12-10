@@ -467,3 +467,15 @@ export const TENANT_THEME_PRESETS = [
   { name: 'Orange', hex: '#F97316' },
   { name: 'Rose', hex: '#F43F5E' },
 ] as const;
+
+/** Web-matched 8 Kitchen Station Color Swatches (`KitchenStations.tsx`) */
+export const KITCHEN_STATION_COLOR_PRESETS = [
+  { id: 'red', hex: '#ef4444' },
+  { id: 'orange', hex: '#f97316' },
+  { id: 'amber', hex: '#f59e0b' },
+  { id: 'green', hex: '#22c55e' },
+  { id: 'cyan', hex: '#06b6d4' },
+  { id: 'blue', hex: '#3b82f6' },
+  { id: 'purple', hex: '#8b5cf6' },
+  { id: 'pink', hex: '#ec4899' },
+] as const;

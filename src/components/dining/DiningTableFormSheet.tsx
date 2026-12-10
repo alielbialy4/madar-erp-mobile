@@ -129,13 +129,12 @@ export function DiningTableFormSheet({
     }
   };
 
-  const handleToggleClosed = async () => {
-    if (!editingTable) return;
-    const nextStatus = editingTable.status === 'closed' ? 'available' : 'closed';
+  const handleChangeStatus = async (nextStatus: 'available' | 'reserved' | 'closed') => {
+    if (!editingTable || editingTable.status === nextStatus) return;
     setBusy(true);
     try {
       await diningAPI.updateTableStatus(editingTable.id, nextStatus);
-      toast.success(nextStatus === 'closed' ? 'تم إغلاق الطاولة' : 'تم إتاحة الطاولة');
+      toast.success('تم تحديث حالة الطاولة');
       void hapticSuccess();
       onSaved();
       onClose();
@@ -173,9 +172,13 @@ export function DiningTableFormSheet({
 
   return (
     <>
-      <AppBottomSheet visible={visible} onClose={onClose} size="form">
+      <AppBottomSheet
+        visible={visible}
+        onClose={onClose}
+        title={editingTable ? `تعديل طاولة: ${editingTable.name}` : 'طاولة جديدة'}
+        size="form"
+      >
         <View style={styles.root}>
-          <Text style={styles.title}>{editingTable ? `تعديل طاولة: ${editingTable.name}` : 'طاولة جديدة'}</Text>
           {error ? <Text style={styles.errText}>{error}</Text> : null}
 
           {halls.length > 0 ? (
@@ -215,29 +218,31 @@ export function DiningTableFormSheet({
           </View>
 
           {editingTable ? (
-            <View style={styles.row}>
+            <View style={{ gap: spacing.sm }}>
               {!isOccupied ? (
-                <View style={{ flex: 1 }}>
-                  <AppButton
-                    title={editingTable.status === 'closed' ? 'فتح الطاولة' : 'إغلاق الطاولة'}
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => void handleToggleClosed()}
-                    disabled={busy}
-                    fullWidth
-                  />
-                </View>
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="حذف الطاولة"
-                  variant="danger"
-                  size="sm"
-                  onPress={() => setDeleteConfirm(true)}
-                  disabled={busy}
-                  fullWidth
+                <AppSelect
+                  label="تغيير حالة الطاولة"
+                  value={editingTable.status}
+                  onChange={(v) => {
+                    if (v === 'available' || v === 'reserved' || v === 'closed') {
+                      void handleChangeStatus(v);
+                    }
+                  }}
+                  options={[
+                    { label: 'متاحة', value: 'available' },
+                    { label: 'محجوزة', value: 'reserved' },
+                    { label: 'مغلقة', value: 'closed' },
+                  ]}
                 />
-              </View>
+              ) : null}
+              <AppButton
+                title="حذف الطاولة"
+                variant="danger"
+                size="sm"
+                onPress={() => setDeleteConfirm(true)}
+                disabled={busy}
+                fullWidth
+              />
             </View>
           ) : null}
         </View>

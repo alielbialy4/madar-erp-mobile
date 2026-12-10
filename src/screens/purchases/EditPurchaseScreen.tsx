@@ -8,7 +8,7 @@ import { AppDatePicker, AppInput, AppListItem } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
-import { money, asText, numberText } from '@/utils/format';
+import { apiDateToYmd, money, asText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -40,7 +40,6 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
   const [notes, setNotes] = useState('');
   const [purchaseDate, setPurchaseDate] = useState('');
   const [supplierName, setSupplierName] = useState('');
-  const [supplierId, setSupplierId] = useState(0);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -55,10 +54,10 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
           return;
         }
         const supplier = data.supplier as Record<string, unknown> | undefined;
-        setSupplierId(Number(supplier?.id ?? data.supplier_id ?? 0));
         setSupplierName(asText(supplier?.name ?? data.supplier_name, 'مورد'));
-        setInvoiceNumber(asText(data.invoice_number, `#${purchaseId}`));
-        setPurchaseDate(String(data.purchase_date ?? data.created_at ?? '').slice(0, 10));
+        setInvoiceNumber(data.invoice_number != null ? String(data.invoice_number) : '');
+        const rawDate = String(data.purchase_date ?? data.created_at ?? '');
+        setPurchaseDate(apiDateToYmd(rawDate) ?? rawDate.slice(0, 10));
         setPaid(String(data.paid ?? 0));
         setNotes(String(data.notes ?? ''));
         setLines(
@@ -97,9 +96,9 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
     setSubmitting(true);
     try {
       const payload: Partial<PurchasePayload> = {
-        supplier_id: supplierId,
         purchase_date: purchaseDate,
-        notes: notes.trim() || undefined,
+        invoice_number: invoiceNumber.trim() || null,
+        notes: notes.trim() || null,
       };
       await purchasesAPI.update(purchaseId, payload);
       toast.success('تم تحديث فاتورة الشراء');
@@ -148,6 +147,7 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
 
       <FormSection title="بيانات المستند" subtitle="الحقول المسموح تعديلها بعد الترحيل" icon="edit-note">
         <AppListItem title="المورد" meta={supplierName} />
+        <AppInput label="رقم الفاتورة" value={invoiceNumber} onChangeText={setInvoiceNumber} placeholder={`#${purchaseId}`} />
         <AppDatePicker label="تاريخ الشراء" value={purchaseDate} onChange={setPurchaseDate} />
         <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline />
       </FormSection>

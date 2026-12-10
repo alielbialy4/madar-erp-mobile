@@ -109,6 +109,7 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/sales/products': { kind: 'more', screen: 'SalesByProduct' },
   '/sales/layaway': { kind: 'more', screen: 'Layaway' },
   '/sales/returns': { kind: 'more', screen: 'Refunds' },
+  '/sales/returns/create': { kind: 'more', screen: 'PartialRefund' },
   '/expenses': { kind: 'more', screen: 'Expenses' },
   '/budgets': { kind: 'more', screen: 'Budgets' },
   '/register-manager': { kind: 'more', screen: 'RegisterManagerDashboard' },

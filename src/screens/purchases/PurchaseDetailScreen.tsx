@@ -89,6 +89,7 @@ export function PurchaseDetail({
 
   const deletedRef = useRef(false);
   const firstFocusRef = useRef(true);
+  const detailRefreshRef = useRef<(() => void) | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (firstFocusRef.current) {
@@ -96,6 +97,7 @@ export function PurchaseDetail({
         return;
       }
       if (deletedRef.current) return;
+      detailRefreshRef.current?.();
       void returns.refresh();
       void paymentsRes.refresh();
     }, [returns.refresh, paymentsRes.refresh]),
@@ -246,6 +248,7 @@ export function PurchaseDetail({
       ]}
     >
       {(purchase, { refresh }) => {
+        detailRefreshRef.current = refresh;
         const total = Number(purchase.total ?? purchase.subtotal ?? 0);
         const paid = Number(purchase.paid ?? 0);
         const remaining = purchaseRemainingAmount(purchase as Parameters<typeof purchaseRemainingAmount>[0]);

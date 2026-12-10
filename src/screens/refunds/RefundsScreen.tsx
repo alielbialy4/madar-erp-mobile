@@ -1,12 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { refundsAPI } from '@/api/refunds';
-import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
+import { salesAPI } from '@/api/sales';
+import { customersAPI } from '@/api/customers';
+import { shiftsAPI } from '@/api/shifts';
+import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { DocumentHeader, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
-import { ConfirmDialog, useToast } from '@/components/feedback';
+import { AppEmptyState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { extractArray } from '@/utils/data';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
@@ -67,10 +71,31 @@ export function RefundsScreen({
   const [statusFilter, setStatusFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [userId, setUserId] = useState('');
+  const [shiftId, setShiftId] = useState('');
+  const [productId, setProductId] = useState('');
   const [saleIdFilter, setSaleIdFilter] = useState<number | null>(
     route?.params?.sale_id ? Number(route.params.sale_id) : null,
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const [customerOpts, setCustomerOpts] = useState<{ label: string; value: string }[]>([
+    { label: 'كل العملاء', value: '' },
+  ]);
+  const [userOpts, setUserOpts] = useState<{ label: string; value: string }[]>([
+    { label: 'كل الكاشيرية', value: '' },
+  ]);
+  const [shiftOpts, setShiftOpts] = useState<{ label: string; value: string }[]>([
+    { label: 'كل الورديات', value: '' },
+  ]);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [saleSearch, setSaleSearch] = useState('');
+  const [saleFromDate, setSaleFromDate] = useState('');
+  const [saleToDate, setSaleToDate] = useState('');
+  const [salesLoading, setSalesLoading] = useState(false);
+  const [recentSales, setRecentSales] = useState<Record<string, unknown>[]>([]);
 
   const [selectedRefund, setSelectedRefund] = useState<RefundRecord | null>(null);
   const [cancelTarget, setCancelTarget] = useState<RefundRecord | null>(null);
@@ -78,16 +103,93 @@ export function RefundsScreen({
   const [printing, setPrinting] = useState(false);
 
   const debounced = useDebouncedValue(query);
+  const debouncedSaleSearch = useDebouncedValue(saleSearch);
+
+  useEffect(() => {
+    customersAPI
+      .getAll({ per_page: 100 })
+      .then((res) => {
+        const rows = extractArray<{ id: number; name: string }>(res);
+        setCustomerOpts([
+          { label: 'كل العملاء', value: '' },
+          ...rows.map((row) => ({ label: row.name, value: String(row.id) })),
+        ]);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    shiftsAPI
+      .filterUsers(branchId ? { branch_id: branchId } : undefined)
+      .then((res) => {
+        const rows = extractArray<{ id: number; name: string }>(res);
+        setUserOpts([
+          { label: 'كل الكاشيرية', value: '' },
+          ...rows.map((row) => ({ label: row.name, value: String(row.id) })),
+        ]);
+      })
+      .catch(() => {});
+
+    shiftsAPI
+      .list({ per_page: 50, ...(branchId ? { branch_id: branchId } : {}) })
+      .then((res) => {
+        const rows = extractArray<Record<string, unknown>>(res);
+        setShiftOpts([
+          { label: 'كل الورديات', value: '' },
+          ...rows.map((row) => {
+            const id = String(row.id ?? '');
+            const user = (row.user as { name?: string } | undefined)?.name ?? '';
+            const opened = row.opened_at ? dateText(String(row.opened_at)) : '';
+            return {
+              label: [id ? `#${id.slice(0, 8)}` : 'وردية', user, opened].filter(Boolean).join(' · '),
+              value: id,
+            };
+          }),
+        ]);
+      })
+      .catch(() => {});
+  }, [branchId]);
+
+  useEffect(() => {
+    if (!createOpen) return;
+    let alive = true;
+    setSalesLoading(true);
+    salesAPI
+      .getAll({
+        per_page: 25,
+        ...(debouncedSaleSearch.trim() ? { search: debouncedSaleSearch.trim() } : {}),
+        ...(saleFromDate ? { from_date: saleFromDate } : {}),
+        ...(saleToDate ? { to_date: saleToDate } : {}),
+      })
+      .then((res) => {
+        if (!alive) return;
+        setRecentSales(extractArray<Record<string, unknown>>(res));
+      })
+      .catch(() => {
+        if (alive) setRecentSales([]);
+      })
+      .finally(() => {
+        if (alive) setSalesLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [createOpen, debouncedSaleSearch, saleFromDate, saleToDate]);
+
   const params = useMemo(
     () => ({
       ...(debounced ? { search: debounced } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(fromDate ? { from_date: fromDate } : {}),
       ...(toDate ? { to_date: toDate } : {}),
+      ...(customerId ? { customer_id: customerId } : {}),
+      ...(userId ? { user_id: userId } : {}),
+      ...(shiftId ? { shift_id: shiftId } : {}),
+      ...(productId.trim() ? { product_id: productId.trim() } : {}),
       ...(saleIdFilter ? { sale_id: saleIdFilter } : {}),
       per_page: 20,
     }),
-    [debounced, fromDate, saleIdFilter, statusFilter, toDate],
+    [customerId, debounced, fromDate, productId, saleIdFilter, shiftId, statusFilter, toDate, userId],
   );
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<RefundRecord>(
@@ -96,13 +198,26 @@ export function RefundsScreen({
   );
   useFocusRefresh(refresh);
 
-  const activeFilters = [statusFilter, fromDate, toDate, saleIdFilter ? String(saleIdFilter) : ''].filter(Boolean).length;
+  const activeFilters = [
+    statusFilter,
+    fromDate,
+    toDate,
+    customerId,
+    userId,
+    shiftId,
+    productId.trim(),
+    saleIdFilter ? String(saleIdFilter) : '',
+  ].filter(Boolean).length;
 
   const clearFilters = () => {
     setQuery('');
     setStatusFilter('');
     setFromDate('');
     setToDate('');
+    setCustomerId('');
+    setUserId('');
+    setShiftId('');
+    setProductId('');
     setSaleIdFilter(null);
   };
 
@@ -154,33 +269,47 @@ export function RefundsScreen({
 
   return (
     <ListScreenLayout
-      title="المرتجعات"
+      title="مرتجعات المبيعات"
       subtitle={saleIdFilter ? `مصفى للفاتورة #${saleIdFilter}` : 'مستندات الاسترداد ومتابعتها'}
+      noHeader
+      commandsInlineOnPhone
       searchValue={query}
       onSearchChange={setQuery}
       searchPlaceholder="بحث برقم المرتجع أو الفاتورة..."
       onBack={navigation?.goBack}
       onRefresh={refresh}
       refreshing={refreshing}
+      filters={
+        <View style={styles.rowGap}>
+          <AppButton
+            title={activeFilters > 0 ? `الفلاتر (${numberText(activeFilters)})` : 'الفلاتر'}
+            size="sm"
+            variant={activeFilters > 0 ? 'secondary' : 'outline'}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {activeFilters > 0 ? (
+            <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+          ) : null}
+        </View>
+      }
       hero={{
-        eyebrow: 'العمليات',
-        title: 'المرتجعات',
-        subtitle: 'لإنشاء مرتجع جديد افتح الفاتورة من المبيعات ثم اختر الاسترداد الجزئي أو الكامل.',
+        eyebrow: 'المبيعات والمرتجعات',
+        title: 'مرتجعات المبيعات',
+        subtitle: saleIdFilter ? `مصفى للفاتورة #${saleIdFilter}` : 'مستندات الاسترداد الجزئي والكامل ومتابعتها',
         compact: true,
         stats: [{ label: 'المرتجعات', value: items.length }],
-        actions: (
-          <View style={styles.rowGap}>
-            <AppButton
-              title={activeFilters > 0 ? `تصفية (${activeFilters})` : 'تصفية'}
-              size="sm"
-              variant={activeFilters > 0 ? 'primary' : 'secondary'}
-              onPress={() => setFiltersOpen(true)}
-            />
-            {activeFilters > 0 ? (
-              <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
-            ) : null}
-          </View>
-        ),
+        actions: canCancel ? (
+          <HeroActionChip
+            label="إنشاء مرتجع"
+            icon="add"
+            onPress={() => {
+              setSaleSearch('');
+              setSaleFromDate('');
+              setSaleToDate('');
+              setCreateOpen(true);
+            }}
+          />
+        ) : undefined,
       }}
     >
       <ResourceList
@@ -217,9 +346,8 @@ export function RefundsScreen({
         }}
       />
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية المرتجعات" size="form">
+      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية مرتجعات المبيعات" size="form">
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
-          <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTS} onChange={setStatusFilter} />
           <AppDateRangePicker
             fromDate={fromDate}
             toDate={toDate}
@@ -230,10 +358,97 @@ export function RefundsScreen({
               setToDate(to);
             }}
           />
+          <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTS} onChange={setStatusFilter} />
+          <AppSelect label="العميل" value={customerId} options={customerOpts} onChange={setCustomerId} />
+          <AppSelect label="الكاشير" value={userId} options={userOpts} onChange={setUserId} />
+          <AppSelect label="الوردية" value={shiftId} options={shiftOpts} onChange={setShiftId} />
+          <AppInput
+            label="معرّف المنتج"
+            placeholder="تصفية بمعرّف المنتج..."
+            value={productId}
+            onChangeText={setProductId}
+            keyboardType="numeric"
+          />
           <View style={styles.rowGap}>
             <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
             <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
           </View>
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet
+        visible={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="إنشاء مرتجع بيع — اختر الفاتورة"
+        size="form"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          <AppInput
+            label="بحث في فواتير البيع"
+            placeholder="رقم الفاتورة أو اسم العميل..."
+            value={saleSearch}
+            onChangeText={setSaleSearch}
+          />
+          <AppDateRangePicker
+            fromDate={saleFromDate}
+            toDate={saleToDate}
+            onChangeFrom={setSaleFromDate}
+            onChangeTo={setSaleToDate}
+            onApplyRange={(from, to) => {
+              setSaleFromDate(from);
+              setSaleToDate(to);
+            }}
+          />
+          {salesLoading ? (
+            <AppLoadingState variant="skeleton" skeletonRows={3} />
+          ) : recentSales.length === 0 ? (
+            <AppEmptyState
+              title="لا توجد فواتير مطابقة"
+              message="ابحث برقم فاتورة مختلف أو افتح سجل المبيعات لاختيار الفاتورة."
+              ctaLabel="عرض سجل المبيعات"
+              onCtaPress={() => {
+                setCreateOpen(false);
+                navigation?.navigate('Sales');
+              }}
+            />
+          ) : (
+            <MadarSurface padded={false}>
+              {recentSales.map((sale, idx) => {
+                const saleId = Number(sale.id ?? 0);
+                const saleStatus = String(sale.status ?? '');
+                const alreadyRefunded = saleStatus === 'refunded' || saleStatus === 'cancelled';
+                const inv = String(sale.invoice_number ?? `#${saleId}`);
+                const cust =
+                  (sale.customer as { name?: string } | undefined)?.name ?? 'عميل نقدي';
+                const dt = sale.created_at ? dateText(String(sale.created_at)) : '';
+                return (
+                  <FinancialRow
+                    key={`sale-pick-${saleId || idx}`}
+                    primary={`فاتورة ${inv}`}
+                    secondary={[cust, dt].filter(Boolean).join(' · ')}
+                    amount={Number(sale.total ?? sale.grand_total ?? 0)}
+                    currency="ج.م"
+                    status={
+                      <AppBadge
+                        label={alreadyRefunded ? 'مسترد بالكامل' : 'قابلة للاسترداد'}
+                        tone={alreadyRefunded ? 'neutral' : 'info'}
+                      />
+                    }
+                    showDivider={idx < recentSales.length - 1}
+                    onPress={() => {
+                      if (!saleId) return;
+                      if (alreadyRefunded) {
+                        toast.error('تم استرداد هذه الفاتورة بالكامل');
+                        return;
+                      }
+                      setCreateOpen(false);
+                      navigation?.navigate('PartialRefund', { saleId });
+                    }}
+                  />
+                );
+              })}
+            </MadarSurface>
+          )}
         </View>
       </AppBottomSheet>
 

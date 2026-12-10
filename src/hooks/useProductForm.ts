@@ -288,17 +288,45 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         setPromoStart(p.promotional_start_date ?? '');
         setPromoEnd(p.promotional_end_date ?? '');
         setRemoteImage(p.image ?? null);
+        const pWithLegacyUnit = p as Product & {
+          base_unit?: { id?: number; name?: string; factor_to_base?: number; selling_price?: number | string | null; barcode?: string | null } | string | null;
+          unit?: { id?: number; name?: string } | string | null;
+        };
+        const legacyBaseObj =
+          typeof pWithLegacyUnit.base_unit === 'object' && pWithLegacyUnit.base_unit
+            ? pWithLegacyUnit.base_unit
+            : typeof pWithLegacyUnit.unit === 'object' && pWithLegacyUnit.unit
+              ? pWithLegacyUnit.unit
+              : null;
+        const legacyBaseName =
+          typeof pWithLegacyUnit.base_unit === 'string'
+            ? pWithLegacyUnit.base_unit.trim()
+            : typeof pWithLegacyUnit.unit === 'string'
+              ? pWithLegacyUnit.unit.trim()
+              : (legacyBaseObj?.name ?? '').trim();
         setUnits(
           (p.units ?? []).length > 0
             ? p.units!.map((u) => ({
                 id: u.id,
                 name: u.name,
                 factor_to_base: Number(u.factor_to_base ?? 1),
-              selling_price: u.selling_price != null && u.selling_price !== '' ? Number(u.selling_price) : null,
+                selling_price: u.selling_price != null && u.selling_price !== '' ? Number(u.selling_price) : null,
                 is_base: Boolean(u.is_base),
                 barcode: u.barcode ?? undefined,
               }))
-            : defaultUnits(),
+            : legacyBaseName
+              ? [
+                  {
+                    id: legacyBaseObj?.id,
+                    name: legacyBaseName,
+                    factor_to_base: 1,
+                    selling_price: null,
+                    is_base: true,
+                  },
+                ]
+              : loadedIsRaw
+                ? rawMaterialUnits()
+                : defaultUnits(),
         );
         setProductVariants(p.variants ?? []);
         setRecipes(

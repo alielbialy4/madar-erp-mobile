@@ -13,7 +13,7 @@ export type PurchasePayload = {
   paid: number;
   financial_account_id?: string | null;
   payment_branch_id?: string | null;
-  notes?: string;
+  notes?: string | null;
   warehouse_id?: string | null;
   branch_id?: string | null;
   invoice_number?: string | null;

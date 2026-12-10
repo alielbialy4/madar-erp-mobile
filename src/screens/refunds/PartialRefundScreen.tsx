@@ -6,13 +6,15 @@ import { AppTextInput as TextInput } from '@/components/ui/AppTextInput';
 import { salesAPI } from '@/api/sales';
 import type { RefundPreview } from '@/api/pos';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
-import { AppScreen, FormScreenLayout } from '@/components/layout';
+import { AppScreen, FormScreenLayout, ListScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppButton, AppInput, AppSelect, AppSwitch } from '@/components/ui';
-import { AppBanner, ConfirmDialog, AppLoadingState, AppErrorState } from '@/components/feedback';
-import { MadarSection, MetricBlock } from '@/components/madar';
+import { AppBadge, AppButton, AppDateRangePicker, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import { AppBanner, ConfirmDialog, AppLoadingState, AppErrorState, AppEmptyState, useToast } from '@/components/feedback';
+import { FinancialRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
-import { money, numberText } from '@/utils/format';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { extractArray } from '@/utils/data';
+import { dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
 import { useColors } from '@/hooks/useColors';
@@ -33,15 +35,124 @@ type RefundLine = {
 };
 
 export function PartialRefundScreen({ route, navigation }: { route: any; navigation: any }) {
-  const rawSaleId = route.params?.saleId;
-  if (!rawSaleId) {
+  const rawSaleId = route?.params?.saleId;
+  const [pickedSaleId, setPickedSaleId] = useState<number | null>(
+    rawSaleId ? Number(rawSaleId) : null,
+  );
+  const [search, setSearch] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [loadingSales, setLoadingSales] = useState(false);
+  const [salesRows, setSalesRows] = useState<Record<string, unknown>[]>([]);
+  const debouncedSearch = useDebouncedValue(search);
+  const toast = useToast();
+
+  useEffect(() => {
+    if (rawSaleId) setPickedSaleId(Number(rawSaleId));
+  }, [rawSaleId]);
+
+  useEffect(() => {
+    if (pickedSaleId) return;
+    let alive = true;
+    setLoadingSales(true);
+    salesAPI
+      .getAll({
+        per_page: 25,
+        ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+        ...(fromDate ? { from_date: fromDate } : {}),
+        ...(toDate ? { to_date: toDate } : {}),
+      })
+      .then((res) => {
+        if (!alive) return;
+        setSalesRows(extractArray<Record<string, unknown>>(res));
+      })
+      .catch(() => {
+        if (alive) setSalesRows([]);
+      })
+      .finally(() => {
+        if (alive) setLoadingSales(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [pickedSaleId, debouncedSearch, fromDate, toDate]);
+
+  if (!pickedSaleId) {
     return (
-      <AppScreen title="خطأ" onBack={navigation.goBack}>
-        <AppErrorState message="معرّف البيع مفقود" onRetry={navigation.goBack} />
-      </AppScreen>
+      <ListScreenLayout
+        title="إنشاء مرتجع بيع"
+        subtitle="اختر الفاتورة الأصلية لبدء الاسترداد الجزئي أو الكامل"
+        noHeader
+        onBack={navigation.goBack}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="رقم الفاتورة أو اسم العميل..."
+        hero={{
+          eyebrow: 'المبيعات والمرتجعات',
+          title: 'إنشاء مرتجع بيع',
+          subtitle: 'اختر الفاتورة الأصلية لتحديد الأصناف والكميات ومصدر الاسترداد المالي',
+          compact: true,
+        }}
+      >
+        <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.md }}>
+          <AppDateRangePicker
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          {loadingSales ? (
+            <AppLoadingState variant="skeleton" skeletonRows={3} />
+          ) : salesRows.length === 0 ? (
+            <AppEmptyState
+              title="لا توجد فواتير مطابقة"
+              message="عدّل البحث أو النطاق الزمني لاختيار فاتورة بيع."
+            />
+          ) : (
+            <MadarSurface padded={false}>
+              {salesRows.map((row, idx) => {
+                const sid = Number(row.id ?? 0);
+                const status = String(row.status ?? '');
+                const alreadyRefunded = status === 'refunded' || status === 'cancelled';
+                const inv = String(row.invoice_number ?? `#${sid}`);
+                const cust = (row.customer as { name?: string } | undefined)?.name ?? 'عميل نقدي';
+                const dt = row.created_at ? dateText(String(row.created_at)) : '';
+                return (
+                  <FinancialRow
+                    key={`pick-sale-${sid || idx}`}
+                    primary={`فاتورة ${inv}`}
+                    secondary={[cust, dt].filter(Boolean).join(' · ')}
+                    amount={Number(row.total ?? row.grand_total ?? 0)}
+                    currency="ج.م"
+                    status={
+                      <AppBadge
+                        label={alreadyRefunded ? 'مسترد بالكامل' : 'قابلة للاسترداد'}
+                        tone={alreadyRefunded ? 'neutral' : 'info'}
+                      />
+                    }
+                    showDivider={idx < salesRows.length - 1}
+                    onPress={() => {
+                      if (!sid) return;
+                      if (alreadyRefunded) {
+                        toast.error('تم استرداد هذه الفاتورة بالكامل');
+                        return;
+                      }
+                      setPickedSaleId(sid);
+                    }}
+                  />
+                );
+              })}
+            </MadarSurface>
+          )}
+        </View>
+      </ListScreenLayout>
     );
   }
-  return <PartialRefund saleId={Number(rawSaleId)} navigation={navigation} />;
+  return <PartialRefund saleId={pickedSaleId} navigation={navigation} />;
 }
 
 function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any }) {

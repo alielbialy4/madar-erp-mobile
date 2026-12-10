@@ -21,7 +21,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useNetworkStore } from '@/store/networkStore';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
 import { activeExpensePaymentLines, expensePaymentTotals } from '@/utils/expenseFinancials';
-import { dateText, money } from '@/utils/format';
+import { calendarDateText, dateText, money } from '@/utils/format';
 import { todayLocalDateString } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -258,7 +258,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
           {
             title: 'السياق التشغيلي',
             fields: [
-              { label: 'تاريخ الاستحقاق', value: (expense) => dateText(expense.expense_date ?? '') },
+              { label: 'تاريخ الاستحقاق', value: (expense) => calendarDateText(expense.expense_date ?? '') },
               { label: 'الفرع', value: (expense) => expense.branch?.name ?? 'مصروف عام' },
               { label: 'الوردية', value: (expense) => expense.shift?.shift_no ? `وردية #${expense.shift.shift_no}` : expense.shift_id ?? 'لا يرتبط بورديّة' },
               { label: 'سجله', value: (expense) => expense.user?.name ?? '—' },
@@ -414,7 +414,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
       <ConfirmDialog
         visible={payConfirm}
         title="تأكيد الدفعة"
-        message={`سيتم ترحيل ${money(Number(payAmount) || 0)} بتاريخ ${dateText(paidAt)} على الحساب المحدد.`}
+        message={`سيتم ترحيل ${money(Number(payAmount) || 0)} بتاريخ ${calendarDateText(paidAt)} على الحساب المحدد.`}
         confirmLabel="ترحيل الدفعة"
         variant="primary"
         loading={paySubmitting}

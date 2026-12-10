@@ -9,7 +9,7 @@ import { MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/compo
 import { AppErrorState, AppLoadingState, AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { money, dateText, asText } from '@/utils/format';
+import { money, calendarDateText, asText } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
 import { supplierVoucherTypeLabel } from '@/utils/supplierPaymentLabels';
@@ -274,7 +274,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
               <View key={String(purchase.id ?? index)} style={{ gap: spacing.xs, marginBottom: spacing.md }}>
                 <AppListItem
                   title={String(purchase.invoice_number ?? '—')}
-                  subtitle={dateText(String(purchase.purchase_date ?? ''))}
+                  subtitle={calendarDateText(String(purchase.purchase_date ?? ''))}
                   meta={`إجمالي ${money(purchase.total ?? 0)} • متبقي ${money(balance)}`}
                   badge={
                     <AppBadge
@@ -312,7 +312,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
             <AppListItem
               key={String(payment.id ?? index)}
               title={supplierVoucherTypeLabel(payment)}
-              subtitle={dateText(String(payment.payment_date ?? ''))}
+              subtitle={calendarDateText(String(payment.payment_date ?? ''))}
               meta={money(payment.amount ?? 0)}
               badge={
                 <AppBadge

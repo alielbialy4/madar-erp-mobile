@@ -369,3 +369,98 @@ export async function postBlob(url: string, data?: unknown): Promise<Blob> {
   });
   return response.data as Blob;
 }
+
+export type AuthenticatedDownloadTarget = {
+  url: string;
+  headers: Record<string, string>;
+  assertContextFresh: () => Promise<void>;
+};
+
+/**
+ * Resolves a fully-qualified URL and authenticated tenant/branch headers for native
+ * `FileSystem.downloadAsync` transfers while enforcing the same session/branch generation
+ * isolation as `apiClient`.
+ */
+export async function buildAuthenticatedDownloadTarget(
+  url: string,
+  params?: RequestParams,
+): Promise<AuthenticatedDownloadTarget> {
+  const startSessionGeneration = getSessionGeneration();
+  const startBranchGeneration = getBranchGeneration();
+  if (canAttachSessionCredentials() && !isBranchContextReady()) {
+    throw new StaleContextError('انتظر اكتمال التحقق من صلاحية الفرع قبل تحميل الملف.');
+  }
+  const session = canAttachSessionCredentials()
+    ? await secureGet<AuthSession>(storageKeys.authSession)
+    : null;
+  const tenantSlug = await getTenantSlug(session);
+  const locale = await resolveLocaleHeader();
+
+  let normalizedParams: Record<string, unknown> | undefined;
+  if (params && typeof params === 'object' && !Array.isArray(params)) {
+    normalizedParams = {};
+    for (const [k, v] of Object.entries(params)) {
+      if (v === undefined || v === null || v === '') continue;
+      normalizedParams[k] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+    }
+  }
+
+  const explicitParam = normalizeBranchId(normalizedParams?.branch_id);
+  let branchId = explicitParam;
+  if (!branchId) {
+    const mode = await storageGet<'branch' | 'global'>(storageKeys.branchViewMode);
+    if (mode !== 'global') {
+      const activeBranch = await storageGet<Branch>(storageKeys.activeBranch);
+      branchId = normalizeBranchId(activeBranch?.id);
+    }
+  }
+
+  if (startSessionGeneration !== getSessionGeneration() || startBranchGeneration !== getBranchGeneration()) {
+    throw new StaleContextError('تم إلغاء التنزيل قبل بدئه بسبب انتقال الحساب أو الفرع.');
+  }
+
+  const headers: Record<string, string> = {
+    Accept: '*/*',
+    'Accept-Language': locale,
+  };
+  if (tenantSlug) headers['X-Tenant-Slug'] = tenantSlug;
+  if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+  if (branchId) headers['X-Branch-Id'] = branchId;
+
+  const base = String(apiClient.defaults.baseURL ?? env.apiUrl).replace(/\/+$/, '');
+  const path = url.startsWith('/') ? url : `/${url}`;
+  const query = apiClient.getUri({ url: '', params: normalizedParams });
+  const fullUrl = `${base}${path}${query.startsWith('?') ? query : query ? `?${query}` : ''}`;
+
+  const snapshot: RequestContextSnapshot = {
+    tenantSlug: tenantSlug ?? null,
+    branchId: branchId ?? null,
+    explicitBranch: Boolean(explicitParam),
+    token: session?.token ?? null,
+    sessionGeneration: startSessionGeneration,
+    branchGeneration: startBranchGeneration,
+  };
+
+  return {
+    url: fullUrl,
+    headers,
+    assertContextFresh: async () => {
+      const currentSession = await secureGet<AuthSession>(storageKeys.authSession);
+      const currentTenant = await getTenantSlug(currentSession);
+      let stale =
+        snapshot.sessionGeneration !== getSessionGeneration() ||
+        snapshot.branchGeneration !== getBranchGeneration() ||
+        snapshot.token !== (currentSession?.token ?? null) ||
+        snapshot.tenantSlug !== (currentTenant ?? null);
+      if (!stale && !snapshot.explicitBranch) {
+        const mode = await storageGet<'branch' | 'global'>(storageKeys.branchViewMode);
+        const activeBranch = await storageGet<Branch>(storageKeys.activeBranch);
+        const currentBranch = mode === 'global' ? null : normalizeBranchId(activeBranch?.id);
+        stale = snapshot.branchId !== currentBranch;
+      }
+      if (stale) {
+        throw new StaleContextError('تغيّر الحساب أو الفرع أثناء التنزيل؛ أعد التنزيل في السياق الحالي.');
+      }
+    },
+  };
+}

@@ -15,7 +15,7 @@ import { spacing } from '@/constants/spacing';
 const money = (value: unknown) =>
   value === null || value === undefined || value === ''
     ? '—'
-    : Number(value).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    : Number(value).toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const statusLabel = (status: string) => ({ open: 'مفتوحة', closed: 'مغلقة' })[status] ?? status;
 const statusTone = (status: string): 'success' | 'info' | 'neutral' =>

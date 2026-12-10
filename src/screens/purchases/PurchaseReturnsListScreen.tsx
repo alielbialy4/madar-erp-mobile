@@ -13,7 +13,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { usePermissions } from '@/hooks/usePermissions';
 import { extractArray } from '@/utils/data';
-import { asText, dateText, money, numberText } from '@/utils/format';
+import { asText, calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { statusTone } from '@/utils/statusTone';
 import { spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
@@ -265,7 +265,7 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
                     primary={`فاتورة ${invNo}`}
                     secondary={[
                       asText(supplierObj?.name ?? p.supplier_name, 'مورد'),
-                      dateText(asText(p.purchase_date ?? p.created_at, '')),
+                      p.purchase_date ? calendarDateText(asText(p.purchase_date, '')) : dateText(asText(p.created_at, '')),
                     ].join(' · ')}
                     trailing={<AppBadge label={money(p.total ?? 0)} tone="info" />}
                     onPress={

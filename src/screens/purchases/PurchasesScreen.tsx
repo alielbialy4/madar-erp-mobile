@@ -17,7 +17,7 @@ import { useColors } from '@/hooks/useColors';
 import { isTablet } from '@/constants/responsive';
 import { statusTone } from '@/utils/statusTone';
 import { extractArray } from '@/utils/data';
-import { dateText } from '@/utils/format';
+import { calendarDateText, dateText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
@@ -234,7 +234,7 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
               return (
                 <OperationalRow
                   primary={String(item.invoice_number ?? item.reference_no ?? `شراء ${item.id}`)}
-                  secondary={`${dateText(String(item.purchase_date ?? item.created_at ?? ''))} · ${String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? 'مورد')}`}
+                  secondary={`${item.purchase_date ? calendarDateText(String(item.purchase_date)) : dateText(String(item.created_at ?? ''))} · ${String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? 'مورد')}`}
                   amount={Number(item.total ?? item.subtotal ?? 0)}
                   currency="ج.م"
                   statusLabel={String(item.status ?? '—')}

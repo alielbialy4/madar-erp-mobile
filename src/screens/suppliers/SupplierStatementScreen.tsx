@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { suppliersAPI } from '@/api/suppliers';
@@ -10,7 +10,7 @@ import { DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/
 import { AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { money, dateText, asText, numberText } from '@/utils/format';
+import { money, calendarDateText, asText, numberText } from '@/utils/format';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
 import { supplierStatementMovementLabel, statementPaymentTypeLabel } from '@/utils/supplierPaymentLabels';
 import { flexRow } from '@/constants/layout';
@@ -57,17 +57,7 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
     if (exporting) return;
     setExporting(true);
     try {
-      const blob = await suppliersAPI.downloadStatementCsv(id);
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `supplier-${id}-statement.csv`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-      }
+      await suppliersAPI.downloadStatementCsvToDevice(id);
       toast.success('تم تصدير كشف الحساب (CSV)');
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -147,7 +137,7 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
                   <DenseRow
                     key={`${row.type}-${row.date}-${idx}`}
                     primary={asText(row.label, supplierStatementMovementLabel(String(row.type)))}
-                    secondary={`${dateText(String(row.date ?? ''))} · مدين ${money(row.debit ?? 0)} · دائن ${money(row.credit ?? 0)}`}
+                    secondary={`${calendarDateText(String(row.date ?? ''))} · مدين ${money(row.debit ?? 0)} · دائن ${money(row.credit ?? 0)}`}
                     trailing={
                       <AppBadge
                         label={row.purchase_id ? `#${row.purchase_id}` : row.supplier_payment_id ? String(row.supplier_payment_id).slice(0, 8) : '—'}
@@ -209,7 +199,7 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
                   <DenseRow
                     key={String(row.id ?? idx)}
                     primary={statementPaymentTypeLabel(row)}
-                    secondary={`${dateText(String(row.payment_date ?? ''))} · ${money(row.amount ?? 0)}`}
+                    secondary={`${calendarDateText(String(row.payment_date ?? ''))} · ${money(row.amount ?? 0)}`}
                     trailing={<AppBadge label={String(row.payment_method ?? '—')} tone="default" />}
                     showDivider={idx < payments.length - 1}
                   />

@@ -1,5 +1,6 @@
 import type { ListParams } from '@/types/api';
-import { apiClient, get } from './client';
+import { get } from './client';
+import { downloadApiFileToDevice, type SavedFileResult } from '@/utils/fileTransfer';
 
 export type DeliveryFinanceDriverDetail = Record<string, unknown> & {
   driver?: {
@@ -47,25 +48,22 @@ export const deliveryFinanceAPI = {
   alerts: (params?: ListParams) => get('/delivery-finance/alerts', params),
   driverDetail: (driverId: string, params?: ListParams) =>
     get<DeliveryFinanceDriverDetail>(`/delivery-finance/drivers/${driverId}`, params),
-  downloadLiabilitiesCsv: async (params?: ListParams): Promise<Blob> => {
-    const res = await apiClient.get<Blob>('/delivery-finance/export/liabilities', {
-      params,
-      responseType: 'blob',
-    });
-    return res.data;
-  },
-  downloadSettlementsCsv: async (params?: ListParams): Promise<Blob> => {
-    const res = await apiClient.get<Blob>('/delivery-finance/export/settlements', {
-      params,
-      responseType: 'blob',
-    });
-    return res.data;
-  },
-  downloadAlertsCsv: async (params?: ListParams): Promise<Blob> => {
-    const res = await apiClient.get<Blob>('/delivery-finance/export/alerts', {
-      params,
-      responseType: 'blob',
-    });
-    return res.data;
-  },
+  downloadLiabilitiesCsvToDevice: (params?: ListParams): Promise<SavedFileResult> =>
+    downloadApiFileToDevice(
+      '/delivery-finance/export/liabilities',
+      `driver_liabilities_${new Date().toISOString().slice(0, 10)}.csv`,
+      { params },
+    ),
+  downloadSettlementsCsvToDevice: (params?: ListParams): Promise<SavedFileResult> =>
+    downloadApiFileToDevice(
+      '/delivery-finance/export/settlements',
+      `driver_settlements_${new Date().toISOString().slice(0, 10)}.csv`,
+      { params },
+    ),
+  downloadAlertsCsvToDevice: (params?: ListParams): Promise<SavedFileResult> =>
+    downloadApiFileToDevice(
+      '/delivery-finance/export/alerts',
+      `delivery_finance_alerts_${new Date().toISOString().slice(0, 10)}.csv`,
+      { params },
+    ),
 };

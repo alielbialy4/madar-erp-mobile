@@ -14,7 +14,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray, extractData } from '@/utils/data';
-import { asText, dateText, money } from '@/utils/format';
+import { asText, calendarDateText, money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -188,7 +188,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
           <FinancialRow
             primary={asText(item.code)}
             secondary={`${money(item.remaining_balance ?? 0)} / ${money(item.initial_balance ?? 0)}`}
-            meta={[item.expires_at ? `تنتهي ${dateText(String(item.expires_at))}` : null, item.notes ? String(item.notes) : null].filter(Boolean).join(' · ') || undefined}
+            meta={[item.expires_at ? `تنتهي ${calendarDateText(String(item.expires_at))}` : null, item.notes ? String(item.notes) : null].filter(Boolean).join(' · ') || undefined}
             amount={Number(item.remaining_balance ?? 0)}
             currency="ج.م"
             status={<AppBadge label={cardStatusLabel(item.status)} tone={cardStatusTone(item.status)} />}

@@ -13,6 +13,7 @@ import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray, extractData } from '@/utils/data';
 import { dateDaysFromNowLocal, todayLocalDateString } from '@/utils/dateLocal';
+import { normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { useColors } from '@/hooks/useColors';
@@ -77,8 +78,8 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
       setPromotionBranchId(p.branch_id == null ? '' : String(p.branch_id));
       setType(String(p.type ?? 'percentage_discount'));
       setRewardValue(String(p.reward_value ?? ''));
-      setStartDate(String(p.start_date ?? '').slice(0, 10));
-      setEndDate(String(p.end_date ?? '').slice(0, 10));
+      setStartDate(normalizeYmd(p.start_date ? String(p.start_date) : ''));
+      setEndDate(normalizeYmd(p.end_date ? String(p.end_date) : ''));
       setPriority(String(p.priority ?? 0));
       setIsActive(p.is_active !== false);
       const config = p.config && typeof p.config === 'object' ? (p.config as Record<string, unknown>) : {};

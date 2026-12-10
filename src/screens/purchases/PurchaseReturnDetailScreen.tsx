@@ -6,7 +6,7 @@ import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
-import { dateText, money, numberText, asText } from '@/utils/format';
+import { calendarDateText, dateText, money, numberText, asText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -46,7 +46,7 @@ export function PurchaseReturnDetailScreen({ navigation, route }: { navigation: 
             asText((i.purchase as Record<string, unknown>)?.invoice_number ?? i.purchase_id, '—'),
           ltr: true,
         },
-        { label: 'تاريخ المرتجع', value: (i) => dateText(String(i.return_date ?? i.created_at ?? '')) },
+        { label: 'تاريخ المرتجع', value: (i) => (i.return_date ? calendarDateText(String(i.return_date)) : dateText(String(i.created_at ?? ''))) },
         { label: 'الإجمالي', value: (i) => money(i.total ?? 0) },
         { label: 'السبب', value: (i) => asText(i.reason, '—') },
         { label: 'ملاحظات', value: (i) => asText(i.notes, '—') },

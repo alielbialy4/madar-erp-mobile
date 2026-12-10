@@ -15,7 +15,7 @@ import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { asText, dateText, money } from '@/utils/format';
+import { asText, calendarDateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -249,7 +249,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
                   <AppText style={styles.metric}>المدفوع: {money(item.paid_amount ?? 0)}</AppText>
                   <AppText style={styles.remaining}>المتبقي: {money(remaining(item))}</AppText>
                 </View>
-                <AppText style={styles.meta}>الاستحقاق القادم: {dateText(item.next_due_date)}</AppText>
+                <AppText style={styles.meta}>الاستحقاق القادم: {calendarDateText(item.next_due_date)}</AppText>
                 <View style={styles.actions}>
                   <AppButton title="الجدول" size="sm" variant="secondary" onPress={() => void openDetails(item)} />
                   <AppButton title="تسجيل دفعة" size="sm" disabled={!canPay} onPress={() => startPlanPayment(item)} />
@@ -274,7 +274,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
             <MadarSurface>
               <AppText style={styles.customer}>{detailsPlan.customer?.name ?? `#${detailsPlan.customer_id ?? detailsPlan.id}`}</AppText>
               <AppText style={styles.metric}>الإجمالي: {money(detailsPlan.total_amount ?? 0)} • المتبقي: {money(remaining(detailsPlan))}</AppText>
-              {nextDue ? <AppText style={styles.remaining}>التالي: {dateText(nextDue.due_date)} بقيمة {money(installmentRemaining(nextDue))}</AppText> : null}
+              {nextDue ? <AppText style={styles.remaining}>التالي: {calendarDateText(nextDue.due_date)} بقيمة {money(installmentRemaining(nextDue))}</AppText> : null}
             </MadarSurface>
             {detailsError ? <AppEmptyState title="تعذر تحميل الجدول" message={detailsError} /> : null}
             {detailsLoading ? <AppEmptyState title="جاري تحميل جدول الأقساط..." /> : null}
@@ -294,7 +294,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
                     <AppBadge label={asText(row.status)} tone={row.status === 'paid' ? 'success' : 'warning'} />
                     <AppText style={styles.customer}>القسط #{row.installment_no}</AppText>
                   </View>
-                  <AppText style={styles.metric}>تاريخ الاستحقاق: {dateText(row.due_date)}</AppText>
+                  <AppText style={styles.metric}>تاريخ الاستحقاق: {calendarDateText(row.due_date)}</AppText>
                   <AppText style={styles.metric}>المبلغ: {money(row.amount)} • المدفوع: {money(row.paid_amount ?? 0)}</AppText>
                   <AppButton title="دفع القسط" size="sm" disabled={!canPay} onPress={() => startInstallmentPayment(detailsPlan, row)} />
                 </MadarSurface>

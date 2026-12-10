@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
+import { normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 
@@ -51,8 +52,8 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
       setMaxDiscount(c.max_discount_amount != null ? String(c.max_discount_amount) : '');
       setMaxUses(c.max_uses != null ? String(c.max_uses) : '');
       setMaxUsesPerCustomer(c.max_uses_per_customer != null ? String(c.max_uses_per_customer) : '');
-      setStartsAt(c.starts_at ? String(c.starts_at).slice(0, 10) : '');
-      setExpiresAt(c.expires_at ? String(c.expires_at).slice(0, 10) : '');
+      setStartsAt(c.starts_at ? normalizeYmd(String(c.starts_at)) : '');
+      setExpiresAt(c.expires_at ? normalizeYmd(String(c.expires_at)) : '');
       setBranchId(c.branch_id ? String(c.branch_id) : '');
       setIsActive(c.is_active !== false);
     });

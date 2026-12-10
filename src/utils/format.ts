@@ -1,4 +1,22 @@
 import i18n from '@/i18n';
+import { env } from '@/config/env';
+
+const DEFAULT_APP_TIMEZONE = env.timezone || 'Africa/Cairo';
+let runtimeAppTimezone: string = DEFAULT_APP_TIMEZONE;
+
+export function setAppTimezone(tz?: string | null): void {
+  if (!tz) return;
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz });
+    runtimeAppTimezone = tz;
+  } catch {
+    // Ignore invalid IANA timezone identifiers
+  }
+}
+
+export function getAppTimezone(): string {
+  return runtimeAppTimezone;
+}
 
 function defaultCurrencyLabel(): string {
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
@@ -27,8 +45,14 @@ function activeDateLocale(): string {
 }
 
 const PURE_YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-/** Laravel `date` casts serialize local midnight as UTC ISO (e.g. T00Z, or Egypt/Riyadh T21/T22/T23:00:00.000000Z). */
-const DATE_CAST_UTC_RE = /^(\d{4}-\d{2}-\d{2})[T ](00|21|22|23):00:00(?:\.\d+)?Z?$/i;
+/**
+ * Laravel `date` casts serialize local midnight as UTC ISO (e.g. T00Z, or Egypt/Riyadh T21/T22/T23:00:00.000000Z).
+ * Used ONLY by `apiDateToYmd` / `calendarDateText` for known calendar-date columns so real transaction timestamps
+ * at 00:00 / 21:00 / 22:00 / 23:00 never lose their time component in `dateText`.
+ */
+const DATE_CAST_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](00|21|22|23):00:00(?:\.\d+)?Z?$/i;
+/** Timezone-free wall-clock datetime strings returned by some endpoints (e.g. `2026-12-10 14:35:00`). */
+const WALL_CLOCK_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/;
 
 export function apiDateToYmd(value?: string | null): string | null {
   if (!value) return null;
@@ -46,34 +70,80 @@ export function apiDateToYmd(value?: string | null): string | null {
       return local.toISOString().slice(0, 10);
     }
   }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: getAppTimezone(),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(parsed);
+  }
   return null;
 }
 
+/**
+ * Formats a pure business calendar date (`expense_date`, `purchase_date`, `due_date`, `start_date`,
+ * `end_date`, `expires_at`, `hire_date`, etc.) as a calendar date WITHOUT a time of day, restoring
+ * Laravel UTC-shifted `date` casts (`2026-12-09T21:00:00.000000Z` -> `10 Dec 2026`).
+ */
+export function calendarDateText(value?: string | null): string {
+  if (!value) return '—';
+  const ymd = apiDateToYmd(value);
+  if (!ymd) return String(value);
+  const [year, month, day] = ymd.split('-').map(Number);
+  const noonUtc = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  if (Number.isNaN(noonUtc.getTime())) return String(value);
+  return new Intl.DateTimeFormat(activeDateLocale(), {
+    timeZone: 'UTC',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(noonUtc);
+}
+
+/**
+ * Formats transaction timestamps (`created_at`, `opened_at`, `closed_at`, `occurred_at`, `paid_at`,
+ * `sale_date`, `settled_at`, etc.) WITH date and `hour:minute` preserved in the active app timezone.
+ * Only bare `YYYY-MM-DD` strings (which carry no time component at all) omit the time portion.
+ */
 export function dateText(value?: string | null): string {
   if (!value) return '—';
   const trimmed = String(value).trim();
   const locale = activeDateLocale();
-  const ymd = apiDateToYmd(trimmed);
-  if (ymd) {
-    const [year, month, day] = ymd.split('-').map(Number);
-    const localDate = new Date(year, month - 1, day);
-    if (!Number.isNaN(localDate.getTime())) {
-      return localDate.toLocaleDateString(locale, {
+
+  if (PURE_YMD_RE.test(trimmed)) {
+    return calendarDateText(trimmed);
+  }
+
+  const wallMatch = WALL_CLOCK_DATETIME_RE.exec(trimmed);
+  if (wallMatch) {
+    const [, y, m, d, hh, mm, ss] = wallMatch;
+    const wallUtc = new Date(
+      Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss ?? 0)),
+    );
+    if (!Number.isNaN(wallUtc.getTime())) {
+      return new Intl.DateTimeFormat(locale, {
+        timeZone: 'UTC',
         year: 'numeric',
         month: 'short',
         day: 'numeric',
-      });
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(wallUtc);
     }
   }
+
   const date = new Date(trimmed);
   if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString(locale, {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: getAppTimezone(),
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  });
+  }).format(date);
 }
 
 export function asText(value: unknown, fallback = '—'): string {

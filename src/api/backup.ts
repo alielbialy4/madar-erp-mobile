@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import { downloadApiFileToDevice, type SavedFileResult } from '@/utils/fileTransfer';
 
 export type DatabaseBackupCreateResponse = {
   status?: string;
@@ -15,10 +16,8 @@ export const backupAPI = {
     const response = await apiClient.post<DatabaseBackupCreateResponse>('/backups/database');
     return response.data;
   },
-  downloadBackupBlob: async (filename: string): Promise<Blob> => {
-    const response = await apiClient.get<Blob>(`/backups/${encodeURIComponent(filename)}/download`, {
-      responseType: 'blob',
-    });
-    return response.data;
-  },
+  downloadBackupFile: async (filename: string, dialogTitle?: string): Promise<SavedFileResult> =>
+    downloadApiFileToDevice(`/backups/${encodeURIComponent(filename)}/download`, filename, {
+      dialogTitle: dialogTitle ?? filename,
+    }),
 };

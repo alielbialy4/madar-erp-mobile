@@ -11,7 +11,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { hasPermission } from '@/utils/permissions';
-import { dateText, money } from '@/utils/format';
+import { calendarDateText, money } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import type { Coupon } from '@/types/api';
@@ -113,7 +113,7 @@ export function CouponsScreen({ navigation }: { navigation: any }) {
           ].filter(Boolean).join(' · ');
           const meta = [
             item.max_uses ? `الاستخدام: ${item.used_count ?? 0}/${item.max_uses}` : `الاستخدام: ${item.used_count ?? 0}`,
-            item.expires_at ? `ينتهي ${dateText(item.expires_at)}` : null,
+            item.expires_at ? `ينتهي ${calendarDateText(item.expires_at)}` : null,
           ].filter(Boolean).join(' · ');
           return (
             <EntityRow

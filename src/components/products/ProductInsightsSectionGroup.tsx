@@ -17,7 +17,7 @@ type Props = {
 };
 
 function formatStep(step: number): string {
-  return step.toLocaleString('ar-EG');
+  return step.toLocaleString('ar-EG-u-nu-latn');
 }
 
 export function ProductInsightsSectionGroup({ title, subtitle, step, isFirst, columns = 1, children }: Props) {

@@ -124,17 +124,7 @@ export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: a
     setExporting(true);
     try {
       const { page: _p, per_page: _pp, ...exportParams } = queryParams;
-      const blob = await deliveryFinanceAPI.downloadSettlementsCsv(exportParams);
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `driver_settlements_${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-      }
+      await deliveryFinanceAPI.downloadSettlementsCsvToDevice(exportParams);
       toast.success('تم تصدير سجل التسويات (CSV)');
     } catch (err) {
       toast.error(normalizeApiError(err).message);

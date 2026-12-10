@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
 import { AppButton, AppText as Text } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
-import { useToast } from '@/components/feedback';
+import { useAppDialog, useToast } from '@/components/feedback';
 import { backupAPI } from '@/api/backup';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
@@ -18,7 +18,9 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
   const c = useColors();
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const dialog = useAppDialog();
   const [loading, setLoading] = useState(false);
+  const [redownloading, setRedownloading] = useState(false);
   const [lastFilename, setLastFilename] = useState<string | null>(null);
 
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
@@ -43,6 +45,8 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
         creating: t('Creating...', { defaultValue: 'Création en cours...' }),
         success: t('Backup created successfully', { defaultValue: 'Sauvegarde créée avec succès' }),
         lastCreated: 'Dernier fichier généré',
+        redownload: 'Télécharger à nouveau / Partager',
+        savedTitle: 'Fichier enregistré',
       }
     : lang.startsWith('en')
       ? {
@@ -65,6 +69,8 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
           creating: t('Creating...', { defaultValue: 'Creating...' }),
           success: t('Backup created successfully', { defaultValue: 'Backup created successfully' }),
           lastCreated: 'Last generated file',
+          redownload: 'Download / Share again',
+          savedTitle: 'File saved',
         }
       : {
           eyebrow: 'النظام والأمان',
@@ -78,7 +84,20 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
           creating: 'جاري إنشاء النسخة...',
           success: 'تم إنشاء النسخة الاحتياطية بنجاح',
           lastCreated: 'آخر ملف تم إنشاؤه',
+          redownload: 'تنزيل / مشاركة الملف مرة أخرى',
+          savedTitle: 'تم حفظ الملف',
         };
+
+  const triggerCrossPlatformDownload = async (filename: string) => {
+    const saved = await backupAPI.downloadBackupFile(filename, copy.title);
+    if (!saved.shared && saved.uri) {
+      await dialog.alert({
+        title: copy.savedTitle,
+        message: saved.uri,
+        tone: 'info',
+      });
+    }
+  };
 
   const handleDatabaseBackup = async () => {
     setLoading(true);
@@ -88,24 +107,26 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
       if (response?.status === 'success' && filename) {
         setLastFilename(filename);
         toast.success(copy.success);
-        if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
-          const blob = await backupAPI.downloadBackupBlob(filename);
-          const url = window.URL.createObjectURL(new Blob([blob]));
-          const link = document.createElement('a');
-          link.href = url;
-          link.setAttribute('download', filename);
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          window.URL.revokeObjectURL(url);
-        }
+        await triggerCrossPlatformDownload(filename);
       } else {
-        toast.error(response?.message || 'تعذر إنشاء النسخة الاحتياطية');
+        toast.error(response?.message || t('Failed to create backup', { defaultValue: 'تعذر إنشاء النسخة الاحتياطية' }));
       }
     } catch (error) {
       toast.error(normalizeApiError(error).message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRedownload = async () => {
+    if (!lastFilename || redownloading) return;
+    setRedownloading(true);
+    try {
+      await triggerCrossPlatformDownload(lastFilename);
+    } catch (error) {
+      toast.error(normalizeApiError(error).message);
+    } finally {
+      setRedownloading(false);
     }
   };
 
@@ -161,6 +182,14 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
             <Text translate={false} style={[styles.lastFileName, { color: c.text }]}>
               {lastFilename}
             </Text>
+            <AppButton
+              title={copy.redownload}
+              size="sm"
+              variant="outline"
+              loading={redownloading}
+              disabled={loading || redownloading}
+              onPress={() => void handleRedownload()}
+            />
           </View>
         ) : null}
       </MadarSurface>

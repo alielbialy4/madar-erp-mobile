@@ -17,8 +17,8 @@ import { useNetworkStore } from '@/store/networkStore';
 import { spacing } from '@/constants/spacing';
 import { extractArray } from '@/utils/data';
 import { isManualExpenseCategory } from '@/utils/expenseCategories';
-import { dateText } from '@/utils/format';
-import { todayLocalDateString } from '@/utils/dateLocal';
+import { calendarDateText } from '@/utils/format';
+import { normalizeYmd, todayLocalDateString } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import type { ExpenseCategory, RecurringExpense, RecurringExpensePage } from '@/types/expenses';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -141,8 +141,8 @@ export function RecurringExpensesScreen({ navigation }: Props) {
       description: item.description ?? '',
       amount: String(item.amount),
       frequency: item.frequency,
-      start_date: String(item.start_date ?? '').slice(0, 10),
-      end_date: String(item.end_date ?? '').slice(0, 10),
+      start_date: normalizeYmd(item.start_date ?? ''),
+      end_date: normalizeYmd(item.end_date ?? ''),
       reference_number: item.reference_number ?? '',
       notes: item.notes ?? '',
       is_active: item.is_active !== false,
@@ -276,7 +276,7 @@ export function RecurringExpensesScreen({ navigation }: Props) {
               secondary={`${item.category?.name ?? 'بدون تصنيف'} · ${frequencyLabel(item.frequency)}`}
               meta={[
                 item.branch?.name ?? 'فرع محدد',
-                `الاستحقاق القادم ${dateText(item.next_date ?? '')}`,
+                `الاستحقاق القادم ${calendarDateText(item.next_date ?? '')}`,
                 item.financial_account_id ? item.financialAccount?.name ?? item.financial_account?.name ?? 'دفع تلقائي' : 'يُنشأ كمستحق',
               ].join(' · ')}
               amount={item.amount}

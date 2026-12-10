@@ -1,0 +1,62 @@
+{
+  "campaign": "MADAR Mobile — Second-Pass Deep Parity Review & Missing Functionality Closure",
+  "baseCommit": "ef037c2809a565aac79fdc1b461b8556950229b1",
+  "updatedAt": "2026-12-10T15:40:00.000Z",
+  "batches": [
+    {
+      "id": "SP-1",
+      "title": "Cross-platform file I/O (Backup, Import/Export, Reports, Statements, Delivery Finance) & Date-vs-Timestamp Separation",
+      "status": "IMPLEMENTED",
+      "discrepanciesFixed": [
+        "Created src/utils/fileTransfer.ts + buildAuthenticatedDownloadTarget in src/api/client.ts supporting Android/iOS (expo-file-system, expo-sharing, expo-document-picker with tenant/branch/bearer isolation) + Expo Web",
+        "Replaced Web-only Blob/DOM downloads in BackupInfoScreen, ImportExportScreen, SupplierStatementScreen, DeliveryFinanceLiabilitiesScreen, DeliveryFinanceSettlementsScreen, DeliveryFinanceAlertsScreen, and ReportExportActions",
+        "Replaced Web-only <input type=file> restriction in ImportExportScreen with cross-platform pickSpreadsheetDocument + uploadDocument; added XLSX template download, job result download, error CSV download, preview_sample inspection, and fixed preview_ready confirm from job history rows",
+        "Separated calendarDateText (using apiDateToYmd for pure DATE columns) from dateText (preserving hour:minute in tenant timezone for transaction timestamps without misclassifying 00/21/22/23:00:00 timestamps)",
+        "Fixed normalizeYmd in src/utils/dateLocal.ts and 6 edit forms (UserFormScreen, PromotionFormScreen, RecurringExpensesScreen, CouponFormScreen, PayrollAdjustmentsScreen, useProductForm) so Laravel UTC-shifted date casts (T21/T22/T23:00:00Z) never lose 1 day on edit",
+        "Standardized Latin numerals (ar-EG-u-nu-latn) and timezone-aware todayLocalDateString across BudgetFormScreen, RegisterSessionDetailScreen, RegisterReconciliationScreen, PayrollRunDetailScreen, PayrollAdjustmentsScreen, AttendanceRecordsScreen, AttendanceTodayScreen, and ProductInsightsSectionGroup"
+      ]
+    },
+    {
+      "id": "SP-2",
+      "title": "Auth, Dashboard, POS, Offline POS, Dining, Waiter, Kitchen & Incoming Ordering Control-Level Parity",
+      "status": "IN PROGRESS",
+      "discrepanciesFixed": []
+    },
+    {
+      "id": "SP-3",
+      "title": "Products, Categories, Raw Materials, Units, Recipes, Modifiers, Inventory, Warehouses, Transfers, Adjustments, Counts & Manufacturing",
+      "status": "NOT STARTED",
+      "discrepanciesFixed": []
+    },
+    {
+      "id": "SP-4",
+      "title": "Suppliers, Purchases, Purchase Returns, Sales, Layaway, Sales Returns, Customers & Delivery/Drivers/Delivery Finance",
+      "status": "NOT STARTED",
+      "discrepanciesFixed": []
+    },
+    {
+      "id": "SP-5",
+      "title": "Financial Accounts, Payments Ledger, Vaults, Expenses, Recurring Expenses, Budgets, Shifts & Multi-Register",
+      "status": "NOT STARTED",
+      "discrepanciesFixed": []
+    },
+    {
+      "id": "SP-6",
+      "title": "HR, Employees, Attendance, Payroll, Users, Roles, Promotions, Coupons & Gift Cards",
+      "status": "NOT STARTED",
+      "discrepanciesFixed": []
+    },
+    {
+      "id": "SP-7",
+      "title": "Reports (all 49), Settings, Branches, Print Hub, Intelligence, Sales Channels, Activity Logs & Client Diagnostics",
+      "status": "NOT STARTED",
+      "discrepanciesFixed": []
+    },
+    {
+      "id": "SP-8",
+      "title": "Trilingual (ar/en/fr) Terminology Audit, Edit Field-Preservation Verification & Live Expo Web Browser Exercises",
+      "status": "NOT STARTED",
+      "discrepanciesFixed": []
+    }
+  ]
+}

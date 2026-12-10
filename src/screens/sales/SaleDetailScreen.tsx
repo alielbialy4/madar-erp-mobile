@@ -9,7 +9,7 @@ import { ConfirmDialog, AppErrorState } from '@/components/feedback';
 import { AppScreen } from '@/components/layout';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import type { Sale } from '@/types/api';
-import { dateText, money, numberText } from '@/utils/format';
+import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
 import { extractData } from '@/utils/data';
@@ -270,7 +270,7 @@ export function SaleDetail({
                       key={String(line.id ?? line.client_line_id ?? index)}
                       primary={line.account_name || paymentTypeLabel(line.payment_method) || 'حساب الدفع'}
                       secondary={[line.provider_name, line.masked_identifier, line.reference].filter(Boolean).join(' · ') || undefined}
-                      meta={dateText(line.payment_date)}
+                      meta={calendarDateText(line.payment_date)}
                       amount={line.amount}
                       currency="ج.م"
                       showDivider={index < (sale.payment_lines?.length ?? 0) - 1}

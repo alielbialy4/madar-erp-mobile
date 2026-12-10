@@ -15,7 +15,7 @@ import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { asText, dateText, money } from '@/utils/format';
+import { asText, calendarDateText, dateText, money } from '@/utils/format';
 import { canCreateSupplierPayment, canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
 import {
   completeIdempotencyAttempt,
@@ -342,7 +342,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
                 {item.vault?.name ?? 'بدون خزنة'}
               </Text>
               <Text style={styles.meta}>
-                {dateText(item.payment_date ?? item.paid_at ?? item.created_at)} • بواسطة {item.creator?.name ?? '—'}
+                {item.payment_date ? calendarDateText(item.payment_date) : dateText(item.paid_at ?? item.created_at)} • بواسطة {item.creator?.name ?? '—'}
               </Text>
               {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
               {canReverse && !reversed ? (

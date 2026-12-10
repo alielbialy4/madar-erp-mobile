@@ -11,7 +11,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { hasPermission } from '@/utils/permissions';
-import { asText, dateText, money } from '@/utils/format';
+import { asText, calendarDateText, money } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
@@ -112,8 +112,8 @@ export function PromotionsScreen({ navigation }: { navigation: any }) {
             ? branches.find((b) => String(b.id) === String(item.branch_id))?.name ?? (viewMode === 'global' ? String(item.branch_id) : '')
             : 'كل الفروع';
           const meta = [
-            dateText(asText(item.start_date, '')),
-            item.end_date ? `→ ${dateText(asText(item.end_date, ''))}` : null,
+            calendarDateText(asText(item.start_date, '')),
+            item.end_date ? `→ ${calendarDateText(asText(item.end_date, ''))}` : null,
             bName || null,
           ].filter(Boolean).join(' ');
           return (

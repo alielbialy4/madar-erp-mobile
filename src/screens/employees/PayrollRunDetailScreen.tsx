@@ -24,7 +24,7 @@ import { hasPermission } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
 
 const money = (value: unknown) =>
-  Number(value ?? 0).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  Number(value ?? 0).toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const statusLabel = (status: string) =>
   ({ draft: 'مسودة', approved: 'معتمد', partially_paid: 'مدفوع جزئياً', paid: 'مدفوع', cancelled: 'ملغي' })[status] ??

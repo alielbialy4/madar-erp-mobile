@@ -112,17 +112,7 @@ export function DeliveryFinanceAlertsScreen({ navigation }: { navigation: any })
     if (exporting || rows.length === 0) return;
     setExporting(true);
     try {
-      const blob = await deliveryFinanceAPI.downloadAlertsCsv(queryParams);
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `delivery_finance_alerts_${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-      }
+      await deliveryFinanceAPI.downloadAlertsCsvToDevice(queryParams);
       toast.success('تم تصدير التنبيهات (CSV)');
     } catch (err) {
       toast.error(normalizeApiError(err).message);

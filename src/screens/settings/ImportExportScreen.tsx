@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
 import { AppBadge, AppButton, AppSelect, AppText as Text } from '@/components/ui';
-import { AppEmptyState, AppInlineAlert, useToast } from '@/components/feedback';
+import { AppEmptyState, AppInlineAlert, useAppDialog, useToast } from '@/components/feedback';
 import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
 import {
   importExportAPI,
@@ -12,6 +12,11 @@ import {
   type ImportExportModuleInfo,
   type ImportExportOperation,
 } from '@/api/importExport';
+import {
+  pickSpreadsheetDocument,
+  type PickedImportDocument,
+  type SavedFileResult,
+} from '@/utils/fileTransfer';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -27,7 +32,32 @@ function statusTone(status: string): 'default' | 'success' | 'warning' | 'danger
   return 'neutral';
 }
 
-function formatModuleLabel(key: string, riskClass: string, lang: string): string {
+function formatStatusLabel(status: string, lang: string): string {
+  const isEn = lang.startsWith('en');
+  const isFr = lang.startsWith('fr');
+  const labels: Record<string, { ar: string; en: string; fr: string }> = {
+    uploaded: { ar: 'تم الرفع', en: 'Uploaded', fr: 'Téléversé' },
+    validating: { ar: 'قيد التحقق', en: 'Validating', fr: 'Validation' },
+    preview_processing: { ar: 'تجهيز المعاينة', en: 'Preparing preview', fr: 'Préparation aperçu' },
+    preview_ready: { ar: 'جاهز للمعاينة', en: 'Preview ready', fr: 'Aperçu prêt' },
+    confirmed: { ar: 'تم التأكيد', en: 'Confirmed', fr: 'Confirmé' },
+    processing: { ar: 'قيد المعالجة', en: 'Processing', fr: 'En cours' },
+    completed: { ar: 'مكتمل', en: 'Completed', fr: 'Terminé' },
+    failed: { ar: 'فشل', en: 'Failed', fr: 'Échoué' },
+    error: { ar: 'خطأ', en: 'Error', fr: 'Erreur' },
+  };
+  const entry = labels[status];
+  if (!entry) return status;
+  return isFr ? entry.fr : isEn ? entry.en : entry.ar;
+}
+
+function formatOperationTypeLabel(type: 'import' | 'export', lang: string): string {
+  if (lang.startsWith('fr')) return type === 'import' ? 'Import' : 'Export';
+  if (lang.startsWith('en')) return type === 'import' ? 'Import' : 'Export';
+  return type === 'import' ? 'استيراد' : 'تصدير';
+}
+
+function formatModuleNameOnly(key: string, lang: string): string {
   const isEn = lang.startsWith('en');
   const isFr = lang.startsWith('fr');
   const moduleNames: Record<string, { ar: string; en: string; fr: string }> = {
@@ -37,10 +67,22 @@ function formatModuleLabel(key: string, riskClass: string, lang: string): string
     customers: { ar: 'العملاء', en: 'Customers', fr: 'Clients' },
     suppliers: { ar: 'الموردون', en: 'Suppliers', fr: 'Fournisseurs' },
     expenses: { ar: 'المصروفات', en: 'Expenses', fr: 'Dépenses' },
-    inventory_opening_balances: { ar: 'أرصدة المخزون الافتتاحية', en: 'Opening Inventory Balances', fr: 'Soldes initiaux de stock' },
+    inventory_opening_balances: {
+      ar: 'أرصدة المخزون الافتتاحية',
+      en: 'Opening Inventory Balances',
+      fr: 'Soldes initiaux de stock',
+    },
     sales: { ar: 'المبيعات', en: 'Sales', fr: 'Ventes' },
     purchases: { ar: 'المشتريات', en: 'Purchases', fr: 'Achats' },
   };
+  const modEntry = moduleNames[key];
+  return modEntry ? (isFr ? modEntry.fr : isEn ? modEntry.en : modEntry.ar) : key;
+}
+
+function formatModuleLabel(key: string, riskClass: string, lang: string): string {
+  const isEn = lang.startsWith('en');
+  const isFr = lang.startsWith('fr');
+  const modText = formatModuleNameOnly(key, lang);
   const riskNames: Record<string, { ar: string; en: string; fr: string }> = {
     normal: { ar: 'عادي', en: 'Standard', fr: 'Standard' },
     low: { ar: 'منخفض', en: 'Low risk', fr: 'Risque faible' },
@@ -48,9 +90,7 @@ function formatModuleLabel(key: string, riskClass: string, lang: string): string
     high: { ar: 'حساس', en: 'High sensitivity', fr: 'Sensibilité élevée' },
     financial: { ar: 'مالي', en: 'Financial', fr: 'Financier' },
   };
-  const modEntry = moduleNames[key];
   const riskEntry = riskNames[riskClass];
-  const modText = modEntry ? (isFr ? modEntry.fr : isEn ? modEntry.en : modEntry.ar) : key;
   const riskText = riskEntry ? (isFr ? riskEntry.fr : isEn ? riskEntry.en : riskEntry.ar) : riskClass;
   return riskText ? `${modText} (${riskText})` : modText;
 }
@@ -80,34 +120,26 @@ function formatCommitPolicy(policy: string, lang: string): string {
   return isFr ? entry.fr : isEn ? entry.en : entry.ar;
 }
 
-function triggerBlobDownload(blob: Blob, filename: string) {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') return;
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.URL.revokeObjectURL(url);
-}
-
-export function ImportExportScreen({ navigation }: { navigation: { goBack: () => void; canGoBack?: () => boolean } }) {
+export function ImportExportScreen({
+  navigation,
+}: {
+  navigation: { goBack: () => void; canGoBack?: () => boolean };
+}) {
   const c = useColors();
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const dialog = useAppDialog();
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
 
   const [modules, setModules] = useState<ImportExportModuleInfo[]>([]);
   const [jobs, setJobs] = useState<ImportExportOperation[]>([]);
   const [moduleKey, setModuleKey] = useState('categories');
   const [mode, setMode] = useState('create_update');
-  const [webFile, setWebFile] = useState<File | null>(null);
+  const [pickedFile, setPickedFile] = useState<PickedImportDocument | null>(null);
   const [active, setActive] = useState<ImportExportOperation | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const copy = lang.startsWith('fr')
     ? {
@@ -124,8 +156,10 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
         createUpdate: t('importExport.createUpdate', { defaultValue: 'Création + mise à jour' }),
         commitPolicy: t('importExport.commitPolicy', { defaultValue: 'Politique de validation' }),
         importSection: t('importExport.import', { defaultValue: 'Importer' }),
-        downloadTemplate: t('importExport.downloadTemplate', { defaultValue: 'Télécharger le modèle CSV' }),
+        downloadTemplateCsv: t('importExport.downloadTemplate', { defaultValue: 'Modèle CSV' }),
+        downloadTemplateXlsx: 'Modèle XLSX',
         chooseFile: 'Choisir un fichier (.csv / .xlsx)',
+        clearFile: 'Effacer',
         uploadValidate: t('importExport.uploadValidate', { defaultValue: 'Téléverser et valider' }),
         confirmImport: t('importExport.confirmImport', { defaultValue: 'Confirmer l’importation' }),
         exportSection: t('importExport.export', { defaultValue: 'Exporter' }),
@@ -136,7 +170,21 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
         }),
         historySection: t('importExport.history', { defaultValue: 'Opérations récentes' }),
         emptyHistory: t('importExport.emptyHistory', { defaultValue: 'Aucune opération récente' }),
+        emptyHistoryHint: t('importExport.emptyHistoryHint', {
+          defaultValue: 'Importez ou exportez un module pour suivre la progression ici.',
+        }),
         resume: t('importExport.resume', { defaultValue: 'Reprendre' }),
+        downloadResult: 'Télécharger',
+        downloadErrors: 'Erreurs CSV',
+        createStat: t('importExport.create', { defaultValue: 'Créer' }),
+        updateStat: t('importExport.update', { defaultValue: 'Mettre à jour' }),
+        skipStat: t('importExport.skip', { defaultValue: 'Ignorer' }),
+        errorStat: t('importExport.errors', { defaultValue: 'Erreurs' }),
+        pauseHint: t('importExport.notBackground', {
+          defaultValue: 'Le traitement se met en pause si vous quittez cette page — utilisez Reprendre ci-dessous.',
+        }),
+        previewSampleTitle: 'Aperçu des lignes validées',
+        savedTitle: 'Fichier enregistré',
       }
     : lang.startsWith('en')
       ? {
@@ -153,8 +201,10 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
           createUpdate: t('importExport.createUpdate', { defaultValue: 'Create + update' }),
           commitPolicy: t('importExport.commitPolicy', { defaultValue: 'Commit policy' }),
           importSection: t('importExport.import', { defaultValue: 'Import' }),
-          downloadTemplate: t('importExport.downloadTemplate', { defaultValue: 'Download CSV template' }),
+          downloadTemplateCsv: t('importExport.downloadTemplate', { defaultValue: 'CSV template' }),
+          downloadTemplateXlsx: 'XLSX template',
           chooseFile: 'Choose file (.csv / .xlsx)',
+          clearFile: 'Clear',
           uploadValidate: t('importExport.uploadValidate', { defaultValue: 'Upload & validate' }),
           confirmImport: t('importExport.confirmImport', { defaultValue: 'Confirm import' }),
           exportSection: t('importExport.export', { defaultValue: 'Export' }),
@@ -165,7 +215,21 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
           }),
           historySection: t('importExport.history', { defaultValue: 'Recent operations' }),
           emptyHistory: t('importExport.emptyHistory', { defaultValue: 'No recent operations' }),
+          emptyHistoryHint: t('importExport.emptyHistoryHint', {
+            defaultValue: 'Import or export a module to see progress and resume paused jobs here.',
+          }),
           resume: t('importExport.resume', { defaultValue: 'Resume' }),
+          downloadResult: 'Download',
+          downloadErrors: 'Errors CSV',
+          createStat: t('importExport.create', { defaultValue: 'Create' }),
+          updateStat: t('importExport.update', { defaultValue: 'Update' }),
+          skipStat: t('importExport.skip', { defaultValue: 'Skip' }),
+          errorStat: t('importExport.errors', { defaultValue: 'Errors' }),
+          pauseHint: t('importExport.notBackground', {
+            defaultValue: 'Processing pauses if you leave this page — use Resume below.',
+          }),
+          previewSampleTitle: 'Validated preview sample',
+          savedTitle: 'File saved',
         }
       : {
           eyebrow: 'النظام والبيانات',
@@ -178,8 +242,10 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
           createUpdate: 'إنشاء + تحديث',
           commitPolicy: 'سياسة الاعتماد',
           importSection: 'الاستيراد',
-          downloadTemplate: 'تنزيل قالب CSV',
+          downloadTemplateCsv: 'تنزيل قالب CSV',
+          downloadTemplateXlsx: 'تنزيل قالب XLSX',
           chooseFile: 'اختيار ملف (.csv / .xlsx)',
+          clearFile: 'مسح الملف',
           uploadValidate: 'رفع والتحقق',
           confirmImport: 'تأكيد الاستيراد',
           exportSection: 'التصدير',
@@ -188,8 +254,29 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
           largeCsvHint: 'للحجوم الكبيرة يُوصى بصيغة CSV.',
           historySection: 'العمليات الأخيرة',
           emptyHistory: 'لا توجد عمليات استيراد أو تصدير حديثة',
+          emptyHistoryHint: 'استورد أو صدّر أي وحدة لمتابعة التقدم واستئناف العمليات المتوقفة هنا.',
           resume: 'استئناف',
+          downloadResult: 'تنزيل الملف',
+          downloadErrors: 'تنزيل الأخطاء',
+          createStat: 'إنشاء',
+          updateStat: 'تحديث',
+          skipStat: 'تخطي',
+          errorStat: 'أخطاء',
+          pauseHint: 'يتوقف التنفيذ مؤقتاً عند مغادرة الصفحة — استخدم زر استئناف للمتابعة.',
+          previewSampleTitle: 'معاينة الصفوف قبل الاعتماد',
+          savedTitle: 'تم حفظ الملف',
         };
+
+  const notifySaved = async (saved: SavedFileResult) => {
+    toast.success(saved.filename);
+    if (!saved.shared && saved.uri) {
+      await dialog.alert({
+        title: copy.savedTitle,
+        message: saved.uri,
+        tone: 'info',
+      });
+    }
+  };
 
   const refresh = useCallback(async () => {
     try {
@@ -212,47 +299,39 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
 
   const selected = modules.find((m) => m.key === moduleKey);
 
-  const handlePickWebFile = () => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') {
-      toast.error('رفع ملفات الاستيراد الجماعي مدعوم عبر المتصفح (Expo Web / سطح المكتب).');
-      return;
+  const handlePickDocument = async () => {
+    try {
+      const doc = await pickSpreadsheetDocument();
+      if (doc) {
+        setPickedFile(doc);
+        setError(null);
+      }
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
     }
-    if (!fileInputRef.current) {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.csv,.xlsx';
-      input.onchange = (ev) => {
-        const target = ev.target as HTMLInputElement;
-        setWebFile(target.files?.[0] ?? null);
-      };
-      fileInputRef.current = input;
-    }
-    fileInputRef.current.value = '';
-    fileInputRef.current.click();
   };
 
-  const handleDownloadTemplate = async () => {
+  const handleDownloadTemplate = async (format: 'csv' | 'xlsx') => {
     try {
-      const res = await importExportAPI.downloadTemplate(moduleKey, 'csv');
-      triggerBlobDownload(res.data, `${moduleKey}_template.csv`);
-      toast.success(`${moduleKey}_template.csv`);
+      const saved = await importExportAPI.downloadTemplateToDevice(moduleKey, format);
+      await notifySaved(saved);
     } catch (err) {
       setError(normalizeApiError(err).message);
     }
   };
 
   const startImport = async () => {
-    if (!webFile) return;
+    if (!pickedFile) return;
     setBusy(true);
     setError(null);
     try {
-      const uploaded = await importExportAPI.uploadWebFile(moduleKey, webFile, mode);
+      const uploaded = await importExportAPI.uploadDocument(moduleKey, pickedFile, mode);
       let op = uploaded.data;
       setActive(op);
       op = await runImportExportChunkLoop(op, importExportAPI.processPreviewChunk, setActive);
       setActive(op);
       if (op.status !== 'preview_ready') {
-        setError(op.error_message || 'تعذر تجهيز معاينة الاستيراد');
+        setError(op.error_message || t('importExport.previewFailed', { defaultValue: 'تعذر تجهيز معاينة الاستيراد' }));
       }
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -262,12 +341,14 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
     }
   };
 
-  const confirmAndProcess = async () => {
-    if (!active) return;
+  const confirmAndProcess = async (targetOp?: ImportExportOperation) => {
+    const opToConfirm = targetOp ?? active;
+    if (!opToConfirm) return;
     setBusy(true);
     setError(null);
     try {
-      const confirmed = await importExportAPI.confirm(active.id);
+      setActive(opToConfirm);
+      const confirmed = await importExportAPI.confirm(opToConfirm.id);
       let op = confirmed.data;
       setActive(op);
       op = await runImportExportChunkLoop(op, importExportAPI.processNextChunk, setActive);
@@ -282,6 +363,10 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
   };
 
   const resumeJob = async (job: ImportExportOperation) => {
+    if (job.status === 'preview_ready') {
+      await confirmAndProcess(job);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -301,6 +386,34 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
     }
   };
 
+  const handleDownloadJobResult = async (job: ImportExportOperation) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const ext = job.format === 'xlsx' ? 'xlsx' : 'csv';
+      const fallback = job.filename || `${job.module_key}_export.${ext}`;
+      const saved = await importExportAPI.downloadResultToDevice(job.id, fallback);
+      await notifySaved(saved);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDownloadJobErrors = async (job: ImportExportOperation) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await importExportAPI.downloadErrorsToDevice(job.id, job.module_key);
+      await notifySaved(saved);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const startExport = async (format: 'csv' | 'xlsx') => {
     setBusy(true);
     setError(null);
@@ -311,9 +424,11 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
       op = await runImportExportChunkLoop(op, importExportAPI.processNextChunk, setActive);
       setActive(op);
       if (op.status === 'completed') {
-        const blobRes = await importExportAPI.downloadResult(op.id);
-        triggerBlobDownload(blobRes.data, `${moduleKey}_export.${format}`);
-        toast.success(`${moduleKey}_export.${format}`);
+        const saved = await importExportAPI.downloadResultToDevice(
+          op.id,
+          `${moduleKey}_export.${format}`,
+        );
+        await notifySaved(saved);
       }
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -393,25 +508,42 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
         <MadarSurface style={styles.sectionCard}>
           <View style={styles.actionsRow}>
             <AppButton
-              title={copy.downloadTemplate}
+              title={copy.downloadTemplateCsv}
               variant="outline"
               size="sm"
               disabled={!selected?.supports_import || busy}
               icon={<MaterialIcons name="download" size={16} color={c.text} />}
-              onPress={() => void handleDownloadTemplate()}
+              onPress={() => void handleDownloadTemplate('csv')}
             />
             <AppButton
-              title={webFile ? webFile.name : copy.chooseFile}
+              title={copy.downloadTemplateXlsx}
+              variant="outline"
+              size="sm"
+              disabled={!selected?.supports_import || busy}
+              icon={<MaterialIcons name="table-view" size={16} color={c.text} />}
+              onPress={() => void handleDownloadTemplate('xlsx')}
+            />
+            <AppButton
+              title={pickedFile ? pickedFile.name : copy.chooseFile}
               variant="secondary"
               size="sm"
               disabled={!selected?.supports_import || busy}
               icon={<MaterialIcons name="attach-file" size={16} color={c.text} />}
-              onPress={handlePickWebFile}
+              onPress={() => void handlePickDocument()}
             />
+            {pickedFile ? (
+              <AppButton
+                title={copy.clearFile}
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onPress={() => setPickedFile(null)}
+              />
+            ) : null}
             <AppButton
               title={copy.uploadValidate}
               size="sm"
-              disabled={!webFile || busy || !selected?.supports_import}
+              disabled={!pickedFile || busy || !selected?.supports_import}
               loading={busy}
               icon={<MaterialIcons name="upload" size={16} color={c.primaryForeground} />}
               onPress={() => void startImport()}
@@ -422,7 +554,7 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
                 variant="success"
                 size="sm"
                 disabled={busy}
-                onPress={() => void confirmAndProcess()}
+                onPress={() => void confirmAndProcess(active)}
               />
             ) : null}
           </View>
@@ -430,7 +562,7 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
           {active ? (
             <View style={[styles.progressBox, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
               <View style={styles.progressHeader}>
-                <AppBadge label={active.status} tone={statusTone(active.status)} />
+                <AppBadge label={formatStatusLabel(active.status, lang)} tone={statusTone(active.status)} />
                 <Text numeric translate={false} style={[styles.progressCount, { color: c.text }]}>
                   {`${active.processed}/${active.total} (${progressPct}%)`}
                 </Text>
@@ -443,9 +575,53 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
                   ]}
                 />
               </View>
-              <Text translate={false} style={[styles.progressSummary, { color: c.textMuted }]}>
-                {`+${active.created} · ~${active.updated} · -${active.skipped} · !${active.failed}`}
+              <Text style={[styles.progressSummaryLabeled, { color: c.textMuted }]}>
+                {`${copy.createStat}: ${active.created} · ${copy.updateStat}: ${active.updated} · ${copy.skipStat}: ${active.skipped} · ${copy.errorStat}: ${active.failed}`}
               </Text>
+              {['processing', 'preview_processing', 'validating', 'confirmed'].includes(active.status) ? (
+                <Text style={[styles.policyNote, { color: c.textMuted }]}>{copy.pauseHint}</Text>
+              ) : null}
+              <View style={styles.actionsRow}>
+                {active.type === 'export' && (active.status === 'completed' || active.download_ready) ? (
+                  <AppButton
+                    title={copy.downloadResult}
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onPress={() => void handleDownloadJobResult(active)}
+                  />
+                ) : null}
+                {active.failed > 0 ? (
+                  <AppButton
+                    title={copy.downloadErrors}
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onPress={() => void handleDownloadJobErrors(active)}
+                  />
+                ) : null}
+              </View>
+
+              {Array.isArray(active.preview_sample) && active.preview_sample.length > 0 ? (
+                <View style={styles.previewBox}>
+                  <Text style={[styles.policyNote, { color: c.text }]}>{copy.previewSampleTitle}</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={{ gap: 4 }}>
+                      {active.preview_sample.slice(0, 5).map((sampleRow, sIdx) => (
+                        <Text
+                          key={`preview-${sIdx}`}
+                          translate={false}
+                          style={[styles.previewRowText, { color: c.textMuted }]}
+                        >
+                          {Object.entries(sampleRow)
+                            .map(([k, v]) => `${k}: ${v == null ? '—' : String(v)}`)
+                            .join(' | ')}
+                        </Text>
+                      ))}
+                    </View>
+                  </ScrollView>
+                </View>
+              ) : null}
             </View>
           ) : null}
         </MadarSurface>
@@ -481,7 +657,7 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
       >
         <MadarSurface padded={false}>
           {jobs.length === 0 ? (
-            <AppEmptyState title={copy.emptyHistory} />
+            <AppEmptyState title={copy.emptyHistory} message={copy.emptyHistoryHint} />
           ) : (
             jobs.map((job, idx) => {
               const resumable = [
@@ -491,23 +667,49 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
                 'confirmed',
                 'preview_ready',
               ].includes(job.status);
+              const canDownloadResult =
+                job.type === 'export' && (job.status === 'completed' || Boolean(job.download_ready));
+              const canDownloadErrors = Number(job.failed ?? 0) > 0;
+              const hasTrailing = resumable || canDownloadResult || canDownloadErrors;
               return (
                 <DenseRow
                   key={job.id}
                   height={rowHeight.operational}
                   showDivider={idx < jobs.length - 1}
-                  primary={job.module_key}
-                  secondary={`${job.type} · ${job.processed}/${job.total}`}
-                  status={<AppBadge label={job.status} tone={statusTone(job.status)} />}
+                  primary={formatModuleNameOnly(job.module_key, lang)}
+                  secondary={`${formatOperationTypeLabel(job.type, lang)} · ${job.processed}/${job.total}`}
+                  status={<AppBadge label={formatStatusLabel(job.status, lang)} tone={statusTone(job.status)} />}
                   trailing={
-                    resumable ? (
-                      <AppButton
-                        title={job.status === 'preview_ready' ? copy.confirmImport : copy.resume}
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onPress={() => void (job.status === 'preview_ready' ? confirmAndProcess() : resumeJob(job))}
-                      />
+                    hasTrailing ? (
+                      <View style={styles.actionsRow}>
+                        {resumable ? (
+                          <AppButton
+                            title={job.status === 'preview_ready' ? copy.confirmImport : copy.resume}
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onPress={() => void resumeJob(job)}
+                          />
+                        ) : null}
+                        {canDownloadResult ? (
+                          <AppButton
+                            title={copy.downloadResult}
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onPress={() => void handleDownloadJobResult(job)}
+                          />
+                        ) : null}
+                        {canDownloadErrors ? (
+                          <AppButton
+                            title={copy.downloadErrors}
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onPress={() => void handleDownloadJobErrors(job)}
+                          />
+                        ) : null}
+                      </View>
                     ) : undefined
                   }
                 />
@@ -570,9 +772,18 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 3,
   },
-  progressSummary: {
-    ...textLtr,
+  progressSummaryLabeled: {
+    ...textStart,
     fontSize: typography.caption,
     fontFamily: fonts.medium,
+  },
+  previewBox: {
+    gap: 4,
+    paddingTop: spacing.xs,
+  },
+  previewRowText: {
+    ...textLtr,
+    fontSize: typography.caption,
+    fontFamily: fonts.regular,
   },
 });

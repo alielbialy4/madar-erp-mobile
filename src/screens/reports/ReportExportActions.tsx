@@ -1,30 +1,17 @@
 import React, { useState } from 'react';
-import { Platform, View } from 'react-native';import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
+import { View } from 'react-native';
 import { AppButton } from '@/components/ui';
 import { reportsAPI } from '@/api/reports';
 import type { ReportDefinition, ReportFilters } from '@/reports/types';
 import { spacing } from '@/constants/spacing';
 import { normalizeApiError } from '@/utils/errors';
+import { saveBlobToDevice } from '@/utils/fileTransfer';
 import { useToast, useAppDialog } from '@/components/feedback';
 
 type Props = {
   definition: ReportDefinition;
   filters: ReportFilters;
 };
-
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = String(reader.result ?? '');
-      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-      resolve(base64);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-}
 
 export function ReportExportActions({ definition, filters }: Props) {
   const toast = useToast();
@@ -52,37 +39,16 @@ export function ReportExportActions({ definition, filters }: Props) {
       const blob = await reportsAPI.exportReport(definition.exportType!, format, buildExportFilters());
       const ext = format === 'pdf' ? 'pdf' : 'xlsx';
       const filename = `report-${definition.id}-${filters.to_date}.${ext}`;
-
-      if (Platform.OS === 'web' && typeof document !== 'undefined') {
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = filename;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-        URL.revokeObjectURL(url);
-        return;
-      }
-
-      const base64 = await blobToBase64(blob);
-      const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
-      if (!dir) {
-        toast.error('تعذر الوصول إلى مجلد الملفات على الجهاز.');
-        return;
-      }
-      const path = `${dir}${filename}`;
-      await FileSystem.writeAsStringAsync(path, base64, { encoding: FileSystem.EncodingType.Base64 });
-      const canShare = await Sharing.isAvailableAsync();
-      if (!canShare) {
-        await dialog.alert({ title: 'تم الحفظ', message: `تم حفظ الملف في:\n${path}`, tone: 'info' });
-        return;
-      }
-      await Sharing.shareAsync(path, {
-        mimeType: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      const saved = await saveBlobToDevice(blob, filename, {
+        mimeType:
+          format === 'pdf'
+            ? 'application/pdf'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         dialogTitle: definition.title,
-        UTI: format === 'pdf' ? 'com.adobe.pdf' : 'org.openxmlformats.spreadsheetml.sheet',
       });
+      if (!saved.shared && saved.uri) {
+        await dialog.alert({ title: 'تم الحفظ', message: `تم حفظ الملف في:\n${saved.uri}`, tone: 'info' });
+      }
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {

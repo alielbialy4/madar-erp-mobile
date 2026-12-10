@@ -19,7 +19,7 @@ import { DetailScreen } from '@/screens/shared/DetailScreen';
 import type { Customer, CustomerAddress, DeliveryZone } from '@/types/api';
 import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { dateText, money } from '@/utils/format';
+import { calendarDateText, dateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
@@ -754,7 +754,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                   <AppListItem
                     key={String(row.id)}
                     title={paymentEntryLabel(row.entry_type)}
-                    subtitle={dateText(row.payment_date ?? row.created_at)}
+                    subtitle={row.payment_date ? calendarDateText(row.payment_date) : dateText(row.created_at)}
                     meta={`${money(row.amount)}${row.invoice_number ? ` • ${row.invoice_number}` : ''}${row.vault_name ? ` • ${row.vault_name}` : ''}`}
                   />
                 ))}

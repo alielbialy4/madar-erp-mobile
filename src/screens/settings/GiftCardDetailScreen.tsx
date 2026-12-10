@@ -10,7 +10,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
-import { money, dateText } from '@/utils/format';
+import { money, calendarDateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
@@ -84,7 +84,7 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
         <View style={{ gap: spacing.md }}>
           <DocumentHeader
             title={String(card.code ?? 'بطاقة هدية')}
-            subtitle={`من ${money(card.initial_balance ?? 0)}${card.expires_at ? ` · ينتهي ${dateText(String(card.expires_at))}` : ''}`}
+            subtitle={`من ${money(card.initial_balance ?? 0)}${card.expires_at ? ` · ينتهي ${calendarDateText(String(card.expires_at))}` : ''}`}
             statusLabel={cardStatusLabel(status)}
             statusTone={tone}
             amount={Number(card.remaining_balance ?? 0)}
@@ -94,7 +94,7 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
             <MadarSurface padded={false}>
               <AppListItem title="الكود" subtitle={String(card.code)} badge={<AppBadge label={cardStatusLabel(status)} tone={tone} />} />
               <AppListItem title="الرصيد المتبقي" meta={money(card.remaining_balance ?? 0)} subtitle={`الأصلي: ${money(card.initial_balance ?? 0)}`} />
-              <AppListItem title="الصلاحية" subtitle={card.expires_at ? dateText(String(card.expires_at)) : 'غير محدد'} />
+              <AppListItem title="الصلاحية" subtitle={card.expires_at ? calendarDateText(String(card.expires_at)) : 'غير محدد'} />
               {branch?.name ? <AppListItem title="الفرع" subtitle={branch.name} /> : null}
               {purchasedBy?.name ? <AppListItem title="العميل المشتري" subtitle={purchasedBy.name} /> : null}
               {card.notes ? <AppListItem title="ملاحظات" subtitle={String(card.notes)} /> : null}

@@ -1,6 +1,6 @@
 import type { Product } from '@/types/api';
 import type { MetricKind } from './ProductInsightsMetric';
-import { money, numberText, dateText, asText } from '@/utils/format';
+import { money, numberText, calendarDateText, asText } from '@/utils/format';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
 import { priceDefiningRange } from '@/utils/posUnitPrice';
 import { getProductQuantity } from './productUtils';
@@ -86,14 +86,14 @@ export function buildPricingFields(product: Product, isRawMaterial: boolean): De
     if (product.promotional_start_date) {
       fields.push({
         label: 'بداية العرض',
-        value: dateText(product.promotional_start_date),
+        value: calendarDateText(product.promotional_start_date),
         kind: 'date',
       });
     }
     if (product.promotional_end_date) {
       fields.push({
         label: 'نهاية العرض',
-        value: dateText(product.promotional_end_date),
+        value: calendarDateText(product.promotional_end_date),
         kind: 'date',
       });
     }

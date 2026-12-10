@@ -15,7 +15,7 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useAuthStore } from '@/store/authStore';
 import { canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
 import { extractArray } from '@/utils/data';
-import { dateText, money, numberText } from '@/utils/format';
+import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { todayLocalDateString } from '@/utils/dateLocal';
 import { createUuid } from '@/utils/uuid';
@@ -234,7 +234,7 @@ export function PurchaseDetail({
       loader={loadPurchase}
       fields={[
         { label: 'رقم الفاتورة', value: (item) => String(item.invoice_number ?? item.reference_no ?? '—'), ltr: true },
-        { label: 'التاريخ', value: (item) => dateText(String(item.purchase_date ?? item.created_at ?? '')) },
+        { label: 'التاريخ', value: (item) => (item.purchase_date ? calendarDateText(String(item.purchase_date)) : dateText(String(item.created_at ?? ''))) },
         { label: 'المورد', value: (item) => String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? '—') },
         { label: 'المستودع', value: (item) => String((item.warehouse as { name?: string } | undefined)?.name ?? item.warehouse_name ?? '—') },
         { label: 'المجموع الفرعي', value: (item) => money(item.subtotal ?? item.total ?? 0) },
@@ -261,7 +261,7 @@ export function PurchaseDetail({
             <DocumentHeader
               title={String(purchase.invoice_number ?? purchase.reference_no ?? `شراء #${id}`)}
               subtitle={String((purchase.supplier as { name?: string } | undefined)?.name ?? purchase.supplier_name ?? 'مورد')}
-              meta={dateText(String(purchase.purchase_date ?? purchase.created_at ?? ''))}
+              meta={purchase.purchase_date ? calendarDateText(String(purchase.purchase_date)) : dateText(String(purchase.created_at ?? ''))}
               statusLabel={String(purchase.status ?? '—')}
               amount={total}
               currency="ج.م"
@@ -342,7 +342,7 @@ export function PurchaseDetail({
                           <AppListItem
                             title={`${String(event.label_ar ?? event.payment_type_label ?? event.payment_type ?? 'دفعة')} · ${money(event.amount ?? 0)}`}
                             subtitle={[
-                              dateText(String(event.date ?? event.payment_date ?? '')),
+                              event.payment_date ? calendarDateText(String(event.payment_date)) : dateText(String(event.date ?? '')),
                               isReversed ? 'معكوسة' : null,
                               event.notes ? String(event.notes) : null,
                             ].filter(Boolean).join(' · ')}

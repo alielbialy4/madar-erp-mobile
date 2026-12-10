@@ -14,7 +14,7 @@ import { spacing } from '@/constants/spacing';
 const money = (value: unknown) =>
   value === null || value === undefined || value === ''
     ? '—'
-    : Number(value).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    : Number(value).toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function RegisterReconciliationScreen({ navigation }: { navigation: any }) {
   const toast = useToast();

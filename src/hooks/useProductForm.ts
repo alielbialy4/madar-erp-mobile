@@ -17,6 +17,7 @@ import {
   validateOptionGroups,
 } from '@/components/products/productFormUtils';
 import { extractArray, extractData } from '@/utils/data';
+import { normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
 import { buildRawMaterialSpecs } from '@/utils/productRawMaterialSpecs';
@@ -285,8 +286,8 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         setFeatured(Boolean(p.featured));
         setIsPromotional(Boolean(p.is_promotional));
         setPromotionalPrice(String(parseApiMoneyFirst(p.promotional_price) ?? ''));
-        setPromoStart(p.promotional_start_date ?? '');
-        setPromoEnd(p.promotional_end_date ?? '');
+        setPromoStart(normalizeYmd(p.promotional_start_date));
+        setPromoEnd(normalizeYmd(p.promotional_end_date));
         setRemoteImage(p.image ?? null);
         const pWithLegacyUnit = p as Product & {
           base_unit?: { id?: number; name?: string; factor_to_base?: number; selling_price?: number | string | null; barcode?: string | null } | string | null;

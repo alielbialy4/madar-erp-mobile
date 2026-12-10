@@ -92,17 +92,7 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
     if (exporting || rows.length === 0) return;
     setExporting(true);
     try {
-      const blob = await deliveryFinanceAPI.downloadLiabilitiesCsv(queryParams);
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `driver_liabilities_${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-      }
+      await deliveryFinanceAPI.downloadLiabilitiesCsvToDevice(queryParams);
       toast.success('تم تصدير التزامات التوصيل (CSV)');
     } catch (err) {
       toast.error(normalizeApiError(err).message);

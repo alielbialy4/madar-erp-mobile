@@ -189,7 +189,7 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
       deleteLabel="حذف"
       heroTitle={budget?.name || form.name || 'موازنة'}
       heroSubtitle={budget ? `${budget.year} • ${budget.scope === 'company' ? 'الشركة' : budget.branch?.name || 'فرع'}` : 'إعداد موازنة سنوية'}
-      heroAmount={budget ? `الإجمالي: ${Number(budget.annual_total ?? revenue + expenses).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined}
+      heroAmount={budget ? `الإجمالي: ${Number(budget.annual_total ?? revenue + expenses).toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined}
       actions={budget && canManage ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {budget.status !== 'closed' ? <AppButton title="تعبئة من الفعلي" variant="outline" size="sm" loading={busy} onPress={() => void runAction('seed')} /> : null}
@@ -209,8 +209,8 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
       {budget ? (
         <>
           <FormSection title="ملخص سنوي" icon="insights">
-            <AppText>الإيرادات المخططة: {revenue.toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
-            <AppText>المصروفات المخططة: {expenses.toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
+            <AppText>الإيرادات المخططة: {revenue.toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
+            <AppText>المصروفات المخططة: {expenses.toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
           </FormSection>
           <FormSection title="خطوط الموازنة" subtitle="اختر شهراً ثم عدّل كل خط. هذه خطوة هاتفية مكافئة لجدول الويب السنوي." icon="calendar-month">
             <AppSelect label="الشهر" value={String(month)} options={monthOptions} onChange={(value) => setMonth(Number(value))} />

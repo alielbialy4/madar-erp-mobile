@@ -16,7 +16,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { isTablet } from '@/constants/responsive';
 import { useWindowDimensions } from 'react-native';
 import { extractArray } from '@/utils/data';
-import { dateText, money, numberText } from '@/utils/format';
+import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { expensePaymentTotals } from '@/utils/expenseFinancials';
 import {
   EMPTY_EXPENSE_FILTERS,
@@ -187,7 +187,7 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
                     primary={item.category?.name ?? `مصروف #${item.id}`}
                     secondary={item.description?.trim() || 'بدون وصف'}
                     meta={[
-                      dateText(item.expense_date ?? item.created_at ?? ''),
+                      item.expense_date ? calendarDateText(item.expense_date) : dateText(item.created_at ?? ''),
                       globalView ? item.branch?.name ?? 'مصروف عام' : null,
                       paymentSourceLabel(item),
                       payment.remaining > 0 ? `متبقي ${money(payment.remaining)}` : 'مسدد',

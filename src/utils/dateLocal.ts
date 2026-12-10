@@ -1,3 +1,5 @@
+import { env } from '@/config/env';
+
 /**
  * Location-agnostic Plain Calendar Date utilities (YYYY-MM-DD).
  * Never round-trips calendar dates through UTC instants (eliminates timezone off-by-one drift).
@@ -45,6 +47,18 @@ export function dateToLocalDateString(date: Date): string {
 }
 
 export function todayLocalDateString(): string {
+  const tz = env.timezone || 'Africa/Cairo';
+  try {
+    const formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+  } catch {
+    // Fallback to device local wall-clock
+  }
   return dateToLocalDateString(new Date());
 }
 
@@ -60,13 +74,26 @@ export function dateDaysFromNowLocal(days: number): string {
   return dateToLocalDateString(d);
 }
 
+const DATE_CAST_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](00|21|22|23):00:00(?:\.\d+)?Z?$/i;
+
 /**
- * Normalizes any API/input date string ("2026-12-10", "2026-12-10T00:00:00.000000Z", "2026-12-10 14:20:00")
- * into a strict valid YYYY-MM-DD calendar string, or "" when empty/invalid.
+ * Normalizes any API/input date string ("2026-12-10", "2026-12-09T21:00:00.000000Z" Laravel date-cast,
+ * "2026-12-10T00:00:00.000000Z") into a strict valid YYYY-MM-DD calendar string, or "" when empty/invalid.
  */
 export function normalizeYmd(value?: string | null): string {
   if (!value) return '';
   const trimmed = String(value).trim();
+  const castMatch = DATE_CAST_UTC_RE.exec(trimmed);
+  if (castMatch) {
+    const hour = Number(castMatch[2]);
+    if (hour > 0) {
+      const utc = new Date(trimmed.endsWith('Z') || trimmed.endsWith('z') ? trimmed : `${trimmed.replace(' ', 'T')}Z`);
+      if (!Number.isNaN(utc.getTime())) {
+        const restored = new Date(utc.getTime() + (24 - hour) * 3_600_000);
+        return restored.toISOString().slice(0, 10);
+      }
+    }
+  }
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
   if (!match) return '';
   const year = Number(match[1]);

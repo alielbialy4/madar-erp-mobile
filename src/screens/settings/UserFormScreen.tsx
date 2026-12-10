@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
+import { normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { flexRow } from '@/constants/layout';
@@ -96,8 +97,8 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
         setJobTitle(String(emp.job_title ?? ''));
         setDepartment(String(emp.department ?? ''));
         setEmploymentStatus(String(emp.employment_status ?? 'active'));
-        setHireDate(String(emp.hire_date ?? '').slice(0, 10));
-        setTerminationDate(String(emp.termination_date ?? '').slice(0, 10));
+        setHireDate(normalizeYmd(emp.hire_date ? String(emp.hire_date) : ''));
+        setTerminationDate(normalizeYmd(emp.termination_date ? String(emp.termination_date) : ''));
         setBranchIds(Array.isArray(emp.branch_ids) ? emp.branch_ids.map(String) : []);
         setEmployeeType(String(emp.employee_type ?? 'salary'));
         setBaseSalary(emp.base_salary != null ? String(emp.base_salary) : '');

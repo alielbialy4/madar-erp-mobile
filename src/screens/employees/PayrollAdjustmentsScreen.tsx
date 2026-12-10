@@ -12,17 +12,9 @@ import { AppSwipeRow } from '@/components/ui/AppSwipeRow';
 import { useAuthStore } from '@/store/authStore';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { todayLocalDateString } from '@/utils/dateLocal';
+import { calendarDateText, money } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
-
-const todayLocalDateString = () => {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${m}-${day}`;
-};
-
-const money = (value: unknown) =>
-  Number(value ?? 0).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const statusLabel = (status: string) =>
   ({ pending: 'معلق', applied: 'مطبق', approved: 'معتمد', cancelled: 'ملغي' })[status] ?? status;
@@ -197,7 +189,7 @@ export function PayrollAdjustmentsScreen() {
           >
             <FinancialRow
               primary={item.user?.name ?? `#${item.user_id ?? '—'}`}
-              secondary={`${item.type === 'incentive' ? 'حافز' : 'خصم'} · ${String(item.effective_date).slice(0, 10)}${item.reason ? ` · ${item.reason}` : ''}`}
+              secondary={`${item.type === 'incentive' ? 'حافز' : 'خصم'} · ${calendarDateText(item.effective_date ? String(item.effective_date) : '')}${item.reason ? ` · ${item.reason}` : ''}`}
               meta={money(item.amount)}
               amount={item.type === 'incentive' ? Number(item.amount ?? 0) : -Number(item.amount ?? 0)}
               currency="ج.م"

@@ -13,6 +13,8 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { todayLocalDateString } from '@/utils/dateLocal';
+import { calendarDateText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
 
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
@@ -31,13 +33,6 @@ const STATUS_TONES: Record<AttendanceStatus, 'success' | 'danger' | 'warning' | 
   half_day: 'info',
   leave: 'neutral',
   holiday: 'neutral',
-};
-
-const todayLocalDateString = () => {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${m}-${day}`;
 };
 
 export function AttendanceRecordsScreen() {
@@ -196,7 +191,7 @@ export function AttendanceRecordsScreen() {
         keyExtractor={(item) => item.date}
         renderItem={({ item }) => (
           <DenseRow
-            primary={item.date}
+            primary={calendarDateText(item.date)}
             secondary={`${STATUS_LABELS.present}: ${item.present} · ${STATUS_LABELS.absent}: ${item.absent} · ${STATUS_LABELS.late}: ${item.late}${item.half_day ? ` · نصف يوم: ${item.half_day}` : ''}${item.leave ? ` · إجازة: ${item.leave}` : ''}${item.holiday ? ` · عطلة: ${item.holiday}` : ''}`}
             meta={`الإجمالي: ${item.total}`}
             onPress={() => void openDay(item.date)}

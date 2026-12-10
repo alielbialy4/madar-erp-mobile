@@ -11,6 +11,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { todayLocalDateString } from '@/utils/dateLocal';
 import { hasPermission } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
 
@@ -24,13 +25,6 @@ type RowState = {
 };
 
 const needsCheckIn = (status: AttendanceStatus) => status === 'present' || status === 'late' || status === 'half_day';
-
-const todayLocalDateString = () => {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${m}-${day}`;
-};
 
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
   present: 'حاضر',

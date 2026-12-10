@@ -132,6 +132,7 @@ export type Product = {
   description?: string | null;
   selling_price?: number | string;
   cost_price?: number | string | null;
+  avg_cost?: number | string | null;
   category_id?: number | null;
   category?: { id: number; name: string } | null;
   image?: string | null;

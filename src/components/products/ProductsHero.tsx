@@ -30,6 +30,7 @@ type Props = {
     promo?: string;
     metaSuffix?: string;
   };
+  statItems?: { label: string; value: string | number; tone?: 'default' | 'success' | 'warning' | 'danger' }[];
   compact?: boolean;
   /** Light stats row only — no PremiumHeroPanel (phone list header). */
   statsOnly?: boolean;
@@ -54,6 +55,7 @@ export function ProductsHero({
   subtitle,
   addLabel = 'منتج جديد',
   statLabels,
+  statItems,
   compact: compactProp,
   statsOnly = false,
   showActions = false,
@@ -68,12 +70,20 @@ export function ProductsHero({
       : 'إدارة الأسعار والباركود والمخزون — الترتيب يظهر في نقطة البيع.');
 
   const badges = (
-    <>
-      <HeroStatPill label={statLabels?.total ?? 'محمّل'} value={totalCount} compact />
-      <HeroStatPill label={statLabels?.low ?? 'منخفض'} value={lowStockCount} tone="warning" compact />
-      <HeroStatPill label={statLabels?.out ?? 'نفد'} value={outOfStockCount} tone="danger" compact />
-      <HeroStatPill label={statLabels?.promo ?? 'عروض'} value={promoCount} tone="success" compact />
-    </>
+    statItems ? (
+      <>
+        {statItems.map((item) => (
+          <HeroStatPill key={item.label} label={item.label} value={item.value} tone={item.tone} compact />
+        ))}
+      </>
+    ) : (
+      <>
+        <HeroStatPill label={statLabels?.total ?? 'محمّل'} value={totalCount} compact />
+        <HeroStatPill label={statLabels?.low ?? 'منخفض'} value={lowStockCount} tone="warning" compact />
+        <HeroStatPill label={statLabels?.out ?? 'نفد'} value={outOfStockCount} tone="danger" compact />
+        <HeroStatPill label={statLabels?.promo ?? 'عروض'} value={promoCount} tone="success" compact />
+      </>
+    )
   );
 
   const actions = (

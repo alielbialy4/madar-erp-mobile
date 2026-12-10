@@ -41,6 +41,14 @@ const emptyRow = (): ProductRecipeInput => ({
   is_active: true,
 });
 
+const RECIPE_INGREDIENT_ROLES = new Set(['raw_material', 'packaging_material', 'semi_finished']);
+
+function canUseAsRecipeIngredient(product: Product): boolean {
+  return product.track_inventory !== false && (
+    product.is_recipe_ingredient === true || RECIPE_INGREDIENT_ROLES.has(String(product.product_role ?? ''))
+  );
+}
+
 export function ProductRecipeBuilder({
   recipes,
   onChange,
@@ -82,6 +90,7 @@ export function ProductRecipeBuilder({
         const list = extractArray<Product>(res).filter(
           (p) =>
             inventoryModeOf(p) === 'stock_product' &&
+            canUseAsRecipeIngredient(p) &&
             (!currentProductId || Number(p.id) !== Number(currentProductId)),
         );
         setSearchResults(list);
@@ -152,7 +161,7 @@ export function ProductRecipeBuilder({
         ? {
             id: ingredient.id,
             name: ingredient.name,
-            avg_cost: ingredient.cost_price,
+            avg_cost: ingredient.avg_cost ?? ingredient.cost_price,
             cost_price: ingredient.cost_price,
             units: ingredient.units,
           }

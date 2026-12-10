@@ -46,7 +46,8 @@ const ACTIVE_LABELS: Record<string, string> = { '1': 'نشط', '0': 'غير نش
 const SORT_LABELS: Record<string, string> = {
   name: 'الاسم', barcode: 'الباركود', category: 'التصنيف', cost_price: 'سعر التكلفة',
   selling_price: 'سعر البيع', stock_quantity: 'الكمية المتاحة', inventory_mode: 'نوع المخزون',
-  active: 'الحالة', featured: 'التمييز',
+  active: 'الحالة', featured: 'التمييز', product_role: 'نوع الخامة', avg_cost: 'متوسط التكلفة',
+  min_stock_alert: 'حد تنبيه المخزون',
 };
 const RAW_ROLE_LABELS: Record<string, string> = {
   raw_material: 'خامات',

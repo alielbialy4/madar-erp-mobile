@@ -110,6 +110,15 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
     };
   }, [isRawMaterials, items, stats]);
 
+  const rawMaterialStatItems = useMemo(() => {
+    if (!isRawMaterials) return undefined;
+    return [
+      { label: 'الخامات', value: stats.total },
+      { label: 'نشط', value: (items as Product[]).filter((product) => product.active !== false).length, tone: 'success' as const },
+      { label: 'منخفض', value: stats.low, tone: 'warning' as const },
+    ];
+  }, [isRawMaterials, items, stats.low, stats.total]);
+
   const categoryHint = useMemo(() => {
     if (!filters.category_id) return null;
     return categories.find((cat) => String(cat.id) === filters.category_id)?.name ?? null;
@@ -130,6 +139,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
     title: isRawMaterials ? 'الخامات / المواد الخام' : undefined,
     addLabel: isRawMaterials ? 'خامة جديدة' : undefined,
     statLabels: isRawMaterials ? { promo: 'دفعات', metaSuffix: 'خامة في القائمة' } : undefined,
+    statItems: rawMaterialStatItems,
     eyebrow: isRawMaterials ? 'المخزون' : undefined,
     subtitle: isRawMaterials ? 'خامات الشراء والوصفات منفصلة عن كتالوج البيع.' : undefined,
   };

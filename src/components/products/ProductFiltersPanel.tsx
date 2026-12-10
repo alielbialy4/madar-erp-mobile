@@ -55,18 +55,28 @@ export function ProductFiltersPanel({ categories, filters, onChange, resultCount
     { key: '1', label: 'نشط' },
     { key: '0', label: 'غير نشط' },
   ];
-  const sortOptions = [
-    { value: '', label: 'الترتيب الافتراضي' },
-    { value: 'name', label: 'الاسم' },
-    { value: 'barcode', label: 'الباركود' },
-    { value: 'category', label: 'التصنيف' },
-    { value: 'cost_price', label: 'سعر التكلفة' },
-    { value: 'selling_price', label: 'سعر البيع' },
-    { value: 'stock_quantity', label: 'الكمية المتاحة' },
-    { value: 'inventory_mode', label: 'نوع المخزون' },
-    { value: 'active', label: 'الحالة' },
-    { value: 'featured', label: 'التمييز' },
-  ];
+  const sortOptions = rawMaterialMode
+    ? [
+        { value: '', label: 'الترتيب الافتراضي' },
+        { value: 'name', label: 'الاسم' },
+        { value: 'product_role', label: 'نوع الخامة' },
+        { value: 'stock_quantity', label: 'الكمية المتاحة' },
+        { value: 'avg_cost', label: 'متوسط التكلفة' },
+        { value: 'min_stock_alert', label: 'حد تنبيه المخزون' },
+        { value: 'active', label: 'الحالة' },
+      ]
+    : [
+        { value: '', label: 'الترتيب الافتراضي' },
+        { value: 'name', label: 'الاسم' },
+        { value: 'barcode', label: 'الباركود' },
+        { value: 'category', label: 'التصنيف' },
+        { value: 'cost_price', label: 'سعر التكلفة' },
+        { value: 'selling_price', label: 'سعر البيع' },
+        { value: 'stock_quantity', label: 'الكمية المتاحة' },
+        { value: 'inventory_mode', label: 'نوع المخزون' },
+        { value: 'active', label: 'الحالة' },
+        { value: 'featured', label: 'التمييز' },
+      ];
 
   const isSidebar = layout === 'sidebar';
 

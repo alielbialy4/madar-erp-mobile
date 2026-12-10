@@ -25,7 +25,7 @@ import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
 import { dateText, money } from '@/utils/format';
-import { formatVaultReference, paymentMethodLabel, vaultTypeLabel } from '@/utils/vaultLabels';
+import { formatVaultNote, formatVaultReference, paymentMethodLabel, vaultTypeLabel } from '@/utils/vaultLabels';
 import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -65,7 +65,7 @@ function FinancialTransactionRow({ row }: { row: FinancialAccountTransaction }) 
       secondary={[
         directionLabel,
         row.branch?.name,
-        row.note,
+        formatVaultNote(row.note, String(row.transaction_type ?? row.type ?? '')),
         refText !== 'بدون مرجع' ? refText : null,
       ].filter(Boolean).join(' · ')}
       meta={dateText(row.occurred_at)}

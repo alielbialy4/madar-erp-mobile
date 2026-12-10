@@ -26,6 +26,18 @@ export function dateText(value?: string | null): string {
 
 export function asText(value: unknown, fallback = '—'): string {
   if (value === null || value === undefined || value === '') return fallback;
+  if (typeof value === 'object') {
+    if (Array.isArray(value)) {
+      const joined = value.map((v) => asText(v, '')).filter(Boolean).join('، ');
+      return joined || fallback;
+    }
+    const obj = value as Record<string, unknown>;
+    for (const k of ['label', 'name', 'title', 'hour', 'reference_no', 'invoice_number', 'code', 'value', 'id']) {
+      const v = obj[k];
+      if (v !== null && v !== undefined && v !== '' && typeof v !== 'object') return String(v);
+    }
+    return fallback;
+  }
   return String(value);
 }
 

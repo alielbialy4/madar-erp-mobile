@@ -137,7 +137,7 @@ export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; ro
             <AppSelect label="الحالة" value={status} options={statusOptions} onChange={setStatus} />
           </FormSection>
           <Text style={ui.formNote}>
-            ملاحظة: ربط المخزن بفرع معيّن يتم من شاشة إدارة الفروع على الويب.
+            ملاحظة: ربط المخزن بفرع معيّن يتم من شاشة إدارة الفروع.
           </Text>
           <FormError message={formError} />
         </>

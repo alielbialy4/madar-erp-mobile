@@ -127,12 +127,90 @@ export function pickRowTitle(row: Record<string, unknown>, keys: string[], fallb
   return fallback;
 }
 
+const REPORT_CODE_LABELS_AR: Record<string, string> = {
+  cash_sale: 'بيع نقدي',
+  sale_payment: 'تحصيل مبيعات',
+  sale: 'بيع',
+  refund: 'مرتجع',
+  refund_payment: 'رد مرتجع',
+  expense: 'مصروف',
+  expense_payment: 'سداد مصروف',
+  supplier_payment: 'دفعة مورد',
+  driver_settlement: 'تسوية سائق',
+  delivery_collection: 'تحصيل توصيل',
+  opening_float: 'عهدة افتتاح',
+  shift_open: 'افتتاح وردية',
+  shift_close: 'إغلاق وردية',
+  manual_in: 'إيداع يدوي',
+  manual_out: 'سحب يدوي',
+  cash_in: 'إيداع نقدي',
+  cash_out: 'سحب نقدي',
+  in: 'وارد',
+  out: 'صادر',
+  success: 'ناجح',
+  completed: 'مكتمل',
+  pending: 'قيد الانتظار',
+  failed: 'فشل',
+  cancelled: 'ملغي',
+  open: 'مفتوحة',
+  closed: 'مغلقة',
+  active: 'نشط',
+  inactive: 'غير نشط',
+  expired: 'منتهي',
+  healthy: 'سليم',
+  ok: 'سليم',
+  low: 'منخفض',
+  medium: 'متوسط',
+  high: 'مرتفع',
+  multi_register: 'متعدد الأدراج',
+  legacy_shared_drawer: 'درج مشترك',
+  cash: 'نقدي',
+  card: 'بطاقة',
+  bank_transfer: 'تحويل بنكي',
+  electronic_wallet: 'محفظة إلكترونية',
+  wallet: 'محفظة إلكترونية',
+  instapay: 'إنستا باي',
+  payment_gateway: 'بوابة دفع',
+};
+
+function translateReportCode(raw: unknown, fallback: string): string {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  if (typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>;
+    const candidate = obj.name ?? obj.label ?? obj.title ?? obj.code ?? obj.id;
+    return candidate != null ? String(candidate) : fallback;
+  }
+  const str = String(raw).trim();
+  if (!str) return fallback;
+  return REPORT_CODE_LABELS_AR[str] ?? REPORT_CODE_LABELS_AR[str.toLowerCase()] ?? str;
+}
+
 export function formatRowField(
   row: Record<string, unknown>,
   field: { key: string; format?: string },
   formatters: { money: (v: unknown) => string; number: (v: unknown) => string; date: (v?: string | null) => string; text: (v: unknown, f?: string) => string },
 ): string {
-  const raw = row[field.key];
+  let raw = row[field.key];
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'line_value') {
+    raw = row.total_value ?? row.stock_value ?? row.value ?? Number(row.quantity ?? 0) * Number(row.unit_cost ?? 0);
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'vault_name') {
+    raw = row.name ?? (row.vault as Record<string, unknown> | undefined)?.name;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'user_name') {
+    raw = row.cashier_name ?? (row.user as Record<string, unknown> | undefined)?.name;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'name') {
+    raw =
+      row.product_name ??
+      row.invoice_number ??
+      row.vault_name ??
+      row.customer_name ??
+      row.supplier_name ??
+      row.user_name ??
+      row.title ??
+      row.label;
+  }
   switch (field.format) {
     case 'money':
       return formatters.money(raw);
@@ -141,8 +219,21 @@ export function formatRowField(
     case 'date':
       return formatters.date(raw as string | null | undefined);
     case 'badge':
-      return formatters.text(raw, '—');
+      return translateReportCode(raw, '—');
     default:
+      if (
+        field.key === 'source' ||
+        field.key === 'type' ||
+        field.key === 'direction' ||
+        field.key === 'mode' ||
+        field.key === 'payment_type' ||
+        field.key === 'payment_method'
+      ) {
+        return translateReportCode(raw, REPORT_FALLBACK.unspecified);
+      }
+      if (raw && typeof raw === 'object') {
+        return translateReportCode(raw, REPORT_FALLBACK.unspecified);
+      }
       return formatters.text(raw, REPORT_FALLBACK.unspecified);
   }
 }

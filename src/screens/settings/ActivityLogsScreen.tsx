@@ -1,84 +1,351 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { activityLogsAPI } from '@/api/activityLogs';
-import { ListScreenLayout } from '@/components/layout';
-import { AppInput, AppSelect } from '@/components/ui';
+import { employeesAPI } from '@/api/employees';
+import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { DenseRow } from '@/components/madar';
+import { ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
-import { asText, dateText } from '@/utils/format';
+import { usePermissions } from '@/hooks/usePermissions';
+import { extractArray } from '@/utils/data';
+import { normalizeApiError } from '@/utils/errors';
+import { asText, dateText, numberText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
+import { flexRow } from '@/constants/layout';
+
+const ACTIVITY_ACTION_KEYS = [
+  'create',
+  'update',
+  'delete',
+  'login',
+  'logout',
+  'financial',
+  'document_updated',
+  'cash_drawer_open',
+  'financial_configuration',
+  'rbac_roles_sync',
+  'rbac_branch_membership',
+  'rbac_has_global_view',
+  'rbac_current_branch_switch',
+] as const;
+
+const ACTIVITY_MODEL_KEYS = [
+  'Product',
+  'Category',
+  'Customer',
+  'Supplier',
+  'Sale',
+  'Purchase',
+  'User',
+  'Expense',
+  'Warehouse',
+  'Inventory',
+  'Shift',
+  'Vault',
+  'cash_drawer',
+  'Refund',
+  'FinancialAccount',
+] as const;
+
+export function normalizeActivityModelType(modelType?: string | null): string {
+  const trimmed = String(modelType ?? '').trim();
+  if (!trimmed) return '';
+  return trimmed.includes('\\') ? trimmed.split('\\').pop() || trimmed : trimmed;
+}
+
+export function activityActionLabel(action: string, t: any, i18n: any): string {
+  if (!action) return '';
+  for (const key of [`activityLog.action.${action}`, `activityLog.event.${action}`]) {
+    if (i18n.exists(key)) {
+      const val = String(t(key));
+      if (val && val !== key) return val;
+    }
+  }
+  const FALLBACK_ACTIONS_AR: Record<string, string> = {
+    sale_completed: 'إتمام عملية بيع',
+    sale_completed_offline_sync: 'مزامنة عملية بيع (أوفلاين)',
+    sale_refunded: 'استرداد فاتورة بيع',
+    shift_opened: 'فتح وردية',
+    shift_closed: 'إغلاق وردية',
+  };
+  return FALLBACK_ACTIONS_AR[action] ?? action.replace(/_/g, ' ');
+}
+
+export function activityModelLabel(modelType: string | null | undefined, t: any, i18n: any): string {
+  const normalized = normalizeActivityModelType(modelType);
+  if (!normalized) return '';
+  for (const key of [`activityLog.model.${normalized}`, `activityLog.filter.model.${normalized}`]) {
+    if (i18n.exists(key)) {
+      const val = String(t(key));
+      if (val && val !== key) return val;
+    }
+  }
+  return normalized;
+}
+
+const CRUD_EVENTS = new Set(['create', 'update', 'delete', 'login', 'logout']);
+
+export function activityLogDescription(item: Record<string, unknown>, t: any, i18n: any): string {
+  const values =
+    item.new_values && typeof item.new_values === 'object'
+      ? (item.new_values as Record<string, unknown>)
+      : {};
+  const event = typeof values.event === 'string' ? values.event : '';
+  const stored = String(item.description ?? '').trim();
+
+  if (event && !CRUD_EVENTS.has(event)) {
+    const eventKey = `activityLog.event.${event}`;
+    if (i18n.exists(eventKey)) {
+      const val = String(t(eventKey));
+      if (val && val !== eventKey) return val;
+    }
+    const label = activityActionLabel(event, t, i18n);
+    if (label && label !== event) return label;
+  }
+
+  const userObj = item.user as Record<string, unknown> | undefined;
+  const interpolation = {
+    user:
+      (typeof values.user === 'string' && values.user) ||
+      String(userObj?.name ?? item.user_name ?? 'النظام'),
+    action: activityActionLabel(event || String(item.action ?? ''), t, i18n),
+    model: activityModelLabel(
+      (typeof values.model === 'string' && values.model) || String(item.model_type ?? ''),
+      t,
+      i18n,
+    ),
+  };
+
+  if (stored) {
+    if (i18n.exists(stored)) {
+      const translated = String(t(stored, interpolation));
+      if (translated && translated !== stored && !translated.includes('{{')) return translated;
+    }
+    if (stored.includes('{{')) {
+      return stored
+        .replace(/\{\{\s*user\s*\}\}/g, interpolation.user)
+        .replace(/\{\{\s*action\s*\}\}/g, interpolation.action)
+        .replace(/\{\{\s*model\s*\}\}/g, interpolation.model)
+        .trim();
+    }
+    return stored;
+  }
+
+  if (i18n.exists('activityLog.defaultDescription')) {
+    return String(t('activityLog.defaultDescription', interpolation));
+  }
+  return [interpolation.user, interpolation.action, interpolation.model].filter(Boolean).join(' · ') || 'حدث نظام';
+}
 
 export function ActivityLogsScreen({ navigation }: { navigation: any }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const { can } = usePermissions();
+  const canClear = can(['manage_settings', 'access_admin_routes']);
+
   const [search, setSearch] = useState('');
+  const [userId, setUserId] = useState('');
   const [action, setAction] = useState('');
   const [modelType, setModelType] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [userOptions, setUserOptions] = useState<{ label: string; value: string }[]>([
+    { label: 'كل المستخدمين', value: '' },
+  ]);
+
+  useEffect(() => {
+    employeesAPI
+      .list({ limit: 200 } as never)
+      .then((res) => {
+        const list = extractArray<{ id?: number | string; name?: string }>(res);
+        setUserOptions([
+          { label: 'كل المستخدمين', value: '' },
+          ...list
+            .filter((u) => u.id != null)
+            .map((u) => ({ label: String(u.name ?? u.id), value: String(u.id) })),
+        ]);
+      })
+      .catch(() => {});
+  }, []);
+
+  const actionOptions = useMemo(
+    () => [
+      { label: 'كل الإجراءات', value: '' },
+      ...ACTIVITY_ACTION_KEYS.map((k) => ({
+        label: activityActionLabel(k, t, i18n),
+        value: k,
+      })),
+    ],
+    [i18n, i18n.language, t],
+  );
+
+  const modelOptions = useMemo(
+    () => [
+      { label: 'كل النماذج', value: '' },
+      ...ACTIVITY_MODEL_KEYS.map((k) => ({
+        label: activityModelLabel(k, t, i18n),
+        value: k,
+      })),
+    ],
+    [i18n, i18n.language, t],
+  );
+
+  const activeFilterCount = useMemo(
+    () => [userId, action, modelType, fromDate, toDate].filter(Boolean).length,
+    [action, fromDate, modelType, toDate, userId],
+  );
+
   const debounced = useDebouncedValue(search);
   const params = useMemo(
     () => ({
       per_page: 40,
       ...(debounced ? { search: debounced } : {}),
+      ...(userId ? { user_id: userId } : {}),
       ...(action ? { action } : {}),
       ...(modelType ? { model_type: modelType } : {}),
+      ...(fromDate ? { from_date: fromDate } : {}),
+      ...(toDate ? { to_date: toDate } : {}),
     }),
-    [action, debounced, modelType],
+    [action, debounced, fromDate, modelType, toDate, userId],
   );
+
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     (p) => activityLogsAPI.getAll(p) as never,
     params,
   );
 
+  const handleClearLogs = async () => {
+    setClearing(true);
+    try {
+      await activityLogsAPI.clear();
+      toast.success('تم مسح سجل النشاط');
+      setClearConfirmOpen(false);
+      await refresh();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setClearing(false);
+    }
+  };
+
   return (
-    <ListScreenLayout
-      title="سجل النشاط"
-      subtitle="قراءة فقط — الحذف من الويب"
-      searchValue={search}
-      onSearchChange={setSearch}
-      onRefresh={refresh}
-      refreshing={refreshing}
-      filters={
-        <View style={{ gap: spacing.sm }}>
-          <AppInput label="الإجراء" value={action} onChangeText={setAction} placeholder="created, updated..." />
-          <AppSelect
-            label="النموذج"
-            value={modelType || null}
-            onChange={(v) => setModelType(v ?? '')}
-            options={[
-              { label: 'الكل', value: '' },
-              { label: 'Sale', value: 'Sale' },
-              { label: 'Product', value: 'Product' },
-              { label: 'User', value: 'User' },
-            ]}
-          />
-        </View>
-      }
-      hero={{
-        eyebrow: 'الإدارة',
-        title: 'سجل النشاط',
-        subtitle: 'قراءة فقط — الحذف من الويب',
-        stats: [{ label: 'السجلات', value: items.length }],
-        compact: true,
-      }}
-    >
-      <ResourceList
-        data={items}
-        loading={loading}
-        refreshing={refreshing}
-        error={error}
+    <>
+      <ListScreenLayout
+        title={t('nav.activityLogs', { defaultValue: 'سجل النشاط' })}
+        subtitle="تتبع الإجراءات الإدارية والتشغيلية والمالية عبر النظام"
+        noHeader
+        onBack={navigation.goBack}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="بحث في الوصف أو المستخدم..."
+        commandsInlineOnPhone
         onRefresh={refresh}
-        onEndReached={loadMore}
-        emptyTitle="لا سجلات"
-        keyExtractor={(item, i) => String(item.id ?? i)}
-        renderItem={({ item }) => (
-          <DenseRow
-            primary={asText(item.description ?? item.action, '—')}
-            secondary={`${asText(item.user_name ?? (item.user as Record<string, unknown>)?.name, '—')} · ${dateText(asText(item.created_at, ''))}`}
-            meta={asText(item.model_type, '') || undefined}
-            onPress={() => item.id != null && navigation.navigate('ActivityLogDetail', { id: Number(item.id) })}
+        refreshing={refreshing}
+        filters={
+          <AppButton
+            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            size="sm"
+            onPress={() => setFiltersOpen(true)}
           />
-        )}
+        }
+        hero={{
+          eyebrow: 'الإدارة والرقابة',
+          title: t('nav.activityLogs', { defaultValue: 'سجل النشاط' }),
+          subtitle: 'مراجعة عمليات الإنشاء والتعديل والحذف وتسجيل الدخول',
+          stats: [{ label: 'السجلات المعروضة', value: numberText(items.length) }],
+          actions: canClear && items.length > 0 ? (
+            <HeroActionChip label="مسح السجل" icon="delete-outline" onPress={() => setClearConfirmOpen(true)} />
+          ) : undefined,
+          compact: true,
+        }}
+      >
+        <ResourceList
+          data={items}
+          loading={loading}
+          refreshing={refreshing}
+          error={error}
+          onRefresh={refresh}
+          onEndReached={loadMore}
+          emptyTitle="لا توجد سجلات نشاط مطابقة"
+          keyExtractor={(item, i) => String(item.id ?? i)}
+          renderItem={({ item }) => {
+            const values =
+              item.new_values && typeof item.new_values === 'object'
+                ? (item.new_values as Record<string, unknown>)
+                : {};
+            const rawAct = typeof values.event === 'string' && values.event ? values.event : asText(item.action, '');
+            const act = activityActionLabel(rawAct, t, i18n);
+            const mod = activityModelLabel(asText(item.model_type, ''), t, i18n);
+            const desc = activityLogDescription(item, t, i18n);
+            return (
+              <DenseRow
+                primary={desc}
+                secondary={[
+                  asText(item.user_name ?? (item.user as Record<string, unknown>)?.name, 'النظام'),
+                  dateText(asText(item.created_at, '')),
+                  mod || null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                trailing={act ? <AppBadge label={act} tone="info" /> : undefined}
+                onPress={() => item.id != null && navigation.navigate('ActivityLogDetail', { id: Number(item.id) })}
+              />
+            );
+          }}
+        />
+      </ListScreenLayout>
+
+      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية سجل النشاط">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppSelect label="المستخدم" value={userId} options={userOptions} onChange={setUserId} />
+          <AppSelect label="الإجراء" value={action} options={actionOptions} onChange={setAction} />
+          <AppSelect label="النموذج" value={modelType} options={modelOptions} onChange={setModelType} />
+          <AppDateRangePicker
+            title="الفترة"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setUserId('');
+                setAction('');
+                setModelType('');
+                setFromDate('');
+                setToDate('');
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        </View>
+      </AppBottomSheet>
+
+      <ConfirmDialog
+        visible={clearConfirmOpen}
+        title="مسح سجل النشاط"
+        message="هل أنت متأكد من مسح جميع سجلات النشاط الحالية؟ لا يمكن التراجع عن هذا الإجراء."
+        confirmLabel="مسح الكل"
+        loading={clearing}
+        onConfirm={() => void handleClearLogs()}
+        onCancel={() => setClearConfirmOpen(false)}
       />
-    </ListScreenLayout>
+    </>
   );
 }

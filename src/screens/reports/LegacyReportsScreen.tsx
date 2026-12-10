@@ -99,14 +99,36 @@ function legacyDefinition(tab: LegacyTab): ReportDefinition {
         id: 'rows',
         title: 'البيانات',
         extractRows: (p) => reportRows(p, ROW_KEYS[tab]),
-        fields: [
-          { key: 'name', label: 'الاسم', format: 'text', primary: true },
-          { key: 'total', label: 'المبلغ', format: 'money' },
-          { key: 'amount', label: 'قيمة', format: 'money' },
-          { key: 'status', label: 'الحالة', format: 'badge' },
-          { key: 'payment_type', label: 'الدفع', format: 'text' },
-          { key: 'created_at', label: 'التاريخ', format: 'date' },
-        ],
+        fields:
+          tab === 'comprehensive-sales' || tab === 'comprehensive-purchases'
+            ? [
+                { key: 'invoice_number', label: 'الفاتورة', format: 'text', primary: true },
+                { key: 'total', label: 'الإجمالي', format: 'money' },
+                { key: 'paid', label: 'المدفوع', format: 'money' },
+                { key: 'status', label: 'الحالة', format: 'badge' },
+                { key: 'payment_type', label: 'الدفع', format: 'text' },
+                { key: 'created_at', label: 'التاريخ', format: 'date' },
+              ]
+            : tab === 'payments'
+              ? [
+                  { key: 'name', label: 'المرجع', format: 'text', primary: true },
+                  { key: 'amount', label: 'المبلغ', format: 'money' },
+                  { key: 'payment_method', label: 'طريقة الدفع', format: 'text' },
+                  { key: 'created_at', label: 'التاريخ', format: 'date' },
+                ]
+              : tab === 'inventory' || tab === 'products'
+                ? [
+                    { key: 'name', label: 'المنتج', format: 'text', primary: true },
+                    { key: 'stock_quantity', label: 'الكمية', format: 'number' },
+                    { key: 'price', label: 'السعر', format: 'money' },
+                    { key: 'cost_price', label: 'التكلفة', format: 'money' },
+                  ]
+                : [
+                    { key: 'name', label: 'الاسم', format: 'text', primary: true },
+                    { key: 'total', label: 'الإجمالي', format: 'money' },
+                    { key: 'status', label: 'الحالة', format: 'badge' },
+                    { key: 'created_at', label: 'التاريخ', format: 'date' },
+                  ],
       },
     ],
   };

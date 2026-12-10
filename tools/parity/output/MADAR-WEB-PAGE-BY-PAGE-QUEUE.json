@@ -420,73 +420,73 @@
           "webRoute": "/employees",
           "webSource": "src/pages/Employees/index.tsx",
           "mobileScreen": "UsersScreen + UserFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/employees?tab=attendance",
           "webSource": "src/pages/Employees/AttendanceTab.tsx",
           "mobileScreen": "AttendanceTodayScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/employees?tab=attendance-records",
           "webSource": "src/pages/Employees/AttendanceRecordsTab.tsx",
           "mobileScreen": "AttendanceRecordsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/employees?tab=adjustments",
           "webSource": "src/pages/Employees/AdjustmentsTab.tsx",
           "mobileScreen": "PayrollAdjustmentsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/employees?tab=payroll",
           "webSource": "src/pages/Employees/PayrollTab.tsx",
           "mobileScreen": "PayrollRunsScreen + PayrollRunDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/employees?tab=access",
           "webSource": "src/pages/Employees/AccessTab.tsx",
           "mobileScreen": "UsersScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/employees?tab=roles",
           "webSource": "src/pages/Employees/RolesTab.tsx",
           "mobileScreen": "RolesScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/my-info/staff",
           "webSource": "src/pages/StaffInfo/index.tsx",
           "mobileScreen": "CommissionsScreen (tab=my)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/my-info/admin",
           "webSource": "src/pages/AdminInfo/index.tsx",
           "mobileScreen": "CommissionsScreen (tab=team)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/marketing/promotions",
           "webSource": "src/pages/Marketing/Promotions/index.tsx",
           "mobileScreen": "PromotionsScreen + PromotionFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/marketing/coupons",
           "webSource": "src/pages/Marketing/Coupons/index.tsx",
           "mobileScreen": "CouponsScreen + CouponFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/gift-cards",
           "webSource": "src/pages/GiftCards/index.tsx",
           "mobileScreen": "GiftCardsScreen + GiftCardDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         }
       ]
     },
@@ -504,7 +504,7 @@
           "webRoute": "/intelligence/targets",
           "webSource": "src/pages/Intelligence/targets/index.tsx",
           "mobileScreen": "IntelligenceTargetsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/overview",
@@ -522,355 +522,355 @@
           "webRoute": "/reports/sales/by-product",
           "webSource": "src/pages/Reports/Sales/SalesByProductReport.tsx",
           "mobileScreen": "ReportViewerScreen (sales-by-product)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales/by-category",
           "webSource": "src/pages/Reports/Sales/SalesByCategory.tsx",
           "mobileScreen": "ReportViewerScreen (sales-by-category)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales/product-detail",
           "webSource": "src/pages/Reports/Sales/SalesProductDetailReport.tsx",
           "mobileScreen": "ReportViewerScreen (sales-product-detail)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales/category-detail",
           "webSource": "src/pages/Reports/Sales/SalesCategoryDetail.tsx",
           "mobileScreen": "ReportViewerScreen (sales-category-detail)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales/refunds",
           "webSource": "src/pages/Reports/Sales/RefundsReport/index.tsx",
           "mobileScreen": "ReportViewerScreen (sales-refunds)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales-returns-by-product",
           "webSource": "src/pages/Reports/Sales/SalesReturnsByProductReport.tsx",
           "mobileScreen": "ReportViewerScreen (sales-returns-by-product)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales-returns-by-category",
           "webSource": "src/pages/Reports/Sales/SalesReturnsByCategory.tsx",
           "mobileScreen": "ReportViewerScreen (sales-returns-by-category)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/purchase-returns-by-product",
           "webSource": "src/pages/Reports/Purchases/PurchaseReturnsByProductReport.tsx",
           "mobileScreen": "ReportViewerScreen (purchase-returns-by-product)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/purchase-returns-by-category",
           "webSource": "src/pages/Reports/Purchases/PurchaseReturnsByCategory.tsx",
           "mobileScreen": "ReportViewerScreen (purchase-returns-by-category)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales/tax",
           "webSource": "src/pages/Reports/Sales/TaxReport.tsx",
           "mobileScreen": "ReportViewerScreen (sales-tax)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales/layaway",
           "webSource": "src/pages/Reports/Sales/LayawayReport.tsx",
           "mobileScreen": "ReportViewerScreen (sales-layaway)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/sales/hourly",
           "webSource": "src/pages/Reports/Sales/HourlySales.tsx",
           "mobileScreen": "ReportViewerScreen (sales-hourly)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/treasury",
           "webSource": "src/pages/Reports/Treasury/TreasuryReport.tsx",
           "mobileScreen": "ReportViewerScreen (treasury)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/financial-accounts",
           "webSource": "src/pages/Reports/Finance/FinancialAccountsReport.tsx",
           "mobileScreen": "FinancialAccountsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/expenses",
           "webSource": "src/pages/Reports/Expenses/ExpensesReport.tsx",
           "mobileScreen": "ReportViewerScreen (expenses)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/expenses/detail",
           "webSource": "src/pages/Reports/Expenses/ExpensesDetailReport.tsx",
           "mobileScreen": "ReportViewerScreen (expenses-detail)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/profit-loss",
           "webSource": "src/pages/Reports/Finance/ProfitLossReport.tsx",
           "mobileScreen": "ReportViewerScreen (profit-loss-operational)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/budget-vs-actual",
           "webSource": "src/pages/Reports/Budget/BudgetVsActualReport.tsx",
           "mobileScreen": "ReportViewerScreen (budget-vs-actual)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/valuation",
           "webSource": "src/pages/Reports/Inventory/InventoryValuation.tsx",
           "mobileScreen": "ReportViewerScreen (inventory-valuation)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/movements",
           "webSource": "src/pages/Reports/Inventory/StockMovements.tsx",
           "mobileScreen": "ReportViewerScreen (inventory-movements)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/expiry",
           "webSource": "src/pages/Reports/Inventory/ExpiryStockReport.tsx",
           "mobileScreen": "ReportViewerScreen (inventory-expiry)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/raw-materials",
           "webSource": "src/pages/Reports/Inventory/RawMaterialReports.tsx",
           "mobileScreen": "RawMaterialsReportScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/stock-counts",
           "webSource": "src/pages/Reports/Inventory/StockCountsReport.tsx",
           "mobileScreen": "ReportViewerScreen (inventory-stock-counts)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/stock-adjustments",
           "webSource": "src/pages/Reports/Inventory/StockAdjustmentsReport.tsx",
           "mobileScreen": "ReportViewerScreen (inventory-stock-adjustments)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/stock-transfers",
           "webSource": "src/pages/Reports/Inventory/StockTransfersReport.tsx",
           "mobileScreen": "ReportViewerScreen (inventory-stock-transfers)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/inventory/warehouse-utilization",
           "webSource": "src/pages/Reports/Inventory/WarehouseUtilizationReport.tsx",
           "mobileScreen": "ReportViewerScreen (inventory-warehouse-utilization)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/products/variants",
           "webSource": "src/pages/Reports/Products/ProductVariantsReport.tsx",
           "mobileScreen": "ReportViewerScreen (products-variants)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/recipes",
           "webSource": "src/pages/Reports/Recipes/RecipeReports.tsx",
           "mobileScreen": "RecipeReportsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/customers/aging",
           "webSource": "src/pages/Reports/Customers/CustomerAging.tsx",
           "mobileScreen": "ReportViewerScreen (customers-aging)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/customers/loyalty",
           "webSource": "src/pages/Reports/Customers/LoyaltyReport.tsx",
           "mobileScreen": "ReportViewerScreen (customers-loyalty)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/customers/wallet",
           "webSource": "src/pages/Reports/Customers/WalletReport.tsx",
           "mobileScreen": "ReportViewerScreen (customers-wallet)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/suppliers/aging",
           "webSource": "src/pages/Reports/Suppliers/SupplierAging.tsx",
           "mobileScreen": "ReportViewerScreen (suppliers-aging)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/suppliers/payments",
           "webSource": "src/pages/Reports/Suppliers/SupplierPaymentsDetailReport.tsx",
           "mobileScreen": "ReportViewerScreen (suppliers-payments)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/suppliers/requisitions",
           "webSource": "src/pages/Reports/Suppliers/PurchaseRequisitionsReport.tsx",
           "mobileScreen": "ReportViewerScreen (suppliers-requisitions)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/marketing/coupons",
           "webSource": "src/pages/Reports/Marketing/CouponsReport.tsx",
           "mobileScreen": "ReportViewerScreen (marketing-coupons)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/marketing/promotions",
           "webSource": "src/pages/Reports/Marketing/PromotionsReport.tsx",
           "mobileScreen": "ReportViewerScreen (marketing-promotions)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/gift-cards",
           "webSource": "src/pages/Reports/GiftCards/GiftCardsReport.tsx",
           "mobileScreen": "ReportViewerScreen (gift-cards)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/dining",
           "webSource": "src/pages/Reports/Dining/DiningReport.tsx",
           "mobileScreen": "ReportViewerScreen (dining)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/dining/reservations",
           "webSource": "src/pages/Reports/Dining/TableReservationsReport.tsx",
           "mobileScreen": "ReportViewerScreen (dining-reservations)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/delivery",
           "webSource": "src/pages/Reports/Delivery/DeliveryReport.tsx",
           "mobileScreen": "ReportViewerScreen (delivery)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/operations/driver-settlements",
           "webSource": "src/pages/Reports/Operations/DriverSettlementsReport.tsx",
           "mobileScreen": "ReportViewerScreen (operations-driver-settlements)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/operations/cash-drawer",
           "webSource": "src/pages/Reports/Operations/CashDrawerReport.tsx",
           "mobileScreen": "ReportViewerScreen (operations-cash-drawer)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/operations/kitchen-performance",
           "webSource": "src/pages/Reports/Operations/KitchenPerformanceReport.tsx",
           "mobileScreen": "ReportViewerScreen (operations-kitchen-performance)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/operations/offline-sync",
           "webSource": "src/pages/Reports/Operations/OfflineSyncReport.tsx",
           "mobileScreen": "ReportViewerScreen (operations-offline-sync)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/operations/device-sync-manifest",
           "webSource": "src/pages/Reports/Operations/PosDeviceSyncManifestReport.tsx",
           "mobileScreen": "ReportViewerScreen (operations-device-sync-manifest)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/operations/drawer-reconciliation",
           "webSource": "src/pages/Reports/Operations/DrawerReconciliationReport.tsx",
           "mobileScreen": "ReportViewerScreen (operations-drawer-reconciliation)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/operations/multi-register-rollout",
           "webSource": "src/pages/Reports/Operations/MultiRegisterRolloutOperationsReport.tsx",
           "mobileScreen": "ReportViewerScreen (operations-multi-register-rollout)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/shifts",
           "webSource": "src/pages/Reports/Shifts/ShiftPerformance.tsx",
           "mobileScreen": "ReportViewerScreen (shifts)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/saved",
           "webSource": "src/pages/Reports/Saved/SavedReports.tsx",
           "mobileScreen": "ReportViewerScreen (saved-reports)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/legacy",
           "webSource": "src/pages/Reports/list.tsx",
           "mobileScreen": "LegacyReportsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/reports/partner",
           "webSource": "src/pages/Reports/PartnerReportsPage.tsx",
           "mobileScreen": "ReportViewerScreen (partner-performance)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/settings",
           "webSource": "src/pages/Settings/index.tsx",
           "mobileScreen": "SettingsScreen + TenantSettingsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/sales-channels",
           "webSource": "src/pages/SalesChannels/index.tsx",
           "mobileScreen": "SalesChannelsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/branches",
           "webSource": "src/pages/Branches/index.tsx",
           "mobileScreen": "BranchesListScreen + BranchFormScreen + BranchDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/branches/:id/registers",
           "webSource": "src/pages/Branches/BranchRegistersPage.tsx",
           "mobileScreen": "BranchRegistersScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/branches/:id/multi-register-upgrade",
           "webSource": "src/pages/Branches/MultiRegisterUpgradePage.tsx",
           "mobileScreen": "BranchMultiRegisterUpgradeScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/branches/:id/register-cutover",
           "webSource": "src/pages/Branches/MultiRegisterCutoverPage.tsx",
           "mobileScreen": "MultiRegisterCutoverScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/activity-logs",
           "webSource": "src/pages/ActivityLogs/index.tsx",
           "mobileScreen": "ActivityLogsScreen + ActivityLogDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/client-diagnostics",
           "webSource": "src/pages/ClientDiagnostics/index.tsx",
           "mobileScreen": "ClientDiagnosticsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/backup",
@@ -888,7 +888,7 @@
           "webRoute": "/notifications",
           "webSource": "src/pages/Notifications/index.tsx",
           "mobileScreen": "NotificationsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         }
       ]
     }

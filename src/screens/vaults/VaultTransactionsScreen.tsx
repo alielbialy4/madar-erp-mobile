@@ -12,7 +12,7 @@ import { asText, dateText, numberText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
 import { statusTone } from '@/utils/statusTone';
-import { formatVaultReference, vaultTypeLabel } from '@/utils/vaultLabels';
+import { formatVaultNote, formatVaultReference, vaultTypeLabel } from '@/utils/vaultLabels';
 import type { ListParams, Vault } from '@/types/api';
 
 type VaultTransactionRow = Record<string, unknown> & {
@@ -184,7 +184,7 @@ export function VaultTransactionsScreen({ navigation, route }: { navigation: any
                   : 'default';
             return (
               <FinancialRow
-                primary={item.note ?? item.description ?? tLabel}
+                primary={formatVaultNote(item.note ?? item.description, item.type) ?? tLabel}
                 secondary={[vaultName, item.branch_name].filter(Boolean).join(' · ')}
                 meta={[
                   dateText(item.transaction_date ?? item.created_at),

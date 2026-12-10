@@ -17,6 +17,31 @@ import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
 
+const CHECK_LABELS_AR: Record<string, string> = {
+  feature_enabled: 'تفعيل ميزة تعدد أجهزة الكاشير',
+  no_open_shift: 'لا توجد وردية مفتوحة حالياً',
+  no_open_sessions: 'لا توجد جلسات أدراج مفتوحة',
+  active_registers: 'توفر أجهزة كاشير نشطة',
+  offline_queue_clear: 'خلو طابور المزامنة غير المتصلة',
+  offline_schema_ready: 'جاهزية مخطط العمل دون اتصال',
+  legacy_vault_clean: 'سلامة ربط الخزينة السابقة',
+};
+
+function readinessCheckLabel(code: string): string {
+  if (CHECK_LABELS_AR[code]) return CHECK_LABELS_AR[code];
+  if (code.startsWith('register_drawer_')) {
+    return `ربط الدرج النقدي للجهاز (${code.replace('register_drawer_', '')})`;
+  }
+  return code.replace(/_/g, ' ');
+}
+
+function readinessStatusLabel(status: string): string {
+  if (status === 'PASS') return 'جاهز';
+  if (status === 'WARNING') return 'تنبيه';
+  if (status === 'BLOCKER') return 'عائق';
+  return status;
+}
+
 const DEFAULT_PLAN: BranchRegisterPlanRow[] = [
   { code: 'R1', name: 'Register 1', drawer_name: 'Drawer 1' },
   { code: 'R2', name: 'Register 2', drawer_name: 'Drawer 2' },
@@ -199,9 +224,9 @@ export function BranchMultiRegisterUpgradeScreen({
               {preview.readiness.checks.map((chk, idx) => (
                 <EntityRow
                   key={chk.code}
-                  primary={chk.code.replace(/_/g, ' ')}
+                  primary={readinessCheckLabel(chk.code)}
                   secondary={chk.message ?? undefined}
-                  badgeLabel={chk.status}
+                  badgeLabel={readinessStatusLabel(chk.status)}
                   badgeTone={chk.status === 'PASS' ? 'success' : chk.status === 'WARNING' ? 'warning' : 'danger'}
                   showDivider={idx < (preview.readiness.checks?.length ?? 0) - 1}
                 />

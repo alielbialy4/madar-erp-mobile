@@ -16,6 +16,7 @@ function run(): void {
   assert.deepEqual(getAllowedModesForMoreScreen('BranchesList'), ['global']);
   assert.deepEqual(getAllowedModesForMoreScreen('BranchForm'), ['global']);
   assert.deepEqual(getAllowedModesForMoreScreen('BackupInfo'), ['global']);
+  assert.deepEqual(getAllowedModesForMoreScreen('TenantSettings'), ['global', 'branch']);
 
   assert.deepEqual(getAllowedModesForPosScreen('POSHome'), ['branch']);
   assert.deepEqual(getAllowedModesForMoreScreen('Kitchen'), ['branch']);

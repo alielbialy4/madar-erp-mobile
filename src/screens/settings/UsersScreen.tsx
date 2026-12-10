@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { employeesAPI, type McpEmployee } from '@/api/employees';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
@@ -57,12 +58,14 @@ function empStatusLabel(status?: string | null, isActive?: boolean): string {
 }
 
 export function UsersScreen({ navigation }: { navigation: any }) {
+  const { t, i18n } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
   const canManage = hasPermission(user, ['manage_users', 'manage_employees']);
   const canAttendance = hasPermission(user, 'manage_attendance');
   const canPayroll = hasPermission(user, ['view_payroll', 'manage_payroll']);
+  const canAdjustments = hasPermission(user, ['manage_payroll_adjustments', 'manage_payroll', 'view_payroll']);
 
   const [query, setQuery] = useState('');
   const [employmentStatus, setEmploymentStatus] = useState('');
@@ -113,8 +116,10 @@ export function UsersScreen({ navigation }: { navigation: any }) {
       filters={
         <View style={styles.actions}>
           <AppButton title="الأدوار" size="sm" variant="outline" onPress={() => navigation.navigate('Roles')} />
-          {canAttendance ? <AppButton title="الحضور" size="sm" variant="outline" onPress={() => navigation.navigate('AttendanceToday')} /> : null}
-          {canPayroll ? <AppButton title="الرواتب" size="sm" variant="outline" onPress={() => navigation.navigate('PayrollRuns')} /> : null}
+          {canAttendance ? <AppButton title="حضور اليوم" size="sm" variant="outline" onPress={() => navigation.navigate('AttendanceToday')} /> : null}
+          {canAttendance ? <AppButton title="سجلات الحضور" size="sm" variant="outline" onPress={() => navigation.navigate('AttendanceRecords')} /> : null}
+          {canAdjustments ? <AppButton title="التعديلات المالية" size="sm" variant="outline" onPress={() => navigation.navigate('PayrollAdjustments')} /> : null}
+          {canPayroll ? <AppButton title="مسيرات الرواتب" size="sm" variant="outline" onPress={() => navigation.navigate('PayrollRuns')} /> : null}
         </View>
       }
       hero={{
@@ -157,8 +162,12 @@ export function UsersScreen({ navigation }: { navigation: any }) {
             item.department,
             asText(item.phone || item.email, ''),
           ].filter(Boolean).join(' · ');
+          const roleSlug = String(item.user_type ?? '').trim();
+          const roleKey = `labels.roles.${roleSlug}`;
+          const roleLabel =
+            roleSlug && i18n.exists(roleKey) ? String(t(roleKey)) : roleSlug || 'مستخدم';
           const meta = [
-            item.can_login ? `دخول: ${item.user_type || 'مستخدم'}` : 'بدون دخول للنظام',
+            item.can_login ? `دخول: ${roleLabel}` : 'بدون دخول للنظام',
             comp || null,
           ].filter(Boolean).join(' · ');
           return (

@@ -453,3 +453,17 @@ export function getColors(scheme: ColorScheme, tenantPrimaryHex?: string | null)
 export const colors = lightColors;
 
 export type AppColor = keyof AppColors;
+
+/** Web-matched 10 Tenant Theme Preset Swatches (`TenantThemePanel.tsx`) */
+export const TENANT_THEME_PRESETS = [
+  { name: 'Navy', hex: '#0F172A' },
+  { name: 'Indigo', hex: '#4F46E5' },
+  { name: 'Blue', hex: '#2563EB' },
+  { name: 'Cyan', hex: '#06B6D4' },
+  { name: 'Teal', hex: '#14B8A6' },
+  { name: 'Emerald', hex: '#10B981' },
+  { name: 'Green', hex: '#22C55E' },
+  { name: 'Amber', hex: '#F59E0B' },
+  { name: 'Orange', hex: '#F97316' },
+  { name: 'Rose', hex: '#F43F5E' },
+] as const;

@@ -76,7 +76,7 @@ const MANUAL_MORE_POLICIES: Partial<Record<keyof MoreStackParamList, ViewMode[]>
   BranchPrintSettings: ['global'],
   BranchKitchenPrinters: ['global'],
   BranchKitchenRouting: ['global'],
-  TenantSettings: ['global'],
+  TenantSettings: ['global', 'branch'],
   BackupInfo: ['global'],
   KitchenRouting: ['global'],
   KitchenRoutingForm: ['global'],

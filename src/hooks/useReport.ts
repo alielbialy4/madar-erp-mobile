@@ -69,11 +69,17 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
       if (Number(row.revenue ?? 0) > Number(peak?.revenue ?? 0)) peak = row;
     }
     const total = list.reduce((acc, r) => acc + Number(r.revenue ?? 0), 0);
+    const rawPeak = summary.peak_hour;
+    const peakObj = rawPeak && typeof rawPeak === 'object' ? (rawPeak as Record<string, unknown>) : null;
+    const resolvedPeakHour =
+      (peakObj ? peakObj.hour ?? peakObj.label : rawPeak) ?? peak?.hour ?? '—';
+    const resolvedPeakRevenue =
+      (peakObj ? peakObj.revenue : summary.peak_revenue) ?? peak?.revenue ?? 0;
     return normalizeMetrics({
-      peak_hour: peak?.hour ?? '—',
-      peak_revenue: peak?.revenue ?? 0,
-      total_revenue: total,
       ...summary,
+      peak_hour: String(resolvedPeakHour),
+      peak_revenue: resolvedPeakRevenue,
+      total_revenue: summary.total_revenue ?? total,
     });
   }
   if (definition.id === 'inventory-valuation') {

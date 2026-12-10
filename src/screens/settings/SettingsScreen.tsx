@@ -27,7 +27,7 @@ const PREF_LABELS = {
     dark: 'داكن',
     diagnosticsTitle: 'تشخيص وأعطال العملاء',
     diagnosticsSub: 'أعطال الأجهزة والمزامنة والطباعة',
-    backupSub: 'النسخ الاحتياطي متاح عبر الويب فقط',
+    backupSub: 'إنشاء وتنزيل نسخة احتياطية لقاعدة البيانات',
     printerFilesSub: 'إعداد الطابعات والاختبارات وقائمة الطباعة',
   },
   en: {
@@ -37,7 +37,7 @@ const PREF_LABELS = {
     dark: 'Dark',
     diagnosticsTitle: 'Client Diagnostics',
     diagnosticsSub: 'Device, sync, and print error logs',
-    backupSub: 'Database backups are available from desktop Web',
+    backupSub: 'Create and download database backups',
     printerFilesSub: 'Printer profiles, tests, and print queue',
   },
   fr: {
@@ -47,7 +47,7 @@ const PREF_LABELS = {
     dark: 'Sombre',
     diagnosticsTitle: 'Diagnostics client',
     diagnosticsSub: 'Journaux d’erreurs appareil, synchro et impression',
-    backupSub: 'La sauvegarde est disponible uniquement sur le Web',
+    backupSub: 'Créer et télécharger une sauvegarde de la base',
     printerFilesSub: 'Profils d’imprimantes, tests et file d’impression',
   },
 } as const;
@@ -83,7 +83,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
     setBusy(true);
     setProfileMessage(null);
     try {
-      await authAPI.updateProfile({ name, email, phone });
+      await authAPI.updateProfile({ name: name.trim(), email: email.trim(), phone: phone.trim() });
       setProfileMessage(tx('تم تحديث البيانات بنجاح'));
       setEditingProfile(false);
     } catch (err) {
@@ -236,7 +236,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           <MadarSurface padded={false}>
             <DenseRow
               primary={tx('تغيير الفرع / العرض العام')}
-              secondary={tx('يستخدم X-Branch-Id مثل تطبيق الويب')}
+              secondary={tx('التبديل بين الفروع أو تفعيل العرض العام لكل الفروع')}
               onPress={() => setBranchMode(true)}
               showDivider={false}
             />
@@ -248,8 +248,9 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           <MadarSurface padded={false}>
             <DenseRow primary={tx('المستخدمون')} secondary={tx('إدارة الحسابات والأدوار')} onPress={() => navigation.navigate('Users')} showDivider />
             <DenseRow primary={tx('الفروع')} secondary={tx('إعدادات POS والضريبة لكل فرع')} onPress={() => navigation.navigate('BranchesList')} showDivider />
-            <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('قراءة بيانات الشركة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
+            <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('بيانات المنشأة والهوية اللونية وتفضيلات الواجهة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
             <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
+            <DenseRow primary={tx('الاستيراد والتصدير')} secondary={tx('استيراد وتصدير البيانات (CSV / Excel)')} onPress={() => navigation.navigate('ImportExport')} showDivider />
             <DenseRow primary={tx('النسخ الاحتياطي')} secondary={l.backupSub} onPress={() => navigation.navigate('BackupInfo')} showDivider />
             <DenseRow primary={tx('الكوبونات')} onPress={() => navigation.navigate('Coupons')} showDivider />
             <DenseRow primary={tx('العروض')} onPress={() => navigation.navigate('Promotions')} showDivider />

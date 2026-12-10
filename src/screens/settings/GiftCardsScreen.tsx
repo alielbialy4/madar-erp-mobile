@@ -160,7 +160,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
         title: 'بطاقات الهدايا',
         stats: stats
           ? [
-              { label: 'نشطة', value: String(stats.active_count ?? stats.active ?? '—') },
+              { label: 'نشطة', value: String(stats.active_count ?? stats.active ?? 0) },
               { label: 'رصيد متبقٍ', value: money(stats.total_balance ?? stats.total_remaining ?? 0) },
             ]
           : [{ label: 'البطاقات', value: items.length }],

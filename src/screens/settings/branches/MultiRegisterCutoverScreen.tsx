@@ -23,6 +23,44 @@ function checkTone(status: string): 'success' | 'warning' | 'danger' {
   return 'danger';
 }
 
+const MODE_LABELS_AR: Record<string, string> = {
+  multi_register: 'تعدد أجهزة الكاشير والأدراج',
+  legacy_shared_drawer: 'درج مشترك للفرع',
+};
+
+const CHECK_LABELS_AR: Record<string, string> = {
+  feature_enabled: 'تفعيل ميزة تعدد أجهزة الكاشير',
+  no_open_shift: 'لا توجد وردية مفتوحة حالياً',
+  no_open_sessions: 'لا توجد جلسات أدراج مفتوحة',
+  active_registers: 'توفر أجهزة كاشير نشطة',
+  offline_queue_clear: 'خلو طابور المزامنة غير المتصلة',
+  offline_schema_ready: 'جاهزية مخطط العمل دون اتصال',
+  legacy_vault_clean: 'سلامة ربط الخزينة السابقة',
+};
+
+function readinessCheckLabel(code: string): string {
+  if (CHECK_LABELS_AR[code]) return CHECK_LABELS_AR[code];
+  if (code.startsWith('register_drawer_')) {
+    return `ربط الدرج النقدي للجهاز (${code.replace('register_drawer_', '')})`;
+  }
+  return code.replace(/_/g, ' ');
+}
+
+function readinessStatusLabel(status: string): string {
+  if (status === 'PASS') return 'جاهز';
+  if (status === 'WARNING') return 'تنبيه';
+  if (status === 'BLOCKER') return 'عائق';
+  return status;
+}
+
+function translateNextStep(step: string): string {
+  const m = step.match(/^Resolve blocker:\s*([a-z0-9_]+)$/i);
+  if (m) {
+    return `معالجة العائق قبل التحويل: ${readinessCheckLabel(m[1])}`;
+  }
+  return step;
+}
+
 export function MultiRegisterCutoverScreen({ route, navigation }: { route: { params: { id: string; name?: string } }; navigation: any }) {
   const c = useColors();
   const tx = useTu();
@@ -103,7 +141,7 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
       hero={{
         eyebrow: tx('أجهزة الكاشير'),
         title: route.params.name ?? tx('تبديل وضع الأجهزة'),
-        subtitle: `${tx('الوضع الحالي')}: ${mode}`,
+        subtitle: `${tx('الوضع الحالي')}: ${MODE_LABELS_AR[mode] ?? mode}`,
         compact: true,
         actions: canConfigure ? (
           <AppButton
@@ -125,9 +163,9 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
               {(assessment.checks ?? []).map((chk, idx) => (
                 <EntityRow
                   key={chk.code}
-                  primary={chk.code.replace(/_/g, ' ')}
+                  primary={readinessCheckLabel(chk.code)}
                   secondary={chk.message ?? undefined}
-                  badgeLabel={chk.status}
+                  badgeLabel={readinessStatusLabel(chk.status)}
                   badgeTone={checkTone(chk.status)}
                   showDivider={idx < (assessment.checks?.length ?? 0) - 1}
                 />
@@ -140,7 +178,7 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
               <MadarSurface style={{ gap: spacing.xs }}>
                 {(assessment.next_steps ?? []).map((step, idx) => (
                   <Text key={idx} style={{ ...textStart, color: c.warning }}>
-                    • {step}
+                    • {translateNextStep(step)}
                   </Text>
                 ))}
               </MadarSurface>
@@ -155,7 +193,7 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
                 {history.map((item, idx) => (
                   <EntityRow
                     key={item.id}
-                    primary={`${item.from_mode ?? '—'} → ${item.to_mode ?? '—'}`}
+                    primary={`${MODE_LABELS_AR[item.from_mode ?? ''] ?? item.from_mode ?? '—'} ← ${MODE_LABELS_AR[item.to_mode ?? ''] ?? item.to_mode ?? '—'}`}
                     secondary={item.actor?.name ?? undefined}
                     meta={item.created_at ?? undefined}
                     showDivider={idx < history.length - 1}

@@ -3,11 +3,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { clientDiagnosticsAPI, type ClientDiagnosticRow, type ClientDiagnosticSummary } from '@/api/clientDiagnostics';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppBadge, AppButton, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { DocumentHeader, EntityRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
@@ -48,12 +49,19 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const branches = useBranchStore((s) => s.branches);
+  const isGlobalView = viewMode === 'global';
   const canView = hasPermission(user, 'view_activity_logs');
   const canManage = hasPermission(user, ['manage_settings', 'access_admin_routes']);
 
   const [query, setQuery] = useState('');
   const [severity, setSeverity] = useState('');
   const [category, setCategory] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [summary, setSummary] = useState<ClientDiagnosticSummary | null>(null);
   const [selected, setSelected] = useState<ClientDiagnosticRow | null>(null);
   const [timeline, setTimeline] = useState<ClientDiagnosticRow[]>([]);
@@ -62,15 +70,23 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
   const [deleteTarget, setDeleteTarget] = useState<ClientDiagnosticRow | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const activeFilterCount = useMemo(
+    () => [severity, category, isGlobalView ? branchId : '', fromDate, toDate].filter(Boolean).length,
+    [branchId, category, fromDate, isGlobalView, severity, toDate],
+  );
+
   const debounced = useDebouncedValue(query);
   const params = useMemo(
     () => ({
       ...(debounced ? { search: debounced } : {}),
       ...(severity ? { severity } : {}),
       ...(category ? { category } : {}),
+      ...(isGlobalView && branchId ? { branch_id: branchId } : {}),
+      ...(fromDate ? { from_date: fromDate } : {}),
+      ...(toDate ? { to_date: toDate } : {}),
       per_page: 25,
     }),
-    [category, debounced, severity],
+    [branchId, category, debounced, fromDate, isGlobalView, severity, toDate],
   );
 
   const loader = useCallback(async (p: ListParams) => {
@@ -157,6 +173,12 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
           <View style={{ flex: 1 }}>
             <AppSelect label="الفئة" value={category} options={CATEGORY_OPTS} onChange={setCategory} />
           </View>
+          <AppButton
+            title={activeFilterCount > 0 ? `الفترة والفرع (${activeFilterCount})` : 'الفترة والفرع'}
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            size="sm"
+            onPress={() => setFiltersOpen(true)}
+          />
         </View>
       }
       hero={{
@@ -271,6 +293,48 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
         onCancel={() => setDeleteTarget(null)}
         loading={busy}
       />
+
+      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية سجلات التشخيص">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          {isGlobalView ? (
+            <AppSelect
+              label="الفرع"
+              value={branchId}
+              options={[
+                { label: 'كل الفروع', value: '' },
+                ...branches.map((b) => ({ label: b.name, value: String(b.id) })),
+              ]}
+              onChange={setBranchId}
+            />
+          ) : null}
+          <AppDateRangePicker
+            title="فترة السجلات"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          <View style={styles.filterRow}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setSeverity('');
+                setCategory('');
+                setBranchId('');
+                setFromDate('');
+                setToDate('');
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        </View>
+      </AppBottomSheet>
     </ListScreenLayout>
   );
 }

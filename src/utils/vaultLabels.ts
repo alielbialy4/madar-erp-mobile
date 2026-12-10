@@ -144,3 +144,20 @@ export function formatVaultReference(item: Record<string, unknown> | null | unde
   if (refType) return refType;
   return 'بدون مرجع';
 }
+
+export function formatVaultNote(note?: unknown, type?: string | null): string | undefined {
+  const raw = typeof note === 'string' ? note.trim() : '';
+  if (!raw) return undefined;
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  if (!lang.startsWith('ar')) return raw;
+  if (
+    type === 'delivery_collection' &&
+    (raw.includes('Delivery collection from driver') || raw.includes('تحصيل توصيل من مندوب'))
+  ) {
+    return 'تحصيل توصيل من مندوب';
+  }
+  return raw.replace(
+    /\b(electronic_wallet|bank_transfer|payment_gateway|vodafone_cash|credit_allocation|instapay|wallet|cash|card|bank)\b/gi,
+    (match) => PAYMENT_METHOD_AR[match.toLowerCase()] ?? match,
+  );
+}

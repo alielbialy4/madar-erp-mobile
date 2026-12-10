@@ -3,7 +3,7 @@ import { vaultsAPI } from '@/api/vaults';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { dateText, money } from '@/utils/format';
 import { statusTone } from '@/utils/statusTone';
-import { formatVaultReference, vaultTypeLabel } from '@/utils/vaultLabels';
+import { formatVaultNote, formatVaultReference, vaultTypeLabel } from '@/utils/vaultLabels';
 
 type VaultTransaction = Record<string, unknown> & {
   id?: string | number;
@@ -41,10 +41,10 @@ export function VaultTransactionDetailScreen({ route, navigation }: { route: any
         { label: 'المبلغ', value: (item) => money(item.amount ?? 0) },
         { label: 'الخزنة', value: (item) => item.vault?.name ?? item.vault_name },
         { label: 'المرجع', value: (item) => formatVaultReference(item) },
-        { label: 'الوصف', value: (item) => item.description ?? item.note },
+        { label: 'الوصف', value: (item) => formatVaultNote(item.description ?? item.note, item.type) },
         { label: 'التاريخ', value: (item) => dateText(item.transaction_date ?? item.created_at) },
         { label: 'المستخدم', value: (item) => item.user?.name },
-        { label: 'ملاحظات', value: (item) => item.notes ?? item.note },
+        { label: 'ملاحظات', value: (item) => formatVaultNote(item.notes ?? item.note, item.type) },
       ]}
     />
   );

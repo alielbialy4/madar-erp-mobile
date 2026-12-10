@@ -1,4 +1,3 @@
-import { designColors } from '@/constants/colors';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppSearchField } from '@/components/ui/AppSearchField';
@@ -9,18 +8,16 @@ import { buildDashboardShortcutGroups, filterDashboardShortcutGroups } from '@/n
 import { navigateSidebarAction } from '@/navigation/sidebarNavigation';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useLocaleStore } from '@/store/localeStore';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
+import { useTu } from '@/i18n/useTu';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
-
-const TONE_BORDERS = [designColors.blueLight, designColors.greenLight, designColors.yellowLight, designColors.slate400, designColors.slate300];
-const TONE_BGS = [designColors.blueSoft, designColors.greenSoft, designColors.yellowSoft, designColors.slate200, designColors.slate50];
-const TONE_FGS = [designColors.blueDark, designColors.green, designColors.yellow, designColors.navy, designColors.slate700];
 
 function shortcutColumns(width: number): number {
   if (width >= 1100) return 4;
@@ -35,12 +32,25 @@ type Props = {
 
 export function DashboardShortcutsHub({ navigation }: Props) {
   const c = useColors();
+  const tx = useTu();
   const { width } = useWindowDimensions();
   const columns = shortcutColumns(width);
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
+  const language = useLocaleStore((s) => s.language);
   const { can, hasFeature } = usePermissions();
   const [query, setQuery] = useState('');
+
+  const tonePalette = useMemo(
+    () => [
+      { border: c.softPrimaryBorder, bg: c.softPrimary, fg: c.accent },
+      { border: c.softSuccessBorder, bg: c.softSuccess, fg: c.success },
+      { border: c.softWarningBorder, bg: c.softWarning, fg: c.warning },
+      { border: c.softNeutralBorder, bg: c.softNeutral, fg: c.text },
+      { border: c.border, bg: c.surfaceMuted, fg: c.textMuted },
+    ],
+    [c],
+  );
 
   const groups = useMemo(
     () =>
@@ -49,8 +59,9 @@ export function DashboardShortcutsHub({ navigation }: Props) {
         (perm) => can(perm),
         viewMode,
         (feature) => hasFeature(feature),
+        language,
       ),
-    [can, hasFeature, user?.is_super_admin, viewMode],
+    [can, hasFeature, language, user?.is_super_admin, viewMode],
   );
 
   const filtered = useMemo(() => filterDashboardShortcutGroups(groups, query), [groups, query]);
@@ -60,15 +71,15 @@ export function DashboardShortcutsHub({ navigation }: Props) {
   return (
     <View style={styles.section}>
       <View style={[styles.topRow, flexRow]}>
-        <Text style={[styles.title, { color: c.text }]}>اختصارات سريعة</Text>
+        <Text style={[styles.title, { color: c.text }]}>{tx('dashboard.shortcuts.title')}</Text>
         <View style={styles.searchWrap}>
-          <AppSearchField compact value={query} onChangeText={setQuery} placeholder="بحث..." />
+          <AppSearchField compact value={query} onChangeText={setQuery} placeholder={tx('بحث...')} />
         </View>
       </View>
 
       <View style={[styles.hubCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
         {filtered.length === 0 ? (
-          <Text style={[styles.noResults, { color: c.textMuted }]}>لا توجد نتائج مطابقة.</Text>
+          <Text style={[styles.noResults, { color: c.textMuted }]}>{tx('لا توجد نتائج مطابقة.')}</Text>
         ) : (
           filtered.map((group, gIdx) => (
             <View key={group.id} style={styles.group}>
@@ -80,7 +91,7 @@ export function DashboardShortcutsHub({ navigation }: Props) {
               </View>
               <View style={styles.grid}>
                 {group.items.map((item, idx) => {
-                  const tone = (gIdx + idx) % TONE_BORDERS.length;
+                  const tone = tonePalette[(gIdx + idx) % tonePalette.length]!;
                   const iconName = resolveSidebarIcon(item.icon);
                   const colWidth = 100 / columns;
                   return (
@@ -93,16 +104,16 @@ export function DashboardShortcutsHub({ navigation }: Props) {
                         {
                           width: `${colWidth}%` as `${number}%`,
                           maxWidth: `${colWidth}%` as `${number}%`,
-                          borderColor: TONE_BORDERS[tone],
-                          backgroundColor: TONE_BGS[tone],
+                          borderColor: tone.border,
+                          backgroundColor: tone.bg,
                         },
                         pressed && { opacity: 0.88 },
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel={item.label}
                     >
-                      <View style={[styles.shortcutIcon, { borderColor: TONE_BORDERS[tone] }]}>
-                        <AppIcon name={iconName} size={16} color={TONE_FGS[tone]} weight="duotone" />
+                      <View style={[styles.shortcutIcon, { borderColor: tone.border, backgroundColor: c.surface }]}>
+                        <AppIcon name={iconName} size={16} color={tone.fg} weight="duotone" />
                       </View>
                       <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={2}>
                         {item.label}

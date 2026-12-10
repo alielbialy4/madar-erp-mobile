@@ -119,6 +119,7 @@ import { BranchKitchenRoutingScreen } from '@/screens/settings/branches/BranchKi
 import { TenantSettingsScreen } from '@/screens/settings/TenantSettingsScreen';
 import { ActivityLogsScreen } from '@/screens/settings/ActivityLogsScreen';
 import { ActivityLogDetailScreen } from '@/screens/settings/ActivityLogDetailScreen';
+import { ClientDiagnosticsScreen } from '@/screens/settings/ClientDiagnosticsScreen';
 import { BackupInfoScreen } from '@/screens/settings/BackupInfoScreen';
 import { SyncStatusScreen } from '@/screens/settings/SyncStatusScreen';
 import { PrinterProfilesScreen } from '@/screens/settings/PrinterProfilesScreen';
@@ -248,6 +249,7 @@ export function MoreStack() {
       <Stack.Screen name="TenantSettings" component={guardMoreScreen('TenantSettings', TenantSettingsScreen)} />
       <Stack.Screen name="ActivityLogs" component={ActivityLogsScreen} />
       <Stack.Screen name="ActivityLogDetail" component={ActivityLogDetailScreen} />
+      <Stack.Screen name="ClientDiagnostics" component={ClientDiagnosticsScreen} />
       <Stack.Screen name="BackupInfo" component={guardMoreScreen('BackupInfo', BackupInfoScreen)} />
       <Stack.Screen name="BarcodePrintInfo" component={guardMoreScreen('BarcodePrintInfo', BarcodePrintInfoScreen)} />
       <Stack.Screen name="Reports" component={ReportsScreen} />

@@ -41,8 +41,10 @@ export type BranchSettingsPatch = {
   service_charge_apply_to?: 'dine_in' | 'delivery' | 'takeaway' | 'all';
   service_charge_label?: string;
   allow_pos_discount?: boolean;
+  max_pos_manual_discount_percent?: number | null;
   allow_pos_coupon?: boolean;
   allow_unpaid_takeaway_kitchen_print?: boolean;
+  pos_accepted_payment_methods?: Record<string, boolean>;
   customer_receipt_font_size?: number;
   kitchen_ticket_font_size?: number;
   shift_close_font_size?: number;

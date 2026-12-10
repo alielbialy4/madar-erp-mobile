@@ -214,6 +214,7 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/financial-accounts': { kind: 'more', screen: 'FinancialAccounts' },
   '/branches': { kind: 'more', screen: 'BranchesList' },
   '/activity-logs': { kind: 'more', screen: 'ActivityLogs' },
+  '/client-diagnostics': { kind: 'more', screen: 'ClientDiagnostics' },
   '/backup': { kind: 'more', screen: 'BackupInfo' },
   '/barcode-print': { kind: 'more', screen: 'BarcodePrintInfo' },
   '/notifications': { kind: 'more', screen: 'Notifications' },

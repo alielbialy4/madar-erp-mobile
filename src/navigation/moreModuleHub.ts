@@ -95,6 +95,7 @@ const ROUTE_GROUP: { prefix: string; group: MoreHubGroupId; description?: string
   { prefix: '/employees?tab=payroll', group: 'admin', description: 'مسيرات رواتب العاملين' },
   { prefix: '/branches', group: 'admin', description: 'فروع المستأجر' },
   { prefix: '/activity-logs', group: 'admin', description: 'سجل النشاط' },
+  { prefix: '/client-diagnostics', group: 'admin', description: 'أعطال الأجهزة والمزامنة' },
   { prefix: '/backup', group: 'admin', description: 'نسخ احتياطي — ويب فقط' },
 ];
 

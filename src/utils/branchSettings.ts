@@ -11,6 +11,48 @@ export const DEFAULT_CUSTOMER_RECEIPT_DEVELOPER_FOOTER = 'Powered by Madar';
 
 export type ServiceChargeApplyTo = 'dine_in' | 'delivery' | 'takeaway' | 'all';
 
+export type AcceptedPaymentMethods = {
+  cash: boolean;
+  card: boolean;
+  electronic_wallet: boolean;
+  instapay: boolean;
+  bank_transfer: boolean;
+  payment_gateway: boolean;
+  wallet: boolean;
+  credit: boolean;
+  layaway: boolean;
+};
+
+export const DEFAULT_ACCEPTED_PAYMENT_METHODS: AcceptedPaymentMethods = {
+  cash: true,
+  card: true,
+  electronic_wallet: true,
+  instapay: true,
+  bank_transfer: true,
+  payment_gateway: false,
+  wallet: true,
+  credit: true,
+  layaway: true,
+};
+
+export function parseAcceptedPaymentMethods(raw: unknown): AcceptedPaymentMethods {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_ACCEPTED_PAYMENT_METHODS };
+  }
+  const src = raw as Record<string, unknown>;
+  return {
+    cash: src.cash === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.cash : truthy(src.cash),
+    card: src.card === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.card : truthy(src.card),
+    electronic_wallet: src.electronic_wallet === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.electronic_wallet : truthy(src.electronic_wallet),
+    instapay: src.instapay === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.instapay : truthy(src.instapay),
+    bank_transfer: src.bank_transfer === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.bank_transfer : truthy(src.bank_transfer),
+    payment_gateway: src.payment_gateway === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.payment_gateway : truthy(src.payment_gateway),
+    wallet: src.wallet === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.wallet : truthy(src.wallet),
+    credit: src.credit === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.credit : truthy(src.credit),
+    layaway: src.layaway === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.layaway : truthy(src.layaway),
+  };
+}
+
 export type ReceiptPrintMode = 'quality_image' | 'fast_text';
 
 export type BranchSettingsForm = {
@@ -47,8 +89,10 @@ export type BranchSettingsForm = {
   service_charge_apply_to: ServiceChargeApplyTo;
   service_charge_label: string;
   allow_pos_discount: boolean;
+  max_pos_manual_discount_percent: string;
   allow_pos_coupon: boolean;
   allow_unpaid_takeaway_kitchen_print: boolean;
+  pos_accepted_payment_methods: AcceptedPaymentMethods;
   customer_receipt_font_size: string;
   kitchen_ticket_font_size: string;
   shift_close_font_size: string;
@@ -90,8 +134,10 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     service_charge_apply_to: 'dine_in',
     service_charge_label: 'رسوم الخدمة',
     allow_pos_discount: true,
+    max_pos_manual_discount_percent: '',
     allow_pos_coupon: true,
     allow_unpaid_takeaway_kitchen_print: false,
+    pos_accepted_payment_methods: { ...DEFAULT_ACCEPTED_PAYMENT_METHODS },
     customer_receipt_font_size: String(DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -164,8 +210,13 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     service_charge_apply_to: serviceApply,
     service_charge_label: String(obj.service_charge_label ?? 'رسوم الخدمة'),
     allow_pos_discount: !falsyFlag(obj.allow_pos_discount),
+    max_pos_manual_discount_percent:
+      obj.max_pos_manual_discount_percent != null && String(obj.max_pos_manual_discount_percent).trim() !== ''
+        ? String(obj.max_pos_manual_discount_percent)
+        : '',
     allow_pos_coupon: !falsyFlag(obj.allow_pos_coupon),
     allow_unpaid_takeaway_kitchen_print: truthy(obj.allow_unpaid_takeaway_kitchen_print),
+    pos_accepted_payment_methods: parseAcceptedPaymentMethods(obj.pos_accepted_payment_methods),
     customer_receipt_font_size: String(obj.customer_receipt_font_size ?? DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(obj.kitchen_ticket_font_size ?? DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(obj.shift_close_font_size ?? DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -216,8 +267,12 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     service_charge_apply_to: form.service_charge_apply_to,
     service_charge_label: form.service_charge_label.trim() || 'رسوم الخدمة',
     allow_pos_discount: form.allow_pos_discount,
+    max_pos_manual_discount_percent: form.max_pos_manual_discount_percent.trim() === ''
+      ? null
+      : Math.max(0, Math.min(100, Number(form.max_pos_manual_discount_percent))),
     allow_pos_coupon: form.allow_pos_coupon,
     allow_unpaid_takeaway_kitchen_print: form.allow_unpaid_takeaway_kitchen_print,
+    pos_accepted_payment_methods: { ...form.pos_accepted_payment_methods },
     customer_receipt_font_size: parseInt(form.customer_receipt_font_size, 10),
     kitchen_ticket_font_size: parseInt(form.kitchen_ticket_font_size, 10),
     shift_close_font_size: parseInt(form.shift_close_font_size, 10),

@@ -631,6 +631,13 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  perm: 'view_activity_logs',
  },
  {
+ id: 'nav-client-diagnostics',
+ label: 'تشخيص الأعطال',
+ icon: 'ri-bug-line',
+ link: '/client-diagnostics',
+ perm: 'view_activity_logs',
+ },
+ {
  id: 'nav-settingsBackup',
  label: 'nav.settingsBackup',
  icon: 'ri-database-2-line',
@@ -643,11 +650,21 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  ];
 
 function translateMenuLabels(items: SidebarMenuItem[], language?: string): SidebarMenuItem[] {
-  return items.map((item) => ({
-    ...item,
-    label: i18n.t(item.label, language ? { lng: language } : undefined),
-    subItems: item.subItems ? translateMenuLabels(item.subItems, language) : undefined,
-  }));
+  return items.map((item) => {
+    const label =
+      item.id === 'nav-client-diagnostics'
+        ? language === 'en'
+          ? 'Client Diagnostics'
+          : language === 'fr'
+            ? 'Diagnostics client'
+            : 'تشخيص الأعطال'
+        : i18n.t(item.label, language ? { lng: language } : undefined);
+    return {
+      ...item,
+      label,
+      subItems: item.subItems ? translateMenuLabels(item.subItems, language) : undefined,
+    };
+  });
 }
 
 export function buildSidebarMenu(

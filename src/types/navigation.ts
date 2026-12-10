@@ -163,6 +163,7 @@ export type MoreStackParamList = {
   TenantSettings: undefined;
   ActivityLogs: undefined;
   ActivityLogDetail: { id: number };
+  ClientDiagnostics: undefined;
   BackupInfo: undefined;
   BarcodePrintInfo: { productId?: number } | undefined;
   Reports: undefined;

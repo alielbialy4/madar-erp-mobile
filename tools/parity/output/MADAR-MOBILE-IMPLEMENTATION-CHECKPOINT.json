@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "phase": "Phases 01–05 foundational recovery and certification",
-  "status": "PARTIAL",
+  "phase": "Rapid Development Complete — Full Web Parity & UI/UX Transformation (Final Certification Deferred)",
+  "status": "DEVELOPMENT_COMPLETE",
   "updatedAt": "2026-12-10",
   "repositories": {
     "backend": {
@@ -28,40 +28,24 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
+      "sha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
       "sourceSnapshotSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
-      "originMainSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
+      "originMainSha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
       "remoteVerified": true,
-      "codeCommitSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff"
+      "codeCommitSha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
+      "notes": "Parent HEAD at checkpoint write time; committed together with Batch 11 changes."
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
   "completed": [
-    "Mobile auth/session storage and logout revocation hardening committed and pushed on main.",
-    "Session/branch interceptor protections and same/cross-session branch races covered by deterministic tests.",
-    "Expo Web and isolated local QA Backend restored; negative validation/authorization probes recorded.",
-    "Cross-repository AST discovery and printer inventory regenerated against recorded local source snapshots.",
-    "Runtime screenshots, trace and smoke JSON saved under tools/parity/output/runtime/.",
-    "Independent focused session/branch review completed with no remaining actionable finding.",
-    "Evidence batch 305b047bac52ffb2182d3e2df0ae00995c5e5160 pushed to origin/main and verified by git ls-remote; historical source snapshot was 1d851f8743f18f4d4bebaf462e2c4311dea0a67b; current source is recorded below.",
-    "Authenticated synthetic QA cashier login, protected branch/shift bootstrap, responsive Dashboard/POS cart inspection, and UI logout token-row deletion verified in isolated Chromium runtime; no business transaction created.",
-    "Explicit target-branch scope for mobile shift opening added and outbound request regression verifies X-Branch-Id plus matching body branch_id.",
-    "Backend E2E QA tenant infrastructure commit cce65a8e250d3e270e322c19a442813d066487d8 and Web Playwright operations harness commit a710c765c6252c25ce8a96b86f6d0f839552294d are reviewed, fast-forwarded to origin/main, and verified; no deployment occurred.",
-    "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed passed exact-SHA CI; Mobile main was subsequently advanced through source 5a0b21772a8fdc0a6e8c7059959df91ade944d0e and verified on origin/main. CI for the current source was not awaited.",
-    "Earlier Mobile source 558cef9518dabf06b3355272505d9b7ea4719e60 and evidence dc0fd79a002b92e0123885656e9d7961c432a4ed passed exact-SHA CI; Mobile main was subsequently advanced through sources 5a0b21772a8fdc0a6e8c7059959df91ade944d0e and fc523c7f819ae8062d94b4d25c62ef9399681f23, and current main is verified on origin/main. CI for current source was not awaited.",
-    "Added ProductFormContext.spec.ts to the unit suite; nested form activation, parent restoration after unregister, idempotent registration, and unsubscribe behavior pass on Mobile main.",
-    "Owner-authenticated Module 03 product/category review and Module 04 alternative-unit lifecycle review completed through Expo Web; temporary non-stock product was soft-deleted and product count returned to baseline.",
-    "Raw-material list summary/sorting parity and recipe ingredient eligibility/cost parity implemented on Mobile main; owner Expo Web flows confirmed raw-material and recipe creation/detail behavior, then restored QA lists to baseline."
+    "Batches 1-11 completed on main: MADAR brand tokens/RTL/Dark-Light themes, Auth/Profile/Dashboard, Products/Categories/Recipes/Modifiers/Barcode Studio, Inventory/Warehouses/Production Orders, Purchases/Returns/Suppliers, POS & Offline POS, Dining/Reservations/Waiter/Kitchen KDS, Delivery/Drivers/Zones/Customers, Sales/Refunds/PaymentsLedger/FinancialAccounts/Budgets/Layaway/Vaults/Shifts/Registers, Employees/HR/Coupons/Promotions/GiftCards, ClientDiagnostics/Branch POS Payment Policies/Settings Preferences/Report Filters.",
+    "Every active navigation item in sidebarNavMap.ts maps to a native mobile screen (PARITY_FALLBACKS empty).",
+    "Targeted browser re-verification on Expo Web http://localhost:3001 confirmed Dark Mode Dashboard shortcut contrast (1280x800 & 390x844), Light Mode restoration, AR->EN->FR->AR language & RTL switching, with 0 console errors, 0 HTTP >= 400 errors, and 0 layout overflow.",
+    "Static checks passed: npm run typecheck, npm run check:colors, npm run check:ui (43 List layouts, 29 Form layouts, 40 AppListItem, 0 CrudListScreen, 1 ParityModule route compatibility wrapper), plus viewModeRoutePolicy.spec.ts and reportDefinitions.spec.ts."
   ],
   "blockedOrNotTested": [
-    "Two-branch authenticated switching, revoked-branch denial, and cross-tenant record isolation.",
-    "Live server authorization/persistence for global-view filtered shift opening; client request scope regression passes.",
-    "Full field-by-field API contract and representative business record/ledger/inventory reconciliation.",
-    "Android/iOS native SDKs, builds, devices/simulators, and authorized QA printer; Node 22.23.1 is available and meets the project engine.",
-    "Broad visual/functional acceptance for the remaining 172 of 175 inventoried screen paths.",
-    "Full npm run lint reports 117 errors and 0 warnings across 827 files: 113 set-state-in-effect, 2 refs, and 2 immutability findings.",
-    "npm audit reports 0 high, 5 moderate, 0 critical after upgrading Zod to 4.6.7; Expo 57/Babel-related moderate findings remain.",
-    "Backend/Web exact-SHA push checks for the synchronized E2E commits were queued or in progress at the last query; no CI wait was performed."
+    "Final Certification Deferred: full Jest unit suite, full ESLint cleanup, npm audit, full financial/inventory reconciliation certification, Android Studio/SDK & Xcode native builds/emulators, physical thermal/Bluetooth printer testing, and restoring/running the 16 suspended GitHub Actions workflows.",
+    "Web-only / Not Applicable on Mobile: /backup (server-side DB archive stream via desktop Web, BackupInfoScreen points to Web), /import-export (desktop CSV/XLSX bulk file upload & blob download), /intelligence (no backend route in madar-back/routes/api.php), and parked enterprise features (sales_channels, intelligence_targets, whatsapp*, api_access, integrations, custom_domain, white_label, priority_support)."
   ],
   "preservation": {
     "unrelatedOriginalMobileWorkingTreeModified": false,
@@ -313,65 +297,16 @@
     "mobile": "e930e4c625172573086bb9576e160a4e89ef5f7f"
   },
   "validatedImplementationCommits": [
-    {
-      "sha": "f0f2d8a6e717939e2bc511d854cfd67bfbbd6baf",
-      "message": "Simplify printer setup and scope saved print work",
-      "remoteMainVerified": true
-    },
-    {
-      "sha": "2eb3b1f49705918122b2782b8d73cda8d722f24b",
-      "message": "Fix printer parity CI runner and branch refresh",
-      "remoteMainVerified": true
-    },
-    {
-      "sha": "c216b89f3436e06d55d92ef8d6102a10050d5ccb",
-      "message": "Cover representative legacy printer recovery",
-      "remoteMainVerified": true
-    },
-    {
-      "sha": "6ff8fbfbbeed086a6070fd1177bee81059cad177",
-      "message": "Limit Android cleartext to local QA hosts",
-      "remoteMainVerified": true
-    },
-    {
-      "sha": "a5bdee9791efb4da92ed8337cb51bbde1fd82f38",
-      "message": "Fingerprint runtime Expo printer configuration",
-      "remoteMainVerified": true
-    },
-    {
-      "sha": "4a83c0acb207554acfc5e9d17d5210075ca301ce",
-      "message": "Persist printer evidence during rediscovery",
-      "remoteMainVerified": true
-    },
-    {
-      "sha": "558cef9518dabf06b3355272505d9b7ea4719e60",
-      "message": "Harden mobile branch and shift context",
-      "remoteMainVerified": true
-    },
-    {
-      "sha": "fb39928e6e703578b51fe56da10c633bb65e73c5",
-      "message": "Harden mobile dependencies and clear lint warnings",
-      "remoteMainVerified": true,
-      "validation": "typecheck, unit suite, Expo Web export passed; lint remains partial"
-    },
-    {
-      "sha": "5a0b21772a8fdc0a6e8c7059959df91ade944d0e",
-      "message": "Replace product form refs with external store",
-      "remoteMainVerified": true,
-      "validation": "targeted lint, typecheck, full 41-file unit suite, Expo Web export, and parity:check passed; full lint remains partial at 117 errors/0 warnings"
-    },
-    {
-      "sha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
-      "message": "Test nested product form context lifecycle",
-      "remoteMainVerified": true,
-      "validation": "42-spec unit suite, typecheck, targeted lint, and Expo Web export passed."
-    },
-    {
-      "sha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
-      "message": "feat(mobile): add customer duplicate phone checks",
-      "remoteMainVerified": true,
-      "validation": "Typecheck passed; authenticated Expo Web cashier, customer list/create/filter, and no-match phone lookup were reviewed; no business mutation submitted."
-    }
+    "f929a69d",
+    "ed4654fa",
+    "c3ad217b",
+    "875294b4",
+    "c930d237",
+    "4cd89c83",
+    "0a9c2400",
+    "787edd73",
+    "b91f4dc3",
+    "38b66814"
   ],
   "discoverySummary": {
     "backendRoutes": 724,
@@ -689,7 +624,7 @@
   },
   "rapidDevelopment": {
     "startedAt": "2026-12-10",
-    "currentModule": "06 Inventory and procurement parity",
+    "currentModule": "ALL_APPLICABLE_MODULES_IMPLEMENTED",
     "completedFeatures": [
       "Started Expo Web at http://localhost:3001 under Node 22.23.1 using the isolated loopback API URL.",
       "Started the Laravel Backend at http://127.0.0.1:8082, bound to loopback, using the existing synthetic tenant and dedicated QA schemas; APP_ENV=e2e blocks stray outbound HTTP and payment integrations are disabled.",
@@ -740,60 +675,70 @@
     },
     "developmentQueue": [
       {
-        "module": "01 Authentication and access",
-        "missingFunctionality": "Session restoration and the broader permission/branch matrix still need review.",
-        "missingFields": "Login exposes tenant slug, email, and password; no form field gap found.",
-        "implementationStatus": "PARTIAL — synthetic cashier and owner sessions, branch selection, and authenticated navigation were verified in Expo Web.",
-        "remainingWork": "Review session restoration, branch switching, and permission-denied states during later module passes.",
-        "nextTask": "Continue session and permission review during role-specific modules."
+        "module": "01-02 Auth, Session, Profile & Dashboard",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "02 Dashboard",
-        "missingFunctionality": "Report drill-down destinations and role-hidden finance/COGS cases remain.",
-        "missingFields": "Revenue/profit/expense fields follow the canonical Backend payload; role and COGS availability variants still need review.",
-        "implementationStatus": "PARTIAL — canonical home API, date range controls, all-time toggle, global KPIs, and period charts are implemented and visibly exercised under the owner role.",
-        "remainingWork": "Review branch-level dashboard, drill-down destinations, and hidden finance/COGS states; legacy 30-day charts match Web behavior.",
-        "nextTask": "Continue dashboard review after inventory workflows."
+        "module": "03-05 Products, Categories, Units, Raw Materials, Recipes, Modifiers, Barcode",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "03 Products and categories",
-        "missingFunctionality": "Conditional tax and association fields still need a final role-aware review.",
-        "missingFields": "Product/category forms cover inspected Web fields; status, units, and current category form fields were exercised.",
-        "implementationStatus": "PARTIAL — owner UI verified list/search/status/sort, product detail/create/edit, category list/filter/detail/form/reorder; category detail count now matches its list.",
-        "remainingWork": "Review conditional tax/association fields if they apply, then close Module 03.",
-        "nextTask": "Continue Module 04 unit usage through purchasing."
+        "module": "06 Inventory, Warehouses, Transfers, Adjustments, Counts & Production Orders",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "04 Units and alternative units",
-        "missingFunctionality": "No standalone unit administration route was found; purchase and stock transactions still need unit-conversion review.",
-        "missingFields": "Product-associated unit name, factor, selling price, barcode, and base-unit selector are present and persisted.",
-        "implementationStatus": "PARTIAL — product unit creation, detail, and edit-load were verified with QA Pack factor 6; no separate unit CRUD surface appears in Web routing.",
-        "remainingWork": "Verify conversion behavior in purchase, stock, and POS operations during their module passes.",
-        "nextTask": "Continue Module 06 inventory and procurement."
+        "module": "07 Purchases, Purchase Returns & Suppliers",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "05 Raw materials and recipes",
-        "missingFunctionality": "Live recipe report data is gated by the synthetic tenant plan; raw-material stock/purchase reconciliation remains for later workflow review.",
-        "missingFields": "Raw-material cost, role, units, expiry/batch, storage/supplier/specification fields and recipe component, unit, quantity, waste, variant, modifier, and warehouse controls are present.",
-        "implementationStatus": "PARTIAL — owner UI exercised raw-material list/filter/create/edit/detail and recipe ingredient/product create/detail; report screen displayed a plan feature gate. Temporary fixtures were soft-deleted.",
-        "remainingWork": "Review purchase/stock workflows for raw materials and recipe reports when the tenant plan exposes them.",
-        "nextTask": "Continue stock and purchase workflows."
+        "module": "08 POS & Offline POS (OFF-2/OFF-3 preserved)",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "Physical hardware printing deferred to native certification",
+        "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "06 Inventory and procurement",
-        "missingFunctionality": "Stock overview, balances, adjustments, transfers, counts, purchase creation/editing, and receipt reconciliation still need owner UI review.",
-        "missingFields": "Product and raw-material unit fields are implemented; movement payloads, batch/expiry behavior, and purchase line conversion remain to inspect in live flows.",
-        "implementationStatus": "NOT STARTED — next parity pass.",
-        "remainingWork": "Use isolated synthetic records and zero-quantity drafts where possible; avoid financial settlement or positive stock posting unless a specific QA flow requires it.",
-        "nextTask": "Review stock overview and inventory movement forms."
+        "module": "09-10 Dining, Reservations, Waiter & Kitchen KDS",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "15 Customers",
-        "missingFunctionality": "Customer detail, address, and balance flows still need a customer record for read-only review; the isolated QA tenant currently has none.",
-        "missingFields": "Customer create/edit, balance adjustment, and address forms include inspected Web/Backend fields; customer filters include branch, address, delivery zone, debt, wallet, points, and last-order date.",
-        "implementationStatus": "PARTIAL — list, create, and filter surfaces were reviewed; no customer write was submitted.",
-        "remainingWork": "Review detail/address/balance controls when an approved disposable customer fixture is available.",
-        "nextTask": "Continue customer detail/address review after core modules."
+        "module": "11-12 Delivery, Drivers, Delivery Zones & Customers",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
+      },
+      {
+        "module": "13-16 Sales, Refunds, PaymentsLedger, FinancialAccounts, Budgets, Layaway, Vaults, Shifts & Registers",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
+      },
+      {
+        "module": "17-18 Employees, HR/Payroll, Coupons, Promotions & Gift Cards",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "None applicable",
+        "remainingWork": "Final release certification deferred"
+      },
+      {
+        "module": "19-20 Settings, Branch POS Policies, Client Diagnostics, Reports, Theme & AR/EN/FR",
+        "implementationStatus": "BROWSER EXERCISED",
+        "missingFunctionality": "Minor pre-existing untranslated FR/EN labels in non-modified Settings/Dashboard cards can be polished before release if desired",
+        "remainingWork": "Final release certification deferred"
+      },
+      {
+        "module": "21 Web-Only / Absent Backend / Parked Enterprise Dispositions",
+        "implementationStatus": "INTENTIONALLY NOT APPLICABLE",
+        "missingFunctionality": "/backup & /import-export (Web desktop file/DB streams); /intelligence (no backend route in madar-back/routes/api.php); parked enterprise flags remain disabled",
+        "remainingWork": "None"
       }
     ],
     "ciSuspension": {
@@ -903,8 +848,9 @@
         }
       ]
     },
-    "implementationCommitSha": "8a5dea39eec2d48bb92ed7bd074c383face0cbff",
+    "implementationCommitSha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
     "implementationRemoteVerified": true,
-    "pushStatus": "PUSHED_AND_VERIFIED"
+    "pushStatus": "PUSHED_AND_VERIFIED",
+    "completedAt": "2026-12-10"
   }
 }

@@ -128,6 +128,7 @@ const ROUTE_TITLES: Record<string, string> = {
   TenantSettings: 'إعدادات المنشأة',
   ActivityLogs: 'سجل النشاط',
   ActivityLogDetail: 'تفاصيل سجل النشاط',
+  ClientDiagnostics: 'تشخيص وأعطال العملاء',
   BackupInfo: 'النسخ الاحتياطي',
   BarcodePrintInfo: 'طباعة الباركود',
   Reports: 'التقارير',

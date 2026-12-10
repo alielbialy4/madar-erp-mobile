@@ -36,8 +36,9 @@ export function buildDashboardShortcutGroups(
   hasPermission: (permission: string) => boolean,
   viewMode?: string,
   hasFeature: (feature: string) => boolean = () => true,
+  language?: string,
 ): DashboardShortcutGroup[] {
-  const menu = buildMobileSidebarMenu(isSuperAdmin, hasPermission, viewMode, hasFeature);
+  const menu = buildMobileSidebarMenu(isSuperAdmin, hasPermission, viewMode, hasFeature, language);
   const groups: DashboardShortcutGroup[] = [];
 
   for (const item of menu) {
@@ -53,7 +54,7 @@ export function buildDashboardShortcutGroups(
             ...items.slice(0, REPORTS_PREVIEW_LIMIT),
             {
               id: 'nav-reports-view-all',
-              label: 'عرض كل التقارير',
+              label: language === 'en' ? 'View all reports' : language === 'fr' ? 'Voir tous les rapports' : 'عرض كل التقارير',
               link: '/reports',
               icon: 'ri-file-list-3-line',
               nav: reportsNav,

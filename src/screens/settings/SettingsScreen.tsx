@@ -3,24 +3,60 @@ import { ScrollView, View } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText } from '@/components/ui/AppText';
 import { ListScreenLayout } from '@/components/layout';
-import { AppButton, AppInput, AppSectionHeader } from '@/components/ui';
+import { AppButton, AppInput, AppSectionHeader, AppSegmentedControl } from '@/components/ui';
 import { DenseRow, MadarSurface } from '@/components/madar';
 import { ConfirmDialog } from '@/components/feedback';
 import { BranchSwitcherScreen } from './BranchSwitcherScreen';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useThemeStore } from '@/store/themeStore';
+import { useLocaleStore } from '@/store/localeStore';
 import { authAPI } from '@/api/auth';
 import { normalizeApiError } from '@/utils/errors';
+import { hasPermission } from '@/utils/permissions';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useTu } from '@/i18n/useTu';
+
+const PREF_LABELS = {
+  ar: {
+    prefsTitle: 'التفضيلات والمظهر',
+    themeLabel: 'المظهر',
+    light: 'فاتح',
+    dark: 'داكن',
+    diagnosticsTitle: 'تشخيص وأعطال العملاء',
+    diagnosticsSub: 'أعطال الأجهزة والمزامنة والطباعة',
+  },
+  en: {
+    prefsTitle: 'Preferences & Appearance',
+    themeLabel: 'Appearance',
+    light: 'Light',
+    dark: 'Dark',
+    diagnosticsTitle: 'Client Diagnostics',
+    diagnosticsSub: 'Device, sync, and print error logs',
+  },
+  fr: {
+    prefsTitle: 'Préférences et apparence',
+    themeLabel: 'Apparence',
+    light: 'Clair',
+    dark: 'Sombre',
+    diagnosticsTitle: 'Diagnostics client',
+    diagnosticsSub: 'Journaux d’erreurs appareil, synchro et impression',
+  },
+} as const;
 
 export function SettingsScreen({ navigation }: { navigation: any }) {
   const tx = useTu();
   const c = useColors();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const theme = useThemeStore((state) => state.theme);
+  const setTheme = useThemeStore((state) => state.setTheme);
+  const language = useLocaleStore((state) => state.language);
+  const setLanguage = useLocaleStore((state) => state.setLanguage);
+  const l = PREF_LABELS[language === 'en' ? 'en' : language === 'fr' ? 'fr' : 'ar'];
+  const canDiagnostics = hasPermission(user, 'view_activity_logs');
   const [branchMode, setBranchMode] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [editingPassword, setEditingPassword] = useState(false);
@@ -161,6 +197,35 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
         </View>
 
         <View style={{ gap: spacing.sm }}>
+          <AppSectionHeader title={l.prefsTitle} />
+          <MadarSurface style={{ gap: spacing.md }}>
+            <View style={{ gap: spacing.xs }}>
+              <AppText style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>{tx('Language')}</AppText>
+              <AppSegmentedControl
+                value={language}
+                onChange={(v) => { void setLanguage(v as 'ar' | 'en' | 'fr'); }}
+                options={[
+                  { value: 'ar', label: 'العربية' },
+                  { value: 'en', label: 'English' },
+                  { value: 'fr', label: 'Français' },
+                ]}
+              />
+            </View>
+            <View style={{ gap: spacing.xs }}>
+              <AppText style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>{l.themeLabel}</AppText>
+              <AppSegmentedControl
+                value={theme}
+                onChange={(v) => setTheme(v as 'light' | 'dark')}
+                options={[
+                  { value: 'light', label: l.light },
+                  { value: 'dark', label: l.dark },
+                ]}
+              />
+            </View>
+          </MadarSurface>
+        </View>
+
+        <View style={{ gap: spacing.sm }}>
           <AppSectionHeader title={tx('الفروع')} />
           <MadarSurface padded={false}>
             <DenseRow
@@ -201,7 +266,10 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
               }}
               showDivider
             />
-            <DenseRow primary={tx('الإشعارات')} secondary={tx('الإشعارات غير المقروءة')} onPress={() => navigation?.navigate('Notifications')} showDivider={false} />
+            <DenseRow primary={tx('الإشعارات')} secondary={tx('الإشعارات غير المقروءة')} onPress={() => navigation?.navigate('Notifications')} showDivider={canDiagnostics} />
+            {canDiagnostics ? (
+              <DenseRow primary={l.diagnosticsTitle} secondary={l.diagnosticsSub} onPress={() => navigation.navigate('ClientDiagnostics')} showDivider={false} />
+            ) : null}
           </MadarSurface>
         </View>
 

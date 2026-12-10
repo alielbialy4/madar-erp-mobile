@@ -92,8 +92,10 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           'service_charge_apply_to',
           'service_charge_label',
           'allow_pos_discount',
+          'max_pos_manual_discount_percent',
           'allow_pos_coupon',
           'allow_unpaid_takeaway_kitchen_print',
+          'pos_accepted_payment_methods',
         ]),
       );
       await loadCatalog();
@@ -209,6 +211,15 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           value={settings.allow_pos_discount}
           onValueChange={(v) => setSettings((s) => ({ ...s, allow_pos_discount: v }))}
         />
+        {settings.allow_pos_discount ? (
+          <AppInput
+            label="الحد الأقصى للخصم اليدوي % (فارغ = بدون حد)"
+            value={settings.max_pos_manual_discount_percent}
+            onChangeText={(t) => setSettings((s) => ({ ...s, max_pos_manual_discount_percent: t }))}
+            keyboardType="decimal-pad"
+            placeholder="مثال: 15"
+          />
+        ) : null}
         <SwitchRow
           label="السماح بالكوبونات"
           value={settings.allow_pos_coupon}
@@ -221,6 +232,35 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
             setSettings((s) => ({ ...s, allow_unpaid_takeaway_kitchen_print: v }))
           }
         />
+      </FormSection>
+
+      <FormSection title="طرق الدفع المقبولة في POS" icon="payments">
+        {([
+          { key: 'cash', label: 'نقدي (Cash)' },
+          { key: 'card', label: 'بطاقة بنكية (Card)' },
+          { key: 'electronic_wallet', label: 'محفظة إلكترونية' },
+          { key: 'instapay', label: 'إنستا باي (InstaPay)' },
+          { key: 'bank_transfer', label: 'تحويل بنكي' },
+          { key: 'payment_gateway', label: 'بوابة دفع إلكتروني' },
+          { key: 'wallet', label: 'رصيد محفظة العميل' },
+          { key: 'credit', label: 'آجل (على حساب العميل)' },
+          { key: 'layaway', label: 'تقسيط (Layaway)' },
+        ] as const).map((method) => (
+          <SwitchRow
+            key={method.key}
+            label={method.label}
+            value={settings.pos_accepted_payment_methods[method.key]}
+            onValueChange={(v) =>
+              setSettings((s) => ({
+                ...s,
+                pos_accepted_payment_methods: {
+                  ...s.pos_accepted_payment_methods,
+                  [method.key]: v,
+                },
+              }))
+            }
+          />
+        ))}
       </FormSection>
     </FormScreenLayout>
   );

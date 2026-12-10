@@ -64,6 +64,7 @@ const MANUAL_MORE_POLICIES: Partial<Record<keyof MoreStackParamList, ViewMode[]>
   RegisterManagerDashboard: ['global', 'branch'],
   RegisterReconciliation: ['global', 'branch'],
   RegisterSessionDetail: ['global', 'branch'],
+  ClientDiagnostics: ['global', 'branch'],
   BranchSettings: ['global'],
   BranchPosSettings: ['global'],
   BranchPrintHub: ['global'],

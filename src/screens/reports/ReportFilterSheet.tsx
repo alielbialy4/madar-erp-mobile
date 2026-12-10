@@ -62,8 +62,13 @@ const PAYMENT_OPTIONS = [
   { value: '', label: 'الكل' },
   { value: 'cash', label: 'نقدي' },
   { value: 'card', label: 'بطاقة' },
-  { value: 'wallet', label: 'محفظة' },
+  { value: 'electronic_wallet', label: 'محفظة إلكترونية' },
+  { value: 'instapay', label: 'إنستا باي' },
+  { value: 'bank_transfer', label: 'تحويل بنكي' },
+  { value: 'payment_gateway', label: 'بوابة دفع' },
+  { value: 'wallet', label: 'محفظة العميل' },
   { value: 'credit', label: 'آجل' },
+  { value: 'layaway', label: 'تقسيط' },
 ];
 
 const STOCK_ADJUSTMENT_TYPE_OPTIONS = [

@@ -82,7 +82,9 @@ export function PremiumBottomNav({ state, navigation }: BottomTabBarProps) {
               accessibilityState={{ selected: focused }}
               style={({ pressed }) => [styles.tab, pressed && { backgroundColor: c.surfaceMuted }]}
             >
-              <View style={[styles.selectionMark, { backgroundColor: focused ? c.accent : 'transparent' }]} />
+              <View style={styles.selectionTrack} pointerEvents="none">
+                <View style={[styles.selectionMark, { backgroundColor: focused ? c.accent : 'transparent' }]} />
+              </View>
               <View style={styles.iconSlot}>
                 <AppIcon
                   name={meta.icon}
@@ -123,12 +125,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     position: 'relative',
   },
-  selectionMark: {
+  selectionTrack: {
     position: 'absolute',
     top: 0,
-    width: 20,
-    height: 2,
-    borderRadius: 1,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  selectionMark: {
+    width: 24,
+    height: 3,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
   },
   iconSlot: {
     width: 28,

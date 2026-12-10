@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -13,6 +13,7 @@ import { AnimatePresence, MotiView } from '@/lib/moti';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
+import { HEADER_CHROME } from '@/constants/headerChrome';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -82,6 +83,8 @@ function PremiumToastPill({
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 600;
   const tone = toastToneStyle(c, item.tone);
   const [visible, setVisible] = useState(true);
   const dismissedRef = useRef(false);
@@ -143,10 +146,12 @@ function PremiumToastPill({
           transition={{ type: 'spring', ...motion.spring.snappy }}
           style={{
             marginTop:
-              (stackIndex === 0 ? insets.top + spacing.sm : spacing.sm) +
+              (stackIndex === 0 ? insets.top + HEADER_CHROME.rowHeight + spacing.sm : spacing.sm) +
               stackIndex * TOAST_STACK_OFFSET,
             marginHorizontal: spacing.lg,
-            alignSelf: 'stretch',
+            maxWidth: isTablet ? 440 : undefined,
+            width: isTablet ? '100%' : undefined,
+            alignSelf: isTablet ? 'center' : 'stretch',
           }}
         >
           <GestureDetector gesture={pan}>

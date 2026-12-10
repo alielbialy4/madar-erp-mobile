@@ -179,7 +179,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             <DenseRow primary={tx('الفروع')} secondary={tx('إعدادات POS والضريبة لكل فرع')} onPress={() => navigation.navigate('BranchesList')} showDivider />
             <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('قراءة بيانات الشركة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
             <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
-            <DenseRow primary={tx('النسخ الاحتياطي')} secondary={tx('ويب فقط — سبب التعطيل')} onPress={() => navigation.navigate('BackupInfo')} showDivider />
+            <DenseRow primary={tx('النسخ الاحتياطي')} secondary={tx('النسخ الاحتياطي متاح عبر الويب فقط')} onPress={() => navigation.navigate('BackupInfo')} showDivider />
             <DenseRow primary={tx('الكوبونات')} onPress={() => navigation.navigate('Coupons')} showDivider />
             <DenseRow primary={tx('العروض')} onPress={() => navigation.navigate('Promotions')} showDivider />
             <DenseRow primary={tx('بطاقات الهدايا')} onPress={() => navigation.navigate('GiftCards')} showDivider={false} />

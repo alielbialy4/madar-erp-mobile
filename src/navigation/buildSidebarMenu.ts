@@ -206,10 +206,9 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  ],
  },
  {
- id: 'nav-inventory',
- label: 'nav.inventory',
+ id: 'nav-catalog',
+ label: 'nav.products',
  icon: 'las la-boxes',
- feature: 'inventory',
  subItems: [
  {
  id: 'nav-products',
@@ -219,18 +218,26 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  perm: 'manage_products',
  },
  {
- id: 'nav-raw-materials',
- label: 'nav.rawMaterials',
- icon: 'ri-flask-line',
- link: '/raw-materials',
- perm: 'manage_products',
- },
- {
  id: 'nav-categories',
  label: 'nav.categories',
  icon: 'ri-folder-line',
  link: '/categories',
  perm: 'manage_categories',
+ },
+ ],
+ },
+ {
+ id: 'nav-inventory',
+ label: 'nav.inventory',
+ icon: 'las la-boxes',
+ feature: 'inventory',
+ subItems: [
+ {
+ id: 'nav-raw-materials',
+ label: 'nav.rawMaterials',
+ icon: 'ri-flask-line',
+ link: '/raw-materials',
+ perm: 'manage_products',
  },
  {
  id: 'nav-inventory-main',

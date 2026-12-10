@@ -140,7 +140,7 @@ export function HeaderEndTools({
             ]}
           >
             <View style={[styles.avatar, { backgroundColor: c.primary }]}>
-              <AppText style={[styles.avatarText, { color: c.onPrimary }]}>{initial}</AppText>
+              <AppText translate={false} align="center" style={[styles.avatarText, { color: c.onPrimary }]}>{initial}</AppText>
             </View>
             {showLabels ? (
               <AppText style={[styles.userName, { color: c.text }]} numberOfLines={1}>
@@ -181,7 +181,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: fonts.bold, fontSize: 11 },
+  avatarText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: HEADER_CHROME.avatarSize,
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
   userName: {
     ...textStart,
     fontFamily: fonts.medium,

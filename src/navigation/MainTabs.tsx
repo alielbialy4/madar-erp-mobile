@@ -19,7 +19,7 @@ import { buildMobileSidebarMenu } from './buildSidebarMenu';
 import { findCatalogEntry, flattenNavCatalog } from './navCatalog';
 import { NavShellProvider } from './NavShellContext';
 import { isPosFullscreen } from './posFullscreen';
-import { contentAreaRtl, flexRow, tabletShellRow } from '@/constants/layout';
+import { contentAreaRtl, flexRow, isRtl, tabletShellRow } from '@/constants/layout';
 import {
   BOTTOM_NAV_HEIGHT,
   TAB_BAR_FLOAT_GAP,
@@ -85,6 +85,48 @@ export function MainTabs() {
 
   const catalog = useMemo(() => flattenNavCatalog(menu), [menu]);
 
+  const resolveSidebarRouteFromNavState = React.useCallback(
+    (navState: { index?: number; routes?: { name: string; params?: Record<string, unknown>; state?: unknown }[] } | undefined): string | null => {
+      if (!navState?.routes?.length) return null;
+      const idx = typeof navState.index === 'number' ? navState.index : 0;
+      const tabRoute = navState.routes[idx];
+      if (!tabRoute) return null;
+      const nestedState = tabRoute.state as { index?: number; routes?: { name: string; params?: Record<string, unknown> }[] } | undefined;
+      const nestedRoute = nestedState?.routes?.[typeof nestedState.index === 'number' ? nestedState.index : 0];
+      if (tabRoute.name === 'DashboardTab') return 'DashboardTab';
+      if (tabRoute.name === 'POSTab') return 'POSTab';
+      if (tabRoute.name === 'SalesTab') {
+        if (!nestedRoute || nestedRoute.name === 'SalesHome') return 'SalesTab';
+        return 'SalesTab';
+      }
+      if (tabRoute.name === 'ProductsTab') {
+        if (!nestedRoute || nestedRoute.name === 'ProductsHome') {
+          const scope = (nestedRoute?.params as { scope?: string } | undefined)?.scope;
+          const action: SidebarNavAction = { kind: 'products', screen: 'ProductsHome', ...(scope ? { params: { scope: scope as 'raw_materials' } } : {}) };
+          return findCatalogEntry(catalog, action)?.id ?? sidebarActionKey(action);
+        }
+        if (nestedRoute.name === 'Categories' || nestedRoute.name === 'CategoryDetail' || nestedRoute.name === 'CategoryForm' || nestedRoute.name === 'CategoriesReorder') {
+          const action: SidebarNavAction = { kind: 'products', screen: 'Categories' };
+          return findCatalogEntry(catalog, action)?.id ?? sidebarActionKey(action);
+        }
+        const mode = (nestedRoute.params as { mode?: string } | undefined)?.mode;
+        const fallback: SidebarNavAction = { kind: 'products', screen: 'ProductsHome', ...(mode === 'raw_material' ? { params: { scope: 'raw_materials' } } : {}) };
+        return findCatalogEntry(catalog, fallback)?.id ?? sidebarActionKey(fallback);
+      }
+      if (tabRoute.name === 'MoreTab') {
+        if (!nestedRoute || nestedRoute.name === 'MoreHome') return 'MoreTab';
+        const action: SidebarNavAction = {
+          kind: 'more',
+          screen: nestedRoute.name as keyof import('@/types/navigation').MoreStackParamList,
+          params: nestedRoute.params as never,
+        };
+        return findCatalogEntry(catalog, action)?.id ?? sidebarActionKey(action);
+      }
+      return tabRoute.name;
+    },
+    [catalog],
+  );
+
   const handleSidebarNavigate = React.useCallback(
     (action: SidebarNavAction) => {
       setSidebarOpen(false);
@@ -108,12 +150,19 @@ export function MainTabs() {
       focus: () => {
         tabNavigationRef.current = navigation;
         setActiveTab(route.name as keyof MainTabParamList);
-        if (route.name !== 'MoreTab' && route.name !== 'ProductsTab') {
-          setActiveSidebarRoute(route.name);
-        }
+        const resolved = resolveSidebarRouteFromNavState(navigation.getState() as never);
+        if (resolved) setActiveSidebarRoute(resolved);
+      },
+      state: () => {
+        tabNavigationRef.current = navigation;
+        const state = navigation.getState() as { index?: number; routes?: { name: string }[] } | undefined;
+        const active = state?.routes?.[state.index ?? 0];
+        if (active?.name) setActiveTab(active.name as keyof MainTabParamList);
+        const resolved = resolveSidebarRouteFromNavState(state as never);
+        if (resolved) setActiveSidebarRoute(resolved);
       },
     }),
-    [],
+    [resolveSidebarRouteFromNavState],
   );
 
   const shellActions = useMemo(
@@ -146,7 +195,7 @@ export function MainTabs() {
   return (
     <NavShellProvider value={shellActions}>
       <View style={[styles.shell, { backgroundColor: c.background }]}>
-        <View style={showTabletSidebar ? styles.tabletShellRow : styles.mainRow}>
+        <View style={showTabletSidebar ? [styles.tabletShellRow, !isRtl && styles.tabletShellRowLtr] : styles.mainRow}>
           <View style={[styles.mainContent, showTabletSidebar ? contentAreaRtl : undefined]}>
             {!hideNavbar ? (
               <Navbar
@@ -166,18 +215,14 @@ export function MainTabs() {
             <ImmersiveExitChip />
             <Tab.Navigator
           screenListeners={tabScreenListeners}
-          tabBar={isTablet ? () => null : (props) => (
-            <View style={styles.tabBarOverlay} pointerEvents="box-none">
-              <PremiumBottomNav {...props} />
-            </View>
-          )}
+          tabBar={isTablet ? () => null : (props) => <PremiumBottomNav {...props} />}
           screenOptions={{
             headerShown: false,
             tabBarShowLabel: false,
             tabBarHideOnKeyboard: true,
             lazy: true,
             freezeOnBlur: true,
-            sceneStyle: { flex: 1, minHeight: 0, paddingBottom: sceneBottomPad },
+            sceneStyle: { flex: 1, minHeight: 0, overflow: 'hidden' },
           }}
           detachInactiveScreens
         >
@@ -227,15 +272,6 @@ const styles = StyleSheet.create({
   shell: { flex: 1, overflow: 'visible' },
   mainRow: { flex: 1, ...flexRow, minHeight: 0 },
   tabletShellRow,
+  tabletShellRowLtr: { flexDirection: 'row-reverse' },
   mainContent: { flex: 1, minWidth: 0, minHeight: 0 },
-  tabBarOverlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'transparent',
-    elevation: 0,
-    shadowOpacity: 0,
-    zIndex: 100,
-  },
 });

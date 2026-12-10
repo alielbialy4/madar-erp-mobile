@@ -23,10 +23,9 @@ const TONE_BGS = [designColors.blueSoft, designColors.greenSoft, designColors.ye
 const TONE_FGS = [designColors.blueDark, designColors.green, designColors.yellow, designColors.navy, designColors.slate700];
 
 function shortcutColumns(width: number): number {
-  if (width >= 1200) return 6;
-  if (width >= 960) return 5;
-  if (width >= 720) return 4;
-  if (width >= 480) return 3;
+  if (width >= 1100) return 4;
+  if (width >= 800) return 3;
+  if (width >= 520) return 2;
   return 2;
 }
 
@@ -105,7 +104,7 @@ export function DashboardShortcutsHub({ navigation }: Props) {
                       <View style={[styles.shortcutIcon, { borderColor: TONE_BORDERS[tone] }]}>
                         <AppIcon name={iconName} size={16} color={TONE_FGS[tone]} weight="duotone" />
                       </View>
-                      <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={1}>
+                      <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={2}>
                         {item.label}
                       </Text>
                     </Pressable>

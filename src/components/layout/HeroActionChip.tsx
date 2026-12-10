@@ -51,7 +51,7 @@ function createStyles(c: ReturnType<typeof useColors>, isPrimary: boolean, fill?
       paddingVertical: spacing.sm + 2,
       borderRadius: radius.md,
       minHeight: 42,
-      ...(fill ? { flex: 1, minWidth: 0 } : {}),
+      ...(fill ? { flexGrow: 1, flexShrink: 0, minWidth: 112 } : {}),
       ...(isPrimary
         ? { backgroundColor: c.primary }
         : {

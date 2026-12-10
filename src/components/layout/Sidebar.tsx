@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { drawerShellLtr, sidebarAreaRtl } from '@/constants/layout';
+import { drawerShellLtr, isRtl, sidebarAreaRtl } from '@/constants/layout';
 import { RtlModalRoot } from '@/components/layout/RtlModalRoot';
 import { slideInX } from '@/utils/animations';
 import { useColors } from '@/hooks/useColors';
@@ -41,10 +41,13 @@ export function Sidebar({
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const drawerWidth = drawerWidthForScreen(screenWidth);
-  const closedX = drawerClosedTranslateX(drawerWidth);
+  const closedX = isRtl ? drawerClosedTranslateX(drawerWidth) : -drawerWidth;
   const [slideX] = useState(() => new Animated.Value(closedX));
-  const drawerLeft = screenWidth - drawerWidth;
+  const drawerLeft = isRtl ? screenWidth - drawerWidth : 0;
   const panelElevation = useMemo(() => elevation(c, 'lg'), [c]);
+  const drawerCornerStyle = isRtl
+    ? { borderTopLeftRadius: radius.xxl, borderBottomLeftRadius: radius.xxl }
+    : { borderTopRightRadius: radius.xxl, borderBottomRightRadius: radius.xxl };
 
   useEffect(() => {
     if (visible) {
@@ -82,8 +85,7 @@ export function Sidebar({
             paddingBottom: insets.bottom,
             transform: [{ translateX: slideX }],
             backgroundColor: c.surface,
-            borderTopLeftRadius: radius.xxl,
-            borderBottomLeftRadius: radius.xxl,
+            ...drawerCornerStyle,
             ...panelElevation,
           }}
         >
@@ -91,8 +93,7 @@ export function Sidebar({
             style={{
               flex: 1,
               overflow: 'hidden',
-              borderTopLeftRadius: radius.xxl,
-              borderBottomLeftRadius: radius.xxl,
+              ...drawerCornerStyle,
               ...sidebarAreaRtl,
               backgroundColor: c.surface,
             }}

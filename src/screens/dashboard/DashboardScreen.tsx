@@ -17,7 +17,7 @@ import { useTu } from '@/i18n/useTu';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
 import { dateDaysAgoLocal, todayLocalDateString } from '@/utils/dateLocal';
-import { captureBranchContextRequest, isBranchContextRequestCurrent } from '@/services/session/generation';
+import { captureBranchContextRequest, canAttachSessionCredentials, isBranchContextRequestCurrent } from '@/services/session/generation';
 
 type Props = {
   navigation: BottomTabNavigationProp<MainTabParamList>;
@@ -29,6 +29,7 @@ export function DashboardScreen({ navigation }: Props) {
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branchContextReady = useBranchStore((s) => s.contextReady);
   const isGlobalView = viewMode === 'global';
   const canAccessBranch = canAccessBranchOperationalDashboard(user);
 
@@ -56,6 +57,11 @@ export function DashboardScreen({ navigation }: Props) {
   const refreshNow = useCallback(
     async (opts?: { silent?: boolean }) => {
       const silent = opts?.silent === true;
+      if (canAttachSessionCredentials() && !useBranchStore.getState().contextReady) {
+        if (!silent) setLoading(true);
+        setError(null);
+        return;
+      }
       if (!silent) setLoading(true);
       setError(null);
       const requestId = ++requestEpoch.current;
@@ -126,17 +132,17 @@ export function DashboardScreen({ navigation }: Props) {
   );
 
   useEffect(() => {
-    if (!isFocused) return;
+    if (!isFocused || (canAttachSessionCredentials() && !branchContextReady)) return;
     void refreshNow();
-  }, [refreshNow, isFocused]);
+  }, [refreshNow, isFocused, branchContextReady]);
 
   useEffect(() => {
-    if (!isFocused) return;
+    if (!isFocused || (canAttachSessionCredentials() && !branchContextReady)) return;
     const id = setInterval(() => {
       void refreshNow({ silent: true });
     }, 30000);
     return () => clearInterval(id);
-  }, [refreshNow, isFocused]);
+  }, [refreshNow, isFocused, branchContextReady]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);

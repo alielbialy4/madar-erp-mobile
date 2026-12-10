@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiEnvelope, ListParams, PaginationMeta } from '@/types/api';
 import { extractArray, extractPagination, mergeListRowsById } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { useBranchStore } from '@/store/branchStore';
+import { canAttachSessionCredentials } from '@/services/session/generation';
 
 type Loader<T> = (params: ListParams) => Promise<ApiEnvelope<T[]>>;
 
 export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {}) {
+  const branchContextReady = useBranchStore((s) => s.contextReady);
   const [items, setItems] = useState<T[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | undefined>();
   const [loading, setLoading] = useState(true);
@@ -18,6 +21,11 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
 
   const load = useCallback(
     async (nextPage = 1, mode: 'replace' | 'append' = 'replace') => {
+      if (canAttachSessionCredentials() && !useBranchStore.getState().contextReady) {
+        if (mode === 'replace' && nextPage === 1) setLoading(true);
+        setError(null);
+        return;
+      }
       const isFirstPage = nextPage === 1;
       if (mode === 'replace' && isFirstPage) {
         setLoading(true);
@@ -48,9 +56,10 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
   );
 
   useEffect(() => {
+    if (canAttachSessionCredentials() && !branchContextReady) return;
     pageRef.current = 1;
     void load(1, 'replace');
-  }, [load]);
+  }, [load, branchContextReady]);
 
   const refresh = useCallback(() => {
     pageRef.current = 1;

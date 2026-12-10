@@ -98,8 +98,12 @@ export function AppBottomSheet({
     });
   };
 
-  const sheetMaxHeight = isFullscreen ? '100%' : isWideSheet || isFormSheet ? '92%' : '86%';
-  const sheetMinHeight = isFormSheet ? Math.min(height * 0.46, 420) : undefined;
+  const sheetMaxHeight = isFullscreen
+    ? Math.max(320, height - (fullscreenInsetTop + insets.top + FULLSCREEN_INSET_BOTTOM + insets.bottom))
+    : isWideSheet || isFormSheet
+      ? Math.round(height * 0.92)
+      : Math.round(height * 0.86);
+  const sheetMinHeight = isFormSheet ? Math.min(height * 0.42, 360) : undefined;
   const safeBottom = Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 0);
 
   return (
@@ -206,9 +210,10 @@ export function AppBottomSheet({
             {scrollable ? (
               <ScrollView
                 style={{
-                  flex: fillHeight || isFullscreen ? 1 : undefined,
-                  flexGrow: isFullscreen || Boolean(footer) ? 1 : 0,
+                  flex: isFullscreen ? 1 : undefined,
+                  flexGrow: isFullscreen || fillHeight || Boolean(footer) ? 1 : 0,
                   flexShrink: 1,
+                  minHeight: 0,
                 }}
                 contentContainerStyle={{
                   paddingBottom: spacing.md,

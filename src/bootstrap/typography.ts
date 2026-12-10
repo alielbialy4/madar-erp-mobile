@@ -49,7 +49,7 @@ function applyWebTypography() {
     }
     [data-numeric="true"] {
       direction: ltr;
-      unicode-bidi: embed;
+      unicode-bidi: isolate;
     }
   `;
   document.head.appendChild(style);

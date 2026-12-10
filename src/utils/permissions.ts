@@ -38,7 +38,11 @@ export function canAccessBranchOperationalDashboard(user: User | null | undefine
 export function hasFeature(user: User | null | undefined, feature?: string): boolean {
   if (!feature) return true;
   if (!user) return false;
-  if (user.is_super_admin) return true;
+  // Tenant owners have unrestricted RBAC permissions (Backend User::isSuperAdmin() === true),
+  // but remain bound by the tenant's SaaS subscription plan (EnsureTenantFeatureEnabled).
+  const normalizedRoles = (user.roles ?? []).map((r) => r.toLowerCase().trim());
+  const isOwnerOnly = normalizedRoles.includes('owner') && !normalizedRoles.includes('super admin');
+  if (user.is_super_admin && !isOwnerOnly) return true;
   const plan = user.plan_access;
   if (!plan) return true;
   if (plan.can_operate === false) return false;

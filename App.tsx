@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { I18nextProvider } from 'react-i18next';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
+import { formatDocumentTitle } from './src/navigation/routeTitles';
 import { useAuthStore } from './src/store/authStore';
 import { useNetworkStore } from './src/store/networkStore';
 import { useThemeStore } from './src/store/themeStore';
@@ -114,6 +115,9 @@ export default function App() {
                       direction={isRtl ? 'rtl' : 'ltr'}
                       theme={navTheme}
                       key={language}
+                      documentTitle={{
+                        formatter: (options, route) => formatDocumentTitle(options as Record<string, unknown> | undefined, route as { name?: string; params?: Record<string, unknown> } | undefined),
+                      }}
                     >
                       <RootNavigator />
                       <StatusBar

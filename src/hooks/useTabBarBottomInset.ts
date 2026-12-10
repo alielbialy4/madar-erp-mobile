@@ -1,9 +1,15 @@
+import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BOTTOM_NAV_HEIGHT, TAB_BAR_FLOAT_GAP, TAB_BAR_MIN_BOTTOM_INSET } from '@/constants/tabBar';
+import { spacing } from '@/constants/spacing';
 
-/** Bottom padding so scrollable content clears the floating tab bar */
+/**
+ * Bottom padding inside MainTabs scenes.
+ * Since PremiumBottomNav is docked in flex flow below the navigator on phones,
+ * scenes only need `extra` spacing on phones and safe-area padding on tablets.
+ */
 export function useTabBarBottomInset(extra = 0): number {
   const insets = useSafeAreaInsets();
-  const safeBottom = Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_INSET);
-  return BOTTOM_NAV_HEIGHT + TAB_BAR_FLOAT_GAP + safeBottom + extra;
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 900;
+  return isTablet ? Math.max(insets.bottom, spacing.xs) + extra : extra;
 }

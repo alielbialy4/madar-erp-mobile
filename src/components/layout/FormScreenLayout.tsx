@@ -69,9 +69,10 @@ export function FormScreenLayout({
       <View
         style={[
           styles.formFrame,
+          !scroll && styles.formFrameFill,
           {
             maxWidth: tablet ? 840 : undefined,
-            paddingBottom: showFooter ? tabInset + 88 : tabInset,
+            paddingBottom: scroll ? (showFooter ? tabInset + 84 : tabInset) : 0,
           },
         ]}
       >
@@ -86,10 +87,10 @@ export function FormScreenLayout({
           </View>
         ) : null}
         {actions ? <View style={styles.contextActions}>{actions}</View> : null}
-        <View style={styles.sections}>{children}</View>
+        <View style={[styles.sections, !scroll && styles.sectionsFill]}>{children}</View>
       </View>
       {showFooter ? (
-        <View style={[styles.footerShell, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: tabInset }]}>
+        <View style={[scroll ? styles.footerShell : styles.footerDocked, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: Math.max(tabInset, spacing.sm) }]}>
           <View style={[styles.footerInner, { maxWidth: tablet ? 840 : undefined }]}>
             {footer ?? (
               <>
@@ -131,6 +132,10 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     gap: spacing.xl,
   },
+  formFrameFill: {
+    flex: 1,
+    minHeight: 0,
+  },
   context: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -145,6 +150,7 @@ const styles = StyleSheet.create({
   contextAmount: { ...textLtr, fontFamily: fonts.extraBold, fontSize: typography.metric, lineHeight: 34 },
   contextActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   sections: { gap: spacing.xl },
+  sectionsFill: { flex: 1, minHeight: 0 },
   footerShell: {
     position: 'absolute',
     start: 0,
@@ -153,6 +159,12 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: spacing.sm,
     paddingHorizontal: spacing.lg,
+  },
+  footerDocked: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    flexShrink: 0,
   },
   footerInner: {
     width: '100%',

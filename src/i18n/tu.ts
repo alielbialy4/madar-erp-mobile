@@ -109,18 +109,22 @@ function resolveKey(input: string): string | null {
 export function tu(input: string, options?: Record<string, unknown>): string {
   const key = resolveKey(input);
   if (!key) return input;
+  const leadingWs = input.match(/^\s+/)?.[0] ?? '';
+  const trailingWs = input.match(/\s+$/)?.[0] ?? '';
+  const wrap = (val: string) => `${leadingWs}${val.trim()}${trailingWs}`;
+
   const out = i18n.t(key, options);
-  if (typeof out !== 'string') return String(out ?? input);
+  if (typeof out !== 'string') return wrap(String(out ?? input));
   // Last resort: if EN/FR still Arabic, keep looking via normalized reverse index only once.
   if (activeLang() !== 'ar' && hasArabic(out) && hasArabic(input)) {
     if (!arabicToKey) arabicToKey = buildArabicIndex();
     const alt = arabicToKey.get(normalizeArabicLabel(input));
     if (alt && alt !== key && keyWorksForLang(alt)) {
       const altOut = i18n.t(alt, options);
-      if (typeof altOut === 'string' && !hasArabic(altOut)) return altOut;
+      if (typeof altOut === 'string' && !hasArabic(altOut)) return wrap(altOut);
     }
   }
-  return out;
+  return wrap(out);
 }
 
 /** Drop cached reverse index after locale packs hot-reload in dev. */

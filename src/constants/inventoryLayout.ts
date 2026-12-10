@@ -74,7 +74,7 @@ export function countActiveInventoryFilters(
   if (filters.low_stock_only && surface === 'balances') count += 1;
   if (filters.near_expiry_only && surface === 'expiry') count += 1;
   if (filters.expired_only && surface === 'expiry') count += 1;
-  if (filters.stock_status && surface === 'products') count += 1;
+  if (filters.stock_status && (surface === 'products' || surface === 'balances')) count += 1;
   return count;
 }
 
@@ -146,10 +146,17 @@ export function getActiveInventoryFilterChips(
       clear: (prev) => ({ ...prev, low_stock_only: false }),
     });
   }
-  if (filters.stock_status && surface === 'products') {
+  if (filters.stock_status && (surface === 'products' || surface === 'balances')) {
+    const stockLabels: Record<string, string> = {
+      low: 'مخزون منخفض',
+      near_expiry: 'قريب الانتهاء',
+      expired: 'منتهي الصلاحية',
+      in: 'متوفر',
+      out: 'نفد',
+    };
     chips.push({
       key: 'stock_status',
-      label: filters.stock_status,
+      label: stockLabels[filters.stock_status] ?? filters.stock_status,
       clear: (prev) => ({ ...prev, stock_status: null }),
     });
   }
@@ -184,6 +191,11 @@ export function inventoryFiltersToApiParams(
   if (filters.date_from) params.date_from = filters.date_from;
   if (filters.date_to) params.date_to = filters.date_to;
   if (filters.low_stock_only && surface === 'balances') params.low_stock_only = 1;
+  if (filters.stock_status && surface === 'balances') {
+    if (filters.stock_status === 'low') params.low_stock_only = 1;
+    if (filters.stock_status === 'near_expiry') params.near_expiry_only = 1;
+    if (filters.stock_status === 'expired') params.expired_only = 1;
+  }
   if (filters.near_expiry_only && surface === 'expiry') params.near_expiry_only = 1;
   if (filters.expired_only && surface === 'expiry') params.expired_only = 1;
   if (filters.stock_status && surface === 'products') params.status = filters.stock_status;

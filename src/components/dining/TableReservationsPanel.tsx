@@ -323,12 +323,15 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
         const rawTableName =
           row.dining_table?.name ||
           (row.dining_table?.number != null ? `طاولة ${row.dining_table.number}` : null);
+        const shortResCode = /^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(String(row.id))
+          ? String(row.id).slice(-6).toUpperCase()
+          : String(row.id);
         const tblTitle =
           matchedTableLabel ||
           (row.dining_table?.dining_hall?.name && rawTableName
             ? `${row.dining_table.dining_hall.name} — ${rawTableName}`
             : rawTableName) ||
-          (row.customer?.name ? `حجز — ${row.customer.name}` : `حجز #${row.id}`);
+          (row.customer?.name ? `حجز — ${row.customer.name}` : `حجز طاولة (مؤرشفة) · #${shortResCode}`);
 
         return (
           <MadarSurface key={row.id} style={styles.card}>

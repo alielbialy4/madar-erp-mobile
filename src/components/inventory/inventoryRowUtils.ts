@@ -14,11 +14,13 @@ export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<stri
     case 'balances': {
       const qty = Number(row.quantity ?? 0);
       const product = row.product as Record<string, unknown> | undefined;
+      const whName = row.warehouse_name ?? (row.warehouse as Record<string, unknown> | undefined)?.name;
+      const subParts = Array.from(
+        new Set([whName ? String(whName) : null, row.branch_name ? String(row.branch_name) : null].filter(Boolean)),
+      );
       return {
         title: asText(row.product_name ?? product?.name ?? row.name, 'منتج'),
-        subtitle: [row.warehouse_name, (row.warehouse as Record<string, unknown> | undefined)?.name, row.branch_name]
-          .filter(Boolean)
-          .join(' • ') || 'مخزن',
+        subtitle: subParts.join(' • ') || 'مخزن',
         meta: `الكمية: ${numberText(qty)}${row.category_name ? ` • ${row.category_name}` : ''}`,
         badgeLabel: asText(row.balance_status_label_ar, qty <= 0 ? 'نفد' : 'رصيد'),
         badgeTone: qty <= 0 ? 'danger' : 'success',
@@ -34,11 +36,12 @@ export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<stri
         badgeTone: row.is_active === false ? 'warning' : 'success',
       };
     }
-    case 'movements':
+    case 'movements': {
+      const wh = row.warehouse as Record<string, unknown> | undefined;
       return {
-        title: asText(row.product_name ?? row.movement_type_label ?? row.movement_type, 'حركة'),
+        title: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name ?? row.movement_type_label ?? row.movement_type, 'حركة'),
         subtitle: [
-          row.warehouse_name,
+          row.warehouse_name ?? wh?.name,
           row.occurred_at ? dateText(String(row.occurred_at)) : undefined,
         ]
           .filter(Boolean)
@@ -47,12 +50,14 @@ export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<stri
         badgeLabel: asText(row.movement_type ?? row.type, 'حركة'),
         badgeTone: 'info',
       };
+    }
     case 'expiry': {
       const days = Number(row.days_to_expiry ?? 0);
       const expired = row.status === 'expired' || days < 0;
+      const wh = row.warehouse as Record<string, unknown> | undefined;
       return {
-        title: asText(row.product_name, 'منتج'),
-        subtitle: `${asText(row.warehouse_name, 'مخزن')} • دفعة ${asText(row.batch_number, '—')}`,
+        title: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, 'منتج'),
+        subtitle: `${asText(row.warehouse_name ?? wh?.name, 'مخزن')} • دفعة ${asText(row.batch_number, '—')}`,
         meta: expired ? 'منتهية' : `متبقي ${numberText(days)} يوم`,
         badgeLabel: asText(row.status, expired ? 'منتهي' : 'تنبيه'),
         badgeTone: expired ? 'danger' : 'warning',

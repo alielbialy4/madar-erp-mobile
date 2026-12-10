@@ -18,9 +18,9 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
         minWidth: 680,
         columns: [
           { key: 'name', label: 'المخزن', flex: 2 },
-          { key: 'code', label: 'الكود', width: 88 },
-          { key: 'branch', label: 'الفرع', flex: 1.2 },
-          { key: 'products', label: 'أصناف', align: 'end', width: 64 },
+          { key: 'code', label: 'الكود', width: 96 },
+          { key: 'branch', label: 'الفرع', flex: 1.3 },
+          { key: 'location', label: 'الموقع', flex: 1.1 },
           { key: 'status', label: 'الحالة', width: 88 },
         ],
         mapRow: (row) => {
@@ -30,7 +30,7 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
             name: asText(row.name, '—'),
             code: asText(row.code, '—'),
             branch: asText(branch?.name, '—'),
-            products: numberText(row.products_count ?? 0),
+            location: asText(row.location, '—'),
             status: <AppBadge label={active ? 'نشط' : 'غير نشط'} tone={active ? 'success' : 'warning'} />,
           };
         },
@@ -72,13 +72,21 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
           { key: 'delta', label: 'التغير', align: 'end', width: 72 },
           { key: 'date', label: 'التاريخ', flex: 1 },
         ],
-        mapRow: (row) => ({
-          product: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, '—'),
-          type: asText(row.movement_type_label_ar ?? row.movement_type, '—'),
-          warehouse: asText(row.warehouse_name, '—'),
-          delta: numberText(row.delta ?? row.quantity ?? 0),
-          date: row.occurred_at ? dateText(String(row.occurred_at)) : '—',
-        }),
+        mapRow: (row) => {
+          const wh = row.warehouse as Record<string, unknown> | undefined;
+          const fromWh = row.from_warehouse as Record<string, unknown> | undefined;
+          const toWh = row.to_warehouse as Record<string, unknown> | undefined;
+          return {
+            product: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, '—'),
+            type: asText(row.movement_type_label_ar ?? row.movement_type, '—'),
+            warehouse: asText(
+              row.warehouse_name ?? wh?.name ?? fromWh?.name ?? toWh?.name,
+              '—',
+            ),
+            delta: numberText(row.delta ?? row.quantity ?? 0),
+            date: row.occurred_at ? dateText(String(row.occurred_at)) : '—',
+          };
+        },
       };
     case 'expiry':
       return {
@@ -94,9 +102,9 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
           const days = Number(row.days_to_expiry ?? 0);
           const expired = row.status === 'expired' || days < 0;
           return {
-            product: asText(row.product_name, '—'),
+            product: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, '—'),
             batch: asText(row.batch_number, '—'),
-            warehouse: asText(row.warehouse_name, '—'),
+            warehouse: asText(row.warehouse_name ?? (row.warehouse as Record<string, unknown> | undefined)?.name, '—'),
             days: expired ? 'منتهي' : numberText(days),
             status: (
               <AppBadge label={expired ? 'منتهي' : 'تنبيه'} tone={expired ? 'danger' : 'warning'} />

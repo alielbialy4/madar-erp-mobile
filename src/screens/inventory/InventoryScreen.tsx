@@ -44,7 +44,7 @@ const HUB_LINKS: HubLink[] = [
   { preset: 'movements', label: 'حركات المخزون', icon: 'sync-alt' },
   { preset: 'expiry', label: 'تنبيهات الصلاحية', icon: 'event-busy' },
   { screen: 'ReorderRulesList', label: 'قواعد إعادة الطلب', icon: 'rule' },
-  { screen: 'RequisitionsList', label: 'طلبات داخلية', icon: 'assignment' },
+  { screen: 'RequisitionsList', label: 'طلبات الشراء الداخلية', icon: 'assignment' },
   { screen: 'StockCountsList', label: 'جرد المخزون', icon: 'fact-check' },
   { screen: 'StockAdjustmentsList', label: 'سجل التسويات', icon: 'edit' },
   { screen: 'StockTransfersList', label: 'سجل التحويلات', icon: 'swap-horiz' },
@@ -68,7 +68,7 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
     try {
       const [balancesRes, expiryRes, warehousesRes] = await Promise.all([
         inventoryAPI.balances({ per_page: 8 }),
-        inventoryAPI.expiryStock({ per_page: 6, near_expiry_only: true }),
+        inventoryAPI.expiryStock({ per_page: 6, near_expiry_only: 1 }),
         warehousesAPI.list({ per_page: 50 }),
       ]);
       setBalances(extractArray(balancesRes));

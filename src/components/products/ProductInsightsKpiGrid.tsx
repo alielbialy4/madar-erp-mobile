@@ -48,6 +48,7 @@ function KpiGroup({ title, subtitle, items }: { title: string; subtitle?: string
               icon={item.icon}
               tone={item.tone}
               tier="secondary"
+              wide
               index={index}
             />
           </View>

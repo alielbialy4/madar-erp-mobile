@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSwitch } from '@/components/ui/AppSwitch';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { ComponentProps } from 'react';
@@ -58,19 +58,30 @@ export function SwitchRow({
   const styles = useMemo(() => createFormSectionStyles(c), [c]);
 
   return (
-    <View style={[styles.switchRow, disabled && { opacity: 0.5 }]}>
+    <Pressable
+      onPress={() => {
+        if (!disabled) onValueChange(!value);
+      }}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, disabled }}
+      style={[styles.switchRow, disabled && { opacity: 0.5 }]}
+    >
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.switchLabel}>{label}</Text>
         {hint ? <Text style={styles.switchHint}>{hint}</Text> : null}
       </View>
-      <AppSwitch
-        value={value}
-        onValueChange={onValueChange}
-        disabled={disabled}
-        accessibilityLabel={label}
-        trackColor={{ false: c.border, true: c.accent }}
-      />
-    </View>
+      <View pointerEvents="none">
+        <AppSwitch
+          value={value}
+          onValueChange={onValueChange}
+          disabled={disabled}
+          accessibilityLabel={label}
+          trackColor={{ false: c.border, true: c.accent }}
+        />
+      </View>
+    </Pressable>
   );
 }
 

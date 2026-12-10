@@ -54,11 +54,17 @@ export function WarehouseListCard({ warehouse, canManage, onPress, onEdit, varia
     );
   }
 
+  const branchLabel = warehouse.branch?.name
+    ? warehouse.branch.name.trim().startsWith('فرع')
+      ? warehouse.branch.name.trim()
+      : `فرع ${warehouse.branch.name.trim()}`
+    : 'غير مرتبط بفرع';
+
   return (
     <EntityRow
       primary={warehouse.name}
       secondary={[warehouse.code ? `كود ${warehouse.code}` : 'بدون كود', warehouse.location].filter(Boolean).join(' · ')}
-      meta={[warehouse.branch?.name ? `فرع ${warehouse.branch.name}` : 'غير مرتبط بفرع', productCount > 0 ? `${numberText(productCount)} صنف` : null].filter(Boolean).join(' · ')}
+      meta={[branchLabel, productCount > 0 ? `${numberText(productCount)} صنف` : null].filter(Boolean).join(' · ')}
       badgeLabel={isActive ? 'نشط' : 'غير نشط'}
       badgeTone={isActive ? 'success' : 'warning'}
       fallback={<MaterialIcons name="warehouse" size={18} color={c.textCaption} />}

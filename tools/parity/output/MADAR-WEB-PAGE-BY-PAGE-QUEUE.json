@@ -102,25 +102,25 @@
           "webRoute": "/products/:id/insights",
           "webSource": "src/pages/Products/ProductInsightsPage.tsx",
           "mobileScreen": "ProductInsightsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/raw-materials",
           "webSource": "src/pages/RawMaterials/index.tsx",
           "mobileScreen": "ProductsScreen (scope=raw_materials) + ProductFormScreen (mode=raw_material)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/categories",
           "webSource": "src/pages/Categories/index.tsx",
           "mobileScreen": "CategoriesScreen + CategoryFormScreen + CategoryDetailScreen + CategoriesReorderScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/barcode-print",
           "webSource": "src/pages/BarcodePrint/index.tsx",
           "mobileScreen": "BarcodePrintInfoScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         }
       ]
     },
@@ -132,67 +132,67 @@
           "webRoute": "/inventory",
           "webSource": "src/pages/Inventory/index.tsx",
           "mobileScreen": "InventoryScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/balances",
           "webSource": "src/pages/Inventory/StockBalances.tsx",
           "mobileScreen": "InventoryListScreen (preset=balances) + StockBalanceDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/warehouses",
           "webSource": "src/pages/Inventory/Warehouses.tsx",
           "mobileScreen": "WarehousesScreen + WarehouseFormScreen + WarehouseDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/movements",
           "webSource": "src/pages/Inventory/Movements.tsx",
           "mobileScreen": "InventoryListScreen (preset=movements) + InventoryMovementDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/expiry",
           "webSource": "src/pages/Reports/Inventory/ExpiryStockReport.tsx",
           "mobileScreen": "InventoryListScreen (preset=expiry)",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/reorder-rules",
           "webSource": "src/pages/Inventory/ReorderRules.tsx",
           "mobileScreen": "ReorderRulesListScreen + ReorderRuleFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/requisitions",
           "webSource": "src/pages/Inventory/Requisitions.tsx",
           "mobileScreen": "RequisitionsListScreen + RequisitionCreateScreen + RequisitionDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/stock-counts",
           "webSource": "src/pages/Inventory/StockCounts.tsx",
           "mobileScreen": "StockCountsListScreen + StockCountCreateScreen + StockCountDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/transfers",
           "webSource": "src/pages/Inventory/Transfers.tsx",
           "mobileScreen": "StockTransfersListScreen + StockTransferScreen + StockTransferDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/adjustments",
           "webSource": "src/pages/Inventory/Adjustments.tsx",
           "mobileScreen": "StockAdjustmentsListScreen + StockAdjustmentScreen + StockAdjustmentDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/inventory/production-orders",
           "webSource": "src/pages/Inventory/ProductionOrders.tsx",
           "mobileScreen": "ProductionOrdersScreen + ProductionOrderCreateScreen + ProductionOrderDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         }
       ]
     },

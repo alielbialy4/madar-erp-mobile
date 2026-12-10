@@ -48,7 +48,9 @@ export function ProductInsightsHero({
     viewMode === 'global'
       ? 'عرض عام'
       : branchName
-        ? `فرع · ${branchName}`
+        ? branchName.trim().startsWith('فرع')
+          ? branchName.trim()
+          : `فرع · ${branchName.trim()}`
         : 'عرض الفرع';
 
   const subtitle = product.barcode

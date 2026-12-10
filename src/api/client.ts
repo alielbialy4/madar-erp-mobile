@@ -153,6 +153,15 @@ apiClient.interceptors.request.use(async (config) => {
   if (session?.token) config.headers.set('Authorization', `Bearer ${session.token}`);
   else config.headers.delete('Authorization');
 
+  if (config.params && typeof config.params === 'object' && !Array.isArray(config.params)) {
+    const normalizedParams: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(config.params as Record<string, unknown>)) {
+      if (v === undefined) continue;
+      normalizedParams[k] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+    }
+    config.params = normalizedParams;
+  }
+
   const explicitHeader = normalizeBranchId(config.headers?.['X-Branch-Id']);
   const params = config.params as Record<string, unknown> | undefined;
   const explicitParam = normalizeBranchId(params?.branch_id);

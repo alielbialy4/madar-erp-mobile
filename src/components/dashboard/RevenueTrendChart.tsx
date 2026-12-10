@@ -320,15 +320,30 @@ export function RevenueTrendChart({
               <View style={styles.chartShell} onLayout={onLayout}>
                 <View style={[styles.chartRow, contentAreaRtl]}>
                   <View style={[styles.yAxis, { width: yAxisWidth, height: chartHeight }]}>
-                    {yTicks.map((tick) => (
-                      <CurrencyAmount
-                        key={`y-${tick}`}
-                        value={tick}
-                        compact
-                        color={c.textCaption}
-                        mutedColor={c.textCaption}
-                      />
-                    ))}
+                    {yTicks.map((tick) =>
+                      valueKind === 'qty' ? (
+                        <Text
+                          key={`y-${tick}`}
+                          numeric
+                          style={{
+                            fontSize: typography.micro,
+                            fontFamily: fonts.bold,
+                            color: c.textCaption,
+                            ...textLtr,
+                          }}
+                        >
+                          {formatCompactAmount(tick)}
+                        </Text>
+                      ) : (
+                        <CurrencyAmount
+                          key={`y-${tick}`}
+                          value={tick}
+                          compact
+                          color={c.textCaption}
+                          mutedColor={c.textCaption}
+                        />
+                      ),
+                    )}
                   </View>
                   {scrollable ? (
                     <ScrollView

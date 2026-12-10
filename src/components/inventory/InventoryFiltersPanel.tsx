@@ -63,6 +63,13 @@ const STOCK_STATUS_OPTIONS: SelectOption[] = [
   { label: 'نفد', value: 'out' },
 ];
 
+const BALANCE_STOCK_STATUS_OPTIONS: SelectOption[] = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'مخزون منخفض', value: 'low' },
+  { label: 'قريب الانتهاء', value: 'near_expiry' },
+  { label: 'منتهي الصلاحية', value: 'expired' },
+];
+
 export function InventoryFiltersPanel({
   surface,
   filters,
@@ -190,7 +197,7 @@ export function InventoryFiltersPanel({
         <AppSelect
           label="حالة المخزون"
           value={filters.stock_status ?? ''}
-          options={STOCK_STATUS_OPTIONS}
+          options={surface === 'balances' ? BALANCE_STOCK_STATUS_OPTIONS : STOCK_STATUS_OPTIONS}
           onChange={(v) => onChange({ ...filters, stock_status: v || null })}
         />
       ) : null}

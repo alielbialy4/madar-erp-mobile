@@ -144,7 +144,7 @@ export function ProductDetailHero({
               <HeroActionChip label="تحليلات" icon="insights" variant="primary" fill onPress={onInsights} />
             ) : null}
             {onBarcodePrint ? (
-              <HeroActionChip label="باركود" icon="qr-code-2" fill onPress={onBarcodePrint} />
+              <HeroActionChip label="طباعة باركود" icon="qr-code-2" fill onPress={onBarcodePrint} />
             ) : null}
             {canManage && onEdit ? (
               <HeroActionChip label="تعديل" icon="edit" fill onPress={onEdit} />

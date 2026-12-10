@@ -11,7 +11,7 @@ export function StockAdjustmentsListScreen({ navigation }: { navigation: Nav }) 
   return (
     <ResourceListScreen
       title="تسويات المخزون"
-      subtitle="سجل التسويات — إنشاء تسوية جديدة من الزر أدناه."
+      subtitle="سجل التسويات اليدوية وربطها بالمخزن وسبب التعديل."
       surface="adjustments"
       loader={(params) => stockAdjustmentsAPI.list(params)}
       onBack={navigation.goBack}

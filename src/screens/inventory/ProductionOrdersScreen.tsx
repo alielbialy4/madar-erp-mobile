@@ -1,0 +1,374 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  productionOrdersAPI,
+  type ProductionOrder,
+  type ProductionOrderStatus,
+  type ProductionOrderSummary,
+} from '@/api/productionOrders';
+import { ListScreenLayout } from '@/components/layout';
+import { HeroActionChip } from '@/components/layout/HeroActionChip';
+import { AppBadge } from '@/components/ui';
+import { Text } from '@/components/ui/AppText';
+import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
+import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
+import { hasPermission } from '@/utils/permissions';
+import { extractArray } from '@/utils/data';
+import { dateText, money, numberText } from '@/utils/format';
+import { normalizeApiError } from '@/utils/errors';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import { fonts } from '@/constants/fonts';
+import { chevronForwardIcon } from '@/utils/rtl';
+import type { MoreStackParamList } from '@/types/navigation';
+
+type Nav = NativeStackNavigationProp<MoreStackParamList, 'ProductionOrders'>;
+type StatusFilter = 'all' | ProductionOrderStatus;
+
+const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
+  { key: 'all', label: 'الكل' },
+  { key: 'draft', label: 'مسودة' },
+  { key: 'posted', label: 'مرحّل' },
+  { key: 'cancelled', label: 'ملغى' },
+];
+
+function statusMeta(status: ProductionOrderStatus): { label: string; tone: 'success' | 'danger' | 'warning' } {
+  if (status === 'posted') return { label: 'مرحّل', tone: 'success' };
+  if (status === 'cancelled') return { label: 'ملغى', tone: 'danger' };
+  return { label: 'مسودة', tone: 'warning' };
+}
+
+export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
+  const c = useColors();
+  const toast = useToast();
+  const user = useAuthStore((s) => s.user);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const canCreate = viewMode === 'branch' && (hasPermission(user, 'manage_inventory') || hasPermission(user, 'manage_products'));
+  const canAct = hasPermission(user, 'manage_inventory') || hasPermission(user, 'manage_products');
+  const tabBarInset = useTabBarBottomInset(spacing.sm);
+
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 260);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [rows, setRows] = useState<ProductionOrder[]>([]);
+  const [summary, setSummary] = useState<ProductionOrderSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ type: 'post' | 'cancel'; order: ProductionOrder } | null>(null);
+  const [acting, setActing] = useState(false);
+
+  const load = useCallback(
+    async (opts: { silent?: boolean } = {}) => {
+      if (opts.silent) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const res = await productionOrdersAPI.list({
+          per_page: 50,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+          search: debouncedQuery.trim() || undefined,
+        });
+        setRows(extractArray<ProductionOrder>(res));
+        if (res?.summary && typeof res.summary === 'object') {
+          setSummary(res.summary);
+        }
+      } catch (err) {
+        setError(normalizeApiError(err).message);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [statusFilter, debouncedQuery],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const stats = useMemo(() => {
+    const total = summary?.total ?? rows.length;
+    const draft = summary?.draft ?? rows.filter((r) => r.status === 'draft').length;
+    const posted = summary?.posted ?? rows.filter((r) => r.status === 'posted').length;
+    return [
+      { label: 'الكل', value: total },
+      { label: 'مسودة', value: draft, tone: 'warning' as const },
+      { label: 'مرحّل', value: posted, tone: 'success' as const },
+    ];
+  }, [summary, rows]);
+
+  const executeConfirm = async () => {
+    if (!confirmAction) return;
+    setActing(true);
+    try {
+      if (confirmAction.type === 'post') {
+        await productionOrdersAPI.post(confirmAction.order.id);
+        toast.success('تم ترحيل أمر التصنيع وتحديث المخزون');
+      } else {
+        await productionOrdersAPI.cancel(confirmAction.order.id);
+        toast.success('تم إلغاء أمر التصنيع');
+      }
+      setConfirmAction(null);
+      await load({ silent: true });
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const styles = useMemo(() => createStyles(c), [c]);
+
+  const filtersNode = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPills}>
+      {STATUS_FILTERS.map((f) => {
+        const active = statusFilter === f.key;
+        return (
+          <Pressable
+            key={f.key}
+            onPress={() => setStatusFilter(f.key)}
+            style={[styles.filterPill, active && styles.filterPillActive]}
+          >
+            <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+
+  return (
+    <>
+      <ListScreenLayout
+        title="أوامر التصنيع"
+        onBack={navigation.goBack}
+        onRefresh={() => void load({ silent: true })}
+        refreshing={refreshing}
+        hero={{
+          eyebrow: 'التصنيع والمخزون',
+          title: 'أوامر التصنيع والإنتاج',
+          subtitle: 'تشغيل وصفات التصنيع، خصم الخامات، وإضافة المنتج النهائي للمخزن.',
+          stats,
+          compact: true,
+          actions: canCreate ? (
+            <HeroActionChip
+              label="أمر تصنيع جديد"
+              icon="add"
+              variant="primary"
+              onPress={() => navigation.navigate('ProductionOrderCreate')}
+            />
+          ) : undefined,
+        }}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="بحث برقم المرجع أو اسم المنتج..."
+        filters={filtersNode}
+        commandsInlineOnPhone
+        fab={
+          canCreate
+            ? { onPress: () => navigation.navigate('ProductionOrderCreate'), icon: 'add', label: 'أمر تصنيع' }
+            : undefined
+        }
+      >
+        {loading && rows.length === 0 ? (
+          <AppLoadingState variant="skeleton" skeletonRows={6} />
+        ) : error && rows.length === 0 ? (
+          <AppErrorState message={error} onRetry={() => void load()} />
+        ) : (
+          <FlatList
+            data={rows}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ gap: spacing.sm, paddingBottom: tabBarInset }}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <AppEmptyState
+                title="لا توجد أوامر تصنيع"
+                message={canCreate ? 'أنشئ أمر تصنيع لبدء إنتاج المنتجات والوصفات' : 'اختر فرعاً لإدارة أوامر التصنيع'}
+              />
+            }
+            renderItem={({ item }) => {
+              const badge = statusMeta(item.status);
+              const isDraft = item.status === 'draft';
+              return (
+                <View style={styles.card}>
+                  <Pressable
+                    onPress={() => navigation.navigate('ProductionOrderDetail', { id: item.id })}
+                    style={({ pressed }) => [styles.cardTop, pressed && { opacity: 0.9 }]}
+                  >
+                    <View style={styles.cardBody}>
+                      <View style={styles.titleRow}>
+                        <Text style={styles.title} numberOfLines={1}>
+                          {item.product?.name ?? `منتج #${item.product_id}`}
+                        </Text>
+                        <AppBadge label={badge.label} tone={badge.tone} />
+                      </View>
+                      <Text style={styles.metaLine}>
+                        <Text style={textLtr} translate={false}>{item.reference_no}</Text>
+                        {' · '}
+                        {`كمية: ${numberText(item.quantity)} ${item.product?.unit ?? ''}`.trim()}
+                        {` · ${money(item.total_cost)}`}
+                      </Text>
+                      <Text style={styles.subLine} numberOfLines={1}>
+                        {`${item.warehouse?.name ?? '—'} → ${item.target_warehouse?.name ?? item.warehouse?.name ?? '—'}`}
+                        {item.created_at ? ` · ${dateText(item.created_at)}` : ''}
+                      </Text>
+                    </View>
+                    <MaterialIcons name={chevronForwardIcon()} size={22} color={c.textCaption} />
+                  </Pressable>
+
+                  {isDraft && canAct ? (
+                    <View style={styles.cardActions}>
+                      <Pressable
+                        onPress={() => setConfirmAction({ type: 'post', order: item })}
+                        style={[styles.inlineBtn, styles.inlineBtnPrimary]}
+                      >
+                        <MaterialIcons name="check-circle" size={16} color={c.success} />
+                        <Text style={[styles.inlineBtnText, { color: c.success }]}>ترحيل</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setConfirmAction({ type: 'cancel', order: item })}
+                        style={[styles.inlineBtn, styles.inlineBtnDanger]}
+                      >
+                        <MaterialIcons name="cancel" size={16} color={c.danger} />
+                        <Text style={[styles.inlineBtnText, { color: c.danger }]}>إلغاء</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            }}
+          />
+        )}
+      </ListScreenLayout>
+
+      <ConfirmDialog
+        visible={Boolean(confirmAction)}
+        title={confirmAction?.type === 'post' ? 'ترحيل أمر التصنيع' : 'إلغاء أمر التصنيع'}
+        message={
+          confirmAction?.type === 'post'
+            ? `سيتم خصم مكونات وصفة «${confirmAction.order.product?.name ?? ''}» من المخزن وإضافة الكمية المصنّعة (${numberText(confirmAction.order.quantity)}).`
+            : `هل تريد إلغاء أمر التصنيع ${confirmAction?.order.reference_no ?? ''}؟`
+        }
+        confirmLabel={confirmAction?.type === 'post' ? 'ترحيل وتنفيذ' : 'إلغاء الأمر'}
+        tone={confirmAction?.type === 'cancel' ? 'danger' : 'primary'}
+        loading={acting}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => void executeConfirm()}
+      />
+    </>
+  );
+}
+
+function createStyles(c: ReturnType<typeof useColors>) {
+  return StyleSheet.create({
+    filterPills: {
+      gap: spacing.xs,
+      paddingVertical: 2,
+    },
+    filterPill: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surface,
+    },
+    filterPillActive: {
+      borderColor: c.primary,
+      backgroundColor: c.softPrimary,
+    },
+    filterText: {
+      fontSize: typography.small,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
+    },
+    filterTextActive: {
+      color: c.primary,
+      fontFamily: fonts.bold,
+    },
+    card: {
+      borderRadius: radius.lg,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      overflow: 'hidden',
+    },
+    cardTop: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+      padding: spacing.md,
+    },
+    cardBody: {
+      flex: 1,
+      minWidth: 0,
+      gap: 4,
+    },
+    titleRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    title: {
+      ...textStart,
+      flex: 1,
+      fontSize: typography.cardTitle,
+      fontFamily: fonts.bold,
+      color: c.text,
+    },
+    metaLine: {
+      ...textStart,
+      fontSize: typography.small,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
+    },
+    subLine: {
+      ...textStart,
+      fontSize: typography.tiny,
+      fontFamily: fonts.regular,
+      color: c.textCaption,
+    },
+    cardActions: {
+      ...flexRow,
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingBottom: spacing.md,
+      paddingTop: spacing.xs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.borderSubtle,
+    },
+    inlineBtn: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.md,
+      borderWidth: 1,
+    },
+    inlineBtnPrimary: {
+      borderColor: c.success,
+      backgroundColor: c.surfaceMuted,
+    },
+    inlineBtnDanger: {
+      borderColor: c.danger,
+      backgroundColor: c.surfaceMuted,
+    },
+    inlineBtnText: {
+      fontSize: typography.small,
+      fontFamily: fonts.bold,
+    },
+  });
+}

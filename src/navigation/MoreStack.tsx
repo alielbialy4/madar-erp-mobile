@@ -38,6 +38,9 @@ import { RequisitionCreateScreen } from '@/screens/inventory/RequisitionCreateSc
 import { RequisitionDetailScreen } from '@/screens/inventory/RequisitionDetailScreen';
 import { StockBalanceDetailScreen } from '@/screens/inventory/StockBalanceDetailScreen';
 import { InventoryMovementDetailScreen } from '@/screens/inventory/InventoryMovementDetailScreen';
+import { ProductionOrdersScreen } from '@/screens/inventory/ProductionOrdersScreen';
+import { ProductionOrderDetailScreen } from '@/screens/inventory/ProductionOrderDetailScreen';
+import { ProductionOrderCreateScreen } from '@/screens/inventory/ProductionOrderCreateScreen';
 import { PurchasesScreen } from '@/screens/purchases/PurchasesScreen';
 import { PurchaseDetailScreen } from '@/screens/purchases/PurchaseDetailScreen';
 import { EditPurchaseScreen } from '@/screens/purchases/EditPurchaseScreen';
@@ -166,6 +169,9 @@ export function MoreStack() {
       <Stack.Screen name="Warehouses" component={WarehousesScreen} />
       <Stack.Screen name="WarehouseDetail" component={WarehouseDetailScreen} />
       <Stack.Screen name="WarehouseForm" component={WarehouseFormScreen} />
+      <Stack.Screen name="ProductionOrders" component={guardMoreScreen('ProductionOrders', ProductionOrdersScreen)} />
+      <Stack.Screen name="ProductionOrderDetail" component={guardMoreScreen('ProductionOrderDetail', ProductionOrderDetailScreen)} />
+      <Stack.Screen name="ProductionOrderCreate" component={guardMoreScreen('ProductionOrderCreate', ProductionOrderCreateScreen)} />
       <Stack.Screen name="Purchases" component={PurchasesScreen} />
       <Stack.Screen name="PurchaseDetail" component={PurchaseDetailScreen} />
       <Stack.Screen name="EditPurchase" component={EditPurchaseScreen} />

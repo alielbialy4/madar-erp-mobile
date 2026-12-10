@@ -28,7 +28,7 @@ export function DetailScreen<T extends Record<string, unknown>>({ title, loader,
       headerRight={headerRight}
       loader={loader}
       badge={badge}
-      heroTitle={(item) => asText(item.name ?? item.invoice_number ?? item.id)}
+      heroTitle={(item) => asText(item.name ?? item.reference_no ?? item.invoice_number ?? item.number ?? item.code ?? item.id)}
       fields={fields}
       embedded={embedded}
     >

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -431,11 +431,12 @@ function StockCountBody({
 
 export function StockCountDetailScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const id = route.params.id;
+  const loader = useCallback(() => stockCountsAPI.get(id), [id]);
   return (
     <DetailScreen
       title="جلسة الجرد"
       onBack={navigation.goBack}
-      loader={() => stockCountsAPI.get(id)}
+      loader={loader}
       badge={(doc) => ({
         label: inventoryStatusLabel(doc.status_label_ar ?? doc.status),
         tone: doc.status === 'posted' ? 'success' : 'warning',

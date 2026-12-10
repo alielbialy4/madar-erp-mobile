@@ -202,7 +202,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
       saveLoading={submitting}
       saveDisabled={submitting || (!createdId && !canSubmit)}
       cancelLabel={createdId ? 'العودة للسجل' : 'إلغاء'}
-      onCancel={navigation.goBack}
+      onCancel={() => (createdId ? navigation.navigate('StockAdjustmentsList') : navigation.goBack())}
     >
       <AppBanner
         tone={createdId ? 'warning' : 'info'}
@@ -215,9 +215,9 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
 
       {createdId ? (
         <FormSection title="ملخص المسودة" subtitle="هذه هي البيانات المحفوظة في التسوية المنشأة" icon="fact-check">
-          <Text style={ui.hint}>النوع: {typeLabel}</Text>
-          <Text style={ui.hint}>السبب: {reasonLabel}</Text>
-          <Text style={ui.hint}>عدد الأصناف: {items.length}</Text>
+          <Text style={ui.hint}>{`النوع: ${typeLabel}`}</Text>
+          <Text style={ui.hint}>{`السبب: ${reasonLabel}`}</Text>
+          <Text style={ui.hint}>{`عدد الأصناف: ${items.length}`}</Text>
           <Text style={ui.successInline}>تم إنشاء المسودة بنجاح</Text>
         </FormSection>
       ) : (

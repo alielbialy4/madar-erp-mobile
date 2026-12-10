@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { stockTransfersAPI } from '@/api/stockTransfers';
@@ -20,6 +20,7 @@ export function StockTransferDetailScreen({ navigation, route }: { navigation: N
   const toast = useToast();
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [acting, setActing] = useState(false);
+  const loader = useCallback(() => stockTransfersAPI.get(id), [id]);
 
   const runAction = async (action: ConfirmAction, refresh: () => void) => {
     if (!action) return;
@@ -42,10 +43,10 @@ export function StockTransferDetailScreen({ navigation, route }: { navigation: N
         return;
       }
       refresh();
-    } catch (err) {
-      toast.error(normalizeApiError(err).message);
-    } finally {
       setActing(false);
+    } catch (err) {
+      setActing(false);
+      toast.error(normalizeApiError(err).message);
     }
   };
 
@@ -76,7 +77,7 @@ export function StockTransferDetailScreen({ navigation, route }: { navigation: N
     <DetailScreen
       title="تفاصيل التحويل"
       onBack={navigation.goBack}
-      loader={() => stockTransfersAPI.get(id)}
+      loader={loader}
       badge={(item) => ({
         label: asText(item.status_label_ar ?? item.status, '—'),
         tone: item.status === 'completed' ? 'success' : item.status === 'rejected' ? 'danger' : 'info',

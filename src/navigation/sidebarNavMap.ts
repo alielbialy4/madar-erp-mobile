@@ -187,6 +187,7 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/reports/expenses/detail': reportNav('/reports/expenses/detail')!,
   '/inventory/adjustments': { kind: 'more', screen: 'StockAdjustmentsList' },
   '/inventory/transfers': { kind: 'more', screen: 'StockTransfersList' },
+  '/inventory/production-orders': { kind: 'more', screen: 'ProductionOrders' },
   '/purchases': { kind: 'more', screen: 'Purchases' },
   '/suppliers': { kind: 'more', screen: 'Suppliers' },
   '/delivery': { kind: 'more', screen: 'Delivery' },

@@ -240,6 +240,13 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  perm: 'manage_products',
  },
  {
+ id: 'nav-production-orders',
+ label: 'nav.productionOrders',
+ icon: 'ri-hammer-line',
+ link: '/inventory/production-orders',
+ perm: ['manage_inventory', 'manage_products'],
+ },
+ {
  id: 'nav-inventory-main',
  label: 'nav.inventory.overview',
  icon: 'ri-store-2-line',

@@ -31,7 +31,8 @@ type HubScreen =
   | 'StockCountsList'
   | 'StockAdjustmentsList'
   | 'StockTransfersList'
-  | 'InventoryProducts';
+  | 'InventoryProducts'
+  | 'ProductionOrders';
 
 type HubLink =
   | { preset: InventoryListPresetKey; label: string; icon: React.ComponentProps<typeof MaterialIcons>['name'] }
@@ -47,6 +48,7 @@ const HUB_LINKS: HubLink[] = [
   { screen: 'StockCountsList', label: 'جرد المخزون', icon: 'fact-check' },
   { screen: 'StockAdjustmentsList', label: 'سجل التسويات', icon: 'edit' },
   { screen: 'StockTransfersList', label: 'سجل التحويلات', icon: 'swap-horiz' },
+  { screen: 'ProductionOrders', label: 'أوامر التصنيع', icon: 'precision-manufacturing' },
 ];
 
 export function InventoryScreen({ navigation }: { navigation: Nav }) {

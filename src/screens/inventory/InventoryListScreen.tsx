@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { get } from '@/api/client';
 import { InventoryHero } from '@/components/inventory/InventoryHero';
+import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { InventoryListShell } from '@/components/inventory/InventoryListShell';
+import { mapInventoryRow } from '@/components/inventory/inventoryRowUtils';
 import { INVENTORY_LIST_PRESETS, getPresetSearchParam } from '@/components/inventory/inventoryListPresets';
+import { spacing } from '@/constants/spacing';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -103,6 +106,18 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
     />
   );
 
+  const renderCard = useCallback(
+    (item: Record<string, unknown>) => {
+      const mapped = mapInventoryRow(presetKey, item);
+      return (
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <InventoryListCard {...mapped} onPress={() => openItem(item)} />
+        </View>
+      );
+    },
+    [presetKey, openItem],
+  );
+
   if (presetKey === 'warehouses') return null;
 
   return (
@@ -124,7 +139,8 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
       emptyTitle={preset.emptyTitle}
       emptyMessage={preset.emptyMessage}
       onItemsChange={setListItems}
-      layout="table"
+      layout={width >= 768 ? 'table' : 'cards'}
+      renderItem={renderCard}
       onItemPress={openItem}
     />
   );

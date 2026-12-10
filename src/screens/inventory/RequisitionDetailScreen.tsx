@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { requisitionsAPI, type RequisitionStatus } from '@/api/requisitions';
@@ -24,6 +24,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
   const toast = useToast();
   const [pendingStatus, setPendingStatus] = useState<RequisitionStatus | null>(null);
   const [updating, setUpdating] = useState(false);
+  const loader = useCallback(() => requisitionsAPI.get(id), [id]);
 
   const applyStatus = async (status: RequisitionStatus, refresh: () => void) => {
     setPendingStatus(null);
@@ -43,7 +44,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
     <DetailScreen
       title="طلب توريد"
       onBack={navigation.goBack}
-      loader={() => requisitionsAPI.get(id)}
+      loader={loader}
       badge={(doc) => ({ label: asText(doc.status, '—'), tone: 'info' })}
       fields={[
         { label: 'المرجع', value: (d) => asText(d.reference_no, '—'), ltr: true },

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { stockAdjustmentsAPI } from '@/api/stockAdjustments';
@@ -16,15 +16,16 @@ type Route = RouteProp<MoreStackParamList, 'StockAdjustmentDetail'>;
 export function StockAdjustmentDetailScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const id = route.params.id;
   const toast = useToast();
-  const [confirmPost, setConfirmPost] = useState(false);
-  const [posting, setPosting] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'post' | 'delete' | null>(null);
+  const [acting, setActing] = useState(false);
+  const loader = useCallback(() => stockAdjustmentsAPI.get(id), [id]);
 
   return (
     <>
       <DetailScreen
         title="تفاصيل التسوية"
         onBack={navigation.goBack}
-        loader={() => stockAdjustmentsAPI.get(id)}
+        loader={loader}
         badge={(item) => ({
           label: asText(item.status_label_ar ?? item.status, '—'),
           tone: item.status === 'posted' ? 'success' : 'warning',
@@ -55,19 +56,42 @@ export function StockAdjustmentDetailScreen({ navigation, route }: { navigation:
               </MadarSection>
               {canPost ? (
                 <QuickActionBar
-                  actions={[{ id: 'post', label: 'ترحيل التسوية', icon: 'check-circle', onPress: () => setConfirmPost(true), tone: 'accent' }]}
+                  actions={[
+                    { id: 'post', label: 'ترحيل التسوية', icon: 'check-circle', onPress: () => setConfirmAction('post'), tone: 'accent' },
+                    { id: 'delete', label: 'حذف التسوية', icon: 'trash', onPress: () => setConfirmAction('delete'), tone: 'danger' },
+                  ]}
                 />
               ) : null}
               <ConfirmDialog
-                visible={confirmPost}
-                title="ترحيل التسوية"
-                message="سيتم تطبيق التسوية على المخزون. هل تريد المتابعة؟"
-                confirmLabel="ترحيل"
-                loading={posting}
-                onCancel={() => setConfirmPost(false)}
+                visible={Boolean(confirmAction)}
+                title={confirmAction === 'delete' ? 'حذف التسوية' : 'ترحيل التسوية'}
+                message={
+                  confirmAction === 'delete'
+                    ? 'هل تريد حذف مسودة التسوية؟ لا يمكن التراجع بعد الحذف.'
+                    : 'سيتم تطبيق التسوية على المخزون. هل تريد المتابعة؟'
+                }
+                confirmLabel={confirmAction === 'delete' ? 'حذف' : 'ترحيل'}
+                tone={confirmAction === 'delete' ? 'danger' : 'primary'}
+                loading={acting}
+                onCancel={() => setConfirmAction(null)}
                 onConfirm={() => {
-                  setConfirmPost(false);
-                  setPosting(true);
+                  const action = confirmAction;
+                  setConfirmAction(null);
+                  if (!action) return;
+                  setActing(true);
+                  if (action === 'delete') {
+                    void stockAdjustmentsAPI
+                      .destroy(id)
+                      .then(() => {
+                        toast.success('تم حذف التسوية');
+                        navigation.goBack();
+                      })
+                      .catch((err) => {
+                        setActing(false);
+                        toast.error(normalizeApiError(err).message);
+                      });
+                    return;
+                  }
                   void stockAdjustmentsAPI
                     .post(id)
                     .then(() => {
@@ -75,7 +99,7 @@ export function StockAdjustmentDetailScreen({ navigation, route }: { navigation:
                       refresh();
                     })
                     .catch((err) => toast.error(normalizeApiError(err).message))
-                    .finally(() => setPosting(false));
+                    .finally(() => setActing(false));
                 }}
               />
             </>

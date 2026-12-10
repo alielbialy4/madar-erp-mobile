@@ -1,0 +1,148 @@
+import React, { useCallback, useState } from 'react';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp } from '@react-navigation/native';
+import { productionOrdersAPI, type ProductionOrder } from '@/api/productionOrders';
+import { DetailScreen } from '@/screens/shared/DetailScreen';
+import { AppListItem } from '@/components/ui';
+import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { ConfirmDialog, useToast } from '@/components/feedback';
+import { hasPermission } from '@/utils/permissions';
+import { useAuthStore } from '@/store/authStore';
+import { asText, dateText, money, numberText } from '@/utils/format';
+import { normalizeApiError } from '@/utils/errors';
+import type { MoreStackParamList } from '@/types/navigation';
+
+type Nav = NativeStackNavigationProp<MoreStackParamList, 'ProductionOrderDetail'>;
+type Route = RouteProp<MoreStackParamList, 'ProductionOrderDetail'>;
+
+export function ProductionOrderDetailScreen({ navigation, route }: { navigation: Nav; route: Route }) {
+  const id = route.params.id;
+  const toast = useToast();
+  const user = useAuthStore((s) => s.user);
+  const canAct = hasPermission(user, 'manage_inventory') || hasPermission(user, 'manage_products');
+  const [confirmType, setConfirmType] = useState<'post' | 'cancel' | null>(null);
+  const [acting, setActing] = useState(false);
+  const loader = useCallback(
+    () => productionOrdersAPI.get(id) as Promise<{ data: Record<string, unknown> }>,
+    [id],
+  );
+
+  return (
+    <DetailScreen
+      title="تفاصيل أمر التصنيع"
+      onBack={navigation.goBack}
+      loader={loader}
+      badge={(item) => {
+        const status = item.status;
+        if (status === 'posted') return { label: 'مرحّل', tone: 'success' };
+        if (status === 'cancelled') return { label: 'ملغى', tone: 'danger' };
+        return { label: 'مسودة', tone: 'warning' };
+      }}
+      fields={[
+        { label: 'رقم المرجع', value: (i) => asText(i.reference_no) },
+        { label: 'المنتج المصنّع', value: (i) => asText((i.product as ProductionOrder['product'])?.name) },
+        {
+          label: 'الكمية المنتجة',
+          value: (i) => {
+            const unit = (i.product as ProductionOrder['product'])?.unit;
+            return `${numberText(i.quantity)}${unit ? ` ${unit}` : ''}`;
+          },
+        },
+        { label: 'مخزن الخامات', value: (i) => asText((i.warehouse as ProductionOrder['warehouse'])?.name) },
+        {
+          label: 'مخزن الاستلام',
+          value: (i) =>
+            asText(
+              (i.target_warehouse as ProductionOrder['target_warehouse'])?.name ??
+                (i.warehouse as ProductionOrder['warehouse'])?.name,
+            ),
+        },
+        { label: 'تكلفة الوحدة', value: (i) => money(i.unit_cost ?? 0) },
+        { label: 'التكلفة الإجمالية', value: (i) => money(i.total_cost ?? 0) },
+        { label: 'رقم التشغيلة', value: (i) => asText(i.batch_number) },
+        { label: 'تاريخ التصنيع', value: (i) => (i.manufacturing_date ? asText(i.manufacturing_date) : '—') },
+        { label: 'تاريخ الانتهاء', value: (i) => (i.expiry_date ? asText(i.expiry_date) : '—') },
+        { label: 'أنشئ بواسطة', value: (i) => asText((i.creator as ProductionOrder['creator'])?.name) },
+        { label: 'تاريخ الإنشاء', value: (i) => (i.created_at ? dateText(String(i.created_at)) : '—') },
+        { label: 'تاريخ الترحيل', value: (i) => (i.posted_at ? dateText(String(i.posted_at)) : '—') },
+        { label: 'ملاحظات', value: (i) => asText(i.notes) },
+      ]}
+    >
+      {(doc, { refresh }) => {
+        const order = doc as unknown as ProductionOrder;
+        const items = Array.isArray(order.items) ? order.items : [];
+        const isDraft = order.status === 'draft';
+
+        return (
+          <>
+            <MadarSection title={`مكونات الوصفة المستهلكة (${items.length})`}>
+              <MadarSurface padded={false}>
+                {items.length === 0 ? (
+                  <AppListItem title="لا توجد مكونات مسجلة" />
+                ) : (
+                  items.map((row, idx) => (
+                    <AppListItem
+                      key={String(row.id ?? idx)}
+                      title={asText(row.ingredient?.name, `خامة #${row.ingredient_product_id}`)}
+                      subtitle={`الكمية المطلوبة: ${numberText(row.required_base_quantity)} ${row.unit?.name ?? row.ingredient?.unit ?? ''}`.trim()}
+                      meta={`${money(row.total_cost)} (${money(row.unit_cost)} / وحدة)`}
+                    />
+                  ))
+                )}
+              </MadarSurface>
+            </MadarSection>
+
+            {isDraft && canAct ? (
+              <QuickActionBar
+                actions={[
+                  {
+                    id: 'post',
+                    label: 'ترحيل الأمر',
+                    icon: 'check-circle',
+                    onPress: () => setConfirmType('post'),
+                    tone: 'accent',
+                  },
+                  {
+                    id: 'cancel',
+                    label: 'إلغاء الأمر',
+                    icon: 'close',
+                    onPress: () => setConfirmType('cancel'),
+                    tone: 'danger',
+                  },
+                ]}
+              />
+            ) : null}
+
+            <ConfirmDialog
+              visible={Boolean(confirmType)}
+              title={confirmType === 'post' ? 'ترحيل أمر التصنيع' : 'إلغاء أمر التصنيع'}
+              message={
+                confirmType === 'post'
+                  ? `سيتم خصم الخامات وإضافة ${numberText(order.quantity)} إلى مخزن الاستلام. هل تريد المتابعة؟`
+                  : 'سيتم إلغاء أمر التصنيع ولن يتأثر المخزون.'
+              }
+              confirmLabel={confirmType === 'post' ? 'ترحيل' : 'إلغاء الأمر'}
+              tone={confirmType === 'cancel' ? 'danger' : 'primary'}
+              loading={acting}
+              onCancel={() => setConfirmType(null)}
+              onConfirm={() => {
+                const action = confirmType;
+                setConfirmType(null);
+                if (!action) return;
+                setActing(true);
+                const run = action === 'post' ? productionOrdersAPI.post(id) : productionOrdersAPI.cancel(id);
+                void run
+                  .then(() => {
+                    toast.success(action === 'post' ? 'تم ترحيل أمر التصنيع بنجاح' : 'تم إلغاء أمر التصنيع');
+                    refresh();
+                  })
+                  .catch((err) => toast.error(normalizeApiError(err).message))
+                  .finally(() => setActing(false));
+              }}
+            />
+          </>
+        );
+      }}
+    </DetailScreen>
+  );
+}

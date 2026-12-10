@@ -71,6 +71,9 @@ export type MoreStackParamList = {
   Warehouses: undefined;
   WarehouseDetail: { id: string; name?: string };
   WarehouseForm: { id?: string };
+  ProductionOrders: undefined;
+  ProductionOrderDetail: { id: string };
+  ProductionOrderCreate: undefined;
   InventoryList: { preset: InventoryListPresetKey; warehouse_id?: string; warehouse_name?: string; product_id?: string };
   StockBalanceDetail: { product_id: number; warehouse_id?: string; product_name?: string };
   InventoryMovementDetail: { movement: Record<string, unknown> };

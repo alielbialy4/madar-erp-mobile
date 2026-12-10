@@ -1,13 +1,15 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { InventoryHero } from '@/components/inventory/InventoryHero';
+import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { InventoryListShell } from '@/components/inventory/InventoryListShell';
 import type { InventoryTableConfig } from '@/components/inventory/inventoryTableConfig';
 import { DOC_LIST_SURFACES } from '@/components/inventory/inventoryListPresets';
 import type { InventoryListSurface } from '@/components/inventory/inventoryListPresets';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 import { AppBadge } from '@/components/ui';
+import { spacing } from '@/constants/spacing';
 import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 
 export { docRowMeta, docRowSubtitle, docRowTitle } from '@/components/inventory/inventoryDocRow';
@@ -101,6 +103,11 @@ export function ResourceListScreen({
       title={title}
       subtitle={subtitle}
       stats={[{ label: 'العناصر', value: listItems.length }]}
+      chips={
+        headerAction
+          ? [{ label: headerAction.label, icon: 'add', onPress: headerAction.onPress, primary: true }]
+          : []
+      }
       metaLabel={`${listItems.length} عنصر`}
       isLoading={refreshingHero}
       onRefresh={() => {
@@ -116,6 +123,21 @@ export function ResourceListScreen({
   const listLoader = useCallback(
     (params: ListParams) => loader({ ...extraParams, ...params }),
     [loader, extraParams],
+  );
+
+  const renderCard = useCallback(
+    (row: Record<string, unknown>) => {
+      const mapped = mapRow(row);
+      return (
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <InventoryListCard
+            {...mapped}
+            onPress={onItemPress ? () => onItemPress(row) : undefined}
+          />
+        </View>
+      );
+    },
+    [mapRow, onItemPress],
   );
 
   return (
@@ -135,7 +157,8 @@ export function ResourceListScreen({
       emptyTitle={emptyTitle}
       emptyMessage={emptyMessage}
       onItemsChange={setListItems}
-      layout="table"
+      layout={width >= 768 ? 'table' : 'cards'}
+      renderItem={renderCard}
       tableConfigOverride={tableConfigOverride}
       onItemPress={onItemPress}
     />

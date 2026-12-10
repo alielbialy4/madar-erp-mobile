@@ -7,10 +7,12 @@ export type PurchasePayload = {
   purchase_date: string;
   items: { product_id: number; quantity: number; cost_price: number; unit_id?: number; production_date?: string; expiry_date?: string; batch_number?: string; variant_id?: string | null }[];
   subtotal: number;
+  total: number;
   tax?: number;
   discount?: number;
   paid: number;
   financial_account_id?: string | null;
+  payment_branch_id?: string | null;
   notes?: string;
   warehouse_id?: string | null;
   branch_id?: string | null;
@@ -24,6 +26,11 @@ export const purchasesAPI = {
   update: (id: number, data: Partial<PurchasePayload>) => put(`/purchases/${id}`, data),
   delete: (id: number) => del(`/purchases/${id}`),
   getPayments: (purchaseId: number) => get(`/purchases/${purchaseId}/payments`),
+  reverseLegacyPayment: (
+    purchaseId: number,
+    paymentId: number | string,
+    payload: { reason: string; client_uuid?: string },
+  ) => post(`/purchases/${purchaseId}/payments/${paymentId}/reverse`, payload),
   addPayment: (purchaseId: number, payload: {
     client_uuid?: string;
     amount: number;

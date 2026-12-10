@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { purchasesAPI } from '@/api/purchases';
@@ -17,13 +17,16 @@ import { useColors } from '@/hooks/useColors';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { createModuleStyles } from '@/styles/createModuleStyles';
-import { spacing } from '@/constants/spacing';
+import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { extractArray } from '@/utils/data';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { createUuid } from '@/utils/uuid';
+import { extractData } from '@/utils/data';
+import type { Product, ProductUnit } from '@/types/api';
+import { i18n } from '@/i18n';
 
 type PurchaseItem = {
   product_id: number;
@@ -36,7 +39,31 @@ type PurchaseItem = {
   batch_number?: string;
   variant_id?: string;
   track_expiry?: boolean;
+  units?: ProductUnit[];
 };
+
+function purchaseUnitLabel(unit: ProductUnit, units: ProductUnit[]): string {
+  const name = String(unit.name ?? '').trim() || i18n.t('purchases.units.unit');
+  const factor = Number(unit.factor_to_base ?? 1);
+  if (unit.is_base || Math.abs(factor - 1) < 0.000001) {
+    return `${name} ${i18n.t('purchases.units.baseSuffix')}`;
+  }
+  const base = units.find((candidate) => candidate.is_base) ?? units[0];
+  return i18n.t('purchases.units.conversion', {
+    name,
+    factor: Number.isFinite(factor) && factor > 0 ? factor : 1,
+    base: base?.name ?? i18n.t('purchases.units.baseUnit'),
+  });
+}
+
+function formatBaseQuantity(quantity: number, unit: ProductUnit | undefined, units: ProductUnit[]): string | null {
+  const factor = Number(unit?.factor_to_base ?? 1);
+  const baseQuantity = quantity * (Number.isFinite(factor) && factor > 0 ? factor : 1);
+  if (!Number.isFinite(baseQuantity) || baseQuantity <= 0) return null;
+  const formatted = String(Number(baseQuantity.toFixed(4)));
+  const base = units.find((candidate) => candidate.is_base) ?? units[0];
+  return `${formatted} ${base?.name ?? i18n.t('purchases.units.baseUnit')}`;
+}
 
 const itemRoleLabel = (role: unknown): string => {
   switch (String(role ?? '')) {
@@ -73,6 +100,9 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().split('T')[0]);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [notes, setNotes] = useState('');
+  const [tax, setTax] = useState('');
+  const [discount, setDiscount] = useState('');
+  const [settlementMode, setSettlementMode] = useState<'unpaid' | 'partial' | 'full'>('partial');
   const [paid, setPaid] = useState('');
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
@@ -98,6 +128,21 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
     itemFields: { ...flexRow, gap: spacing.sm },
     smallInput: { flex: 1 },
     itemTotal: { color: c.primary, fontWeight: '800', ...textStart },
+    modeRow: { ...flexRow, gap: spacing.xs, flexWrap: 'wrap' },
+    modePill: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surface,
+    },
+    modePillActive: {
+      borderColor: c.primary,
+      backgroundColor: c.softPrimary,
+    },
+    modeText: { color: c.textMuted, fontSize: typography.small, fontWeight: '600' },
+    modeTextActive: { color: c.primary, fontWeight: '700' },
     removeBtn: { minHeight: 36, flex: 0 },
     footer: { gap: spacing.md, paddingTop: spacing.lg },
     totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -178,21 +223,36 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
     return () => clearTimeout(timer);
   }, [searchProducts]);
 
-  const addItem = (product: Record<string, unknown>) => {
-    const exists = items.find((i) => i.product_id === Number(product.id));
-    if (exists) {
-      setItems(items.map((i) => i.product_id === Number(product.id) ? { ...i, quantity: i.quantity + 1 } : i));
-    } else {
-      setItems([...items, {
-        product_id: Number(product.id),
-        product_name: String(product.name ?? ''),
-        quantity: 1,
-        cost_price: Number(product.cost_price ?? 0),
-        track_expiry: product.track_expiry === true,
-      }]);
+  const addItem = async (product: Record<string, unknown>) => {
+    const productId = Number(product.id);
+    if (!Number.isInteger(productId) || productId <= 0) return;
+    let details = product as Product;
+    try {
+      const response = await productsAPI.getById(productId);
+      details = extractData<Product>(response) ?? details;
+    } catch {
+      // Keep the purchase-search row available when detail lookup is temporarily unavailable.
     }
+    const units = Array.isArray(details.units) ? details.units : [];
+    const baseUnit = units.find((unit) => unit.is_base) ?? units[0];
+    setItems((current) => {
+      const exists = current.find((item) => item.product_id === productId);
+      if (exists) {
+        return current.map((item) => item.product_id === productId ? { ...item, quantity: item.quantity + 1 } : item);
+      }
+      return [...current, {
+        product_id: productId,
+        product_name: String(details.name ?? product.name ?? ''),
+        quantity: 1,
+        cost_price: Number(details.cost_price ?? product.cost_price ?? 0),
+        track_expiry: details.track_expiry === true || product.track_expiry === true,
+        units,
+        ...(baseUnit?.id ? { unit_id: Number(baseUnit.id) } : {}),
+      }];
+    });
     setProductQuery('');
     setProductResults([]);
+    setProductSearchOpen(false);
   };
 
   const updateItem = (index: number, field: keyof PurchaseItem, value: any) => {
@@ -204,13 +264,34 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   };
 
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.quantity * item.cost_price, 0), [items]);
-  const total = subtotal;
+  const taxAmount = Math.max(0, Number(tax) || 0);
+  const discountAmount = Math.max(0, Number(discount) || 0);
+  const total = Math.max(0, subtotal + taxAmount - discountAmount);
+
+  useEffect(() => {
+    if (settlementMode === 'full') {
+      setPaid(total > 0 ? String(Number(total.toFixed(2))) : '0');
+    } else if (settlementMode === 'unpaid') {
+      setPaid('0');
+    }
+  }, [settlementMode, total]);
+
   const paidAmount = Number(paid) || 0;
+
+  const applySettlementMode = (mode: 'unpaid' | 'partial' | 'full') => {
+    setSettlementMode(mode);
+    if (mode === 'unpaid') setPaid('0');
+    else if (mode === 'full') setPaid(total > 0 ? String(Number(total.toFixed(2))) : '0');
+  };
 
   const handleSubmit = async () => {
     if (submitLockRef.current || submitting) return;
     if (!selectedSupplier) { setErrorMsg('اختر المورد'); void hapticError(); return; }
     if (items.length === 0) { setErrorMsg('أضف صنفاً واحداً على الأقل'); void hapticError(); return; }
+    if (items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) { setErrorMsg('يجب أن تكون الكمية أكبر من صفر'); void hapticError(); return; }
+    if (items.some((item) => !Number.isFinite(item.cost_price) || item.cost_price <= 0)) { setErrorMsg('يجب أن يكون سعر التكلفة أكبر من صفر'); void hapticError(); return; }
+    if (items.some((item) => item.track_expiry && !String(item.expiry_date ?? '').trim())) { setErrorMsg('أدخل تاريخ الصلاحية للأصناف التي تتبع الصلاحية'); void hapticError(); return; }
+    if (paidAmount > total + 0.0001) { setErrorMsg('لا يمكن أن يتجاوز المدفوع إجمالي الشراء'); void hapticError(); return; }
     if (paidAmount > 0 && !paymentAccountId) { setErrorMsg('اختر حساب الدفع للدفعة المقدمة'); void hapticError(); return; }
     submitLockRef.current = true;
     if (!clientUuidRef.current) {
@@ -234,8 +315,16 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
           ...(item.variant_id ? { variant_id: item.variant_id } : {}),
         })),
         subtotal,
+        tax: taxAmount,
+        discount: discountAmount,
+        total,
         paid: paidAmount,
-        ...(paidAmount > 0 && paymentAccountId ? { financial_account_id: paymentAccountId } : {}),
+        ...(paidAmount > 0 && paymentAccountId ? {
+          financial_account_id: paymentAccountId,
+          ...(paymentSources.find((source) => String(source.id) === paymentAccountId)?.branch_id
+            ? { payment_branch_id: paymentSources.find((source) => String(source.id) === paymentAccountId)?.branch_id }
+            : {}),
+        } : {}),
         ...(notes ? { notes } : {}),
         ...(selectedWarehouse ? { warehouse_id: selectedWarehouse } : {}),
         ...(activeBranch?.id ? { branch_id: activeBranch.id } : {}),
@@ -322,6 +411,21 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
                   style={styles.smallInput}
                 />
               </View>
+              {item.units && item.units.length > 1 ? (
+                <AppPicker
+                  label="وحدة الشراء"
+                  value={item.unit_id != null ? String(item.unit_id) : null}
+                  options={item.units.map((unit) => ({ label: purchaseUnitLabel(unit, item.units ?? []), value: String(unit.id) }))}
+                  onChange={(value) => updateItem(index, 'unit_id', value ? Number(value) : undefined)}
+                />
+              ) : item.units?.[0] ? (
+                <Text style={styles.hintText}>{purchaseUnitLabel(item.units[0], item.units)}</Text>
+              ) : null}
+              {item.units?.length ? (
+                <Text style={styles.hintText}>
+                  يعادل {formatBaseQuantity(item.quantity, item.units.find((unit) => String(unit.id) === String(item.unit_id)) ?? item.units.find((unit) => unit.is_base) ?? item.units[0], item.units)}
+                </Text>
+              ) : null}
               <Text style={styles.itemTotal}>{money(item.quantity * item.cost_price)}</Text>
               {item.track_expiry ? (
                 <>
@@ -352,11 +456,56 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
               <Text style={styles.totalLabel}>المجموع الفرعي</Text>
               <Text style={styles.totalValue}>{money(subtotal)}</Text>
             </View>
+            <View style={styles.itemFields}>
+              <AppInput
+                label="الضريبة"
+                value={tax}
+                onChangeText={setTax}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                style={styles.smallInput}
+              />
+              <AppInput
+                label="الخصم"
+                value={discount}
+                onChangeText={setDiscount}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                style={styles.smallInput}
+              />
+            </View>
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>الإجمالي</Text>
               <Text style={styles.totalValue}>{money(total)}</Text>
             </View>
-            <AppAmountInput label="المدفوع" value={paid} onChangeText={setPaid} />
+            <View style={styles.modeRow}>
+              {(
+                [
+                  { id: 'unpaid', label: 'آجل (0)' },
+                  { id: 'partial', label: 'دفع جزئي' },
+                  { id: 'full', label: 'مدفوعة بالكامل' },
+                ] as const
+              ).map((m) => {
+                const active = settlementMode === m.id;
+                return (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => applySettlementMode(m.id)}
+                    style={[styles.modePill, active && styles.modePillActive]}
+                  >
+                    <Text style={[styles.modeText, active && styles.modeTextActive]}>{m.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <AppAmountInput
+              label="المدفوع"
+              value={paid}
+              onChangeText={(v) => {
+                setSettlementMode('partial');
+                setPaid(v);
+              }}
+            />
             {paidAmount > 0 ? (
               <AppPicker
                 label="حساب دفع الدفعة المقدمة"

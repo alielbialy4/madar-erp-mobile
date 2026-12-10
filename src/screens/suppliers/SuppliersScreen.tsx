@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { suppliersAPI } from '@/api/suppliers';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
+import { HeroActionChip } from '@/components/layout/HeroActionChip';
 import { AppButton, AppInput, AppSectionHeader, AppSwipeRow, AppText } from '@/components/ui';
 import { FinancialRow, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
-import { FormError } from '@/components/forms';
+import { FormError, SwitchRow } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -27,13 +28,34 @@ const createSchema = z.object({
   phone: z.string().min(1, 'رقم الهاتف مطلوب'),
   notes: z.string().optional(),
   opening_balance: z.string().optional(),
+  email: z.string().optional(),
+  contact_person: z.string().optional(),
+  address: z.string().optional(),
+  tax_number: z.string().optional(),
+  credit_limit: z.string().optional(),
+  active: z.boolean().optional(),
 });
 
 const updateSchema = z.object({
   name: z.string().min(1, 'الاسم مطلوب'),
   phone: z.string().min(1, 'رقم الهاتف مطلوب'),
   notes: z.string().optional(),
+  email: z.string().optional(),
+  contact_person: z.string().optional(),
+  address: z.string().optional(),
+  tax_number: z.string().optional(),
+  credit_limit: z.string().optional(),
+  active: z.boolean().optional(),
 });
+
+type BalanceFilter = '' | 'owe' | 'owed' | 'zero';
+
+const BALANCE_FILTER_PILLS: { key: BalanceFilter; label: string }[] = [
+  { key: '', label: 'الكل' },
+  { key: 'owe', label: 'مستحق للمورد' },
+  { key: 'owed', label: 'دائن لدينا' },
+  { key: 'zero', label: 'متوازن' },
+];
 
 type CreateForm = z.infer<typeof createSchema>;
 type UpdateForm = z.infer<typeof updateSchema>;
@@ -53,6 +75,9 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
   const canManage = hasPermission(user, 'manage_suppliers');
 
   const [query, setQuery] = useState('');
+  const [balanceStatus, setBalanceStatus] = useState<BalanceFilter>('');
+  const [showCreateExtras, setShowCreateExtras] = useState(false);
+  const [showEditExtras, setShowEditExtras] = useState(false);
   const [previewId, setPreviewId] = useState<string | number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -62,7 +87,14 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
   const [deleting, setDeleting] = useState(false);
 
   const debounced = useDebouncedValue(query);
-  const params = useMemo(() => (debounced ? { search: debounced } : {}), [debounced]);
+  const params = useMemo(
+    () => ({
+      balance_detail: 1,
+      ...(debounced ? { search: debounced } : {}),
+      ...(balanceStatus ? { balance_status: balanceStatus } : {}),
+    }),
+    [debounced, balanceStatus],
+  );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     suppliersAPI.getAll,
     params,
@@ -70,20 +102,51 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
 
   const createForm = useForm<CreateForm>({
     resolver: zodResolver(createSchema),
-    defaultValues: { name: '', phone: '', notes: '', opening_balance: '' },
+    defaultValues: {
+      name: '',
+      phone: '',
+      notes: '',
+      opening_balance: '',
+      email: '',
+      contact_person: '',
+      address: '',
+      tax_number: '',
+      credit_limit: '',
+      active: true,
+    },
   });
 
   const updateForm = useForm<UpdateForm>({
     resolver: zodResolver(updateSchema),
-    defaultValues: { name: '', phone: '', notes: '' },
+    defaultValues: {
+      name: '',
+      phone: '',
+      notes: '',
+      email: '',
+      contact_person: '',
+      address: '',
+      tax_number: '',
+      credit_limit: '',
+      active: true,
+    },
   });
 
   const openEdit = (item: Record<string, unknown>) => {
     setSelected(item);
+    const hasExtras = Boolean(
+      item.email || item.contact_person || item.address || item.tax_number || item.credit_limit != null || item.active === false,
+    );
+    setShowEditExtras(hasExtras);
     updateForm.reset({
       name: String(item.name ?? ''),
       phone: String(item.phone ?? ''),
       notes: String(item.notes ?? ''),
+      email: String(item.email ?? ''),
+      contact_person: String(item.contact_person ?? ''),
+      address: String(item.address ?? ''),
+      tax_number: String(item.tax_number ?? ''),
+      credit_limit: item.credit_limit != null ? String(item.credit_limit) : '',
+      active: item.active !== false,
     });
     setFormError(null);
     setEditOpen(true);
@@ -95,13 +158,22 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
       const payload: Record<string, unknown> = {
         name: values.name,
         phone: values.phone,
-        notes: values.notes || undefined,
+        notes: values.notes?.trim() || undefined,
+        email: values.email?.trim() || undefined,
+        contact_person: values.contact_person?.trim() || undefined,
+        address: values.address?.trim() || undefined,
+        tax_number: values.tax_number?.trim() || undefined,
+        active: values.active !== false,
       };
       if (values.opening_balance?.trim()) {
         payload.opening_balance = Number(values.opening_balance);
       }
+      if (values.credit_limit?.trim()) {
+        payload.credit_limit = Number(values.credit_limit);
+      }
       await suppliersAPI.create(payload);
       setCreateOpen(false);
+      setShowCreateExtras(false);
       createForm.reset();
       await refresh();
       toast.success('تم إضافة المورد بنجاح');
@@ -114,11 +186,18 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
     if (!selected?.id) return;
     setFormError(null);
     try {
-      await suppliersAPI.update(Number(selected.id), {
+      const payload: Record<string, unknown> = {
         name: values.name,
         phone: values.phone,
-        notes: values.notes || undefined,
-      });
+        notes: values.notes?.trim() || null,
+        email: values.email?.trim() || null,
+        contact_person: values.contact_person?.trim() || null,
+        address: values.address?.trim() || null,
+        tax_number: values.tax_number?.trim() || null,
+        credit_limit: values.credit_limit?.trim() ? Number(values.credit_limit) : null,
+        active: values.active !== false,
+      };
+      await suppliersAPI.update(Number(selected.id), payload);
       setEditOpen(false);
       setSelected(null);
       await refresh();
@@ -132,8 +211,10 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
     if (!deleteTarget?.id) return;
     setDeleting(true);
     try {
+      const deletedId = String(deleteTarget.id);
       await suppliersAPI.delete(Number(deleteTarget.id));
       setDeleteTarget(null);
+      if (String(previewId) === deletedId) setPreviewId(null);
       await refresh();
       toast.success('تم حذف المورد بنجاح');
     } catch (err) {
@@ -166,6 +247,31 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
       searchValue={query}
       onSearchChange={setQuery}
       searchPlaceholder="بحث عن الموردين..."
+      filters={
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingVertical: 2 }}>
+          {BALANCE_FILTER_PILLS.map((pill) => {
+            const active = balanceStatus === pill.key;
+            return (
+              <Pressable
+                key={pill.key || 'all'}
+                onPress={() => setBalanceStatus(pill.key)}
+                style={{
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.xs,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: active ? c.primary : c.borderSubtle,
+                  backgroundColor: active ? c.softPrimary : c.surface,
+                }}
+              >
+                <AppText style={{ fontSize: 13, color: active ? c.primary : c.textMuted, fontWeight: active ? '700' : '500' }}>
+                  {pill.label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      }
       onRefresh={refresh}
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
@@ -176,6 +282,23 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         subtitle: 'متابعة الموردين والأرصدة وروابط التقارير',
         stats: [{ label: 'الموردين', value: items.length }],
         compact: true,
+        actions: (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+            <HeroActionChip
+              label="دفعات الموردين"
+              icon="payments"
+              onPress={() => navigation.navigate('SupplierPayments')}
+            />
+            {canManage ? (
+              <HeroActionChip
+                label="إضافة مورد"
+                icon="add"
+                variant="primary"
+                onPress={() => { setFormError(null); setCreateOpen(true); }}
+              />
+            ) : null}
+          </View>
+        ),
       }}
     >
       <MasterDetailLayout
@@ -255,7 +378,10 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
                     onPress: () => navigation.navigate('SupplierStatement', { id: previewSupplier.id, name: previewSupplier.name }),
                   },
                   ...(canManage
-                    ? [{ id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => openEdit(previewSupplier) }]
+                    ? [
+                        { id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => openEdit(previewSupplier) },
+                        { id: 'delete', label: 'حذف', icon: 'trash' as const, tone: 'danger' as const, onPress: () => setDeleteTarget(previewSupplier) },
+                      ]
                     : []),
                 ]}
               />
@@ -284,6 +410,34 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
           <Controller control={createForm.control} name="notes" render={({ field }) => (
             <AppInput label="الملاحظات" value={field.value} onChangeText={field.onChange} multiline numberOfLines={4} />
           )} />
+          <AppButton
+            title={showCreateExtras ? 'إخفاء البيانات الإضافية' : 'بيانات إضافية (البريد / العنوان / الرقم الضريبي / حد الائتمان)'}
+            variant="ghost"
+            size="sm"
+            onPress={() => setShowCreateExtras((v) => !v)}
+          />
+          {showCreateExtras ? (
+            <View style={{ gap: spacing.sm }}>
+              <Controller control={createForm.control} name="contact_person" render={({ field }) => (
+                <AppInput label="جهة الاتصال" value={field.value} onChangeText={field.onChange} />
+              )} />
+              <Controller control={createForm.control} name="email" render={({ field }) => (
+                <AppInput label="البريد الإلكتروني" value={field.value} onChangeText={field.onChange} keyboardType="email-address" autoCapitalize="none" />
+              )} />
+              <Controller control={createForm.control} name="address" render={({ field }) => (
+                <AppInput label="العنوان" value={field.value} onChangeText={field.onChange} />
+              )} />
+              <Controller control={createForm.control} name="tax_number" render={({ field }) => (
+                <AppInput label="الرقم الضريبي" value={field.value} onChangeText={field.onChange} />
+              )} />
+              <Controller control={createForm.control} name="credit_limit" render={({ field }) => (
+                <AppInput label="الحد الائتماني" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" />
+              )} />
+              <Controller control={createForm.control} name="active" render={({ field }) => (
+                <SwitchRow label="نشط" value={field.value !== false} onValueChange={field.onChange} />
+              )} />
+            </View>
+          ) : null}
           <FormError message={formError} />
           <AppButton title="حفظ" onPress={submitCreate} loading={createForm.formState.isSubmitting} />
         </View>
@@ -311,6 +465,34 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
           <Controller control={updateForm.control} name="notes" render={({ field }) => (
             <AppInput label="الملاحظات" value={field.value} onChangeText={field.onChange} multiline numberOfLines={4} />
           )} />
+          <AppButton
+            title={showEditExtras ? 'إخفاء البيانات الإضافية' : 'بيانات إضافية (البريد / العنوان / الرقم الضريبي / حد الائتمان)'}
+            variant="ghost"
+            size="sm"
+            onPress={() => setShowEditExtras((v) => !v)}
+          />
+          {showEditExtras ? (
+            <View style={{ gap: spacing.sm }}>
+              <Controller control={updateForm.control} name="contact_person" render={({ field }) => (
+                <AppInput label="جهة الاتصال" value={field.value} onChangeText={field.onChange} />
+              )} />
+              <Controller control={updateForm.control} name="email" render={({ field }) => (
+                <AppInput label="البريد الإلكتروني" value={field.value} onChangeText={field.onChange} keyboardType="email-address" autoCapitalize="none" />
+              )} />
+              <Controller control={updateForm.control} name="address" render={({ field }) => (
+                <AppInput label="العنوان" value={field.value} onChangeText={field.onChange} />
+              )} />
+              <Controller control={updateForm.control} name="tax_number" render={({ field }) => (
+                <AppInput label="الرقم الضريبي" value={field.value} onChangeText={field.onChange} />
+              )} />
+              <Controller control={updateForm.control} name="credit_limit" render={({ field }) => (
+                <AppInput label="الحد الائتماني" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" />
+              )} />
+              <Controller control={updateForm.control} name="active" render={({ field }) => (
+                <SwitchRow label="نشط" value={field.value !== false} onValueChange={field.onChange} />
+              )} />
+            </View>
+          ) : null}
           <FormError message={formError} />
           <AppButton title="تحديث" onPress={submitUpdate} loading={updateForm.formState.isSubmitting} />
           <AppButton
@@ -322,6 +504,18 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
               navigation.navigate('SupplierReport', { id: selected.id, name: selected.name });
             }}
           />
+          {canManage && selected ? (
+            <AppButton
+              title="حذف المورد"
+              variant="danger"
+              onPress={() => {
+                const target = selected;
+                setEditOpen(false);
+                setSelected(null);
+                setDeleteTarget(target);
+              }}
+            />
+          ) : null}
         </View>
       </AppBottomSheet>
 

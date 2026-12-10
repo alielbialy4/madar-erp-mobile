@@ -2,6 +2,10 @@ import { apiClient } from './client'
 
 type One<T> = { status: string; data: T }
 
+function branchConfig(branchId?: string) {
+  return branchId ? { headers: { 'X-Branch-Id': branchId } } : undefined
+}
+
 export type MobilePosRegister = {
   uuid: string
   code: string
@@ -121,14 +125,63 @@ export type RegisterManagerDashboard = {
 }
 
 export const posRegistersAPI = {
-  list: async () => (await apiClient.get<One<MobilePosRegister[]>>('/pos-registers')).data.data,
+  list: async (branchId?: string) =>
+    (await apiClient.get<One<MobilePosRegister[]>>('/pos-registers', branchConfig(branchId))).data.data,
+  create: async (
+    payload: {
+      code: string
+      name: string
+      cash_drawer_financial_account_id: string
+      device_label?: string | null
+      is_active?: boolean
+      sort_order?: number
+    },
+    branchId?: string,
+  ) => (await apiClient.post<One<MobilePosRegister>>('/pos-registers', payload, branchConfig(branchId))).data.data,
+  provisionWithDrawer: async (
+    payload: {
+      code: string
+      name: string
+      drawer_name: string
+      is_active?: boolean
+      sort_order?: number
+    },
+    branchId?: string,
+  ) =>
+    (
+      await apiClient.post<One<MobilePosRegister>>(
+        '/pos-registers/provision-with-drawer',
+        payload,
+        branchConfig(branchId),
+      )
+    ).data.data,
+  update: async (
+    id: string,
+    payload: Partial<{
+      code: string
+      name: string
+      cash_drawer_financial_account_id: string
+      device_label: string | null
+      is_active: boolean
+      sort_order: number
+    }>,
+    branchId?: string,
+  ) => (await apiClient.put<One<MobilePosRegister>>(`/pos-registers/${id}`, payload, branchConfig(branchId))).data.data,
+  activate: async (id: string, branchId?: string) =>
+    (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/activate`, undefined, branchConfig(branchId))).data.data,
+  deactivate: async (id: string, branchId?: string) =>
+    (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/deactivate`, undefined, branchConfig(branchId))).data.data,
   validatePairing: async (payload: { device_uuid: string; pos_register_id?: string }) =>
     (await apiClient.post<One<{ valid: boolean; reason: string | null; register: MobilePosRegister | null }>>(
       '/pos-registers/validate-pairing',
       payload,
     )).data.data,
-  pair: async (id: string, payload: { device_uuid: string; device_label?: string }) =>
-    (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/pair`, payload)).data.data,
+  pair: async (id: string, payload: { device_uuid: string; device_label?: string }, branchId?: string) =>
+    (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/pair`, payload, branchConfig(branchId))).data.data,
+  unpair: async (id: string, branchId?: string) =>
+    (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/unpair`, undefined, branchConfig(branchId))).data.data,
+  readiness: async (branchId?: string) =>
+    (await apiClient.get<One<Record<string, unknown>>>('/multi-register/readiness', branchConfig(branchId))).data.data,
   openSession: async (id: string, payload: { opening_cash: string; idempotency_key?: string; print_sequence_start?: number }) =>
     (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload)).data.data,
   closeSession: async (

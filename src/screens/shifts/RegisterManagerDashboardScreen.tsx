@@ -40,6 +40,11 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
     setError(null);
     try {
       const branchId = viewMode === 'branch' ? activeBranch?.id ?? null : null;
+      if (!branchId) {
+        setShift(null);
+        setData(null);
+        return;
+      }
       const currentRes = await shiftsAPI.current(branchId);
       const activeShift = currentRes.data ?? null;
       setShift(activeShift);

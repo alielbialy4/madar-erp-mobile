@@ -165,7 +165,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
   }, [page, filters, listBranchId]);
 
   const loadCurrent = useCallback(async () => {
-    if (!effectiveBranchForCurrent) {
+    if (isGlobalView || !effectiveBranchForCurrent) {
       setCurrentShift(null);
       setCurrentMeta(null);
       return;
@@ -182,7 +182,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
     } finally {
       setCurrentLoading(false);
     }
-  }, [effectiveBranchForCurrent]);
+  }, [effectiveBranchForCurrent, isGlobalView]);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([loadList(), loadCurrent(), loadFilterUsers()]);

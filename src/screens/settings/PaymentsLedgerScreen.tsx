@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { paymentsAPI, type PaymentLedgerRow } from '@/api/payments';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppDateRangePicker, AppInput } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText } from '@/components/ui/AppText';
 import { MadarSurface, MetricBlock } from '@/components/madar';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -22,18 +23,32 @@ function methodLabel(method?: string | null) {
   switch (method) {
     case 'cash': return 'نقدي';
     case 'card': return 'بطاقة';
+    case 'instapay': return 'إنستا باي';
     case 'bank':
     case 'bank_transfer': return 'تحويل بنكي';
-    case 'wallet': return 'محفظة';
+    case 'wallet':
+    case 'electronic_wallet': return 'محفظة إلكترونية';
+    case 'payment_gateway': return 'بوابة دفع';
     default: return method || 'غير محدد';
   }
 }
+
+const METHOD_OPTIONS = [
+  { label: 'كل الطرق', value: '' },
+  { label: 'نقدي', value: 'cash' },
+  { label: 'بطاقة', value: 'card' },
+  { label: 'محفظة إلكترونية', value: 'wallet' },
+  { label: 'إنستا باي', value: 'instapay' },
+  { label: 'تحويل بنكي', value: 'bank_transfer' },
+  { label: 'بوابة دفع', value: 'payment_gateway' },
+];
 
 export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -45,10 +60,11 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
     filter: {
       invoice_number: invoiceNumber || null,
       phone_number: phoneNumber || null,
+      payment_method: paymentMethod || null,
       start_date: fromDate || null,
       end_date: toDate || null,
     },
-  }), [fromDate, invoiceNumber, phoneNumber, toDate]);
+  }), [fromDate, invoiceNumber, paymentMethod, phoneNumber, toDate]);
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<PaymentLedgerRow & Record<string, unknown>>(
     paymentsAPI.getAll,
@@ -73,6 +89,8 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
   const refreshAll = useCallback(async () => {
     await Promise.all([refresh(), loadTotals()]);
   }, [loadTotals, refresh]);
+
+  useFocusRefresh(refreshAll);
 
   return (
     <AppScreen
@@ -106,20 +124,27 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
         emptyTitle="لا توجد مدفوعات"
         keyExtractor={(item, index) => `${String(item.id)}-${index}`}
         renderItem={({ item }) => {
-          const invoice = item.invoice?.invoice_number ?? `Payment #${item.id}`;
-          const clientName = item.invoice?.client?.name ?? item.client_name ?? 'N/A';
-          const clientPhone = item.invoice?.client?.phone_number ?? item.client_phone ?? '';
-          const method = item.payment_method ?? item.payment_type;
+          const row = item as PaymentLedgerRow & { sale_id?: number; invoice?: { id?: number; invoice_number?: string | null; client?: { name?: string | null; phone_number?: string | null } | null } | null };
+          const invoice = row.invoice?.invoice_number ?? `Payment #${row.id}`;
+          const saleId = Number(row.sale_id ?? row.invoice?.id ?? 0);
+          const clientName = row.invoice?.client?.name ?? row.client_name ?? 'عميل نقدي';
+          const clientPhone = row.invoice?.client?.phone_number ?? row.client_phone ?? '';
+          const method = row.payment_method ?? row.payment_type;
           return (
-            <MadarSurface style={styles.card}>
-              <View style={styles.cardTop}>
-                <AppBadge label={methodLabel(method)} tone={method === 'cash' ? 'success' : 'info'} />
-                <AppText style={styles.invoice}>{invoice}</AppText>
-              </View>
-              <AppText style={styles.title}>{clientName}</AppText>
-              <AppText style={styles.meta}>{clientPhone || 'بدون هاتف'} • {dateText(item.created_at)}</AppText>
-              <AppText style={styles.amount}>{money(item.amount ?? 0)}</AppText>
-            </MadarSurface>
+            <Pressable
+              disabled={!saleId}
+              onPress={saleId ? () => navigation.navigate('SaleDetail', { id: saleId, invoice }) : undefined}
+            >
+              <MadarSurface style={styles.card}>
+                <View style={styles.cardTop}>
+                  <AppBadge label={methodLabel(method)} tone={method === 'cash' ? 'success' : 'info'} />
+                  <AppText style={styles.invoice}>{invoice}</AppText>
+                </View>
+                <AppText style={styles.title}>{clientName}</AppText>
+                <AppText style={styles.meta}>{clientPhone || 'بدون هاتف'} • {dateText(row.created_at)}</AppText>
+                <AppText style={styles.amount}>{money(row.amount ?? 0)}</AppText>
+              </MadarSurface>
+            </Pressable>
           );
         }}
       />
@@ -128,6 +153,7 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
         <View style={{ gap: spacing.md }}>
           <AppInput label="رقم الفاتورة" value={invoiceNumber} onChangeText={setInvoiceNumber} />
           <AppInput label="رقم الهاتف" value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
+          <AppSelect label="طريقة الدفع" value={paymentMethod} options={METHOD_OPTIONS} onChange={setPaymentMethod} />
           <AppDateRangePicker
             fromDate={fromDate}
             toDate={toDate}
@@ -135,7 +161,7 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
             onChangeTo={setToDate}
           />
           <View style={styles.actions}>
-            <AppButton title="مسح" variant="outline" onPress={() => { setInvoiceNumber(''); setPhoneNumber(''); setFromDate(''); setToDate(''); }} />
+            <AppButton title="مسح" variant="outline" onPress={() => { setInvoiceNumber(''); setPhoneNumber(''); setPaymentMethod(''); setFromDate(''); setToDate(''); }} />
             <AppButton title="تطبيق" onPress={() => { setFiltersOpen(false); void refreshAll(); }} />
           </View>
         </View>

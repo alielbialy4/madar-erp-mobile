@@ -1,27 +1,59 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { financialAccountsAPI } from '@/api/financialAccounts';
-import { ListScreenLayout, MasterDetailLayout } from '@/components/layout';
+import { financialAccountsAPI, type SimplePaymentAccountPayload } from '@/api/financialAccounts';
+import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppBadge, AppText } from '@/components/ui';
+import { AppAmountInput, AppBadge, AppButton, AppInput, AppSelect, AppSwitch, AppText } from '@/components/ui';
 import { FinancialValue } from '@/components/madar';
+import { useToast } from '@/components/feedback';
 import { FinancialAccountDetailScreen } from '@/screens/settings/FinancialAccountDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
+import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 import { isTablet } from '@/constants/responsive';
 import { flexRow, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { money } from '@/utils/format';
+import { normalizeApiError } from '@/utils/errors';
+import { hasPermission } from '@/utils/permissions';
 import { chevronForwardIcon } from '@/utils/rtl';
 import type { FinancialAccount } from '@/types/api';
 
 type Navigation = {
   navigate: (screen: 'FinancialAccountDetail', params: { id: string; name?: string }) => void;
 };
+
+type AccountTab = 'all' | 'cash' | 'card' | 'instapay' | 'wallet' | 'bank' | 'gateway';
+
+const ACCOUNT_TABS: { key: AccountTab; label: string; paymentMethod?: string }[] = [
+  { key: 'all', label: 'الكل' },
+  { key: 'cash', label: 'نقدي وأدراج', paymentMethod: 'cash' },
+  { key: 'card', label: 'بطاقات', paymentMethod: 'card' },
+  { key: 'instapay', label: 'إنستا باي', paymentMethod: 'instapay' },
+  { key: 'wallet', label: 'محافظ إلكترونية', paymentMethod: 'electronic_wallet' },
+  { key: 'bank', label: 'تحويل بنكي', paymentMethod: 'bank_transfer' },
+  { key: 'gateway', label: 'بوابات دفع', paymentMethod: 'payment_gateway' },
+];
+
+const PAYMENT_METHOD_OPTIONS: { label: string; value: SimplePaymentAccountPayload['simple_payment_method'] }[] = [
+  { label: 'بطاقة بنكية / POS', value: 'card' },
+  { label: 'إنستا باي (InstaPay)', value: 'instapay' },
+  { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+  { label: 'تحويل بنكي', value: 'bank_transfer' },
+  { label: 'بوابة دفع إلكتروني', value: 'payment_gateway' },
+];
+
+const STATUS_OPTS = [
+  { label: 'كل الحالات', value: 'all' },
+  { label: 'نشط فقط', value: '1' },
+  { label: 'متوقف فقط', value: '0' },
+];
 
 function accountCapabilities(account: FinancialAccount): string {
   return [
@@ -106,22 +138,134 @@ function FinancialAccountRow({
   );
 }
 
-export function FinancialAccountsScreen({ navigation }: { navigation: Navigation }) {
+export function FinancialAccountsScreen({
+  navigation,
+  route,
+}: {
+  navigation: Navigation;
+  route?: { params?: { initialTab?: string } };
+}) {
+  const c = useColors();
+  const toast = useToast();
+  const styles = useMemo(() => createStyles(c), [c]);
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
+  const user = useAuthStore((s) => s.user);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const branches = useBranchStore((s) => s.branches);
+  const canManage = hasPermission(user, ['manage_financial_accounts', 'manage_treasuries', 'access_admin_routes']);
+  const isGlobal = viewMode === 'global';
+
+  const initialTabKey = (ACCOUNT_TABS.some((t) => t.key === route?.params?.initialTab)
+    ? route?.params?.initialTab
+    : 'all') as AccountTab;
+
+  const [activeTab, setActiveTab] = useState<AccountTab>(initialTabKey);
+  const [statusFilter, setStatusFilter] = useState<'all' | '1' | '0'>('all');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState<string | undefined>();
+
+  const [createMode, setCreateMode] = useState<'cash' | 'payment' | null>(null);
+  const [createName, setCreateName] = useState('');
+  const [cashBranchId, setCashBranchId] = useState('');
+  const [useAsDrawer, setUseAsDrawer] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<SimplePaymentAccountPayload['simple_payment_method']>('card');
+  const [paymentScope, setPaymentScope] = useState<'all' | 'selected' | 'unlinked'>('all');
+  const [paymentBranchIds, setPaymentBranchIds] = useState<string[]>([]);
+  const [openingBalance, setOpeningBalance] = useState('');
+  const [createDefault, setCreateDefault] = useState(false);
+  const [createActive, setCreateActive] = useState(true);
+  const [createNotes, setCreateNotes] = useState('');
+  const [createSaving, setCreateSaving] = useState(false);
+
   const debounced = useDebouncedValue(query);
-  const params = useMemo(() => ({ ...(debounced ? { search: debounced } : {}), per_page: 50 }), [debounced]);
+  const activeTabMeta = ACCOUNT_TABS.find((t) => t.key === activeTab);
+  const params = useMemo(
+    () => ({
+      ...(debounced ? { search: debounced } : {}),
+      ...(activeTabMeta?.paymentMethod ? { payment_method: activeTabMeta.paymentMethod } : {}),
+      ...(statusFilter !== 'all' ? { is_active: statusFilter === '1' } : {}),
+      per_page: 50,
+    }),
+    [activeTabMeta?.paymentMethod, debounced, statusFilter],
+  );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<FinancialAccount>(
     financialAccountsAPI.list,
     params,
   );
+  useFocusRefresh(refresh);
 
   const activeCount = items.filter((account) => account.is_active !== false).length;
   const balanceCount = items.filter((account) => account.balance != null).length;
   const warningCount = items.filter((account) => Boolean(account.reconciliation)).length;
+
+  const openCreate = (mode: 'cash' | 'payment') => {
+    if (!isGlobal) {
+      toast.error('إنشاء الخزن ووسائل الدفع مسموح من العرض العام (Global View) فقط.');
+      return;
+    }
+    setCreateName('');
+    setCashBranchId(branches[0]?.id ? String(branches[0].id) : '');
+    setUseAsDrawer(false);
+    setPaymentMethod('card');
+    setPaymentScope('all');
+    setPaymentBranchIds([]);
+    setOpeningBalance('');
+    setCreateDefault(false);
+    setCreateActive(true);
+    setCreateNotes('');
+    setCreateMode(mode);
+  };
+
+  const togglePaymentBranch = (id: string) => {
+    setPaymentBranchIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const submitCreate = async () => {
+    if (!createName.trim()) {
+      toast.error('أدخل اسم الحساب المالي.');
+      return;
+    }
+    if (createMode === 'payment' && paymentScope === 'selected' && paymentBranchIds.length === 0) {
+      toast.error('اختر فرعاً واحداً على الأقل أو غيّر النطاق.');
+      return;
+    }
+    setCreateSaving(true);
+    try {
+      const opening = openingBalance.trim() ? Number(openingBalance) : undefined;
+      if (createMode === 'cash') {
+        await financialAccountsAPI.createSimpleCash({
+          name: createName.trim(),
+          branch_id: cashBranchId || null,
+          ...(opening != null && Number.isFinite(opening) ? { opening_balance: opening } : {}),
+          use_as_pos_drawer: useAsDrawer,
+          is_default: createDefault,
+          is_active: createActive,
+          notes: createNotes.trim() || null,
+        });
+      } else {
+        await financialAccountsAPI.createSimplePayment({
+          name: createName.trim(),
+          simple_payment_method: paymentMethod,
+          available_for_all_branches: paymentScope === 'all',
+          is_unlinked_main_account: paymentScope === 'unlinked',
+          ...(paymentScope === 'selected' ? { branch_ids: paymentBranchIds } : {}),
+          ...(opening != null && Number.isFinite(opening) ? { opening_balance: opening } : {}),
+          is_default: createDefault,
+          is_active: createActive,
+          notes: createNotes.trim() || null,
+        });
+      }
+      toast.success('تم إنشاء الحساب المالي بنجاح');
+      setCreateMode(null);
+      await refresh();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setCreateSaving(false);
+    }
+  };
 
   const openAccount = (account: FinancialAccount) => {
     if (tablet) {
@@ -143,16 +287,66 @@ export function FinancialAccountsScreen({ navigation }: { navigation: Navigation
       onRefresh={refresh}
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
+      filters={
+        <View style={{ gap: spacing.sm }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}>
+            {ACCOUNT_TABS.map((tab) => {
+              const selected = activeTab === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setActiveTab(tab.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.tabChip, selected && styles.tabChipActive]}
+                >
+                  <AppText style={[styles.tabText, selected && styles.tabTextActive]}>{tab.label}</AppText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <View style={styles.filterRow}>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الحالة"
+                value={statusFilter}
+                onChange={(v) => setStatusFilter((v as 'all' | '1' | '0') || 'all')}
+                options={STATUS_OPTS}
+              />
+            </View>
+            {(activeTab !== 'all' || statusFilter !== 'all' || query) ? (
+              <AppButton
+                title="مسح الفلاتر"
+                variant="outline"
+                size="sm"
+                onPress={() => {
+                  setActiveTab('all');
+                  setStatusFilter('all');
+                  setQuery('');
+                }}
+              />
+            ) : null}
+          </View>
+        </View>
+      }
       hero={{
         eyebrow: 'المالية',
         title: 'الحسابات المالية',
-        subtitle: 'افتح الحساب لمراجعة النشاط أو تنفيذ إيداع وسحب وتحويل مصرح به.',
+        subtitle: isGlobal
+          ? 'افتح الحساب لمراجعة النشاط أو أنشئ خزنة ووسيلة دفع جديدة.'
+          : 'افتح الحساب لمراجعة النشاط أو تنفيذ إيداع وسحب وتحويل مصرح به.',
         stats: [
           { label: 'حسابات ظاهرة', value: items.length },
           { label: 'نشطة', value: activeCount, tone: 'success' },
           { label: 'رصيد متاح', value: balanceCount },
           { label: 'مراجعة مطابقة', value: warningCount, tone: warningCount ? 'warning' : 'default' },
         ],
+        actions: canManage && isGlobal ? (
+          <View style={styles.heroActions}>
+            <AppButton title="+ خزنة نقدي" size="sm" onPress={() => openCreate('cash')} />
+            <AppButton title="+ وسيلة دفع" size="sm" variant="secondary" onPress={() => openCreate('payment')} />
+          </View>
+        ) : undefined,
         compact: true,
       }}
     >
@@ -168,7 +362,11 @@ export function FinancialAccountsScreen({ navigation }: { navigation: Navigation
             error={error}
             onRefresh={refresh}
             onEndReached={loadMore}
-            emptyTitle="لا توجد حسابات مالية متاحة ضمن صلاحياتك"
+            emptyTitle={
+              activeTab !== 'all' || statusFilter !== 'all' || query
+                ? 'لا توجد حسابات مطابقة للفلاتر'
+                : 'لا توجد حسابات مالية متاحة ضمن صلاحياتك'
+            }
             keyExtractor={(account) => String(account.id)}
             renderItem={({ item }) => (
               <FinancialAccountRow
@@ -199,6 +397,86 @@ export function FinancialAccountsScreen({ navigation }: { navigation: Navigation
           ) : null
         }
       />
+
+      <AppBottomSheet
+        visible={Boolean(createMode)}
+        onClose={() => { if (!createSaving) setCreateMode(null); }}
+        title={createMode === 'cash' ? 'إنشاء خزنة / حساب نقدي' : 'إنشاء وسيلة دفع'}
+        size="form"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          <AppInput
+            label="اسم الحساب *"
+            value={createName}
+            onChangeText={setCreateName}
+            placeholder={createMode === 'cash' ? 'الخزنة الرئيسية' : 'ماكينة فيزا / إنستا باي'}
+          />
+          {createMode === 'cash' ? (
+            <>
+              <AppSelect
+                label="الفرع المرتبط"
+                value={cashBranchId}
+                options={[
+                  { label: 'بدون فرع محدد (خزنة عامة)', value: '' },
+                  ...branches.map((b) => ({ label: b.name, value: String(b.id) })),
+                ]}
+                onChange={setCashBranchId}
+              />
+              <View style={styles.switchRow}>
+                <AppText style={styles.switchLabel}>استخدام كدرج نقطة بيع (POS)</AppText>
+                <AppSwitch value={useAsDrawer} onValueChange={setUseAsDrawer} />
+              </View>
+            </>
+          ) : (
+            <>
+              <AppSelect
+                label="طريقة الدفع *"
+                value={paymentMethod}
+                options={PAYMENT_METHOD_OPTIONS}
+                onChange={(v) => setPaymentMethod((v as SimplePaymentAccountPayload['simple_payment_method']) || 'card')}
+              />
+              <AppSelect
+                label="نطاق الفروع"
+                value={paymentScope}
+                options={[
+                  { label: 'متاح لكل الفروع', value: 'all' },
+                  { label: 'فروع محددة', value: 'selected' },
+                  { label: 'حساب رئيسي غير مرتبط بفرع', value: 'unlinked' },
+                ]}
+                onChange={(v) => setPaymentScope((v as 'all' | 'selected' | 'unlinked') || 'all')}
+              />
+              {paymentScope === 'selected' ? (
+                <View style={styles.branchChipWrap}>
+                  {branches.map((b) => {
+                    const id = String(b.id);
+                    const picked = paymentBranchIds.includes(id);
+                    return (
+                      <Pressable
+                        key={id}
+                        onPress={() => togglePaymentBranch(id)}
+                        style={[styles.tabChip, picked && styles.tabChipActive]}
+                      >
+                        <AppText style={[styles.tabText, picked && styles.tabTextActive]}>{b.name}</AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </>
+          )}
+          <AppAmountInput label="الرصيد الافتتاحي" value={openingBalance} onChangeText={setOpeningBalance} />
+          <View style={styles.switchRow}>
+            <AppText style={styles.switchLabel}>حساب افتراضي</AppText>
+            <AppSwitch value={createDefault} onValueChange={setCreateDefault} />
+          </View>
+          <View style={styles.switchRow}>
+            <AppText style={styles.switchLabel}>حساب نشط</AppText>
+            <AppSwitch value={createActive} onValueChange={setCreateActive} />
+          </View>
+          <AppInput label="ملاحظات" value={createNotes} onChangeText={setCreateNotes} multiline />
+          <AppButton title="إنشاء الحساب" loading={createSaving} onPress={() => void submitCreate()} />
+        </View>
+      </AppBottomSheet>
     </ListScreenLayout>
   );
 }
@@ -237,5 +515,25 @@ function createStyles(c: ReturnType<typeof useColors>) {
     warning: { ...textStart, color: c.warning, fontFamily: fonts.medium, fontSize: typography.micro },
     valueColumn: { alignItems: 'flex-end', gap: 2, flexShrink: 0, maxWidth: '36%' },
     balanceLabel: { ...textStart, color: c.textCaption, fontFamily: fonts.regular, fontSize: typography.micro },
+    tabStrip: { ...flexRow, gap: spacing.xs, paddingBottom: spacing.xs },
+    tabChip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      borderRadius: radius.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    tabChipActive: {
+      backgroundColor: c.accentSoft,
+      borderColor: c.accent,
+    },
+    tabText: { color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.caption },
+    tabTextActive: { color: c.accent, fontFamily: fonts.bold, fontWeight: '700' },
+    filterRow: { ...flexRow, alignItems: 'flex-end', gap: spacing.sm },
+    heroActions: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
+    branchChipWrap: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
+    switchRow: { ...flexRow, justifyContent: 'space-between', alignItems: 'center' },
+    switchLabel: { ...textStart, color: c.text, fontFamily: fonts.medium, fontSize: typography.small },
   });
 }

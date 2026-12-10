@@ -38,7 +38,7 @@ export type PaymentListParams = ListParams & {
 
 export const paymentsAPI = {
   getAll: (params?: PaymentListParams): Promise<ApiEnvelope<PaymentLedgerRow[]>> =>
-    get<PaymentLedgerRow[]>('/invoices/payments/list', params),
+    get<PaymentLedgerRow[]>('/mcp/invoices/payments/list', params),
   getSafeTotals: (params?: { start_date?: string | null; end_date?: string | null }): Promise<ApiEnvelope<PaymentSafeTotals>> =>
-    get<PaymentSafeTotals>('/invoices/safe-totals', params),
+    get<PaymentSafeTotals>('/mcp/invoices/safe-totals', params),
 };

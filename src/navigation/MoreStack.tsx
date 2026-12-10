@@ -4,6 +4,8 @@ import { MoreScreen } from '@/screens/settings/MoreScreen';
 import { CustomersScreen } from '@/screens/customers/CustomersScreen';
 import { CustomerDetailScreen } from '@/screens/customers/CustomerDetailScreen';
 import { RefundsScreen } from '@/screens/refunds/RefundsScreen';
+import { SaleDetailScreen } from '@/screens/sales/SaleDetailScreen';
+import { PartialRefundScreen } from '@/screens/refunds/PartialRefundScreen';
 import { SalesByProductScreen } from '@/screens/sales/SalesByProductScreen';
 import { LayawayScreen } from '@/screens/sales/LayawayScreen';
 import { DiningScreen } from '@/screens/dining/DiningScreen';
@@ -103,7 +105,11 @@ import { FinancialAccountsScreen } from '@/screens/settings/FinancialAccountsScr
 import { FinancialAccountDetailScreen } from '@/screens/settings/FinancialAccountDetailScreen';
 import { BranchesListScreen } from '@/screens/settings/BranchesListScreen';
 import { BranchDetailScreen } from '@/screens/settings/BranchDetailScreen';
+import { RegisterManagerDashboardScreen } from '@/screens/shifts/RegisterManagerDashboardScreen';
+import { RegisterReconciliationScreen } from '@/screens/shifts/RegisterReconciliationScreen';
+import { RegisterSessionDetailScreen } from '@/screens/shifts/RegisterSessionDetailScreen';
 import { BranchFormScreen } from '@/screens/settings/branches/BranchFormScreen';
+import { BranchRegistersScreen } from '@/screens/settings/branches/BranchRegistersScreen';
 import { BranchSettingsScreen } from '@/screens/settings/branches/BranchSettingsScreen';
 import { BranchPosSettingsScreen } from '@/screens/settings/branches/BranchPosSettingsScreen';
 import { BranchPrintHubScreen } from '@/screens/settings/branches/BranchPrintHubScreen';
@@ -135,6 +141,8 @@ export function MoreStack() {
       <Stack.Screen name="Customers" component={CustomersScreen} />
       <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
       <Stack.Screen name="Refunds" component={RefundsScreen} />
+      <Stack.Screen name="SaleDetail" component={SaleDetailScreen} />
+      <Stack.Screen name="PartialRefund" component={PartialRefundScreen} />
       <Stack.Screen name="SalesByProduct" component={SalesByProductScreen} />
       <Stack.Screen name="Layaway" component={LayawayScreen} />
       <Stack.Screen name="Dining" component={guardMoreScreen('Dining', DiningScreen)} />
@@ -188,6 +196,9 @@ export function MoreStack() {
       <Stack.Screen name="VaultTransactions" component={VaultTransactionsScreen} />
       <Stack.Screen name="VaultTransactionDetail" component={VaultTransactionDetailScreen} />
       <Stack.Screen name="ShiftManagement" component={ShiftScreen} />
+      <Stack.Screen name="RegisterManagerDashboard" component={guardMoreScreen('RegisterManagerDashboard', RegisterManagerDashboardScreen)} />
+      <Stack.Screen name="RegisterReconciliation" component={guardMoreScreen('RegisterReconciliation', RegisterReconciliationScreen)} />
+      <Stack.Screen name="RegisterSessionDetail" component={guardMoreScreen('RegisterSessionDetail', RegisterSessionDetailScreen)} />
       <Stack.Screen name="Expenses" component={ExpensesScreen} />
       <Stack.Screen name="ExpenseCreate" component={ExpenseCreateScreen} />
       <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
@@ -226,6 +237,7 @@ export function MoreStack() {
       <Stack.Screen name="FinancialAccountDetail" component={FinancialAccountDetailScreen} />
       <Stack.Screen name="BranchesList" component={guardMoreScreen('BranchesList', BranchesListScreen)} />
       <Stack.Screen name="BranchDetail" component={guardMoreScreen('BranchDetail', BranchDetailScreen)} />
+      <Stack.Screen name="BranchRegisters" component={guardMoreScreen('BranchRegisters', BranchRegistersScreen)} />
       <Stack.Screen name="BranchForm" component={guardMoreScreen('BranchForm', BranchFormScreen)} />
       <Stack.Screen name="BranchSettings" component={guardMoreScreen('BranchSettings', BranchSettingsScreen)} />
       <Stack.Screen name="BranchPosSettings" component={guardMoreScreen('BranchPosSettings', BranchPosSettingsScreen)} />

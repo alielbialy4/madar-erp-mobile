@@ -1,5 +1,5 @@
 import type { ApiEnvelope, FinancialAccount, FinancialAccountTransaction, ListParams } from '@/types/api';
-import { get, post } from './client';
+import { get, post, put } from './client';
 
 export type PaymentSource = FinancialAccount & {
   simple_type?: string | null;
@@ -32,9 +32,66 @@ export type ExternalMovementPayload = {
   idempotency_key: string;
 };
 
+export type SimpleCashAccountPayload = {
+  name: string;
+  branch_id?: string | null;
+  opening_balance?: number | string | null;
+  use_as_pos_drawer?: boolean;
+  is_default?: boolean;
+  is_active?: boolean;
+  notes?: string | null;
+};
+
+export type SimplePaymentAccountPayload = {
+  name: string;
+  simple_payment_method: 'card' | 'instapay' | 'electronic_wallet' | 'bank_transfer' | 'payment_gateway';
+  available_for_all_branches?: boolean;
+  is_unlinked_main_account?: boolean;
+  branch_ids?: string[];
+  opening_balance?: number | string | null;
+  is_default?: boolean;
+  is_active?: boolean;
+  notes?: string | null;
+};
+
+export type FinancialAccountUpdatePayload = {
+  name: string;
+  account_type: string;
+  payment_method: string;
+  provider_name?: string | null;
+  identifier_type?: string | null;
+  identifier_value?: string | null;
+  currency: string;
+  branch_scope: 'selected_branches' | 'all_branches';
+  branch_ids?: string[];
+  default_branch_ids?: string[];
+  is_active?: boolean;
+  is_default_global?: boolean;
+  allow_negative?: boolean;
+  allow_sales?: boolean;
+  allow_refunds?: boolean;
+  allow_expenses?: boolean;
+  allow_payroll?: boolean;
+  allow_supplier_payments?: boolean;
+  allow_purchase_payments?: boolean;
+  allow_deposits?: boolean;
+  allow_withdrawals?: boolean;
+  allow_transfers?: boolean;
+  allow_manual_adjustments?: boolean;
+  notes?: string | null;
+};
+
 export const financialAccountsAPI = {
   list: (params?: ListParams) => get<FinancialAccount[]>('/financial-accounts', params),
   get: (id: string) => get<FinancialAccount>(`/financial-accounts/${id}`),
+  createSimpleCash: (payload: SimpleCashAccountPayload) =>
+    post<FinancialAccount>('/financial-accounts/simple-cash', payload),
+  createSimplePayment: (payload: SimplePaymentAccountPayload) =>
+    post<FinancialAccount>('/financial-accounts/simple-payment', payload),
+  update: (id: string, payload: FinancialAccountUpdatePayload) =>
+    put<FinancialAccount>(`/financial-accounts/${id}`, payload),
+  activate: (id: string) => post<FinancialAccount>(`/financial-accounts/${id}/activate`),
+  deactivate: (id: string) => post<FinancialAccount>(`/financial-accounts/${id}/deactivate`),
   available: (params: { branch_id: string; payment_method?: string; capability?: string }) =>
     get<FinancialAccount[]>('/financial-accounts/available', params),
   paymentSources: (params: {

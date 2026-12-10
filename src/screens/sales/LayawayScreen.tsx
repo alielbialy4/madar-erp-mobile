@@ -11,6 +11,7 @@ import { MadarSurface } from '@/components/madar';
 import { AppEmptyState, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -43,14 +44,30 @@ type PaymentTarget =
   | { type: 'plan'; plan: LayawayPlan }
   | { type: 'installment'; plan: LayawayPlan; installment: LayawayInstallment };
 
+const LAYAWAY_STATUS_OPTIONS = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'نشطة', value: 'active' },
+  { label: 'مكتملة', value: 'completed' },
+  { label: 'ملغاة', value: 'cancelled' },
+];
+
 export function LayawayScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const toast = useToast();
   const styles = useMemo(() => createStyles(c), [c]);
+  const [statusFilter, setStatusFilter] = useState('');
+  const listParams = useMemo(
+    () => ({
+      per_page: 50,
+      ...(statusFilter ? { status: statusFilter } : {}),
+    }),
+    [statusFilter],
+  );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<LayawayPlan & Record<string, unknown>>(
     layawayAPI.list,
-    { per_page: 50 },
+    listParams,
   );
+  useFocusRefresh(refresh);
   const [detailsPlan, setDetailsPlan] = useState<LayawayPlan | null>(null);
   const [installments, setInstallments] = useState<LayawayInstallment[]>([]);
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -193,6 +210,14 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       onBack={navigation.goBack}
       onRefresh={refresh}
       refreshing={refreshing}
+      filters={
+        <AppSelect
+          label="الحالة"
+          value={statusFilter}
+          options={LAYAWAY_STATUS_OPTIONS}
+          onChange={setStatusFilter}
+        />
+      }
       hero={{
         eyebrow: 'المبيعات',
         title: 'خطط التقسيط',

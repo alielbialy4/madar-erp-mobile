@@ -38,6 +38,7 @@ export type SalesStackParamList = {
   SalesHome: undefined;
   SaleDetail: { id: number; invoice?: string };
   PartialRefund: { saleId: number };
+  Refunds: { sale_id?: number } | undefined;
 };
 
 export type InventoryListPresetKey =
@@ -53,7 +54,9 @@ export type MoreStackParamList = {
   MoreHome: undefined;
   Customers: undefined;
   CustomerDetail: { id: number; name?: string; embedded?: boolean };
-  Refunds: undefined;
+  Refunds: { sale_id?: number } | undefined;
+  SaleDetail: { id: number; invoice?: string; embedded?: boolean };
+  PartialRefund: { saleId: number };
   SalesByProduct: undefined;
   Layaway: undefined;
   Dining: undefined;
@@ -143,12 +146,13 @@ export type MoreStackParamList = {
   PayrollRuns: undefined;
   PayrollRunDetail: { id: string };
   PaymentsLedger: undefined;
-  FinancialAccounts: undefined;
+  FinancialAccounts: { initialTab?: string } | undefined;
   FinancialAccountDetail: { id: string; name?: string; embedded?: boolean };
   UserForm: { id?: number };
   Roles: undefined;
   BranchesList: undefined;
   BranchDetail: { id: string };
+  BranchRegisters: { id: string; name?: string };
   BranchForm: { id?: string };
   BranchSettings: { id: string };
   BranchPosSettings: { id: string };

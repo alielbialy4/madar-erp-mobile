@@ -59,7 +59,11 @@ function walkMenu(items: SidebarMenuItem[]): void {
 const MANUAL_MORE_POLICIES: Partial<Record<keyof MoreStackParamList, ViewMode[]>> = {
   BranchesList: ['global'],
   BranchDetail: ['global'],
+  BranchRegisters: ['global'],
   BranchForm: ['global'],
+  RegisterManagerDashboard: ['global', 'branch'],
+  RegisterReconciliation: ['global', 'branch'],
+  RegisterSessionDetail: ['global', 'branch'],
   BranchSettings: ['global'],
   BranchPosSettings: ['global'],
   BranchPrintHub: ['global'],

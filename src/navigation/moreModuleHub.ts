@@ -79,6 +79,7 @@ const ROUTE_GROUP: { prefix: string; group: MoreHubGroupId; description?: string
   { prefix: '/vaults', group: 'finance', description: 'أرصدة الخزن' },
   { prefix: '/vaults/transactions', group: 'finance', description: 'حركات الخزن' },
   { prefix: '/financial-accounts', group: 'finance', description: 'الأرصدة والحركات والتحويل بين الحسابات' },
+  { prefix: '/budgets', group: 'finance', description: 'إدارة ومتابعة الموازنات التقديرية' },
   { prefix: '/payments', group: 'finance', description: 'سجل المدفوعات' },
   { prefix: '/marketing/coupons', group: 'marketing', description: 'إدارة الكوبونات' },
   { prefix: '/marketing/promotions', group: 'marketing', description: 'العروض الترويجية' },

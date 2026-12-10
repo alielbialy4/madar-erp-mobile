@@ -108,6 +108,8 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/sales/returns': { kind: 'more', screen: 'Refunds' },
   '/expenses': { kind: 'more', screen: 'Expenses' },
   '/budgets': { kind: 'more', screen: 'Budgets' },
+  '/register-manager': { kind: 'more', screen: 'RegisterManagerDashboard' },
+  '/register-reconciliation': { kind: 'more', screen: 'RegisterReconciliation' },
   '/customers': { kind: 'more', screen: 'Customers' },
   '/dining-halls': { kind: 'more', screen: 'Dining' },
   '/waiter': { kind: 'more', screen: 'WaiterPos' },
@@ -193,6 +195,7 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/delivery': { kind: 'more', screen: 'Delivery' },
   '/shifts': { kind: 'more', screen: 'ShiftManagement' },
   '/vaults': { kind: 'more', screen: 'Vaults' },
+  '/vaults/archive': { kind: 'more', screen: 'FinancialAccounts' },
   '/vaults/transactions': { kind: 'more', screen: 'VaultTransactions' },
   '/marketing/promotions': { kind: 'more', screen: 'Promotions' },
   '/marketing/coupons': { kind: 'more', screen: 'Coupons' },
@@ -217,6 +220,14 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
 };
 
 function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction | undefined {
+  const branchRegMatch = link.match(/^\/branches\/([^/]+)\/registers$/);
+  if (branchRegMatch) {
+    return { kind: 'more', screen: 'BranchRegisters', params: { id: branchRegMatch[1], name: label } };
+  }
+  const sessionMatch = link.match(/^\/register-sessions\/([^/]+)$/);
+  if (sessionMatch) {
+    return { kind: 'more', screen: 'RegisterSessionDetail', params: { id: sessionMatch[1] } };
+  }
   const driverMatch = link.match(/^\/delivery-finance\/drivers\/([^/]+)$/);
   if (driverMatch) {
     return {

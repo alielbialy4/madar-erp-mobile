@@ -481,6 +481,13 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  link: '/financial-accounts',
  perm: ['view_account_transactions', 'view_account_balances', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'],
  },
+ {
+ id: 'nav-budgets',
+ label: 'nav.budgets',
+ icon: 'ri-funds-line',
+ link: '/budgets',
+ perm: ['view_budgets', 'manage_budgets'],
+ },
  ],
  },
  {

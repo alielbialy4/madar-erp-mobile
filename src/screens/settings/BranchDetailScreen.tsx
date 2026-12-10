@@ -133,6 +133,12 @@ export function BranchDetailScreen({ route, navigation }: Props) {
             showDivider
           />
           <DenseRow
+            primary="أجهزة الكاشير"
+            secondary="إدارة نقاط البيع والربط بالأدراج"
+            onPress={() => navigation.navigate('BranchRegisters', { id, name: branch?.name })}
+            showDivider
+          />
+          <DenseRow
             primary="الطباعة والإيصالات"
             secondary={statusLine}
             onPress={() => navigation.navigate('BranchPrintHub', { id })}

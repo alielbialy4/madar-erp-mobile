@@ -11,6 +11,7 @@ import { FinancialRow, OperationalRow } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useBranchStore } from '@/store/branchStore';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { extractArray, extractData } from '@/utils/data';
 import { dateText, money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -23,6 +24,7 @@ type MovementType = 'deposit' | 'withdraw';
 export function VaultsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const activeBranch = useBranchStore((state) => state.activeBranch);
+  const viewMode = useBranchStore((state) => state.viewMode);
   const [vaults, setVaults] = useState<Record<string, unknown>[]>([]);
   const [shift, setShift] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,7 +45,7 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
     try {
       const [vaultsRes, shiftRes] = await Promise.all([
         vaultsAPI.list({ active_only: true }),
-        activeBranch?.id ? shiftsAPI.current(activeBranch.id) : Promise.resolve({ data: null }),
+        viewMode === 'branch' && activeBranch?.id ? shiftsAPI.current(activeBranch.id) : Promise.resolve({ data: null }),
       ]);
       setVaults(extractArray(vaultsRes));
       setShift(extractData<Record<string, unknown> | null>(shiftRes as any) ?? null);
@@ -52,9 +54,10 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
     } finally {
       setLoading(false);
     }
-  }, [activeBranch]);
+  }, [activeBranch, viewMode]);
 
   useEffect(() => { void load(); }, [load]);
+  useFocusRefresh(load);
 
   const openMovement = (vault: Record<string, unknown>, type: MovementType) => {
     setMovementVault(vault);

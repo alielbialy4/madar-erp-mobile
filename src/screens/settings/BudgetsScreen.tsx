@@ -9,6 +9,7 @@ import { FinancialRow } from '@/components/madar';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
@@ -88,6 +89,8 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     void load(1);
   }, [load]);
+
+  useFocusRefresh(() => load(1));
 
   const clearFilters = () => {
     setSearch('');

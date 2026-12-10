@@ -1,15 +1,49 @@
 import React, { useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { salesAPI } from '@/api/sales';
-import { ListScreenLayout, MasterDetailLayout } from '@/components/layout';
+import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
+import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { SaleInvoiceCard } from '@/components/sales/SaleInvoiceCard';
 import { SaleDetail } from '@/screens/sales/SaleDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { isTablet } from '@/constants/responsive';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import { money } from '@/utils/format';
 import type { Sale } from '@/types/api';
+
+const STATUS_OPTIONS = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'مكتمل', value: 'completed' },
+  { label: 'معلق', value: 'pending' },
+  { label: 'مسترد كلياً', value: 'refunded' },
+  { label: 'مسترد جزئياً', value: 'partially_refunded' },
+  { label: 'ملغي', value: 'cancelled' },
+];
+
+const PAYMENT_OPTIONS = [
+  { label: 'كل طرق الدفع', value: '' },
+  { label: 'نقدي', value: 'cash' },
+  { label: 'بطاقة', value: 'card' },
+  { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+  { label: 'إنستا باي', value: 'instapay' },
+  { label: 'آجل / حساب عميل', value: 'credit' },
+  { label: 'مقسم', value: 'split' },
+  { label: 'تقسيط (Layaway)', value: 'layaway' },
+  { label: 'بوابة دفع', value: 'payment_gateway' },
+];
+
+const ORDER_TYPE_OPTIONS = [
+  { label: 'كل أنواع الطلب', value: '' },
+  { label: 'صالة', value: 'dine_in' },
+  { label: 'تيك أواي', value: 'takeaway' },
+  { label: 'توصيل', value: 'delivery' },
+  { label: 'طلب خارجي', value: 'external' },
+  { label: 'مبيعات مباشرة', value: 'walk_in' },
+];
 
 function amount(value: unknown): number {
   const n = Number(value ?? 0);
@@ -25,14 +59,42 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('');
+  const [orderTypeFilter, setOrderTypeFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<string | undefined>();
   const debounced = useDebouncedValue(query);
-  const listParams = useMemo(() => (debounced ? { search: debounced } : {}), [debounced]);
+  const listParams = useMemo(
+    () => ({
+      ...(debounced ? { search: debounced } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(paymentFilter ? { payment_type: paymentFilter } : {}),
+      ...(orderTypeFilter ? { order_type: orderTypeFilter } : {}),
+      ...(fromDate ? { from_date: fromDate } : {}),
+      ...(toDate ? { to_date: toDate } : {}),
+    }),
+    [debounced, fromDate, orderTypeFilter, paymentFilter, statusFilter, toDate],
+  );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Sale & Record<string, unknown>>(
     salesAPI.getAll,
     listParams,
   );
+  useFocusRefresh(refresh);
+
+  const activeFilterCount = [statusFilter, paymentFilter, orderTypeFilter, fromDate, toDate].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setQuery('');
+    setStatusFilter('');
+    setPaymentFilter('');
+    setOrderTypeFilter('');
+    setFromDate('');
+    setToDate('');
+  };
 
   const heroStats = useMemo(() => {
     let completed = 0;
@@ -73,6 +135,19 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
         title: 'المبيعات',
         subtitle: 'فواتير، حالات الدفع، وتفاصيل العملاء',
         stats: heroStats,
+        actions: (
+          <View style={{ ...flexRow, gap: spacing.xs }}>
+            <AppButton
+              title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
+              size="sm"
+              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+              onPress={() => setFiltersOpen(true)}
+            />
+            {activeFilterCount > 0 ? (
+              <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+            ) : null}
+          </View>
+        ),
         compact: true,
       }}
     >
@@ -114,6 +189,24 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
           ) : null
         }
       />
+
+      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية الفواتير" size="form">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />
+          <AppSelect label="طريقة الدفع" value={paymentFilter} options={PAYMENT_OPTIONS} onChange={setPaymentFilter} />
+          <AppSelect label="نوع الطلب" value={orderTypeFilter} options={ORDER_TYPE_OPTIONS} onChange={setOrderTypeFilter} />
+          <AppDateRangePicker
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </AppBottomSheet>
     </ListScreenLayout>
   );
 }

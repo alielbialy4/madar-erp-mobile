@@ -34,7 +34,7 @@ const ALERT_TYPE_OPTIONS = [
 export function DeliveryFinanceAlertsScreen({ navigation }: { navigation: any }) {
   const toast = useToast();
   const { can } = usePermissions();
-  const canExport = can(['export_data', 'access_admin_routes']);
+  const canExport = can('export_data');
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -49,7 +49,7 @@ export function DeliveryFinanceAlertsScreen({ navigation }: { navigation: any })
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [drivers, setDrivers] = useState<{ label: string; value: string }[]>([
-    { label: 'كل السائقين', value: '' },
+    { label: 'كل المندوبين', value: '' },
   ]);
 
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
@@ -63,7 +63,7 @@ export function DeliveryFinanceAlertsScreen({ navigation }: { navigation: any })
       .then((res) => {
         const list = extractArray<Record<string, unknown>>(res);
         setDrivers([
-          { label: 'كل السائقين', value: '' },
+          { label: 'كل المندوبين', value: '' },
           ...list.map((d) => ({ label: String(d.name ?? d.id), value: String(d.id) })),
         ]);
       })
@@ -174,11 +174,14 @@ export function DeliveryFinanceAlertsScreen({ navigation }: { navigation: any })
             {rows.map((row, i) => {
               const sev = String(row.severity ?? 'medium');
               const typeKey = String(row.type ?? '');
+              const driverObj = row.driver as { id?: string | number; name?: string } | undefined;
+              const targetDriverId = row.driver_id ?? driverObj?.id;
+              const targetDriverName = asText(row.driver_name ?? driverObj?.name, 'مندوب');
               return (
                 <DenseRow
                   key={String(row.id ?? `${typeKey}-${i}`)}
                   primary={asText(row.title, DELIVERY_FINANCE_ALERT_TYPE_LABELS[typeKey] ?? 'تنبيه')}
-                  secondary={asText(row.message, '')}
+                  secondary={[targetDriverId ? targetDriverName : null, asText(row.message, '')].filter(Boolean).join(' · ')}
                   trailing={
                     <AppBadge
                       label={DELIVERY_FINANCE_SEVERITY_LABELS[sev] ?? sev}
@@ -186,11 +189,11 @@ export function DeliveryFinanceAlertsScreen({ navigation }: { navigation: any })
                     />
                   }
                   onPress={
-                    row.driver_id
+                    targetDriverId
                       ? () =>
                           navigation.navigate('DeliveryFinanceDriverDetail', {
-                            driverId: String(row.driver_id),
-                            name: asText(row.driver_name, 'سائق'),
+                            driverId: String(targetDriverId),
+                            name: targetDriverName,
                           })
                       : undefined
                   }
@@ -215,7 +218,7 @@ export function DeliveryFinanceAlertsScreen({ navigation }: { navigation: any })
               onChange={setBranchId}
             />
           ) : null}
-          <AppSelect label="السائق" value={driverId} options={drivers} onChange={setDriverId} />
+          <AppSelect label="المندوب" value={driverId} options={drivers} onChange={setDriverId} />
           <AppSelect label="مستوى الخطورة" value={severity} options={SEVERITY_OPTIONS} onChange={setSeverity} />
           <AppSelect label="نوع التنبيه" value={type} options={ALERT_TYPE_OPTIONS} onChange={setType} />
           <AppDateRangePicker

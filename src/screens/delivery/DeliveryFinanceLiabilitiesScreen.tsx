@@ -18,7 +18,7 @@ import type { ListParams } from '@/types/api';
 export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: any }) {
   const toast = useToast();
   const { can } = usePermissions();
-  const canExport = can(['export_data', 'access_admin_routes']);
+  const canExport = can('export_data');
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -31,7 +31,7 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [drivers, setDrivers] = useState<{ label: string; value: string }[]>([
-    { label: 'كل السائقين', value: '' },
+    { label: 'كل المندوبين', value: '' },
   ]);
 
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
@@ -45,7 +45,7 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
       .then((res) => {
         const list = extractArray<Record<string, unknown>>(res);
         setDrivers([
-          { label: 'كل السائقين', value: '' },
+          { label: 'كل المندوبين', value: '' },
           ...list.map((d) => ({ label: String(d.name ?? d.id), value: String(d.id) })),
         ]);
       })
@@ -132,11 +132,11 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
         }
         hero={{
           eyebrow: 'مالية التوصيل',
-          title: 'التزامات السائقين',
-          subtitle: 'صافي المبالغ المطلوب توريدها من كل سائق والطلبات المعلّقة',
+          title: 'التزامات المندوبين',
+          subtitle: 'صافي المبالغ المطلوب توريدها من كل مندوب والطلبات المعلّقة',
           stats: [
             { label: 'إجمالي المطلوب', value: money(totals.total_due ?? 0), tone: 'warning' },
-            { label: 'السائقون', value: numberText(Number(totals.drivers_count ?? rows.length)) },
+            { label: 'المندوبون', value: numberText(Number(totals.drivers_count ?? rows.length)) },
             { label: 'الطلبات', value: numberText(Number(totals.deliveries_count ?? 0)) },
           ],
           compact: true,
@@ -146,7 +146,7 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
         {error ? <AppErrorState message={error} onRetry={load} /> : null}
         {!loading && !error && rows.length === 0 ? (
           <AppEmptyState
-            title="لا توجد التزامات قائمة على السائقين"
+            title="لا توجد التزامات قائمة على المندوبين"
             message="جميع طلبات التوصيل في النطاق المحدد مسوّاة."
           />
         ) : null}
@@ -154,17 +154,30 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
           const risk = String(row.risk_level ?? 'none');
           const riskTone =
             risk === 'high' ? 'danger' : risk === 'medium' ? 'warning' : risk === 'low' ? 'info' : 'default';
+          const oldestHours = Number(row.oldest_unsettled_hours ?? 0);
+          const reasons = Array.isArray(row.risk_reasons) ? (row.risk_reasons as unknown[]).map(String).filter(Boolean) : [];
           return (
             <FinancialRow
-              key={String(row.driver_id ?? i)}
-              primary={asText(row.driver_name, 'سائق')}
+              key={`${String(row.driver_id ?? i)}:${String(row.branch_id ?? '')}`}
+              primary={asText(row.driver_name, 'مندوب')}
               secondary={[
                 `${numberText(Number(row.deliveries_count ?? 0))} طلب`,
                 row.branch_name ? String(row.branch_name) : null,
+                oldestHours > 0 ? `أقدم عهدة ${numberText(Math.round(oldestHours))} س` : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
-              meta={`محصّل ${money(row.total_collected ?? 0)} · مستحق السائق ${money(row.driver_earning ?? 0)}`}
+              meta={[
+                row.total_expected != null ? `متوقع ${money(row.total_expected)}` : null,
+                `محصّل ${money(row.total_collected ?? 0)}`,
+                `أجر المندوب ${money(row.driver_earning ?? 0)}`,
+                row.remaining_to_collect != null && Number(row.remaining_to_collect) > 0
+                  ? `قيد التحصيل ${money(row.remaining_to_collect)}`
+                  : null,
+                reasons.length > 0 ? reasons.join('، ') : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               amount={Number(row.net_due_from_driver ?? row.remaining_to_collect ?? 0)}
               currency="ج.م"
               amountTone="negative"
@@ -174,7 +187,7 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
                   ? () =>
                       navigation.navigate('DeliveryFinanceDriverDetail', {
                         driverId: String(row.driver_id),
-                        name: asText(row.driver_name, 'سائق'),
+                        name: asText(row.driver_name, 'مندوب'),
                       })
                   : undefined
               }
@@ -196,7 +209,7 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
               onChange={setBranchId}
             />
           ) : null}
-          <AppSelect label="السائق" value={driverId} options={drivers} onChange={setDriverId} />
+          <AppSelect label="المندوب" value={driverId} options={drivers} onChange={setDriverId} />
           <AppDateRangePicker
             title="الفترة"
             fromDate={dateFrom}

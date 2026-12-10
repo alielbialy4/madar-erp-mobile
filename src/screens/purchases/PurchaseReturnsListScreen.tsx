@@ -42,6 +42,13 @@ function returnStatusLabel(status?: string | null): string {
   }
 }
 
+const SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'created_at:desc' },
+  { label: 'الأقدم أولاً', value: 'created_at:asc' },
+  { label: 'الأعلى قيمة', value: 'total:desc' },
+  { label: 'الأقل قيمة', value: 'total:asc' },
+];
+
 export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
   const { can } = usePermissions();
   const canCreateReturn = can(['manage_purchases', 'create_purchase_returns', 'access_admin_routes']);
@@ -52,6 +59,7 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
   const [status, setStatus] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [purchaseId, setPurchaseId] = useState('');
+  const [sortChoice, setSortChoice] = useState('created_at:desc');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [suppliers, setSuppliers] = useState<{ label: string; value: string }[]>([
     { label: 'كل الموردين', value: '' },
@@ -89,7 +97,10 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
       })
       .then((res) => {
         if (!alive) return;
-        setRecentPurchases(extractArray<Record<string, unknown>>(res));
+        const rows = extractArray<Record<string, unknown>>(res).filter(
+          (row) => String(row.status ?? '') !== 'returned' && String(row.status ?? '') !== 'cancelled',
+        );
+        setRecentPurchases(rows);
       })
       .catch(() => {
         if (alive) setRecentPurchases([]);
@@ -104,32 +115,36 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
 
   const activeFilterCount = useMemo(
     () =>
-      [fromDate, toDate, status, supplierId, purchaseId.trim()].filter((v) => Boolean(v)).length,
-    [fromDate, purchaseId, status, supplierId, toDate],
+      [fromDate, toDate, status, supplierId, purchaseId.trim(), sortChoice !== 'created_at:desc' ? sortChoice : ''].filter((v) => Boolean(v)).length,
+    [fromDate, purchaseId, sortChoice, status, supplierId, toDate],
   );
 
-  const params = useMemo<ListParams>(
-    () => ({
+  const params = useMemo<ListParams>(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
       per_page: 20,
+      sort_by,
+      sort_dir: sort_dir as 'asc' | 'desc',
       ...(debounced.trim() ? { search: debounced.trim() } : {}),
       ...(fromDate ? { from_date: fromDate } : {}),
       ...(toDate ? { to_date: toDate } : {}),
       ...(status ? { status } : {}),
       ...(supplierId ? { supplier_id: supplierId } : {}),
       ...(purchaseId.trim() ? { purchase_id: purchaseId.trim() } : {}),
-    }),
-    [debounced, fromDate, purchaseId, status, supplierId, toDate],
-  );
+    };
+  }, [debounced, fromDate, purchaseId, sortChoice, status, supplierId, toDate]);
 
   const { items, loading, refreshing, error, refresh, loadMore } =
     useListResource<Record<string, unknown>>(purchaseReturnsAPI.getAll, params);
 
   const clearFilters = () => {
+    setQuery('');
     setFromDate('');
     setToDate('');
     setStatus('');
     setSupplierId('');
     setPurchaseId('');
+    setSortChoice('created_at:desc');
   };
 
   const openCreatePicker = () => {
@@ -214,6 +229,7 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
           />
           <AppSelect label="الحالة" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
           <AppSelect label="المورد" value={supplierId} options={suppliers} onChange={setSupplierId} />
+          <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTIONS} onChange={setSortChoice} />
           <AppInput
             label="رقم فاتورة الشراء (اختياري)"
             value={purchaseId}

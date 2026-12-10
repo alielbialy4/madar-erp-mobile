@@ -71,6 +71,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
 
   const kpis = (data?.kpis as Record<string, unknown>) ?? {};
   const topDriver = (data?.top_driver as Record<string, unknown> | null) ?? null;
+  const topBranch = (data?.top_branch as Record<string, unknown> | null) ?? null;
 
   return (
     <>
@@ -78,7 +79,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
         <ModuleHeader
           eyebrow={isGlobalView ? 'مالية التوصيل · كل الفروع' : activeBranch?.name ?? 'مالية التوصيل'}
           title="لوحة مالية التوصيل"
-          subtitle="رقابة عهد السائقين (COD)، التسويات اليومية، والمخاطر المتأخرة"
+          subtitle="رقابة عهد المندوبين (COD)، التسويات اليومية، والمخاطر المتأخرة"
           compact
           onBack={navigation.goBack}
           onRefresh={() => void load()}
@@ -91,7 +92,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
                 onPress={() => setFiltersOpen(true)}
               />
               <HeroActionChip
-                label="تسوية سائق"
+                label="تسوية مندوب"
                 icon="account-balance-wallet"
                 variant="primary"
                 onPress={() => navigation.navigate('DriverSettlements')}
@@ -99,7 +100,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
             </>
           }
           stats={[
-            { label: 'سائقون بعهدة', value: numberText(Number(kpis.outstanding_drivers_count ?? 0)) },
+            { label: 'مندوبون بعهدة', value: numberText(Number(kpis.outstanding_drivers_count ?? 0)) },
             { label: 'طلبات معلّقة', value: numberText(Number(kpis.outstanding_deliveries_count ?? 0)) },
             { label: 'تنبيهات نشطة', value: numberText(alerts.length), tone: alerts.length > 0 ? 'warning' : 'default' },
           ]}
@@ -114,7 +115,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
               <MetricBlock
                 label="إجمالي العهد المستحقة"
                 value={money(kpis.outstanding_total_due ?? 0)}
-                hint={`${numberText(Number(kpis.outstanding_deliveries_count ?? 0))} طلب · ${numberText(Number(kpis.outstanding_drivers_count ?? 0))} سائق`}
+                hint={`${numberText(Number(kpis.outstanding_deliveries_count ?? 0))} طلب · ${numberText(Number(kpis.outstanding_drivers_count ?? 0))} مندوب`}
                 level="B"
                 tone="warning"
                 style={{ flex: 1, minWidth: 150 }}
@@ -162,7 +163,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
                 onPress={() => navigation.navigate('DeliveryFinanceAlerts')}
               />
               <HeroActionChip
-                label="تسوية سائق الآن"
+                label="تسوية مندوب الآن"
                 icon="payments"
                 variant="primary"
                 onPress={() => navigation.navigate('DriverSettlements')}
@@ -170,18 +171,31 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
             </View>
 
             {topDriver?.driver_id ? (
-              <MadarSection title="أعلى سائق عهدة حالياً">
+              <MadarSection title="أعلى مندوب عهدة حالياً">
                 <MadarSurface padded={false}>
                   <DenseRow
-                    primary={asText(topDriver.driver_name, 'سائق')}
+                    primary={asText(topDriver.driver_name, 'مندوب')}
                     secondary={`${numberText(Number(topDriver.deliveries_count ?? 0))} طلب غير مسوّى`}
                     trailing={<AppBadge label={money(topDriver.total_due ?? 0)} tone="warning" />}
                     onPress={() =>
                       navigation.navigate('DeliveryFinanceDriverDetail', {
                         driverId: String(topDriver.driver_id),
-                        name: asText(topDriver.driver_name, 'سائق'),
+                        name: asText(topDriver.driver_name, 'مندوب'),
                       })
                     }
+                    showDivider={false}
+                  />
+                </MadarSurface>
+              </MadarSection>
+            ) : null}
+
+            {topBranch?.branch_name ? (
+              <MadarSection title="أعلى فرع عهدة قائمة">
+                <MadarSurface padded={false}>
+                  <DenseRow
+                    primary={asText(topBranch.branch_name, 'فرع')}
+                    secondary={`${numberText(Number(topBranch.deliveries_count ?? 0))} طلب غير مسوّى`}
+                    trailing={<AppBadge label={money(topBranch.total_due ?? 0)} tone="info" />}
                     showDivider={false}
                   />
                 </MadarSurface>

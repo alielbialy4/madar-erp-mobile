@@ -12,7 +12,12 @@ import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { money, calendarDateText, asText, numberText } from '@/utils/format';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
-import { supplierStatementMovementLabel, statementPaymentTypeLabel } from '@/utils/supplierPaymentLabels';
+import {
+  purchaseStatusLabel,
+  statementPaymentTypeLabel,
+  supplierPaymentMethodLabel,
+  supplierStatementMovementLabel,
+} from '@/utils/supplierPaymentLabels';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -137,7 +142,13 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
                   <DenseRow
                     key={`${row.type}-${row.date}-${idx}`}
                     primary={asText(row.label, supplierStatementMovementLabel(String(row.type)))}
-                    secondary={`${calendarDateText(String(row.date ?? ''))} · مدين ${money(row.debit ?? 0)} · دائن ${money(row.credit ?? 0)}`}
+                    secondary={[
+                      calendarDateText(String(row.date ?? '')),
+                      `مدين ${money(row.debit ?? 0)}`,
+                      `دائن ${money(row.credit ?? 0)}`,
+                      row.running_balance != null ? `الرصيد ${money(row.running_balance)}` : null,
+                      row.reference_no ? `مرجع ${String(row.reference_no)}` : null,
+                    ].filter(Boolean).join(' · ')}
                     trailing={
                       <AppBadge
                         label={row.purchase_id ? `#${row.purchase_id}` : row.supplier_payment_id ? String(row.supplier_payment_id).slice(0, 8) : '—'}
@@ -182,7 +193,7 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
                     key={String(row.id ?? idx)}
                     primary={String(row.invoice_number ?? `#${row.id ?? '—'}`)}
                     secondary={`إجمالي ${money(row.total ?? 0)} · مدفوع ${money(row.paid ?? 0)}`}
-                    trailing={<AppBadge label={String(row.status ?? '—')} tone="default" />}
+                    trailing={<AppBadge label={purchaseStatusLabel(String(row.status ?? ''))} tone="default" />}
                     showDivider={idx < purchases.length - 1}
                   />
                 ))
@@ -199,8 +210,12 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
                   <DenseRow
                     key={String(row.id ?? idx)}
                     primary={statementPaymentTypeLabel(row)}
-                    secondary={`${calendarDateText(String(row.payment_date ?? ''))} · ${money(row.amount ?? 0)}`}
-                    trailing={<AppBadge label={String(row.payment_method ?? '—')} tone="default" />}
+                    secondary={[
+                      calendarDateText(String(row.payment_date ?? '')),
+                      money(row.amount ?? 0),
+                      row.reference_no ? `مرجع ${String(row.reference_no)}` : null,
+                    ].filter(Boolean).join(' · ')}
+                    trailing={<AppBadge label={supplierPaymentMethodLabel(String(row.payment_method ?? ''))} tone="default" />}
                     showDivider={idx < payments.length - 1}
                   />
                 ))

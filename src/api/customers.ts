@@ -33,6 +33,21 @@ export type CustomerBalanceAdjustment = {
   notes: string;
 };
 
+export type CustomerPhoneRow = {
+  id: string;
+  phone: string;
+  label?: string | null;
+  notes?: string | null;
+  is_primary?: boolean;
+};
+
+export type CustomerPhonePayload = {
+  phone: string;
+  label?: string | null;
+  notes?: string | null;
+  is_primary?: boolean;
+};
+
 export const customersAPI = {
   getAll: (params?: ListParams) => get<Customer[]>('/customers', params),
   getById: (id: number) => get<Customer>(`/customers/${id}`),
@@ -63,6 +78,12 @@ export const customersAPI = {
   updateAddress: (id: number, addressId: string, payload: Partial<CustomerAddress>) => put(`/customers/${id}/addresses/${addressId}`, payload),
   deleteAddress: (id: number, addressId: string) => del(`/customers/${id}/addresses/${addressId}`),
   setDefaultAddress: (id: number, addressId: string) => post(`/customers/${id}/addresses/${addressId}/default`),
+  getPhones: (id: number) => get<CustomerPhoneRow[]>(`/customers/${id}/phones`),
+  addPhone: (id: number, payload: CustomerPhonePayload) => post(`/customers/${id}/phones`, payload),
+  updatePhone: (id: number, phoneId: string, payload: Partial<CustomerPhonePayload>) =>
+    put(`/customers/${id}/phones/${phoneId}`, payload),
+  deletePhone: (id: number, phoneId: string) => del(`/customers/${id}/phones/${phoneId}`),
+  setDefaultPhone: (id: number, phoneId: string) => post(`/customers/${id}/phones/${phoneId}/default`),
   lookupForPos: (phone: string) => get<CustomerPhoneLookupData>('/pos/customers/lookup', { phone }),
   quickCreateForPos: (payload: CustomerPayload & { address?: Record<string, unknown> }) => post('/pos/customers/quick-create', payload),
   getOpenDebts: (id: number) => get<CustomerOpenDebts>(`/customers/${id}/open-debts`),
@@ -76,6 +97,9 @@ export const customersAPI = {
       sale_id?: number | null;
       notes?: string;
       idempotency_key?: string;
+      pos_register_id?: string;
+      register_session_id?: string;
     },
-  ) => post(`/customers/${id}/debt-payments`, payload),
+    branchId?: string | null,
+  ) => post(`/customers/${id}/debt-payments`, payload, branchId ? { 'X-Branch-Id': branchId } : undefined),
 };

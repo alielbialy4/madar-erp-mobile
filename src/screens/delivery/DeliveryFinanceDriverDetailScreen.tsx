@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import {
+  DELIVERY_FINANCE_ALERT_TYPE_LABELS,
   DELIVERY_FINANCE_RISK_LABELS,
+  DELIVERY_FINANCE_SEVERITY_LABELS,
   deliveryFinanceAPI,
   type DeliveryFinanceDriverDetail,
 } from '@/api/deliveryFinance';
 import { AppScreen, ModuleHeader } from '@/components/layout';
-import { AppBadge, AppDateRangePicker } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker } from '@/components/ui';
 import { DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
@@ -65,17 +67,17 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
   const deliveries = item?.outstanding_deliveries ?? [];
   const alerts = item?.alerts ?? [];
   const risk = String(item?.risk_level ?? 'none');
-  const title = item?.driver?.name ?? route.params?.name ?? 'الملف المالي للسائق';
+  const title = item?.driver?.name ?? route.params?.name ?? 'الملف المالي للمندوب';
 
   return (
     <AppScreen title={title} noHeader onRefresh={() => void load()} refreshing={loading}>
       <ModuleHeader
-        eyebrow="مالية التوصيل · ملف السائق"
+        eyebrow="مالية التوصيل · ملف المندوب"
         title={title}
         subtitle={
           [item?.driver?.phone, item?.driver?.branch_name, item?.driver?.is_active === false ? 'متوقف' : 'نشط']
             .filter(Boolean)
-            .join(' · ') || 'عهدة السائق وسجل التسويات والتنبيهات'
+            .join(' · ') || 'عهدة المندوب وسجل التسويات والتنبيهات'
         }
         compact
         onBack={navigation.goBack}
@@ -92,7 +94,7 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
         ]}
       />
 
-      <MadarSurface style={{ marginBottom: spacing.md }}>
+      <MadarSurface style={{ marginBottom: spacing.md, gap: spacing.sm }}>
         <AppDateRangePicker
           title="تصفية الفترة"
           fromDate={dateFrom}
@@ -104,6 +106,17 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
             setDateTo(to);
           }}
         />
+        {dateFrom || dateTo ? (
+          <AppButton
+            title="مسح نطاق التاريخ"
+            size="sm"
+            variant="outline"
+            onPress={() => {
+              setDateFrom('');
+              setDateTo('');
+            }}
+          />
+        ) : null}
       </MadarSurface>
 
       {loading && !item ? <AppLoadingState /> : null}
@@ -113,7 +126,7 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
         <View style={{ gap: spacing.md }}>
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
             <MetricBlock
-              label="صافي المطلوب من السائق"
+              label="صافي المطلوب من المندوب"
               value={money(
                 rowValue(outstanding, 'total_due_from_driver') ??
                   rowValue(outstanding, 'net_due_from_driver') ??
@@ -133,18 +146,23 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
             <MetricBlock
               label="طلبات مسلّمة"
               value={String(rowValue(performance, 'delivered_count') ?? 0)}
+              hint={
+                rowValue(performance, 'avg_settlement_hours') != null
+                  ? `متوسط التسوية ${String(Math.round(Number(rowValue(performance, 'avg_settlement_hours') ?? 0)))} س`
+                  : undefined
+              }
               level="B"
               tone="positive"
               style={{ flex: 1, minWidth: 140 }}
             />
           </View>
 
-          <MadarSection title="الطلبات غير المسوّاة">
+          <MadarSection title={`الطلبات غير المسوّاة (${deliveries.length})`}>
             <MadarSurface padded={false}>
               {deliveries.length === 0 ? (
                 <AppEmptyState title="لا توجد عهدة قائمة" />
               ) : (
-                deliveries.slice(0, 20).map((row, index) => (
+                deliveries.map((row, index) => (
                   <DenseRow
                     key={String(row.id ?? index)}
                     primary={asText(row.order_number ?? row.invoice_number ?? row.id, 'طلب')}
@@ -157,19 +175,24 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
                         tone="warning"
                       />
                     }
-                    showDivider={index < Math.min(deliveries.length, 20) - 1}
+                    onPress={
+                      row.id
+                        ? () => navigation.navigate('DeliveryDetail', { id: String(row.id) })
+                        : undefined
+                    }
+                    showDivider={index < deliveries.length - 1}
                   />
                 ))
               )}
             </MadarSurface>
           </MadarSection>
 
-          <MadarSection title="آخر التسويات">
+          <MadarSection title={`آخر التسويات (${settlements.length})`}>
             <MadarSurface padded={false}>
               {settlements.length === 0 ? (
                 <AppEmptyState title="لا توجد تسويات في النطاق" />
               ) : (
-                settlements.slice(0, 10).map((row, index) => (
+                settlements.map((row, index) => (
                   <DenseRow
                     key={String(row.id ?? index)}
                     primary={asText(row.settlement_code ?? row.reference_no ?? row.id, 'تسوية')}
@@ -180,27 +203,37 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
                         tone="success"
                       />
                     }
-                    showDivider={index < Math.min(settlements.length, 10) - 1}
+                    showDivider={index < settlements.length - 1}
                   />
                 ))
               )}
             </MadarSurface>
           </MadarSection>
 
-          <MadarSection title="التنبيهات">
+          <MadarSection title={`التنبيهات (${alerts.length})`}>
             <MadarSurface padded={false}>
               {alerts.length === 0 ? (
                 <AppEmptyState title="لا توجد تنبيهات حالية" />
               ) : (
-                alerts.slice(0, 10).map((row, index) => (
-                  <DenseRow
-                    key={String(row.id ?? index)}
-                    primary={asText(row.title ?? row.type, 'تنبيه')}
-                    secondary={asText(row.message ?? row.description, '')}
-                    trailing={<AppBadge label={dateText(asText(row.created_at, ''))} tone="default" />}
-                    showDivider={index < Math.min(alerts.length, 10) - 1}
-                  />
-                ))
+                alerts.map((row, index) => {
+                  const sev = String(row.severity ?? 'medium');
+                  const typeKey = String(row.type ?? '');
+                  const createdLabel = row.created_at ? dateText(asText(row.created_at, '')) : '';
+                  return (
+                    <DenseRow
+                      key={String(row.id ?? index)}
+                      primary={asText(row.title, DELIVERY_FINANCE_ALERT_TYPE_LABELS[typeKey] ?? 'تنبيه')}
+                      secondary={[asText(row.message ?? row.description, ''), createdLabel].filter(Boolean).join(' · ')}
+                      trailing={
+                        <AppBadge
+                          label={DELIVERY_FINANCE_SEVERITY_LABELS[sev] ?? sev}
+                          tone={sev === 'high' ? 'danger' : sev === 'medium' ? 'warning' : 'info'}
+                        />
+                      }
+                      showDivider={index < alerts.length - 1}
+                    />
+                  );
+                })
               )}
             </MadarSurface>
           </MadarSection>

@@ -1,24 +1,32 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { BillSplitSheet } from './BillSplitSheet';
 import { textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { salesAPI } from '@/api/sales';
-import { AppListItem } from '@/components/ui';
+import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { AppButton, AppInput, AppListItem, AppSelect } from '@/components/ui';
 import { DocumentHeader, MadarSection, MadarSurface, FinancialRow, QuickActionBar } from '@/components/madar';
-import { ConfirmDialog, AppErrorState } from '@/components/feedback';
-import { AppScreen } from '@/components/layout';
+import { AppBanner, ConfirmDialog, AppErrorState, useToast } from '@/components/feedback';
+import { AppBottomSheet, AppScreen } from '@/components/layout';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
+import { usePermissions } from '@/hooks/usePermissions';
 import type { Sale } from '@/types/api';
 import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
-import { extractData } from '@/utils/data';
+import { extractArray, extractData } from '@/utils/data';
 import { saleTimelineEvents } from '@/utils/saleTimeline';
 import { paymentTypeLabel } from '@/utils/paymentLabels';
 import { saleStatusBadgeTone, saleStatusLabel } from '@/utils/saleStatus';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
+import { registerMoneyContextFields, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { useBranchStore } from '@/store/branchStore';
+import { spacing } from '@/constants/spacing';
 import { createUuid } from '@/utils/uuid';
+import { i18n } from '@/i18n';
 
 export function SaleDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawId = route.params?.id;
@@ -40,11 +48,45 @@ export function SaleDetailScreen({ route, navigation }: { route: any; navigation
   );
 }
 
+const SPLITTABLE_STATUSES = new Set(['pending', 'open', 'preparing', 'ready', 'served']);
+
 function canSplitSale(sale: Sale & Record<string, unknown>): boolean {
   const status = String(sale.status ?? '').toLowerCase();
-  if (status === 'completed' || status === 'refunded' || status === 'cancelled') return false;
-  return Boolean(sale.dining_table_id) || status === 'pending' || status === 'open';
+  const paid = Number(sale.paid ?? 0);
+  const total = Number(sale.total ?? 0);
+  return SPLITTABLE_STATUSES.has(status) && paid <= 0.0001 && total > 0.0001;
 }
+
+const TIMELINE_EVENT_FALLBACK_AR: Record<string, string> = {
+  sale_created: 'إنشاء الفاتورة',
+  payment_recorded: 'تسجيل دفعة',
+  sale_settled: 'تحصيل الفاتورة',
+  return_created: 'إنشاء مرتجع',
+  return_cancelled: 'إلغاء مرتجع',
+  sale_refunded: 'استرداد الفاتورة بالكامل',
+  sale_partially_refunded: 'استرداد جزئي للفاتورة',
+  sale_split: 'تقسيم الفاتورة',
+  sale_cancelled: 'إلغاء الفاتورة',
+  kitchen_status_changed: 'تحديث حالة المطبخ',
+  delivery_assigned: 'تعيين مندوب التوصيل',
+  delivery_status_changed: 'تحديث حالة التوصيل',
+};
+
+function timelineEventTitle(event: Record<string, unknown>): string {
+  if (typeof event.title === 'string' && event.title.trim()) return event.title;
+  const rawType = String(event.event_type ?? event.type ?? '').trim();
+  if (!rawType) return 'حدث بيع';
+  const translated = i18n.t(`sales.timeline.events.${rawType}`, { defaultValue: '' });
+  if (translated && translated !== `sales.timeline.events.${rawType}`) return translated;
+  return TIMELINE_EVENT_FALLBACK_AR[rawType] ?? rawType;
+}
+
+const SETTLE_METHOD_OPTIONS = [
+  { label: 'نقدي', value: 'cash' },
+  { label: 'بطاقة', value: 'card' },
+  { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+  { label: 'إنستا باي', value: 'instapay' },
+];
 
 function orderTypeLabel(type?: string | null): string {
   switch (type) {
@@ -70,10 +112,32 @@ export function SaleDetail({
   onBack?: () => void;
   embedded?: boolean;
 }) {
+  const toast = useToast();
+  const { can } = usePermissions();
+  const canVoidReceipt = can(['void_receipt', 'access_admin_routes']);
+  const canProcessSales = can(['process_sales', 'access_admin_routes']);
+  const canRefundAlternative = can(['refund_to_alternative_account', 'access_admin_routes']);
+
   const refundClientUuidRef = useRef<string | null>(null);
   const detailRefreshRef = useRef<(() => void) | null>(null);
+  const currentSaleRef = useRef<(Sale & Record<string, unknown>) | null>(null);
   const branchId = useBranchStore((s) => s.activeBranch?.id);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [refundSourceOpen, setRefundSourceOpen] = useState(false);
+  const [refundSourceMode, setRefundSourceMode] = useState<'original' | 'drawer' | 'source'>('original');
+  const [refundSources, setRefundSources] = useState<PaymentSource[]>([]);
+  const [refundAccountId, setRefundAccountId] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const [payoutSessionId, setPayoutSessionId] = useState('');
+  const [payoutSession, setPayoutSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [drawerBlocked, setDrawerBlocked] = useState(false);
+
+  const [settleOpen, setSettleOpen] = useState(false);
+  const [settleMethod, setSettleMethod] = useState('cash');
+  const [settlePaid, setSettlePaid] = useState('');
+  const [settleNotes, setSettleNotes] = useState('');
+  const [settling, setSettling] = useState(false);
+
   const [splitOpen, setSplitOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -120,20 +184,124 @@ export function SaleDetail({
     }
   };
 
+  const openFullRefundFlow = async (sale: Sale & Record<string, unknown>) => {
+    if (sale.refund_blocked_by_driver_cash === true) {
+      toast.error('لا يمكن استرداد هذه الفاتورة قبل تسوية عهدة نقد المندوب.');
+      return;
+    }
+    const saleBranchId = String(
+      (sale as { branch_id?: string | null }).branch_id ??
+      (sale as { branch?: { id?: string | null } }).branch?.id ??
+      branchId ??
+      '',
+    );
+    if (!saleBranchId) {
+      toast.error('اختر فرعاً أولاً لتنفيذ الاسترداد المالي.');
+      return;
+    }
+    refundClientUuidRef.current = null;
+    setRefundSourceMode('original');
+    setRefundReason('');
+    setPayoutSessionId('');
+    setPayoutSession(null);
+    if (canRefundAlternative) {
+      financialAccountsAPI
+        .paymentSources({ operation: 'refund', branch_id: saleBranchId, include_unavailable: true })
+        .then((res) => {
+          const available = extractArray<PaymentSource>(res).filter((s) => s.is_available !== false);
+          setRefundSources(available);
+          setRefundAccountId(available[0]?.id ? String(available[0].id) : '');
+        })
+        .catch(() => {
+          setRefundSources([]);
+          setRefundAccountId('');
+        });
+    }
+    setRefundSourceOpen(true);
+  };
+
+  const submitSettlePending = async () => {
+    const sale = currentSaleRef.current;
+    if (!sale) return;
+    const paidVal = Number(settlePaid || sale.total || 0);
+    if (!Number.isFinite(paidVal) || paidVal <= 0) {
+      toast.error('أدخل مبلغ التحصيل');
+      return;
+    }
+    setSettling(true);
+    try {
+      await salesAPI.settlePending(id, {
+        payment_type: settleMethod,
+        paid: paidVal,
+        notes: settleNotes.trim() || undefined,
+      });
+      toast.success('تم تحصيل الفاتورة بنجاح');
+      setSettleOpen(false);
+      detailRefreshRef.current?.();
+      void loadTimeline();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setSettling(false);
+    }
+  };
+
   const refund = async () => {
+    const sale = currentSaleRef.current;
+    const saleBranchId = String(
+      (sale as { branch_id?: string | null } | null)?.branch_id ??
+      (sale as { branch?: { id?: string | null } } | null)?.branch?.id ??
+      branchId ??
+      '',
+    );
+    const paymentType = String(sale?.payment_type ?? '').toLowerCase();
+    const isElectronic = ['card', 'electronic_wallet', 'instapay', 'vodafone_cash'].includes(paymentType);
+    const requiresCashPayout = sale?.refund_requires_cash_payout === true;
+    const refundUsesDrawer =
+      refundSourceMode === 'drawer' ||
+      (refundSourceMode === 'original' && !isElectronic && (paymentType === 'cash' || requiresCashPayout));
+
+    if (refundUsesDrawer && drawerBlocked) {
+      toast.error('اختر درجاً مفتوحاً لتنفيذ رد النقد.');
+      setConfirmOpen(false);
+      setRefundSourceOpen(true);
+      return;
+    }
+
     setBusy(true);
     setMessage(null);
     try {
       if (!refundClientUuidRef.current) refundClientUuidRef.current = createUuid();
-      const response = await salesAPI.refund(id, { client_uuid: refundClientUuidRef.current });
+      const selectedSource = refundSources.find((s) => String(s.id) === refundAccountId);
+      const registerContext = refundUsesDrawer
+        ? await registerMoneyContextFromSession(payoutSession)
+        : await registerMoneyContextFields();
+      const body =
+        refundSourceMode === 'source' && selectedSource
+          ? {
+              client_uuid: refundClientUuidRef.current,
+              cash_refund_source: 'vault' as const,
+              refund_financial_account_id: String(selectedSource.id),
+              refund_channel: selectedSource.payment_method ?? undefined,
+              alternative_refund_reason: refundReason.trim(),
+              ...(refundReason.trim() ? { reason: refundReason.trim() } : {}),
+            }
+          : {
+              client_uuid: refundClientUuidRef.current,
+              ...(refundUsesDrawer ? { cash_refund_source: 'drawer' as const } : {}),
+              ...(refundReason.trim() ? { reason: refundReason.trim() } : {}),
+              ...registerContext,
+            };
+      const response = await salesAPI.refund(id, body);
       setMessage(response.message || 'تم تسجيل المرتجع');
+      toast.success(response.message || 'تم تسجيل المرتجع');
       refundClientUuidRef.current = null;
       setConfirmOpen(false);
       detailRefreshRef.current?.();
       void loadTimeline();
-      if (branchId) {
+      if (saleBranchId) {
         const refundId = Number((response as any)?.refund?.id ?? (response as any)?.data?.refund?.id ?? 0) || undefined;
-        const printResult = await printSaleReceiptLocal(id, branchId, {
+        const printResult = await printSaleReceiptLocal(id, saleBranchId, {
           isReprint: true,
           documentTitle: 'مستند مرتجع',
           asRefund: true,
@@ -154,6 +322,7 @@ export function SaleDetail({
         refundClientUuidRef.current = null;
       }
       setMessage(normalized.message);
+      toast.error(normalized.message);
     } finally {
       setBusy(false);
     }
@@ -169,7 +338,7 @@ export function SaleDetail({
         fields={[
           { label: 'رقم الفاتورة', value: (item) => item.invoice_number, ltr: true },
           { label: 'التسلسل', value: (item) => (item.print_sequence != null ? `#${item.print_sequence}` : '—'), ltr: true },
-          { label: 'التاريخ', value: (item) => dateText(item.created_at) },
+          { label: 'التاريخ', value: (item) => dateText((item as { sale_date?: string | null }).sale_date ?? item.created_at) },
           { label: 'العميل', value: (item) => item.customer?.name ?? 'عميل نقدي' },
           { label: 'نوع الطلب', value: (item) => orderTypeLabel((item as { order_type?: string }).order_type) },
           { label: 'الفرع', value: (item) => (item as { branch?: { name?: string } }).branch?.name ?? '—' },
@@ -182,38 +351,79 @@ export function SaleDetail({
       >
         {(sale, actions) => {
           detailRefreshRef.current = actions.refresh;
+          currentSaleRef.current = sale;
+          const statusKey = String(sale.status ?? '').toLowerCase();
+          const isZeroRemainingStatus = statusKey === 'cancelled' || statusKey === 'refunded';
+          const remainingAmount = isZeroRemainingStatus ? 0 : Math.max(0, Number(sale.total ?? 0) - Number(sale.paid ?? 0));
+          const canCollectPayment =
+            canProcessSales && SPLITTABLE_STATUSES.has(statusKey) && remainingAmount > 0.01;
           const hasReturns =
             sale.status === 'refunded' ||
             sale.status === 'partially_refunded' ||
             timeline.some((ev) => String(ev.type ?? ev.event_type ?? '') === 'return_created');
           const taxAmount = Number((sale as { tax?: unknown; tax_amount?: unknown }).tax_amount ?? (sale as { tax?: unknown }).tax ?? 0);
           const discountAmount = Number((sale as { discount?: unknown; discount_amount?: unknown }).discount_amount ?? (sale as { discount?: unknown }).discount ?? 0);
-          const serviceAmount = Number((sale as { service_charge_amount?: unknown }).service_charge_amount ?? 0);
+          const serviceAmount = Number((sale as { service_charge?: unknown; service_charge_amount?: unknown }).service_charge ?? (sale as { service_charge_amount?: unknown }).service_charge_amount ?? 0);
           const deliveryAmount = Number((sale as { delivery_fee?: unknown }).delivery_fee ?? 0);
+          const saleTimestamp = (sale as { sale_date?: string | null }).sale_date ?? sale.created_at;
           return (
           <>
             <DocumentHeader
               title={String(sale.invoice_number || invoice || `فاتورة #${id}`)}
               subtitle={[sale.customer?.name ?? 'عميل نقدي', orderTypeLabel((sale as { order_type?: string }).order_type), paymentTypeLabel(sale.payment_type)].filter(Boolean).join(' · ')}
-              meta={[dateText(sale.created_at), (sale as { print_sequence?: number | null }).print_sequence != null ? `#${(sale as { print_sequence?: number | null }).print_sequence}` : null].filter(Boolean).join(' · ')}
+              meta={[dateText(saleTimestamp), (sale as { print_sequence?: number | null }).print_sequence != null ? `#${(sale as { print_sequence?: number | null }).print_sequence}` : null].filter(Boolean).join(' · ')}
               statusLabel={saleStatusLabel(sale.status)}
               statusTone={saleStatusBadgeTone(sale.status)}
               amount={sale.total ?? 0}
               currency="ج.م"
             />
+            {sale.refund_blocked_by_driver_cash === true ? (
+              <AppBanner tone="warning" message="الاسترداد متوقف مؤقتاً حتى تسوية عهدة النقد لدى مندوب التوصيل." />
+            ) : null}
             <QuickActionBar
               actions={[
                 { id: 'print', label: 'طباعة', icon: 'printer', onPress: () => void printReceipt() },
+                ...(canCollectPayment
+                  ? [{
+                      id: 'settle',
+                      label: 'تحصيل الدفع',
+                      icon: 'wallet' as const,
+                      tone: 'accent' as const,
+                      onPress: () => {
+                        setSettleMethod(String(sale.payment_type || 'cash') === 'credit' ? 'cash' : String(sale.payment_type || 'cash'));
+                        setSettlePaid(String(Number(remainingAmount.toFixed(2))));
+                        setSettleNotes('');
+                        setSettleOpen(true);
+                      },
+                    }]
+                  : []),
                 ...(canSplitSale(sale)
-                  ? [{ id: 'split', label: 'تقسيم', icon: 'rows', onPress: () => setSplitOpen(true) }]
+                  ? [{ id: 'split', label: 'تقسيم', icon: 'rows' as const, onPress: () => setSplitOpen(true) }]
                   : []),
                 ...(hasReturns
-                  ? [{ id: 'returns', label: 'المرتجعات', icon: 'receipt', onPress: () => navigation.navigate('Refunds', { sale_id: id }) }]
+                  ? [{ id: 'returns', label: 'المرتجعات', icon: 'receipt' as const, onPress: () => navigation.navigate('Refunds', { sale_id: id }) }]
                   : []),
-                ...(sale.status === 'completed' || sale.status === 'partially_refunded'
+                ...(canVoidReceipt && (sale.status === 'completed' || sale.status === 'partially_refunded')
                   ? [
-                      { id: 'partial', label: 'استرداد جزئي', icon: 'arrow-u-up-left', onPress: () => navigation.navigate('PartialRefund', { saleId: id }) },
-                      { id: 'full', label: 'استرداد كامل', icon: 'arrow-counter-clockwise', onPress: () => setConfirmOpen(true), tone: 'danger' as const },
+                      {
+                        id: 'partial',
+                        label: 'استرداد جزئي',
+                        icon: 'arrow-u-up-left' as const,
+                        onPress: () => {
+                          if (sale.refund_blocked_by_driver_cash === true) {
+                            toast.error('لا يمكن استرداد هذه الفاتورة قبل تسوية عهدة نقد المندوب.');
+                            return;
+                          }
+                          navigation.navigate('PartialRefund', { saleId: id });
+                        },
+                      },
+                      {
+                        id: 'full',
+                        label: 'استرداد كامل',
+                        icon: 'arrow-counter-clockwise' as const,
+                        onPress: () => void openFullRefundFlow(sale),
+                        tone: 'danger' as const,
+                      },
                     ]
                   : []),
               ]}
@@ -252,9 +462,9 @@ export function SaleDetail({
                 <FinancialRow primary="المدفوع" amount={sale.paid ?? 0} currency="ج.م" amountTone="positive" showDivider />
                 <FinancialRow
                   primary="المتبقي"
-                  amount={Math.max(0, Number(sale.total ?? 0) - Number(sale.paid ?? 0))}
+                  amount={remainingAmount}
                   currency="ج.م"
-                  amountTone={Number(sale.total ?? 0) - Number(sale.paid ?? 0) > 0.01 ? 'negative' : 'muted'}
+                  amountTone={remainingAmount > 0.01 ? 'negative' : 'muted'}
                   showDivider={false}
                 />
               </MadarSurface>
@@ -286,14 +496,19 @@ export function SaleDetail({
                 {!timelineError && timeline.length === 0 ? (
                   <Text style={{ ...textStart, padding: 16 }}>لا توجد أحداث مسجلة.</Text>
                 ) : null}
-                {timeline.map((event, index) => (
-                  <AppListItem
-                    key={String(event.id ?? index)}
-                    title={String(event.title ?? event.event_type ?? event.type ?? 'حدث بيع')}
-                    subtitle={String(event.description ?? event.message ?? event.reason ?? '')}
-                    meta={dateText(String(event.created_at ?? event.occurred_at ?? ''))}
-                  />
-                ))}
+                {timeline.map((event, index) => {
+                  const actorName = (event.user as { name?: string } | undefined)?.name ?? (event.actor_name as string | undefined) ?? '';
+                  const desc = String(event.description ?? event.message ?? event.reason ?? '');
+                  const sub = [actorName ? `بواسطة ${actorName}` : null, desc || null].filter(Boolean).join(' · ');
+                  return (
+                    <AppListItem
+                      key={String(event.id ?? index)}
+                      title={timelineEventTitle(event)}
+                      subtitle={sub}
+                      meta={dateText(String(event.at ?? event.created_at ?? event.occurred_at ?? ''))}
+                    />
+                  );
+                })}
               </MadarSurface>
             </MadarSection>
           </>
@@ -303,6 +518,7 @@ export function SaleDetail({
       <BillSplitSheet
         visible={splitOpen}
         saleId={id}
+        sale={currentSaleRef.current}
         onClose={() => setSplitOpen(false)}
         onSuccess={(msg) => {
           setMessage(msg);
@@ -310,6 +526,107 @@ export function SaleDetail({
           void loadTimeline();
         }}
       />
+
+      <AppBottomSheet visible={settleOpen} onClose={() => !settling && setSettleOpen(false)} title="تحصيل دفع الفاتورة">
+        <View style={{ gap: spacing.md }}>
+          <AppSelect label="طريقة الدفع" value={settleMethod} options={SETTLE_METHOD_OPTIONS} onChange={setSettleMethod} />
+          <AppInput label="المبلغ المحصّل" value={settlePaid} onChangeText={setSettlePaid} keyboardType="decimal-pad" />
+          <AppInput label="ملاحظات (اختياري)" value={settleNotes} onChangeText={setSettleNotes} multiline />
+          <AppButton title="تحصيل" loading={settling} onPress={() => void submitSettlePending()} />
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet
+        visible={refundSourceOpen}
+        onClose={() => !busy && setRefundSourceOpen(false)}
+        title="مصدر الاسترداد الكامل"
+      >
+        <View style={{ gap: spacing.md }}>
+          {(() => {
+            const sale = currentSaleRef.current;
+            const saleBranchId = String(
+              (sale as { branch_id?: string | null } | null)?.branch_id ??
+              (sale as { branch?: { id?: string | null } } | null)?.branch?.id ??
+              branchId ??
+              '',
+            );
+            const paymentType = String(sale?.payment_type ?? '').toLowerCase();
+            const isElectronic = ['card', 'electronic_wallet', 'instapay', 'vodafone_cash'].includes(paymentType);
+            const requiresCashPayout = sale?.refund_requires_cash_payout === true;
+            const refundUsesDrawer =
+              refundSourceMode === 'drawer' ||
+              (refundSourceMode === 'original' && !isElectronic && (paymentType === 'cash' || requiresCashPayout));
+            const sourceOptions = [
+              { label: 'الحساب الأصلي للفاتورة', value: 'original' },
+              ...(isElectronic ? [{ label: 'رد نقدي من درج الوردية', value: 'drawer' }] : []),
+              ...(canRefundAlternative && refundSources.length > 0
+                ? [{ label: 'حساب مالي بديل', value: 'source' }]
+                : []),
+            ];
+            return (
+              <>
+                <AppSelect
+                  label="وجهة رد المبلغ"
+                  value={refundSourceMode}
+                  options={sourceOptions}
+                  onChange={(v) => setRefundSourceMode(v as 'original' | 'drawer' | 'source')}
+                />
+                {refundSourceMode === 'source' ? (
+                  <AppSelect
+                    label="الحساب المالي للرد *"
+                    value={refundAccountId}
+                    options={refundSources.map((s) => ({
+                      label: [s.name, s.provider_name, s.masked_identifier].filter(Boolean).join(' · '),
+                      value: String(s.id),
+                    }))}
+                    onChange={setRefundAccountId}
+                  />
+                ) : null}
+                {refundUsesDrawer ? (
+                  <RegisterDrawerSessionPicker
+                    visible
+                    required
+                    saleId={id}
+                    branchId={saleBranchId || null}
+                    value={payoutSessionId}
+                    onChange={(sid, session) => {
+                      setPayoutSessionId(sid);
+                      setPayoutSession(session);
+                    }}
+                    onAvailabilityChange={({ requiredBlocked }) => setDrawerBlocked(requiredBlocked)}
+                  />
+                ) : null}
+                <AppInput
+                  label={refundSourceMode === 'source' ? 'سبب استخدام الحساب البديل *' : 'سبب الاسترداد (اختياري)'}
+                  value={refundReason}
+                  onChangeText={setRefundReason}
+                  multiline
+                />
+                <AppButton
+                  title="متابعة للتأكيد"
+                  onPress={() => {
+                    if (refundSourceMode === 'source' && !refundAccountId) {
+                      toast.error('اختر الحساب المالي للرد');
+                      return;
+                    }
+                    if (refundSourceMode === 'source' && !refundReason.trim()) {
+                      toast.error('سبب استخدام الحساب البديل مطلوب');
+                      return;
+                    }
+                    if (refundUsesDrawer && drawerBlocked) {
+                      toast.error('اختر درجاً مفتوحاً لرد النقد');
+                      return;
+                    }
+                    setRefundSourceOpen(false);
+                    setConfirmOpen(true);
+                  }}
+                />
+              </>
+            );
+          })()}
+        </View>
+      </AppBottomSheet>
+
       <ConfirmDialog
         visible={confirmOpen}
         title="تأكيد الاسترداد"

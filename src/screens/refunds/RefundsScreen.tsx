@@ -45,13 +45,26 @@ type RefundRecord = Record<string, unknown> & {
 const STATUS_OPTS = [
   { label: 'كل الحالات', value: '' },
   { label: 'مكتمل', value: 'completed' },
+  { label: 'قيد الانتظار', value: 'pending' },
   { label: 'ملغي', value: 'cancelled' },
+];
+
+const SORT_OPTS = [
+  { label: 'الأحدث أولاً', value: 'created_at:desc' },
+  { label: 'الأقدم أولاً', value: 'created_at:asc' },
+  { label: 'الأعلى مبلغاً', value: 'total:desc' },
+  { label: 'الأقل مبلغاً', value: 'total:asc' },
 ];
 
 function refundStatusLabel(status?: string | null): string {
   if (status === 'cancelled') return 'ملغي';
   if (status === 'completed') return 'مكتمل';
+  if (status === 'pending') return 'قيد الانتظار';
   return status || 'مسجل';
+}
+
+function saleAllowsRefund(status?: string | null): boolean {
+  return status === 'completed' || status === 'partially_refunded';
 }
 
 export function RefundsScreen({
@@ -65,10 +78,11 @@ export function RefundsScreen({
   const toast = useToast();
   const { can } = usePermissions();
   const branchId = useBranchStore((s) => s.activeBranch?.id);
-  const canCancel = can(['void_receipt', 'process_sales', 'access_admin_routes']);
+  const canVoid = can(['void_receipt', 'access_admin_routes']);
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [sortChoice, setSortChoice] = useState('created_at:desc');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [customerId, setCustomerId] = useState('');
@@ -176,8 +190,9 @@ export function RefundsScreen({
     };
   }, [createOpen, debouncedSaleSearch, saleFromDate, saleToDate]);
 
-  const params = useMemo(
-    () => ({
+  const params = useMemo(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
       ...(debounced ? { search: debounced } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(fromDate ? { from_date: fromDate } : {}),
@@ -187,10 +202,11 @@ export function RefundsScreen({
       ...(shiftId ? { shift_id: shiftId } : {}),
       ...(productId.trim() ? { product_id: productId.trim() } : {}),
       ...(saleIdFilter ? { sale_id: saleIdFilter } : {}),
+      sort_by,
+      sort_dir,
       per_page: 20,
-    }),
-    [customerId, debounced, fromDate, productId, saleIdFilter, shiftId, statusFilter, toDate, userId],
-  );
+    };
+  }, [customerId, debounced, fromDate, productId, saleIdFilter, shiftId, sortChoice, statusFilter, toDate, userId]);
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<RefundRecord>(
     refundsAPI.getAll,
@@ -207,11 +223,13 @@ export function RefundsScreen({
     shiftId,
     productId.trim(),
     saleIdFilter ? String(saleIdFilter) : '',
+    sortChoice !== 'created_at:desc' ? sortChoice : '',
   ].filter(Boolean).length;
 
   const clearFilters = () => {
     setQuery('');
     setStatusFilter('');
+    setSortChoice('created_at:desc');
     setFromDate('');
     setToDate('');
     setCustomerId('');
@@ -298,7 +316,7 @@ export function RefundsScreen({
         subtitle: saleIdFilter ? `مصفى للفاتورة #${saleIdFilter}` : 'مستندات الاسترداد الجزئي والكامل ومتابعتها',
         compact: true,
         stats: [{ label: 'المرتجعات', value: items.length }],
-        actions: canCancel ? (
+        actions: canVoid ? (
           <HeroActionChip
             label="إنشاء مرتجع"
             icon="add"
@@ -359,6 +377,7 @@ export function RefundsScreen({
             }}
           />
           <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTS} onChange={setStatusFilter} />
+          <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTS} onChange={setSortChoice} />
           <AppSelect label="العميل" value={customerId} options={customerOpts} onChange={setCustomerId} />
           <AppSelect label="الكاشير" value={userId} options={userOpts} onChange={setUserId} />
           <AppSelect label="الوردية" value={shiftId} options={shiftOpts} onChange={setShiftId} />
@@ -416,7 +435,7 @@ export function RefundsScreen({
               {recentSales.map((sale, idx) => {
                 const saleId = Number(sale.id ?? 0);
                 const saleStatus = String(sale.status ?? '');
-                const alreadyRefunded = saleStatus === 'refunded' || saleStatus === 'cancelled';
+                const eligible = saleAllowsRefund(saleStatus);
                 const inv = String(sale.invoice_number ?? `#${saleId}`);
                 const cust =
                   (sale.customer as { name?: string } | undefined)?.name ?? 'عميل نقدي';
@@ -430,15 +449,15 @@ export function RefundsScreen({
                     currency="ج.م"
                     status={
                       <AppBadge
-                        label={alreadyRefunded ? 'مسترد بالكامل' : 'قابلة للاسترداد'}
-                        tone={alreadyRefunded ? 'neutral' : 'info'}
+                        label={eligible ? 'قابلة للاسترداد' : 'غير متاحة للاسترداد'}
+                        tone={eligible ? 'info' : 'neutral'}
                       />
                     }
                     showDivider={idx < recentSales.length - 1}
                     onPress={() => {
                       if (!saleId) return;
-                      if (alreadyRefunded) {
-                        toast.error('تم استرداد هذه الفاتورة بالكامل');
+                      if (!eligible) {
+                        toast.error('لا يمكن استرداد فاتورة غير مكتملة أو مستردة بالكامل');
                         return;
                       }
                       setCreateOpen(false);
@@ -525,7 +544,7 @@ export function RefundsScreen({
                   onPress={() => void handlePrint(selectedRefund)}
                 />
               ) : null}
-              {canCancel && selectedRefund.status !== 'cancelled' ? (
+              {canVoid && selectedRefund.status === 'completed' ? (
                 <AppButton
                   title="إلغاء المرتجع"
                   variant="danger"

@@ -5,6 +5,7 @@ export type BuildDriverSettlementPayloadInput = {
   driverId: string;
   deliveryIds: string[];
   amountReceived: string;
+  dueTotal?: number;
   depositTarget: DriverSettlementDepositTarget;
   vaultId?: string | null;
   confirmPhysicalVaultDeposit?: boolean;
@@ -46,6 +47,7 @@ export function buildDriverSettlementPayload(
 
   const amount = Number(input.amountReceived);
   if (!Number.isFinite(amount) || amount < 0) return { ok: false, error: 'invalid_amount' };
+  if ((input.dueTotal ?? 0) > 0.009 && amount <= 0) return { ok: false, error: 'invalid_amount' };
 
   if (input.depositTarget === 'current_drawer' && !input.hasOpenShift) {
     return { ok: false, error: 'no_open_shift' };

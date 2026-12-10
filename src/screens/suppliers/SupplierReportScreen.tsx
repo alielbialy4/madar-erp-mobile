@@ -4,7 +4,7 @@ import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { purchasesAPI } from '@/api/purchases';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppInput, AppListItem, AppSectionHeader, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDatePicker, AppInput, AppListItem, AppSectionHeader, AppSelect } from '@/components/ui';
 import { MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { AppErrorState, AppLoadingState, AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
@@ -12,7 +12,8 @@ import { normalizeApiError } from '@/utils/errors';
 import { money, calendarDateText, asText } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
-import { supplierVoucherTypeLabel } from '@/utils/supplierPaymentLabels';
+import { purchaseStatusLabel, supplierVoucherTypeLabel } from '@/utils/supplierPaymentLabels';
+import { todayLocalDateString } from '@/utils/dateLocal';
 import { parsePositiveMoneyInput, purchaseRemainingAmount } from '@/utils/supplierPurchaseFinancials';
 import { FormError } from '@/components/forms';
 import { flexRow } from '@/constants/layout';
@@ -52,6 +53,8 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
   const [amount, setAmount] = useState('');
   const [paymentAccountId, setPaymentAccountId] = useState<string | null>(null);
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
+  const [paymentDate, setPaymentDate] = useState(() => todayLocalDateString());
+  const [referenceNo, setReferenceNo] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
@@ -87,6 +90,8 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
     setSheetMode(mode);
     setSelectedPurchase(purchase ?? null);
     setSheetError(null);
+    setPaymentDate(todayLocalDateString());
+    setReferenceNo('');
     setNotes('');
     const remaining = purchase ? purchaseRemainingAmount(purchase) : null;
     setAmount(remaining && remaining > 0 ? String(remaining.toFixed(2)) : '');
@@ -137,10 +142,24 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
       setSheetError('أدخل مبلغاً موجباً صحيحاً');
       return;
     }
+    const maxRemaining = selectedPurchase ? purchaseRemainingAmount(selectedPurchase) : null;
+    if (maxRemaining != null && num > maxRemaining + 0.01) {
+      setSheetError('المبلغ المدخل يتجاوز المتبقي على الفاتورة');
+      return;
+    }
+    if (sheetMode === 'credit' && num > availableCredit + 0.01) {
+      setSheetError('المبلغ يتجاوز الرصيد الدائن المتاح للمورد');
+      return;
+    }
+    if (sheetMode === 'balance' && settleableBalance > 0 && num > settleableBalance + 0.01) {
+      setSheetError('المبلغ يتجاوز الرصيد القابل للتسوية');
+      return;
+    }
     setSubmitting(true);
     setSheetError(null);
     try {
       const clientUuid = idempotencyKeyForAttempt(mutationIdempotencyKeyRef);
+      const effectiveDate = paymentDate || todayLocalDateString();
       if (sheetMode === 'vault' || sheetMode === 'purchase_pay') {
         if (!paymentAccountId) {
           setSheetError('اختر حساب الدفع');
@@ -148,32 +167,25 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           return;
         }
         const paymentSource = paymentSources.find((source) => String(source.id) === paymentAccountId);
-        if (sheetMode === 'vault') {
-          await supplierPaymentsAPI.create({
-            client_uuid: clientUuid,
-            supplier_id: id,
-            purchase_id: selectedPurchase?.id ? Number(selectedPurchase.id) : null,
-            financial_account_id: paymentAccountId,
-            vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? undefined : undefined,
-            amount: num,
-            payment_date: new Date().toISOString().split('T')[0],
-            notes: notes || undefined,
-          });
-        } else if (selectedPurchase?.id) {
-          await purchasesAPI.addPayment(Number(selectedPurchase.id), {
-            amount: num,
-            payment_date: new Date().toISOString().split('T')[0],
-            notes: notes || undefined,
-            financial_account_id: paymentAccountId,
-            vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? undefined : undefined,
-            client_uuid: clientUuid,
-          });
-        }
+        const purchaseBranchId = selectedPurchase?.branch_id ? String(selectedPurchase.branch_id) : paymentSource?.branch_id ?? undefined;
+        await supplierPaymentsAPI.create({
+          client_uuid: clientUuid,
+          supplier_id: id,
+          purchase_id: selectedPurchase?.id ? Number(selectedPurchase.id) : null,
+          ...(purchaseBranchId ? { branch_id: purchaseBranchId } : {}),
+          financial_account_id: paymentAccountId,
+          ...(paymentSource?.payment_method ? { payment_method: paymentSource.payment_method } : {}),
+          vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? undefined : undefined,
+          amount: num,
+          payment_date: effectiveDate,
+          ...(referenceNo.trim() ? { reference_no: referenceNo.trim() } : {}),
+          notes: notes || undefined,
+        });
       } else if (sheetMode === 'credit' && selectedPurchase?.id) {
         await supplierPaymentsAPI.applyPurchaseCredit(Number(selectedPurchase.id), {
           client_uuid: clientUuid,
           amount: num,
-          allocated_at: new Date().toISOString().split('T')[0],
+          allocated_at: effectiveDate,
           notes: notes || undefined,
         });
       } else if (sheetMode === 'balance' && selectedPurchase?.id) {
@@ -182,7 +194,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           supplier_id: id,
           purchase_id: Number(selectedPurchase.id),
           balance_settlement_amount: num,
-          settled_at: new Date().toISOString().split('T')[0],
+          settled_at: effectiveDate,
           notes: notes || undefined,
         });
       }
@@ -247,19 +259,25 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           <MetricBlock label="عدد الفواتير" value={String(summary?.purchases_count ?? 0)} level="C" style={{ flex: 1, minWidth: 140 }} />
         </View>
 
-        {canPay ? (
-          <QuickActionBar
-            actions={[
-              { id: 'vault', label: 'دفع من الخزنة', icon: 'account-balance-wallet', onPress: () => void openSheet('vault'), tone: 'accent' },
-              {
-                id: 'statement',
-                label: 'كشف حساب',
-                icon: 'document',
-                onPress: () => navigation.navigate('SupplierStatement', { id, name: supplier?.name ?? name }),
-              },
-            ]}
-          />
-        ) : null}
+        <QuickActionBar
+          actions={[
+            ...(canPay
+              ? [{ id: 'vault', label: 'دفع من الخزنة', icon: 'account-balance-wallet' as const, onPress: () => void openSheet('vault'), tone: 'accent' as const }]
+              : []),
+            {
+              id: 'statement',
+              label: 'كشف حساب',
+              icon: 'document',
+              onPress: () => navigation.navigate('SupplierStatement', { id, name: supplier?.name ?? name }),
+            },
+            {
+              id: 'payments',
+              label: 'دفعات الموردين',
+              icon: 'wallet',
+              onPress: () => navigation.navigate('SupplierPayments'),
+            },
+          ]}
+        />
 
         <MadarSection title="فواتير الشراء">
           <MadarSurface padded={false}>
@@ -267,9 +285,13 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
             <AppListItem title="لا توجد فواتير شراء" showChevron={false} />
           ) : purchases.map((purchase, index) => {
             const balance = purchaseRemainingAmount(purchase);
-            const branchCredit = Number(purchase.supplier_available_credit ?? summary?.available_credit ?? 0);
+            const branchCredit = Number(purchase.supplier_available_credit ?? 0);
             const canSettleBalance = balance > 0 && currentBalance > 0.0001;
             const canSettleCredit = balance > 0 && branchCredit > 0.0001;
+            const payStatus = String(
+              purchase.payment_status ??
+                (balance <= 0.009 ? 'paid' : Number(purchase.paid ?? 0) > 0 ? 'partial' : 'unpaid'),
+            );
             return (
               <View key={String(purchase.id ?? index)} style={{ gap: spacing.xs, marginBottom: spacing.md }}>
                 <AppListItem
@@ -278,8 +300,8 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
                   meta={`إجمالي ${money(purchase.total ?? 0)} • متبقي ${money(balance)}`}
                   badge={
                     <AppBadge
-                      label={purchase.status === 'completed' ? 'مدفوعة' : 'غير مدفوعة'}
-                      tone={statusTone(purchase.status === 'completed' ? 'paid' : 'unpaid')}
+                      label={purchaseStatusLabel(payStatus)}
+                      tone={statusTone(payStatus)}
                     />
                   }
                   showChevron={false}
@@ -346,16 +368,20 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
             </>
           ) : null}
           <AppInput label="المبلغ" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" required />
+          <AppDatePicker label="تاريخ العملية" value={paymentDate} onChange={setPaymentDate} />
           {(sheetMode === 'vault' || sheetMode === 'purchase_pay') ? (
-            <AppSelect
-              label="حساب الدفع"
-              value={paymentAccountId}
-              options={paymentSources.map((source) => ({
-                label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
-                value: String(source.id),
-              }))}
-              onChange={setPaymentAccountId}
-            />
+            <>
+              <AppSelect
+                label="حساب الدفع"
+                value={paymentAccountId}
+                options={paymentSources.map((source) => ({
+                  label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
+                  value: String(source.id),
+                }))}
+                onChange={setPaymentAccountId}
+              />
+              <AppInput label="رقم المرجع (اختياري)" value={referenceNo} onChangeText={setReferenceNo} />
+            </>
           ) : null}
           <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline numberOfLines={3} />
           <FormError message={sheetError} />

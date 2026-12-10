@@ -85,15 +85,19 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Record<string, unknown> | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [sortOption, setSortOption] = useState('created_at:desc');
 
   const debounced = useDebouncedValue(query);
+  const [sortBy, sortDir] = sortOption.split(':') as [string, 'asc' | 'desc'];
   const params = useMemo(
     () => ({
       balance_detail: 1,
+      sort_by: sortBy || 'created_at',
+      sort_dir: sortDir || 'desc',
       ...(debounced ? { search: debounced } : {}),
       ...(balanceStatus ? { balance_status: balanceStatus } : {}),
     }),
-    [debounced, balanceStatus],
+    [debounced, balanceStatus, sortBy, sortDir],
   );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     suppliersAPI.getAll,
@@ -133,23 +137,39 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
 
   const openEdit = (item: Record<string, unknown>) => {
     setSelected(item);
-    const hasExtras = Boolean(
-      item.email || item.contact_person || item.address || item.tax_number || item.credit_limit != null || item.active === false,
-    );
-    setShowEditExtras(hasExtras);
-    updateForm.reset({
-      name: String(item.name ?? ''),
-      phone: String(item.phone ?? ''),
-      notes: String(item.notes ?? ''),
-      email: String(item.email ?? ''),
-      contact_person: String(item.contact_person ?? ''),
-      address: String(item.address ?? ''),
-      tax_number: String(item.tax_number ?? ''),
-      credit_limit: item.credit_limit != null ? String(item.credit_limit) : '',
-      active: item.active !== false,
-    });
+    const applyToForm = (src: Record<string, unknown>) => {
+      const isActive = src.active !== false && src.is_active !== false;
+      const hasExtras = Boolean(
+        src.email || src.contact_person || src.address || src.tax_number || src.credit_limit != null || !isActive,
+      );
+      setShowEditExtras(hasExtras);
+      updateForm.reset({
+        name: String(src.name ?? ''),
+        phone: String(src.phone ?? ''),
+        notes: String(src.notes ?? ''),
+        email: String(src.email ?? ''),
+        contact_person: String(src.contact_person ?? ''),
+        address: String(src.address ?? ''),
+        tax_number: String(src.tax_number ?? ''),
+        credit_limit: src.credit_limit != null ? String(src.credit_limit) : '',
+        active: isActive,
+      });
+    };
+    applyToForm(item);
     setFormError(null);
     setEditOpen(true);
+    if (item.id != null) {
+      void suppliersAPI
+        .getById(Number(item.id))
+        .then((res) => {
+          const full = ((res as { data?: Record<string, unknown> })?.data ?? res) as Record<string, unknown>;
+          if (full && typeof full === 'object') {
+            setSelected(full);
+            applyToForm(full);
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const submitCreate = createForm.handleSubmit(async (values) => {
@@ -235,7 +255,11 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
       setPreviewId(item.id as string | number);
       return;
     }
-    openEdit(item);
+    if (canManage) {
+      openEdit(item);
+      return;
+    }
+    navigation.navigate('SupplierReport', { id: item.id, name: item.name });
   };
 
   const previewSupplier = items.find((item) => String(item.id) === String(previewId)) ?? null;
@@ -248,29 +272,76 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
       onSearchChange={setQuery}
       searchPlaceholder="بحث عن الموردين..."
       filters={
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingVertical: 2 }}>
-          {BALANCE_FILTER_PILLS.map((pill) => {
-            const active = balanceStatus === pill.key;
-            return (
+        <View style={{ gap: spacing.xs }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingVertical: 2 }}>
+            {BALANCE_FILTER_PILLS.map((pill) => {
+              const active = balanceStatus === pill.key;
+              return (
+                <Pressable
+                  key={pill.key || 'all'}
+                  onPress={() => setBalanceStatus(pill.key)}
+                  style={{
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.xs,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: active ? c.primary : c.borderSubtle,
+                    backgroundColor: active ? c.softPrimary : c.surface,
+                  }}
+                >
+                  <AppText style={{ fontSize: 13, color: active ? c.primary : c.textMuted, fontWeight: active ? '700' : '500' }}>
+                    {pill.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+            {[
+              { key: 'created_at:desc', label: 'الأحدث' },
+              { key: 'name:asc', label: 'الاسم' },
+              { key: 'balance:desc', label: 'الأعلى رصيداً' },
+              { key: 'purchases_count:desc', label: 'الأكثر فواتير' },
+            ].map((s) => {
+              const active = sortOption === s.key;
+              return (
+                <Pressable
+                  key={s.key}
+                  onPress={() => setSortOption(s.key)}
+                  style={{
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.xs,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: active ? c.accent : c.borderSubtle,
+                    backgroundColor: active ? c.softPrimary : c.surface,
+                  }}
+                >
+                  <AppText style={{ fontSize: 13, color: active ? c.accent : c.textMuted, fontWeight: active ? '700' : '500' }}>
+                    {s.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+            {(query || balanceStatus || sortOption !== 'created_at:desc') ? (
               <Pressable
-                key={pill.key || 'all'}
-                onPress={() => setBalanceStatus(pill.key)}
+                onPress={() => {
+                  setQuery('');
+                  setBalanceStatus('');
+                  setSortOption('created_at:desc');
+                }}
                 style={{
                   paddingHorizontal: spacing.md,
                   paddingVertical: spacing.xs,
                   borderRadius: 999,
                   borderWidth: 1,
-                  borderColor: active ? c.primary : c.borderSubtle,
-                  backgroundColor: active ? c.softPrimary : c.surface,
+                  borderColor: c.borderSubtle,
+                  backgroundColor: c.surface,
                 }}
               >
-                <AppText style={{ fontSize: 13, color: active ? c.primary : c.textMuted, fontWeight: active ? '700' : '500' }}>
-                  {pill.label}
-                </AppText>
+                <AppText style={{ fontSize: 13, color: c.danger, fontWeight: '600' }}>مسح الفلاتر</AppText>
               </Pressable>
-            );
-          })}
-        </ScrollView>
+            ) : null}
+          </ScrollView>
+        </View>
       }
       onRefresh={refresh}
       refreshing={refreshing}

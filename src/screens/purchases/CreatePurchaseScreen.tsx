@@ -10,7 +10,7 @@ import { productsAPI } from '@/api/products';
 import { inventoryAPI } from '@/api/inventory';
 import { useBranchStore } from '@/store/branchStore';
 import { FormScreenLayout, AppBottomSheet } from '@/components/layout';
-import { AppButton, AppInput, AppListItem, AppPicker, AppAmountInput, AppDatePicker } from '@/components/ui';
+import { AppButton, AppInput, AppListItem, AppPicker, AppAmountInput, AppDatePicker, AppDecimalValueInput } from '@/components/ui';
 import { FormSection } from '@/components/forms/FormSection';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
@@ -19,12 +19,12 @@ import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { createModuleStyles } from '@/styles/createModuleStyles';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { extractArray } from '@/utils/data';
+import { extractArray, extractData } from '@/utils/data';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { createUuid } from '@/utils/uuid';
-import { extractData } from '@/utils/data';
+import { todayLocalDateString } from '@/utils/dateLocal';
 import type { Product, ProductUnit } from '@/types/api';
 import { i18n } from '@/i18n';
 
@@ -90,6 +90,12 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   const tabBarInset = useTabBarBottomInset(spacing.md);
   const listPaddingBottom = tabBarInset + 96 + (keyboardHeight > 0 ? spacing.xl : spacing.xxl);
   const activeBranch = useBranchStore((state) => state.activeBranch);
+  const viewMode = useBranchStore((state) => state.viewMode);
+  const branches = useBranchStore((state) => state.branches);
+  const isGlobalView = viewMode === 'global' || !activeBranch?.id;
+  const [ctxBranchId, setCtxBranchId] = useState<string | null>(activeBranch?.id ?? null);
+  const effectiveBranchId = activeBranch?.id ?? ctxBranchId ?? undefined;
+
   const [suppliers, setSuppliers] = useState<Record<string, unknown>[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
   const [supplierLoading, setSupplierLoading] = useState(false);
@@ -97,13 +103,13 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   const [warehouses, setWarehouses] = useState<Record<string, unknown>[]>([]);
   const [selectedWarehouse, setSelectedWarehouse] = useState<string | null>(null);
 
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().split('T')[0]);
+  const [purchaseDate, setPurchaseDate] = useState(todayLocalDateString);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [tax, setTax] = useState('');
   const [discount, setDiscount] = useState('');
-  const [settlementMode, setSettlementMode] = useState<'unpaid' | 'partial' | 'full'>('partial');
-  const [paid, setPaid] = useState('');
+  const [settlementMode, setSettlementMode] = useState<'unpaid' | 'partial' | 'full'>('unpaid');
+  const [paid, setPaid] = useState('0');
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
 
@@ -172,11 +178,23 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   }, []);
 
   useEffect(() => {
-    if (!activeBranch?.id) return;
+    if (activeBranch?.id) {
+      setCtxBranchId(activeBranch.id);
+    } else if (!ctxBranchId && branches[0]?.id) {
+      setCtxBranchId(String(branches[0].id));
+    }
+  }, [activeBranch?.id, branches, ctxBranchId]);
+
+  useEffect(() => {
+    if (!effectiveBranchId) {
+      setPaymentSources([]);
+      setPaymentAccountId('');
+      return;
+    }
     setPaymentAccountId('');
-    financialAccountsAPI.paymentSources({ operation: 'purchase_payment', branch_id: activeBranch.id, include_unavailable: true })
+    financialAccountsAPI.paymentSources({ operation: 'purchase_payment', branch_id: effectiveBranchId, include_unavailable: true })
       .then((response) => {
-        const rows = (response.data ?? []).filter((source) => source.is_available !== false);
+        const rows = extractArray<PaymentSource>(response).filter((source) => source.is_available !== false);
         setPaymentSources(rows);
         if (rows[0]?.id) setPaymentAccountId(String(rows.find((source) => source.is_default)?.id ?? rows[0].id));
       })
@@ -184,16 +202,38 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
         setPaymentSources([]);
         setPaymentAccountId('');
       });
-  }, [activeBranch?.id]);
+  }, [effectiveBranchId]);
 
+  const branchOptions = useMemo(
+    () =>
+      branches
+        .filter((b) => (b as { is_active?: boolean }).is_active !== false)
+        .map((b) => ({ label: String(b.name ?? b.id), value: String(b.id) })),
+    [branches],
+  );
   const supplierOptions = useMemo(
     () => suppliers.map((s) => ({ label: String(s.name ?? ''), value: String(s.id) })),
     [suppliers],
   );
-  const warehouseOptions = useMemo(
-    () => warehouses.map((w) => ({ label: String(w.name ?? ''), value: String(w.id) })),
-    [warehouses],
+  const filteredWarehouses = useMemo(
+    () =>
+      warehouses.filter((w) => {
+        if (w.is_active === false) return false;
+        if (!effectiveBranchId) return true;
+        const wBranchId = w.branch_id ?? (w.branch as { id?: string } | undefined)?.id;
+        return !wBranchId || String(wBranchId) === String(effectiveBranchId);
+      }),
+    [effectiveBranchId, warehouses],
   );
+  const warehouseOptions = useMemo(
+    () => filteredWarehouses.map((w) => ({ label: String(w.name ?? ''), value: String(w.id) })),
+    [filteredWarehouses],
+  );
+  useEffect(() => {
+    if (selectedWarehouse && !filteredWarehouses.some((w) => String(w.id) === String(selectedWarehouse))) {
+      setSelectedWarehouse(filteredWarehouses[0]?.id ? String(filteredWarehouses[0].id) : null);
+    }
+  }, [filteredWarehouses, selectedWarehouse]);
   const selectedSupplier = useMemo(
     () => suppliers.find((s) => String(s.id) === selectedSupplierId) ?? null,
     [suppliers, selectedSupplierId],
@@ -286,6 +326,7 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
 
   const handleSubmit = async () => {
     if (submitLockRef.current || submitting) return;
+    if (isGlobalView && !effectiveBranchId) { setErrorMsg('اختر الفرع'); void hapticError(); return; }
     if (!selectedSupplier) { setErrorMsg('اختر المورد'); void hapticError(); return; }
     if (items.length === 0) { setErrorMsg('أضف صنفاً واحداً على الأقل'); void hapticError(); return; }
     if (items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) { setErrorMsg('يجب أن تكون الكمية أكبر من صفر'); void hapticError(); return; }
@@ -323,11 +364,11 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
           financial_account_id: paymentAccountId,
           ...(paymentSources.find((source) => String(source.id) === paymentAccountId)?.branch_id
             ? { payment_branch_id: paymentSources.find((source) => String(source.id) === paymentAccountId)?.branch_id }
-            : {}),
+            : effectiveBranchId ? { payment_branch_id: effectiveBranchId } : {}),
         } : {}),
         ...(notes ? { notes } : {}),
         ...(selectedWarehouse ? { warehouse_id: selectedWarehouse } : {}),
-        ...(activeBranch?.id ? { branch_id: activeBranch.id } : {}),
+        ...(effectiveBranchId ? { branch_id: effectiveBranchId } : {}),
         ...(invoiceNumber ? { invoice_number: invoiceNumber } : {}),
       };
       await purchasesAPI.create(payload);
@@ -370,6 +411,15 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
         ListHeaderComponent={
           <View style={styles.headerSection}>
             <FormSection title="بيانات الشراء" icon="shopping-cart">
+              {isGlobalView && branchOptions.length > 0 ? (
+                <AppPicker
+                  label="الفرع *"
+                  value={ctxBranchId}
+                  options={branchOptions}
+                  onChange={setCtxBranchId}
+                  placeholder="اختر الفرع"
+                />
+              ) : null}
               <AppPicker
                 label="المورد"
                 value={selectedSupplierId}
@@ -379,7 +429,7 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
               />
               <AppDatePicker label="تاريخ الشراء" value={purchaseDate} onChange={setPurchaseDate} />
               <AppInput label="رقم الفاتورة" value={invoiceNumber} onChangeText={setInvoiceNumber} />
-              {warehouses.length > 0 ? (
+              {filteredWarehouses.length > 0 ? (
                 <AppPicker
                   label="المخزن"
                   value={selectedWarehouse}
@@ -396,18 +446,16 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
             <View style={styles.itemInfo}>
               <Text style={styles.itemName}>{item.product_name}</Text>
               <View style={styles.itemFields}>
-                <AppInput
+                <AppDecimalValueInput
                   label="الكمية"
-                  keyboardType="numeric"
-                  value={String(item.quantity)}
-                  onChangeText={(v) => updateItem(index, 'quantity', Number(v) || 0)}
+                  value={item.quantity}
+                  onChangeValue={(v) => updateItem(index, 'quantity', v ?? 0)}
                   style={styles.smallInput}
                 />
-                <AppInput
+                <AppDecimalValueInput
                   label="سعر التكلفة"
-                  keyboardType="numeric"
-                  value={String(item.cost_price)}
-                  onChangeText={(v) => updateItem(index, 'cost_price', Number(v) || 0)}
+                  value={item.cost_price}
+                  onChangeValue={(v) => updateItem(index, 'cost_price', v ?? 0)}
                   style={styles.smallInput}
                 />
               </View>

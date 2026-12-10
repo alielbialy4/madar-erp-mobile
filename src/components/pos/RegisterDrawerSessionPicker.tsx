@@ -24,6 +24,7 @@ export type RegisterDrawerAvailability = {
 type Props = {
   visible?: boolean;
   saleId?: string | number | null;
+  branchId?: string | null;
   value: string;
   onChange: (sessionId: string, session: EligibleRegisterMoneySession | null) => void;
   hideWhenEmpty?: boolean;
@@ -55,6 +56,7 @@ function registerTitle(session: EligibleRegisterMoneySession): string {
 export function RegisterDrawerSessionPicker({
   visible = true,
   saleId,
+  branchId,
   value,
   onChange,
   hideWhenEmpty = false,
@@ -63,7 +65,11 @@ export function RegisterDrawerSessionPicker({
 }: Props) {
   const c = useColors();
   const { user, can } = usePermissions();
-  const registerMode = String(useBranchStore((state) => state.activeBranch?.settings?.register_mode) ?? 'legacy_shared_drawer');
+  const activeBranch = useBranchStore((state) => state.activeBranch);
+  const branches = useBranchStore((state) => state.branches);
+  const resolvedBranch = activeBranch ?? (branchId ? branches.find((b) => String(b.id) === String(branchId)) ?? null : null);
+  const effectiveBranchId = activeBranch?.id ?? branchId ?? null;
+  const registerMode = String(resolvedBranch?.settings?.register_mode ?? 'legacy_shared_drawer');
   const showPicker = visible && registerMode === 'multi_register';
   const [sessions, setSessions] = useState<EligibleRegisterMoneySession[]>([]);
   const [loading, setLoading] = useState(false);
@@ -89,9 +95,12 @@ export function RegisterDrawerSessionPicker({
     }
     let cancelled = false;
     setLoading(true);
-    void posRegistersAPI.eligibleRefundSessions({
-      sale_id: saleId != null ? String(saleId) : undefined,
-    }).then(async (rows) => {
+    void posRegistersAPI.eligibleRefundSessions(
+      {
+        sale_id: saleId != null ? String(saleId) : undefined,
+      },
+      effectiveBranchId,
+    ).then(async (rows) => {
       if (cancelled) return;
       const list = rows || [];
       const actorId = user?.id != null ? Number(user.id) : null;

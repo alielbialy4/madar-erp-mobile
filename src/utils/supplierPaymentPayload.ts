@@ -3,6 +3,7 @@ export type SupplierPaymentCreateInput = {
   amount: string;
   paymentDate: string;
   financialAccountId: string;
+  branchId?: string | null;
   linkedVaultId?: string | null;
   paymentMethod?: string | null;
   purchaseId?: string;
@@ -21,6 +22,7 @@ export type SupplierPaymentCreatePayload = {
   client_uuid: string;
   supplier_id: number;
   purchase_id?: number | null;
+  branch_id?: string;
   financial_account_id: string;
   vault_id?: string;
   amount: number;
@@ -58,6 +60,7 @@ export function buildSupplierPaymentCreatePayload(
     amount,
     payment_date: input.paymentDate.trim(),
   };
+  if (input.branchId?.trim()) payload.branch_id = input.branchId.trim();
   if (input.paymentMethod === 'cash' && input.linkedVaultId) {
     payload.vault_id = String(input.linkedVaultId);
   }
@@ -72,18 +75,51 @@ export function buildSupplierPaymentCreatePayload(
 export function buildSupplierPaymentReversePayload(input: {
   reason: string;
   clientUuid: string;
-}): { ok: true; payload: { reason: string; client_uuid: string } } | { ok: false; error: 'short_reason' } {
+  cashReturnRequired?: boolean;
+  cashReturned?: boolean;
+  cashReturnReference?: string;
+}):
+  | {
+      ok: true;
+      payload: {
+        reason: string;
+        client_uuid: string;
+        cash_returned?: boolean;
+        cash_return_reference?: string;
+      };
+    }
+  | { ok: false; error: 'short_reason' | 'cash_return_required' } {
   const reason = input.reason.trim();
   if (reason.length < 3) return { ok: false, error: 'short_reason' };
-  return { ok: true, payload: { reason, client_uuid: input.clientUuid } };
+  if (input.cashReturnRequired && !input.cashReturned) {
+    return { ok: false, error: 'cash_return_required' };
+  }
+  const payload: {
+    reason: string;
+    client_uuid: string;
+    cash_returned?: boolean;
+    cash_return_reference?: string;
+  } = { reason, client_uuid: input.clientUuid };
+  if (input.cashReturnRequired) {
+    payload.cash_returned = Boolean(input.cashReturned);
+    if (input.cashReturnReference?.trim()) {
+      payload.cash_return_reference = input.cashReturnReference.trim();
+    }
+  }
+  return { ok: true, payload };
 }
 
 export function isReversibleSupplierPayment(row: {
   status?: string | null;
   is_reversed?: boolean | null;
+  is_reversal?: boolean | null;
+  reversal_of_id?: string | number | null;
   payment_type?: string | null;
 }): boolean {
-  if (row.is_reversed === true) return false;
+  if (row.is_reversed === true || row.is_reversal === true) return false;
+  if (row.reversal_of_id != null && String(row.reversal_of_id) !== '') return false;
   if (String(row.status ?? '') === 'reversed') return false;
+  const pt = String(row.payment_type ?? '');
+  if (pt && !['payment', 'credit_allocation', 'balance_settlement'].includes(pt)) return false;
   return true;
 }

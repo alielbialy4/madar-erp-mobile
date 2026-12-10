@@ -39,6 +39,7 @@ export const purchasesAPI = {
     vault_id?: string;
     payment_method?: string;
     payment_branch_id?: string;
+    reference_no?: string;
     notes?: string;
   }) =>
     post(`/purchases/${purchaseId}/payments`, payload),

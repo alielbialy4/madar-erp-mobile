@@ -1,20 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { deliveriesAPI } from '@/api/deliveries';
 import { driversAPI } from '@/api/drivers';
 import { AppBottomSheet, DetailScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import { AppBanner, ConfirmDialog } from '@/components/feedback';
-import { AppBadge, AppButton, AppInput, AppListItem, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppInput, AppListItem, AppSelect, AppSwitch } from '@/components/ui';
+import { FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { DELIVERY_NEXT_STATUS, deliveryStatusLabel, deliveryStatusTone } from '@/utils/deliveryStatus';
 import { extractArray } from '@/utils/data';
-import { asText, dateText, money } from '@/utils/format';
+import { asText, dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
-import { textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { typography } from '@/constants/typography';
 
 type DeliveryDocument = Record<string, unknown>;
@@ -25,7 +26,7 @@ function nested(record: unknown, key: string): unknown {
 }
 
 function collectionMethodLabel(value: unknown): string {
-  if (value === 'driver') return 'تحصيل مع السائق';
+  if (value === 'driver') return 'تحصيل مع المندوب';
   if (value === 'cashier') return 'محصّل عند نقطة البيع';
   return asText(value, '—');
 }
@@ -36,6 +37,9 @@ function collectionStatusLabel(value: unknown): string {
     case 'collected': return 'محصّل بالكامل';
     case 'partial_collected': return 'تحصيل جزئي معتمد';
     case 'settled': return 'تمت التسوية';
+    case 'not_required': return 'غير مطلوب';
+    case 'failed': return 'فشل التحصيل';
+    case 'waived': return 'إعفاء معتمد';
     default: return asText(value, '—');
   }
 }
@@ -44,9 +48,10 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
   const id = String(route.params?.id ?? '');
   const { can } = usePermissions();
   const c = useColors();
-  const canManageDrivers = can('manage_drivers');
-  const canCollect = can(['delivery_collect', 'manage_deliveries']);
-  const canWaivePartial = can('delivery_cod_partial_waiver');
+  const canManageDeliveries = can(['manage_deliveries', 'access_admin_routes']);
+  const canManageDrivers = can(['manage_drivers', 'manage_deliveries', 'access_admin_routes']);
+  const canCollect = can(['delivery_collect', 'manage_deliveries', 'access_admin_routes']);
+  const canWaivePartial = can(['delivery_cod_partial_waiver', 'access_admin_routes']);
 
   const [drivers, setDrivers] = useState<{ label: string; value: string }[]>([]);
   const [driverId, setDriverId] = useState<string | null>(null);
@@ -58,6 +63,7 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
   const [codSheetOpen, setCodSheetOpen] = useState(false);
   const [collectedAmount, setCollectedAmount] = useState('');
   const [collectionNote, setCollectionNote] = useState('');
+  const [waiverConfirmed, setWaiverConfirmed] = useState(false);
 
   const styles = useMemo(() => StyleSheet.create({
     actionGroup: { gap: spacing.sm },
@@ -100,6 +106,7 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
     setPendingStatus(null);
     setCollectedAmount('');
     setCollectionNote('');
+    setWaiverConfirmed(false);
   };
 
   const applyStatus = async (
@@ -121,38 +128,56 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
   };
 
   const openStatus = (doc: DeliveryDocument, nextStatus: Exclude<PendingStatus, null>) => {
-    const isDriverCod = String(doc.collection_method ?? '') === 'driver' && Number(doc.amount_to_collect ?? 0) > 0;
+    if (!canManageDeliveries) {
+      setNotice('لا تملك صلاحية إدارة التوصيل لتغيير حالة الطلب.');
+      return;
+    }
+    const expected = Number(doc.amount_to_collect ?? nested(doc.sale, 'total') ?? 0);
+    const isDriverCod = String(doc.collection_method ?? '') === 'driver' && expected > 0;
     if (nextStatus.value === 'delivered' && isDriverCod) {
       if (!canCollect) {
         setNotice('لا تملك صلاحية تحصيل مبالغ التوصيل. يلزم delivery_collect أو إدارة التوصيل.');
         return;
       }
       setPendingStatus(nextStatus);
-      setCollectedAmount(String(Number(doc.amount_to_collect ?? 0)));
+      setCollectedAmount(String(expected));
       setCollectionNote('');
+      setWaiverConfirmed(false);
       setCodSheetOpen(true);
       return;
     }
     setPendingStatus(nextStatus);
   };
 
-  const confirmCodCollection = async (refresh: () => void, expected: number) => {
+  const confirmCodCollection = async (refresh: () => void, expected: number, driverEarning: number) => {
     const parsed = Number(collectedAmount);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setNotice('أدخل مبلغًا محصّلًا أكبر من صفر.');
+    if (collectedAmount.trim() === '' || !Number.isFinite(parsed) || parsed < 0) {
+      setNotice('أدخل مبلغًا محصّلًا صالحًا (0 أو أكبر).');
       return;
     }
     if (parsed > expected + 0.0001) {
       setNotice('المبلغ المحصّل لا يمكن أن يتجاوز المبلغ المطلوب.');
       return;
     }
+    const likelyDriverNet =
+      driverEarning > 0 &&
+      parsed + 0.0001 < expected &&
+      Math.abs((expected - parsed) - driverEarning) <= 0.009;
+    if (likelyDriverNet) {
+      setNotice('أدخل إجمالي المبلغ المستلم من العميل قبل خصم أجر المندوب (الخادم يحسب صافي التوريد تلقائياً).');
+      return;
+    }
     const isPartial = parsed + 0.0001 < expected;
     if (isPartial && !canWaivePartial) {
-      setNotice('التحصيل الجزئي يحتاج صلاحية اعتماد فرق التحصيل.');
+      setNotice('التحصيل الجزئي أو الإعفاء الكامل يحتاج صلاحية اعتماد فرق التحصيل.');
+      return;
+    }
+    if (isPartial && !waiverConfirmed) {
+      setNotice('فعّل تأكيد اعتماد الإعفاء من فرق التحصيل للمتابعة.');
       return;
     }
     if (isPartial && collectionNote.trim().length < 10) {
-      setNotice('اكتب سببًا واضحًا للتحصيل الجزئي لا يقل عن 10 أحرف.');
+      setNotice('اكتب سببًا واضحًا لفرق التحصيل لا يقل عن 10 أحرف.');
       return;
     }
     await applyStatus(refresh, {
@@ -197,8 +222,10 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
             { label: 'الهاتف', value: (doc) => asText(doc.customer_phone ?? nested(nested(doc.sale, 'customer'), 'phone'), '—'), ltr: true },
             { label: 'العنوان', value: (doc) => asText(doc.delivery_address ?? doc.address, '—') },
             { label: 'المنطقة', value: (doc) => asText(nested(doc.delivery_zone, 'name'), '—') },
-            { label: 'السائق', value: (doc) => asText(nested(doc.driver, 'name'), 'لم يُعيّن') },
+            { label: 'المندوب', value: (doc) => asText(nested(doc.driver, 'name'), 'لم يُعيّن') },
+            { label: 'الكاشير', value: (doc) => asText(nested(nested(doc.sale, 'user'), 'name'), '—') },
             { label: 'تاريخ الطلب', value: (doc) => dateText(asText(doc.created_at, '')) },
+            { label: 'ملاحظات', value: (doc) => asText(doc.notes ?? nested(doc.sale, 'notes'), '—') },
           ],
         },
         {
@@ -206,10 +233,10 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
           fields: [
             { label: 'رسوم التوصيل', value: (doc) => money(doc.delivery_fee ?? 0), ltr: true },
             { label: 'طريقة التحصيل', value: (doc) => collectionMethodLabel(doc.collection_method) },
-            { label: 'المطلوب', value: (doc) => money(doc.amount_to_collect ?? 0), ltr: true },
+            { label: 'المطلوب', value: (doc) => money(doc.amount_to_collect ?? (doc.collection_method === 'driver' ? nested(doc.sale, 'total') : 0) ?? 0), ltr: true },
             { label: 'حالة التحصيل', value: (doc) => collectionStatusLabel(doc.collection_status) },
             { label: 'المحصّل', value: (doc) => money(doc.collected_amount ?? 0), ltr: true },
-            { label: 'عهدة السائق', value: (doc) => money(doc.amount_due_from_driver ?? 0), ltr: true },
+            { label: 'عهدة المندوب', value: (doc) => money(doc.amount_due_from_driver ?? 0), ltr: true },
           ],
         },
       ]}
@@ -217,11 +244,26 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
       {(doc, { refresh }) => {
         const status = String(doc.status ?? '');
         const nextStatuses = (DELIVERY_NEXT_STATUS[status] ?? []).filter((item) => item.value !== 'assigned');
-        const expectedCollect = Number(doc.amount_to_collect ?? 0);
+        const expectedCollect = Number(
+          doc.amount_to_collect ?? (String(doc.collection_method ?? '') === 'driver' ? nested(doc.sale, 'total') : 0) ?? 0,
+        );
+        const driverEarning = Number(doc.driver_earning ?? doc.driver_commission ?? 0);
         const parsedCollection = Number(collectedAmount);
-        const isPartialCollection = Number.isFinite(parsedCollection)
-          && parsedCollection > 0
-          && parsedCollection + 0.0001 < expectedCollect;
+        const isValidParsed = collectedAmount.trim() !== '' && Number.isFinite(parsedCollection) && parsedCollection >= 0;
+        const isPartialCollection = isValidParsed && parsedCollection + 0.0001 < expectedCollect;
+        const handoverPreview = isValidParsed ? Math.max(0, parsedCollection - driverEarning) : 0;
+        const customerPhone = String(doc.customer_phone ?? nested(nested(doc.sale, 'customer'), 'phone') ?? '').trim();
+        const saleId = Number(doc.sale_id ?? nested(doc.sale, 'id') ?? 0);
+        const invoiceNo = asText(nested(doc.sale, 'invoice_number'), saleId ? `#${saleId}` : '');
+        const saleItems = Array.isArray(nested(doc.sale, 'items')) ? (nested(doc.sale, 'items') as Record<string, unknown>[]) : [];
+        const timelineRows = [
+          { label: 'إنشاء الطلب', value: doc.created_at },
+          { label: 'تعيين المندوب', value: doc.assigned_at },
+          { label: 'استلام الطلب', value: doc.picked_up_at },
+          { label: 'خروج للتوصيل', value: doc.in_transit_at },
+          { label: 'تأكيد التسليم', value: doc.delivered_at },
+          { label: 'فشل التوصيل', value: doc.failed_at },
+        ].filter((t) => Boolean(t.value));
 
         return (
           <>
@@ -235,31 +277,50 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
               />
             </View>
 
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              {customerPhone ? (
+                <AppButton
+                  title={`اتصال (${customerPhone})`}
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => void Linking.openURL(`tel:${customerPhone}`)}
+                />
+              ) : null}
+              {saleId > 0 ? (
+                <AppButton
+                  title={`فتح الفاتورة ${invoiceNo}`}
+                  size="sm"
+                  variant="outline"
+                  onPress={() => navigation.navigate('SaleDetail', { id: saleId, invoice: invoiceNo })}
+                />
+              ) : null}
+            </View>
+
             {status === 'pending' ? (
-              <FormSection title="تعيين سائق" subtitle="التعيين ينقل الطلب إلى حالة جاهز للاستلام" icon="person-add-alt-1">
-                {canManageDrivers ? (
+              <FormSection title="تعيين مندوب" subtitle="التعيين ينقل الطلب إلى حالة جاهز للاستلام" icon="person-add-alt-1">
+                {canManageDeliveries && canManageDrivers ? (
                   <>
                     <AppSelect
-                      label="السائق المتاح"
+                      label="المندوب المتاح"
                       value={driverId}
-                      options={driversLoading ? [{ label: 'جاري تحميل السائقين...', value: '' }] : drivers}
+                      options={driversLoading ? [{ label: 'جاري تحميل المندوبين...', value: '' }] : drivers}
                       onChange={setDriverId}
                     />
                     {drivers.length === 0 && !driversLoading ? (
-                      <Text style={styles.hint}>لا يوجد سائقون متاحون في هذا النطاق.</Text>
+                      <Text style={styles.hint}>لا يوجد مندوبون متاحون في هذا النطاق.</Text>
                     ) : null}
-                    <AppButton title="تعيين السائق" onPress={() => setAssignConfirm(true)} disabled={!driverId || busy} />
+                    <AppButton title="تعيين المندوب" onPress={() => setAssignConfirm(true)} disabled={!driverId || busy} />
                   </>
                 ) : (
                   <AppBanner
                     tone="warning"
-                    message="يمكنك متابعة الطلب، لكن قائمة السائقين تتطلب صلاحية إدارة السائقين. الخادم يظل المرجع النهائي للصلاحيات."
+                    message="تعيين المندوب يتطلب صلاحية إدارة التوصيل."
                   />
                 )}
               </FormSection>
             ) : null}
 
-            {nextStatuses.length > 0 ? (
+            {canManageDeliveries && nextStatuses.length > 0 ? (
               <FormSection title="الخطوة التالية" subtitle="كل انتقال يُسجل في خط التتبع" icon="route">
                 <View style={styles.actionGrid}>
                   {nextStatuses.map((nextStatus) => {
@@ -285,11 +346,42 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
                     <AppBanner
                       tone={canCollect ? 'info' : 'warning'}
                       message={canCollect
-                        ? 'تأكيد التسليم سيطلب قيمة التحصيل ويضيف المبلغ المعتمد إلى عهدة السائق.'
+                        ? 'تأكيد التسليم سيطلب قيمة التحصيل ويضيف المبلغ المعتمد إلى عهدة المندوب.'
                         : 'تأكيد التسليم والتحصيل غير متاح بدون صلاحية تحصيل التوصيل.'}
                     />
                   ) : null}
               </FormSection>
+            ) : null}
+
+            {saleItems.length > 0 ? (
+              <MadarSection title="أصناف الفاتورة">
+                <MadarSurface padded={false}>
+                  {saleItems.map((it, idx) => (
+                    <FinancialRow
+                      key={String(it.id ?? idx)}
+                      primary={asText(nested(it.product, 'name') ?? it.product_name, 'صنف')}
+                      secondary={`الكمية: ${numberText(it.quantity ?? 0)}`}
+                      amount={Number(it.subtotal ?? Number(it.quantity ?? 0) * Number(it.unit_price ?? 0))}
+                      currency="ج.م"
+                      showDivider={idx < saleItems.length - 1}
+                    />
+                  ))}
+                </MadarSurface>
+              </MadarSection>
+            ) : null}
+
+            {timelineRows.length > 0 ? (
+              <MadarSection title="خط التتبع الزمني">
+                <MadarSurface padded={false}>
+                  {timelineRows.map((row, idx) => (
+                    <AppListItem
+                      key={`${row.label}-${idx}`}
+                      title={row.label}
+                      meta={dateText(asText(row.value, ''))}
+                    />
+                  ))}
+                </MadarSurface>
+              </MadarSection>
             ) : null}
 
             <ConfirmDialog
@@ -319,9 +411,12 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
               subtitle="راجع المبلغ قبل إغلاق الطلب"
               size="form"
             >
-              <AppListItem title="المبلغ المطلوب" meta={money(expectedCollect)} />
+              <AppListItem title="المبلغ المطلوب من العميل" meta={money(expectedCollect)} />
+              {driverEarning > 0 ? (
+                <AppListItem title="توريد متوقع للخزنة بعد أجر المندوب" meta={money(handoverPreview)} />
+              ) : null}
               <AppInput
-                label="المبلغ المحصّل"
+                label="المبلغ المحصّل من العميل"
                 value={collectedAmount}
                 onChangeText={setCollectedAmount}
                 keyboardType="decimal-pad"
@@ -331,11 +426,17 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
                   <AppBanner
                     tone={canWaivePartial ? 'warning' : 'danger'}
                     message={canWaivePartial
-                      ? `يوجد فرق ${money(Math.max(0, expectedCollect - parsedCollection))}. يلزم سبب إداري واضح قبل الاعتماد.`
-                      : 'لا تملك صلاحية اعتماد تحصيل جزئي.'}
+                      ? `يوجد فرق ${money(Math.max(0, expectedCollect - parsedCollection))}. يلزم تأكيد الإعفاء وسبب إداري واضح قبل الاعتماد.`
+                      : 'لا تملك صلاحية اعتماد تحصيل جزئي أو إعفاء.'}
                   />
+                  {canWaivePartial ? (
+                    <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+                      <Text style={[styles.hint, { flex: 1 }]}>أعتمد الإعفاء عن فرق التحصيل</Text>
+                      <AppSwitch value={waiverConfirmed} onValueChange={setWaiverConfirmed} />
+                    </View>
+                  ) : null}
                   <AppInput
-                    label="سبب فرق التحصيل"
+                    label="سبب فرق التحصيل *"
                     value={collectionNote}
                     onChangeText={setCollectionNote}
                     multiline
@@ -354,14 +455,14 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
               <AppBanner
                 tone="info"
                 icon="account-balance-wallet"
-                message="عند التأكيد يثبت الخادم التحصيل وحالة الدين وعهدة السائق؛ لا تُحسب هذه القيم محليًا."
+                message="عند التأكيد يثبت الخادم التحصيل وحالة الدين وعهدة المندوب؛ لا تُحسب هذه القيم محليًا."
               />
               <View style={styles.actionGroup}>
                 <AppButton
                   title="تأكيد التسليم والتحصيل"
-                  onPress={() => void confirmCodCollection(refresh, expectedCollect)}
+                  onPress={() => void confirmCodCollection(refresh, expectedCollect, driverEarning)}
                   loading={busy}
-                  disabled={busy || (isPartialCollection && (!canWaivePartial || collectionNote.trim().length < 10))}
+                  disabled={busy || !isValidParsed || (isPartialCollection && (!canWaivePartial || !waiverConfirmed || collectionNote.trim().length < 10))}
                 />
                 <AppButton title="رجوع" variant="secondary" onPress={resetCodSheet} disabled={busy} />
               </View>

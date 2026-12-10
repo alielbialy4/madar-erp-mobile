@@ -6,14 +6,18 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { purchasesAPI, purchaseReturnsAPI } from '@/api/purchases';
 import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
-import { AppButton, AppInput, AppListItem, AppSectionHeader, AppSelect } from '@/components/ui';
+import { AppButton, AppDatePicker, AppInput, AppListItem, AppSelect, AppSwitch } from '@/components/ui';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar, FinancialRow } from '@/components/madar';
 import { ConfirmDialog, AppErrorState, AppBanner, useToast } from '@/components/feedback';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useAuthStore } from '@/store/authStore';
-import { canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
+import { useBranchStore } from '@/store/branchStore';
+import { canCreateSupplierPayment, canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
+import { buildSupplierPaymentReversePayload } from '@/utils/supplierPaymentPayload';
+import { purchaseStatusLabel } from '@/utils/supplierPaymentLabels';
 import { extractArray } from '@/utils/data';
 import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -53,7 +57,12 @@ export function PurchaseDetail({
   embedded?: boolean;
 }) {
   const toast = useToast();
+  const { can } = usePermissions();
   const user = useAuthStore((s) => s.user);
+  const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
+  const canManagePurchases = can(['manage_purchases', 'access_admin_routes']);
+  const canCreateReturn = can(['manage_purchases', 'create_purchase_returns', 'access_admin_routes']);
+  const canPay = canCreateSupplierPayment(user);
   const canReverse = canReverseSupplierPayment(user);
 
   const loadPurchase = useCallback(() => purchasesAPI.getById(id), [id]);
@@ -69,23 +78,36 @@ export function PurchaseDetail({
 
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState('');
+  const [payDate, setPayDate] = useState(todayLocalDateString);
+  const [payReferenceNo, setPayReferenceNo] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+  const [payBranchId, setPayBranchId] = useState<string | undefined>(activeBranchId ?? undefined);
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payConfirm, setPayConfirm] = useState(false);
+  const payClientUuidRef = useRef<string | null>(null);
 
   const [creditOpen, setCreditOpen] = useState(false);
   const [creditAmount, setCreditAmount] = useState('');
+  const [creditDate, setCreditDate] = useState(todayLocalDateString);
   const [creditNotes, setCreditNotes] = useState('');
   const [creditSubmitting, setCreditSubmitting] = useState(false);
   const [availableCredit, setAvailableCredit] = useState(0);
+  const creditClientUuidRef = useRef<string | null>(null);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const [reverseTarget, setReverseTarget] = useState<Record<string, unknown> | null>(null);
   const [reverseReason, setReverseReason] = useState('');
+  const [reverseConfirm, setReverseConfirm] = useState(false);
+  const [reverseNeedsCashReturn, setReverseNeedsCashReturn] = useState(false);
+  const [reverseCashReturned, setReverseCashReturned] = useState(false);
+  const [reverseCashReturnRef, setReverseCashReturnRef] = useState('');
+  const [reverseError, setReverseError] = useState<string | null>(null);
   const [reverseSubmitting, setReverseSubmitting] = useState(false);
+  const reverseClientUuidRef = useRef<string | null>(null);
 
   const deletedRef = useRef(false);
   const firstFocusRef = useRef(true);
@@ -106,17 +128,33 @@ export function PurchaseDetail({
   useEffect(() => {
     let cancelled = false;
     financialAccountsAPI
-      .paymentSources({ operation: 'purchase_payment', include_unavailable: true })
+      .paymentSources({
+        operation: 'purchase_payment',
+        branch_id: payBranchId,
+        include_unavailable: true,
+      })
       .then((response) => {
-        if (!cancelled) setPaymentSources(extractArray<PaymentSource>(response));
+        if (!cancelled) {
+          const list = extractArray<PaymentSource>(response);
+          setPaymentSources(list);
+          const available = list.filter((s) => s.is_available !== false);
+          setPaymentAccountId((prev) => {
+            if (prev && available.some((s) => String(s.id) === prev)) return prev;
+            const preferred = available.find((s) => s.is_default) ?? available[0];
+            return preferred?.id ? String(preferred.id) : '';
+          });
+        }
       })
       .catch(() => {
-        if (!cancelled) setPaymentSources([]);
+        if (!cancelled) {
+          setPaymentSources([]);
+          setPaymentAccountId('');
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [payBranchId]);
 
   const availablePaymentSources = paymentSources.filter((source) => source.is_available !== false);
   const paymentAccountOptions = availablePaymentSources.map((source) => ({
@@ -124,30 +162,48 @@ export function PurchaseDetail({
     value: String(source.id),
   }));
 
-  useEffect(() => {
-    if (!paymentAccountId && availablePaymentSources[0]?.id) {
-      setPaymentAccountId(
-        String(availablePaymentSources.find((source) => source.is_default)?.id ?? availablePaymentSources[0].id),
-      );
-    }
-  }, [availablePaymentSources, paymentAccountId]);
+  const openPayModal = (remaining: number, branchId?: string) => {
+    if (branchId && branchId !== payBranchId) setPayBranchId(branchId);
+    setPayAmount(remaining > 0 ? String(Number(remaining.toFixed(2))) : '');
+    setPayDate(todayLocalDateString());
+    setPayReferenceNo('');
+    setPayNotes('');
+    payClientUuidRef.current = null;
+    setPayOpen(true);
+  };
 
-  const recordPayment = async (refresh: () => void) => {
+  const recordPayment = async (refresh: () => void, remaining: number) => {
     setPayConfirm(false);
+    const val = Number(payAmount);
+    if (!Number.isFinite(val) || val <= 0) {
+      toast.error('أدخل مبلغاً صالحاً');
+      return;
+    }
+    if (val > remaining + 0.01) {
+      toast.error('المبلغ يتجاوز المتبقي على الفاتورة');
+      return;
+    }
+    if (!payClientUuidRef.current) payClientUuidRef.current = createUuid();
     setPaySubmitting(true);
     try {
       const paymentSource = availablePaymentSources.find((source) => String(source.id) === paymentAccountId);
       await purchasesAPI.addPayment(id, {
-        client_uuid: createUuid(),
-        amount: Number(payAmount),
-        payment_date: todayLocalDateString(),
+        client_uuid: payClientUuidRef.current,
+        amount: val,
+        payment_date: payDate || todayLocalDateString(),
         financial_account_id: paymentAccountId || undefined,
-        payment_branch_id: paymentSource?.branch_id ?? undefined,
+        payment_method: paymentSource?.payment_method ?? undefined,
+        payment_branch_id: paymentSource?.branch_id ?? payBranchId ?? undefined,
         vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? undefined : undefined,
+        ...(payReferenceNo.trim() ? { reference_no: payReferenceNo.trim() } : {}),
+        ...(payNotes.trim() ? { notes: payNotes.trim() } : {}),
       });
+      payClientUuidRef.current = null;
       toast.success('تم تسجيل الدفعة');
       setPayOpen(false);
       setPayAmount('');
+      setPayReferenceNo('');
+      setPayNotes('');
       refresh();
       paymentsRes.refresh();
     } catch (err) {
@@ -157,20 +213,30 @@ export function PurchaseDetail({
     }
   };
 
-  const applySupplierCredit = async (refresh: () => void) => {
+  const applySupplierCredit = async (refresh: () => void, remaining: number) => {
     const val = Number(creditAmount);
     if (!Number.isFinite(val) || val <= 0) {
       toast.error('أدخل مبلغاً صالحاً');
       return;
     }
+    if (val > availableCredit + 0.0001) {
+      toast.error('المبلغ أكبر من الرصيد الدائن المتاح للمورد');
+      return;
+    }
+    if (val > remaining + 0.01) {
+      toast.error('المبلغ يتجاوز المتبقي على الفاتورة');
+      return;
+    }
+    if (!creditClientUuidRef.current) creditClientUuidRef.current = createUuid();
     setCreditSubmitting(true);
     try {
       await supplierPaymentsAPI.applyPurchaseCredit(id, {
-        client_uuid: createUuid(),
+        client_uuid: creditClientUuidRef.current,
         amount: val,
-        allocated_at: todayLocalDateString(),
+        allocated_at: creditDate || todayLocalDateString(),
         notes: creditNotes.trim() || undefined,
       });
+      creditClientUuidRef.current = null;
       toast.success('تم تطبيق رصيد المورد الدائن على الفاتورة');
       setCreditOpen(false);
       setCreditAmount('');
@@ -186,40 +252,83 @@ export function PurchaseDetail({
 
   const submitReversePayment = async (refresh: () => void) => {
     if (!reverseTarget) return;
-    if (!reverseReason.trim()) {
-      toast.error('أدخل سبب عكس الدفعة');
+    const isLegacyPayment =
+      reverseTarget.source_table === 'payments' ||
+      (reverseTarget.source_table !== 'supplier_payments' &&
+        !reverseTarget.supplier_payment_id &&
+        Boolean(reverseTarget.purchase_payment_id));
+    const cashReq = !isLegacyPayment && (Boolean(reverseTarget.cash_return_required) || reverseNeedsCashReturn);
+    const built = buildSupplierPaymentReversePayload({
+      reason: reverseReason,
+      clientUuid: reverseClientUuidRef.current ?? (reverseClientUuidRef.current = createUuid()),
+      cashReturnRequired: cashReq,
+      cashReturned: reverseCashReturned,
+      cashReturnReference: reverseCashReturnRef,
+    });
+    if (!built.ok) {
+      const msg =
+        built.error === 'cash_return_required'
+          ? 'يجب تأكيد استرداد النقدية للخزنة قبل عكس هذه الدفعة'
+          : 'سبب العكس مطلوب (٣ أحرف على الأقل)';
+      setReverseError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (!reverseConfirm) {
+      setReverseError(null);
+      setReverseConfirm(true);
       return;
     }
     setReverseSubmitting(true);
+    setReverseError(null);
     try {
-      const supplierPaymentId = reverseTarget.supplier_payment_id ?? (reverseTarget.payment_type === 'supplier_payment' ? reverseTarget.id : null);
-      const legacyPaymentId = reverseTarget.purchase_payment_id ?? reverseTarget.id;
-      const payload = { reason: reverseReason.trim(), client_uuid: createUuid() };
-      if (supplierPaymentId) {
-        await supplierPaymentsAPI.reverse(String(supplierPaymentId), payload);
+      if (isLegacyPayment) {
+        const legacyPaymentId = reverseTarget.source_id ?? reverseTarget.purchase_payment_id ?? reverseTarget.id;
+        await purchasesAPI.reverseLegacyPayment(id, String(legacyPaymentId), {
+          reason: built.payload.reason,
+          client_uuid: built.payload.client_uuid,
+        });
       } else {
-        await purchasesAPI.reverseLegacyPayment(id, String(legacyPaymentId), payload);
+        const supplierPaymentId = reverseTarget.source_id ?? reverseTarget.supplier_payment_id ?? reverseTarget.id;
+        await supplierPaymentsAPI.reverse(String(supplierPaymentId), built.payload);
       }
+      reverseClientUuidRef.current = null;
       toast.success('تم عكس الدفعة');
       setReverseTarget(null);
+      setReverseConfirm(false);
+      setReverseNeedsCashReturn(false);
+      setReverseCashReturned(false);
+      setReverseCashReturnRef('');
       setReverseReason('');
       refresh();
       paymentsRes.refresh();
     } catch (err) {
-      toast.error(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      if (normalized.code === 'cash_return_required' || String(normalized.message).includes('cash_return')) {
+        setReverseNeedsCashReturn(true);
+        setReverseConfirm(false);
+      }
+      setReverseError(normalized.message);
+      toast.error(normalized.message);
     } finally {
       setReverseSubmitting(false);
     }
   };
 
-  const openCreditModal = async (supplierId: number, remaining: number) => {
+  const openCreditModal = async (supplierId: number, remaining: number, branchId?: string) => {
     try {
-      const res = await supplierPaymentsAPI.getAvailableCredit(supplierId);
+      const res = await supplierPaymentsAPI.getAvailableCredit(
+        supplierId,
+        branchId ? { branch_id: branchId } : undefined,
+      );
       const data = ((res as Record<string, unknown>).data ?? res) as Record<string, unknown>;
       const avail = Number(data?.available_credit ?? 0);
       setAvailableCredit(avail);
       const suggested = Math.min(avail, remaining);
-      setCreditAmount(suggested > 0 ? String(suggested.toFixed(2)) : '');
+      setCreditAmount(suggested > 0 ? String(Number(suggested.toFixed(2))) : '');
+      setCreditDate(todayLocalDateString());
+      setCreditNotes('');
+      creditClientUuidRef.current = null;
       setCreditOpen(true);
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -243,7 +352,7 @@ export function PurchaseDetail({
         { label: 'الإجمالي', value: (item) => money(item.total ?? item.subtotal ?? 0) },
         { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
         { label: 'مرتجعات مكتملة', value: (item) => money(item.completed_returns_sum ?? 0) },
-        { label: 'الحالة', value: (item) => String(item.status ?? '—') },
+        { label: 'الحالة', value: (item) => purchaseStatusLabel(String(item.status ?? '')) },
         { label: 'ملاحظات', value: (item) => String(item.notes ?? '—') },
       ]}
     >
@@ -253,29 +362,45 @@ export function PurchaseDetail({
         const paid = Number(purchase.paid ?? 0);
         const remaining = purchaseRemainingAmount(purchase as Parameters<typeof purchaseRemainingAmount>[0]);
         const items = Array.isArray(purchase.items) ? purchase.items : [];
-        const supplierId = Number((purchase.supplier as { id?: number } | undefined)?.id ?? purchase.supplier_id ?? 0);
-        const canDelete = returnItems.length === 0 && paid <= 0.0001 && paymentActivity.length === 0;
+        const supplierObj = purchase.supplier as { id?: number; name?: string } | undefined;
+        const supplierId = Number(supplierObj?.id ?? purchase.supplier_id ?? 0);
+        const supplierName = String(supplierObj?.name ?? purchase.supplier_name ?? 'مورد');
+        const purchaseBranchId =
+          String((purchase.branch as { id?: string } | undefined)?.id ?? purchase.branch_id ?? activeBranchId ?? '') ||
+          undefined;
+        if (purchaseBranchId && purchaseBranchId !== payBranchId) {
+          setTimeout(() => setPayBranchId(purchaseBranchId), 0);
+        }
+        const canDelete = canManagePurchases && returnItems.length === 0 && paid <= 0.0001 && paymentActivity.length === 0;
 
         return (
           <>
             <DocumentHeader
               title={String(purchase.invoice_number ?? purchase.reference_no ?? `شراء #${id}`)}
-              subtitle={String((purchase.supplier as { name?: string } | undefined)?.name ?? purchase.supplier_name ?? 'مورد')}
+              subtitle={supplierName}
               meta={purchase.purchase_date ? calendarDateText(String(purchase.purchase_date)) : dateText(String(purchase.created_at ?? ''))}
-              statusLabel={String(purchase.status ?? '—')}
+              statusLabel={purchaseStatusLabel(String(purchase.status ?? ''))}
               amount={total}
               currency="ج.م"
             />
             <QuickActionBar
               actions={[
-                { id: 'edit', label: 'تعديل', icon: 'pencil', onPress: () => navigation.navigate('EditPurchase', { id }) },
-                ...(remaining > 0.01
-                  ? [{ id: 'pay', label: 'تسجيل دفعة', icon: 'wallet' as const, onPress: () => setPayOpen(true), tone: 'accent' as const }]
+                ...(canManagePurchases
+                  ? [{ id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => navigation.navigate('EditPurchase', { id }) }]
                   : []),
-                ...(remaining > 0.01 && supplierId > 0
-                  ? [{ id: 'credit', label: 'رصيد المورد', icon: 'credit-card' as const, onPress: () => void openCreditModal(supplierId, remaining) }]
+                ...(canPay && remaining > 0.01
+                  ? [{ id: 'pay', label: 'تسجيل دفعة', icon: 'wallet' as const, onPress: () => openPayModal(remaining, purchaseBranchId), tone: 'accent' as const }]
                   : []),
-                { id: 'return', label: 'مرتجع', icon: 'arrow-u-up-left', onPress: () => navigation.navigate('CreatePurchaseReturn', { purchaseId: id }) },
+                ...(canPay && remaining > 0.01 && supplierId > 0
+                  ? [{ id: 'credit', label: 'رصيد المورد', icon: 'credit-card' as const, onPress: () => void openCreditModal(supplierId, remaining, purchaseBranchId) }]
+                  : []),
+                ...(canCreateReturn && String(purchase.status ?? '') !== 'returned'
+                  ? [{ id: 'return', label: 'مرتجع', icon: 'arrow-u-up-left' as const, onPress: () => navigation.navigate('CreatePurchaseReturn', { purchaseId: id }) }]
+                  : []),
+                ...(supplierId > 0
+                  ? [{ id: 'statement', label: 'كشف المورد', icon: 'receipt' as const, onPress: () => navigation.navigate('SupplierStatement', { id: supplierId, name: supplierName }) }]
+                  : []),
+                { id: 'movements', label: 'حركات المخزون', icon: 'swap-horizontal' as const, onPress: () => navigation.navigate('InventoryList', { type: 'movements' }) },
                 ...(canDelete
                   ? [{ id: 'delete', label: 'حذف', icon: 'trash' as const, onPress: () => setDeleteOpen(true), tone: 'danger' as const }]
                   : []),
@@ -354,7 +479,13 @@ export function PurchaseDetail({
                             size="sm"
                             variant="outline"
                             onPress={() => {
+                              reverseClientUuidRef.current = null;
                               setReverseReason('');
+                              setReverseConfirm(false);
+                              setReverseNeedsCashReturn(Boolean(event.cash_return_required));
+                              setReverseCashReturned(false);
+                              setReverseCashReturnRef('');
+                              setReverseError(null);
                               setReverseTarget(event);
                             }}
                           />
@@ -385,24 +516,38 @@ export function PurchaseDetail({
               <AppButton title="كل المرتجعات" variant="ghost" size="sm" onPress={() => navigation.navigate('PurchaseReturnsList')} />
             </MadarSection>
 
-            <AppBottomSheet visible={payOpen} onClose={() => setPayOpen(false)} title="دفعة على الفاتورة">
+            <AppBottomSheet visible={payOpen} onClose={() => !paySubmitting && setPayOpen(false)} title="دفعة على الفاتورة">
               <View style={{ gap: spacing.md }}>
+                <AppBanner tone="info" message={`المتبقي على الفاتورة: ${money(remaining)}`} />
                 <AppInput label="المبلغ" keyboardType="decimal-pad" value={payAmount} onChangeText={setPayAmount} />
+                <AppDatePicker label="تاريخ الدفع" value={payDate} onChange={setPayDate} />
                 <AppSelect label="حساب الدفع" value={paymentAccountId} options={paymentAccountOptions} onChange={setPaymentAccountId} />
-                <AppButton title="تسجيل" disabled={!payAmount || Number(payAmount) <= 0 || !paymentAccountId} onPress={() => setPayConfirm(true)} />
+                <AppInput label="رقم المرجع (اختياري)" value={payReferenceNo} onChangeText={setPayReferenceNo} />
+                <AppInput label="ملاحظات (اختياري)" value={payNotes} onChangeText={setPayNotes} multiline />
+                <AppButton
+                  title="تسجيل"
+                  disabled={!payAmount || Number(payAmount) <= 0 || Number(payAmount) > remaining + 0.01 || !paymentAccountId}
+                  onPress={() => setPayConfirm(true)}
+                />
               </View>
             </AppBottomSheet>
 
-            <AppBottomSheet visible={creditOpen} onClose={() => setCreditOpen(false)} title="تطبيق رصيد المورد الدائن">
+            <AppBottomSheet visible={creditOpen} onClose={() => !creditSubmitting && setCreditOpen(false)} title="تطبيق رصيد المورد الدائن">
               <View style={{ gap: spacing.md }}>
-                <AppBanner tone="info" message={`الرصيد الدائن المتاح للمورد: ${money(availableCredit)}`} />
+                <AppBanner tone="info" message={`الرصيد الدائن المتاح للمورد: ${money(availableCredit)} · المتبقي: ${money(remaining)}`} />
                 <AppInput label="المبلغ المراد تخصيصه" keyboardType="decimal-pad" value={creditAmount} onChangeText={setCreditAmount} />
+                <AppDatePicker label="تاريخ التخصيص" value={creditDate} onChange={setCreditDate} />
                 <AppInput label="ملاحظات" value={creditNotes} onChangeText={setCreditNotes} />
                 <AppButton
                   title="تطبيق الرصيد"
                   loading={creditSubmitting}
-                  disabled={!creditAmount || Number(creditAmount) <= 0}
-                  onPress={() => void applySupplierCredit(refresh)}
+                  disabled={
+                    !creditAmount ||
+                    Number(creditAmount) <= 0 ||
+                    Number(creditAmount) > availableCredit + 0.0001 ||
+                    Number(creditAmount) > remaining + 0.01
+                  }
+                  onPress={() => void applySupplierCredit(refresh, remaining)}
                 />
               </View>
             </AppBottomSheet>
@@ -412,10 +557,38 @@ export function PurchaseDetail({
                 <Text style={{ ...textStart }}>
                   {`سيتم عكس مبلغ ${money(reverseTarget?.amount ?? 0)}. لا يمكن التراجع بعد التنفيذ.`}
                 </Text>
-                <AppInput label="سبب العكس *" value={reverseReason} onChangeText={setReverseReason} multiline />
+                <AppInput
+                  label="سبب العكس *"
+                  value={reverseReason}
+                  onChangeText={(v) => {
+                    setReverseReason(v);
+                    setReverseConfirm(false);
+                  }}
+                  multiline
+                />
+                {Boolean(reverseTarget?.cash_return_required) || reverseNeedsCashReturn ? (
+                  <>
+                    <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+                      <Text style={{ ...textStart, flex: 1 }}>تم استرداد النقدية فعلياً للخزنة</Text>
+                      <AppSwitch
+                        value={reverseCashReturned}
+                        onValueChange={(val) => {
+                          setReverseCashReturned(val);
+                          setReverseConfirm(false);
+                        }}
+                      />
+                    </View>
+                    <AppInput
+                      label="مرجع استرداد النقدية (اختياري)"
+                      value={reverseCashReturnRef}
+                      onChangeText={setReverseCashReturnRef}
+                    />
+                  </>
+                ) : null}
+                {reverseError ? <AppBanner tone="danger" message={reverseError} /> : null}
                 <AppButton
-                  title="تأكيد العكس"
-                  variant="danger"
+                  title={reverseConfirm ? 'تأكيد العكس نهائياً' : 'متابعة'}
+                  variant={reverseConfirm ? 'danger' : 'primary'}
                   loading={reverseSubmitting}
                   onPress={() => void submitReversePayment(refresh)}
                 />
@@ -429,7 +602,7 @@ export function PurchaseDetail({
               confirmLabel="تسجيل"
               loading={paySubmitting}
               onCancel={() => setPayConfirm(false)}
-              onConfirm={() => void recordPayment(refresh)}
+              onConfirm={() => void recordPayment(refresh, remaining)}
             />
 
             <ConfirmDialog

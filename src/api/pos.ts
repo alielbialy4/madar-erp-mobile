@@ -35,9 +35,32 @@ export const posAPI = {
   ),
   createSale: (data: SalePayload) => post<Sale>('/pos/sales', data),
   getSales: (params?: Record<string, unknown>) => get<Sale[]>('/pos/sales', params),
+  soldItems: (params?: Record<string, unknown>) => get<Record<string, unknown>[]>('/pos/sales/sold-items', params),
   getSale: (id: number) => get<Sale>(`/pos/sales/${id}`),
   timeline: (id: number) => get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/pos/sales/${id}/timeline`),
-  refundSale: (id: number, data?: { client_uuid?: string }) => post(`/pos/sales/${id}/refund`, data),
+  settlePendingSale: (
+    saleId: number,
+    data: {
+      payment_type?: string;
+      paid?: number;
+      customer_id?: number | null;
+      notes?: string;
+    },
+  ) => post(`/pos/sales/${saleId}/settle`, data),
+  refundSale: (
+    id: number,
+    data?: {
+      reason?: string;
+      cash_refund_source?: 'drawer' | 'vault';
+      refund_channel?: string;
+      refund_vault_id?: string;
+      refund_financial_account_id?: string;
+      alternative_refund_reason?: string;
+      client_uuid?: string;
+      pos_register_id?: string;
+      register_session_id?: string;
+    },
+  ) => post(`/pos/sales/${id}/refund`, data),
   partialRefund: (saleId: number, data: {
     client_uuid?: string;
     items: { sale_item_id: number; quantity: number; restock?: boolean }[];
@@ -49,6 +72,8 @@ export const posAPI = {
     refund_financial_account_id?: string;
     refund_channel?: 'cash' | 'card' | 'instapay' | 'electronic_wallet' | 'vodafone_cash' | 'bank_transfer' | 'payment_gateway';
     alternative_refund_reason?: string;
+    pos_register_id?: string;
+    register_session_id?: string;
   }) => post(`/pos/sales/${saleId}/partial-refund`, data),
   previewPartialRefund: (saleId: number, items: { sale_item_id: number; quantity: number }[]) =>
     post<RefundPreview>(`/pos/sales/${saleId}/partial-refund/preview`, { items }),

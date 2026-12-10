@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { salesAPI } from '@/api/sales';
+import { customersAPI } from '@/api/customers';
+import { shiftsAPI } from '@/api/shifts';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
 import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
@@ -9,10 +11,13 @@ import { SaleDetail } from '@/screens/sales/SaleDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
+import { useBranchStore } from '@/store/branchStore';
 import { isTablet } from '@/constants/responsive';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
-import { money } from '@/utils/format';
+import { extractArray } from '@/utils/data';
+import { dateText, money } from '@/utils/format';
+import { buildSalesListParams, countSalesListFilters } from '@/utils/salesListFilters';
 import type { Sale } from '@/types/api';
 
 const STATUS_OPTIONS = [
@@ -28,6 +33,7 @@ const PAYMENT_OPTIONS = [
   { label: 'كل طرق الدفع', value: '' },
   { label: 'نقدي', value: 'cash' },
   { label: 'بطاقة', value: 'card' },
+  { label: 'محفظة العميل', value: 'wallet' },
   { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
   { label: 'إنستا باي', value: 'instapay' },
   { label: 'آجل / حساب عميل', value: 'credit' },
@@ -41,8 +47,14 @@ const ORDER_TYPE_OPTIONS = [
   { label: 'صالة', value: 'dine_in' },
   { label: 'تيك أواي', value: 'takeaway' },
   { label: 'توصيل', value: 'delivery' },
-  { label: 'طلب خارجي', value: 'external' },
-  { label: 'مبيعات مباشرة', value: 'walk_in' },
+];
+
+const SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'sale_date:desc' },
+  { label: 'الأقدم أولاً', value: 'sale_date:asc' },
+  { label: 'الأعلى إجمالياً', value: 'total:desc' },
+  { label: 'الأقل إجمالياً', value: 'total:asc' },
+  { label: 'رقم الفاتورة', value: 'invoice_number:desc' },
 ];
 
 function amount(value: unknown): number {
@@ -58,40 +70,128 @@ function isCompletedStatus(status: string | null | undefined): boolean {
 export function SalesScreen({ navigation }: { navigation: { navigate: (a: string, b?: object) => void } }) {
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const branches = useBranchStore((s) => s.branches);
+  const isGlobalView = viewMode === 'global' || !activeBranch?.id;
+
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('');
   const [orderTypeFilter, setOrderTypeFilter] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [userId, setUserId] = useState('');
+  const [shiftId, setShiftId] = useState('');
+  const [branchFilterId, setBranchFilterId] = useState('');
+  const [sortChoice, setSortChoice] = useState('sale_date:desc');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<string | undefined>();
-  const debounced = useDebouncedValue(query);
-  const listParams = useMemo(
-    () => ({
-      ...(debounced ? { search: debounced } : {}),
-      ...(statusFilter ? { status: statusFilter } : {}),
-      ...(paymentFilter ? { payment_type: paymentFilter } : {}),
-      ...(orderTypeFilter ? { order_type: orderTypeFilter } : {}),
-      ...(fromDate ? { from_date: fromDate } : {}),
-      ...(toDate ? { to_date: toDate } : {}),
-    }),
-    [debounced, fromDate, orderTypeFilter, paymentFilter, statusFilter, toDate],
+
+  const [customerOpts, setCustomerOpts] = useState<{ label: string; value: string }[]>([
+    { label: 'كل العملاء', value: '' },
+  ]);
+  const [userOpts, setUserOpts] = useState<{ label: string; value: string }[]>([
+    { label: 'كل الكاشيرية', value: '' },
+  ]);
+  const [shiftOpts, setShiftOpts] = useState<{ label: string; value: string }[]>([
+    { label: 'كل الورديات', value: '' },
+  ]);
+
+  const effectiveScopeBranchId = activeBranch?.id ?? (branchFilterId || undefined);
+
+  useEffect(() => {
+    customersAPI
+      .getAll({ per_page: 100 })
+      .then((res) => {
+        const rows = extractArray<{ id: number; name: string }>(res);
+        setCustomerOpts([
+          { label: 'كل العملاء', value: '' },
+          ...rows.map((r) => ({ label: String(r.name ?? r.id), value: String(r.id) })),
+        ]);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    shiftsAPI
+      .filterUsers(effectiveScopeBranchId ? { branch_id: effectiveScopeBranchId } : undefined)
+      .then((res) => {
+        const rows = extractArray<{ id: number; name: string }>(res);
+        setUserOpts([
+          { label: 'كل الكاشيرية', value: '' },
+          ...rows.map((r) => ({ label: String(r.name ?? r.id), value: String(r.id) })),
+        ]);
+      })
+      .catch(() => {});
+
+    shiftsAPI
+      .list({ per_page: 50, ...(effectiveScopeBranchId ? { branch_id: effectiveScopeBranchId } : {}) })
+      .then((res) => {
+        const rows = extractArray<Record<string, unknown>>(res);
+        setShiftOpts([
+          { label: 'كل الورديات', value: '' },
+          ...rows.map((row) => {
+            const id = String(row.id ?? '');
+            const cashier = (row.user as { name?: string } | undefined)?.name ?? '';
+            const opened = row.opened_at ? dateText(String(row.opened_at)) : '';
+            return {
+              label: [id ? `#${id.slice(0, 8)}` : 'وردية', cashier, opened].filter(Boolean).join(' · '),
+              value: id,
+            };
+          }),
+        ]);
+      })
+      .catch(() => {});
+  }, [effectiveScopeBranchId]);
+
+  const branchOpts = useMemo(
+    () => [
+      { label: 'كل الفروع', value: '' },
+      ...branches.map((b) => ({ label: String(b.name ?? b.id), value: String(b.id) })),
+    ],
+    [branches],
   );
+
+  const debounced = useDebouncedValue(query);
+  const filterState = useMemo(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
+      status: statusFilter,
+      payment_type: paymentFilter,
+      order_type: orderTypeFilter,
+      from_date: fromDate,
+      to_date: toDate,
+      customer_id: customerId,
+      user_id: userId,
+      shift_id: shiftId,
+      branch_id: isGlobalView ? branchFilterId : '',
+      sort_by,
+      sort_dir,
+    };
+  }, [branchFilterId, customerId, fromDate, isGlobalView, orderTypeFilter, paymentFilter, shiftId, sortChoice, statusFilter, toDate, userId]);
+
+  const listParams = useMemo(() => buildSalesListParams(debounced, filterState), [debounced, filterState]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Sale & Record<string, unknown>>(
     salesAPI.getAll,
     listParams,
   );
   useFocusRefresh(refresh);
 
-  const activeFilterCount = [statusFilter, paymentFilter, orderTypeFilter, fromDate, toDate].filter(Boolean).length;
+  const activeFilterCount = countSalesListFilters(filterState);
 
   const clearFilters = () => {
     setQuery('');
     setStatusFilter('');
     setPaymentFilter('');
     setOrderTypeFilter('');
+    setCustomerId('');
+    setUserId('');
+    setShiftId('');
+    setBranchFilterId('');
+    setSortChoice('sale_date:desc');
     setFromDate('');
     setToDate('');
   };
@@ -192,9 +292,16 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
 
       <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية الفواتير" size="form">
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          {isGlobalView ? (
+            <AppSelect label="الفرع" value={branchFilterId} options={branchOpts} onChange={setBranchFilterId} />
+          ) : null}
           <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />
           <AppSelect label="طريقة الدفع" value={paymentFilter} options={PAYMENT_OPTIONS} onChange={setPaymentFilter} />
           <AppSelect label="نوع الطلب" value={orderTypeFilter} options={ORDER_TYPE_OPTIONS} onChange={setOrderTypeFilter} />
+          <AppSelect label="العميل" value={customerId} options={customerOpts} onChange={setCustomerId} />
+          <AppSelect label="الكاشير" value={userId} options={userOpts} onChange={setUserId} />
+          <AppSelect label="الوردية" value={shiftId} options={shiftOpts} onChange={setShiftId} />
+          <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTIONS} onChange={setSortChoice} />
           <AppDateRangePicker
             fromDate={fromDate}
             toDate={toDate}

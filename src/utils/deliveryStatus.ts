@@ -10,9 +10,18 @@ export const DELIVERY_STATUS_LABELS: Record<string, string> = {
 };
 
 export const DELIVERY_NEXT_STATUS: Record<string, { value: string; label: string }[]> = {
-  pending: [{ value: 'assigned', label: 'تعيين سائق' }],
-  assigned: [{ value: 'picked_up', label: 'تم الاستلام' }],
-  picked_up: [{ value: 'in_transit', label: 'في الطريق' }],
+  pending: [{ value: 'assigned', label: 'تعيين مندوب' }],
+  assigned: [
+    { value: 'picked_up', label: 'تم الاستلام' },
+    { value: 'in_transit', label: 'في الطريق' },
+    { value: 'delivered', label: 'تم التوصيل' },
+    { value: 'failed', label: 'فشل التوصيل' },
+  ],
+  picked_up: [
+    { value: 'in_transit', label: 'في الطريق' },
+    { value: 'delivered', label: 'تم التوصيل' },
+    { value: 'failed', label: 'فشل التوصيل' },
+  ],
   in_transit: [
     { value: 'delivered', label: 'تم التوصيل' },
     { value: 'failed', label: 'فشل التوصيل' },

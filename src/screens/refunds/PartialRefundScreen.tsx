@@ -13,6 +13,7 @@ import { AppBanner, ConfirmDialog, AppLoadingState, AppErrorState, AppEmptyState
 import { FinancialRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { usePermissions } from '@/hooks/usePermissions';
 import { extractArray } from '@/utils/data';
 import { dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -35,6 +36,8 @@ type RefundLine = {
 };
 
 export function PartialRefundScreen({ route, navigation }: { route: any; navigation: any }) {
+  const { can } = usePermissions();
+  const canVoid = can(['void_receipt', 'access_admin_routes']);
   const rawSaleId = route?.params?.saleId;
   const [pickedSaleId, setPickedSaleId] = useState<number | null>(
     rawSaleId ? Number(rawSaleId) : null,
@@ -46,6 +49,14 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
   const [salesRows, setSalesRows] = useState<Record<string, unknown>[]>([]);
   const debouncedSearch = useDebouncedValue(search);
   const toast = useToast();
+
+  if (!canVoid) {
+    return (
+      <AppScreen title="إنشاء مرتجع بيع" onBack={navigation.goBack}>
+        <AppErrorState message="ليست لديك صلاحية إنشاء مرتجع مبيعات." onRetry={navigation.goBack} />
+      </AppScreen>
+    );
+  }
 
   useEffect(() => {
     if (rawSaleId) setPickedSaleId(Number(rawSaleId));
@@ -117,7 +128,7 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
               {salesRows.map((row, idx) => {
                 const sid = Number(row.id ?? 0);
                 const status = String(row.status ?? '');
-                const alreadyRefunded = status === 'refunded' || status === 'cancelled';
+                const eligible = status === 'completed' || status === 'partially_refunded';
                 const inv = String(row.invoice_number ?? `#${sid}`);
                 const cust = (row.customer as { name?: string } | undefined)?.name ?? 'عميل نقدي';
                 const dt = row.created_at ? dateText(String(row.created_at)) : '';
@@ -130,15 +141,15 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
                     currency="ج.م"
                     status={
                       <AppBadge
-                        label={alreadyRefunded ? 'مسترد بالكامل' : 'قابلة للاسترداد'}
-                        tone={alreadyRefunded ? 'neutral' : 'info'}
+                        label={eligible ? 'قابلة للاسترداد' : 'غير متاحة للاسترداد'}
+                        tone={eligible ? 'info' : 'neutral'}
                       />
                     }
                     showDivider={idx < salesRows.length - 1}
                     onPress={() => {
                       if (!sid) return;
-                      if (alreadyRefunded) {
-                        toast.error('تم استرداد هذه الفاتورة بالكامل');
+                      if (!eligible) {
+                        toast.error('لا يمكن استرداد فاتورة غير مكتملة أو مستردة بالكامل');
                         return;
                       }
                       setPickedSaleId(sid);
@@ -157,6 +168,8 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
 
 function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any }) {
   const c = useColors();
+  const { can } = usePermissions();
+  const canRefundAlternative = can(['refund_to_alternative_account', 'access_admin_routes']);
   const branchId = useBranchStore((s) => s.activeBranch?.id);
   const loader = useCallback(() => salesAPI.getById(saleId), [saleId]);
   const { data: sale, loading, error, reload } = useAsyncResource<Sale>(loader);
@@ -164,7 +177,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
   const [lines, setLines] = useState<Record<number, RefundLine>>({});
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
-  const [refundMethod, setRefundMethod] = useState<'cash' | 'wallet' | 'original_account' | 'alternative_account'>('original_account');
+  const [refundMethod, setRefundMethod] = useState<'cash' | 'original_account' | 'alternative_account'>('original_account');
   const [cashRefundSource, setCashRefundSource] = useState<'drawer' | 'vault'>('drawer');
   const [refundSources, setRefundSources] = useState<PaymentSource[]>([]);
   const [refundAccountId, setRefundAccountId] = useState('');
@@ -182,13 +195,20 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
   const submitLockRef = useRef(false);
   const clientUuidRef = useRef<string | null>(null);
 
+  const saleBranchId = String(
+    (sale as (Sale & { branch_id?: string | null; branch?: { id?: string | null } }) | null)?.branch_id ??
+    (sale as (Sale & { branch?: { id?: string | null } }) | null)?.branch?.id ??
+    branchId ??
+    '',
+  );
+
   useEffect(() => {
-    if (!branchId) return;
+    if (!saleBranchId) return;
     let active = true;
     void financialAccountsAPI
-      .paymentSources({ operation: 'refund', branch_id: branchId, include_unavailable: true })
+      .paymentSources({ operation: 'refund', branch_id: saleBranchId, include_unavailable: true })
       .then((response) => {
-        if (active) setRefundSources(response.data ?? []);
+        if (active) setRefundSources(extractArray<PaymentSource>(response));
       })
       .catch(() => {
         if (active) setRefundSources([]);
@@ -196,7 +216,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
     return () => {
       active = false;
     };
-  }, [branchId]);
+  }, [saleBranchId]);
 
   const isElectronicSale = ['card', 'electronic_wallet', 'instapay', 'vodafone_cash'].includes(
     String(sale?.payment_type ?? '').toLowerCase(),
@@ -310,13 +330,33 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
   if (error || !sale) return <AppScreen title="استرداد جزئي" onBack={navigation.goBack}><AppErrorState message={error || 'لم يتم العثور على البيع'} onRetry={reload} /></AppScreen>;
 
   const items = (sale.items ?? []) as Record<string, any>[];
-  const hasCustomer = Boolean(sale.customer);
+  const paymentTypeLower = String(sale?.payment_type ?? '').toLowerCase();
+  const requiresCashPayout = (sale as Sale & { refund_requires_cash_payout?: boolean }).refund_requires_cash_payout === true;
+  const usesDrawerSession =
+    (refundMethod === 'cash' && cashRefundSource === 'drawer') ||
+    (refundMethod === 'original_account' && !isElectronicSale && (paymentTypeLower === 'cash' || requiresCashPayout));
 
   const getLine = (itemId: number): RefundLine => lines[itemId] ?? { saleItemId: itemId, quantity: 0, restock: true };
 
   const setQuantity = (itemId: number, qty: number, maxQty: number) => {
     const clamped = Math.max(0, Math.min(qty, maxQty));
     setLines((prev) => ({ ...prev, [itemId]: { ...getLine(itemId), quantity: clamped } }));
+  };
+
+  const selectAllAvailable = () => {
+    const next: Record<number, RefundLine> = {};
+    for (const item of items) {
+      const id = Number(item.id);
+      const orig = Number(item.quantity ?? 0);
+      const refd = Number(item.refunded_quantity ?? 0);
+      const avail = item.remaining_quantity != null ? Math.max(0, Number(item.remaining_quantity)) : Math.max(0, orig - refd);
+      next[id] = { saleItemId: id, quantity: avail, restock: lines[id]?.restock ?? true };
+    }
+    setLines(next);
+  };
+
+  const clearAllSelected = () => {
+    setLines({});
   };
 
   const toggleRestock = (itemId: number) => {
@@ -357,7 +397,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
       setSubmitNotice({ message: 'سبب استخدام الحساب البديل مطلوب.', tone: 'danger' });
       return;
     }
-    if (refundMethod === 'cash' && cashRefundSource === 'drawer' && drawerBlocked) {
+    if (usesDrawerSession && drawerBlocked) {
       setSubmitNotice({ message: 'اختر درجاً مفتوحاً لرد النقد.', tone: 'danger' });
       return;
     }
@@ -371,8 +411,9 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
   const methodOptions = [
     { label: 'الحساب الأصلي', value: 'original_account' },
     { label: 'نقدي', value: 'cash' },
-    ...(availableRefundSources.length > 0 ? [{ label: 'حساب بديل', value: 'alternative_account' }] : []),
-    ...(hasCustomer ? [{ label: 'محفظة العميل', value: 'wallet' }] : []),
+    ...(canRefundAlternative && availableRefundSources.length > 0
+      ? [{ label: 'حساب بديل', value: 'alternative_account' }]
+      : []),
   ];
 
   const submit = async () => {
@@ -405,7 +446,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
               alternative_refund_reason: reason.trim() || undefined,
             }
           : {}),
-        ...(refundMethod === 'cash' && cashRefundSource === 'drawer'
+        ...(usesDrawerSession
           ? await registerMoneyContextFromSession(payoutSession)
           : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
       });
@@ -414,9 +455,9 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
       setConfirmOpen(false);
       setDrawerElectronicConfirmOpen(false);
       await reload();
-      if (branchId) {
+      if (saleBranchId) {
         const refundId = Number((response as any)?.data?.id ?? 0) || undefined;
-        const printResult = await printSaleReceiptLocal(saleId, branchId, {
+        const printResult = await printSaleReceiptLocal(saleId, saleBranchId, {
           isReprint: true,
           documentTitle: 'مستند مرتجع',
           asRefund: true,
@@ -458,7 +499,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
           title={hasItems ? `مراجعة رد ${money(totalRefund)}` : 'اختر أصنافًا للاسترداد'}
           variant="danger"
           onPress={openSubmitConfirm}
-          disabled={!hasItems || submitting || previewLoading || !currentRefundPreview || Boolean(previewError) || (refundMethod === 'cash' && cashRefundSource === 'drawer' && drawerBlocked)}
+          disabled={!hasItems || submitting || previewLoading || !currentRefundPreview || Boolean(previewError) || (usesDrawerSession && drawerBlocked)}
           loading={submitting}
           fullWidth
         />
@@ -495,6 +536,14 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
           subtitle="الحد المتاح يراعي أي مرتجعات سابقة لهذه الفاتورة"
           icon="assignment-return"
         >
+          {items.length > 0 ? (
+            <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
+              <AppButton title="تحديد الكل" size="sm" variant="secondary" onPress={selectAllAvailable} />
+              {hasItems ? (
+                <AppButton title="مسح التحديد" size="sm" variant="outline" onPress={clearAllSelected} />
+              ) : null}
+            </View>
+          ) : null}
           {items.length === 0 ? (
             <Text style={styles.emptyText}>لا توجد أصناف</Text>
           ) : (
@@ -594,11 +643,12 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
               onChange={(v) => setCashRefundSource(v as 'drawer' | 'vault')}
             />
           ) : null}
-          {refundMethod === 'cash' && cashRefundSource === 'drawer' ? (
+          {usesDrawerSession ? (
             <RegisterDrawerSessionPicker
               visible
               required
               saleId={saleId}
+              branchId={saleBranchId || null}
               value={payoutSessionId}
               onChange={(id, session) => {
                 setPayoutSessionId(id);
@@ -663,9 +713,8 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
         title="تأكيد الاسترداد الجزئي"
         message={`الأثر المالي المتوقع: استرداد ${money(totalRefund)} إلى ${
           refundMethod === 'cash' ? (cashRefundSource === 'drawer' ? 'درج الوردية' : 'الخزنة/حساب مالي')
-            : refundMethod === 'wallet' ? 'محفظة العميل'
-              : refundMethod === 'original_account' ? 'حساب الدفع الأصلي'
-                : 'حساب بديل'
+            : refundMethod === 'original_account' ? 'حساب الدفع الأصلي'
+              : 'حساب بديل'
         }. الخادم يثبت المبلغ النهائي. هل تؤكد التنفيذ؟`}
         confirmLabel="تنفيذ الاسترداد"
         onConfirm={submit}

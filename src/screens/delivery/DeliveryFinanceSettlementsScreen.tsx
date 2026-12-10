@@ -19,7 +19,7 @@ import type { ListParams } from '@/types/api';
 export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: any }) {
   const toast = useToast();
   const { can } = usePermissions();
-  const canExport = can(['export_data', 'access_admin_routes']);
+  const canExport = can('export_data');
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -34,7 +34,7 @@ export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: a
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [drivers, setDrivers] = useState<{ label: string; value: string }[]>([
-    { label: 'كل السائقين', value: '' },
+    { label: 'كل المندوبين', value: '' },
   ]);
 
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
@@ -52,7 +52,7 @@ export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: a
       .then((res) => {
         const list = extractArray<Record<string, unknown>>(res);
         setDrivers([
-          { label: 'كل السائقين', value: '' },
+          { label: 'كل المندوبين', value: '' },
           ...list.map((d) => ({ label: String(d.name ?? d.id), value: String(d.id) })),
         ]);
       })
@@ -169,7 +169,7 @@ export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: a
         }
         hero={{
           eyebrow: 'مالية التوصيل',
-          title: 'سجل تسويات السائقين',
+          title: 'سجل تسويات المندوبين',
           subtitle: 'مراجعة المبالغ المستلمة مقارنةً بالمستحقات وجهة الإيداع',
           stats: [
             { label: 'إجمالي المستلم', value: money(totals.total_amount_received ?? 0), tone: 'success' },
@@ -191,15 +191,17 @@ export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: a
           const diff = Number(row.difference ?? 0);
           const hasDiff = Boolean(row.has_difference) || Math.abs(diff) > 0.009;
           const dest = asText(row.deposit_destination_name ?? row.vault_name, 'درج / خزنة');
+          const delayHours = Number(row.settlement_delay_hours ?? row.settlement_delay ?? 0);
           return (
             <FinancialRow
               key={String(row.id ?? i)}
-              primary={`${asText(row.driver_name, 'سائق')} · ${asText(row.settlement_code, `#${asText(row.id)}`)}`}
+              primary={`${asText(row.driver_name, 'مندوب')} · ${asText(row.settlement_code, `#${asText(row.id)}`)}`}
               secondary={`${dest} · ${numberText(Number(row.deliveries_count ?? 0))} طلب`}
               meta={[
                 dateText(asText(row.settled_at ?? row.created_at, '')),
+                delayHours > 0 ? `تأخير ${numberText(Math.round(delayHours))} س` : null,
                 hasDiff ? `فرق ${money(diff)}` : 'مطابق',
-              ].join(' · ')}
+              ].filter(Boolean).join(' · ')}
               amount={Number(row.amount_received ?? row.total_collected ?? 0)}
               currency="ج.م"
               amountTone="positive"
@@ -258,7 +260,7 @@ export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: a
               onChange={setBranchId}
             />
           ) : null}
-          <AppSelect label="السائق" value={driverId} options={drivers} onChange={setDriverId} />
+          <AppSelect label="المندوب" value={driverId} options={drivers} onChange={setDriverId} />
           <AppDateRangePicker
             title="فترة التسوية"
             fromDate={dateFrom}

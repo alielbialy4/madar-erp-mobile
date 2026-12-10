@@ -23,15 +23,18 @@ export function SaleInvoiceCard({ sale, onPress, selected }: Props) {
   const customer = sale.customer?.name ?? 'عميل نقدي';
   const total = amount(sale.total);
   const paid = amount(sale.paid);
-  const remaining = Math.max(0, total - paid);
+  const statusKey = String(sale.status ?? '').trim().toLowerCase();
+  const isZeroRemainingStatus = statusKey === 'cancelled' || statusKey === 'refunded';
+  const remaining = isZeroRemainingStatus ? 0 : Math.max(0, total - paid);
   const hasBalance = remaining > 0.01;
   const invoice = sale.invoice_number || `فاتورة #${sale.id}`;
+  const saleTimestamp = (sale as Sale & { sale_date?: string | null }).sale_date ?? sale.created_at;
 
   return (
     <OperationalRow
       primary={invoice}
-      secondary={`${customer} · ${dateText(sale.created_at)}`}
-      meta={`${paymentTypeLabel(sale.payment_type)}${hasBalance ? ` · متبقي ${money(remaining)}` : ' · مسددة'}`}
+      secondary={`${customer} · ${dateText(saleTimestamp)}`}
+      meta={`${paymentTypeLabel(sale.payment_type)}${isZeroRemainingStatus ? '' : hasBalance ? ` · متبقي ${money(remaining)}` : ' · مسددة'}`}
       statusLabel={saleStatusLabel(sale.status)}
       statusTone={saleStatusBadgeTone(sale.status)}
       amount={total}

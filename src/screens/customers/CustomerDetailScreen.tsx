@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { CommittedMutationContextError, MutationOutcomeUnknownContextError } from '@/api/client';
 import { textStart, flexRow } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
-import { customersAPI } from '@/api/customers';
+import { customersAPI, type CustomerPhoneRow } from '@/api/customers';
 import { deliveryZonesAPI } from '@/api/deliveryZones';
 import { walletAPI, type WalletTransaction } from '@/api/wallet';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
@@ -21,6 +21,9 @@ import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { calendarDateText, dateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
+import { createUuid } from '@/utils/uuid';
+import { deliveryStatusLabel } from '@/utils/deliveryStatus';
+import { saleStatusLabel } from '@/utils/saleStatus';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
@@ -71,12 +74,30 @@ function walletTypeLabel(type?: string | null) {
   }
 }
 
+function loyaltyEntryTitle(row: {
+  description?: string | null;
+  reference_type?: string | null;
+  reference_id?: number | null;
+  points_earned?: number;
+}): string {
+  if (row.description && row.description.trim()) return row.description.trim();
+  const ref = String(row.reference_type ?? '').toLowerCase();
+  if (ref.includes('sale')) return row.reference_id ? `فاتورة بيع #${row.reference_id}` : 'فاتورة بيع';
+  if (ref.includes('refund') || ref.includes('return')) return row.reference_id ? `مرتجع مبيعات #${row.reference_id}` : 'مرتجع مبيعات';
+  if (ref.includes('manual') || ref.includes('adjust')) return 'تعديل يدوي لنقاط الولاء';
+  return Number(row.points_earned ?? 0) > 0 ? 'كسب نقاط' : 'استبدال / خصم نقاط';
+}
+
 export function CustomerDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const { t } = useTranslation();
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const canManageCustomers = hasPermission(user, 'manage_customers');
   const canManageLoyalty = hasPermission(user, 'manage_loyalty');
+  const canManageWallet =
+    hasPermission(user, 'manage_wallet') ||
+    hasPermission(user, 'manage_customers') ||
+    hasPermission(user, 'access_admin_routes');
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const branches = useBranchStore((s) => s.branches);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -109,8 +130,27 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const [walletAction, setWalletAction] = useState<WalletAction>('deposit');
   const [walletAmount, setWalletAmount] = useState('');
   const [walletDescription, setWalletDescription] = useState('');
+  const [walletBranchId, setWalletBranchId] = useState('');
+  const [walletPaymentSources, setWalletPaymentSources] = useState<PaymentSource[]>([]);
+  const [walletAccountId, setWalletAccountId] = useState('');
+  const [walletDrawerSessionId, setWalletDrawerSessionId] = useState('');
+  const [walletDrawerSession, setWalletDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [walletDrawerCount, setWalletDrawerCount] = useState(0);
   const [walletConfirmOpen, setWalletConfirmOpen] = useState(false);
   const [walletSubmitting, setWalletSubmitting] = useState(false);
+  const walletClientUuidRef = useRef<string | null>(null);
+
+  const [phones, setPhones] = useState<CustomerPhoneRow[]>([]);
+  const [phonesLoading, setPhonesLoading] = useState(false);
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
+  const [phoneTarget, setPhoneTarget] = useState<CustomerPhoneRow | null>(null);
+  const [phoneForm, setPhoneForm] = useState({ phone: '', label: 'whatsapp', notes: '' });
+  const [phoneSaving, setPhoneSaving] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+
+  const [customerSales, setCustomerSales] = useState<Record<string, unknown>[]>([]);
+  const [customerDeliveries, setCustomerDeliveries] = useState<Record<string, unknown>[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
   const [balanceOpen, setBalanceOpen] = useState(false);
   const [balanceCustomerName, setBalanceCustomerName] = useState('');
   const [balanceType, setBalanceType] = useState<CustomerBalanceType>('credit');
@@ -121,6 +161,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const [balanceSubmitting, setBalanceSubmitting] = useState(false);
   const [balanceNeedsReview, setBalanceNeedsReview] = useState(false);
   const [debtOpen, setDebtOpen] = useState(false);
+  const [debtBranchId, setDebtBranchId] = useState('');
   const [debtAmount, setDebtAmount] = useState('');
   const [debtNotes, setDebtNotes] = useState('');
   const [debtPaymentAccountId, setDebtPaymentAccountId] = useState('');
@@ -449,11 +490,130 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     }
   }, [hasValidId, id, navigation, toast]);
 
-  const openWallet = useCallback((refresh: RefreshAction) => {
+  const loadPhones = useCallback(async () => {
+    if (!hasValidId) return;
+    setPhonesLoading(true);
+    try {
+      const res = await customersAPI.getPhones(id);
+      setPhones(extractArray<CustomerPhoneRow>(extractData(res) ?? res));
+    } catch {
+      setPhones([]);
+    } finally {
+      setPhonesLoading(false);
+    }
+  }, [hasValidId, id]);
+
+  const loadCustomerActivity = useCallback(async () => {
+    if (!hasValidId) return;
+    setActivityLoading(true);
+    try {
+      const [salesRes, delivRes] = await Promise.all([
+        customersAPI.getSales(id, { per_page: 15 }).catch(() => null),
+        customersAPI.getDeliveries(id, { per_page: 15 }).catch(() => null),
+      ]);
+      setCustomerSales(salesRes ? extractArray<Record<string, unknown>>(salesRes) : []);
+      setCustomerDeliveries(delivRes ? extractArray<Record<string, unknown>>(delivRes) : []);
+    } finally {
+      setActivityLoading(false);
+    }
+  }, [hasValidId, id]);
+
+  const savePhone = useCallback(async () => {
+    if (!phoneForm.phone.trim()) {
+      setPhoneError(t('customers.validation.phoneRequired'));
+      return;
+    }
+    setPhoneSaving(true);
+    setPhoneError(null);
+    try {
+      const payload = {
+        phone: phoneForm.phone.trim(),
+        label: phoneForm.label.trim() || null,
+        notes: phoneForm.notes.trim() || null,
+      };
+      if (phoneTarget?.id) {
+        await customersAPI.updatePhone(id, String(phoneTarget.id), payload);
+      } else {
+        await customersAPI.addPhone(id, payload);
+      }
+      setPhoneModalOpen(false);
+      setPhoneTarget(null);
+      await loadPhones();
+      refreshRef.current?.();
+    } catch (err) {
+      setPhoneError(normalizeApiError(err).message);
+    } finally {
+      setPhoneSaving(false);
+    }
+  }, [id, loadPhones, phoneForm, phoneTarget, t]);
+
+  const removePhone = useCallback(async (phoneId: string) => {
+    try {
+      await customersAPI.deletePhone(id, phoneId);
+      await loadPhones();
+      refreshRef.current?.();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    }
+  }, [id, loadPhones, toast]);
+
+  const makePrimaryPhone = useCallback(async (phoneId: string) => {
+    try {
+      await customersAPI.setDefaultPhone(id, phoneId);
+      await loadPhones();
+      refreshRef.current?.();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    }
+  }, [id, loadPhones, toast]);
+
+  useEffect(() => {
+    if (!walletOpen) return;
+    const effBranch = walletBranchId || activeBranch?.id || '';
+    if (!effBranch) {
+      setWalletPaymentSources([]);
+      setWalletAccountId('');
+      return;
+    }
+    let alive = true;
+    const op = walletAction === 'deposit' ? 'wallet_deposit' : 'wallet_withdrawal';
+    financialAccountsAPI
+      .paymentSources({ operation: op, branch_id: effBranch, include_unavailable: true })
+      .catch(() =>
+        financialAccountsAPI.paymentSources({
+          operation: 'customer_collection',
+          branch_id: effBranch,
+          include_unavailable: true,
+        }),
+      )
+      .then((res) => {
+        if (!alive) return;
+        const list = extractArray<PaymentSource>(res).filter((s) => s.is_available !== false);
+        setWalletPaymentSources(list);
+        setWalletAccountId((prev) => {
+          if (prev && list.some((s) => String(s.id) === prev)) return prev;
+          const preferred = list.find((s) => s.is_default) ?? list[0];
+          return preferred?.id ? String(preferred.id) : '';
+        });
+      })
+      .catch(() => {
+        if (alive) {
+          setWalletPaymentSources([]);
+          setWalletAccountId('');
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeBranch?.id, walletAction, walletBranchId, walletOpen]);
+
+  const openWallet = useCallback((item: Customer, refresh: RefreshAction) => {
     refreshRef.current = refresh;
+    setWalletBranchId(String(item.branch_id ?? activeBranch?.id ?? ''));
+    walletClientUuidRef.current = null;
     setWalletOpen(true);
     void loadWallet();
-  }, [loadWallet]);
+  }, [activeBranch?.id, loadWallet]);
 
   const loadPayments = useCallback(async () => {
     if (!hasValidId) return;
@@ -548,8 +708,17 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     if (hasValidId) void loadAddresses();
   }, [hasValidId, loadAddresses]);
 
+  useEffect(() => {
+    if (hasValidId) {
+      void loadPhones();
+      void loadCustomerActivity();
+    }
+  }, [hasValidId, loadCustomerActivity, loadPhones]);
+
   const openDebtCollection = useCallback(async (item: Customer, refresh: RefreshAction) => {
     refreshRef.current = refresh;
+    const targetBranch = String(item.branch_id ?? activeBranch?.id ?? '');
+    setDebtBranchId(targetBranch);
     setDebtError(null);
     setDebtAmount(String(item.debt ?? 0));
     setDebtNotes('');
@@ -564,20 +733,24 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       setDebtCreditSales([]);
       setDebtLayawayCount(0);
     }
-    if (!activeBranch?.id) return;
+    if (!targetBranch) {
+      setDebtPaymentSources([]);
+      setDebtPaymentAccountId('');
+      return;
+    }
     try {
       const response = await financialAccountsAPI.paymentSources({
         operation: 'customer_collection',
-        branch_id: activeBranch.id,
+        branch_id: targetBranch,
         include_unavailable: true,
       });
-      const rows = (response.data ?? []).filter((source) => source.is_available !== false);
+      const rows = extractArray<PaymentSource>(response).filter((source) => source.is_available !== false);
       setDebtPaymentSources(rows);
       if (rows[0]?.id) setDebtPaymentAccountId(String(rows.find((source) => source.is_default)?.id ?? rows[0].id));
     } catch {
       setDebtPaymentSources([]);
     }
-  }, [activeBranch]);
+  }, [activeBranch?.id]);
 
   const submitDebtCollection = useCallback(async () => {
     const parsed = Number(debtAmount);
@@ -585,6 +758,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       setDebtError('أدخل مبلغاً صحيحاً أكبر من صفر.');
       return;
     }
+    const effectiveBranch = debtBranchId || activeBranch?.id || null;
     setDebtSubmitting(true);
     setDebtError(null);
     try {
@@ -594,18 +768,22 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         return;
       }
       const saleId = debtTarget !== 'auto' ? Number(debtTarget) : null;
-      await customersAPI.recordDebtPayment(id, {
-        amount: parsed,
-        payment_method: paymentSource?.payment_method ?? 'cash',
-        financial_account_id: debtPaymentAccountId || null,
-        vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? null : null,
-        sale_id: saleId && !Number.isNaN(saleId) ? saleId : null,
-        notes: debtNotes.trim() || undefined,
-        idempotency_key: idempotencyKeyForAttempt(debtIdempotencyKeyRef),
-        ...(isCashDrawerPaymentSource(paymentSource)
-          ? await registerMoneyContextFromSession(drawerSession)
-          : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
-      });
+      await customersAPI.recordDebtPayment(
+        id,
+        {
+          amount: parsed,
+          payment_method: paymentSource?.payment_method ?? 'cash',
+          financial_account_id: debtPaymentAccountId || null,
+          vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? null : null,
+          sale_id: saleId && !Number.isNaN(saleId) ? saleId : null,
+          notes: debtNotes.trim() || undefined,
+          idempotency_key: idempotencyKeyForAttempt(debtIdempotencyKeyRef),
+          ...(isCashDrawerPaymentSource(paymentSource)
+            ? await registerMoneyContextFromSession(drawerSession)
+            : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
+        },
+        paymentSource?.branch_id ?? effectiveBranch,
+      );
       completeIdempotencyAttempt(debtIdempotencyKeyRef);
       setDebtConfirmOpen(false);
       setDebtOpen(false);
@@ -620,31 +798,59 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     } finally {
       setDebtSubmitting(false);
     }
-  }, [debtAmount, debtNotes, debtPaymentAccountId, debtPaymentSources, debtTarget, drawerSession, drawerSessionCount, drawerSessionId, id, loadPayments]);
+  }, [activeBranch?.id, debtAmount, debtBranchId, debtNotes, debtPaymentAccountId, debtPaymentSources, debtTarget, drawerSession, drawerSessionCount, drawerSessionId, id, loadPayments]);
 
   const submitWalletAction = useCallback(async () => {
+    if (!canManageWallet) {
+      setWalletError('ليست لديك صلاحية إدارة محفظة العميل.');
+      return;
+    }
     const parsed = Number(walletAmount);
     if (!Number.isFinite(parsed) || parsed <= 0) {
       setWalletError('أدخل مبلغاً صحيحاً أكبر من صفر.');
       return;
     }
+    if (walletAction === 'withdraw' && parsed > walletBalance + 0.0001) {
+      setWalletError('مبلغ السحب يتجاوز الرصيد المتاح في محفظة العميل.');
+      return;
+    }
+    if (!walletAccountId) {
+      setWalletError('اختر الحساب المالي لتنفيذ عملية المحفظة.');
+      return;
+    }
+    const effectiveBranch = walletBranchId || activeBranch?.id || '';
+    if (!effectiveBranch) {
+      setWalletError('اختر فرعاً قبل تنفيذ عملية محفظة.');
+      return;
+    }
+    const paymentSource = walletPaymentSources.find((s) => String(s.id) === walletAccountId);
+    if (isCashDrawerPaymentSource(paymentSource) && walletDrawerCount > 0 && !walletDrawerSessionId) {
+      setWalletError('اختر درجاً مفتوحاً.');
+      return;
+    }
+    if (!walletClientUuidRef.current) walletClientUuidRef.current = createUuid();
     setWalletSubmitting(true);
     setWalletError(null);
     try {
-      if (!activeBranch?.id) {
-        throw new Error('اختر فرعاً قبل تنفيذ عملية محفظة.');
+      const shiftResponse = await shiftsAPI.current(effectiveBranch);
+      if (isCashDrawerPaymentSource(paymentSource) && !shiftResponse.data) {
+        throw new Error('يجب فتح وردية قبل تنفيذ إيداع أو سحب نقدي من محفظة العميل.');
       }
-      const shiftResponse = await shiftsAPI.current(activeBranch.id);
-      if (!shiftResponse.data) {
-        throw new Error('يجب فتح وردية قبل تنفيذ إيداع أو سحب من محفظة العميل.');
-      }
+      const sessionFields = isCashDrawerPaymentSource(paymentSource)
+        ? await registerMoneyContextFromSession(walletDrawerSession)
+        : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields();
+      const opBranch = paymentSource?.branch_id || effectiveBranch;
       const payload = {
         amount: parsed,
-        description: walletDescription.trim() || undefined,
-        ...(await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
+        financial_account_id: walletAccountId,
+        branch_id: opBranch,
+        client_uuid: walletClientUuidRef.current,
+        ...(walletDescription.trim() ? { description: walletDescription.trim() } : {}),
+        ...sessionFields,
       };
-      if (walletAction === 'deposit') await walletAPI.deposit(id, payload);
-      else await walletAPI.withdraw(id, payload);
+      if (walletAction === 'deposit') await walletAPI.deposit(id, payload, opBranch);
+      else await walletAPI.withdraw(id, payload, opBranch);
+      walletClientUuidRef.current = null;
       setWalletConfirmOpen(false);
       setWalletAmount('');
       setWalletDescription('');
@@ -655,7 +861,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     } finally {
       setWalletSubmitting(false);
     }
-  }, [activeBranch, id, loadWallet, walletAction, walletAmount, walletDescription]);
+  }, [activeBranch?.id, canManageWallet, id, loadWallet, walletAccountId, walletAction, walletAmount, walletBalance, walletBranchId, walletDescription, walletDrawerCount, walletDrawerSession, walletDrawerSessionId, walletPaymentSources]);
 
   if (!hasValidId) {
     return (
@@ -676,11 +882,31 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           { label: 'الاسم', value: (item) => item.name },
           { label: 'الهاتف', value: (item) => item.phone ?? item.primary_phone, ltr: true },
           { label: 'البريد', value: (item) => item.email, ltr: true },
+          {
+            label: 'الفرع',
+            value: (item) =>
+              String(
+                (item as { branch_name?: string; branch?: { name?: string } }).branch_name ??
+                (item as { branch?: { name?: string } }).branch?.name ??
+                branches.find((b) => String(b.id) === String(item.branch_id))?.name ??
+                '—',
+              ),
+          },
           { label: t('customers.balance.creditBalance'), value: (item) => money(item.balance ?? 0) },
           { label: 'رصيد المحفظة', value: (item) => item.wallet_balance != null ? money(item.wallet_balance) : '—' },
           { label: 'الدين', value: (item) => money(item.debt ?? 0) },
           { label: 'حد الائتمان', value: (item) => item.credit_limit != null && item.credit_limit !== '' ? money(item.credit_limit) : '—' },
           { label: 'النقاط', value: (item) => String(item.points_balance ?? 0) },
+          {
+            label: 'آخر طلب',
+            value: (item) => {
+              const dt =
+                (item as { last_order_at?: string; latest_order?: { sale_date?: string } }).last_order_at ??
+                (item as { latest_order?: { sale_date?: string } }).latest_order?.sale_date;
+              return dt ? dateText(dt) : '—';
+            },
+          },
+          { label: 'ملاحظات', value: (item) => String(item.notes || '—') },
         ]}
       >
         {(item, actions) => (
@@ -688,8 +914,10 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             <MadarSection title="إجراءات العميل">
               <QuickActionBar
                 actions={[
-                  { id: 'edit', label: 'تعديل', icon: 'pencil', onPress: () => openEdit(item, actions.refresh) },
-                  { id: 'wallet', label: 'المحفظة', icon: 'wallet', onPress: () => openWallet(actions.refresh), tone: 'accent' },
+                  ...(canManageCustomers
+                    ? [{ id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => openEdit(item, actions.refresh) }]
+                    : []),
+                  { id: 'wallet', label: 'المحفظة', icon: 'wallet', onPress: () => openWallet(item, actions.refresh), tone: 'accent' },
                   ...(canManageCustomers
                     ? [{ id: 'balance', label: t('Add Balance'), icon: 'wallet' as const, onPress: () => openBalanceAdjustment(item, actions.refresh) }]
                     : []),
@@ -705,6 +933,73 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 ]}
               />
             </MadarSection>
+            <MadarSection title="أرقام الهاتف">
+              <MadarSurface>
+                {phonesLoading ? <Text style={styles.note}>{t('Loading...')}</Text> : null}
+                {!phonesLoading && phones.length === 0 ? (
+                  <Text style={styles.note}>{item.phone ?? item.primary_phone ?? 'لا توجد أرقام إضافية'}</Text>
+                ) : null}
+                {phones.map((ph) => (
+                  <View key={String(ph.id)} style={{ gap: spacing.xs, paddingVertical: spacing.xs }}>
+                    <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ ...textStart, fontWeight: '700' }}>{ph.phone}</Text>
+                      {ph.is_primary ? <AppBadge label="أساسي" tone="success" /> : null}
+                    </View>
+                    {ph.label || ph.notes ? (
+                      <Text style={styles.note}>{[ph.label, ph.notes].filter(Boolean).join(' · ')}</Text>
+                    ) : null}
+                    {canManageCustomers ? (
+                      <View style={styles.actions}>
+                        <AppButton
+                          title="تعديل"
+                          size="sm"
+                          variant="outline"
+                          onPress={() => {
+                            setPhoneTarget(ph);
+                            setPhoneForm({
+                              phone: ph.phone ?? '',
+                              label: ph.label || 'whatsapp',
+                              notes: ph.notes || '',
+                            });
+                            setPhoneError(null);
+                            setPhoneModalOpen(true);
+                          }}
+                        />
+                        {!ph.is_primary ? (
+                          <>
+                            <AppButton
+                              title="تعيين كأساسي"
+                              size="sm"
+                              variant="outline"
+                              onPress={() => void makePrimaryPhone(String(ph.id))}
+                            />
+                            <AppButton
+                              title="حذف"
+                              size="sm"
+                              variant="danger"
+                              onPress={() => void removePhone(String(ph.id))}
+                            />
+                          </>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                ))}
+                {canManageCustomers ? (
+                  <AppButton
+                    title={t('customers.create.addAnotherPhone')}
+                    variant="outline"
+                    onPress={() => {
+                      setPhoneTarget(null);
+                      setPhoneForm({ phone: '', label: 'whatsapp', notes: '' });
+                      setPhoneError(null);
+                      setPhoneModalOpen(true);
+                    }}
+                  />
+                ) : null}
+              </MadarSurface>
+            </MadarSection>
+
             <MadarSection title={t('customers.addresses.title')}>
               <MadarSurface>
                 {addressesLoading ? <Text style={styles.note}>{t('Loading...')}</Text> : null}
@@ -771,12 +1066,66 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                   return (
                     <AppListItem
                       key={String(row.id)}
-                      title={row.description || (earned > 0 ? 'كسب نقاط' : 'استبدال / خصم نقاط')}
+                      title={loyaltyEntryTitle(row)}
                       subtitle={dateText(row.created_at)}
                       meta={deltaLabel}
                     />
                   );
                 })}
+              </MadarSurface>
+            </MadarSection>
+
+            <MadarSection title={`فواتير العميل (${customerSales.length})`}>
+              <MadarSurface padded={false}>
+                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
+                {!activityLoading && customerSales.length === 0 ? (
+                  <Text style={[styles.note, { padding: spacing.md }]}>لا توجد فواتير مبيعات مسجلة لهذا العميل.</Text>
+                ) : null}
+                {!activityLoading &&
+                  customerSales.map((sale, sIdx) => {
+                    const sId = Number(sale.id ?? 0);
+                    const inv = String(sale.invoice_number ?? `#${sId}`);
+                    return (
+                      <AppListItem
+                        key={`csale-${sId || sIdx}`}
+                        title={`فاتورة ${inv}`}
+                        subtitle={`${saleStatusLabel(String(sale.status ?? ''))} · ${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
+                        meta={money(sale.total ?? 0)}
+                        onPress={
+                          sId
+                            ? () => navigation.navigate('SaleDetail', { id: sId, invoice: inv })
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+              </MadarSurface>
+            </MadarSection>
+
+            <MadarSection title={`طلبات التوصيل (${customerDeliveries.length})`}>
+              <MadarSurface padded={false}>
+                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
+                {!activityLoading && customerDeliveries.length === 0 ? (
+                  <Text style={[styles.note, { padding: spacing.md }]}>لا توجد طلبات توصيل مسجلة لهذا العميل.</Text>
+                ) : null}
+                {!activityLoading &&
+                  customerDeliveries.map((deliv, dIdx) => {
+                    const dId = String(deliv.id ?? '');
+                    const saleObj = deliv.sale as { invoice_number?: string } | undefined;
+                    return (
+                      <AppListItem
+                        key={`cdeliv-${dId || dIdx}`}
+                        title={saleObj?.invoice_number ? `توصيل فاتورة ${saleObj.invoice_number}` : `طلب توصيل #${dId.slice(0, 8)}`}
+                        subtitle={`${deliveryStatusLabel(String(deliv.status ?? ''))} · ${dateText(String(deliv.created_at ?? ''))}`}
+                        meta={money(deliv.delivery_fee ?? 0)}
+                        onPress={
+                          dId
+                            ? () => navigation.navigate('DeliveryDetail', { id: dId })
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
               </MadarSurface>
             </MadarSection>
           </>
@@ -929,18 +1278,82 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             <Text style={styles.walletBalance}>{money(walletBalance)}</Text>
           </MadarSurface>
           {walletError ? <AppErrorState message={walletError} onRetry={() => void loadWallet()} /> : null}
-          <View style={styles.actions}>
-            <AppButton title="إيداع" variant={walletAction === 'deposit' ? 'primary' : 'outline'} onPress={() => setWalletAction('deposit')} />
-            <AppButton title="سحب" variant={walletAction === 'withdraw' ? 'danger' : 'outline'} onPress={() => setWalletAction('withdraw')} />
-          </View>
-          <AppInput label="المبلغ" value={walletAmount} onChangeText={setWalletAmount} keyboardType="decimal-pad" />
-          <AppInput label="الوصف" value={walletDescription} onChangeText={setWalletDescription} />
-          <AppButton
-            title={walletAction === 'deposit' ? 'تأكيد الإيداع' : 'تأكيد السحب'}
-            variant={walletAction === 'deposit' ? 'primary' : 'danger'}
-            onPress={() => setWalletConfirmOpen(true)}
-            disabled={!Number(walletAmount) || Number(walletAmount) <= 0 || walletLoading}
-          />
+          {canManageWallet ? (
+            <>
+              <View style={styles.actions}>
+                <AppButton
+                  title="إيداع"
+                  variant={walletAction === 'deposit' ? 'primary' : 'outline'}
+                  onPress={() => {
+                    setWalletAction('deposit');
+                    walletClientUuidRef.current = null;
+                  }}
+                />
+                <AppButton
+                  title="سحب"
+                  variant={walletAction === 'withdraw' ? 'danger' : 'outline'}
+                  onPress={() => {
+                    setWalletAction('withdraw');
+                    walletClientUuidRef.current = null;
+                  }}
+                />
+              </View>
+              <AppInput label="المبلغ" value={walletAmount} onChangeText={setWalletAmount} keyboardType="decimal-pad" />
+              {walletAction === 'withdraw' && Number(walletAmount) > walletBalance + 0.0001 ? (
+                <AppInlineAlert message="مبلغ السحب يتجاوز رصيد المحفظة الحالي." />
+              ) : null}
+              {walletPaymentSources.length > 0 ? (
+                <>
+                  <RegisterDrawerSessionPicker
+                    visible={walletOpen}
+                    branchId={walletBranchId || activeBranch?.id || null}
+                    hideWhenEmpty
+                    value={walletDrawerSessionId}
+                    onChange={(sessionId, session) => {
+                      setWalletDrawerSessionId(sessionId);
+                      setWalletDrawerSession(session);
+                      if (session?.drawer?.financial_account_id) {
+                        const match = walletPaymentSources.find(
+                          (source) => String(source.id) === String(session.drawer?.financial_account_id),
+                        );
+                        if (match) setWalletAccountId(String(match.id));
+                      }
+                    }}
+                    onAvailabilityChange={({ sessions }) => setWalletDrawerCount(sessions.length)}
+                  />
+                  <AppSelect
+                    label="الحساب المالي *"
+                    value={walletAccountId}
+                    options={walletPaymentSources
+                      .filter((source) => {
+                        if (!isCashDrawerPaymentSource(source) || walletDrawerCount === 0) return true;
+                        return walletDrawerSession?.drawer?.financial_account_id
+                          ? String(source.id) === String(walletDrawerSession.drawer.financial_account_id)
+                          : false;
+                      })
+                      .map((source) => ({
+                        label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
+                        value: String(source.id),
+                      }))}
+                    onChange={setWalletAccountId}
+                  />
+                </>
+              ) : null}
+              <AppInput label="الوصف" value={walletDescription} onChangeText={setWalletDescription} />
+              <AppButton
+                title={walletAction === 'deposit' ? 'تأكيد الإيداع' : 'تأكيد السحب'}
+                variant={walletAction === 'deposit' ? 'primary' : 'danger'}
+                onPress={() => setWalletConfirmOpen(true)}
+                disabled={
+                  !Number(walletAmount) ||
+                  Number(walletAmount) <= 0 ||
+                  (walletAction === 'withdraw' && Number(walletAmount) > walletBalance + 0.0001) ||
+                  !walletAccountId ||
+                  walletLoading
+                }
+              />
+            </>
+          ) : null}
           <MadarSection title="آخر عمليات المحفظة">
             <MadarSurface padded={false}>
               {walletTransactions.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>{walletLoading ? 'جاري التحميل...' : 'لا توجد عمليات'}</Text> : walletTransactions.map((tx) => (
@@ -979,6 +1392,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             <>
               <RegisterDrawerSessionPicker
                 visible={debtOpen}
+                branchId={debtBranchId || activeBranch?.id || null}
                 hideWhenEmpty
                 value={drawerSessionId}
                 onChange={(sessionId, session) => {
@@ -1092,6 +1506,35 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             onPress={() => void submitLoyaltyAdjust()}
             loading={loyaltySubmitting}
           />
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet
+        visible={phoneModalOpen}
+        onClose={() => !phoneSaving && setPhoneModalOpen(false)}
+        title={phoneTarget ? 'تعديل رقم الهاتف' : 'إضافة رقم هاتف'}
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppInput
+            label={t('customers.create.phone')}
+            value={phoneForm.phone}
+            onChangeText={(phone) => setPhoneForm((f) => ({ ...f, phone }))}
+            keyboardType="phone-pad"
+            maxLength={20}
+            required
+          />
+          <AppInput
+            label={t('Type')}
+            value={phoneForm.label}
+            onChangeText={(label) => setPhoneForm((f) => ({ ...f, label }))}
+          />
+          <AppInput
+            label={t('customers.create.notesOptional')}
+            value={phoneForm.notes}
+            onChangeText={(notes) => setPhoneForm((f) => ({ ...f, notes }))}
+          />
+          {phoneError ? <AppErrorState message={phoneError} /> : null}
+          <AppButton title={t('Save')} onPress={() => void savePhone()} loading={phoneSaving} />
         </View>
       </AppBottomSheet>
 

@@ -5,11 +5,12 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { purchasesAPI, purchaseReturnsAPI } from '@/api/purchases';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppButton, AppInput } from '@/components/ui';
+import { AppButton, AppDecimalValueInput, AppInput } from '@/components/ui';
 import { AppBanner, ConfirmDialog, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { extractArray } from '@/utils/data';
 import { money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { createUuid } from '@/utils/uuid';
@@ -70,17 +71,39 @@ function CreatePurchaseReturn({ purchaseId, navigation }: { purchaseId: number; 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await purchasesAPI.getById(purchaseId);
+      const [res, returnsRes] = await Promise.all([
+        purchasesAPI.getById(purchaseId),
+        purchaseReturnsAPI.getByPurchase(purchaseId).catch(() => null),
+      ]);
       const data = (res as any).data ?? res;
       const rawItems: any[] = Array.isArray(data?.items) ? data.items : [];
-      setReturnItems(rawItems.map((item) => ({
-        purchase_item_id: Number(item.id),
-        product_name: String(item.product?.name ?? item.product_name ?? 'صنف'),
-        maxQuantity: Math.max(0, Number(item.quantity) - Number(item.returned_quantity ?? 0)),
-        quantity: 0,
-        costPrice: Number(item.cost_price ?? item.unit_price ?? 0),
-        selected: false,
-      })));
+      const priorReturns = returnsRes ? extractArray<Record<string, unknown>>(returnsRes) : [];
+      const returnedByItemId = new Map<number, number>();
+      for (const ret of priorReturns) {
+        if (String(ret.status ?? 'completed') === 'cancelled') continue;
+        const retLines = Array.isArray(ret.items) ? ret.items : [];
+        for (const line of retLines as Record<string, unknown>[]) {
+          const itemId = Number(line.purchase_item_id ?? 0);
+          if (itemId > 0) {
+            returnedByItemId.set(itemId, (returnedByItemId.get(itemId) ?? 0) + Number(line.quantity ?? 0));
+          }
+        }
+      }
+      setReturnItems(rawItems.map((item) => {
+        const itemId = Number(item.id);
+        const priorReturned = returnedByItemId.has(itemId)
+          ? (returnedByItemId.get(itemId) ?? 0)
+          : Number(item.returned_quantity ?? 0);
+        const maxQty = Math.max(0, Number((Number(item.quantity) - priorReturned).toFixed(4)));
+        return {
+          purchase_item_id: itemId,
+          product_name: String(item.product?.name ?? item.product_name ?? 'صنف'),
+          maxQuantity: maxQty,
+          quantity: 0,
+          costPrice: Number(item.cost_price ?? item.unit_price ?? 0),
+          selected: false,
+        };
+      }));
     } catch (err) {
       setErrorMsg(normalizeApiError(err).message);
     } finally {
@@ -94,7 +117,7 @@ function CreatePurchaseReturn({ purchaseId, navigation }: { purchaseId: number; 
     setReturnItems((current) => current.map((item, i) => {
       if (i !== index) return item;
       const selected = !item.selected;
-      return { ...item, selected, quantity: selected && item.maxQuantity > 0 ? 1 : 0 };
+      return { ...item, selected, quantity: selected && item.maxQuantity > 0 ? Math.min(1, item.maxQuantity) : 0 };
     }));
   };
 
@@ -193,11 +216,10 @@ function CreatePurchaseReturn({ purchaseId, navigation }: { purchaseId: number; 
               <Text style={styles.itemMeta}>تكلفة الوحدة: {money(item.costPrice)}</Text>
             </View>
             {item.selected ? (
-              <AppInput
+              <AppDecimalValueInput
                 label="كمية الإرجاع"
-                keyboardType="decimal-pad"
-                value={String(item.quantity)}
-                onChangeText={(v) => updateQuantity(index, Number(v) || 0)}
+                value={item.quantity}
+                onChangeValue={(v) => updateQuantity(index, v ?? 0)}
               />
             ) : null}
           </View>

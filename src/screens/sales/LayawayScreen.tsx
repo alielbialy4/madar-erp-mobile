@@ -13,7 +13,7 @@ import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { useColors } from '@/hooks/useColors';
-import { extractData } from '@/utils/data';
+import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText, calendarDateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
@@ -51,18 +51,49 @@ const LAYAWAY_STATUS_OPTIONS = [
   { label: 'ملغاة', value: 'cancelled' },
 ];
 
+const LAYAWAY_SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'created_at:desc' },
+  { label: 'الاستحقاق الأقرب', value: 'next_due_date:asc' },
+  { label: 'الأعلى إجمالياً', value: 'total_amount:desc' },
+];
+
+function layawayStatusLabel(status?: string | null): string {
+  switch (String(status ?? '')) {
+    case 'active':
+      return 'نشطة';
+    case 'completed':
+      return 'مكتملة';
+    case 'cancelled':
+      return 'ملغاة';
+    case 'paid':
+      return 'مدفوع';
+    case 'pending':
+      return 'معلق';
+    case 'overdue':
+      return 'متأخر';
+    case 'partial':
+    case 'partially_paid':
+      return 'مدفوع جزئياً';
+    default:
+      return asText(status);
+  }
+}
+
 export function LayawayScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const toast = useToast();
   const styles = useMemo(() => createStyles(c), [c]);
   const [statusFilter, setStatusFilter] = useState('');
-  const listParams = useMemo(
-    () => ({
+  const [sortChoice, setSortChoice] = useState('created_at:desc');
+  const listParams = useMemo(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
       per_page: 50,
+      sort_by,
+      sort_dir,
       ...(statusFilter ? { status: statusFilter } : {}),
-    }),
-    [statusFilter],
-  );
+    };
+  }, [sortChoice, statusFilter]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<LayawayPlan & Record<string, unknown>>(
     layawayAPI.list,
     listParams,
@@ -87,20 +118,30 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
   const paymentIdempotencyKeyRef = useRef<string | null>(null);
   const activeBranch = useBranchStore((s) => s.activeBranch);
 
+  const targetBranchId = String(
+    (paymentTarget?.plan as (LayawayPlan & { branch_id?: string | null }) | undefined)?.branch_id ??
+    activeBranch?.id ??
+    '',
+  );
+
   useEffect(() => {
-    if (!activeBranch?.id) return;
+    if (!targetBranchId) {
+      setPaymentSources([]);
+      setPaymentAccountId('');
+      return;
+    }
     setPaymentAccountId('');
-    financialAccountsAPI.paymentSources({ operation: 'layaway_collection', branch_id: activeBranch.id, include_unavailable: true })
+    financialAccountsAPI.paymentSources({ operation: 'layaway_collection', branch_id: targetBranchId, include_unavailable: true })
       .then((response) => {
-        setPaymentSources((response.data ?? []).filter((source) => source.is_available !== false));
-        const rows = (response.data ?? []).filter((source) => source.is_available !== false);
+        const rows = extractArray<PaymentSource>(response).filter((source) => source.is_available !== false);
+        setPaymentSources(rows);
         if (rows[0]?.id) setPaymentAccountId(String(rows.find((source) => source.is_default)?.id ?? rows[0].id));
       })
       .catch(() => {
         setPaymentSources([]);
         setPaymentAccountId('');
       });
-  }, [activeBranch?.id]);
+  }, [targetBranchId]);
 
   const openDetails = useCallback(async (plan: LayawayPlan) => {
     setDetailsPlan(plan);
@@ -138,7 +179,9 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       toast.success('تم إلغاء خطة التقسيط');
       await refresh();
     } catch (err) {
-      setDetailsError(normalizeApiError(err).message);
+      const msg = normalizeApiError(err).message;
+      setDetailsError(msg);
+      toast.error(msg);
     } finally {
       setCancelSubmitting(false);
     }
@@ -153,6 +196,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       const paymentSource = paymentSources.find((source) => String(source.id) === paymentAccountId);
       if (isCashDrawerPaymentSource(paymentSource) && drawerSessionCount > 0 && !drawerSessionId) {
         setDetailsError('اختر درجاً مفتوحاً.');
+        toast.error('اختر درجاً مفتوحاً.');
         return;
       }
       const idempotencyKey = idempotencyKeyForAttempt(paymentIdempotencyKeyRef);
@@ -191,6 +235,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       const normalized = normalizeApiError(err);
       resolveIdempotencyAttemptAfterError(paymentIdempotencyKeyRef, normalized);
       setDetailsError(normalized.message);
+      toast.error(normalized.message);
     } finally {
       setSubmitting(false);
     }
@@ -211,12 +256,24 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       onRefresh={refresh}
       refreshing={refreshing}
       filters={
-        <AppSelect
-          label="الحالة"
-          value={statusFilter}
-          options={LAYAWAY_STATUS_OPTIONS}
-          onChange={setStatusFilter}
-        />
+        <View style={{ ...flexRow, gap: spacing.xs, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 130 }}>
+            <AppSelect
+              label="الحالة"
+              value={statusFilter}
+              options={LAYAWAY_STATUS_OPTIONS}
+              onChange={setStatusFilter}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect
+              label="الترتيب"
+              value={sortChoice}
+              options={LAYAWAY_SORT_OPTIONS}
+              onChange={setSortChoice}
+            />
+          </View>
+        </View>
       }
       hero={{
         eyebrow: 'المبيعات',
@@ -241,7 +298,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
             <Pressable onPress={() => void openDetails(item)}>
               <MadarSurface style={styles.card}>
                 <View style={styles.cardTop}>
-                  <AppBadge label={asText(item.status)} tone={statusTone(item.status)} />
+                  <AppBadge label={layawayStatusLabel(item.status)} tone={statusTone(item.status)} />
                   <AppText style={styles.customer}>{item.customer?.name ?? `#${item.customer_id ?? item.id}`}</AppText>
                 </View>
                 <View style={styles.metrics}>
@@ -291,7 +348,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
               return (
                 <MadarSurface key={row.id} style={styles.installmentCard}>
                   <View style={styles.cardTop}>
-                    <AppBadge label={asText(row.status)} tone={row.status === 'paid' ? 'success' : 'warning'} />
+                    <AppBadge label={layawayStatusLabel(row.status)} tone={row.status === 'paid' ? 'success' : 'warning'} />
                     <AppText style={styles.customer}>القسط #{row.installment_no}</AppText>
                   </View>
                   <AppText style={styles.metric}>تاريخ الاستحقاق: {calendarDateText(row.due_date)}</AppText>
@@ -315,6 +372,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
             <>
               <RegisterDrawerSessionPicker
                 visible={Boolean(paymentTarget)}
+                branchId={targetBranchId || null}
                 hideWhenEmpty
                 value={drawerSessionId}
                 onChange={(sessionId, session) => {

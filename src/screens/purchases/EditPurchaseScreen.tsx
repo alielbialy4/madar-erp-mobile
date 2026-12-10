@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { purchasesAPI, type PurchasePayload } from '@/api/purchases';
+import { suppliersAPI } from '@/api/suppliers';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppDatePicker, AppInput, AppListItem } from '@/components/ui';
+import { AppDatePicker, AppInput, AppListItem, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { extractData } from '@/utils/data';
+import { extractArray, extractData } from '@/utils/data';
 import { apiDateToYmd, money, asText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { radius, spacing } from '@/constants/spacing';
@@ -36,13 +37,26 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [paid, setPaid] = useState('0');
   const [notes, setNotes] = useState('');
   const [purchaseDate, setPurchaseDate] = useState('');
+  const [supplierId, setSupplierId] = useState('');
+  const [suppliers, setSuppliers] = useState<{ label: string; value: string }[]>([]);
   const [supplierName, setSupplierName] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
+
+  useEffect(() => {
+    void suppliersAPI
+      .getAll({ per_page: 200 })
+      .then((res) => {
+        const rows = extractArray<{ id: number; name?: string }>(res);
+        setSuppliers(rows.map((s) => ({ label: String(s.name ?? s.id), value: String(s.id) })));
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     void purchasesAPI
@@ -54,10 +68,13 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
           return;
         }
         const supplier = data.supplier as Record<string, unknown> | undefined;
+        const supId = supplier?.id ?? data.supplier_id;
+        if (supId != null) setSupplierId(String(supId));
         setSupplierName(asText(supplier?.name ?? data.supplier_name, 'مورد'));
         setInvoiceNumber(data.invoice_number != null ? String(data.invoice_number) : '');
         const rawDate = String(data.purchase_date ?? data.created_at ?? '');
         setPurchaseDate(apiDateToYmd(rawDate) ?? rawDate.slice(0, 10));
+        setServerTotal(data.total != null ? Number(data.total) : null);
         setPaid(String(data.paid ?? 0));
         setNotes(String(data.notes ?? ''));
         setLines(
@@ -77,6 +94,7 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
   }, [purchaseId]);
 
   const subtotal = useMemo(() => lines.reduce((s, l) => s + l.quantity * l.cost_price, 0), [lines]);
+  const effectiveTotal = serverTotal ?? subtotal;
   const styles = useMemo(() => StyleSheet.create({
     line: {
       gap: spacing.sm,
@@ -96,8 +114,8 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
     setSubmitting(true);
     try {
       const payload: Partial<PurchasePayload> = {
+        ...(supplierId ? { supplier_id: Number(supplierId) } : {}),
         purchase_date: purchaseDate,
-        invoice_number: invoiceNumber.trim() || null,
         notes: notes.trim() || null,
       };
       await purchasesAPI.update(purchaseId, payload);
@@ -131,8 +149,8 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       title="تعديل بيانات الشراء"
       onBack={navigation.goBack}
       heroTitle={invoiceNumber || `فاتورة #${purchaseId}`}
-      heroSubtitle={supplierName}
-      heroAmount={money(subtotal)}
+      heroSubtitle={suppliers.find((s) => s.value === supplierId)?.label ?? supplierName}
+      heroAmount={money(effectiveTotal)}
       saveLabel="حفظ البيانات"
       onSave={() => setConfirmVisible(true)}
       saveLoading={submitting}
@@ -146,16 +164,25 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       />
 
       <FormSection title="بيانات المستند" subtitle="الحقول المسموح تعديلها بعد الترحيل" icon="edit-note">
-        <AppListItem title="المورد" meta={supplierName} />
-        <AppInput label="رقم الفاتورة" value={invoiceNumber} onChangeText={setInvoiceNumber} placeholder={`#${purchaseId}`} />
+        <AppListItem title="رقم الفاتورة" meta={invoiceNumber || `#${purchaseId}`} showChevron={false} />
+        {suppliers.length > 0 ? (
+          <AppSelect
+            label="المورد"
+            value={supplierId || null}
+            options={suppliers}
+            onChange={(val) => setSupplierId(val || '')}
+          />
+        ) : (
+          <AppListItem title="المورد" meta={supplierName} showChevron={false} />
+        )}
         <AppDatePicker label="تاريخ الشراء" value={purchaseDate} onChange={setPurchaseDate} />
         <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline />
       </FormSection>
 
       <FormSection title="التسوية المالية" subtitle="للقراءة فقط — استخدم تدفق دفعات المورد لأي حركة جديدة" icon="payments">
-        <AppListItem title="إجمالي الفاتورة" meta={money(subtotal)} />
-        <AppListItem title="المدفوع المسجل" meta={money(Number(paid) || 0)} />
-        <AppListItem title="المتبقي" meta={money(Math.max(0, subtotal - (Number(paid) || 0)))} />
+        <AppListItem title="إجمالي الفاتورة" meta={money(effectiveTotal)} showChevron={false} />
+        <AppListItem title="المدفوع المسجل" meta={money(Number(paid) || 0)} showChevron={false} />
+        <AppListItem title="المتبقي" meta={money(Math.max(0, effectiveTotal - (Number(paid) || 0)))} showChevron={false} />
       </FormSection>
 
       <FormSection title="الأصناف المرحّلة" subtitle={`${numberText(lines.length)} سطر — للقراءة فقط`} icon="inventory-2">

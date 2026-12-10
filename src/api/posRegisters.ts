@@ -283,8 +283,16 @@ export const posRegistersAPI = {
     )).data.data,
   resolveReconciliationAdjustment: async (id: string, note?: string) =>
     (await apiClient.post(`/register-reconciliation-adjustments/${id}/resolve`, { note })).data.data,
-  eligibleRefundSessions: async (params?: { sale_id?: string | number; shift_id?: string }) =>
-    (await apiClient.get<One<EligibleRegisterMoneySession[]>>('/eligible-register-money-sessions', { params })).data.data,
+  eligibleRefundSessions: async (
+    params?: { sale_id?: string | number; shift_id?: string },
+    branchId?: string | null,
+  ) =>
+    (
+      await apiClient.get<One<EligibleRegisterMoneySession[]>>('/eligible-register-money-sessions', {
+        params,
+        ...(branchId ? { headers: { 'X-Branch-Id': branchId } } : {}),
+      })
+    ).data.data,
   getReadiness: async (
     params?: { offline_pos_enabled?: boolean; offline_schema_version?: number },
     branchId?: string,

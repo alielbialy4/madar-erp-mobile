@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { deliveryZonesAPI } from '@/api/deliveryZones';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms';
-import { AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppInput, AppSelect } from '@/components/ui';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -14,6 +15,8 @@ export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navi
   const branches = useBranchStore((s) => s.branches);
   const branch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
+  const { can } = usePermissions();
+  const canManage = can(['manage_deliveries', 'access_admin_routes']);
   const toast = useToast();
   const [branchId, setBranchId] = useState(branch?.id ?? '');
   const [name, setName] = useState('');
@@ -64,9 +67,18 @@ export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navi
   );
 
   const save = async () => {
+    if (!canManage) {
+      setError('ليست لديك صلاحية إدارة مناطق التوصيل');
+      return;
+    }
     const targetBranch = branchId || branch?.id;
     if (!targetBranch || !name.trim()) {
       setError('الفرع واسم المنطقة مطلوبان');
+      return;
+    }
+    const parsedFee = fee.trim() === '' ? 0 : Number(fee);
+    if (!Number.isFinite(parsedFee) || parsedFee < 0) {
+      setError('أدخل رسوم توصيل رقمية صحيحة (0 أو أكبر)');
       return;
     }
     setBusy(true);
@@ -76,7 +88,7 @@ export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navi
       const payload = {
         branch_id: targetBranch,
         name: name.trim(),
-        delivery_fee: Math.max(0, Number(fee || 0)),
+        delivery_fee: parsedFee,
         is_active: isActive,
         sort_order: parsedSort,
         notes: notes.trim() || null,
@@ -127,18 +139,19 @@ export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navi
     <FormScreenLayout
       title={id ? 'تعديل منطقة' : 'منطقة جديدة'}
       onBack={navigation.goBack}
-      onSave={() => void save()}
+      onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
-      onDelete={id ? () => setDeleteConfirm(true) : undefined}
+      onDelete={canManage && id ? () => setDeleteConfirm(true) : undefined}
     >
       <FormSection title="بيانات المنطقة" icon="map">
-        {error ? <AppInput label="خطأ" value={error} editable={false} /> : null}
+        {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
         {viewMode === 'global' || branchOptions.length > 1 ? (
           <AppSelect
             label="الفرع *"
             value={branchId || null}
             onChange={(v) => setBranchId(v ?? '')}
             options={branchOptions}
+            disabled={Boolean(id)}
           />
         ) : null}
         <AppInput label="اسم المنطقة *" value={name} onChangeText={setName} />

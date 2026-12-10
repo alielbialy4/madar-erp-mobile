@@ -3,17 +3,21 @@ import { View } from 'react-native';
 import { driversAPI, type DriverCompensationType, type DriverPayload } from '@/api/drivers';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
-import { AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppText as Text } from '@/components/ui/AppText';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
+import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
-import { flexRow } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
 const STATUS_OPTIONS = [
   { label: 'متاح', value: 'available' },
+  { label: 'مشغول', value: 'busy' },
   { label: 'غير متصل', value: 'offline' },
 ];
 
@@ -56,6 +60,8 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
   const branches = useBranchStore((s) => s.branches);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
+  const { can } = usePermissions();
+  const canManage = can(['manage_drivers', 'access_admin_routes']);
   const toast = useToast();
 
   const [name, setName] = useState(route.params?.name ?? '');
@@ -63,13 +69,14 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
   const [branchId, setBranchId] = useState(activeBranch?.id ?? '');
   const [vehicleInfo, setVehicleInfo] = useState('');
   const [vehiclePlate, setVehiclePlate] = useState('');
-  const [status, setStatus] = useState<'available' | 'offline'>('available');
+  const [status, setStatus] = useState<'available' | 'busy' | 'offline'>('available');
   const [isActive, setIsActive] = useState(true);
   const [compType, setCompType] = useState<DriverCompensationType>('delivery_fee_only');
   const [salaryAmount, setSalaryAmount] = useState('');
   const [salaryPeriod, setSalaryPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
   const [feePercentage, setFeePercentage] = useState('');
   const [perOrderAmount, setPerOrderAmount] = useState('');
+  const [sampleFee, setSampleFee] = useState('30');
   const [compNotes, setCompNotes] = useState('');
 
   const [loading, setLoading] = useState(Boolean(id));
@@ -95,7 +102,8 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
           if (row.branch_id) setBranchId(String(row.branch_id));
           setVehicleInfo(row.vehicle_info != null ? String(row.vehicle_info) : '');
           setVehiclePlate(row.vehicle_plate != null ? String(row.vehicle_plate) : '');
-          setStatus(row.status === 'offline' ? 'offline' : 'available');
+          const rawStatus = String(row.status ?? 'available');
+          setStatus(rawStatus === 'offline' ? 'offline' : rawStatus === 'busy' ? 'busy' : 'available');
           setIsActive(row.is_active !== false);
           const ct = String(row.compensation_type ?? 'delivery_fee_only') as DriverCompensationType;
           setCompType(ct);
@@ -123,22 +131,47 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
     [branches],
   );
 
+  const sampleOrderEarning = useMemo(() => {
+    const fee = Math.max(0, Number(sampleFee) || 0);
+    const pct = Math.max(0, Math.min(100, Number(feePercentage) || 0));
+    const fixed = Math.max(0, Number(perOrderAmount) || 0);
+    if (compType === 'delivery_fee_only' || compType === 'fixed_salary_plus_delivery_fee') return fee;
+    if (compType === 'delivery_fee_percentage' || compType === 'fixed_salary_plus_delivery_percentage') {
+      return Number(((fee * pct) / 100).toFixed(2));
+    }
+    if (compType === 'fixed_amount_per_order' || compType === 'fixed_salary_plus_fixed_per_order') return fixed;
+    return 0;
+  }, [compType, feePercentage, perOrderAmount, sampleFee]);
+
   const save = async () => {
+    if (!canManage) {
+      setError('ليست لديك صلاحية إدارة المندوبين');
+      return;
+    }
     const resolvedBranch = branchId || activeBranch?.id;
     if (!name.trim() || !phone.trim() || !resolvedBranch) {
       setError('الاسم والهاتف والفرع مطلوبة');
       return;
     }
-    if (usesSalary(compType) && (!salaryAmount.trim() || Number(salaryAmount) < 0)) {
-      setError('أدخل مبلغ الراتب الثابت');
+    const parsedSalary = Number(salaryAmount);
+    if (usesSalary(compType) && (!salaryAmount.trim() || !Number.isFinite(parsedSalary) || parsedSalary < 0)) {
+      setError('أدخل مبلغ الراتب الثابت بشكل رقمي صحيح');
       return;
     }
-    if (usesDeliveryPercentage(compType) && (!feePercentage.trim() || Number(feePercentage) < 0 || Number(feePercentage) > 100)) {
-      setError('أدخل نسبة من رسوم التوصيل (0-100)');
+    const parsedPct = Number(feePercentage);
+    if (
+      usesDeliveryPercentage(compType) &&
+      (!feePercentage.trim() || !Number.isFinite(parsedPct) || parsedPct < 0 || parsedPct > 100)
+    ) {
+      setError('أدخل نسبة صحيحة من رسوم التوصيل (0-100)');
       return;
     }
-    if (usesFixedAmountPerOrder(compType) && (!perOrderAmount.trim() || Number(perOrderAmount) < 0)) {
-      setError('أدخل المبلغ الثابت لكل طلب');
+    const parsedPerOrder = Number(perOrderAmount);
+    if (
+      usesFixedAmountPerOrder(compType) &&
+      (!perOrderAmount.trim() || !Number.isFinite(parsedPerOrder) || parsedPerOrder < 0)
+    ) {
+      setError('أدخل المبلغ الثابت لكل طلب بشكل رقمي صحيح');
       return;
     }
     setBusy(true);
@@ -221,14 +254,14 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
 
   return (
     <FormScreenLayout
-      title={id ? 'تعديل سائق' : 'سائق جديد'}
+      title={id ? 'تعديل مندوب' : 'مندوب جديد'}
       onBack={navigation.goBack}
-      onSave={() => void save()}
+      onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
-      onDelete={id ? () => setDeleteConfirm(true) : undefined}
+      onDelete={canManage && id ? () => setDeleteConfirm(true) : undefined}
     >
-      <FormSection title="بيانات السائق" icon="delivery-dining">
-        {error ? <AppInput label="خطأ" value={error} editable={false} /> : null}
+      <FormSection title="بيانات المندوب" icon="delivery-dining">
+        {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
         {viewMode === 'global' || branchOptions.length > 1 ? (
           <AppSelect
             label="الفرع *"
@@ -250,12 +283,12 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
         <AppSelect
           label="الحالة التشغيلية"
           value={status}
-          onChange={(v) => setStatus(v === 'offline' ? 'offline' : 'available')}
+          onChange={(v) => setStatus(v === 'offline' ? 'offline' : v === 'busy' ? 'busy' : 'available')}
           options={STATUS_OPTIONS}
         />
-        {id ? (
+        {id && canManage ? (
           <AppButton
-            title={isActive ? 'تعطيل حساب السائق' : 'تفعيل حساب السائق'}
+            title={isActive ? 'تعطيل حساب المندوب' : 'تفعيل حساب المندوب'}
             variant="outline"
             size="sm"
             onPress={() => void handleToggleActive()}
@@ -311,6 +344,15 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
           />
         ) : null}
         <AppInput
+          label="معاينة على طلب رسوم توصيله"
+          value={sampleFee}
+          onChangeText={setSampleFee}
+          keyboardType="decimal-pad"
+        />
+        <Text style={{ ...textStart }}>
+          أجر المندوب للطلب في المعاينة: {money(sampleOrderEarning)}
+        </Text>
+        <AppInput
           label="ملاحظات التعويض"
           value={compNotes}
           onChangeText={setCompNotes}
@@ -320,8 +362,8 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
 
       <ConfirmDialog
         visible={deleteConfirm}
-        title="حذف السائق"
-        message={`هل تريد حذف السائق «${name}»؟ يشترط عدم وجود توصيلات نشطة أو عهد غير مسوّاة.`}
+        title="حذف المندوب"
+        message={`هل تريد حذف المندوب «${name}»؟ يشترط عدم وجود توصيلات نشطة أو عهد غير مسوّاة.`}
         confirmLabel="حذف"
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteConfirm(false)}

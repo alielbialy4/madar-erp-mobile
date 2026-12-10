@@ -19,6 +19,7 @@ export type SupplierPaymentPayload = {
   client_uuid?: string;
   supplier_id: number;
   purchase_id?: number | null;
+  branch_id?: string;
   financial_account_id?: string;
   vault_id?: string;
   amount: number | string;
@@ -68,6 +69,13 @@ export const supplierPaymentsAPI = {
   applyPurchaseBalanceSettlement: (purchaseId: number, data: MixedSupplierBalanceSettlementPayload) =>
     post(`/purchases/${purchaseId}/settle-supplier-balance`, data),
   /** Web ReverseSupplierPaymentModal — reason + client_uuid for idempotent reverse. */
-  reverse: (id: string, payload: { reason: string; client_uuid?: string }) =>
-    post(`/supplier-payments/${id}/reverse`, payload),
+  reverse: (
+    id: string,
+    payload: {
+      reason: string;
+      client_uuid?: string;
+      cash_returned?: boolean;
+      cash_return_reference?: string;
+    },
+  ) => post(`/supplier-payments/${id}/reverse`, payload),
 };

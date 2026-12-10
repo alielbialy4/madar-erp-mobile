@@ -4,7 +4,7 @@ import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccount
 import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { suppliersAPI } from '@/api/suppliers';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppDatePicker, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDatePicker, AppDateRangePicker, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppBanner, useToast } from '@/components/feedback';
@@ -17,6 +17,7 @@ import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText, calendarDateText, dateText, money } from '@/utils/format';
 import { canCreateSupplierPayment, canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
+import { supplierPaymentMethodLabel, supplierVoucherTypeLabel } from '@/utils/supplierPaymentLabels';
 import {
   completeIdempotencyAttempt,
   idempotencyKeyForAttempt,
@@ -47,18 +48,37 @@ type SupplierPaymentRow = Record<string, unknown> & {
   paid_at?: string | null;
   created_at?: string | null;
   notes?: string | null;
+  cash_return_required?: boolean | null;
 };
 
 function paymentLabel(row: SupplierPaymentRow) {
   const type = row.payment_type;
-  if (type === 'credit_allocation') return 'رصيد دائن';
-  if (type === 'balance_settlement') return 'تسوية رصيد';
-  const method = row.payment_method;
-  if (method === 'cash') return 'نقدي';
-  if (method === 'bank_transfer') return 'تحويل بنكي';
-  if (method === 'card') return 'بطاقة';
-  return method || type || 'دفعة';
+  if (type === 'credit_allocation' || type === 'balance_settlement') {
+    return supplierVoucherTypeLabel(row);
+  }
+  if (row.payment_method) {
+    return supplierPaymentMethodLabel(row.payment_method);
+  }
+  return type || 'دفعة';
 }
+
+const SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'payment_date:desc' },
+  { label: 'الأقدم أولاً', value: 'payment_date:asc' },
+  { label: 'الأعلى مبلغاً', value: 'amount:desc' },
+  { label: 'الأقل مبلغاً', value: 'amount:asc' },
+];
+
+const METHOD_CHIPS = [
+  { label: 'الكل', value: '' },
+  { label: 'نقدي', value: 'cash' },
+  { label: 'تحويل بنكي', value: 'bank_transfer' },
+  { label: 'بطاقة', value: 'card' },
+  { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+  { label: 'إنستا باي', value: 'instapay' },
+  { label: 'بوابة دفع', value: 'payment_gateway' },
+  { label: 'أخرى', value: 'other' },
+];
 
 import { todayLocalDateString } from '@/utils/dateLocal';
 
@@ -79,6 +99,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   const [filterSupplierId, setFilterSupplierId] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [sortChoice, setSortChoice] = useState('payment_date:desc');
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterSuppliers, setFilterSuppliers] = useState<{ label: string; value: string }[]>([
     { label: 'كل الموردين', value: '' },
@@ -98,20 +119,22 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   }, []);
 
   const activeFilterCount = useMemo(
-    () => [filterSupplierId, fromDate, toDate, methodFilter].filter(Boolean).length,
-    [filterSupplierId, fromDate, methodFilter, toDate],
+    () => [filterSupplierId, fromDate, toDate, methodFilter, sortChoice !== 'payment_date:desc' ? sortChoice : ''].filter(Boolean).length,
+    [filterSupplierId, fromDate, methodFilter, sortChoice, toDate],
   );
 
-  const listParams = useMemo(
-    () => ({
+  const listParams = useMemo(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
       per_page: 20,
+      sort_by,
+      sort_dir,
       ...(methodFilter ? { payment_method: methodFilter } : {}),
       ...(filterSupplierId ? { supplier_id: filterSupplierId } : {}),
       ...(fromDate ? { date_from: fromDate } : {}),
       ...(toDate ? { date_to: toDate } : {}),
-    }),
-    [filterSupplierId, fromDate, methodFilter, toDate],
-  );
+    };
+  }, [filterSupplierId, fromDate, methodFilter, sortChoice, toDate]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<SupplierPaymentRow>(
     supplierPaymentsAPI.getAll,
     listParams,
@@ -133,6 +156,9 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   const [reverseTarget, setReverseTarget] = useState<SupplierPaymentRow | null>(null);
   const [reverseReason, setReverseReason] = useState('');
   const [reverseConfirm, setReverseConfirm] = useState(false);
+  const [reverseNeedsCashReturn, setReverseNeedsCashReturn] = useState(false);
+  const [reverseCashReturned, setReverseCashReturned] = useState(false);
+  const [reverseCashReturnRef, setReverseCashReturnRef] = useState('');
   const [reverseError, setReverseError] = useState<string | null>(null);
   const reverseIdempotencyRef = useRef<{ current: string | null }>({ current: null });
 
@@ -166,9 +192,13 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
           name: String(s.name ?? s.id),
         })),
       );
-      const sources = extractArray<PaymentSource>(srcRes);
+      const sources = extractArray<PaymentSource>(srcRes).filter((s) => s.is_available !== false);
       setPaymentSources(sources);
-      setAccountId((prev) => prev || (sources[0]?.id ? String(sources[0].id) : ''));
+      setAccountId((prev) => {
+        if (prev && sources.some((s) => String(s.id) === prev)) return prev;
+        const preferred = sources.find((s) => s.is_default) ?? sources[0];
+        return preferred?.id ? String(preferred.id) : '';
+      });
     } catch {
       setSuppliers([]);
       setPaymentSources([]);
@@ -193,6 +223,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       amount,
       paymentDate,
       financialAccountId: accountId,
+      branchId: source?.branch_id ?? branchId ?? null,
       linkedVaultId: source?.linked_vault_id,
       paymentMethod: source?.payment_method,
       referenceNo,
@@ -229,12 +260,20 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
 
   const submitReverse = async () => {
     if (!reverseTarget?.id) return;
+    const cashReq = Boolean(reverseTarget.cash_return_required) || reverseNeedsCashReturn;
     const built = buildSupplierPaymentReversePayload({
       reason: reverseReason,
       clientUuid: idempotencyKeyForAttempt(reverseIdempotencyRef.current),
+      cashReturnRequired: cashReq,
+      cashReturned: reverseCashReturned,
+      cashReturnReference: reverseCashReturnRef,
     });
     if (!built.ok) {
-      setReverseError('سبب العكس مطلوب (٣ أحرف على الأقل)');
+      setReverseError(
+        built.error === 'cash_return_required'
+          ? 'يجب تأكيد استرداد النقدية للخزنة قبل عكس هذه الدفعة النقدية'
+          : 'سبب العكس مطلوب (٣ أحرف على الأقل)',
+      );
       return;
     }
     if (!reverseConfirm) {
@@ -249,11 +288,18 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       toast.success('تم عكس الدفعة');
       setReverseTarget(null);
       setReverseConfirm(false);
+      setReverseNeedsCashReturn(false);
+      setReverseCashReturned(false);
+      setReverseCashReturnRef('');
       setReverseReason('');
       await refresh();
     } catch (err) {
       const normalized = normalizeApiError(err);
       resolveIdempotencyAttemptAfterError(reverseIdempotencyRef.current, normalized);
+      if (normalized.code === 'cash_return_required' || String(normalized.message).includes('cash_return')) {
+        setReverseNeedsCashReturn(true);
+        setReverseConfirm(false);
+      }
       setReverseError(normalized.message);
       toast.error(normalized.message);
     } finally {
@@ -287,12 +333,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       </View>
 
       <View style={styles.filters}>
-        {[
-          { label: 'الكل', value: '' },
-          { label: 'نقدي', value: 'cash' },
-          { label: 'تحويل', value: 'bank_transfer' },
-          { label: 'بطاقة', value: 'card' },
-        ].map((opt) => (
+        {METHOD_CHIPS.map((opt) => (
           <AppChip
             key={opt.value || 'all'}
             label={opt.label}
@@ -354,6 +395,9 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
                     reverseIdempotencyRef.current.current = null;
                     setReverseReason('');
                     setReverseConfirm(false);
+                    setReverseNeedsCashReturn(Boolean(item.cash_return_required));
+                    setReverseCashReturned(false);
+                    setReverseCashReturnRef('');
                     setReverseError(null);
                     setReverseTarget(item);
                   }}
@@ -403,7 +447,34 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
           <Text style={styles.meta}>
             {reverseTarget?.supplier?.name ?? 'مورد'} · {money(reverseTarget?.amount ?? 0)}
           </Text>
-          <AppInput label="سبب العكس" value={reverseReason} onChangeText={setReverseReason} multiline />
+          <AppInput
+            label="سبب العكس"
+            value={reverseReason}
+            onChangeText={(v) => {
+              setReverseReason(v);
+              setReverseConfirm(false);
+            }}
+            multiline
+          />
+          {Boolean(reverseTarget?.cash_return_required) || reverseNeedsCashReturn ? (
+            <>
+              <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+                <Text style={[styles.meta, { flex: 1 }]}>تم استرداد النقدية فعلياً للخزنة</Text>
+                <AppSwitch
+                  value={reverseCashReturned}
+                  onValueChange={(val) => {
+                    setReverseCashReturned(val);
+                    setReverseConfirm(false);
+                  }}
+                />
+              </View>
+              <AppInput
+                label="مرجع استرداد النقدية (اختياري)"
+                value={reverseCashReturnRef}
+                onChangeText={setReverseCashReturnRef}
+              />
+            </>
+          ) : null}
           {reverseError ? <AppBanner tone="danger" message={reverseError} /> : null}
           <AppButton
             title={reverseConfirm ? 'تأكيد العكس نهائياً' : 'متابعة'}
@@ -421,6 +492,12 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
             value={filterSupplierId}
             options={filterSuppliers}
             onChange={setFilterSupplierId}
+          />
+          <AppSelect
+            label="الترتيب"
+            value={sortChoice}
+            options={SORT_OPTIONS}
+            onChange={setSortChoice}
           />
           <AppDateRangePicker
             title="فترة الدفع"
@@ -443,6 +520,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
                 setFromDate('');
                 setToDate('');
                 setMethodFilter('');
+                setSortChoice('payment_date:desc');
               }}
             />
             <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />

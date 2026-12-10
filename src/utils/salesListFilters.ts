@@ -43,8 +43,13 @@ export function buildSalesListParams(
   if (filters.user_id) params.user_id = filters.user_id;
   if (filters.shift_id) params.shift_id = filters.shift_id;
   if (filters.branch_id) params.branch_id = filters.branch_id;
-  if (filters.sort_by) params.sort_by = filters.sort_by;
-  if (filters.sort_dir) params.sort_dir = filters.sort_dir;
+  const isNonDefaultSort =
+    Boolean(filters.sort_by && filters.sort_by !== 'sale_date') ||
+    Boolean(filters.sort_dir && filters.sort_dir !== 'desc');
+  if (isNonDefaultSort) {
+    params.sort_by = filters.sort_by || 'sale_date';
+    params.sort_dir = filters.sort_dir || 'desc';
+  }
   return params;
 }
 

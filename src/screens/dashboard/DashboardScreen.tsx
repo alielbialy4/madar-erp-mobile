@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { AppScreen } from '@/components/layout';
@@ -6,7 +6,7 @@ import { DashboardShortcutsHub } from '@/components/dashboard/DashboardShortcuts
 import { BranchDashboardView, type BranchOperationalPayload } from '@/components/dashboard/BranchDashboardView';
 import { GlobalDashboardView, type GlobalAnalyticsPayload } from '@/components/dashboard/GlobalDashboardView';
 import { CashierDashboardView } from '@/components/dashboard/CashierDashboardView';
-import { dashboardAPI } from '@/api/dashboard';
+import { dashboardAPI, type DashboardHomeData } from '@/api/dashboard';
 import { useBranchStore } from '@/store/branchStore';
 import { useAuthStore } from '@/store/authStore';
 import { extractData } from '@/utils/data';
@@ -16,6 +16,8 @@ import { spacing } from '@/constants/spacing';
 import { useTu } from '@/i18n/useTu';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
+import { dateDaysAgoLocal, todayLocalDateString } from '@/utils/dateLocal';
+import { captureBranchContextRequest, isBranchContextRequestCurrent } from '@/services/session/generation';
 
 type Props = {
   navigation: BottomTabNavigationProp<MainTabParamList>;
@@ -33,9 +35,15 @@ export function DashboardScreen({ navigation }: Props) {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [globalData, setGlobalData] = useState<GlobalAnalyticsPayload | null>(null);
   const [branchData, setBranchData] = useState<BranchOperationalPayload | null>(null);
+  const [homeData, setHomeData] = useState<DashboardHomeData | null>(null);
+  const [allTime, setAllTime] = useState(false);
+  const [dateRange, setDateRange] = useState(() => ({ from: dateDaysAgoLocal(29), to: todayLocalDateString() }));
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestEpoch = useRef(0);
+  const scopeKeyRef = useRef<string | null>(null);
+  const reportRangeKeyRef = useRef<string | null>(null);
 
   const lastUpdatedLabel = useMemo(
     () =>
@@ -50,28 +58,71 @@ export function DashboardScreen({ navigation }: Props) {
       const silent = opts?.silent === true;
       if (!silent) setLoading(true);
       setError(null);
+      const requestId = ++requestEpoch.current;
+      const requestBranchId = isGlobalView ? null : activeBranch?.id ?? null;
+      const scopeKey = `${isGlobalView ? 'global' : 'branch'}:${requestBranchId ?? 'none'}`;
+      if (scopeKeyRef.current !== scopeKey) {
+        scopeKeyRef.current = scopeKey;
+        setGlobalData(null);
+        setBranchData(null);
+        setHomeData(null);
+      }
+      const reportRangeKey = allTime ? 'all-time' : `${dateRange.from}:${dateRange.to}`;
+      if (reportRangeKeyRef.current !== reportRangeKey) {
+        reportRangeKeyRef.current = reportRangeKey;
+        setHomeData(null);
+      }
+      const branchContext = captureBranchContextRequest(requestBranchId);
+      const isCurrent = () => requestId === requestEpoch.current && (
+        isGlobalView
+          ? useBranchStore.getState().viewMode === 'global' && isBranchContextRequestCurrent(branchContext, null)
+          : useBranchStore.getState().viewMode === 'branch' &&
+            isBranchContextRequestCurrent(branchContext, useBranchStore.getState().activeBranch?.id ?? null)
+      );
+      const rangeParams = allTime
+        ? { include_comparison: false }
+        : { from_date: dateRange.from, to_date: dateRange.to, include_comparison: true };
       try {
         if (isGlobalView) {
-          const res = await dashboardAPI.getGlobalAnalytics();
-          setGlobalData((extractData<GlobalAnalyticsPayload>(res) ?? {}) as GlobalAnalyticsPayload);
+          const [res, homeRes] = await Promise.allSettled([
+            dashboardAPI.getGlobalAnalytics(),
+            dashboardAPI.getHome(rangeParams),
+          ]);
+          if (!isCurrent()) return;
+          if (res.status === 'fulfilled') setGlobalData((extractData<GlobalAnalyticsPayload>(res.value) ?? {}) as GlobalAnalyticsPayload);
+          else setGlobalData(null);
+          if (homeRes.status === 'fulfilled') setHomeData(extractData<DashboardHomeData>(homeRes.value) ?? null);
+          else setHomeData(null);
           setBranchData(null);
+          if (res.status === 'rejected' && homeRes.status === 'rejected') throw res.reason;
         } else if (canAccessBranch && activeBranch?.id) {
-          const res = await dashboardAPI.getBranchOperational();
-          setBranchData((extractData<BranchOperationalPayload>(res) ?? {}) as BranchOperationalPayload);
+          const [res, homeRes] = await Promise.allSettled([
+            dashboardAPI.getBranchOperational(),
+            dashboardAPI.getHome({ ...rangeParams, branch_id: activeBranch.id }),
+          ]);
+          if (!isCurrent()) return;
+          if (res.status === 'fulfilled') setBranchData((extractData<BranchOperationalPayload>(res.value) ?? {}) as BranchOperationalPayload);
+          else setBranchData(null);
+          if (homeRes.status === 'fulfilled') setHomeData(extractData<DashboardHomeData>(homeRes.value) ?? null);
+          else setHomeData(null);
           setGlobalData(null);
+          if (res.status === 'rejected' && homeRes.status === 'rejected') throw res.reason;
         } else {
           setGlobalData(null);
           setBranchData(null);
+          setHomeData(null);
         }
-        setLastUpdatedAt(new Date());
+        if (isCurrent()) setLastUpdatedAt(new Date());
       } catch (err) {
-        setError(normalizeApiError(err).message);
+        if (isCurrent()) setError(normalizeApiError(err).message);
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === requestEpoch.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [isGlobalView, canAccessBranch, activeBranch],
+    [isGlobalView, canAccessBranch, activeBranch, allTime, dateRange],
   );
 
   useEffect(() => {
@@ -122,6 +173,12 @@ export function DashboardScreen({ navigation }: Props) {
       {isGlobalView ? (
         <GlobalDashboardView
           data={globalData}
+          homeData={homeData}
+          dateRange={dateRange}
+          allTime={allTime}
+          onChangeFrom={(from) => setDateRange((current) => ({ from, to: current.to && current.to < from ? from : current.to }))}
+          onChangeTo={(to) => setDateRange((current) => ({ from: current.from && current.from > to ? to : current.from, to }))}
+          onToggleAllTime={() => setAllTime((value) => !value)}
           loading={loading}
           error={error}
           shell={shell}
@@ -132,6 +189,12 @@ export function DashboardScreen({ navigation }: Props) {
       ) : (
         <BranchDashboardView
           data={branchData}
+          homeData={homeData}
+          dateRange={dateRange}
+          allTime={allTime}
+          onChangeFrom={(from) => setDateRange((current) => ({ from, to: current.to && current.to < from ? from : current.to }))}
+          onChangeTo={(to) => setDateRange((current) => ({ from: current.from && current.from > to ? to : current.from, to }))}
+          onToggleAllTime={() => setAllTime((value) => !value)}
           loading={loading}
           error={error}
           shell={shell}

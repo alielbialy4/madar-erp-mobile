@@ -15,6 +15,8 @@ import { useColors } from '@/hooks/useColors';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
+import type { DashboardHomeData } from '@/api/dashboard';
+import { DashboardHomeParityPanel } from './DashboardHomeParityPanel';
 
 export type GlobalAnalyticsPayload = Record<string, unknown> & {
   error?: string;
@@ -33,13 +35,19 @@ type Shell = {
 
 type Props = {
   data: GlobalAnalyticsPayload | null;
+  homeData: DashboardHomeData | null;
+  dateRange: { from: string; to: string };
+  allTime: boolean;
+  onChangeFrom: (value: string) => void;
+  onChangeTo: (value: string) => void;
+  onToggleAllTime: () => void;
   loading: boolean;
   error: string | null;
   shell: Shell;
   onRetry: () => void;
 };
 
-export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Props) {
+export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onToggleAllTime, loading, error, shell, onRetry }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
@@ -55,6 +63,7 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
           isLoading
           onRefresh={shell.onRefresh}
         />
+        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onToggleAllTime={onToggleAllTime} globalView />
         <DashboardSkeleton variant="global" />
       </View>
     );
@@ -124,6 +133,16 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
         onRefresh={shell.onRefresh}
       />
 
+      <DashboardHomeParityPanel
+        data={homeData}
+        dateRange={dateRange}
+        allTime={allTime}
+        onChangeFrom={onChangeFrom}
+        onChangeTo={onChangeTo}
+        onToggleAllTime={onToggleAllTime}
+        globalView
+      />
+
       <MadarSection title="الإيرادات">
         <View style={isTablet ? styles.heroSplit : styles.heroStack}>
           <MetricBlock
@@ -177,21 +196,25 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
 
       <View style={isTablet ? ds.widgetGridTablet : ds.widgetStack}>
         <View style={isTablet ? ds.widgetMain : undefined}>
-          <RevenueTrendChart
-            days={trend.days ?? []}
-            revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
-            title="اتجاه الإيرادات"
-            hint="آخر 30 يومًا على مستوى النظام."
-            badge="30 يوم"
-            variant="line"
-          />
+          {homeData?.sales?.daily === undefined ? (
+            <RevenueTrendChart
+              days={trend.days ?? []}
+              revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
+              title="اتجاه الإيرادات"
+              hint="آخر 30 يومًا على مستوى النظام."
+              badge="30 يوم"
+              variant="line"
+            />
+          ) : null}
         </View>
         <View style={isTablet ? ds.widgetSide : undefined}>
-          <TopProductsChart products={topProducts as { product_name?: string; name?: string; total_sold?: number }[]} />
+          {homeData?.sales?.top_products === undefined ? (
+            <TopProductsChart products={topProducts as { product_name?: string; name?: string; total_sold?: number }[]} />
+          ) : null}
         </View>
       </View>
 
-      {branchPerf.length > 0 ? (
+      {homeData?.operational?.branch_performance === undefined && branchPerf.length > 0 ? (
         <>
           <BranchPerformanceChart branches={branchPerf} />
           <DashboardDataTable

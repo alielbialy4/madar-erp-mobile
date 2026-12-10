@@ -12,6 +12,8 @@ type Props = {
   onChangeFrom: (value: string) => void;
   onChangeTo: (value: string) => void;
   title?: string;
+  fromLabel?: string;
+  toLabel?: string;
 };
 
 export function AppDateRangePicker({
@@ -20,6 +22,8 @@ export function AppDateRangePicker({
   onChangeFrom,
   onChangeTo,
   title = 'الفترة',
+  fromLabel = 'من تاريخ',
+  toLabel = 'إلى تاريخ',
 }: Props) {
   const fromParsed = useMemo(() => parseIsoDateLocal(fromDate), [fromDate]);
   const toParsed = useMemo(() => parseIsoDateLocal(toDate), [toDate]);
@@ -28,13 +32,13 @@ export function AppDateRangePicker({
     <View style={{ gap: spacing.md }}>
       <AppText style={textStart}>{title}</AppText>
       <AppDatePicker
-        label="من تاريخ"
+        label={fromLabel}
         value={fromDate}
         onChange={onChangeFrom}
         maximumDate={toDate ? toParsed : undefined}
       />
       <AppDatePicker
-        label="إلى تاريخ"
+        label={toLabel}
         value={toDate}
         onChange={onChangeTo}
         minimumDate={fromDate ? fromParsed : undefined}

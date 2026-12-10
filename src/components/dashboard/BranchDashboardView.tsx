@@ -17,6 +17,8 @@ import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
+import type { DashboardHomeData } from '@/api/dashboard';
+import { DashboardHomeParityPanel } from './DashboardHomeParityPanel';
 
 export type BranchOperationalPayload = Record<string, unknown> & {
   error?: string;
@@ -37,6 +39,12 @@ type Shell = {
 
 type Props = {
   data: BranchOperationalPayload | null;
+  homeData: DashboardHomeData | null;
+  dateRange: { from: string; to: string };
+  allTime: boolean;
+  onChangeFrom: (value: string) => void;
+  onChangeTo: (value: string) => void;
+  onToggleAllTime: () => void;
   loading: boolean;
   error: string | null;
   shell: Shell;
@@ -44,7 +52,7 @@ type Props = {
   onRetry: () => void;
 };
 
-export function BranchDashboardView({ data, loading, error, shell, navigation, onRetry }: Props) {
+export function BranchDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
@@ -60,6 +68,7 @@ export function BranchDashboardView({ data, loading, error, shell, navigation, o
           isLoading
           onRefresh={shell.onRefresh}
         />
+        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onToggleAllTime={onToggleAllTime} />
         <DashboardSkeleton variant="branch" />
       </View>
     );
@@ -154,6 +163,15 @@ export function BranchDashboardView({ data, loading, error, shell, navigation, o
         onRefresh={shell.onRefresh}
       />
 
+      <DashboardHomeParityPanel
+        data={homeData}
+        dateRange={dateRange}
+        allTime={allTime}
+        onChangeFrom={onChangeFrom}
+        onChangeTo={onChangeTo}
+        onToggleAllTime={onToggleAllTime}
+      />
+
       <MadarSection title="نبض اليوم">
         <MetricBlock
           label="إيرادات اليوم"
@@ -181,17 +199,19 @@ export function BranchDashboardView({ data, loading, error, shell, navigation, o
       <AttentionBand items={attentionItems} />
 
       <View style={isTablet ? ds.widgetGridTablet : ds.widgetStack}>
-        <View style={isTablet ? ds.widgetMain : undefined}>
-          <RevenueTrendChart
-            days={trend.days ?? []}
-            revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
-            title="اتجاه الإيرادات"
-            hint="آخر 14 يومًا على مستوى الفرع."
-            badge="14 يوم"
-            variant="line"
-            compact
-          />
-        </View>
+        {homeData?.sales?.daily === undefined ? (
+          <View style={isTablet ? ds.widgetMain : undefined}>
+            <RevenueTrendChart
+              days={trend.days ?? []}
+              revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
+              title="اتجاه الإيرادات"
+              hint="آخر 14 يومًا على مستوى الفرع."
+              badge="14 يوم"
+              variant="line"
+              compact
+            />
+          </View>
+        ) : null}
         <View style={isTablet ? ds.widgetSide : undefined}>
           <DashboardShiftPanel shift={shift} onOpenShift={navigateShifts} onManageShifts={navigateShifts} />
           <DashboardDiningPanel dining={dining as { active_tables?: number; total_tables?: number }} />

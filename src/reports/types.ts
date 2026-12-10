@@ -60,6 +60,7 @@ export type ReportId =
   | 'operations-offline-sync'
   | 'operations-device-sync-manifest'
   | 'operations-drawer-reconciliation'
+  | 'operations-multi-register-rollout'
   | 'expenses-detail';
 
 export type ReportFilterKey =

@@ -14,4 +14,9 @@ assert.equal(drawerReconciliation?.webRoute, '/reports/operations/drawer-reconci
 assert.equal(drawerReconciliation?.apiMethod, 'drawerReconciliation');
 assert.equal(drawerReconciliation?.sections.length, 2);
 
+const multiRegisterRollout = getReportDefinition('operations-multi-register-rollout');
+assert.equal(multiRegisterRollout?.webRoute, '/reports/operations/multi-register-rollout');
+assert.equal(multiRegisterRollout?.apiMethod, 'multiRegisterRollout');
+assert.equal(multiRegisterRollout?.feature, 'multi_register');
+
 console.log('reportDefinitions.spec.ts: OK');

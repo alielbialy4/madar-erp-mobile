@@ -28,24 +28,25 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
+      "sha": "ed2ac054dc1c471deb7012055511ab8475389b67",
       "sourceSnapshotSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
-      "originMainSha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
+      "originMainSha": "ed2ac054dc1c471deb7012055511ab8475389b67",
       "remoteVerified": true,
-      "codeCommitSha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
-      "notes": "Parent HEAD at checkpoint write time; committed together with Batch 11 changes."
+      "codeCommitSha": "ed2ac054dc1c471deb7012055511ab8475389b67",
+      "notes": "Parent HEAD at Batch 12 checkpoint write time; committed together with Batch 12 parity changes."
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
   "completed": [
-    "Batches 1-11 completed on main: MADAR brand tokens/RTL/Dark-Light themes, Auth/Profile/Dashboard, Products/Categories/Recipes/Modifiers/Barcode Studio, Inventory/Warehouses/Production Orders, Purchases/Returns/Suppliers, POS & Offline POS, Dining/Reservations/Waiter/Kitchen KDS, Delivery/Drivers/Zones/Customers, Sales/Refunds/PaymentsLedger/FinancialAccounts/Budgets/Layaway/Vaults/Shifts/Registers, Employees/HR/Coupons/Promotions/GiftCards, ClientDiagnostics/Branch POS Payment Policies/Settings Preferences/Report Filters.",
-    "Every active navigation item in sidebarNavMap.ts maps to a native mobile screen (PARITY_FALLBACKS empty).",
-    "Targeted browser re-verification on Expo Web http://localhost:3001 confirmed Dark Mode Dashboard shortcut contrast (1280x800 & 390x844), Light Mode restoration, AR->EN->FR->AR language & RTL switching, with 0 console errors, 0 HTTP >= 400 errors, and 0 layout overflow.",
-    "Static checks passed: npm run typecheck, npm run check:colors, npm run check:ui (43 List layouts, 29 Form layouts, 40 AppListItem, 0 CrudListScreen, 1 ParityModule route compatibility wrapper), plus viewModeRoutePolicy.spec.ts and reportDefinitions.spec.ts."
+    "Batches 1-12 completed on main: MADAR brand tokens/RTL/Dark-Light themes, Auth/Profile/Dashboard, Products/Categories/Recipes/Modifiers/Barcode Studio, Inventory/Warehouses/Production Orders, Purchases/Returns/Suppliers, POS & Offline POS, Dining/Reservations/Waiter/Kitchen KDS, Delivery/Drivers/Zones/Customers, Sales/Refunds/PaymentsLedger/FinancialAccounts/Budgets/Layaway/Vaults/Shifts/Registers, Employees/HR/Commissions/Coupons/Promotions/GiftCards, ClientDiagnostics/Branch POS Payment Policies/Settings Preferences/Report Filters, QR Table Ordering (/ordering/incoming & /ordering/settings, plan-gated by qr_table_ordering), Multi-Register Cutover/Upgrade & Rollout Operations Report.",
+    "Every active applicable navigation item in sidebarNavMap.ts resolves to a real Mobile screen (PARITY_FALLBACKS empty).",
+    "Batch 12 browser verification on Expo Web http://localhost:3001 confirmed Commissions (My & Team), Multi-Register Rollout Report, Multi-Register Cutover (read-only readiness/transitions), Branch Multi-Register Upgrade preflight (read-only), Branch Registers, and AR->EN->FR->AR Dashboard/Settings translations (including French Comptes financiers), with 0 console errors, 0 HTTP >= 400 errors, and 0 layout overflow at 1280x800 and 390x844.",
+    "Static checks passed after Batch 12: npm run typecheck, npm run check:colors, npm run check:ui, viewModeRoutePolicy.spec.ts, and reportDefinitions.spec.ts."
   ],
   "blockedOrNotTested": [
     "Final Certification Deferred: full Jest unit suite, full ESLint cleanup, npm audit, full financial/inventory reconciliation certification, Android Studio/SDK & Xcode native builds/emulators, physical thermal/Bluetooth printer testing, and restoring/running the 16 suspended GitHub Actions workflows.",
-    "Web-only / Not Applicable on Mobile: /backup (server-side DB archive stream via desktop Web, BackupInfoScreen points to Web), /import-export (desktop CSV/XLSX bulk file upload & blob download), /intelligence (no backend route in madar-back/routes/api.php), and parked enterprise features (sales_channels, intelligence_targets, whatsapp*, api_access, integrations, custom_domain, white_label, priority_support)."
+    "Feature-gated in QA tenant: qr_table_ordering is disabled in PlanStructure defaults on QA tenant mobile-phase02-qa-20261208 (OrderingIncoming/OrderingSettings are implemented, typechecked, route-guarded, and hidden unless the tenant plan enables qr_table_ordering).",
+    "Web-only / Reserved / Absent Backend / Parked Enterprise Dispositions: /backup (desktop DB archive), /import-export (desktop CSV/XLSX bulk upload/download), Accounting & CustomerDisplay (reserved README placeholders on Web), /intelligence (no backend route in routes/api.php), and parked enterprise flags (sales_channels, intelligence_targets, whatsapp*, api_access, integrations, custom_domain, white_label, priority_support)."
   ],
   "preservation": {
     "unrelatedOriginalMobileWorkingTreeModified": false,
@@ -306,7 +307,8 @@
     "0a9c2400",
     "787edd73",
     "b91f4dc3",
-    "38b66814"
+    "38b66814",
+    "ed2ac054"
   ],
   "discoverySummary": {
     "backendRoutes": 724,
@@ -687,7 +689,7 @@
         "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "06 Inventory, Warehouses, Transfers, Adjustments, Counts & Production Orders",
+        "module": "06 Inventory, Warehouses, Transfers, Adjustments, Counts, Reorder Rules, Requisitions & Production Orders",
         "implementationStatus": "BROWSER EXERCISED",
         "missingFunctionality": "None applicable",
         "remainingWork": "Final release certification deferred"
@@ -705,9 +707,9 @@
         "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "09-10 Dining, Reservations, Waiter & Kitchen KDS",
-        "implementationStatus": "BROWSER EXERCISED",
-        "missingFunctionality": "None applicable",
+        "module": "09-10 Dining, Reservations, Waiter, Kitchen KDS & QR Ordering (qr_table_ordering)",
+        "implementationStatus": "IMPLEMENTED + PLAN-GATED (Dining/Kitchen BROWSER EXERCISED; Ordering typechecked & route-policy verified under plan gate)",
+        "missingFunctionality": "Live ordering click-through requires a tenant plan with qr_table_ordering=true",
         "remainingWork": "Final release certification deferred"
       },
       {
@@ -717,27 +719,27 @@
         "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "13-16 Sales, Refunds, PaymentsLedger, FinancialAccounts, Budgets, Layaway, Vaults, Shifts & Registers",
+        "module": "13-16 Sales, Refunds, PaymentsLedger, FinancialAccounts, Budgets, Layaway, Vaults, Shifts, Registers, Cutover & Upgrade",
         "implementationStatus": "BROWSER EXERCISED",
         "missingFunctionality": "None applicable",
         "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "17-18 Employees, HR/Payroll, Coupons, Promotions & Gift Cards",
+        "module": "17-18 Employees, HR/Payroll, Commissions, Coupons, Promotions & Gift Cards",
         "implementationStatus": "BROWSER EXERCISED",
         "missingFunctionality": "None applicable",
         "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "19-20 Settings, Branch POS Policies, Client Diagnostics, Reports, Theme & AR/EN/FR",
+        "module": "19-20 Settings, Branch POS Policies, Client Diagnostics, Reports (incl. Multi-Register Rollout), Theme & AR/EN/FR",
         "implementationStatus": "BROWSER EXERCISED",
-        "missingFunctionality": "Minor pre-existing untranslated FR/EN labels in non-modified Settings/Dashboard cards can be polished before release if desired",
+        "missingFunctionality": "None applicable",
         "remainingWork": "Final release certification deferred"
       },
       {
-        "module": "21 Web-Only / Absent Backend / Parked Enterprise Dispositions",
+        "module": "21 Web-Only / Reserved / Absent Backend / Parked Enterprise Dispositions",
         "implementationStatus": "INTENTIONALLY NOT APPLICABLE",
-        "missingFunctionality": "/backup & /import-export (Web desktop file/DB streams); /intelligence (no backend route in madar-back/routes/api.php); parked enterprise flags remain disabled",
+        "missingFunctionality": "/backup, /import-export, reserved Web Accounting & CustomerDisplay READMEs, absent /intelligence routes, parked enterprise flags",
         "remainingWork": "None"
       }
     ],
@@ -848,7 +850,7 @@
         }
       ]
     },
-    "implementationCommitSha": "38b668145d4654a4a414729ac2a7b99f94a336a4",
+    "implementationCommitSha": "ed2ac054dc1c471deb7012055511ab8475389b67",
     "implementationRemoteVerified": true,
     "pushStatus": "PUSHED_AND_VERIFIED",
     "completedAt": "2026-12-10"

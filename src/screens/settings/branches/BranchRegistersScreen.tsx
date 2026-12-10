@@ -200,10 +200,23 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
           { label: 'النشطة', value: activeCount, tone: 'success' },
           { label: 'جلسات مفتوحة', value: openSessionsCount, tone: openSessionsCount ? 'success' : 'default' },
         ],
-        actions:
-          multiRegisterActive && canManage ? (
-            <AppButton title="+ جهاز كاشير" onPress={() => setCreateOpen(true)} />
-          ) : undefined,
+        actions: canManage ? (
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+            {multiRegisterActive ? (
+              <AppButton title="+ جهاز كاشير" onPress={() => setCreateOpen(true)} />
+            ) : (
+              <AppButton
+                title="معالج الترقية"
+                onPress={() => navigation.navigate('BranchMultiRegisterUpgrade', { id: branchId, name: branch?.name ?? route.params.name })}
+              />
+            )}
+            <AppButton
+              title="فحص الجاهزية"
+              variant="secondary"
+              onPress={() => navigation.navigate('MultiRegisterCutover', { id: branchId, name: branch?.name ?? route.params.name })}
+            />
+          </View>
+        ) : undefined,
       }}
     >
       {loading && registers.length === 0 ? <AppLoadingState /> : null}

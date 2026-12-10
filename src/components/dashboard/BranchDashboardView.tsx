@@ -12,6 +12,7 @@ import { DashboardDiningPanel } from './DashboardDiningPanel';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
+import { useLocaleStore } from '@/store/localeStore';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -55,6 +56,40 @@ type Props = {
 
 export function BranchDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onApplyPreset, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
   const c = useColors();
+  const language = useLocaleStore((s) => s.language);
+  const copy =
+    language === 'en'
+      ? {
+          title: 'Branch Operations Dashboard',
+          subtitle: 'Track branch performance, active shift, and operational alerts.',
+          loadingSub: 'Loading branch metrics…',
+          pulse: "Today's Pulse",
+          todayRev: "Today's Revenue",
+          opsAvg: 'ops · avg',
+          todaySales: "Today's Sales",
+          monthRev: 'Monthly Revenue',
+        }
+      : language === 'fr'
+        ? {
+            title: 'Tableau de bord de la succursale',
+            subtitle: 'Suivi de la performance, du quart actif et des alertes.',
+            loadingSub: 'Chargement des indicateurs…',
+            pulse: "Activité du jour",
+            todayRev: 'Revenus du jour',
+            opsAvg: 'ventes · moy.',
+            todaySales: 'Ventes du jour',
+            monthRev: 'Revenus du mois',
+          }
+        : {
+            title: 'لوحة تشغيل الفرع',
+            subtitle: 'متابعة أداء الفرع، الوردية الحالية، والتنبيهات التشغيلية.',
+            loadingSub: 'جاري تحميل مؤشرات الفرع…',
+            pulse: 'نبض اليوم',
+            todayRev: 'إيرادات اليوم',
+            opsAvg: 'عملية · متوسط',
+            todaySales: 'مبيعات اليوم',
+            monthRev: 'إيرادات الشهر',
+          };
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
   const ds = useMemo(() => createDashboardStyles(c), [c]);
@@ -63,8 +98,8 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
     return (
       <View style={ds.page}>
         <DashboardHero
-          title="لوحة تشغيل الفرع"
-          subtitle="جاري تحميل مؤشرات الفرع…"
+          title={copy.title}
+          subtitle={copy.loadingSub}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading
           onRefresh={shell.onRefresh}
@@ -156,8 +191,8 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
   return (
     <View style={ds.page}>
       <DashboardHero
-        title="لوحة تشغيل الفرع"
-        subtitle="متابعة أداء الفرع، الوردية الحالية، والتنبيهات التشغيلية."
+        title={copy.title}
+        subtitle={copy.subtitle}
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={shell.isLoading}
@@ -175,23 +210,23 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
         navigation={navigation}
       />
 
-      <MadarSection title="نبض اليوم">
+      <MadarSection title={copy.pulse}>
         <MetricBlock
-          label="إيرادات اليوم"
+          label={copy.todayRev}
           value={money(revenue)}
-          hint={`${numberText(salesCount)} عملية · متوسط ${money(avgOrder)}`}
+          hint={`${numberText(salesCount)} ${copy.opsAvg} ${money(avgOrder)}`}
           level="A"
           tone="positive"
         />
         <View style={styles.secondaryRow}>
           <MetricBlock
-            label="مبيعات اليوم"
+            label={copy.todaySales}
             value={numberText(salesCount)}
             level="C"
             style={styles.secondaryMetric}
           />
           <MetricBlock
-            label="إيرادات الشهر"
+            label={copy.monthRev}
             value={money(monthRev)}
             level="C"
             style={styles.secondaryMetric}

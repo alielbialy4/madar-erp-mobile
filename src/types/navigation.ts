@@ -153,7 +153,12 @@ export type MoreStackParamList = {
   BranchesList: undefined;
   BranchDetail: { id: string };
   BranchRegisters: { id: string; name?: string };
+  BranchMultiRegisterUpgrade: { id: string; name?: string };
+  MultiRegisterCutover: { id: string; name?: string };
   BranchForm: { id?: string };
+  OrderingIncoming: undefined;
+  OrderingSettings: undefined;
+  Commissions: { initialTab?: 'my' | 'team' } | undefined;
   BranchSettings: { id: string };
   BranchPosSettings: { id: string };
   BranchPrintHub: { id: string };

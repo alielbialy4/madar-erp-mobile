@@ -124,6 +124,46 @@ export type RegisterManagerDashboard = {
   }[] | null
 }
 
+export type MultiRegisterRolloutRow = {
+  branch_id: string
+  branch_name: string
+  mode?: string
+  health?: string
+  risk?: string
+  schema?: string
+  feature?: boolean
+  open_shift_id?: string | null
+  registers?: number
+  open_sessions?: number
+  device_local_status?: string | null
+  vault_fa?: { code?: string } | null
+  reconciliation?: { ok?: boolean; finding_count?: number } | null
+  attribution?: { active_ok?: boolean; active_issue_count?: number } | null
+  operator_blockers?: string[]
+}
+
+export type MultiRegisterReadinessCheck = {
+  code: string
+  status: 'PASS' | 'WARNING' | 'FAIL' | string
+  message?: string | null
+}
+
+export type MultiRegisterReadinessAssessment = {
+  ready: boolean
+  current_mode?: 'legacy_shared_drawer' | 'multi_register' | string
+  blockers?: string[]
+  checks?: MultiRegisterReadinessCheck[]
+  next_steps?: string[]
+}
+
+export type MultiRegisterTransitionRecord = {
+  id: string
+  from_mode?: string | null
+  to_mode?: string | null
+  created_at?: string | null
+  actor?: { id?: number; name?: string | null } | null
+}
+
 export const posRegistersAPI = {
   list: async (branchId?: string) =>
     (await apiClient.get<One<MobilePosRegister[]>>('/pos-registers', branchConfig(branchId))).data.data,
@@ -214,4 +254,52 @@ export const posRegistersAPI = {
     (await apiClient.post(`/register-reconciliation-adjustments/${id}/resolve`, { note })).data.data,
   eligibleRefundSessions: async (params?: { sale_id?: string | number; shift_id?: string }) =>
     (await apiClient.get<One<EligibleRegisterMoneySession[]>>('/eligible-register-money-sessions', { params })).data.data,
+  getReadiness: async (
+    params?: { offline_pos_enabled?: boolean; offline_schema_version?: number },
+    branchId?: string,
+  ) =>
+    (
+      await apiClient.get<One<MultiRegisterReadinessAssessment>>('/multi-register/readiness', {
+        params: {
+          client_supports_register_session: 1,
+          mobile_supports_register_session: 1,
+          offline_pos_enabled: params?.offline_pos_enabled === false ? 0 : 1,
+          offline_schema_version: params?.offline_schema_version ?? 3,
+        },
+        ...(branchId ? { headers: { 'X-Branch-Id': branchId } } : {}),
+      })
+    ).data.data,
+  getOperationsReport: async (branchId?: string) =>
+    (
+      await apiClient.get<One<{ branches?: MultiRegisterRolloutRow[] }>>(
+        '/multi-register/operations-report',
+        branchConfig(branchId),
+      )
+    ).data.data,
+  getTransitions: async (branchId?: string) =>
+    (
+      await apiClient.get<One<MultiRegisterTransitionRecord[]>>(
+        '/multi-register/transitions',
+        branchConfig(branchId),
+      )
+    ).data.data,
+  transitionMode: async (
+    payload: {
+      to_mode: 'legacy_shared_drawer' | 'multi_register'
+      confirm: boolean
+      reasons?: unknown[]
+      offline_pos_enabled?: boolean
+      offline_schema_version?: number
+    },
+    branchId?: string,
+  ) =>
+    (
+      await apiClient.post('/multi-register/transition', {
+        client_supports_register_session: true,
+        mobile_supports_register_session: true,
+        offline_pos_enabled: true,
+        offline_schema_version: 3,
+        ...payload,
+      }, branchConfig(branchId))
+    ).data,
 }

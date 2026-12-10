@@ -154,6 +154,17 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
       ...summary,
     });
   }
+  if (definition.id === 'operations-multi-register-rollout') {
+    const data = extractData<Record<string, unknown>>(payload as never) ?? {};
+    const first = Array.isArray(data.branches) ? (data.branches[0] as Record<string, unknown> | undefined) : undefined;
+    return normalizeMetrics({
+      health: first?.health ?? '—',
+      risk: first?.risk ?? '—',
+      mode: first?.mode ?? '—',
+      registers: first?.registers ?? 0,
+      ...summary,
+    });
+  }
   return summary;
 }
 

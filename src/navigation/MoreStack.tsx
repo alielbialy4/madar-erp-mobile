@@ -110,6 +110,11 @@ import { RegisterReconciliationScreen } from '@/screens/shifts/RegisterReconcili
 import { RegisterSessionDetailScreen } from '@/screens/shifts/RegisterSessionDetailScreen';
 import { BranchFormScreen } from '@/screens/settings/branches/BranchFormScreen';
 import { BranchRegistersScreen } from '@/screens/settings/branches/BranchRegistersScreen';
+import { BranchMultiRegisterUpgradeScreen } from '@/screens/settings/branches/BranchMultiRegisterUpgradeScreen';
+import { MultiRegisterCutoverScreen } from '@/screens/settings/branches/MultiRegisterCutoverScreen';
+import { OrderingIncomingScreen } from '@/screens/ordering/OrderingIncomingScreen';
+import { OrderingSettingsScreen } from '@/screens/ordering/OrderingSettingsScreen';
+import { CommissionsScreen } from '@/screens/employees/CommissionsScreen';
 import { BranchSettingsScreen } from '@/screens/settings/branches/BranchSettingsScreen';
 import { BranchPosSettingsScreen } from '@/screens/settings/branches/BranchPosSettingsScreen';
 import { BranchPrintHubScreen } from '@/screens/settings/branches/BranchPrintHubScreen';
@@ -239,6 +244,11 @@ export function MoreStack() {
       <Stack.Screen name="BranchesList" component={guardMoreScreen('BranchesList', BranchesListScreen)} />
       <Stack.Screen name="BranchDetail" component={guardMoreScreen('BranchDetail', BranchDetailScreen)} />
       <Stack.Screen name="BranchRegisters" component={guardMoreScreen('BranchRegisters', BranchRegistersScreen)} />
+      <Stack.Screen name="BranchMultiRegisterUpgrade" component={guardMoreScreen('BranchMultiRegisterUpgrade', BranchMultiRegisterUpgradeScreen)} />
+      <Stack.Screen name="MultiRegisterCutover" component={guardMoreScreen('MultiRegisterCutover', MultiRegisterCutoverScreen)} />
+      <Stack.Screen name="OrderingIncoming" component={guardMoreScreen('OrderingIncoming', OrderingIncomingScreen)} />
+      <Stack.Screen name="OrderingSettings" component={guardMoreScreen('OrderingSettings', OrderingSettingsScreen)} />
+      <Stack.Screen name="Commissions" component={guardMoreScreen('Commissions', CommissionsScreen)} />
       <Stack.Screen name="BranchForm" component={guardMoreScreen('BranchForm', BranchFormScreen)} />
       <Stack.Screen name="BranchSettings" component={guardMoreScreen('BranchSettings', BranchSettingsScreen)} />
       <Stack.Screen name="BranchPosSettings" component={guardMoreScreen('BranchPosSettings', BranchPosSettingsScreen)} />

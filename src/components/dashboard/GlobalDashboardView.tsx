@@ -12,6 +12,7 @@ import { DashboardDataTable, StockStatusBadge } from './DashboardDataTable';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
+import { useLocaleStore } from '@/store/localeStore';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -53,6 +54,43 @@ type Props = {
 
 export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onApplyPreset, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
   const c = useColors();
+  const language = useLocaleStore((s) => s.language);
+  const copy =
+    language === 'en'
+      ? {
+          title: 'Global Control Dashboard',
+          subtitle: 'Global view — track revenue, performance, and alerts across all branches.',
+          loadingSub: 'Loading system metrics…',
+          revenue: 'Revenue',
+          todayRev: "Today's Revenue",
+          opsToday: 'ops today',
+          monthRev: 'Monthly Revenue',
+          total: 'Total',
+          todaySales: "Today's Sales",
+        }
+      : language === 'fr'
+        ? {
+            title: 'Tableau de bord global',
+            subtitle: 'Vue globale — revenus, performances et alertes sur toutes les succursales.',
+            loadingSub: 'Chargement des indicateurs système…',
+            revenue: 'Revenus',
+            todayRev: 'Revenus du jour',
+            opsToday: 'ventes aujourd’hui',
+            monthRev: 'Revenus du mois',
+            total: 'Total',
+            todaySales: 'Ventes du jour',
+          }
+        : {
+            title: 'لوحة التحكم الشاملة',
+            subtitle: 'الوضع العام — متابعة الإيرادات والأداء والتنبيهات عبر جميع الفروع.',
+            loadingSub: 'جاري تحميل مؤشرات النظام…',
+            revenue: 'الإيرادات',
+            todayRev: 'إيرادات اليوم',
+            opsToday: 'عملية اليوم',
+            monthRev: 'إيرادات الشهر',
+            total: 'إجمالي',
+            todaySales: 'مبيعات اليوم',
+          };
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
   const ds = useMemo(() => createDashboardStyles(c), [c]);
@@ -61,8 +99,8 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
     return (
       <View style={ds.page}>
         <DashboardHero
-          title="لوحة التحكم الشاملة"
-          subtitle="جاري تحميل مؤشرات النظام…"
+          title={copy.title}
+          subtitle={copy.loadingSub}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading
           onRefresh={shell.onRefresh}
@@ -132,8 +170,8 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
   return (
     <View style={ds.page}>
       <DashboardHero
-        title="لوحة التحكم الشاملة"
-        subtitle="الوضع العام — متابعة الإيرادات والأداء والتنبيهات عبر جميع الفروع."
+        title={copy.title}
+        subtitle={copy.subtitle}
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={shell.isLoading}
@@ -152,27 +190,27 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
         navigation={navigation}
       />
 
-      <MadarSection title="الإيرادات">
+      <MadarSection title={copy.revenue}>
         <View style={isTablet ? styles.heroSplit : styles.heroStack}>
           <MetricBlock
-            label="إيرادات اليوم"
+            label={copy.todayRev}
             value={money(todayRevenue)}
-            hint={`${numberText(overview.today_sales ?? 0)} عملية اليوم`}
+            hint={`${numberText(overview.today_sales ?? 0)} ${copy.opsToday}`}
             level="A"
             tone="positive"
             style={styles.heroMetric}
           />
           <MetricBlock
-            label="إيرادات الشهر"
+            label={copy.monthRev}
             value={money(monthRevenue)}
-            hint={`إجمالي ${money(overview.total_revenue ?? 0)}`}
+            hint={`${copy.total} ${money(overview.total_revenue ?? 0)}`}
             level="B"
             style={styles.heroMetric}
           />
         </View>
         <View style={styles.secondaryRow}>
           <MetricBlock
-            label="مبيعات اليوم"
+            label={copy.todaySales}
             value={numberText(overview.today_sales ?? 0)}
             level="C"
             style={styles.secondaryMetric}

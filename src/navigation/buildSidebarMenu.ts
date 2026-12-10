@@ -189,6 +189,23 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  perm: 'manage_dining',
  branchOnly: true,
  },
+ {
+ id: 'nav-ordering-incoming',
+ label: 'nav.orderingIncoming',
+ icon: 'ri-qr-code-line',
+ link: '/ordering/incoming',
+ perm: ['view_ordering_requests', 'manage_ordering', 'process_sales', 'manage_dining'],
+ feature: 'qr_table_ordering',
+ branchOnly: true,
+ },
+ {
+ id: 'nav-ordering-settings',
+ label: 'nav.orderingSettings',
+ icon: 'ri-settings-line',
+ link: '/ordering/settings',
+ perm: 'manage_ordering',
+ feature: 'qr_table_ordering',
+ },
  ],
  },
  {
@@ -547,6 +564,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  { id: 'nav-rep-shifts', label: 'nav.reports.shifts', icon: 'ri-time-line', link: '/reports/shifts', perm: 'view_reports', feature: 'advanced_reports' },
  { id: 'nav-rep-device-sync-manifest', label: 'mobile.nav.posDeviceSync', icon: 'ri-device-line', link: '/reports/operations/device-sync-manifest', perm: 'view_reports' },
  { id: 'nav-rep-drawer-reconciliation', label: 'mobile.nav.drawerSettlement', icon: 'ri-scales-3-line', link: '/reports/operations/drawer-reconciliation', perm: 'view_reports' },
+ { id: 'nav-rep-multi-register-rollout', label: 'تقارير جاهزية الأجهزة', icon: 'ri-device-line', link: '/reports/operations/multi-register-rollout', perm: 'configure_pos_registers', feature: 'multi_register', branchOnly: true },
  { id: 'nav-rep-saved', label: 'nav.reports.saved', icon: 'ri-clipboard-fill', link: '/reports/saved', perm: 'view_reports' },
  { id: 'nav-reports-legacy', label: 'nav.reports.legacy', icon: 'ri-file-list-line', link: '/reports/legacy', perm: 'view_reports' },
  ],
@@ -610,6 +628,26 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  perm: ['view_payroll', 'manage_payroll'],
  },
  {
+ id: 'nav-employees-commissions',
+ label: 'العمولات',
+ icon: 'ri-percent-line',
+ link: '/my-info/staff',
+ },
+ {
+ id: 'nav-employees-access',
+ label: 'employees.tabs.access',
+ icon: 'ri-shield-user-line',
+ link: '/employees?tab=access',
+ perm: 'manage_users',
+ },
+ {
+ id: 'nav-employees-roles',
+ label: 'employees.tabs.roles',
+ icon: 'ri-lock-line',
+ link: '/employees?tab=roles',
+ perm: 'manage_users',
+ },
+ {
  id: 'nav-payments',
  label: 'nav.payments',
  icon: 'ri-bank-line',
@@ -658,7 +696,19 @@ function translateMenuLabels(items: SidebarMenuItem[], language?: string): Sideb
           : language === 'fr'
             ? 'Diagnostics client'
             : 'تشخيص الأعطال'
-        : i18n.t(item.label, language ? { lng: language } : undefined);
+        : item.id === 'nav-employees-commissions'
+          ? language === 'en'
+            ? 'Commissions'
+            : language === 'fr'
+              ? 'Commissions'
+              : 'العمولات'
+          : item.id === 'nav-rep-multi-register-rollout'
+            ? language === 'en'
+              ? 'Multi-register rollout'
+              : language === 'fr'
+                ? 'Déploiement multi-caisses'
+                : 'جاهزية وتطبيق تعدد الأجهزة'
+            : i18n.t(item.label, language ? { lng: language } : undefined);
     return {
       ...item,
       label,

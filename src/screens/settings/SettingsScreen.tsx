@@ -27,6 +27,8 @@ const PREF_LABELS = {
     dark: 'داكن',
     diagnosticsTitle: 'تشخيص وأعطال العملاء',
     diagnosticsSub: 'أعطال الأجهزة والمزامنة والطباعة',
+    backupSub: 'النسخ الاحتياطي متاح عبر الويب فقط',
+    printerFilesSub: 'إعداد الطابعات والاختبارات وقائمة الطباعة',
   },
   en: {
     prefsTitle: 'Preferences & Appearance',
@@ -35,6 +37,8 @@ const PREF_LABELS = {
     dark: 'Dark',
     diagnosticsTitle: 'Client Diagnostics',
     diagnosticsSub: 'Device, sync, and print error logs',
+    backupSub: 'Database backups are available from desktop Web',
+    printerFilesSub: 'Printer profiles, tests, and print queue',
   },
   fr: {
     prefsTitle: 'Préférences et apparence',
@@ -43,6 +47,8 @@ const PREF_LABELS = {
     dark: 'Sombre',
     diagnosticsTitle: 'Diagnostics client',
     diagnosticsSub: 'Journaux d’erreurs appareil, synchro et impression',
+    backupSub: 'La sauvegarde est disponible uniquement sur le Web',
+    printerFilesSub: 'Profils d’imprimantes, tests et file d’impression',
   },
 } as const;
 
@@ -244,7 +250,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             <DenseRow primary={tx('الفروع')} secondary={tx('إعدادات POS والضريبة لكل فرع')} onPress={() => navigation.navigate('BranchesList')} showDivider />
             <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('قراءة بيانات الشركة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
             <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
-            <DenseRow primary={tx('النسخ الاحتياطي')} secondary={tx('النسخ الاحتياطي متاح عبر الويب فقط')} onPress={() => navigation.navigate('BackupInfo')} showDivider />
+            <DenseRow primary={tx('النسخ الاحتياطي')} secondary={l.backupSub} onPress={() => navigation.navigate('BackupInfo')} showDivider />
             <DenseRow primary={tx('الكوبونات')} onPress={() => navigation.navigate('Coupons')} showDivider />
             <DenseRow primary={tx('العروض')} onPress={() => navigation.navigate('Promotions')} showDivider />
             <DenseRow primary={tx('بطاقات الهدايا')} onPress={() => navigation.navigate('GiftCards')} showDivider={false} />
@@ -258,7 +264,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             <DenseRow primary={tx('حالة المزامنة')} secondary={tx('اطلع على حالة الاتصال والمزامنة')} onPress={() => navigation?.navigate('SyncStatus')} showDivider />
             <DenseRow
               primary={tx('ملفات الطابعات')}
-              secondary={tx('إعداد الطابعات والاختبارات وقائمة الطباعة')}
+              secondary={l.printerFilesSub}
               onPress={() => {
                 const activeId = useBranchStore.getState().activeBranch?.id;
                 if (activeId) navigation.navigate('PrinterProfiles', { branchId: activeId });

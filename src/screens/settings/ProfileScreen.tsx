@@ -203,7 +203,18 @@ export function ProfileScreen() {
         </MadarSurface>
       </MadarSection>
 
-      {isAdmin ? (
+        <MadarSection title="أدائي وعمولاتي">
+          <MadarSurface style={{ gap: spacing.sm }}>
+            <AppButton
+              title="عمولاتي وسجل الأداء"
+              variant="secondary"
+              onPress={() => navigation.navigate('Commissions', { initialTab: 'my' })}
+              fullWidth
+            />
+          </MadarSurface>
+        </MadarSection>
+
+        {isAdmin ? (
         <MadarSection title="إدارة النظام">
           <MadarSurface style={{ gap: spacing.sm }}>
             <AppButton title="الإعدادات" variant="outline" onPress={() => navigation.navigate('Settings')} fullWidth />

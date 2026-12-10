@@ -49,6 +49,9 @@ const WEB_REPORT_TO_ID: Record<string, ReportId> = {
   '/reports/operations/offline-sync': 'operations-offline-sync',
   '/reports/operations/device-sync-manifest': 'operations-device-sync-manifest',
   '/reports/operations/drawer-reconciliation': 'operations-drawer-reconciliation',
+  '/reports/operations/multi-register-rollout': 'operations-multi-register-rollout',
+  '/reports/wallet': 'customers-wallet',
+  '/reports/driver-settlements': 'operations-driver-settlements',
   '/reports/expenses/detail': 'expenses-detail',
 };
 
@@ -186,7 +189,15 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/reports/operations/offline-sync': reportNav('/reports/operations/offline-sync')!,
   '/reports/operations/device-sync-manifest': reportNav('/reports/operations/device-sync-manifest')!,
   '/reports/operations/drawer-reconciliation': reportNav('/reports/operations/drawer-reconciliation')!,
+  '/reports/operations/multi-register-rollout': reportNav('/reports/operations/multi-register-rollout')!,
+  '/reports/wallet': reportNav('/reports/wallet')!,
+  '/reports/driver-settlements': reportNav('/reports/driver-settlements')!,
+  '/reports/classic': { kind: 'more', screen: 'Reports' },
   '/reports/expenses/detail': reportNav('/reports/expenses/detail')!,
+  '/ordering/incoming': { kind: 'more', screen: 'OrderingIncoming' },
+  '/ordering/settings': { kind: 'more', screen: 'OrderingSettings' },
+  '/my-info/staff': { kind: 'more', screen: 'Commissions', params: { initialTab: 'my' } },
+  '/my-info/admin': { kind: 'more', screen: 'Commissions', params: { initialTab: 'team' } },
   '/inventory/adjustments': { kind: 'more', screen: 'StockAdjustmentsList' },
   '/inventory/transfers': { kind: 'more', screen: 'StockTransfersList' },
   '/inventory/production-orders': { kind: 'more', screen: 'ProductionOrders' },
@@ -224,6 +235,14 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
   const branchRegMatch = link.match(/^\/branches\/([^/]+)\/registers$/);
   if (branchRegMatch) {
     return { kind: 'more', screen: 'BranchRegisters', params: { id: branchRegMatch[1], name: label } };
+  }
+  const branchUpgradeMatch = link.match(/^\/branches\/([^/]+)\/multi-register-upgrade$/);
+  if (branchUpgradeMatch) {
+    return { kind: 'more', screen: 'BranchMultiRegisterUpgrade', params: { id: branchUpgradeMatch[1], name: label } };
+  }
+  const branchCutoverMatch = link.match(/^\/branches\/([^/]+)\/register-cutover$/);
+  if (branchCutoverMatch) {
+    return { kind: 'more', screen: 'MultiRegisterCutover', params: { id: branchCutoverMatch[1], name: label } };
   }
   const sessionMatch = link.match(/^\/register-sessions\/([^/]+)$/);
   if (sessionMatch) {

@@ -1,0 +1,181 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import {
+  posRegistersAPI,
+  type MultiRegisterReadinessAssessment,
+  type MultiRegisterTransitionRecord,
+} from '@/api/posRegisters';
+import { ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton } from '@/components/ui';
+import { AppText as Text } from '@/components/ui/AppText';
+import { EntityRow, MadarSection, MadarSurface } from '@/components/madar';
+import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { useColors } from '@/hooks/useColors';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useTu } from '@/i18n/useTu';
+import { normalizeApiError } from '@/utils/errors';
+import { spacing } from '@/constants/spacing';
+import { textStart } from '@/constants/layout';
+
+function checkTone(status: string): 'success' | 'warning' | 'danger' {
+  if (status === 'PASS') return 'success';
+  if (status === 'WARNING') return 'warning';
+  return 'danger';
+}
+
+export function MultiRegisterCutoverScreen({ route, navigation }: { route: { params: { id: string; name?: string } }; navigation: any }) {
+  const c = useColors();
+  const tx = useTu();
+  const toast = useToast();
+  const { can } = usePermissions();
+  const branchId = String(route.params.id);
+  const canConfigure = can(['configure_pos_registers', 'manage_branches', 'access_admin_routes']);
+
+  const [assessment, setAssessment] = useState<MultiRegisterReadinessAssessment | null>(null);
+  const [history, setHistory] = useState<MultiRegisterTransitionRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [ready, transitions] = await Promise.all([
+        posRegistersAPI.getReadiness({ offline_pos_enabled: true, offline_schema_version: 3 }, branchId),
+        posRegistersAPI.getTransitions(branchId).catch(() => []),
+      ]);
+      setAssessment(ready);
+      setHistory(Array.isArray(transitions) ? transitions : []);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [branchId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const mode = assessment?.current_mode ?? 'legacy_shared_drawer';
+  const target: 'legacy_shared_drawer' | 'multi_register' =
+    mode === 'multi_register' ? 'legacy_shared_drawer' : 'multi_register';
+  const canCutover = mode === 'multi_register' || Boolean(assessment?.ready);
+  const actionLabel = mode === 'multi_register' ? tx('الرجوع للدرج المشترك') : tx('تفعيل تعدد أجهزة الكاشير');
+
+  const executeTransition = async () => {
+    setBusy(true);
+    try {
+      const res = await posRegistersAPI.transitionMode(
+        {
+          to_mode: target,
+          confirm: true,
+          reasons: [{ source: 'cutover_wizard', branch_id: branchId }],
+        },
+        branchId,
+      );
+      if (res?.status === 'error') {
+        toast.error(res.message || tx('تعذر تنفيذ التحويل'));
+        if (res.data?.readiness) setAssessment(res.data.readiness);
+        return;
+      }
+      setConfirmOpen(false);
+      toast.success(mode === 'multi_register' ? tx('تم الرجوع للدرج المشترك') : tx('تم تفعيل تعدد الأجهزة'));
+      await load();
+    } catch (err: any) {
+      const readiness = err?.response?.data?.data?.readiness;
+      if (readiness) setAssessment(readiness);
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ListScreenLayout
+      title={tx('التحول لتعدد أجهزة الكاشير')}
+      subtitle={route.params.name ?? branchId}
+      onBack={navigation.goBack}
+      onRefresh={() => void load()}
+      refreshing={loading}
+      hero={{
+        eyebrow: tx('أجهزة الكاشير'),
+        title: route.params.name ?? tx('تبديل وضع الأجهزة'),
+        subtitle: `${tx('الوضع الحالي')}: ${mode}`,
+        compact: true,
+        actions: canConfigure ? (
+          <AppButton
+            title={actionLabel}
+            variant={mode === 'multi_register' ? 'outline' : 'primary'}
+            disabled={loading || busy || (target === 'multi_register' && !canCutover)}
+            onPress={() => setConfirmOpen(true)}
+          />
+        ) : undefined,
+      }}
+    >
+      {loading && !assessment ? <AppLoadingState /> : null}
+      {error && !assessment ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
+
+      {assessment ? (
+        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+          <MadarSection title={tx('فحوصات الجاهزية')}>
+            <MadarSurface padded={false}>
+              {(assessment.checks ?? []).map((chk, idx) => (
+                <EntityRow
+                  key={chk.code}
+                  primary={chk.code.replace(/_/g, ' ')}
+                  secondary={chk.message ?? undefined}
+                  badgeLabel={chk.status}
+                  badgeTone={checkTone(chk.status)}
+                  showDivider={idx < (assessment.checks?.length ?? 0) - 1}
+                />
+              ))}
+            </MadarSurface>
+          </MadarSection>
+
+          {(assessment.next_steps ?? []).length > 0 ? (
+            <MadarSection title={tx('الخطوات المطلوبة')}>
+              <MadarSurface style={{ gap: spacing.xs }}>
+                {(assessment.next_steps ?? []).map((step, idx) => (
+                  <Text key={idx} style={{ ...textStart, color: c.warning }}>
+                    • {step}
+                  </Text>
+                ))}
+              </MadarSurface>
+            </MadarSection>
+          ) : null}
+
+          <MadarSection title={tx('سجل التحولات')}>
+            {history.length === 0 ? (
+              <AppEmptyState title={tx('لا يوجد سجل تحولات سابق')} />
+            ) : (
+              <MadarSurface padded={false}>
+                {history.map((item, idx) => (
+                  <EntityRow
+                    key={item.id}
+                    primary={`${item.from_mode ?? '—'} → ${item.to_mode ?? '—'}`}
+                    secondary={item.actor?.name ?? undefined}
+                    meta={item.created_at ?? undefined}
+                    showDivider={idx < history.length - 1}
+                  />
+                ))}
+              </MadarSurface>
+            )}
+          </MadarSection>
+        </ScrollView>
+      ) : null}
+
+      <ConfirmDialog
+        visible={confirmOpen}
+        title={actionLabel}
+        message={tx('هل أنت متأكد من تغيير وضع أجهزة الكاشير لهذا الفرع؟')}
+        confirmLabel={tx('تأكيد')}
+        loading={busy}
+        onConfirm={() => void executeTransition()}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </ListScreenLayout>
+  );
+}

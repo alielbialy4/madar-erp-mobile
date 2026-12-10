@@ -51,6 +51,24 @@ export type BranchSettingsPatch = {
   customer_receipt_logo_scale?: number;
 };
 
+export type BranchRegisterPlanRow = {
+  code: string;
+  name: string;
+  drawer_name: string;
+};
+
+export type BranchMultiRegisterUpgradePreview = {
+  branch?: { id: string; name?: string; register_mode?: string };
+  readiness: {
+    ready: boolean;
+    blockers?: string[];
+    checks?: Array<{ code: string; status: string; message?: string | null }>;
+    operator_groups?: Array<{ key: string; state: string; checks?: string[]; blockers?: string[] }>;
+    actionable_guidance?: { action?: string; vault_id?: string; vault_name?: string; reason?: string } | null;
+  };
+  current_state?: Record<string, unknown>;
+};
+
 export const branchesManageAPI = {
   list: (params?: ListParams) => get<BranchManageRow[]>('/branches', params),
   get: (id: string) => get<BranchManageRow>(`/branches/${id}`),
@@ -66,4 +84,30 @@ export const branchesManageAPI = {
     appendPickedImage(formData, 'logo', image);
     return postMultipart<{ logo_url?: string }>(`/branches/${id}/settings/logo`, formData);
   },
+  getMultiRegisterUpgradePreview: (id: string, registers: BranchRegisterPlanRow[]) =>
+    get<BranchMultiRegisterUpgradePreview>(`/branches/${id}/multi-register-upgrade/preflight`, { registers }),
+  upgradeToMultiRegister: (
+    id: string,
+    payload: { confirm: true; registers: BranchRegisterPlanRow[]; offline_schema_version?: number },
+  ) =>
+    post<{ branch: BranchManageRow; preflight?: BranchMultiRegisterUpgradePreview }>(
+      `/branches/${id}/multi-register-upgrade`,
+      { offline_schema_version: 3, ...payload },
+    ),
+  adoptLegacyVaultForUpgrade: (
+    id: string,
+    payload: { confirm: true; registers?: BranchRegisterPlanRow[]; vault_id?: string },
+  ) =>
+    post<{ preflight: BranchMultiRegisterUpgradePreview }>(
+      `/branches/${id}/multi-register-upgrade/adopt-legacy-vault`,
+      payload,
+    ),
+  reclassifyEmptyLegacyVaultForUpgrade: (
+    id: string,
+    payload: { confirm: true; vault_id: string; registers?: BranchRegisterPlanRow[] },
+  ) =>
+    post<{ preflight: BranchMultiRegisterUpgradePreview }>(
+      `/branches/${id}/multi-register-upgrade/reclassify-empty-legacy-vault`,
+      payload,
+    ),
 };

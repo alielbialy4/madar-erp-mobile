@@ -118,6 +118,7 @@ export const reportsAPI = {
   offlineSync: (params?: ReportQueryParams) => get('/reports/offline-sync', params),
   posDeviceSyncManifest: (params?: ReportQueryParams) => get('/reports/pos-device-sync-manifest', params),
   drawerReconciliation: (params?: ReportQueryParams) => get('/reports/drawer-reconciliation', params),
+  multiRegisterRollout: (params?: ReportQueryParams) => get('/multi-register/operations-report', params),
   expensesReport: (params?: ReportQueryParams) => get('/reports/expenses', params),
   exportReport: (type: string, format: 'pdf' | 'excel', filters?: ReportQueryParams) => {
     const payload: Record<string, unknown> = { type, format, ...filters };

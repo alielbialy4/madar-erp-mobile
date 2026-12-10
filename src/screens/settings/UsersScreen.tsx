@@ -57,35 +57,46 @@ function empStatusLabel(status?: string | null, isActive?: boolean): string {
   }
 }
 
+const SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'created_at:desc' },
+  { label: 'الأقدم أولاً', value: 'created_at:asc' },
+  { label: 'الاسم (أ-ي)', value: 'name:asc' },
+  { label: 'الراتب (الأعلى)', value: 'base_salary:desc' },
+];
+
 export function UsersScreen({ navigation }: { navigation: any }) {
   const { t, i18n } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
   const canManage = hasPermission(user, ['manage_users', 'manage_employees']);
+  const canManageUsers = hasPermission(user, 'manage_users');
   const canAttendance = hasPermission(user, 'manage_attendance');
   const canPayroll = hasPermission(user, ['view_payroll', 'manage_payroll']);
-  const canAdjustments = hasPermission(user, ['manage_payroll_adjustments', 'manage_payroll', 'view_payroll']);
+  const canAdjustments = hasPermission(user, 'manage_payroll_adjustments');
 
   const [query, setQuery] = useState('');
   const [employmentStatus, setEmploymentStatus] = useState('');
   const [employeeType, setEmployeeType] = useState('');
   const [canLoginFilter, setCanLoginFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
+  const [sortChoice, setSortChoice] = useState('created_at:desc');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const debounced = useDebouncedValue(query);
-  const params = useMemo(
-    () => ({
+  const params = useMemo(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
       limit: 30,
+      sort_by,
+      sort_dir,
       ...(debounced ? { term: debounced } : {}),
       ...(employmentStatus ? { employment_status: employmentStatus } : {}),
       ...(employeeType ? { employee_type: employeeType } : {}),
       ...(canLoginFilter !== '' ? { can_login: canLoginFilter === '1' } : {}),
       ...(viewMode === 'global' && branchFilter ? { branch_id: branchFilter } : {}),
-    }),
-    [branchFilter, canLoginFilter, debounced, employeeType, employmentStatus, viewMode],
-  );
+    };
+  }, [branchFilter, canLoginFilter, debounced, employeeType, employmentStatus, sortChoice, viewMode]);
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<McpEmployee & Record<string, unknown>>(
     employeesAPI.list as never,
@@ -93,7 +104,13 @@ export function UsersScreen({ navigation }: { navigation: any }) {
   );
   useFocusRefresh(refresh);
 
-  const filterCount = [employmentStatus, employeeType, canLoginFilter, viewMode === 'global' ? branchFilter : ''].filter(Boolean).length;
+  const filterCount = [
+    employmentStatus,
+    employeeType,
+    canLoginFilter,
+    viewMode === 'global' ? branchFilter : '',
+    sortChoice !== 'created_at:desc' ? sortChoice : '',
+  ].filter(Boolean).length;
 
   const clearFilters = () => {
     setQuery('');
@@ -101,6 +118,7 @@ export function UsersScreen({ navigation }: { navigation: any }) {
     setEmployeeType('');
     setCanLoginFilter('');
     setBranchFilter('');
+    setSortChoice('created_at:desc');
   };
 
   return (
@@ -115,7 +133,7 @@ export function UsersScreen({ navigation }: { navigation: any }) {
       fab={canManage ? { onPress: () => navigation.navigate('UserForm', {}), label: 'موظف جديد' } : undefined}
       filters={
         <View style={styles.actions}>
-          <AppButton title="الأدوار" size="sm" variant="outline" onPress={() => navigation.navigate('Roles')} />
+          {canManageUsers ? <AppButton title="الأدوار" size="sm" variant="outline" onPress={() => navigation.navigate('Roles')} /> : null}
           {canAttendance ? <AppButton title="حضور اليوم" size="sm" variant="outline" onPress={() => navigation.navigate('AttendanceToday')} /> : null}
           {canAttendance ? <AppButton title="سجلات الحضور" size="sm" variant="outline" onPress={() => navigation.navigate('AttendanceRecords')} /> : null}
           {canAdjustments ? <AppButton title="التعديلات المالية" size="sm" variant="outline" onPress={() => navigation.navigate('PayrollAdjustments')} /> : null}
@@ -189,6 +207,7 @@ export function UsersScreen({ navigation }: { navigation: any }) {
           <AppSelect label="حالة التوظيف" value={employmentStatus} options={STATUS_OPTIONS} onChange={setEmploymentStatus} />
           <AppSelect label="نظام الأجر" value={employeeType} options={EMP_TYPE_OPTIONS} onChange={setEmployeeType} />
           <AppSelect label="دخول النظام" value={canLoginFilter} options={LOGIN_OPTIONS} onChange={setCanLoginFilter} />
+          <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTIONS} onChange={setSortChoice} />
           {viewMode === 'global' ? (
             <AppSelect
               label="الفرع"

@@ -43,6 +43,7 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
   const [error, setError] = useState<string | null>(null);
 
   const [filterBranchId, setFilterBranchId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [generateOpen, setGenerateOpen] = useState(false);
   const [generateBranchId, setGenerateBranchId] = useState('');
   const [year, setYear] = useState(String(now.getFullYear()));
@@ -53,15 +54,19 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
     () => branches.map((b) => ({ label: b.name, value: String(b.id) })),
     [branches],
   );
+  const filterBranchOptions = useMemo<SelectOption[]>(
+    () => [{ label: 'كل الفروع', value: '' }, ...branchOptions],
+    [branchOptions],
+  );
 
   useEffect(() => {
     if (isBranchView && activeBranch?.id) {
       setFilterBranchId(String(activeBranch.id));
       setGenerateBranchId(String(activeBranch.id));
-    } else if (!isBranchView && !filterBranchId && branches.length > 0) {
-      setFilterBranchId(String(branches[0].id));
+    } else if (!isBranchView && !generateBranchId && branches.length > 0) {
+      setGenerateBranchId(String(branches[0].id));
     }
-  }, [isBranchView, activeBranch, branches, filterBranchId]);
+  }, [isBranchView, activeBranch, branches, generateBranchId]);
 
   const load = useCallback(
     async (asRefresh = false) => {
@@ -71,7 +76,8 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
       setError(null);
       try {
         const res = await hrAPI.payroll.list({
-          branch_id: filterBranchId || undefined,
+          branch_id: (isBranchView ? activeBranch?.id : filterBranchId) || undefined,
+          ...(statusFilter ? { status: statusFilter } : {}),
           limit: 30,
         });
         setItems(extractArray<PayrollRun>(res));
@@ -82,7 +88,7 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
         setRefreshing(false);
       }
     },
-    [canView, filterBranchId, setRefreshing, setLoading, setError, setItems],
+    [activeBranch?.id, canView, filterBranchId, isBranchView, statusFilter],
   );
 
   useEffect(() => {
@@ -125,6 +131,7 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
     <ListScreenLayout
       title="مسيرات الرواتب"
       subtitle="إنشاء واعتماد وصرف رواتب العاملين الشهرية"
+      onBack={navigation.goBack}
       onRefresh={() => void load(true)}
       refreshing={refreshing}
       fab={canManage ? { label: 'مسير جديد', icon: 'add', onPress: () => setGenerateOpen(true) } : undefined}
@@ -136,12 +143,41 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
         compact: true,
       }}
       filters={
-        <>
-          {!isBranchView ? (
-            <AppSelect label="الفرع" value={filterBranchId} options={branchOptions} onChange={setFilterBranchId} />
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {!isBranchView ? (
+              <View style={{ flex: 1, minWidth: 140 }}>
+                <AppSelect label="الفرع" value={filterBranchId} options={filterBranchOptions} onChange={setFilterBranchId} />
+              </View>
+            ) : null}
+            <View style={{ flex: 1, minWidth: 140 }}>
+              <AppSelect
+                label="الحالة"
+                value={statusFilter}
+                options={[
+                  { label: 'كل الحالات', value: '' },
+                  { label: 'مسودة', value: 'draft' },
+                  { label: 'معتمد', value: 'approved' },
+                  { label: 'مدفوع جزئياً', value: 'partially_paid' },
+                  { label: 'مدفوع', value: 'paid' },
+                  { label: 'ملغي', value: 'cancelled' },
+                ]}
+                onChange={setStatusFilter}
+              />
+            </View>
+          </View>
+          {(!isBranchView && filterBranchId) || statusFilter ? (
+            <AppButton
+              title="مسح الفلاتر"
+              size="sm"
+              variant="outline"
+              onPress={() => {
+                if (!isBranchView) setFilterBranchId('');
+                setStatusFilter('');
+              }}
+            />
           ) : null}
-          <AppButton title="تحديث" variant="outline" onPress={() => void load(true)} loading={loading} />
-        </>
+        </View>
       }
     >
       {error ? <AppBanner tone="danger" message={error} /> : null}

@@ -43,7 +43,9 @@ type ExistingRecord = {
   check_in?: string | null;
 };
 
-export function AttendanceTodayScreen() {
+const HH_MM_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+export function AttendanceTodayScreen({ navigation }: { navigation?: any }) {
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -122,6 +124,14 @@ export function AttendanceTodayScreen() {
 
   const save = async () => {
     if (!branchId) return;
+    const badRow = rows.find((r) => needsCheckIn(r.status) && r.check_in.trim() && !HH_MM_RE.test(r.check_in.trim()));
+    if (badRow) {
+      const msg = `وقت الحضور للموظف «${badRow.name}» غير صالح. استخدم صيغة HH:mm (مثال: 08:30).`;
+      setError(msg);
+      toast.error(msg);
+      setConfirmSave(false);
+      return;
+    }
     setConfirmSave(false);
     setSaving(true);
     setError(null);
@@ -132,7 +142,7 @@ export function AttendanceTodayScreen() {
         rows: rows.map((r) => ({
           user_id: r.user_id,
           status: r.status,
-          check_in: needsCheckIn(r.status) && r.check_in ? r.check_in : undefined,
+          check_in: needsCheckIn(r.status) && r.check_in.trim() ? r.check_in.trim() : undefined,
         })),
       });
       toast.success('تم حفظ الحضور بنجاح');
@@ -158,6 +168,7 @@ export function AttendanceTodayScreen() {
     <ListScreenLayout
       title="الحضور"
       subtitle="تسجيل حضور العاملين ليوم محدد وحفظه دفعة واحدة"
+      onBack={navigation?.goBack}
       onRefresh={() => void load()}
       refreshing={loading}
       hero={{
@@ -170,10 +181,13 @@ export function AttendanceTodayScreen() {
       filters={
         <>
           {!isBranchView ? (
-            <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} />
+            <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} required />
           ) : null}
-          <AppDatePicker label="التاريخ" value={date} onChange={setDate} />
-          <AppButton title="تحديث" variant="outline" onPress={() => void load()} loading={loading} />
+          <AppDatePicker label="التاريخ" value={date} onChange={(v) => setDate(v || todayLocalDateString())} clearable={false} required />
+          <View style={styles.actionsRow}>
+            <AppButton title="اليوم" size="sm" variant="outline" onPress={() => setDate(todayLocalDateString())} />
+            <AppButton title="تحديث" size="sm" variant="outline" onPress={() => void load()} loading={loading} />
+          </View>
         </>
       }
     >

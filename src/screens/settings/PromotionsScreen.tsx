@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { promotionsAPI } from '@/api/promotions';
-import { ListScreenLayout } from '@/components/layout';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppButton, AppSelect } from '@/components/ui';
+import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { EntityRow } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -28,6 +28,12 @@ const ACTIVE_OPTIONS = [
   { label: 'متوقف', value: '0' },
 ];
 
+const SORT_OPTIONS = [
+  { label: 'الأعلى أولوية', value: 'priority:desc' },
+  { label: 'الأحدث أولاً', value: 'created_at:desc' },
+  { label: 'الاسم (أ-ي)', value: 'name:asc' },
+];
+
 export function PromotionsScreen({ navigation }: { navigation: any }) {
   const user = useAuthStore((s) => s.user);
   const branches = useBranchStore((s) => s.branches);
@@ -37,17 +43,50 @@ export function PromotionsScreen({ navigation }: { navigation: any }) {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
+  const [branchFilter, setBranchFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [sortChoice, setSortChoice] = useState('priority:desc');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const debounced = useDebouncedValue(query);
 
-  const params = useMemo(
-    () => ({
+  const activeFilterCount = useMemo(
+    () =>
+      [
+        typeFilter,
+        activeFilter,
+        viewMode === 'global' ? branchFilter : '',
+        fromDate,
+        toDate,
+        sortChoice !== 'priority:desc' ? sortChoice : '',
+      ].filter(Boolean).length,
+    [activeFilter, branchFilter, fromDate, sortChoice, toDate, typeFilter, viewMode],
+  );
+
+  const params = useMemo(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
       ...(debounced ? { search: debounced } : {}),
       ...(typeFilter ? { type: typeFilter } : {}),
       ...(activeFilter !== '' ? { is_active: activeFilter === '1' } : {}),
+      ...(viewMode === 'global' && branchFilter ? { branch_id: branchFilter } : {}),
+      ...(fromDate ? { from_date: fromDate } : {}),
+      ...(toDate ? { to_date: toDate } : {}),
+      sort_by,
+      sort_dir,
       per_page: 30,
-    }),
-    [activeFilter, debounced, typeFilter],
-  );
+    };
+  }, [activeFilter, branchFilter, debounced, fromDate, sortChoice, toDate, typeFilter, viewMode]);
+
+  const clearFilters = () => {
+    setQuery('');
+    setTypeFilter('');
+    setActiveFilter('');
+    setBranchFilter('');
+    setFromDate('');
+    setToDate('');
+    setSortChoice('priority:desc');
+  };
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     promotionsAPI.getAll as never,
@@ -68,12 +107,15 @@ export function PromotionsScreen({ navigation }: { navigation: any }) {
       fab={canManage ? { onPress: () => navigation.navigate('PromotionForm', {}), label: 'عرض جديد' } : undefined}
       filters={
         <View style={styles.rowGap}>
-          <View style={{ flex: 1 }}>
-            <AppSelect label="النوع" value={typeFilter} options={TYPE_OPTIONS} onChange={setTypeFilter} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppSelect label="الحالة" value={activeFilter} options={ACTIVE_OPTIONS} onChange={setActiveFilter} />
-          </View>
+          <AppButton
+            title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
+            size="sm"
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {activeFilterCount > 0 || query.trim() ? (
+            <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+          ) : null}
         </View>
       }
       hero={{
@@ -129,6 +171,36 @@ export function PromotionsScreen({ navigation }: { navigation: any }) {
           );
         }}
       />
+      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية العروض الترويجية" size="form">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppSelect label="النوع" value={typeFilter} options={TYPE_OPTIONS} onChange={setTypeFilter} />
+          <AppSelect label="الحالة" value={activeFilter} options={ACTIVE_OPTIONS} onChange={setActiveFilter} />
+          {viewMode === 'global' ? (
+            <AppSelect
+              label="الفرع"
+              value={branchFilter}
+              options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+              onChange={setBranchFilter}
+            />
+          ) : null}
+          <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTIONS} onChange={setSortChoice} />
+          <AppDateRangePicker
+            title="فترة السريان"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          <View style={styles.rowGap}>
+            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </AppBottomSheet>
     </ListScreenLayout>
   );
 }

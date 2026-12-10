@@ -14,19 +14,26 @@ export type TeamCurrentDayCommissionRow = {
   employee_name?: string;
   service_count?: number;
   today_services?: number;
+  total_services?: number;
   today_commission?: number;
+  commission_amount?: number;
 };
 
 export type TeamMonthlyCommissionsPayload = {
   month?: string;
   total_commissions?: number;
   total_services?: number;
+  summary?: {
+    total_commissions?: number;
+    total_services?: number;
+  };
   data?: TeamMonthlyCommissionRow[];
 };
 
 export type TeamCurrentDayCommissionsPayload = {
   date?: string;
   total_commissions?: number;
+  current_day_total?: number;
   employee_commissions?: TeamCurrentDayCommissionRow[];
 };
 

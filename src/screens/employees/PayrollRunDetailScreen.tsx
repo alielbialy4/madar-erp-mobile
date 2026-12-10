@@ -44,6 +44,8 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const canManage = hasPermission(user, 'manage_payroll');
+  const canApprove = hasPermission(user, ['approve_payroll', 'manage_payroll']);
+  const canPay = hasPermission(user, ['pay_payroll', 'manage_payroll']);
   const runId = route.params.id;
 
   const [run, setRun] = useState<PayrollRun | null>(null);
@@ -86,13 +88,23 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
 
   useEffect(() => {
     let cancelled = false;
+    const parsedAmt = Number(paymentAmount);
     financialAccountsAPI
-      .paymentSources({ operation: 'payroll', branch_id: run?.branch?.id ?? undefined, include_unavailable: true })
+      .paymentSources({
+        operation: 'payroll',
+        branch_id: run?.branch?.id ?? undefined,
+        ...(Number.isFinite(parsedAmt) && parsedAmt > 0 ? { amount: parsedAmt } : {}),
+        include_unavailable: true,
+      })
       .then((res) => {
         if (cancelled) return;
-        const sources = extractArray<PaymentSource>(res);
+        const sources = extractArray<PaymentSource>(res).filter((s) => s.is_available !== false);
         setPaymentSources(sources);
-        setAccountId((prev) => prev || sources[0]?.id || '');
+        setAccountId((prev) => {
+          if (prev && sources.some((s) => String(s.id) === prev)) return prev;
+          const preferred = sources.find((s) => s.is_default) ?? sources[0];
+          return preferred?.id ? String(preferred.id) : '';
+        });
       })
       .catch(() => {
         /* payment source loading is optional */
@@ -100,7 +112,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
     return () => {
       cancelled = true;
     };
-  }, [run?.branch?.id]);
+  }, [paymentAmount, run?.branch?.id]);
 
   const payablePayslips = useMemo(
     () => payslips.filter((p) => Number(p.net) > Number(p.amount_paid ?? 0)),
@@ -117,7 +129,15 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
   );
 
   const accountOptions = useMemo<SelectOption[]>(
-    () => paymentSources.map((source) => ({ label: source.name, value: String(source.id) })),
+    () =>
+      paymentSources.map((source) => {
+        const bal = (source as { current_balance?: number | string | null; balance?: number | string | null }).current_balance ??
+          (source as { balance?: number | string | null }).balance;
+        return {
+          label: [source.name, bal != null ? `الرصيد ${money(bal)}` : null].filter(Boolean).join(' · '),
+          value: String(source.id),
+        };
+      }),
     [paymentSources],
   );
 
@@ -180,7 +200,11 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
         : 'سيتم إعادة حساب القسائم من الحضور والتسويات الحالية.';
 
   return (
-    <ListScreenLayout title="تفاصيل مسير الرواتب" subtitle={run ? `${run.year}-${String(run.month).padStart(2, '0')}` : ''}>
+    <ListScreenLayout
+      title="تفاصيل مسير الرواتب"
+      subtitle={run ? `${run.year}-${String(run.month).padStart(2, '0')}` : ''}
+      onBack={navigation.goBack}
+    >
       {error ? <AppBanner tone="danger" message={error} /> : null}
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
@@ -192,19 +216,27 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
           </View>
         ) : null}
 
-        {canManage && run && run.status !== 'cancelled' && run.status !== 'paid' ? (
+        {run && run.status !== 'cancelled' && (
+          (run.status === 'draft' && (canApprove || canManage)) ||
+          (run.status === 'paid' && hasPermission(user, 'pay_payroll')) ||
+          (run.status !== 'paid' && (canManage || canApprove))
+        ) ? (
           <MadarSection title="إجراءات المسير">
             <View style={styles.actionsRow}>
-              {run.status === 'draft' ? (
+              {run.status === 'draft' && hasPermission(user, 'approve_payroll') ? (
                 <AppButton title="اعتماد" onPress={() => setConfirmAction('approve')} disabled={busy} />
               ) : null}
-              <AppButton title="إعادة توليد" variant="outline" onPress={() => setConfirmAction('regenerate')} disabled={busy} />
-              <AppButton title="إلغاء المسير" variant="danger" onPress={() => setConfirmAction('cancel')} disabled={busy} />
+              {run.status === 'draft' && canManage ? (
+                <AppButton title="إعادة توليد" variant="outline" onPress={() => setConfirmAction('regenerate')} disabled={busy} />
+              ) : null}
+              {(run.status === 'paid' ? hasPermission(user, 'pay_payroll') : (canManage || hasPermission(user, 'approve_payroll'))) ? (
+                <AppButton title="إلغاء المسير" variant="danger" onPress={() => setConfirmAction('cancel')} disabled={busy} />
+              ) : null}
             </View>
           </MadarSection>
         ) : null}
 
-        {canManage && run && payablePayslips.length > 0 ? (
+        {hasPermission(user, 'pay_payroll') && run && (run.status === 'approved' || run.status === 'partially_paid') && payablePayslips.length > 0 ? (
           <MadarSection title="صرف قسيمة">
             <View style={{ gap: spacing.sm }}>
               <AppSelect
@@ -212,17 +244,30 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
                 value={paymentPayslipId}
                 options={payslipOptions}
                 onChange={(value) => {
+                  paymentIdempotencyRef.current = null;
                   setPaymentPayslipId(value);
                   const row = payablePayslips.find((p) => String(p.id) === value);
                   setPaymentAmount(row ? String(Math.max(0, Number(row.net) - Number(row.amount_paid ?? 0))) : '');
                 }}
                 required
               />
-              <AppSelect label="الدفع من" value={accountId} options={accountOptions} onChange={setAccountId} required />
+              <AppSelect
+                label="الدفع من"
+                value={accountId}
+                options={accountOptions}
+                onChange={(v) => {
+                  paymentIdempotencyRef.current = null;
+                  setAccountId(v);
+                }}
+                required
+              />
               <AppInput
                 label="المبلغ"
                 value={paymentAmount}
-                onChangeText={setPaymentAmount}
+                onChangeText={(v) => {
+                  paymentIdempotencyRef.current = null;
+                  setPaymentAmount(v);
+                }}
                 keyboardType="decimal-pad"
                 required
               />
@@ -241,12 +286,15 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
           <View style={{ gap: spacing.xs }}>
             {payslips.map((p) => {
               const remaining = Math.max(0, Number(p.net) - Number(p.amount_paid ?? 0));
+              const gross =
+                Number((p as { gross?: number | string | null }).gross ?? 0) ||
+                Number(p.base_salary ?? 0) + Number(p.commission_amount ?? 0) + Number(p.incentives_total ?? 0);
               return (
                 <FinancialRow
                   key={p.id}
                   primary={p.user?.name ?? `#${p.id}`}
-                  secondary={`أساسي ${money(p.base_salary)} · عمولة ${money(p.commission_amount)} · حوافز ${money(p.incentives_total)} · خصومات ${money(Number(p.penalties_total) + Number(p.absence_deductions) + Number(p.late_deductions))}`}
-                  meta={`مدفوع ${money(p.amount_paid ?? 0)} · متبقٍ ${money(remaining)}`}
+                  secondary={`إجمالي ${money(gross)} · أساسي ${money(p.base_salary)} · عمولة ${money(p.commission_amount)} · حوافز ${money(p.incentives_total)}`}
+                  meta={`جزاءات ${money(p.penalties_total ?? 0)} · غياب ${money(p.absence_deductions ?? 0)} · تأخير ${money(p.late_deductions ?? 0)} · مدفوع ${money(p.amount_paid ?? 0)} · متبقٍ ${money(remaining)}`}
                   amount={Number(p.net ?? 0)}
                   currency="ج.م"
                   amountTone={remaining === 0 ? 'positive' : 'default'}

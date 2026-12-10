@@ -13,6 +13,8 @@ import { numberText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 
 type RoleRow = {
   id?: string | number;
@@ -24,6 +26,8 @@ type RoleRow = {
 export function RolesScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const { t, i18n } = useTranslation();
+  const user = useAuthStore((s) => s.user);
+  const canViewRoles = hasPermission(user, 'manage_users');
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,8 +72,17 @@ export function RolesScreen({ navigation }: { navigation: any }) {
   };
 
   useEffect(() => {
-    load();
-  }, []);
+    if (canViewRoles) load();
+    else setLoading(false);
+  }, [canViewRoles]);
+
+  if (!canViewRoles) {
+    return (
+      <ListScreenLayout title="الأدوار والصلاحيات" onBack={navigation.goBack}>
+        <AppErrorState message="تتطلب هذه الشاشة صلاحية إدارة المستخدمين." onRetry={navigation.goBack} />
+      </ListScreenLayout>
+    );
+  }
 
   const allPermissions = useMemo(() => {
     const set = new Set<string>();

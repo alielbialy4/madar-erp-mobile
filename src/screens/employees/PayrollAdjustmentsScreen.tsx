@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { hrAPI, type AdjustmentType, type HrEmployee, type PayrollAdjustment } from '@/api/hr';
+import { hrAPI, type AdjustmentType, type PayrollAdjustment } from '@/api/hr';
+import { employeesAPI, type McpEmployee } from '@/api/employees';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
@@ -33,13 +34,13 @@ const typeOptions: SelectOption[] = [
 
 type PendingCancel = { adjustment: PayrollAdjustment } | null;
 
-export function PayrollAdjustmentsScreen() {
+export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const canManage = hasPermission(user, 'manage_payroll_adjustments');
 
   const [items, setItems] = useState<PayrollAdjustment[]>([]);
-  const [employees, setEmployees] = useState<HrEmployee[]>([]);
+  const [employees, setEmployees] = useState<McpEmployee[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,10 +70,10 @@ export function PayrollAdjustmentsScreen() {
       try {
         const [adjRes, empRes] = await Promise.all([
           hrAPI.adjustments.list({ limit: 50 }),
-          hrAPI.employees.list({ limit: 100 }),
+          employeesAPI.list({ limit: 200 }),
         ]);
         setItems(extractArray<PayrollAdjustment>(adjRes));
-        setEmployees(extractArray<HrEmployee>(empRes));
+        setEmployees(extractArray<McpEmployee>(empRes));
       } catch (err) {
         const message = normalizeApiError(err).message;
         setError(message);
@@ -149,6 +150,7 @@ export function PayrollAdjustmentsScreen() {
     <ListScreenLayout
       title="تسويات الرواتب"
       subtitle="إضافة الحوافز والخصومات على رواتب العاملين"
+      onBack={navigation?.goBack}
       onRefresh={() => void load(true)}
       refreshing={refreshing}
       fab={{ label: 'تسوية جديدة', icon: 'add', onPress: () => setCreateOpen(true) }}
@@ -202,12 +204,24 @@ export function PayrollAdjustmentsScreen() {
 
       <AppBottomSheet
         visible={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          if (saving) return;
+          resetCreateForm();
+          setCreateOpen(false);
+        }}
         title="تسوية جديدة"
         size="form"
         footer={(
           <View style={styles.modalFooter}>
-            <AppButton title="إغلاق" variant="outline" onPress={() => setCreateOpen(false)} disabled={saving} />
+            <AppButton
+              title="إغلاق"
+              variant="outline"
+              onPress={() => {
+                resetCreateForm();
+                setCreateOpen(false);
+              }}
+              disabled={saving}
+            />
             <AppButton
               title="إضافة"
               onPress={() => void create()}

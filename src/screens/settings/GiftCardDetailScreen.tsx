@@ -18,7 +18,9 @@ import { useColors } from '@/hooks/useColors';
 function cardStatusLabel(status?: string): string {
   switch (status) {
     case 'active': return 'نشطة';
-    case 'redeemed': return 'مستخدمة';
+    case 'partially_used': return 'مستخدمة جزئياً';
+    case 'used':
+    case 'redeemed': return 'مستخدمة بالكامل';
     case 'expired': return 'منتهية';
     case 'cancelled': return 'ملغاة';
     default: return status || '—';
@@ -72,7 +74,15 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
   };
 
   const status = String(card?.status ?? '');
-  const tone = status === 'active' ? 'success' : status === 'redeemed' ? 'info' : status === 'expired' ? 'warning' : 'danger';
+  const tone =
+    status === 'active'
+      ? 'success'
+      : status === 'partially_used' || status === 'used' || status === 'redeemed'
+        ? 'info'
+        : status === 'expired'
+          ? 'warning'
+          : 'danger';
+  const curBalance = Number(card?.current_balance ?? card?.remaining_balance ?? 0);
   const branch = card?.branch as { name?: string } | undefined;
   const purchasedBy = card?.purchased_by as { name?: string } | undefined;
   const sale = card?.sale as { id?: number; invoice_number?: string } | undefined;
@@ -87,15 +97,15 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
             subtitle={`من ${money(card.initial_balance ?? 0)}${card.expires_at ? ` · ينتهي ${calendarDateText(String(card.expires_at))}` : ''}`}
             statusLabel={cardStatusLabel(status)}
             statusTone={tone}
-            amount={Number(card.remaining_balance ?? 0)}
+            amount={curBalance}
             currency="ج.م"
           />
           <MadarSection title="تفاصيل البطاقة">
             <MadarSurface padded={false}>
               <AppListItem title="الكود" subtitle={String(card.code)} badge={<AppBadge label={cardStatusLabel(status)} tone={tone} />} />
-              <AppListItem title="الرصيد المتبقي" meta={money(card.remaining_balance ?? 0)} subtitle={`الأصلي: ${money(card.initial_balance ?? 0)}`} />
+              <AppListItem title="الرصيد المتبقي" meta={money(curBalance)} subtitle={`الأصلي: ${money(card.initial_balance ?? 0)}`} />
               <AppListItem title="الصلاحية" subtitle={card.expires_at ? calendarDateText(String(card.expires_at)) : 'غير محدد'} />
-              {branch?.name ? <AppListItem title="الفرع" subtitle={branch.name} /> : null}
+              <AppListItem title="الفرع" subtitle={branch?.name ?? 'كل الفروع'} />
               {purchasedBy?.name ? <AppListItem title="العميل المشتري" subtitle={purchasedBy.name} /> : null}
               {card.notes ? <AppListItem title="ملاحظات" subtitle={String(card.notes)} /> : null}
             </MadarSurface>
@@ -110,7 +120,7 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
           <Text style={{ color: c.textMuted, fontSize: 12, paddingHorizontal: spacing.xs }}>
             الاسترداد في نقطة البيع عبر التحقق بالكود — يتطلب اتصالاً عند الدفع.
           </Text>
-          {canManage && status === 'active' ? (
+          {canManage && (status === 'active' || status === 'partially_used') ? (
             <QuickActionBar
               actions={[{ id: 'cancel', label: 'إلغاء البطاقة', icon: 'x-circle', onPress: () => setCancelConfirm(true), tone: 'danger' }]}
             />

@@ -69,7 +69,9 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
         setMyMonthly(extractData<MyCommissionPayload>(mc) ?? (mc as unknown as MyCommissionPayload));
         setMyToday(extractData<MyCurrentDayCommissionPayload>(td) ?? (td as unknown as MyCurrentDayCommissionPayload));
         const hPayload = extractData<{ daily_history?: MyCommissionHistoryRow[] }>(hh) ?? (hh as unknown as { daily_history?: MyCommissionHistoryRow[] });
-        setMyHistory(Array.isArray(hPayload?.daily_history) ? hPayload.daily_history : []);
+        const historyRows = Array.isArray(hPayload?.daily_history) ? [...hPayload.daily_history] : [];
+        historyRows.sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')));
+        setMyHistory(historyRows);
       }
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -149,9 +151,30 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
       {!loading && !error && tab === 'team' ? (
         <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-            <MetricBlock label={tx('عمولات اليوم')} value={money(teamToday?.total_commissions ?? 0)} tone="positive" level="B" style={{ flex: 1 }} />
-            <MetricBlock label={tx('عمولات الشهر')} value={money(teamMonthly?.total_commissions ?? 0)} level="B" style={{ flex: 1 }} />
+            <MetricBlock
+              label={tx('عمولات اليوم')}
+              value={money(teamToday?.current_day_total ?? teamToday?.total_commissions ?? 0)}
+              tone="positive"
+              level="B"
+              style={{ flex: 1 }}
+            />
+            <MetricBlock
+              label={tx('عمولات الشهر')}
+              value={money(teamMonthly?.summary?.total_commissions ?? teamMonthly?.total_commissions ?? 0)}
+              level="B"
+              style={{ flex: 1 }}
+            />
           </View>
+          {teamMonthly?.summary?.total_services != null || teamMonthly?.total_services != null ? (
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <MetricBlock
+                label={tx('إجمالي خدمات الشهر')}
+                value={money(teamMonthly?.summary?.total_services ?? teamMonthly?.total_services ?? 0)}
+                level="C"
+                style={{ flex: 1 }}
+              />
+            </View>
+          ) : null}
 
           <MadarSection title={tx('عمولات اليوم للموظفين')}>
             {teamTodayRows.length === 0 ? (
@@ -160,10 +183,10 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
               <MadarSurface padded={false}>
                 {teamTodayRows.map((row, idx) => (
                   <EntityRow
-                    key={`${row.employee_name ?? idx}`}
+                    key={`${row.employee_id ?? row.employee_name ?? idx}`}
                     primary={row.employee_name ?? '—'}
-                    secondary={`${tx('الخدمات')}: ${numberText(row.service_count ?? 0)} · ${money(row.today_services ?? 0)}`}
-                    meta={money(row.today_commission ?? 0)}
+                    secondary={`${tx('الخدمات')}: ${numberText(row.service_count ?? 0)} · ${money(row.total_services ?? row.today_services ?? 0)}`}
+                    meta={money(row.today_commission ?? row.commission_amount ?? 0)}
                     showDivider={idx < teamTodayRows.length - 1}
                   />
                 ))}

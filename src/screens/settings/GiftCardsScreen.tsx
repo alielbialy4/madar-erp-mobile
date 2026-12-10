@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
-import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppInput, AppPicker, AppSelect } from '@/components/ui';
+import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppDateRangePicker, AppInput, AppPicker, AppSelect } from '@/components/ui';
 import { FinancialRow } from '@/components/madar';
 import { AppErrorState, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
@@ -23,15 +23,25 @@ import type { Customer } from '@/types/api';
 const STATUS_OPTIONS = [
   { label: 'كل الحالات', value: '' },
   { label: 'نشطة', value: 'active' },
-  { label: 'مستخدمة بالكامل', value: 'redeemed' },
+  { label: 'مستخدمة جزئياً', value: 'partially_used' },
+  { label: 'مستخدمة بالكامل', value: 'used' },
   { label: 'منتهية الصلاحية', value: 'expired' },
   { label: 'ملغاة', value: 'cancelled' },
+];
+
+const SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'created_at:desc' },
+  { label: 'الأقدم أولاً', value: 'created_at:asc' },
+  { label: 'الأعلى رصيداً', value: 'current_balance:desc' },
+  { label: 'الأقرب انتهاءً', value: 'expires_at:asc' },
 ];
 
 function cardStatusLabel(status?: unknown): string {
   switch (String(status ?? '')) {
     case 'active': return 'نشطة';
-    case 'redeemed': return 'مستخدمة';
+    case 'partially_used': return 'مستخدمة جزئياً';
+    case 'used':
+    case 'redeemed': return 'مستخدمة بالكامل';
     case 'expired': return 'منتهية';
     case 'cancelled': return 'ملغاة';
     default: return asText(status, '—');
@@ -41,6 +51,8 @@ function cardStatusLabel(status?: unknown): string {
 function cardStatusTone(status?: unknown): 'success' | 'info' | 'warning' | 'danger' {
   switch (String(status ?? '')) {
     case 'active': return 'success';
+    case 'partially_used': return 'info';
+    case 'used':
     case 'redeemed': return 'info';
     case 'expired': return 'warning';
     default: return 'danger';
@@ -57,6 +69,11 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [filterBranchId, setFilterBranchId] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [sortChoice, setSortChoice] = useState('created_at:desc');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const debounced = useDebouncedValue(query);
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -71,13 +88,30 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const listParams = useMemo(
-    () => ({
+  const activeFilterCount = useMemo(
+    () =>
+      [
+        statusFilter,
+        viewMode === 'global' ? filterBranchId : '',
+        fromDate,
+        toDate,
+        sortChoice !== 'created_at:desc' ? sortChoice : '',
+      ].filter(Boolean).length,
+    [filterBranchId, fromDate, sortChoice, statusFilter, toDate, viewMode],
+  );
+
+  const listParams = useMemo(() => {
+    const [sort_by, sort_dir] = sortChoice.split(':');
+    return {
+      sort_by,
+      sort_dir,
       ...(debounced ? { search: debounced } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
-    }),
-    [debounced, statusFilter],
-  );
+      ...(viewMode === 'global' && filterBranchId ? { branch_id: filterBranchId } : {}),
+      ...(fromDate ? { from_date: fromDate } : {}),
+      ...(toDate ? { to_date: toDate } : {}),
+    };
+  }, [debounced, filterBranchId, fromDate, sortChoice, statusFilter, toDate, viewMode]);
 
   const { items, loading, refreshing, error: listError, refresh, loadMore } = useListResource<Record<string, unknown>>(
     (p) => giftCardsAPI.getAll(p) as never,
@@ -95,9 +129,9 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     if (!createOpen) return;
-    setBranchId(viewMode === 'branch' && branch?.id ? String(branch.id) : branches[0]?.id ? String(branches[0].id) : '');
+    setBranchId(viewMode === 'branch' && branch?.id ? String(branch.id) : '');
     void customersAPI.getAll({ per_page: 50 }).then((res) => setCustomers(extractArray<Customer>(res))).catch(() => setCustomers([]));
-  }, [branch?.id, branches, createOpen, viewMode]);
+  }, [branch?.id, createOpen, viewMode]);
 
   const customerOptions = useMemo(
     () => [
@@ -122,7 +156,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
     try {
       await giftCardsAPI.create({
         initial_balance: amt,
-        branch_id: branchId || branch?.id || null,
+        branch_id: viewMode === 'branch' ? (branch?.id ? String(branch.id) : null) : (branchId || null),
         ...(code.trim() ? { code: code.trim() } : {}),
         ...(expiresAt.trim() ? { expires_at: expiresAt.trim() } : {}),
         ...(customerId ? { purchased_by_customer_id: Number(customerId) } : {}),
@@ -154,14 +188,40 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
       onRefresh={() => { void refresh(); loadStats(); }}
       refreshing={refreshing}
       fab={canManage ? { onPress: () => setCreateOpen(true), label: 'إنشاء بطاقة' } : undefined}
-      filters={<AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />}
+      filters={
+        <View style={styles.actions}>
+          <AppButton
+            title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
+            size="sm"
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {activeFilterCount > 0 || query.trim() ? (
+            <AppButton
+              title="مسح"
+              size="sm"
+              variant="outline"
+              onPress={() => {
+                setQuery('');
+                setStatusFilter('');
+                setFilterBranchId('');
+                setFromDate('');
+                setToDate('');
+                setSortChoice('created_at:desc');
+              }}
+            />
+          ) : null}
+        </View>
+      }
       hero={{
         eyebrow: 'التسويق',
         title: 'بطاقات الهدايا',
         stats: stats
           ? [
-              { label: 'نشطة', value: String(stats.active_count ?? stats.active ?? 0) },
-              { label: 'رصيد متبقٍ', value: money(stats.total_balance ?? stats.total_remaining ?? 0) },
+              { label: 'مصدرة', value: String(stats.total_issued ?? items.length) },
+              { label: 'نشطة', value: String(stats.total_active ?? stats.active_count ?? stats.active ?? 0) },
+              { label: 'رصيد قائم', value: money(stats.total_outstanding_balance ?? stats.total_balance ?? stats.total_remaining ?? 0) },
+              { label: 'مستبدل', value: money(stats.total_redeemed_amount ?? 0) },
             ]
           : [{ label: 'البطاقات', value: items.length }],
         actions: (
@@ -184,19 +244,64 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
         emptyCtaLabel={canManage ? 'إنشاء بطاقة' : undefined}
         onEmptyCta={canManage ? () => setCreateOpen(true) : undefined}
         keyExtractor={(item, i) => String(item.id ?? i)}
-        renderItem={({ item, index }) => (
-          <FinancialRow
-            primary={asText(item.code)}
-            secondary={`${money(item.remaining_balance ?? 0)} / ${money(item.initial_balance ?? 0)}`}
-            meta={[item.expires_at ? `تنتهي ${calendarDateText(String(item.expires_at))}` : null, item.notes ? String(item.notes) : null].filter(Boolean).join(' · ') || undefined}
-            amount={Number(item.remaining_balance ?? 0)}
-            currency="ج.م"
-            status={<AppBadge label={cardStatusLabel(item.status)} tone={cardStatusTone(item.status)} />}
-            showDivider={index < items.length - 1}
-            onPress={() => navigation.navigate('GiftCardDetail', { id: String(item.id) })}
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const curBal = Number(item.current_balance ?? item.remaining_balance ?? 0);
+          return (
+            <FinancialRow
+              primary={asText(item.code)}
+              secondary={`${money(curBal)} / ${money(item.initial_balance ?? 0)}`}
+              meta={[item.expires_at ? `تنتهي ${calendarDateText(String(item.expires_at))}` : null, item.notes ? String(item.notes) : null].filter(Boolean).join(' · ') || undefined}
+              amount={curBal}
+              currency="ج.م"
+              status={<AppBadge label={cardStatusLabel(item.status)} tone={cardStatusTone(item.status)} />}
+              showDivider={index < items.length - 1}
+              onPress={() => navigation.navigate('GiftCardDetail', { id: String(item.id) })}
+            />
+          );
+        }}
       />
+
+      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية بطاقات الهدايا" size="form">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />
+          {viewMode === 'global' ? (
+            <AppSelect
+              label="الفرع"
+              value={filterBranchId}
+              options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+              onChange={setFilterBranchId}
+            />
+          ) : null}
+          <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTIONS} onChange={setSortChoice} />
+          <AppDateRangePicker
+            title="تاريخ الإصدار"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          <View style={styles.actions}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setQuery('');
+                setStatusFilter('');
+                setFilterBranchId('');
+                setFromDate('');
+                setToDate('');
+                setSortChoice('created_at:desc');
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        </View>
+      </AppBottomSheet>
 
       <AppBottomSheet visible={createOpen} onClose={() => { if (!busy) setCreateOpen(false); }} title="إصدار بطاقة هدية" size="form">
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>

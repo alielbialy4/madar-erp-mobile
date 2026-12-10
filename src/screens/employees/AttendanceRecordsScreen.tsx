@@ -35,7 +35,7 @@ const STATUS_TONES: Record<AttendanceStatus, 'success' | 'danger' | 'warning' | 
   holiday: 'neutral',
 };
 
-export function AttendanceRecordsScreen() {
+export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -147,6 +147,7 @@ export function AttendanceRecordsScreen() {
     <ListScreenLayout
       title="سجل الحضور"
       subtitle="ملخص أيام الحضور حسب الفرع والفترة"
+      onBack={navigation?.goBack}
       onRefresh={() => void loadDays()}
       refreshing={loading}
       hero={{
@@ -167,16 +168,26 @@ export function AttendanceRecordsScreen() {
               title="فترة الحضور"
               fromDate={dateFrom}
               toDate={dateTo}
-              onChangeFrom={setDateFrom}
-              onChangeTo={setDateTo}
+              onChangeFrom={(v) => setDateFrom(v || `${new Date().getFullYear()}-01-01`)}
+              onChangeTo={(v) => setDateTo(v || todayLocalDateString())}
               onApplyRange={(from, to) => {
-                setDateFrom(from);
-                setDateTo(to);
+                setDateFrom(from || `${new Date().getFullYear()}-01-01`);
+                setDateTo(to || todayLocalDateString());
               }}
               clearable={false}
             />
           </View>
-          <AppButton title="تحديث" variant="outline" onPress={() => void loadDays()} loading={loading} />
+          <AppButton
+            title="إعادة ضبط"
+            size="sm"
+            variant="outline"
+            onPress={() => {
+              setDateFrom(`${new Date().getFullYear()}-01-01`);
+              setDateTo(todayLocalDateString());
+              if (!isBranchView && branches[0]?.id) setBranchId(String(branches[0].id));
+            }}
+          />
+          <AppButton title="تحديث" size="sm" variant="outline" onPress={() => void loadDays()} loading={loading} />
         </View>
       }
     >

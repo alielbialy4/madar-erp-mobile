@@ -43,7 +43,7 @@ export function extractArray<T>(response: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
   if (data && typeof data === 'object') {
     const obj = data as Record<string, unknown>;
-    for (const key of ['items', 'rows', 'sales', 'products', 'customers', 'suppliers', 'purchases', 'transactions', 'tables', 'orders', 'notifications', 'refunds', 'expenses', 'coupons', 'balances']) {
+    for (const key of ['data', 'items', 'rows', 'sales', 'products', 'customers', 'suppliers', 'purchases', 'transactions', 'tables', 'orders', 'notifications', 'refunds', 'expenses', 'coupons', 'balances']) {
       if (Array.isArray(obj[key])) return obj[key] as T[];
     }
   }
@@ -55,9 +55,26 @@ export function extractPagination(response: unknown): PaginationMeta | undefined
   if (!response || typeof response !== 'object') return undefined;
   const obj = response as Record<string, unknown>;
   if (obj.pagination && typeof obj.pagination === 'object') return obj.pagination as PaginationMeta;
+  if (obj.meta && typeof obj.meta === 'object' && 'current_page' in (obj.meta as Record<string, unknown>)) {
+    return obj.meta as PaginationMeta;
+  }
   const data = obj.data;
-  if (data && typeof data === 'object' && 'pagination' in data) {
-    return (data as Record<string, unknown>).pagination as PaginationMeta;
+  if (data && typeof data === 'object') {
+    const d = data as Record<string, unknown>;
+    if ('pagination' in d && d.pagination && typeof d.pagination === 'object') {
+      return d.pagination as PaginationMeta;
+    }
+    if ('meta' in d && d.meta && typeof d.meta === 'object' && 'current_page' in (d.meta as Record<string, unknown>)) {
+      return d.meta as PaginationMeta;
+    }
+    if ('current_page' in d && 'last_page' in d) {
+      return {
+        current_page: Number(d.current_page ?? 1),
+        last_page: Number(d.last_page ?? 1),
+        per_page: Number(d.per_page ?? 20),
+        total: Number(d.total ?? 0),
+      } as PaginationMeta;
+    }
   }
   return undefined;
 }

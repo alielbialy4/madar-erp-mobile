@@ -5,7 +5,7 @@ import { productsAPI } from '@/api/products';
 import { categoriesAPI } from '@/api/categories';
 import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
-import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
@@ -35,14 +35,18 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
   const canManage = hasPermission(user, ['manage_promotions']);
   const toast = useToast();
 
+  const [loading, setLoading] = useState(Boolean(id));
   const [name, setName] = useState('');
   const [promotionBranchId, setPromotionBranchId] = useState<string>(
-    !id && viewMode === 'branch' && branch?.id ? String(branch.id) : '',
+    viewMode === 'branch' && branch?.id ? String(branch.id) : '',
   );
+  const [loadedIsGlobalPromo, setLoadedIsGlobalPromo] = useState(false);
   const [type, setType] = useState('percentage_discount');
   const [rewardValue, setRewardValue] = useState('');
   const [startDate, setStartDate] = useState(todayLocalDateString);
-  const [endDate, setEndDate] = useState(() => dateDaysFromNowLocal(7));
+  const [endDate, setEndDate] = useState(() => dateDaysFromNowLocal(30));
+  const [origStart, setOrigStart] = useState<{ ymd: string; raw: string } | null>(null);
+  const [origEnd, setOrigEnd] = useState<{ ymd: string; raw: string } | null>(null);
   const [minCart, setMinCart] = useState('');
   const [minQuantity, setMinQuantity] = useState('');
   const [buyQty, setBuyQty] = useState('2');
@@ -63,57 +67,88 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
   const [categories, setCategories] = useState<Category[]>([]);
 
   const [scopeNeedsWebReview, setScopeNeedsWebReview] = useState(false);
-  const [priority, setPriority] = useState('0');
+  const [priority, setPriority] = useState('100');
   const [isActive, setIsActive] = useState(true);
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!id) return;
-    void promotionsAPI.getById(id).then((res) => {
-      const p = extractData(res) as Record<string, unknown> | undefined;
-      if (!p) return;
-      setName(String(p.name ?? ''));
-      setPromotionBranchId(p.branch_id == null ? '' : String(p.branch_id));
-      setType(String(p.type ?? 'percentage_discount'));
-      setRewardValue(String(p.reward_value ?? ''));
-      setStartDate(normalizeYmd(p.start_date ? String(p.start_date) : ''));
-      setEndDate(normalizeYmd(p.end_date ? String(p.end_date) : ''));
-      setPriority(String(p.priority ?? 0));
-      setIsActive(p.is_active !== false);
-      const config = p.config && typeof p.config === 'object' ? (p.config as Record<string, unknown>) : {};
-      const cond = Array.isArray(p.conditions) ? (p.conditions as Record<string, unknown>[]) : [];
-      const min = cond.find((x) => x.condition_type === 'min_cart_total');
-      const productCondition = cond.find((x) => x.condition_type === 'specific_product');
-      const categoryCondition = cond.find((x) => x.condition_type === 'specific_category');
-      const unsupportedLegacy = cond.some((x) => x.condition_type === 'specific_brand') || Boolean(productCondition && categoryCondition);
-      const isV2 = Number(config.schema_version ?? 0) >= 2;
+  const isGlobalPromoBlockedInBranchView = Boolean(id) && viewMode === 'branch' && loadedIsGlobalPromo;
 
-      if (isV2) {
-        const sType = String(config.scope_type ?? 'all');
-        setScopeType(sType === 'products' || sType === 'categories' ? sType : 'all');
-        setProductIds(Array.isArray(config.product_ids) ? config.product_ids.map(Number).filter(Boolean) : []);
-        setCategoryIds(Array.isArray(config.category_ids) ? config.category_ids.map(Number).filter(Boolean) : []);
-        setMinCart(config.minimum_cart_total == null ? '' : String(config.minimum_cart_total));
-        setMinQuantity(config.minimum_item_quantity == null ? '' : String(config.minimum_item_quantity));
-        const channels = Array.isArray(config.order_types) ? config.order_types.map(String) : ['dine_in', 'takeaway', 'delivery'];
-        setDineIn(channels.includes('dine_in'));
-        setTakeaway(channels.includes('takeaway'));
-        setDelivery(channels.includes('delivery'));
-        setStackable(config.stackable === true);
-        setBuyQty(String(config.buy_qty ?? 2));
-        setGetQty(String(config.get_qty ?? 1));
-      } else {
-        const pIds = (productCondition?.condition_value as Record<string, unknown> | undefined)?.product_ids;
-        const cIds = (categoryCondition?.condition_value as Record<string, unknown> | undefined)?.category_ids;
-        setScopeType(productCondition ? 'products' : categoryCondition ? 'categories' : 'all');
-        setProductIds(Array.isArray(pIds) ? pIds.map(Number).filter(Boolean) : []);
-        setCategoryIds(Array.isArray(cIds) ? cIds.map(Number).filter(Boolean) : []);
-        if (min) setMinCart(String((min.condition_value as Record<string, unknown>)?.min ?? ''));
-        setScopeNeedsWebReview(unsupportedLegacy);
-      }
-    });
+  useEffect(() => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    let mounted = true;
+    setLoading(true);
+    void promotionsAPI
+      .getById(id)
+      .then((res) => {
+        if (!mounted) return;
+        const p = extractData(res) as Record<string, unknown> | undefined;
+        if (!p) return;
+        setName(String(p.name ?? ''));
+        setLoadedIsGlobalPromo(p.branch_id == null);
+        setPromotionBranchId(p.branch_id == null ? '' : String(p.branch_id));
+        const loadedType = String(p.type ?? 'percentage_discount');
+        setType(loadedType);
+        const config = p.config && typeof p.config === 'object' ? (p.config as Record<string, unknown>) : {};
+        if (loadedType === 'bogo' && config.discount_percent_on_get != null) {
+          setRewardValue(String(config.discount_percent_on_get));
+        } else {
+          setRewardValue(String(p.reward_value ?? ''));
+        }
+        const rawStart = p.start_date ? String(p.start_date) : '';
+        const rawEnd = p.end_date ? String(p.end_date) : '';
+        const normStart = normalizeYmd(rawStart);
+        const normEnd = normalizeYmd(rawEnd);
+        setStartDate(normStart);
+        setEndDate(normEnd);
+        setOrigStart(rawStart ? { ymd: normStart, raw: rawStart } : null);
+        setOrigEnd(rawEnd ? { ymd: normEnd, raw: rawEnd } : null);
+        setPriority(String(p.priority ?? 100));
+        setIsActive(p.is_active !== false);
+        const cond = Array.isArray(p.conditions) ? (p.conditions as Record<string, unknown>[]) : [];
+        const min = cond.find((x) => x.condition_type === 'min_cart_total');
+        const productCondition = cond.find((x) => x.condition_type === 'specific_product');
+        const categoryCondition = cond.find((x) => x.condition_type === 'specific_category');
+        const unsupportedLegacy = cond.some((x) => x.condition_type === 'specific_brand') || Boolean(productCondition && categoryCondition);
+        const isV2 = Number(config.schema_version ?? 0) >= 2;
+
+        if (isV2) {
+          const sType = String(config.scope_type ?? 'all');
+          setScopeType(sType === 'products' || sType === 'categories' ? sType : 'all');
+          setProductIds(Array.isArray(config.product_ids) ? config.product_ids.map(Number).filter(Boolean) : []);
+          setCategoryIds(Array.isArray(config.category_ids) ? config.category_ids.map(Number).filter(Boolean) : []);
+          setMinCart(config.minimum_cart_total == null ? '' : String(config.minimum_cart_total));
+          setMinQuantity(config.minimum_item_quantity == null ? '' : String(config.minimum_item_quantity));
+          const channels = Array.isArray(config.order_types) ? config.order_types.map(String) : ['dine_in', 'takeaway', 'delivery'];
+          setDineIn(channels.includes('dine_in'));
+          setTakeaway(channels.includes('takeaway'));
+          setDelivery(channels.includes('delivery'));
+          setStackable(config.stackable === true);
+          setBuyQty(String(config.buy_qty ?? 2));
+          setGetQty(String(config.get_qty ?? 1));
+        } else {
+          const pIds = (productCondition?.condition_value as Record<string, unknown> | undefined)?.product_ids;
+          const cIds = (categoryCondition?.condition_value as Record<string, unknown> | undefined)?.category_ids;
+          setScopeType(productCondition ? 'products' : categoryCondition ? 'categories' : 'all');
+          setProductIds(Array.isArray(pIds) ? pIds.map(Number).filter(Boolean) : []);
+          setCategoryIds(Array.isArray(cIds) ? cIds.map(Number).filter(Boolean) : []);
+          if (min) setMinCart(String((min.condition_value as Record<string, unknown>)?.min ?? ''));
+          setScopeNeedsWebReview(unsupportedLegacy);
+        }
+      })
+      .catch((err) => {
+        if (mounted) setError(normalizeApiError(err).message);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
   }, [id]);
 
   useEffect(() => {
@@ -147,8 +182,25 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
       setError('ليس لديك صلاحية لإدارة العروض.');
       return;
     }
+    if (isGlobalPromoBlockedInBranchView) {
+      setError('لا يمكن تعديل عرض شامل لكل الفروع أثناء العمل داخل فرع واحد. انتقل إلى العرض الشامل أولاً.');
+      return;
+    }
     if (!name.trim()) {
       setError('أدخل اسم العرض.');
+      return;
+    }
+    const parsedReward = type === 'bogo' && !rewardValue.trim() ? 100 : Number(rewardValue);
+    if (!Number.isFinite(parsedReward) || parsedReward <= 0) {
+      setError('أدخل قيمة خصم موجبة أكبر من صفر.');
+      return;
+    }
+    if ((type === 'percentage_discount' || type === 'bogo') && parsedReward > 100) {
+      setError('نسبة الخصم لا يمكن أن تتجاوز 100%.');
+      return;
+    }
+    if (startDate && endDate && endDate < startDate) {
+      setError('تاريخ النهاية يجب أن يكون مساوياً أو لاحقاً لتاريخ البداية.');
       return;
     }
     if (scopeNeedsWebReview) {
@@ -183,19 +235,25 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
         stackable,
       };
       if (type === 'bogo') {
-        config.buy_qty = Number(buyQty) || 2;
-        config.get_qty = Number(getQty) || 1;
-        config.discount_percent_on_get = Number(rewardValue) || 100;
+        config.buy_qty = Math.max(1, Number(buyQty) || 2);
+        config.get_qty = Math.max(1, Number(getQty) || 1);
+        config.discount_percent_on_get = parsedReward;
       }
+      const effectiveStart = origStart && startDate === origStart.ymd ? origStart.raw : (startDate || todayLocalDateString());
+      const effectiveEnd = origEnd && endDate === origEnd.ymd ? origEnd.raw : (endDate || todayLocalDateString());
+      const effectiveBranch =
+        viewMode === 'branch' && branch?.id
+          ? String(branch.id)
+          : promotionBranchId.trim() || null;
       const payload: Record<string, unknown> = {
         name: name.trim(),
         type,
-        reward_value: Number(rewardValue) || 0,
-        start_date: startDate || todayLocalDateString(),
-        end_date: endDate || todayLocalDateString(),
+        reward_value: parsedReward,
+        start_date: effectiveStart,
+        end_date: effectiveEnd,
         is_active: isActive,
-        priority: Number(priority) || 0,
-        branch_id: promotionBranchId.trim() || null,
+        priority: priority.trim() === '' ? 100 : Number(priority) || 0,
+        branch_id: effectiveBranch,
         config,
         conditions: [],
       };
@@ -237,25 +295,40 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
     !pickerSearch.trim() || String(cat.name ?? '').toLowerCase().includes(pickerSearch.trim().toLowerCase()),
   );
 
+  if (loading) {
+    return (
+      <FormScreenLayout title={id ? 'تعديل عرض' : 'عرض جديد'} onBack={navigation.goBack}>
+        <AppLoadingState />
+      </FormScreenLayout>
+    );
+  }
+
   return (
     <FormScreenLayout
       title={id ? 'تعديل عرض' : 'عرض جديد'}
       onBack={navigation.goBack}
-      onSave={canManage ? () => void save() : undefined}
+      onSave={canManage && !isGlobalPromoBlockedInBranchView ? () => void save() : undefined}
       saveLoading={busy}
-      onDelete={id && canManage ? () => setDeleteConfirm(true) : undefined}
+      onDelete={id && canManage && !isGlobalPromoBlockedInBranchView ? () => setDeleteConfirm(true) : undefined}
     >
+      {isGlobalPromoBlockedInBranchView ? (
+        <AppBanner
+          tone="warning"
+          message="هذا عرض شامل لكل الفروع. لتعديله أو حذفه، انتقل إلى وضع «كل الفروع» (العرض الشامل)."
+        />
+      ) : null}
       {error ? <AppErrorState message={error} /> : null}
       <FormSection title="تفاصيل العرض" icon="campaign">
         <Text style={{ color: c.textMuted, fontSize: typography.caption, ...textStart }}>
           العرض يُعاد احتسابه داخل POS والخادم. النطاق يحدد العناصر المؤهلة للخصم.
         </Text>
-        <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} />
+        <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage && !isGlobalPromoBlockedInBranchView} />
         <AppSelect
           label="نطاق الفرع"
-          value={promotionBranchId}
+          value={viewMode === 'branch' && !loadedIsGlobalPromo && branch?.id ? String(branch.id) : promotionBranchId}
           options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
           onChange={setPromotionBranchId}
+          disabled={viewMode === 'branch'}
         />
         <AppSelect
           label="نوع العرض *"

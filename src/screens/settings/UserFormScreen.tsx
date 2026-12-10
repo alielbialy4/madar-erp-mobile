@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { employeesAPI } from '@/api/employees';
 import { settingsAPI } from '@/api/settings';
 import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
@@ -30,7 +31,10 @@ const EMP_STATUS_OPTIONS: SelectOption[] = [
   { label: 'منتهي الخدمة', value: 'terminated' },
 ];
 
+const HH_MM_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
 export function UserFormScreen({ route, navigation }: { route: any; navigation: any }) {
+  const { t, i18n } = useTranslation();
   const id = route.params?.id as number | undefined;
   const user = useAuthStore((s) => s.user);
   const branches = useBranchStore((s) => s.branches);
@@ -66,10 +70,23 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
   const [absenceDeduction, setAbsenceDeduction] = useState('');
 
   const [canLogin, setCanLogin] = useState(false);
+  const [initialCanLogin, setInitialCanLogin] = useState(false);
   const [password, setPassword] = useState('');
   const [userType, setUserType] = useState('cashier');
   const [isActive, setIsActive] = useState(true);
   const [roleOptions, setRoleOptions] = useState<SelectOption[]>([]);
+
+  const translateRoleSlug = useCallback(
+    (slug: string, fallback?: string | null) => {
+      const key = `labels.roles.${slug}`;
+      if (slug && i18n.exists(key)) {
+        const val = String(t(key));
+        if (val && val !== key) return val;
+      }
+      return fallback?.trim() || slug;
+    },
+    [i18n, t],
+  );
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +105,16 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
       ]);
       if (rolesRes) {
         const list = extractArray<Record<string, unknown>>(rolesRes);
-        setRoleOptions(list.map((r) => ({ label: String(r.label ?? r.name ?? r.slug ?? r.id), value: String(r.name ?? r.slug) })));
+        setRoleOptions(
+          list.map((r) => {
+            const slug = String(r.name ?? r.slug ?? r.id ?? '');
+            const rawLabel = typeof r.label === 'string' && r.label.trim() ? r.label.trim() : null;
+            return {
+              label: translateRoleSlug(slug, rawLabel),
+              value: slug,
+            };
+          }),
+        );
       }
       if (emp) {
         setName(String(emp.name ?? ''));
@@ -102,14 +128,16 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
         setBranchIds(Array.isArray(emp.branch_ids) ? emp.branch_ids.map(String) : []);
         setEmployeeType(String(emp.employee_type ?? 'salary'));
         setBaseSalary(emp.base_salary != null ? String(emp.base_salary) : '');
-        setCommission(emp.commission ?? emp.commission_rate != null ? String(emp.commission ?? emp.commission_rate) : '');
+        setCommission((emp.commission ?? emp.commission_rate) != null ? String(emp.commission ?? emp.commission_rate) : '');
         setBankTransfer(emp.bank_transfer != null ? String(emp.bank_transfer) : '');
         setShiftStart(emp.shift_start ? String(emp.shift_start).slice(0, 5) : '09:00');
         setShiftEnd(emp.shift_end ? String(emp.shift_end).slice(0, 5) : '17:00');
         setLateGrace(emp.late_grace_minutes != null ? String(emp.late_grace_minutes) : '15');
         setLateDeduction(emp.late_deduction_per_minute != null ? String(emp.late_deduction_per_minute) : '');
         setAbsenceDeduction(emp.absence_deduction_amount != null ? String(emp.absence_deduction_amount) : '');
-        setCanLogin(Boolean(emp.can_login));
+        const empCanLogin = Boolean(emp.can_login);
+        setCanLogin(empCanLogin);
+        setInitialCanLogin(empCanLogin);
         setUserType(String(emp.user_type || 'cashier'));
         setIsActive(emp.is_active !== 0 && emp.is_active !== false && emp.approved !== 0);
       }
@@ -119,7 +147,7 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, translateRoleSlug]);
 
   useEffect(() => {
     void loadData();
@@ -130,8 +158,8 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
   };
 
   const roleChoices = useMemo(
-    () => (roleOptions.length > 0 ? roleOptions : [{ label: 'كاشير (cashier)', value: 'cashier' }]),
-    [roleOptions],
+    () => (roleOptions.length > 0 ? roleOptions : [{ label: translateRoleSlug('cashier', 'كاشير'), value: 'cashier' }]),
+    [roleOptions, translateRoleSlug],
   );
 
   const save = async () => {
@@ -139,12 +167,27 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
       setError('ليس لديك صلاحية لإدارة الموظفين.');
       return;
     }
-    if (!name.trim() || !email.trim() || (!id && !phone.trim())) {
-      setError(id ? 'أدخل الاسم والبريد الإلكتروني.' : 'أدخل الاسم والبريد الإلكتروني ورقم الهاتف.');
+    if (!name.trim() || !email.trim() || !phone.trim()) {
+      setError('أدخل الاسم والبريد الإلكتروني ورقم الهاتف.');
       return;
     }
-    if (!id && canLogin && (!password.trim() || password.trim().length < 6)) {
+    if (viewMode === 'branch' && branchIds.length === 0) {
+      setError('اختر فرعاً واحداً على الأقل للموظف.');
+      return;
+    }
+    const mustProvidePassword = (!id && canLogin) || (Boolean(id) && !initialCanLogin && canLogin);
+    if (mustProvidePassword && password.trim().length < 6) {
       setError('أدخل كلمة مرور من 6 أحرف على الأقل عند تفعيل الدخول للنظام.');
+      return;
+    }
+    if (password.trim().length > 0 && password.trim().length < 6) {
+      setError('كلمة المرور يجب أن لا تقل عن 6 أحرف.');
+      return;
+    }
+    const normStart = shiftStart.trim();
+    const normEnd = shiftEnd.trim();
+    if ((normStart && !HH_MM_RE.test(normStart)) || (normEnd && !HH_MM_RE.test(normEnd))) {
+      setError('أدخل وقت الدوام بصيغة HH:mm (مثال: 09:00 و 17:00).');
       return;
     }
 
@@ -154,6 +197,7 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
       const basePayload: Record<string, unknown> = {
         name: name.trim(),
         email: email.trim(),
+        phone: phone.trim(),
         can_login: canLogin,
         is_active: isActive,
         employee_type: employeeType,
@@ -164,8 +208,10 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
         job_title: jobTitle.trim() || null,
         department: department.trim() || null,
         hire_date: hireDate.trim() || null,
-        shift_start: shiftStart.trim() ? shiftStart.trim().slice(0, 5) : null,
-        shift_end: shiftEnd.trim() ? shiftEnd.trim().slice(0, 5) : null,
+        termination_date: terminationDate.trim() ? terminationDate.trim() : null,
+        branch_ids: branchIds,
+        shift_start: normStart ? normStart.slice(0, 5) : null,
+        shift_end: normEnd ? normEnd.slice(0, 5) : null,
         late_grace_minutes: lateGrace.trim() ? Number(lateGrace) : 0,
         late_deduction_per_minute: lateDeduction.trim() ? Number(lateDeduction) : 0,
         absence_deduction_amount: absenceDeduction.trim() ? Number(absenceDeduction) : 0,
@@ -174,12 +220,8 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
       };
 
       if (id) {
-        if (terminationDate.trim()) basePayload.termination_date = terminationDate.trim();
-        if (branchIds.length > 0) basePayload.branch_ids = branchIds;
         await employeesAPI.update(id, basePayload);
       } else {
-        basePayload.phone = phone.trim();
-        if (branchIds.length > 0) basePayload.branch_ids = branchIds;
         await employeesAPI.create(basePayload);
       }
       toast.success(id ? 'تم تحديث بيانات الموظف' : 'تم إنشاء الموظف بنجاح');
@@ -276,14 +318,12 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
       <FormSection title="البيانات الأساسية والوظيفة" icon="person">
         <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} />
         <AppInput label="البريد الإلكتروني *" value={email} onChangeText={setEmail} keyboardType="email-address" editable={canManage} />
-        <AppInput label={id ? 'رقم الهاتف' : 'رقم الهاتف *'} value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={canManage && !id} />
+        <AppInput label="رقم الهاتف *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={canManage} />
         <AppInput label="المسمى الوظيفي" value={jobTitle} onChangeText={setJobTitle} editable={canManage} placeholder="كاشير / طباخ / مدير فرع" />
         <AppInput label="القسم" value={department} onChangeText={setDepartment} editable={canManage} />
         <AppSelect label="حالة التوظيف" value={employmentStatus} options={EMP_STATUS_OPTIONS} onChange={setEmploymentStatus} />
         <AppDatePicker label="تاريخ التعيين" value={hireDate} onChange={setHireDate} />
-        {employmentStatus === 'terminated' || terminationDate ? (
-          <AppDatePicker label="تاريخ انتهاء الخدمة" value={terminationDate} onChange={setTerminationDate} />
-        ) : null}
+        <AppDatePicker label="تاريخ انتهاء الخدمة (اختياري)" value={terminationDate} onChange={setTerminationDate} />
       </FormSection>
 
       <FormSection title="الفروع المسموحة" icon="store">

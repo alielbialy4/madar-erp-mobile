@@ -170,6 +170,10 @@ export type MoreStackParamList = {
   ActivityLogDetail: { id: number };
   ClientDiagnostics: undefined;
   BackupInfo: undefined;
+  ImportExport: undefined;
+  SalesChannels: undefined;
+  Intelligence: undefined;
+  IntelligenceTargets: undefined;
   BarcodePrintInfo: { productId?: number } | undefined;
   Reports: undefined;
   ReportViewer: { reportId: ReportId; initialFilters?: Record<string, string | number | boolean | undefined> };

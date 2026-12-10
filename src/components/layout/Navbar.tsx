@@ -11,6 +11,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { HEADER_CHROME } from '@/constants/headerChrome';
+import { SIDEBAR_WIDTH } from '@/constants/sidebarLayout';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
 
@@ -35,12 +36,15 @@ export function Navbar({
   const { width } = useWindowDimensions();
   const tier = getProductLayoutTier(width);
   const tablet = isProductTablet(tier);
+  /** Account for the persistent 264px sidebar when width >= 900 so end tools never clip at 1024-1280px. */
+  const availableWidth = width >= 900 ? width - SIDEBAR_WIDTH : width;
+  const roomyHeader = availableWidth >= 1160;
   const compact = tier === 'compactPhone' || tier === 'phone';
   const branchDensity = compact ? 'icon' : 'pill';
   const gap = tablet ? HEADER_CHROME.gapTablet : HEADER_CHROME.gapPhone;
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const quickSearchLabel = lang.startsWith('fr')
-    ? 'Recherche rapide...'
+    ? 'Recherche...'
     : lang.startsWith('en')
       ? 'Quick search...'
       : 'بحث سريع...';
@@ -85,6 +89,7 @@ export function Navbar({
               accessibilityLabel={t('header.search')}
               style={({ pressed }) => [
                 styles.quickSearchTrigger,
+                availableWidth < 900 && styles.quickSearchTriggerCompact,
                 {
                   backgroundColor: pressed ? c.surfaceHover : c.surfaceMuted,
                   borderColor: c.border,
@@ -124,9 +129,9 @@ export function Navbar({
             <HeaderEndTools
               onNavigate={onNavigate}
               onOpenCommandPalette={onOpenCommandPalette}
-              compact={tier !== 'largeTablet'}
-              showLabels={tier === 'largeTablet'}
-              showSeparators={tier === 'largeTablet'}
+              compact={!roomyHeader}
+              showLabels={roomyHeader}
+              showSeparators={roomyHeader}
               include={
                 tablet
                   ? { search: false }
@@ -166,17 +171,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs + 2,
     height: 36,
-    minWidth: 180,
-    maxWidth: 240,
+    minWidth: 156,
+    maxWidth: 210,
     paddingHorizontal: spacing.sm + 2,
-    borderRadius: radius.md,
+    borderRadius: radius.button,
     borderWidth: 1,
-    marginStart: spacing.xs,
+    marginStart: spacing.xxs,
+  },
+  quickSearchTriggerCompact: {
+    minWidth: 132,
+    maxWidth: 168,
   },
   quickSearchText: {
     ...textStart,
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 12,
     fontFamily: fonts.medium,
   },
   kbdPill: {

@@ -278,11 +278,37 @@ export function AppDateRangePicker({
                 <AppText style={[styles.dialogTitle, { color: c.text }]}>
                   {resolvedTitle || copy.defaultTitle}
                 </AppText>
-                <AppText translate={false} style={[styles.rangeDraftText, { color: c.textMuted }]}>
-                  {draftFrom
-                    ? `${resolvedFromLabel}: ${draftFrom}   →   ${resolvedToLabel}: ${draftTo || `(${copy.pickEndHint})`}`
-                    : copy.placeholder}
-                </AppText>
+                <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
+                  {draftFrom ? (
+                    <>
+                      <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                        {`${resolvedFromLabel}:`}
+                      </AppText>
+                      <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                        {draftFrom}
+                      </AppText>
+                      <AppText translate={false} style={[styles.rangeDraftText, { color: c.textCaption }]}>
+                        →
+                      </AppText>
+                      <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                        {`${resolvedToLabel}:`}
+                      </AppText>
+                      {draftTo ? (
+                        <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                          {draftTo}
+                        </AppText>
+                      ) : (
+                        <AppText style={[styles.rangeDraftText, { color: c.accent }]}>
+                          {`(${copy.pickEndHint})`}
+                        </AppText>
+                      )}
+                    </>
+                  ) : (
+                    <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                      {copy.placeholder}
+                    </AppText>
+                  )}
+                </View>
               </View>
               <Pressable
                 accessibilityRole="button"

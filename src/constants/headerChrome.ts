@@ -11,22 +11,22 @@ export const HEADER_CHROME = {
 
   actionSize: 36,
   actionIconSize: 20,
-  actionRadius: radius.lg,
+  actionRadius: radius.button,
 
-  pillMaxWidth: 280,
-  /** Comfortable default width so text doesn't collapse next to sync tools. */
-  pillPreferWidth: 220,
+  pillMaxWidth: 232,
+  /** Comfortable default width so text doesn't clip end tools at 1024-1280px. */
+  pillPreferWidth: 172,
   pillMinHeight: 36,
   pillHeight: 36,
-  pillRadius: radius.xl,
+  pillRadius: radius.button,
   pillPaddingX: 10,
   pillPaddingY: 4,
-  pillIconWell: 28,
+  pillIconWell: 26,
   pillIconSize: 14,
   pillCodeFontSize: 10,
   iconOnlySize: 36,
 
-  syncCardRadius: radius.xl,
+  syncCardRadius: radius.button,
   syncCardMinHeight: 36,
   statusDot: 8,
 
@@ -34,7 +34,7 @@ export const HEADER_CHROME = {
   sheetIconSize: 16,
   sheetRowRadius: radius.lg,
 
-  separatorHeight: 22,
+  separatorHeight: 20,
   avatarSize: 28,
   immersiveChipSize: 40,
 } as const;

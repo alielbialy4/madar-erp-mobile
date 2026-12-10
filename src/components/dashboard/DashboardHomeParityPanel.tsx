@@ -754,21 +754,24 @@ const styles = StyleSheet.create({
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
   },
   presetRow: {
     ...flexRow,
     flexWrap: 'wrap',
-    gap: spacing.xs + 2,
+    gap: spacing.xs,
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
   },
   rangePickerSlot: {
     width: '100%',
   },
   rangePickerSlotTablet: {
     width: 'auto',
-    minWidth: 280,
-    maxWidth: 340,
+    minWidth: 232,
+    maxWidth: 276,
+    flexShrink: 0,
   },
   revenueHero: {
     borderRadius: radius.card,

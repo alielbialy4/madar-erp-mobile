@@ -128,7 +128,9 @@ export function ListScreenLayout({
 
         <View style={styles.content}>{children}</View>
       </View>
-      {fab ? <AppFAB onPress={fab.onPress} icon={fab.icon} accessibilityLabel={fab.label ?? 'إضافة'} /> : null}
+      {fab && (!tablet || (!hero?.actions && !headerRight)) ? (
+        <AppFAB onPress={fab.onPress} icon={fab.icon} accessibilityLabel={fab.label ?? 'إضافة'} />
+      ) : null}
     </AppScreen>
   );
 }

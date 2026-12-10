@@ -58,7 +58,7 @@ function QuickAction({
   accent?: boolean;
 }) {
   const { width } = useWindowDimensions();
-  const compactBranch = width < 1100;
+  const compactBranch = width < 1380;
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
   return (
@@ -95,7 +95,7 @@ export function PosTabletTopBar({
   pendingTakeawaysCount = 0,
 }: Props) {
   const { width } = useWindowDimensions();
-  const compactBranch = width < 1100;
+  const compactBranch = width < 1380;
   const c = useColors();
   const bar = usePosHeaderBarStyle();
   const styles = useMemo(() => createStyles(c), [c]);
@@ -201,7 +201,7 @@ export function PosTabletTopBar({
           compact
           showLabels={false}
           showSeparators={false}
-          include={{ search: false, notifications: true }}
+          include={{ search: false, sync: false, notifications: true }}
         />
 
         {menuActions.length > 0 ? (
@@ -240,13 +240,13 @@ function createStyles(c: AppColors) {
     bar: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
       backgroundColor: c.surfaceHeader ?? c.surface,
       borderBottomWidth: 1,
-      borderBottomColor: c.borderSubtle,
-      minHeight: 60,
+      borderBottomColor: c.border,
+      minHeight: 58,
       ...posHeaderElevation(c),
     },
     branchSlot: { flexShrink: 0 },
@@ -284,33 +284,31 @@ function createStyles(c: AppColors) {
       borderColor: c.danger,
       flexShrink: 0,
     },
-    center: { flexShrink: 0, maxWidth: 230, gap: 2, overflow: 'hidden' },
+    center: { flexShrink: 0, maxWidth: 286, gap: 2, overflow: 'hidden' },
     chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
     quickActionBtn: {
       ...flexRow,
       alignItems: 'center',
       gap: spacing.xs,
       paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: radius.control,
+      paddingVertical: 5,
+      borderRadius: radius.button,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
+      borderWidth: 1,
+      borderColor: c.border,
       flexShrink: 0,
     },
     quickActionAccent: {
-      backgroundColor: c.surface,
-      borderColor: c.accent,
+      backgroundColor: c.softPrimary,
+      borderColor: c.softPrimaryBorder,
     },
     quickActionIcon: {
-      width: 26,
-      height: 26,
-      borderRadius: radius.control,
+      width: 24,
+      height: 24,
+      borderRadius: radius.sm,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
     },
     quickActionIconAccent: {
       borderColor: c.accent,

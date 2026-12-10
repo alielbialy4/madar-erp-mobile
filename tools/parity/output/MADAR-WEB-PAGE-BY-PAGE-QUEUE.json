@@ -1,0 +1,897 @@
+{
+  "generatedAt": "2026-12-10T05:45:13.562Z",
+  "webReferenceRoot": "/Volumes/UGREEN/ERP/front",
+  "backendRoot": "/Volumes/UGREEN/ERP/madar-back",
+  "mobileWorktreeRoot": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
+  "batches": [
+    {
+      "batch": "A",
+      "name": "Auth, Profile, Dashboard, POS, Waiter, Dining, QR Ordering & Kitchen",
+      "pages": [
+        {
+          "webRoute": "/login",
+          "webSource": "src/pages/Authentication/Login.tsx",
+          "mobileScreen": "LoginScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/profile",
+          "webSource": "src/pages/Authentication/user-profile.tsx",
+          "mobileScreen": "ProfileScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/",
+          "webSource": "src/pages/Dashboard/index.tsx",
+          "mobileScreen": "DashboardScreen",
+          "status": "BROWSER EXERCISED"
+        },
+        {
+          "webRoute": "/pos",
+          "webSource": "src/pages/POS/index.tsx",
+          "mobileScreen": "POSScreen",
+          "status": "BROWSER EXERCISED"
+        },
+        {
+          "webRoute": "/waiter",
+          "webSource": "src/pages/Waiter/index.tsx",
+          "mobileScreen": "WaiterPosScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/dining-halls",
+          "webSource": "src/pages/DiningHalls/index.tsx",
+          "mobileScreen": "DiningScreen + TableOrderScreen + DiningHallFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/ordering/incoming",
+          "webSource": "src/pages/Ordering/IncomingOrdersPage.tsx",
+          "mobileScreen": "OrderingIncomingScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/ordering/settings",
+          "webSource": "src/pages/Ordering/OrderingSettingsPage.tsx",
+          "mobileScreen": "OrderingSettingsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/kitchen",
+          "webSource": "src/pages/Kitchen/index.tsx",
+          "mobileScreen": "KitchenScreen + KitchenOrderScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/kitchen/ticket/:id",
+          "webSource": "src/pages/Kitchen/KitchenTicketPage.tsx",
+          "mobileScreen": "KitchenTicketPreviewScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/kitchen/print-jobs",
+          "webSource": "src/pages/Kitchen/KitchenPrintJobsPage.tsx",
+          "mobileScreen": "KitchenPrintJobsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/kitchen/stations",
+          "webSource": "src/pages/Kitchen/KitchenStationsPage.tsx",
+          "mobileScreen": "KitchenStationsListScreen + KitchenStationFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/order/:token",
+          "webSource": "src/pages/Ordering/public/PublicOrderingPage.tsx",
+          "mobileScreen": "Customer Guest Web QR Portal (N/A in staff mobile app; managed via OrderingSettings QR links)",
+          "status": "INTENTIONALLY NOT APPLICABLE"
+        }
+      ]
+    },
+    {
+      "batch": "B",
+      "name": "Catalog, Products, Insights, Raw Materials, Categories & Barcode Print",
+      "pages": [
+        {
+          "webRoute": "/products",
+          "webSource": "src/pages/Products/index.tsx",
+          "mobileScreen": "ProductsScreen + ProductFormScreen + ProductDetailScreen + ProductsReorderScreen",
+          "status": "BROWSER EXERCISED"
+        },
+        {
+          "webRoute": "/products/:id/insights",
+          "webSource": "src/pages/Products/ProductInsightsPage.tsx",
+          "mobileScreen": "ProductInsightsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/raw-materials",
+          "webSource": "src/pages/RawMaterials/index.tsx",
+          "mobileScreen": "ProductsScreen (scope=raw_materials) + ProductFormScreen (mode=raw_material)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/categories",
+          "webSource": "src/pages/Categories/index.tsx",
+          "mobileScreen": "CategoriesScreen + CategoryFormScreen + CategoryDetailScreen + CategoriesReorderScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/barcode-print",
+          "webSource": "src/pages/BarcodePrint/index.tsx",
+          "mobileScreen": "BarcodePrintInfoScreen",
+          "status": "IMPLEMENTED"
+        }
+      ]
+    },
+    {
+      "batch": "C",
+      "name": "Inventory, Balances, Warehouses, Movements, Transfers, Adjustments, Stock Counts, Reorder Rules, Requisitions & Production Orders",
+      "pages": [
+        {
+          "webRoute": "/inventory",
+          "webSource": "src/pages/Inventory/index.tsx",
+          "mobileScreen": "InventoryScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/balances",
+          "webSource": "src/pages/Inventory/StockBalances.tsx",
+          "mobileScreen": "InventoryListScreen (preset=balances) + StockBalanceDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/warehouses",
+          "webSource": "src/pages/Inventory/Warehouses.tsx",
+          "mobileScreen": "WarehousesScreen + WarehouseFormScreen + WarehouseDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/movements",
+          "webSource": "src/pages/Inventory/Movements.tsx",
+          "mobileScreen": "InventoryListScreen (preset=movements) + InventoryMovementDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/expiry",
+          "webSource": "src/pages/Reports/Inventory/ExpiryStockReport.tsx",
+          "mobileScreen": "InventoryListScreen (preset=expiry)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/reorder-rules",
+          "webSource": "src/pages/Inventory/ReorderRules.tsx",
+          "mobileScreen": "ReorderRulesListScreen + ReorderRuleFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/requisitions",
+          "webSource": "src/pages/Inventory/Requisitions.tsx",
+          "mobileScreen": "RequisitionsListScreen + RequisitionCreateScreen + RequisitionDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/stock-counts",
+          "webSource": "src/pages/Inventory/StockCounts.tsx",
+          "mobileScreen": "StockCountsListScreen + StockCountCreateScreen + StockCountDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/transfers",
+          "webSource": "src/pages/Inventory/Transfers.tsx",
+          "mobileScreen": "StockTransfersListScreen + StockTransferScreen + StockTransferDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/adjustments",
+          "webSource": "src/pages/Inventory/Adjustments.tsx",
+          "mobileScreen": "StockAdjustmentsListScreen + StockAdjustmentScreen + StockAdjustmentDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/inventory/production-orders",
+          "webSource": "src/pages/Inventory/ProductionOrders.tsx",
+          "mobileScreen": "ProductionOrdersScreen + ProductionOrderCreateScreen + ProductionOrderDetailScreen",
+          "status": "IMPLEMENTED"
+        }
+      ]
+    },
+    {
+      "batch": "D",
+      "name": "Suppliers, Purchases, Purchase Returns, Supplier Payments, Customers, Sales, Layaway, Sales Returns & Delivery/Drivers",
+      "pages": [
+        {
+          "webRoute": "/suppliers",
+          "webSource": "src/pages/Suppliers/index.tsx",
+          "mobileScreen": "SuppliersScreen + SupplierDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/suppliers/report/:id",
+          "webSource": "src/pages/Suppliers/SupplierReport.tsx",
+          "mobileScreen": "SupplierReportScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/purchases",
+          "webSource": "src/pages/Purchases/index.tsx",
+          "mobileScreen": "PurchasesScreen",
+          "status": "BROWSER EXERCISED"
+        },
+        {
+          "webRoute": "/purchases/create",
+          "webSource": "src/pages/Purchases/CreatePurchase.tsx",
+          "mobileScreen": "CreatePurchaseScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/purchases/edit/:id",
+          "webSource": "src/pages/Purchases/EditPurchase.tsx",
+          "mobileScreen": "EditPurchaseScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/purchases/:id",
+          "webSource": "src/pages/Purchases/PurchaseDetails.tsx",
+          "mobileScreen": "PurchaseDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/purchases/suppliers",
+          "webSource": "src/pages/Suppliers/index.tsx",
+          "mobileScreen": "SuppliersScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/purchases/suppliers/:id/statement",
+          "webSource": "src/pages/Suppliers/SupplierStatement.tsx",
+          "mobileScreen": "SupplierStatementScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/purchases/returns",
+          "webSource": "src/pages/Purchases/Returns/index.tsx",
+          "mobileScreen": "PurchaseReturnsListScreen + CreatePurchaseReturnScreen + PurchaseReturnDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/supplier-payments",
+          "webSource": "src/pages/SupplierPayments/index.tsx",
+          "mobileScreen": "SupplierPaymentsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/customers",
+          "webSource": "src/pages/Customers/index.tsx",
+          "mobileScreen": "CustomersScreen + CustomerDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/sales",
+          "webSource": "src/pages/Sales/index.tsx",
+          "mobileScreen": "SalesScreen + SaleDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/sales/products",
+          "webSource": "src/pages/Sales/SalesByProduct.tsx",
+          "mobileScreen": "SalesByProductScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/sales/layaway",
+          "webSource": "src/pages/Sales/Layaway.tsx",
+          "mobileScreen": "LayawayScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/sales/returns",
+          "webSource": "src/pages/Sales/Returns.tsx",
+          "mobileScreen": "RefundsScreen + PartialRefundScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/delivery",
+          "webSource": "src/pages/Delivery/index.tsx",
+          "mobileScreen": "DeliveryScreen + DeliveryDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/drivers",
+          "webSource": "src/pages/Drivers/index.tsx",
+          "mobileScreen": "DriversListScreen + DriverFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/delivery-zones",
+          "webSource": "src/pages/DeliveryZones/index.tsx",
+          "mobileScreen": "DeliveryZonesListScreen + DeliveryZoneFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/driver-settlements",
+          "webSource": "src/pages/DriverSettlements/index.tsx",
+          "mobileScreen": "DriverSettlementsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/delivery-finance",
+          "webSource": "src/pages/DeliveryFinance/index.tsx",
+          "mobileScreen": "DeliveryFinanceDashboardScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/delivery-finance/liabilities",
+          "webSource": "src/pages/DeliveryFinance/Liabilities.tsx",
+          "mobileScreen": "DeliveryFinanceLiabilitiesScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/delivery-finance/settlements",
+          "webSource": "src/pages/DeliveryFinance/Settlements.tsx",
+          "mobileScreen": "DeliveryFinanceSettlementsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/delivery-finance/alerts",
+          "webSource": "src/pages/DeliveryFinance/Alerts.tsx",
+          "mobileScreen": "DeliveryFinanceAlertsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/delivery-finance/drivers/:driverId",
+          "webSource": "src/pages/DeliveryFinance/DriverDetail.tsx",
+          "mobileScreen": "DeliveryFinanceDriverDetailScreen",
+          "status": "IMPLEMENTED"
+        }
+      ]
+    },
+    {
+      "batch": "E",
+      "name": "Finance, Financial Accounts, Payments, Vaults, Expenses, Budgets, Shifts & Multi-Register",
+      "pages": [
+        {
+          "webRoute": "/financial-accounts",
+          "webSource": "src/pages/FinancialAccounts/index.tsx",
+          "mobileScreen": "FinancialAccountsScreen + FinancialAccountDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/payments",
+          "webSource": "src/pages/Payments/index.tsx",
+          "mobileScreen": "PaymentsLedgerScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/vaults",
+          "webSource": "src/pages/Vaults/index.tsx",
+          "mobileScreen": "VaultsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/vaults/transactions",
+          "webSource": "src/pages/Vaults/Transactions.tsx",
+          "mobileScreen": "VaultTransactionsScreen + VaultTransactionDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/expenses",
+          "webSource": "src/pages/Expenses/index.tsx",
+          "mobileScreen": "ExpensesScreen + ExpenseCreateScreen + ExpenseDetailScreen + ExpenseCategoriesScreen + RecurringExpensesScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/budgets",
+          "webSource": "src/pages/Budgets/index.tsx",
+          "mobileScreen": "BudgetsScreen + BudgetFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/shifts",
+          "webSource": "src/pages/Shifts/index.tsx",
+          "mobileScreen": "ShiftScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/register-manager",
+          "webSource": "src/pages/Registers/RegisterManagerPage.tsx",
+          "mobileScreen": "RegisterManagerDashboardScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/register-reconciliation",
+          "webSource": "src/pages/Registers/RegisterReconciliationPage.tsx",
+          "mobileScreen": "RegisterReconciliationScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/register-sessions/:id",
+          "webSource": "src/pages/Registers/RegisterSessionDetailPage.tsx",
+          "mobileScreen": "RegisterSessionDetailScreen",
+          "status": "IMPLEMENTED"
+        }
+      ]
+    },
+    {
+      "batch": "F",
+      "name": "Employees/HR, Attendance, Payroll, Commissions & Marketing/Loyalty",
+      "pages": [
+        {
+          "webRoute": "/employees",
+          "webSource": "src/pages/Employees/index.tsx",
+          "mobileScreen": "UsersScreen + UserFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/employees?tab=attendance",
+          "webSource": "src/pages/Employees/AttendanceTab.tsx",
+          "mobileScreen": "AttendanceTodayScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/employees?tab=attendance-records",
+          "webSource": "src/pages/Employees/AttendanceRecordsTab.tsx",
+          "mobileScreen": "AttendanceRecordsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/employees?tab=adjustments",
+          "webSource": "src/pages/Employees/AdjustmentsTab.tsx",
+          "mobileScreen": "PayrollAdjustmentsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/employees?tab=payroll",
+          "webSource": "src/pages/Employees/PayrollTab.tsx",
+          "mobileScreen": "PayrollRunsScreen + PayrollRunDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/employees?tab=access",
+          "webSource": "src/pages/Employees/AccessTab.tsx",
+          "mobileScreen": "UsersScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/employees?tab=roles",
+          "webSource": "src/pages/Employees/RolesTab.tsx",
+          "mobileScreen": "RolesScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/my-info/staff",
+          "webSource": "src/pages/StaffInfo/index.tsx",
+          "mobileScreen": "CommissionsScreen (tab=my)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/my-info/admin",
+          "webSource": "src/pages/AdminInfo/index.tsx",
+          "mobileScreen": "CommissionsScreen (tab=team)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/marketing/promotions",
+          "webSource": "src/pages/Marketing/Promotions/index.tsx",
+          "mobileScreen": "PromotionsScreen + PromotionFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/marketing/coupons",
+          "webSource": "src/pages/Marketing/Coupons/index.tsx",
+          "mobileScreen": "CouponsScreen + CouponFormScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/gift-cards",
+          "webSource": "src/pages/GiftCards/index.tsx",
+          "mobileScreen": "GiftCardsScreen + GiftCardDetailScreen",
+          "status": "IMPLEMENTED"
+        }
+      ]
+    },
+    {
+      "batch": "G",
+      "name": "Intelligence, All Reports & System/Settings/Branches/Printing",
+      "pages": [
+        {
+          "webRoute": "/intelligence",
+          "webSource": "src/pages/Intelligence/rebirth/EditorialIntelligence.tsx",
+          "mobileScreen": "IntelligenceScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/intelligence/targets",
+          "webSource": "src/pages/Intelligence/targets/index.tsx",
+          "mobileScreen": "IntelligenceTargetsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/overview",
+          "webSource": "src/pages/Reports/ReportsOverview.tsx",
+          "mobileScreen": "ReportsScreen",
+          "status": "BROWSER EXERCISED"
+        },
+        {
+          "webRoute": "/reports/sales/dashboard",
+          "webSource": "src/pages/Reports/Sales/SalesDashboard/index.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-dashboard)",
+          "status": "BROWSER EXERCISED"
+        },
+        {
+          "webRoute": "/reports/sales/by-product",
+          "webSource": "src/pages/Reports/Sales/SalesByProductReport.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-by-product)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales/by-category",
+          "webSource": "src/pages/Reports/Sales/SalesByCategory.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-by-category)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales/product-detail",
+          "webSource": "src/pages/Reports/Sales/SalesProductDetailReport.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-product-detail)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales/category-detail",
+          "webSource": "src/pages/Reports/Sales/SalesCategoryDetail.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-category-detail)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales/refunds",
+          "webSource": "src/pages/Reports/Sales/RefundsReport/index.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-refunds)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales-returns-by-product",
+          "webSource": "src/pages/Reports/Sales/SalesReturnsByProductReport.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-returns-by-product)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales-returns-by-category",
+          "webSource": "src/pages/Reports/Sales/SalesReturnsByCategory.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-returns-by-category)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/purchase-returns-by-product",
+          "webSource": "src/pages/Reports/Purchases/PurchaseReturnsByProductReport.tsx",
+          "mobileScreen": "ReportViewerScreen (purchase-returns-by-product)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/purchase-returns-by-category",
+          "webSource": "src/pages/Reports/Purchases/PurchaseReturnsByCategory.tsx",
+          "mobileScreen": "ReportViewerScreen (purchase-returns-by-category)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales/tax",
+          "webSource": "src/pages/Reports/Sales/TaxReport.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-tax)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales/layaway",
+          "webSource": "src/pages/Reports/Sales/LayawayReport.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-layaway)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/sales/hourly",
+          "webSource": "src/pages/Reports/Sales/HourlySales.tsx",
+          "mobileScreen": "ReportViewerScreen (sales-hourly)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/treasury",
+          "webSource": "src/pages/Reports/Treasury/TreasuryReport.tsx",
+          "mobileScreen": "ReportViewerScreen (treasury)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/financial-accounts",
+          "webSource": "src/pages/Reports/Finance/FinancialAccountsReport.tsx",
+          "mobileScreen": "FinancialAccountsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/expenses",
+          "webSource": "src/pages/Reports/Expenses/ExpensesReport.tsx",
+          "mobileScreen": "ReportViewerScreen (expenses)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/expenses/detail",
+          "webSource": "src/pages/Reports/Expenses/ExpensesDetailReport.tsx",
+          "mobileScreen": "ReportViewerScreen (expenses-detail)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/profit-loss",
+          "webSource": "src/pages/Reports/Finance/ProfitLossReport.tsx",
+          "mobileScreen": "ReportViewerScreen (profit-loss-operational)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/budget-vs-actual",
+          "webSource": "src/pages/Reports/Budget/BudgetVsActualReport.tsx",
+          "mobileScreen": "ReportViewerScreen (budget-vs-actual)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/valuation",
+          "webSource": "src/pages/Reports/Inventory/InventoryValuation.tsx",
+          "mobileScreen": "ReportViewerScreen (inventory-valuation)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/movements",
+          "webSource": "src/pages/Reports/Inventory/StockMovements.tsx",
+          "mobileScreen": "ReportViewerScreen (inventory-movements)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/expiry",
+          "webSource": "src/pages/Reports/Inventory/ExpiryStockReport.tsx",
+          "mobileScreen": "ReportViewerScreen (inventory-expiry)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/raw-materials",
+          "webSource": "src/pages/Reports/Inventory/RawMaterialReports.tsx",
+          "mobileScreen": "RawMaterialsReportScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/stock-counts",
+          "webSource": "src/pages/Reports/Inventory/StockCountsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (inventory-stock-counts)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/stock-adjustments",
+          "webSource": "src/pages/Reports/Inventory/StockAdjustmentsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (inventory-stock-adjustments)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/stock-transfers",
+          "webSource": "src/pages/Reports/Inventory/StockTransfersReport.tsx",
+          "mobileScreen": "ReportViewerScreen (inventory-stock-transfers)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/inventory/warehouse-utilization",
+          "webSource": "src/pages/Reports/Inventory/WarehouseUtilizationReport.tsx",
+          "mobileScreen": "ReportViewerScreen (inventory-warehouse-utilization)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/products/variants",
+          "webSource": "src/pages/Reports/Products/ProductVariantsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (products-variants)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/recipes",
+          "webSource": "src/pages/Reports/Recipes/RecipeReports.tsx",
+          "mobileScreen": "RecipeReportsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/customers/aging",
+          "webSource": "src/pages/Reports/Customers/CustomerAging.tsx",
+          "mobileScreen": "ReportViewerScreen (customers-aging)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/customers/loyalty",
+          "webSource": "src/pages/Reports/Customers/LoyaltyReport.tsx",
+          "mobileScreen": "ReportViewerScreen (customers-loyalty)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/customers/wallet",
+          "webSource": "src/pages/Reports/Customers/WalletReport.tsx",
+          "mobileScreen": "ReportViewerScreen (customers-wallet)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/suppliers/aging",
+          "webSource": "src/pages/Reports/Suppliers/SupplierAging.tsx",
+          "mobileScreen": "ReportViewerScreen (suppliers-aging)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/suppliers/payments",
+          "webSource": "src/pages/Reports/Suppliers/SupplierPaymentsDetailReport.tsx",
+          "mobileScreen": "ReportViewerScreen (suppliers-payments)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/suppliers/requisitions",
+          "webSource": "src/pages/Reports/Suppliers/PurchaseRequisitionsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (suppliers-requisitions)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/marketing/coupons",
+          "webSource": "src/pages/Reports/Marketing/CouponsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (marketing-coupons)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/marketing/promotions",
+          "webSource": "src/pages/Reports/Marketing/PromotionsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (marketing-promotions)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/gift-cards",
+          "webSource": "src/pages/Reports/GiftCards/GiftCardsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (gift-cards)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/dining",
+          "webSource": "src/pages/Reports/Dining/DiningReport.tsx",
+          "mobileScreen": "ReportViewerScreen (dining)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/dining/reservations",
+          "webSource": "src/pages/Reports/Dining/TableReservationsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (dining-reservations)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/delivery",
+          "webSource": "src/pages/Reports/Delivery/DeliveryReport.tsx",
+          "mobileScreen": "ReportViewerScreen (delivery)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/operations/driver-settlements",
+          "webSource": "src/pages/Reports/Operations/DriverSettlementsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (operations-driver-settlements)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/operations/cash-drawer",
+          "webSource": "src/pages/Reports/Operations/CashDrawerReport.tsx",
+          "mobileScreen": "ReportViewerScreen (operations-cash-drawer)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/operations/kitchen-performance",
+          "webSource": "src/pages/Reports/Operations/KitchenPerformanceReport.tsx",
+          "mobileScreen": "ReportViewerScreen (operations-kitchen-performance)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/operations/offline-sync",
+          "webSource": "src/pages/Reports/Operations/OfflineSyncReport.tsx",
+          "mobileScreen": "ReportViewerScreen (operations-offline-sync)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/operations/device-sync-manifest",
+          "webSource": "src/pages/Reports/Operations/PosDeviceSyncManifestReport.tsx",
+          "mobileScreen": "ReportViewerScreen (operations-device-sync-manifest)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/operations/drawer-reconciliation",
+          "webSource": "src/pages/Reports/Operations/DrawerReconciliationReport.tsx",
+          "mobileScreen": "ReportViewerScreen (operations-drawer-reconciliation)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/operations/multi-register-rollout",
+          "webSource": "src/pages/Reports/Operations/MultiRegisterRolloutOperationsReport.tsx",
+          "mobileScreen": "ReportViewerScreen (operations-multi-register-rollout)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/shifts",
+          "webSource": "src/pages/Reports/Shifts/ShiftPerformance.tsx",
+          "mobileScreen": "ReportViewerScreen (shifts)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/saved",
+          "webSource": "src/pages/Reports/Saved/SavedReports.tsx",
+          "mobileScreen": "ReportViewerScreen (saved-reports)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/legacy",
+          "webSource": "src/pages/Reports/list.tsx",
+          "mobileScreen": "LegacyReportsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/reports/partner",
+          "webSource": "src/pages/Reports/PartnerReportsPage.tsx",
+          "mobileScreen": "ReportViewerScreen (partner-performance)",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/settings",
+          "webSource": "src/pages/Settings/index.tsx",
+          "mobileScreen": "SettingsScreen + TenantSettingsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/sales-channels",
+          "webSource": "src/pages/SalesChannels/index.tsx",
+          "mobileScreen": "SalesChannelsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/branches",
+          "webSource": "src/pages/Branches/index.tsx",
+          "mobileScreen": "BranchesListScreen + BranchFormScreen + BranchDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/branches/:id/registers",
+          "webSource": "src/pages/Branches/BranchRegistersPage.tsx",
+          "mobileScreen": "BranchRegistersScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/branches/:id/multi-register-upgrade",
+          "webSource": "src/pages/Branches/MultiRegisterUpgradePage.tsx",
+          "mobileScreen": "BranchMultiRegisterUpgradeScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/branches/:id/register-cutover",
+          "webSource": "src/pages/Branches/MultiRegisterCutoverPage.tsx",
+          "mobileScreen": "MultiRegisterCutoverScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/activity-logs",
+          "webSource": "src/pages/ActivityLogs/index.tsx",
+          "mobileScreen": "ActivityLogsScreen + ActivityLogDetailScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/client-diagnostics",
+          "webSource": "src/pages/ClientDiagnostics/index.tsx",
+          "mobileScreen": "ClientDiagnosticsScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/backup",
+          "webSource": "src/pages/Backup/index.tsx",
+          "mobileScreen": "BackupInfoScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/import-export",
+          "webSource": "src/pages/ImportExport/index.tsx",
+          "mobileScreen": "ImportExportScreen",
+          "status": "IMPLEMENTED"
+        },
+        {
+          "webRoute": "/notifications",
+          "webSource": "src/pages/Notifications/index.tsx",
+          "mobileScreen": "NotificationsScreen",
+          "status": "IMPLEMENTED"
+        }
+      ]
+    }
+  ],
+  "totalPages": 141
+}

@@ -8,7 +8,7 @@ import {
 } from '@/api/tableReservations';
 import { AppBottomSheet } from '@/components/layout';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppBadge, AppButton, AppDatePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
+import { AppBadge, AppButton, AppDatePicker, AppDateRangePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -280,14 +280,17 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
             />
           </View>
         </View>
-        <View style={styles.row}>
-          <View style={{ flex: 1 }}>
-            <AppDatePicker label="من تاريخ" value={fromFilter} onChange={setFromFilter} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppDatePicker label="إلى تاريخ" value={toFilter} onChange={setToFilter} />
-          </View>
-        </View>
+        <AppDateRangePicker
+          title="فترة الحجوزات"
+          fromDate={fromFilter}
+          toDate={toFilter}
+          onChangeFrom={setFromFilter}
+          onChangeTo={setToFilter}
+          onApplyRange={(from, to) => {
+            setFromFilter(from);
+            setToFilter(to);
+          }}
+        />
         {(statusFilter !== 'all' || tableFilter !== 'all' || fromFilter || toFilter) ? (
           <AppButton
             title="إعادة ضبط الفلاتر"

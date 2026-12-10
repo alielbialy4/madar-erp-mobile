@@ -113,12 +113,11 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const c = useColors();
   const toast = useToast();
   const { width } = useWindowDimensions();
-  /** Match web sm+: two-line pill from tablet widths up. */
-  const showSubtitle = density === 'pill' && width >= 600;
+  const showSubtitle = density === 'pill' && width >= 1320;
   const iconOnly = density === 'icon';
   const pillWidth =
     density === 'pill'
-      ? Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.24)))
+      ? Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.16)))
       : undefined;
 
   const user = useAuthStore((s) => s.user);

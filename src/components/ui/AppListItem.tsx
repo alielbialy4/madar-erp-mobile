@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { textLtr, textStart } from '@/constants/layout';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { chevronForwardIcon } from '@/utils/rtl';
 import { useColors } from '@/hooks/useColors';
+import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Text } from '@/components/ui/AppText';
 import { createListRowChrome } from '@/styles/listRowChrome';
 
@@ -39,27 +40,37 @@ export function AppListItem({
 }: Props) {
   const c = useColors();
   const chrome = useMemo(() => createListRowChrome(c), [c]);
-  const styles = useMemo(() => StyleSheet.create({
-    titleText: {
-      ...textStart,
-      color: c.text,
-      fontSize: typography.body,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-    },
-    subtitleText: {
-      ...textStart,
-      color: c.textMuted,
-      fontSize: typography.small,
-      fontFamily: fonts.medium,
-    },
-    metaText: {
-      ...textStart,
-      color: c.textCaption,
-      fontSize: typography.tiny,
-      fontFamily: fonts.regular,
-    },
-  }), [c]);
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        titleText: {
+          ...textStart,
+          color: c.text,
+          fontSize: typography.rowPrimary,
+          fontFamily: fonts.bold,
+          fontWeight: '700',
+        },
+        subtitleText: {
+          ...textStart,
+          color: c.textMuted,
+          fontSize: typography.rowSecondary,
+          fontFamily: fonts.regular,
+        },
+        trailingCluster: {
+          ...flexRow,
+          alignItems: 'center',
+          gap: spacing.sm,
+          flexShrink: 0,
+        },
+        metaText: {
+          ...textStart,
+          color: c.text,
+          fontSize: typography.small,
+          fontFamily: fonts.bold,
+        },
+      }),
+    [c],
+  );
 
   return (
     <Pressable
@@ -74,14 +85,32 @@ export function AppListItem({
       ]}
     >
       {leading ? <View>{leading}</View> : null}
-      {badge ? <View>{badge}</View> : null}
       <View style={chrome.content}>
-        <Text style={styles.titleText} numberOfLines={1} translate={translate}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitleText} numberOfLines={2} translate={translate}>{subtitle}</Text> : null}
-        {meta ? <Text style={[styles.metaText, metaLtr ? textLtr : undefined]} numberOfLines={1} translate={translate}>{meta}</Text> : null}
+        <Text style={styles.titleText} numberOfLines={1} translate={translate}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={styles.subtitleText} numberOfLines={2} translate={translate}>
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
-      {showChevron && onPress ? (
-        <MaterialIcons name={chevronForwardIcon()} size={20} color={c.textCaption} />
+      {meta || badge || (showChevron && onPress) ? (
+        <View style={styles.trailingCluster}>
+          {meta ? (
+            <Text
+              style={[styles.metaText, metaLtr ? textLtr : undefined]}
+              numberOfLines={1}
+              translate={translate}
+            >
+              {meta}
+            </Text>
+          ) : null}
+          {badge ? <View>{badge}</View> : null}
+          {showChevron && onPress ? (
+            <MaterialIcons name={chevronForwardIcon()} size={18} color={c.textCaption} />
+          ) : null}
+        </View>
       ) : null}
     </Pressable>
   );

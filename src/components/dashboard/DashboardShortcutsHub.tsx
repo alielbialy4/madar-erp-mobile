@@ -59,7 +59,7 @@ export function DashboardShortcutsHub({ navigation }: Props) {
 
   if (groups.length === 0) return null;
 
-  const basisPercent = columns === 4 ? '23.5%' : columns === 3 ? '31.5%' : '47.5%';
+  const basisPercent = columns === 4 ? '24%' : columns === 3 ? '32%' : '48.5%';
 
   return (
     <View style={styles.section}>
@@ -98,7 +98,8 @@ export function DashboardShortcutsHub({ navigation }: Props) {
                         style={({ pressed }) => [
                           styles.shortcutCard,
                           {
-                            flexBasis: basisPercent as `${number}%`,
+                            width: basisPercent as `${number}%`,
+                            maxWidth: basisPercent as `${number}%`,
                             borderColor: pressed ? c.softPrimaryBorder : c.borderSubtle,
                             backgroundColor: pressed ? c.softPrimary : c.surfaceMuted,
                           },
@@ -205,8 +206,7 @@ const styles = StyleSheet.create({
   },
   shortcutCard: {
     ...flexRow,
-    flexGrow: 1,
-    minWidth: 146,
+    minWidth: 140,
     minHeight: 46,
     borderRadius: radius.button,
     borderWidth: 1,

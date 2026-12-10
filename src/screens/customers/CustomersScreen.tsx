@@ -7,7 +7,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { customersAPI, type CustomerPayload } from '@/api/customers';
 import { deliveryZonesAPI } from '@/api/deliveryZones';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
-import { AppButton, AppDatePicker, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
+import { AppButton, AppDateRangePicker, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { EntityRow } from '@/components/madar';
 import { FormError } from '@/components/forms';
@@ -369,17 +369,16 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             ]}
             onChange={setHasPointsFilter}
           />
-          <AppDatePicker
-            label={t('customers.list.filter.lastOrderFrom')}
-            value={lastOrderFrom}
-            onChange={setLastOrderFrom}
-            maxDate={lastOrderTo || undefined}
-          />
-          <AppDatePicker
-            label={t('customers.list.filter.lastOrderTo')}
-            value={lastOrderTo}
-            onChange={setLastOrderTo}
-            minDate={lastOrderFrom || undefined}
+          <AppDateRangePicker
+            title={`${t('customers.list.filter.lastOrderFrom')} — ${t('customers.list.filter.lastOrderTo')}`}
+            fromDate={lastOrderFrom}
+            toDate={lastOrderTo}
+            onChangeFrom={setLastOrderFrom}
+            onChangeTo={setLastOrderTo}
+            onApplyRange={(from, to) => {
+              setLastOrderFrom(from);
+              setLastOrderTo(to);
+            }}
           />
           <AppButton title={t('Clear')} variant="outline" onPress={clearFilters} />
         </View>

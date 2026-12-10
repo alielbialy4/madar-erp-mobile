@@ -112,9 +112,9 @@ export function ModuleHeader({
       {!tablet && actions ? <View style={styles.actionRail}>{actions}</View> : null}
 
       {stats?.length ? (
-        <View style={[styles.summaryRail, elevation(c, 'sm')]}>
+        <View style={[styles.summaryRail, stats.length === 1 && styles.summaryRailSingle, elevation(c, 'sm')]}>
           {stats.map((stat, index) => (
-            <View key={`${stat.label}-${index}`} style={[styles.stat, index > 0 && styles.statDivider]}>
+            <View key={`${stat.label}-${index}`} style={[styles.stat, stats.length === 1 && styles.statSingle, index > 0 && styles.statDivider]}>
               <AppText style={styles.statLabel} numberOfLines={1}>
                 {stat.label}
               </AppText>
@@ -220,12 +220,25 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.xs,
     },
+    summaryRailSingle: {
+      alignSelf: 'flex-start',
+      minHeight: 42,
+      paddingVertical: spacing.xs + 2,
+      paddingHorizontal: spacing.sm,
+    },
     stat: {
       flex: 1,
       minWidth: 0,
       justifyContent: 'center',
       gap: 2,
       paddingHorizontal: opts.tablet ? spacing.lg : spacing.md,
+    },
+    statSingle: {
+      flex: 0,
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.sm,
     },
     statLabel: {
       ...textStart,

@@ -95,7 +95,8 @@ export function AppCalendarGrid({
   const years = useMemo(() => {
     const currentY = new Date().getFullYear();
     const list: number[] = [];
-    for (let y = currentY - 50; y <= currentY + 15; y += 1) {
+    // Recent & upcoming years first so current/recent years are immediately visible without scrolling from 1976
+    for (let y = currentY + 6; y >= currentY - 70; y -= 1) {
       list.push(y);
     }
     return list;

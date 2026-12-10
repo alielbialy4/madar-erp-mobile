@@ -20,9 +20,7 @@ function formatMetric(value: unknown, format?: string): string {
   return asText(value, '0');
 }
 
-function toneFor(
-  tone?: string,
-): 'neutral' | 'positive' | 'negative' | 'warning' | 'info' {
+function toneFor(tone?: string): 'neutral' | 'positive' | 'negative' | 'warning' | 'info' {
   if (tone === 'danger') return 'negative';
   if (tone === 'warning') return 'warning';
   if (tone === 'success') return 'positive';
@@ -32,43 +30,42 @@ function toneFor(
 
 export function ReportSummaryCards({ definition, metrics }: Props) {
   const { width } = useWindowDimensions();
-  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  const isTablet = width >= 840;
   if (!definition.metrics.length) return null;
 
-  const primary = definition.metrics[0];
-  const rest = definition.metrics.slice(1);
+  const count = definition.metrics.length;
+  const cellBasis = isTablet
+    ? count >= 4
+      ? '23.5%'
+      : count === 3
+        ? '31.5%'
+        : '48.5%'
+    : '47.5%';
 
   return (
-    <View style={styles.root}>
-      <MetricBlock
-        label={primary.label}
-        value={formatMetric(metricValue(metrics, primary.key), primary.format)}
-        level="A"
-        tone={toneFor(primary.tone)}
-      />
-      {rest.length ? (
-        <View style={styles.grid}>
-          {rest.map((metric) => (
-            <MetricBlock
-              key={metric.key}
-              label={metric.label}
-              value={formatMetric(metricValue(metrics, metric.key), metric.format)}
-              level="C"
-              tone={toneFor(metric.tone)}
-              style={{ width: columns >= 3 ? `${100 / Math.min(columns, rest.length)}%` : '48%', flexGrow: 1 }}
-            />
-          ))}
-        </View>
-      ) : null}
+    <View style={styles.grid}>
+      {definition.metrics.map((metric, idx) => (
+        <MetricBlock
+          key={metric.key}
+          label={metric.label}
+          value={formatMetric(metricValue(metrics, metric.key), metric.format)}
+          level={idx === 0 && count === 1 ? 'A' : 'C'}
+          tone={toneFor(metric.tone)}
+          style={{
+            flexBasis: cellBasis as `${number}%`,
+            flexGrow: 1,
+            minWidth: isTablet ? 164 : 140,
+          }}
+        />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.md },
   grid: {
     ...flexRow,
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
 });

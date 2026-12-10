@@ -94,7 +94,7 @@ export function ProductsHero({
         <HeroActionChip label="التصنيفات" icon="category" onPress={onCategories} fill />
       ) : null}
       {onBarcodePrint ? (
-        <HeroActionChip label="باركود" icon="qr-code-2" onPress={onBarcodePrint} fill />
+        <HeroActionChip label="طباعة باركود" icon="qr-code-2" onPress={onBarcodePrint} fill />
       ) : null}
       {canManage && onReorder ? (
         <HeroActionChip label="ترتيب POS" icon="swap-vert" onPress={onReorder} fill />

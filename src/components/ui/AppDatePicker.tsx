@@ -162,7 +162,7 @@ export function AppDatePicker({
             {formattedDisplay || placeholder || copy.placeholder}
           </AppText>
           {normalizedValue ? (
-            <AppText translate={false} style={[styles.isoHint, { color: c.textMuted }]}>
+            <AppText numeric translate={false} style={[styles.isoHint, { color: c.textMuted }]}>
               {normalizedValue}
             </AppText>
           ) : null}

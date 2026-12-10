@@ -126,6 +126,10 @@ import { ActivityLogsScreen } from '@/screens/settings/ActivityLogsScreen';
 import { ActivityLogDetailScreen } from '@/screens/settings/ActivityLogDetailScreen';
 import { ClientDiagnosticsScreen } from '@/screens/settings/ClientDiagnosticsScreen';
 import { BackupInfoScreen } from '@/screens/settings/BackupInfoScreen';
+import { ImportExportScreen } from '@/screens/settings/ImportExportScreen';
+import { SalesChannelsScreen } from '@/screens/settings/SalesChannelsScreen';
+import { IntelligenceScreen } from '@/screens/intelligence/IntelligenceScreen';
+import { IntelligenceTargetsScreen } from '@/screens/intelligence/IntelligenceTargetsScreen';
 import { SyncStatusScreen } from '@/screens/settings/SyncStatusScreen';
 import { PrinterProfilesScreen } from '@/screens/settings/PrinterProfilesScreen';
 import { PrinterProfileFormScreen } from '@/screens/settings/PrinterProfileFormScreen';
@@ -261,6 +265,10 @@ export function MoreStack() {
       <Stack.Screen name="ActivityLogDetail" component={ActivityLogDetailScreen} />
       <Stack.Screen name="ClientDiagnostics" component={ClientDiagnosticsScreen} />
       <Stack.Screen name="BackupInfo" component={guardMoreScreen('BackupInfo', BackupInfoScreen)} />
+      <Stack.Screen name="ImportExport" component={ImportExportScreen} />
+      <Stack.Screen name="SalesChannels" component={SalesChannelsScreen} />
+      <Stack.Screen name="Intelligence" component={IntelligenceScreen} />
+      <Stack.Screen name="IntelligenceTargets" component={IntelligenceTargetsScreen} />
       <Stack.Screen name="BarcodePrintInfo" component={guardMoreScreen('BarcodePrintInfo', BarcodePrintInfoScreen)} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
       <Stack.Screen name="ReportViewer" component={ReportViewerScreen} />

@@ -227,6 +227,10 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/activity-logs': { kind: 'more', screen: 'ActivityLogs' },
   '/client-diagnostics': { kind: 'more', screen: 'ClientDiagnostics' },
   '/backup': { kind: 'more', screen: 'BackupInfo' },
+  '/import-export': { kind: 'more', screen: 'ImportExport' },
+  '/sales-channels': { kind: 'more', screen: 'SalesChannels' },
+  '/intelligence': { kind: 'more', screen: 'Intelligence' },
+  '/intelligence/targets': { kind: 'more', screen: 'IntelligenceTargets' },
   '/barcode-print': { kind: 'more', screen: 'BarcodePrintInfo' },
   '/notifications': { kind: 'more', screen: 'Notifications' },
 };

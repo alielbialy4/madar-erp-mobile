@@ -6,7 +6,7 @@ import { suppliersAPI } from '@/api/suppliers';
 import { inventoryAPI } from '@/api/inventory';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppButton, AppDatePicker, AppSelect } from '@/components/ui';
+import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { OperationalRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
@@ -198,11 +198,6 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
       fab={{ onPress: () => navigation.navigate('CreatePurchase'), label: 'إنشاء شراء' }}
-      headerRight={
-        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-          <AppButton title="مرتجعات" variant="secondary" size="sm" onPress={() => navigation.navigate('PurchaseReturnsList')} />
-        </View>
-      }
       hero={{
         eyebrow: 'المشتريات',
         title: 'المشتريات',
@@ -300,8 +295,17 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
               onChange={(val) => setWarehouseId(val || '')}
             />
           ) : null}
-          <AppDatePicker label="من تاريخ" value={fromDate} onChange={setFromDate} />
-          <AppDatePicker label="إلى تاريخ" value={toDate} onChange={setToDate} />
+          <AppDateRangePicker
+            title="فترة الشراء"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(nextFrom, nextTo) => {
+              setFromDate(nextFrom);
+              setToDate(nextTo);
+            }}
+          />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <AppButton
               title="مسح الفلاتر"

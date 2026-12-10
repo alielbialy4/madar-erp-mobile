@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppDatePicker } from '@/components/ui/AppDatePicker';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppDateRangePicker } from '@/components/ui/AppDateRangePicker';
 import { AppChip } from '@/components/ui';
 import { DashboardSection } from '@/components/dashboard/DashboardSection';
 import { flexRow, textStart } from '@/constants/layout';
@@ -12,7 +12,6 @@ import {
   RANGE_PRESETS,
   detectActivePreset,
   formatShortDate,
-  parseIsoDate,
   rangeDaysBadge,
 } from './productInsightsUtils';
 import { Text } from '@/components/ui/AppText';
@@ -28,12 +27,8 @@ type Props = {
 
 export function ProductInsightsRangeCard({ range, appliedRange, onRangeChange, onPresetSelect }: Props) {
   const c = useColors();
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
   const styles = useMemo(() => createStyles(c), [c]);
 
-  const fromDate = useMemo(() => parseIsoDate(range.from), [range.from]);
-  const toDate = useMemo(() => parseIsoDate(range.to), [range.to]);
   const activePreset = useMemo(() => detectActivePreset(range.from, range.to), [range.from, range.to]);
   const daysBadge = rangeDaysBadge(range.from, range.to);
 
@@ -55,24 +50,18 @@ export function ProductInsightsRangeCard({ range, appliedRange, onRangeChange, o
           ))}
         </ScrollView>
 
-        <View style={[styles.dateRow, isTablet && styles.dateRowTablet]}>
-          <View style={styles.dateField}>
-            <AppDatePicker
-              label="من تاريخ"
-              value={range.from}
-              onChange={(from) => onRangeChange('from', from)}
-              maximumDate={toDate}
-            />
-          </View>
-          <View style={styles.dateField}>
-            <AppDatePicker
-              label="إلى تاريخ"
-              value={range.to}
-              onChange={(to) => onRangeChange('to', to)}
-              minimumDate={fromDate}
-            />
-          </View>
-        </View>
+        <AppDateRangePicker
+          title="تخصيص الفترة"
+          fromDate={range.from}
+          toDate={range.to}
+          onChangeFrom={(from) => onRangeChange('from', from)}
+          onChangeTo={(to) => onRangeChange('to', to)}
+          onApplyRange={(from, to) => {
+            onRangeChange('from', from);
+            onRangeChange('to', to);
+          }}
+          clearable={false}
+        />
 
         {appliedLabel ? <Text style={styles.applied}>{appliedLabel}</Text> : null}
       </View>
@@ -87,15 +76,6 @@ function createStyles(c: ReturnType<typeof useColors>) {
       ...flexRow,
       gap: spacing.sm,
       paddingVertical: spacing.xs,
-    },
-    dateRow: { gap: spacing.md },
-    dateRowTablet: {
-      ...flexRow,
-      alignItems: 'flex-start',
-    },
-    dateField: {
-      flex: 1,
-      minWidth: 0,
     },
     applied: {
       ...textStart,

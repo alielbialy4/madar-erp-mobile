@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { hrAPI, type AttendanceDaySummary, type AttendanceRecord, type AttendanceStatus } from '@/api/hr';
+import { spacing } from '@/constants/spacing';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppDatePicker, AppSelect } from '@/components/ui';
+import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { DenseRow } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
@@ -159,14 +161,28 @@ export function AttendanceRecordsScreen() {
         compact: true,
       }}
       filters={
-        <>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: spacing.sm }}>
           {!isBranchView ? (
-            <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} />
+            <View style={{ minWidth: 180 }}>
+              <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} />
+            </View>
           ) : null}
-          <AppDatePicker label="من تاريخ" value={dateFrom} onChange={setDateFrom} />
-          <AppDatePicker label="إلى تاريخ" value={dateTo} onChange={setDateTo} />
+          <View style={{ minWidth: 250, flex: 1 }}>
+            <AppDateRangePicker
+              title="فترة الحضور"
+              fromDate={dateFrom}
+              toDate={dateTo}
+              onChangeFrom={setDateFrom}
+              onChangeTo={setDateTo}
+              onApplyRange={(from, to) => {
+                setDateFrom(from);
+                setDateTo(to);
+              }}
+              clearable={false}
+            />
+          </View>
           <AppButton title="تحديث" variant="outline" onPress={() => void loadDays()} loading={loading} />
-        </>
+        </View>
       }
     >
       {error ? <AppBanner tone="danger" message={error} /> : null}

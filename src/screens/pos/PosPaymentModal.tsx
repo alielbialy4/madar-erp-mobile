@@ -908,7 +908,7 @@ export function PosPaymentModal({
                 <InputRow>
                   <InputCol>
                     <AppDatePicker
-                      label="تاريخ أول قسط *"
+                      label="تاريخ أول قسط"
                       value={layawayFirstDueDate}
                       onChange={onLayawayFirstDueDateChange}
                       minimumDate={new Date()}

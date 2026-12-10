@@ -3,7 +3,10 @@ import { Platform, Pressable, Switch, View, type SwitchProps } from 'react-nativ
 import { useColors } from '@/hooks/useColors';
 import { shadows } from '@/constants/spacing';
 
-type Props = Pick<SwitchProps, 'value' | 'onValueChange' | 'disabled' | 'trackColor' | 'thumbColor' | 'accessibilityLabel'>;
+type Props = Pick<SwitchProps, 'value' | 'onValueChange' | 'disabled' | 'trackColor' | 'thumbColor' | 'accessibilityLabel'> & {
+  /** Set true when an outer interactive SwitchRow already owns `role="switch"` */
+  decorative?: boolean;
+};
 
 /**
  * React Native Web's built-in Switch mixes style-compiled `start` with CSS `insetInlineStart`
@@ -17,6 +20,7 @@ export function AppSwitch({
   trackColor,
   thumbColor,
   accessibilityLabel,
+  decorative = false,
 }: Props) {
   const c = useColors();
 
@@ -37,15 +41,25 @@ export function AppSwitch({
   const inactiveBg = trackColor?.false ?? c.border;
   const thumbBg = thumbColor ?? c.surface;
 
+  const checked = Boolean(value);
+
   return (
     <Pressable
-      onPress={() => {
-        if (!disabled) onValueChange?.(!value);
-      }}
-      disabled={disabled}
-      accessibilityRole="switch"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked: value, disabled }}
+      onPress={
+        decorative
+          ? undefined
+          : () => {
+              if (!disabled) onValueChange?.(!checked);
+            }
+      }
+      disabled={disabled || decorative}
+      accessible={!decorative}
+      accessibilityRole={decorative ? undefined : 'switch'}
+      accessibilityLabel={decorative ? undefined : accessibilityLabel}
+      accessibilityState={decorative ? undefined : { checked, disabled: Boolean(disabled) }}
+      {...(decorative
+        ? ({ 'aria-hidden': true, tabIndex: -1 } as Record<string, unknown>)
+        : ({ 'aria-checked': checked } as Record<string, unknown>))}
       style={({ pressed }) => ({
         width: 46,
         height: 26,

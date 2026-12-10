@@ -65,7 +65,8 @@ export function SwitchRow({
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={label}
-      accessibilityState={{ checked: value, disabled }}
+      accessibilityState={{ checked: Boolean(value), disabled: Boolean(disabled) }}
+      {...({ 'aria-checked': Boolean(value) } as Record<string, unknown>)}
       style={[styles.switchRow, disabled && { opacity: 0.5 }]}
     >
       <View style={{ flex: 1, gap: 2 }}>
@@ -77,7 +78,7 @@ export function SwitchRow({
           value={value}
           onValueChange={onValueChange}
           disabled={disabled}
-          accessibilityLabel={label}
+          decorative
           trackColor={{ false: c.border, true: c.accent }}
         />
       </View>

@@ -367,8 +367,8 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
             </View>
           </View>
         ) : null}
-        <AppDatePicker label="تاريخ البداية *" value={startDate} onChange={setStartDate} required />
-        <AppDatePicker label="تاريخ النهاية *" value={endDate} onChange={setEndDate} minDate={startDate} required />
+        <AppDatePicker label="تاريخ البداية" value={startDate} onChange={setStartDate} required />
+        <AppDatePicker label="تاريخ النهاية" value={endDate} onChange={setEndDate} minDate={startDate} required />
       </FormSection>
 
       <FormSection title="النطاق والشروط" icon="category">

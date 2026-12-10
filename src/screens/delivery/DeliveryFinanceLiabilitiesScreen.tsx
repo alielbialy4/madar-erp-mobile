@@ -136,7 +136,7 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
           subtitle: 'صافي المبالغ المطلوب توريدها من كل مندوب والطلبات المعلّقة',
           stats: [
             { label: 'إجمالي المطلوب', value: money(totals.total_due ?? 0), tone: 'warning' },
-            { label: 'المندوبون', value: numberText(Number(totals.drivers_count ?? rows.length)) },
+            { label: 'السائقون', value: numberText(Number(totals.drivers_count ?? rows.length)) },
             { label: 'الطلبات', value: numberText(Number(totals.deliveries_count ?? 0)) },
           ],
           compact: true,

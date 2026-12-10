@@ -7,8 +7,18 @@ import { storageKeys, withStorageTransaction } from '@/services/storage';
 import { clearLocalSessionData } from '@/services/session/clearLocalSessionData';
 import { activateSessionCredentials, beginSessionTransition, getSessionGeneration } from '@/services/session/generation';
 import { normalizeApiError } from '@/utils/errors';
+import { setAppTimezone } from '@/utils/format';
 import { useBranchStore } from './branchStore';
 import { useThemeStore } from './themeStore';
+
+function syncTenantTimezone(payload?: unknown, user?: User | null): void {
+  const rec = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+  const tenantObj =
+    (rec?.tenant && typeof rec.tenant === 'object' ? (rec.tenant as Record<string, unknown>) : null) ??
+    ((user as unknown as { tenant?: Record<string, unknown> } | null)?.tenant ?? null);
+  const tz = typeof tenantObj?.timezone === 'string' ? tenantObj.timezone.trim() : '';
+  if (tz) setAppTimezone(tz);
+}
 
 type LoginInput = {
   email?: string;
@@ -129,6 +139,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         return;
       }
       if (!activateSessionCredentials(epoch)) return;
+      syncTenantTimezone(undefined, session.user);
       set({ token: session.token, user: session.user, tenantSlug: session.tenant_slug ?? null });
       await useBranchStore.getState().bootstrap(session.user);
       if (epoch !== getSessionGeneration()) return;
@@ -172,6 +183,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const session: AuthSession = { token, user, tenant_slug: slug || undefined };
         const persisted = await persistSession(session, epoch, { clearCredentialOnFailure: true });
         if (!persisted || !activateSessionCredentials(epoch) || epoch !== getSessionGeneration()) return false;
+        syncTenantTimezone(response.data, user);
         set({ token, user, tenantSlug: slug || null, loading: false });
         await useBranchStore.getState().bootstrap(user);
         void refreshTenantThemeColor(epoch);
@@ -192,6 +204,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       if (epoch !== getSessionGeneration() || get().token !== token) return;
       const user = response.data?.user;
       if (user) {
+        syncTenantTimezone(response.data, user);
         const session: AuthSession = { token, user, tenant_slug: get().tenantSlug ?? undefined };
         const persisted = await persistSession(session, epoch);
         if (!persisted || epoch !== getSessionGeneration() || get().token !== token) return;

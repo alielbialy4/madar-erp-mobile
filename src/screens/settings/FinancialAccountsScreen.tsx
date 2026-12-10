@@ -21,7 +21,9 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { hasPermission } from '@/utils/permissions';
+import { extractData } from '@/utils/data';
+import { canUseGlobalView, hasPermission } from '@/utils/permissions';
+import { navigationRef } from '@/navigation/navigationRef';
 import { chevronForwardIcon } from '@/utils/rtl';
 import { paymentMethodLabel } from '@/utils/vaultLabels';
 import type { FinancialAccount } from '@/types/api';
@@ -155,6 +157,7 @@ export function FinancialAccountsScreen({
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
   const canManage = hasPermission(user, ['manage_financial_accounts', 'manage_treasuries', 'access_admin_routes']);
+  const canSwitchToGlobal = canUseGlobalView(user);
   const isGlobal = viewMode === 'global';
 
   const initialTabKey = (ACCOUNT_TABS.some((t) => t.key === route?.params?.initialTab)
@@ -178,6 +181,15 @@ export function FinancialAccountsScreen({
   const [createDefault, setCreateDefault] = useState(false);
   const [createActive, setCreateActive] = useState(true);
   const [createNotes, setCreateNotes] = useState('');
+  const [createAllowSales, setCreateAllowSales] = useState(true);
+  const [createAllowRefunds, setCreateAllowRefunds] = useState(true);
+  const [createAllowExpenses, setCreateAllowExpenses] = useState(true);
+  const [createAllowPayroll, setCreateAllowPayroll] = useState(true);
+  const [createAllowSupplierPayments, setCreateAllowSupplierPayments] = useState(true);
+  const [createAllowPurchasePayments, setCreateAllowPurchasePayments] = useState(true);
+  const [createAllowDeposits, setCreateAllowDeposits] = useState(true);
+  const [createAllowWithdrawals, setCreateAllowWithdrawals] = useState(true);
+  const [createAllowTransfers, setCreateAllowTransfers] = useState(true);
   const [createSaving, setCreateSaving] = useState(false);
 
   const debounced = useDebouncedValue(query);
@@ -203,6 +215,15 @@ export function FinancialAccountsScreen({
 
   const openCreate = (mode: 'cash' | 'payment') => {
     if (!isGlobal) {
+      if (canSwitchToGlobal) {
+        void (async () => {
+          await useBranchStore.getState().switchBranch(null);
+          if (navigationRef.isReady()) {
+            navigationRef.navigate('MoreTab', { screen: 'FinancialAccounts' });
+          }
+        })();
+        return;
+      }
       toast.error('إنشاء الخزن ووسائل الدفع مسموح من العرض العام (Global View) فقط.');
       return;
     }
@@ -216,6 +237,15 @@ export function FinancialAccountsScreen({
     setCreateDefault(false);
     setCreateActive(true);
     setCreateNotes('');
+    setCreateAllowSales(true);
+    setCreateAllowRefunds(true);
+    setCreateAllowExpenses(true);
+    setCreateAllowPayroll(true);
+    setCreateAllowSupplierPayments(true);
+    setCreateAllowPurchasePayments(true);
+    setCreateAllowDeposits(true);
+    setCreateAllowWithdrawals(true);
+    setCreateAllowTransfers(true);
     setCreateMode(mode);
   };
 
@@ -246,7 +276,7 @@ export function FinancialAccountsScreen({
           notes: createNotes.trim() || null,
         });
       } else {
-        await financialAccountsAPI.createSimplePayment({
+        const createRes = await financialAccountsAPI.createSimplePayment({
           name: createName.trim(),
           simple_payment_method: paymentMethod,
           available_for_all_branches: paymentScope === 'all',
@@ -257,6 +287,37 @@ export function FinancialAccountsScreen({
           is_active: createActive,
           notes: createNotes.trim() || null,
         });
+        const created = extractData<FinancialAccount>(createRes);
+        if (created?.id) {
+          const branchScope =
+            paymentScope === 'all'
+              ? 'all_branches'
+              : paymentScope === 'selected'
+                ? 'selected_branches'
+                : (created.branch_scope ?? 'unlinked');
+          await financialAccountsAPI
+            .update(String(created.id), {
+              name: createName.trim(),
+              account_type: String(created.account_type || 'bank_account'),
+              payment_method: String(created.payment_method || paymentMethod),
+              currency: String(created.currency || 'EGP'),
+              branch_scope: branchScope,
+              branch_ids: paymentScope === 'selected' ? paymentBranchIds : [],
+              is_active: createActive,
+              is_default_global: createDefault,
+              allow_sales: createAllowSales,
+              allow_refunds: createAllowRefunds,
+              allow_expenses: createAllowExpenses,
+              allow_payroll: createAllowPayroll,
+              allow_supplier_payments: createAllowSupplierPayments,
+              allow_purchase_payments: createAllowPurchasePayments,
+              allow_deposits: createAllowDeposits,
+              allow_withdrawals: createAllowWithdrawals,
+              allow_transfers: createAllowTransfers,
+              notes: createNotes.trim() || null,
+            })
+            .catch(() => {});
+        }
       }
       toast.success('تم إنشاء الحساب المالي بنجاح');
       setCreateMode(null);
@@ -342,11 +403,22 @@ export function FinancialAccountsScreen({
           { label: 'رصيد متاح', value: balanceCount },
           { label: 'مراجعة مطابقة', value: warningCount, tone: warningCount ? 'warning' : 'default' },
         ],
-        actions: canManage && isGlobal ? (
-          <View style={styles.heroActions}>
-            <AppButton title="+ خزنة نقدي" size="sm" onPress={() => openCreate('cash')} />
-            <AppButton title="+ وسيلة دفع" size="sm" variant="secondary" onPress={() => openCreate('payment')} />
-          </View>
+        actions: canManage ? (
+          isGlobal ? (
+            <View style={styles.heroActions}>
+              <AppButton title="+ خزنة نقدي" size="sm" onPress={() => openCreate('cash')} />
+              <AppButton title="+ وسيلة دفع" size="sm" variant="secondary" onPress={() => openCreate('payment')} />
+            </View>
+          ) : canSwitchToGlobal ? (
+            <View style={styles.heroActions}>
+              <AppButton
+                title="العرض العام لإنشاء حساب"
+                size="sm"
+                variant="secondary"
+                onPress={() => openCreate('payment')}
+              />
+            </View>
+          ) : undefined
         ) : undefined,
         compact: true,
       }}
@@ -472,8 +544,52 @@ export function FinancialAccountsScreen({
           </View>
           <View style={styles.switchRow}>
             <AppText style={styles.switchLabel}>حساب نشط</AppText>
-            <AppSwitch value={createActive} onValueChange={setCreateActive} />
+            <AppSwitch value={createActive} onValueChange={setCreateActive} accessibilityLabel="حساب نشط" />
           </View>
+          {createMode === 'payment' ? (
+            <View style={{ gap: spacing.xs }}>
+              <AppText style={[styles.switchLabel, { fontFamily: fonts.bold }]}>صلاحيات العمليات للحساب</AppText>
+              <View style={styles.switchRow}>
+                <AppText style={styles.switchLabel}>السماح بالمبيعات (POS)</AppText>
+                <AppSwitch value={createAllowSales} onValueChange={setCreateAllowSales} accessibilityLabel="السماح بالمبيعات" />
+              </View>
+              <View style={styles.switchRow}>
+                <AppText style={styles.switchLabel}>السماح بالمرتجعات</AppText>
+                <AppSwitch value={createAllowRefunds} onValueChange={setCreateAllowRefunds} accessibilityLabel="السماح بالمرتجعات" />
+              </View>
+              <View style={styles.switchRow}>
+                <AppText style={styles.switchLabel}>السماح بالمصروفات</AppText>
+                <AppSwitch value={createAllowExpenses} onValueChange={setCreateAllowExpenses} accessibilityLabel="السماح بالمصروفات" />
+              </View>
+              <View style={styles.switchRow}>
+                <AppText style={styles.switchLabel}>السماح بالرواتب</AppText>
+                <AppSwitch value={createAllowPayroll} onValueChange={setCreateAllowPayroll} accessibilityLabel="السماح بالرواتب" />
+              </View>
+              <View style={styles.switchRow}>
+                <AppText style={styles.switchLabel}>السماح بدفعات الموردين والمشتريات</AppText>
+                <AppSwitch
+                  value={createAllowSupplierPayments && createAllowPurchasePayments}
+                  onValueChange={(v) => {
+                    setCreateAllowSupplierPayments(v);
+                    setCreateAllowPurchasePayments(v);
+                  }}
+                  accessibilityLabel="السماح بدفعات الموردين والمشتريات"
+                />
+              </View>
+              <View style={styles.switchRow}>
+                <AppText style={styles.switchLabel}>السماح بالإيداع والسحب والتحويل</AppText>
+                <AppSwitch
+                  value={createAllowDeposits && createAllowWithdrawals && createAllowTransfers}
+                  onValueChange={(v) => {
+                    setCreateAllowDeposits(v);
+                    setCreateAllowWithdrawals(v);
+                    setCreateAllowTransfers(v);
+                  }}
+                  accessibilityLabel="السماح بالإيداع والسحب والتحويل"
+                />
+              </View>
+            </View>
+          ) : null}
           <AppInput label="ملاحظات" value={createNotes} onChangeText={setCreateNotes} multiline />
           <AppButton title="إنشاء الحساب" loading={createSaving} onPress={() => void submitCreate()} />
         </View>

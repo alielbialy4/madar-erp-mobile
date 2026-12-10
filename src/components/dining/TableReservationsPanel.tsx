@@ -391,7 +391,7 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
 
           <View style={styles.row}>
             <View style={{ flex: 2 }}>
-              <AppDatePicker label="تاريخ البداية *" value={formFromDate} onChange={setFormFromDate} required />
+              <AppDatePicker label="تاريخ البداية" value={formFromDate} onChange={setFormFromDate} required />
             </View>
             <View style={{ flex: 1 }}>
               <AppInput label="الوقت (HH:mm)" value={formFromTime} onChangeText={setFormFromTime} placeholder="19:00" />

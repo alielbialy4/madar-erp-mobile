@@ -59,11 +59,17 @@ function activeDateLocale(): string {
 
 const PURE_YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /**
- * Laravel `date` casts serialize local midnight as UTC ISO (e.g. T00Z, or Egypt/Riyadh T21/T22/T23:00:00.000000Z).
+ * Calendar dates serialized at local midnight with an explicit timezone offset
+ * (e.g. PHP `Carbon::toIso8601String()` -> `"2026-12-01T00:00:00+03:00"`).
+ * The leading `YYYY-MM-DD` is already the authoritative local calendar date.
+ */
+const LOCAL_MIDNIGHT_OFFSET_RE = /^(\d{4}-\d{2}-\d{2})[T ]00:00:00(?:\.\d+)?[+-]\d{2}:?\d{2}$/;
+/**
+ * Laravel `date` casts serialize local midnight as UTC ISO (e.g. T00Z/+00:00, or Egypt/Riyadh T21/T22/T23:00:00Z).
  * Used ONLY by `apiDateToYmd` / `calendarDateText` for known calendar-date columns so real transaction timestamps
  * at 00:00 / 21:00 / 22:00 / 23:00 never lose their time component in `dateText`.
  */
-const DATE_CAST_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](00|21|22|23):00:00(?:\.\d+)?Z?$/i;
+const DATE_CAST_UTC_RE = /^(\d{4}-\d{2}-\d{2})[T ](00|21|22|23):00:00(?:\.\d+)?(?:Z|[+-]00:?00)?$/i;
 /** Timezone-free wall-clock datetime strings returned by some endpoints (e.g. `2026-12-10 14:35:00`). */
 const WALL_CLOCK_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/;
 
@@ -72,11 +78,18 @@ export function apiDateToYmd(value?: string | null): string | null {
   const trimmed = String(value).trim();
   const plain = PURE_YMD_RE.exec(trimmed);
   if (plain) return plain[0];
+  const localMidnight = LOCAL_MIDNIGHT_OFFSET_RE.exec(trimmed);
+  if (localMidnight) return localMidnight[1];
   const cast = DATE_CAST_UTC_RE.exec(trimmed);
   if (cast) {
     const hour = Number(cast[2]);
     if (hour === 0) return cast[1];
-    const utc = new Date(trimmed.endsWith('Z') || trimmed.endsWith('z') ? trimmed : `${trimmed.replace(' ', 'T')}Z`);
+    const normalizedIso = /[+-]00:?00$/i.test(trimmed)
+      ? trimmed.replace(/[+-]00:?00$/i, 'Z')
+      : trimmed.endsWith('Z') || trimmed.endsWith('z')
+        ? trimmed
+        : `${trimmed.replace(' ', 'T')}Z`;
+    const utc = new Date(normalizedIso);
     if (!Number.isNaN(utc.getTime())) {
       const offsetHours = 24 - hour;
       const local = new Date(utc.getTime() + offsetHours * 3_600_000);

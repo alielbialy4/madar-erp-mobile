@@ -1,4 +1,5 @@
 import { env } from '@/config/env';
+import { getAppTimezone } from './format';
 
 /**
  * Location-agnostic Plain Calendar Date utilities (YYYY-MM-DD).
@@ -47,7 +48,7 @@ export function dateToLocalDateString(date: Date): string {
 }
 
 export function todayLocalDateString(): string {
-  const tz = env.timezone || 'Africa/Cairo';
+  const tz = getAppTimezone() || env.timezone || 'Africa/Cairo';
   try {
     const formatted = new Intl.DateTimeFormat('en-CA', {
       timeZone: tz,
@@ -74,20 +75,30 @@ export function dateDaysFromNowLocal(days: number): string {
   return dateToLocalDateString(d);
 }
 
-const DATE_CAST_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](00|21|22|23):00:00(?:\.\d+)?Z?$/i;
+const LOCAL_MIDNIGHT_OFFSET_RE = /^(\d{4}-\d{2}-\d{2})[T ]00:00:00(?:\.\d+)?[+-]\d{2}:?\d{2}$/;
+const DATE_CAST_UTC_RE = /^(\d{4}-\d{2}-\d{2})[T ](00|21|22|23):00:00(?:\.\d+)?(?:Z|[+-]00:?00)?$/i;
 
 /**
- * Normalizes any API/input date string ("2026-12-10", "2026-12-09T21:00:00.000000Z" Laravel date-cast,
- * "2026-12-10T00:00:00.000000Z") into a strict valid YYYY-MM-DD calendar string, or "" when empty/invalid.
+ * Normalizes any API/input date string ("2026-12-10", "2026-12-01T00:00:00+03:00",
+ * "2026-12-09T21:00:00.000000Z" Laravel date-cast, "2026-12-10T00:00:00.000000Z")
+ * into a strict valid YYYY-MM-DD calendar string, or "" when empty/invalid.
  */
 export function normalizeYmd(value?: string | null): string {
   if (!value) return '';
   const trimmed = String(value).trim();
+  const localMidnight = LOCAL_MIDNIGHT_OFFSET_RE.exec(trimmed);
+  if (localMidnight) return localMidnight[1];
   const castMatch = DATE_CAST_UTC_RE.exec(trimmed);
   if (castMatch) {
     const hour = Number(castMatch[2]);
+    if (hour === 0) return castMatch[1];
     if (hour > 0) {
-      const utc = new Date(trimmed.endsWith('Z') || trimmed.endsWith('z') ? trimmed : `${trimmed.replace(' ', 'T')}Z`);
+      const normalizedIso = /[+-]00:?00$/i.test(trimmed)
+        ? trimmed.replace(/[+-]00:?00$/i, 'Z')
+        : trimmed.endsWith('Z') || trimmed.endsWith('z')
+          ? trimmed
+          : `${trimmed.replace(' ', 'T')}Z`;
+      const utc = new Date(normalizedIso);
       if (!Number.isNaN(utc.getTime())) {
         const restored = new Date(utc.getTime() + (24 - hour) * 3_600_000);
         return restored.toISOString().slice(0, 10);

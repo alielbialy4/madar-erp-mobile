@@ -252,7 +252,7 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
           ],
           actions: (
             <>
-              <HeroActionChip label="المندوبون" icon="people" onPress={() => navigation.navigate('DriversList')} />
+              <HeroActionChip label="السائقون" icon="people" onPress={() => navigation.navigate('DriversList')} />
               <HeroActionChip label="المناطق" icon="map" onPress={() => navigation.navigate('DeliveryZonesList')} />
               <HeroActionChip label="التسويات" icon="account-balance-wallet" onPress={() => navigation.navigate('DriverSettlements')} />
               <HeroActionChip label="المالية" icon="account-balance" onPress={() => navigation.navigate('DeliveryFinanceDashboard')} />

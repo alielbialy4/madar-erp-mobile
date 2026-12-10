@@ -22,6 +22,18 @@ async function run() {
   assert.equal(normalizeYmd('2026-12-10'), '2026-12-10');
   assert.equal(calendarDateText('2026-12-09T21:00:00.000000Z'), 'Dec 10, 2026');
   assert.equal(calendarDateText('2026-12-10'), 'Dec 10, 2026');
+  // Explicit local-midnight offset strings (e.g. PHP Carbon::toIso8601String() in Asia/Riyadh +03:00)
+  // and early-year months (Feb / Apr) never shift by -1 or +1 day even when app timezone is Africa/Cairo (+02:00)
+  assert.equal(apiDateToYmd('2026-12-01T00:00:00+03:00'), '2026-12-01');
+  assert.equal(apiDateToYmd('2026-12-31T00:00:00+03:00'), '2026-12-31');
+  assert.equal(calendarDateText('2026-12-01T00:00:00+03:00'), 'Dec 1, 2026');
+  assert.equal(calendarDateText('2026-12-31T00:00:00+03:00'), 'Dec 31, 2026');
+  assert.equal(normalizeYmd('2026-12-01T00:00:00+03:00'), '2026-12-01');
+  assert.equal(normalizeYmd('2026-11-30T22:00:00+00:00'), '2026-12-01');
+  assert.equal(apiDateToYmd('2026-04-30T21:00:00.000000Z'), '2026-05-01');
+  assert.equal(normalizeYmd('2026-04-30T21:00:00.000000Z'), '2026-05-01');
+  assert.equal(apiDateToYmd('2026-02-28T22:00:00.000000Z'), '2026-03-01');
+  assert.equal(normalizeYmd('2026-02-28T22:00:00.000000Z'), '2026-03-01');
 
   // 2. Real transaction timestamps on top-of-hour (21:00Z, 22:00Z, 00:00Z) preserve exact date & time!
   // 2026-12-09T21:00:00.000000Z in Africa/Cairo (UTC+2 in December) is Dec 9, 2026, 11:00 PM

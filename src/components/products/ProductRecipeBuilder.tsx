@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { productsAPI } from '@/api/products';
@@ -61,9 +61,37 @@ export function ProductRecipeBuilder({
 }: Props) {
   const c = useColors();
   const [searchQuery, setSearchQuery] = useState('');
+  const [preloadedIngredients, setPreloadedIngredients] = useState<Product[]>([]);
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
   const [expandedDetails, setExpandedDetails] = useState<Set<number>>(new Set());
+
+  const filterEligibleIngredients = useCallback(
+    (list: Product[]) =>
+      list.filter(
+        (p) =>
+          inventoryModeOf(p) === 'stock_product' &&
+          canUseAsRecipeIngredient(p) &&
+          (!currentProductId || Number(p.id) !== Number(currentProductId)),
+      ),
+    [currentProductId],
+  );
+
+  useEffect(() => {
+    let active = true;
+    void productsAPI
+      .getAll({ per_page: 100 })
+      .then((res) => {
+        if (!active) return;
+        const list = filterEligibleIngredients(extractArray<Product>(res));
+        setPreloadedIngredients(list);
+        setSearchResults((prev) => (prev.length > 0 ? prev : list));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [filterEligibleIngredients]);
 
   const duplicateKeys = useMemo(() => {
     const counts = new Map<string, number>();
@@ -80,27 +108,30 @@ export function ProductRecipeBuilder({
   const runSearch = useCallback(
     async (q: string) => {
       setSearchQuery(q);
-      if (q.trim().length < 3) {
-        setSearchResults([]);
+      const trimmed = q.trim();
+      if (!trimmed) {
+        setSearchResults(preloadedIngredients);
+        return;
+      }
+      if (trimmed.length < 2) {
+        const lower = trimmed.toLowerCase();
+        setSearchResults(
+          preloadedIngredients.filter((p) => String(p.name ?? '').toLowerCase().includes(lower)),
+        );
         return;
       }
       setSearching(true);
       try {
-        const res = await productsAPI.search(q.trim(), { context: 'recipe', per_page: 40 });
-        const list = extractArray<Product>(res).filter(
-          (p) =>
-            inventoryModeOf(p) === 'stock_product' &&
-            canUseAsRecipeIngredient(p) &&
-            (!currentProductId || Number(p.id) !== Number(currentProductId)),
-        );
+        const res = await productsAPI.search(trimmed, { context: 'recipe', per_page: 50 });
+        const list = filterEligibleIngredients(extractArray<Product>(res));
         setSearchResults(list);
       } catch {
-        setSearchResults([]);
+        setSearchResults(preloadedIngredients);
       } finally {
         setSearching(false);
       }
     },
-    [currentProductId],
+    [filterEligibleIngredients, preloadedIngredients],
   );
 
   const ingredientOptions = useMemo(() => {
@@ -145,7 +176,9 @@ export function ProductRecipeBuilder({
 
   const selectIngredient = async (idx: number, rawValue: string) => {
     const id = Number(rawValue) || 0;
-    let ingredient = searchResults.find((p) => Number(p.id) === id);
+    let ingredient =
+      searchResults.find((p) => Number(p.id) === id) ??
+      preloadedIngredients.find((p) => Number(p.id) === id);
     if (!ingredient && id) {
       try {
         const res = await productsAPI.getById(id);
@@ -186,7 +219,7 @@ export function ProductRecipeBuilder({
         label="بحث المكونات"
         value={searchQuery}
         onChangeText={(v) => void runSearch(v)}
-        placeholder="اكتب 3 أحرف على الأقل"
+        placeholder="ابحث باسم الخامة أو اختر مباشرة من قائمة المكون أدناه..."
       />
       {searching ? <Text style={{ color: c.textMuted, textAlign: appTextAlignStart }}>جاري البحث...</Text> : null}
 

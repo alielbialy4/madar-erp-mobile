@@ -37,6 +37,8 @@ export function QuickActionBar({ actions }: Props) {
           <Pressable
             key={action.id}
             onPress={action.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
             style={({ pressed }) => [
               styles.btn,
               {

@@ -305,7 +305,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
 
       <AppBottomSheet visible={createOpen} onClose={() => { if (!busy) setCreateOpen(false); }} title="إصدار بطاقة هدية" size="form">
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
-          <AppAmountInput label="الرصيد الافتتاحي *" value={balance} onChangeText={setBalance} required />
+          <AppAmountInput label="الرصيد الافتتاحي" value={balance} onChangeText={setBalance} required />
           <AppInput label="كود مخصص (اختياري)" value={code} onChangeText={setCode} autoCapitalize="characters" />
           <AppDatePicker label="تاريخ الانتهاء (اختياري)" value={expiresAt} onChange={setExpiresAt} />
           <AppPicker label="العميل المشتري (اختياري)" value={customerId} options={customerOptions} onChange={setCustomerId} />

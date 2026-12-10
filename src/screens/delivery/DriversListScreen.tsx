@@ -81,11 +81,11 @@ export function DriversListScreen({ navigation }: { navigation: any }) {
 
   return (
     <ListScreenLayout
-      title="المندوبون"
-      subtitle="إدارة مندوبي التوصيل وحالاتهم ونظام الأجر"
+      title="السائقون"
+      subtitle="إدارة سائقي التوصيل وحالاتهم ونظام الأجر"
       searchValue={query}
       onSearchChange={setQuery}
-      searchPlaceholder="بحث باسم المندوب أو الهاتف..."
+      searchPlaceholder="بحث باسم السائق أو الهاتف..."
       onRefresh={refresh}
       refreshing={refreshing}
       filters={
@@ -126,10 +126,10 @@ export function DriversListScreen({ navigation }: { navigation: any }) {
       }
       hero={{
         eyebrow: 'التوصيل',
-        title: 'المندوبون',
-        subtitle: 'حالات مندوبي التوصيل وسياسات التسوية والأجور',
+        title: 'السائقون',
+        subtitle: 'حالات سائقي التوصيل وسياسات التسوية والأجور',
         actions: canManage ? (
-          <AppButton title="+ مندوب جديد" onPress={() => navigation.navigate('DriverForm', {})} />
+          <AppButton title="+ سائق جديد" onPress={() => navigation.navigate('DriverForm', {})} />
         ) : undefined,
         compact: true,
       }}

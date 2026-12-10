@@ -5,8 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
 import { AppButton, AppText as Text } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
-import { useAppDialog, useToast } from '@/components/feedback';
+import { AppBanner, useAppDialog, useToast } from '@/components/feedback';
 import { backupAPI } from '@/api/backup';
+import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
+import { hasPermission } from '@/utils/permissions';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -19,6 +22,10 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const dialog = useAppDialog();
+  const user = useAuthStore((s) => s.user);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const canBackup = hasPermission(user, 'manage_settings');
+  const isGlobalView = viewMode === 'global';
   const [loading, setLoading] = useState(false);
   const [redownloading, setRedownloading] = useState(false);
   const [lastFilename, setLastFilename] = useState<string | null>(null);
@@ -140,6 +147,29 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
         compact
       />
 
+      {!canBackup ? (
+        <AppBanner
+          tone="warning"
+          message={
+            lang.startsWith('fr')
+              ? 'Vous n’avez pas la permission de gérer les sauvegardes système.'
+              : lang.startsWith('en')
+                ? 'You do not have permission to create database backups.'
+                : 'تتطلب هذه الشاشة صلاحية إدارة الإعدادات لإنشاء نسخة احتياطية.'
+          }
+        />
+      ) : !isGlobalView ? (
+        <AppBanner
+          tone="warning"
+          message={
+            lang.startsWith('fr')
+              ? 'Passez en vue globale (toutes les succursales) pour créer une sauvegarde complète du locataire.'
+              : lang.startsWith('en')
+                ? 'Switch to Global View (All Branches) to create a full tenant database backup.'
+                : 'النسخ الاحتياطي يشمل قاعدة بيانات المنشأة بالكامل — انتقل إلى «العرض العام (كل الفروع)» أولاً.'
+          }
+        />
+      ) : (
       <MadarSurface style={styles.card}>
         <View style={[styles.cardHead, { borderBottomColor: c.borderSubtle }]}>
           <Text style={[styles.sectionTitle, { color: c.text }]}>{copy.sectionTitle}</Text>
@@ -193,6 +223,7 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
           </View>
         ) : null}
       </MadarSurface>
+      )}
     </AppScreen>
   );
 }

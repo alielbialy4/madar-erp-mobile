@@ -18,6 +18,8 @@ export type ClientDiagnosticRow = {
   stack?: string | null;
   route?: string | null;
   online?: boolean | null;
+  client_uuid?: string | null;
+  metadata?: Record<string, unknown> | null;
   occurred_at?: string | null;
   created_at?: string | null;
 };
@@ -44,6 +46,11 @@ export const clientDiagnosticsAPI = {
       timeline?: ClientDiagnosticRow[];
     }>,
   destroy: (id: string) => del(`/client-diagnostics/${id}`),
-  purge: (payload: { mode: 'selected' | 'filtered' | 'unimportant'; confirm: true; ids?: string[] }) =>
-    post<{ deleted?: number }>('/client-diagnostics/purge', payload),
+  purge: (
+    payload: Record<string, unknown> & {
+      mode: 'selected' | 'filtered' | 'unimportant';
+      confirm: true;
+      ids?: string[];
+    },
+  ) => post<{ deleted?: number }>('/client-diagnostics/purge', payload),
 };

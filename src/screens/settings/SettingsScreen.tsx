@@ -13,7 +13,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { useLocaleStore } from '@/store/localeStore';
 import { authAPI } from '@/api/auth';
 import { normalizeApiError } from '@/utils/errors';
-import { hasPermission } from '@/utils/permissions';
+import { canUseGlobalView, hasFeature, hasPermission } from '@/utils/permissions';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -56,13 +56,25 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const tx = useTu();
   const c = useColors();
   const user = useAuthStore((state) => state.user);
+  const refreshMe = useAuthStore((state) => state.refreshMe);
   const logout = useAuthStore((state) => state.logout);
+  const viewMode = useBranchStore((state) => state.viewMode);
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const language = useLocaleStore((state) => state.language);
   const setLanguage = useLocaleStore((state) => state.setLanguage);
   const l = PREF_LABELS[language === 'en' ? 'en' : language === 'fr' ? 'fr' : 'ar'];
   const canDiagnostics = hasPermission(user, 'view_activity_logs');
+  const canUsers = hasPermission(user, 'manage_users');
+  const canBranches = hasPermission(user, 'manage_branches') || canUseGlobalView(user);
+  const canSalesChannels = hasPermission(user, 'manage_sales_channels') && hasFeature(user, 'sales_channels');
+  const canTenantSettings = hasPermission(user, ['manage_settings', 'manage_branches', 'access_admin_routes']);
+  const canActivityLogs = hasPermission(user, 'view_activity_logs');
+  const canImportExport = hasPermission(user, ['import_data', 'export_data', 'manage_settings']);
+  const canBackup = hasPermission(user, 'manage_settings') && viewMode === 'global';
+  const canCoupons = hasPermission(user, 'manage_coupons') && hasFeature(user, 'coupons');
+  const canPromotions = hasPermission(user, 'manage_promotions') && hasFeature(user, 'promotions');
+  const canGiftCards = hasPermission(user, 'manage_gift_cards') && hasFeature(user, 'gift_cards');
   const [branchMode, setBranchMode] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [editingPassword, setEditingPassword] = useState(false);
@@ -84,6 +96,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
     setProfileMessage(null);
     try {
       await authAPI.updateProfile({ name: name.trim(), email: email.trim(), phone: phone.trim() });
+      await refreshMe({ skipBranchBootstrap: true }).catch(() => {});
       setProfileMessage(tx('تم تحديث البيانات بنجاح'));
       setEditingProfile(false);
     } catch (err) {
@@ -147,6 +160,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 onPress={() => {
                   setName(user?.name ?? '');
                   setEmail(user?.email ?? '');
+                  setPhone(user?.phone ?? '');
                   setEditingProfile(true);
                 }}
               />
@@ -243,20 +257,55 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           </MadarSurface>
         </View>
 
-        <View style={{ gap: spacing.sm }}>
-          <AppSectionHeader title={tx('الإدارة')} />
-          <MadarSurface padded={false}>
-            <DenseRow primary={tx('المستخدمون')} secondary={tx('إدارة الحسابات والأدوار')} onPress={() => navigation.navigate('Users')} showDivider />
-            <DenseRow primary={tx('الفروع')} secondary={tx('إعدادات POS والضريبة لكل فرع')} onPress={() => navigation.navigate('BranchesList')} showDivider />
-            <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('بيانات المنشأة والهوية اللونية وتفضيلات الواجهة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
-            <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
-            <DenseRow primary={tx('الاستيراد والتصدير')} secondary={tx('استيراد وتصدير البيانات (CSV / Excel)')} onPress={() => navigation.navigate('ImportExport')} showDivider />
-            <DenseRow primary={tx('النسخ الاحتياطي')} secondary={l.backupSub} onPress={() => navigation.navigate('BackupInfo')} showDivider />
-            <DenseRow primary={tx('الكوبونات')} onPress={() => navigation.navigate('Coupons')} showDivider />
-            <DenseRow primary={tx('العروض')} onPress={() => navigation.navigate('Promotions')} showDivider />
-            <DenseRow primary={tx('بطاقات الهدايا')} onPress={() => navigation.navigate('GiftCards')} showDivider={false} />
-          </MadarSurface>
-        </View>
+        {(canUsers ||
+          canBranches ||
+          canSalesChannels ||
+          canTenantSettings ||
+          canActivityLogs ||
+          canImportExport ||
+          canBackup ||
+          canCoupons ||
+          canPromotions ||
+          canGiftCards) ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppSectionHeader title={tx('الإدارة')} />
+            <MadarSurface padded={false}>
+              {canUsers ? (
+                <>
+                  <DenseRow primary={tx('المستخدمون')} secondary={tx('إدارة الحسابات والأدوار')} onPress={() => navigation.navigate('Users')} showDivider />
+                  <DenseRow primary={tx('الأدوار والصلاحيات')} secondary={tx('عرض مصفوفة الصلاحيات للأدوار')} onPress={() => navigation.navigate('Roles')} showDivider />
+                </>
+              ) : null}
+              {canBranches ? (
+                <DenseRow primary={tx('الفروع')} secondary={tx('إعدادات POS والضريبة لكل فرع')} onPress={() => navigation.navigate('BranchesList')} showDivider />
+              ) : null}
+              {canSalesChannels ? (
+                <DenseRow primary={tx('قنوات البيع')} secondary={tx('إعدادات وأسعار تطبيقات التوصيل والقنوات')} onPress={() => navigation.navigate('SalesChannels')} showDivider />
+              ) : null}
+              {canTenantSettings ? (
+                <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('بيانات المنشأة وتفضيلات الواجهة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
+              ) : null}
+              {canActivityLogs ? (
+                <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
+              ) : null}
+              {canImportExport ? (
+                <DenseRow primary={tx('الاستيراد والتصدير')} secondary={tx('استيراد وتصدير البيانات (CSV / Excel)')} onPress={() => navigation.navigate('ImportExport')} showDivider />
+              ) : null}
+              {canBackup ? (
+                <DenseRow primary={tx('النسخ الاحتياطي')} secondary={l.backupSub} onPress={() => navigation.navigate('BackupInfo')} showDivider />
+              ) : null}
+              {canCoupons ? (
+                <DenseRow primary={tx('الكوبونات')} onPress={() => navigation.navigate('Coupons')} showDivider />
+              ) : null}
+              {canPromotions ? (
+                <DenseRow primary={tx('العروض')} onPress={() => navigation.navigate('Promotions')} showDivider />
+              ) : null}
+              {canGiftCards ? (
+                <DenseRow primary={tx('بطاقات الهدايا')} onPress={() => navigation.navigate('GiftCards')} showDivider={false} />
+              ) : null}
+            </MadarSurface>
+          </View>
+        ) : null}
 
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader title={tx('النظام')} />

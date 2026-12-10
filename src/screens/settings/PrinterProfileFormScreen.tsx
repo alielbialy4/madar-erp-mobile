@@ -167,6 +167,8 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
       };
       payload.characters_per_line = Number.parseInt(charsPerLine, 10) || (paperWidth === '58mm' ? 32 : 48);
       payload.cut_paper = cutPaper;
+    } else if (original.paper_width !== paperWidth) {
+      payload.characters_per_line = paperWidth === '58mm' ? 32 : 48;
     }
     return payload;
   };
@@ -301,7 +303,12 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
 
   const title = id ? t('printerSetup.editTitle') : t('printerSetup.addTitle');
   const subtitle = `${t(`printerSetup.step.${step}`)} · ${step} / 6`;
-  const selectedPaper = (value: PaperWidth) => setPaperWidth(value);
+  const selectedPaper = (value: PaperWidth) => {
+    setPaperWidth(value);
+    if (!advancedEdited) {
+      setCharsPerLine(value === '58mm' ? '32' : '48');
+    }
+  };
 
   return (
     <FormScreenLayout

@@ -131,9 +131,23 @@ export async function upsertPrinterProfile(
 }
 
 export async function deletePrinterProfile(id: string): Promise<void> {
-  const profile = await getPrinterProfile(id);
-  if (!profile) return;
-  await upsertPrinterProfile({ ...profile, enabled: false });
+  const owner = await assertCanManagePrinterProfiles();
+  const branchContext = await getCurrentPrinterBranchContext();
+  const key = printerProfilesStorageKey(owner);
+  const existing = (await storageGetArray(key, isPrinterProfile)).filter((p) =>
+    isProfileOwnedByCurrentScope(p, owner),
+  );
+  const target = existing.find((p) => p.id === id);
+  if (!target) return;
+  await assertPrinterBranchAccess(target.branch_id);
+  const remaining = existing.filter((p) => p.id !== id);
+  await assertPrinterOwnerUnchanged(owner);
+  await assertPrinterBranchContextUnchanged(branchContext);
+  await storageSet(key, remaining);
+  await assertPrinterOwnerUnchanged(owner);
+  await assertPrinterBranchContextUnchanged(branchContext);
+  profilesCacheKey = key;
+  profilesCache = remaining;
 }
 
 export async function getEnabledProfilesByRole(role: PrinterProfile['role'], branchId?: string | null, strict = false): Promise<PrinterProfile[]> {

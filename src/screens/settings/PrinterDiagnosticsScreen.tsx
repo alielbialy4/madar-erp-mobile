@@ -32,15 +32,39 @@ import { isViewShotAvailable, VIEW_SHOT_UNAVAILABLE_MESSAGE } from '@/utils/view
 type Props = NativeStackScreenProps<MoreStackParamList, 'PrinterDiagnostics'>;
 
 const PRINT_PATH_LABELS: Record<string, string> = {
-  native_android: 'Kotlin native',
+  native_android: 'مسار أندرويد الأصلي (Kotlin)',
   fast_text: 'نص سريع (Windows-1256)',
 };
 
 const PATH_LABELS: Record<string, string> = {
   raster: 'صورة (GS v 0)',
-  text_cp864_clone: 'نص CP864 + Clone (22)',
+  text_cp864_clone: 'نص CP864 + متوافقة (22)',
   text_windows1256: 'نص Windows-1256',
-  text_cp864_epson: 'نص CP864 + Epson (37)',
+  text_cp864_epson: 'نص CP864 + إبسون (37)',
+};
+
+const CONNECTION_LABELS_AR: Record<string, string> = {
+  network_tcp: 'شبكة (TCP/IP)',
+  bluetooth_android: 'بلوتوث',
+  airprint_ios: 'طباعة نظام iOS (AirPrint)',
+};
+
+const ENCODING_LABELS_AR: Record<string, string> = {
+  utf8_image: 'صورة عالية الجودة (UTF-8)',
+  utf8: 'نص UTF-8',
+  cp864: 'نص عربي CP864',
+  cp720: 'نص عربي CP720',
+  windows1256: 'نص عربي Windows-1256',
+};
+
+const CODE_PAGE_PRESET_LABELS_AR: Record<string, string> = {
+  generic_clone: 'طابعة متوافقة (Xprinter / Clone)',
+  epson: 'إبسون الأصلية (Epson)',
+};
+
+const RECEIPT_MODE_LABELS_AR: Record<string, string> = {
+  quality_image: 'صورة عالية الجودة',
+  fast_text: 'نص سريع',
 };
 
 function ms(v: number | null | undefined): string {
@@ -97,7 +121,11 @@ function TimingBreakdown({ timing, muted }: { timing: PrintTimingSnapshot; muted
       <TimingRow label="مطبخ API" value={ms(timing.kitchen_api_ms)} muted={muted} />
       <TimingRow
         label="وضع الإيصال"
-        value={timing.receipt_print_mode ?? '—'}
+        value={
+          timing.receipt_print_mode
+            ? (RECEIPT_MODE_LABELS_AR[timing.receipt_print_mode] ?? timing.receipt_print_mode)
+            : '—'
+        }
         muted={muted}
       />
       <TimingRow
@@ -212,7 +240,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
           <AppListItem
             key={p.id}
             title={p.name}
-            subtitle={`${p.connection_type} · ${p.encoding} · ${p.ip ?? '—'}:${p.port}`}
+            subtitle={`${CONNECTION_LABELS_AR[p.connection_type] ?? p.connection_type} · ${ENCODING_LABELS_AR[p.encoding] ?? p.encoding} · ${p.ip ?? '—'}:${p.port}`}
             onPress={() => setSelectedId(p.id)}
             badge={selected?.id === p.id ? <AppBadge label="محددة" tone="success" /> : undefined}
           />
@@ -221,9 +249,11 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
       {selected ? (
         <MadarSurface>
           <AppSectionHeader title="إعدادات الملف" />
-          <Text style={{ ...textStart, color: c.text }}>الترميز: {selected.encoding}</Text>
+          <Text style={{ ...textStart, color: c.text }}>
+            الترميز: {ENCODING_LABELS_AR[selected.encoding] ?? selected.encoding}
+          </Text>
           <Text style={{ ...textStart, color: c.textMuted }}>
-            code page: {selected.code_page_preset ?? 'generic_clone'}
+            جدول المحارف: {CODE_PAGE_PRESET_LABELS_AR[selected.code_page_preset ?? 'generic_clone'] ?? selected.code_page_preset ?? 'طابعة متوافقة'}
             {selected.code_page_table?.cp864 != null
               ? ` · CP864=${selected.code_page_table.cp864}`
               : ''}

@@ -244,6 +244,18 @@ export function RegisterSessionDetailScreen({
                           : undefined
                   }
                 />
+                {!isOpen && session.raw_variance != null && String(session.raw_variance) !== String(varianceValue ?? '') ? (
+                  <InfoRow label="الفرق الخام" value={moneyOrDash(session.raw_variance)} />
+                ) : null}
+                {!isOpen &&
+                (session as { original_close_variance?: string | number | null }).original_close_variance != null ? (
+                  <InfoRow
+                    label="الفرق عند الإغلاق الأول"
+                    value={moneyOrDash(
+                      (session as { original_close_variance?: string | number | null }).original_close_variance,
+                    )}
+                  />
+                ) : null}
                 {!isOpen && session.late_sync_cash_delta != null ? (
                   <InfoRow label="فرق المزامنة المتأخرة" value={moneyOrDash(session.late_sync_cash_delta)} />
                 ) : null}

@@ -6,7 +6,13 @@ import { AppButton, AppChip, AppListItem, AppSectionHeader, AppText as Text } fr
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppInlineAlert, useAppDialog, useToast } from '@/components/feedback';
 import { MadarSurface } from '@/components/madar';
-import { getLegacyPrinterProfileSummaries, claimLegacyPrinterProfiles, getPrinterProfiles, upsertPrinterProfile } from '@/services/printing/printerProfiles';
+import {
+  claimLegacyPrinterProfiles,
+  deletePrinterProfile,
+  getLegacyPrinterProfileSummaries,
+  getPrinterProfiles,
+  upsertPrinterProfile,
+} from '@/services/printing/printerProfiles';
 import { resolveReceiptProfile } from '@/services/printing/branchPrintBinding';
 import { printEngine } from '@/services/printing/printEngine';
 import { classifyPrinterTestError } from '@/services/printing/printerTestError';
@@ -91,6 +97,24 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
     }
     try {
       await upsertPrinterProfile({ ...profile, enabled: !profile.enabled }, branchId);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('printerSetup.saveFailed'));
+    }
+  };
+
+  const removeProfile = async (profile: PrinterProfile) => {
+    const confirmed = await dialog.confirm({
+      title: 'حذف ملف الطابعة',
+      message: `هل أنت متأكد من حذف ملف الطابعة «${profile.name}» من هذا الجهاز؟`,
+      confirmLabel: 'حذف',
+      cancelLabel: t('printerSetup.cancel'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    try {
+      await deletePrinterProfile(profile.id);
+      toast.success('تم حذف ملف الطابعة');
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('printerSetup.saveFailed'));
@@ -227,6 +251,7 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
                 {canManage ? <AppButton title={t('printerManagement.test')} variant="outline" onPress={() => void testPrinter(profile)} loading={testingId === profile.id} /> : null}
                 {canManage ? <AppButton title={t('printerManagement.edit')} variant="ghost" onPress={() => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId })} /> : null}
                 {canManage ? <AppButton title={t(profile.enabled ? 'printerManagement.disable' : 'printerManagement.enable')} variant="ghost" onPress={() => void toggleEnabled(profile)} /> : null}
+                {canManage ? <AppButton title="حذف" variant="danger" size="sm" onPress={() => void removeProfile(profile)} /> : null}
               </View>
             </View>
           </MadarSurface>

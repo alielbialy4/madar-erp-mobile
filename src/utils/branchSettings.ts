@@ -67,6 +67,7 @@ export type BranchSettingsForm = {
   receipt_show_branch_name: boolean;
   customer_printer_name: string;
   customer_printer_profile_id: string;
+  cash_drawer_printer_name: string;
   print_sequence_max: string;
   print_sequence_mode: 'branch_continuous' | 'wrap_from_one' | 'manual_start';
   receipt_footer: string;
@@ -79,6 +80,7 @@ export type BranchSettingsForm = {
   receipt_email: string;
   receipt_return_policy: string;
   print_shift_close_report: boolean;
+  shift_close_summary_type: 'compact' | 'detailed';
   tax_enabled: boolean;
   tax_rate: string;
   tax_name: string;
@@ -106,12 +108,13 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     enable_kitchen_print: false,
     use_server_kitchen_print_queue: false,
     receipt_show_invoice_number: true,
-    receipt_show_invoice_barcode: false,
+    receipt_show_invoice_barcode: true,
     receipt_show_product_category: false,
-    receipt_show_print_sequence: false,
+    receipt_show_print_sequence: true,
     receipt_show_branch_name: true,
     customer_printer_name: '',
     customer_printer_profile_id: '',
+    cash_drawer_printer_name: '',
     print_sequence_max: '',
     print_sequence_mode: 'branch_continuous',
     receipt_footer: '',
@@ -124,6 +127,7 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     receipt_email: '',
     receipt_return_policy: '',
     print_shift_close_report: false,
+    shift_close_summary_type: 'compact',
     tax_enabled: false,
     tax_rate: '0',
     tax_name: 'ضريبة القيمة المضافة',
@@ -177,12 +181,13 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     enable_kitchen_print: truthy(obj.enable_kitchen_print),
     use_server_kitchen_print_queue: truthy(obj.use_server_kitchen_print_queue),
     receipt_show_invoice_number: obj.receipt_show_invoice_number === undefined ? true : truthy(obj.receipt_show_invoice_number),
-    receipt_show_invoice_barcode: truthy(obj.receipt_show_invoice_barcode),
+    receipt_show_invoice_barcode: obj.receipt_show_invoice_barcode === undefined ? true : truthy(obj.receipt_show_invoice_barcode),
     receipt_show_product_category: truthy(obj.receipt_show_product_category),
-    receipt_show_print_sequence: truthy(obj.receipt_show_print_sequence),
+    receipt_show_print_sequence: obj.receipt_show_print_sequence === undefined ? true : truthy(obj.receipt_show_print_sequence),
     receipt_show_branch_name: obj.receipt_show_branch_name === undefined ? true : truthy(obj.receipt_show_branch_name),
     customer_printer_name: String(obj.customer_printer_name ?? ''),
     customer_printer_profile_id: String(obj.customer_printer_profile_id ?? ''),
+    cash_drawer_printer_name: String(obj.cash_drawer_printer_name ?? ''),
     print_sequence_max: obj.print_sequence_max != null ? String(obj.print_sequence_max) : '',
     print_sequence_mode:
       obj.print_sequence_mode === 'wrap_from_one' || obj.print_sequence_mode === 'manual_start'
@@ -200,6 +205,7 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     receipt_email: String(obj.receipt_email ?? ''),
     receipt_return_policy: String(obj.receipt_return_policy ?? ''),
     print_shift_close_report: truthy(obj.print_shift_close_report),
+    shift_close_summary_type: obj.shift_close_summary_type === 'detailed' ? 'detailed' : 'compact',
     tax_enabled: truthy(obj.tax_enabled),
     tax_rate: String(obj.tax_rate ?? '0'),
     tax_name: String(obj.tax_name ?? 'ضريبة القيمة المضافة'),
@@ -248,6 +254,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     receipt_show_branch_name: form.receipt_show_branch_name,
     customer_printer_name: form.customer_printer_name.trim() || null,
     customer_printer_profile_id: form.customer_printer_profile_id.trim() || null,
+    cash_drawer_printer_name: form.cash_drawer_printer_name.trim() || null,
     receipt_footer: form.receipt_footer.trim() || null,
     customer_receipt_footer_message: form.customer_receipt_footer_message.trim() || null,
     customer_receipt_developer_footer: form.customer_receipt_developer_footer.trim() || null,
@@ -257,6 +264,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     receipt_email: form.receipt_email.trim() || null,
     receipt_return_policy: form.receipt_return_policy.trim() || null,
     print_shift_close_report: form.print_shift_close_report,
+    shift_close_summary_type: form.shift_close_summary_type === 'detailed' ? 'detailed' : 'compact',
     tax_enabled: form.tax_enabled,
     tax_rate: Math.max(0, Math.min(100, Number(form.tax_rate || 0))),
     tax_name: form.tax_name.trim() || 'ضريبة القيمة المضافة',
@@ -271,7 +279,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
       ? null
       : Math.max(0, Math.min(100, Number(form.max_pos_manual_discount_percent))),
     allow_pos_coupon: form.allow_pos_coupon,
-    allow_unpaid_takeaway_kitchen_print: form.allow_unpaid_takeaway_kitchen_print,
+    allow_unpaid_takeaway_kitchen_print: form.enable_kitchen_print ? form.allow_unpaid_takeaway_kitchen_print : false,
     pos_accepted_payment_methods: { ...form.pos_accepted_payment_methods },
     customer_receipt_font_size: parseInt(form.customer_receipt_font_size, 10),
     kitchen_ticket_font_size: parseInt(form.kitchen_ticket_font_size, 10),

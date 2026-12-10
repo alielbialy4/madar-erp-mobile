@@ -54,17 +54,20 @@ const PRINT_SETTING_KEYS = [
   'receipt_print_mode',
   'auto_print_receipt',
   'enable_kitchen_print',
+  'allow_unpaid_takeaway_kitchen_print',
   'use_server_kitchen_print_queue',
   'receipt_show_print_sequence',
   'print_sequence_max',
   'print_sequence_mode',
   'print_shift_close_report',
+  'shift_close_summary_type',
   'receipt_show_invoice_number',
   'receipt_show_invoice_barcode',
   'receipt_show_product_category',
   'receipt_show_branch_name',
   'customer_printer_name',
   'customer_printer_profile_id',
+  'cash_drawer_printer_name',
   'receipt_header',
   'customer_receipt_footer_message',
   'customer_receipt_developer_footer',
@@ -150,8 +153,10 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
   );
 
   const isDirty = useMemo(
-    () => savedFingerprint !== '' && settingsFingerprint(settings) !== savedFingerprint,
-    [savedFingerprint, settings],
+    () =>
+      logoPick !== null ||
+      (savedFingerprint !== '' && settingsFingerprint(settings) !== savedFingerprint),
+    [logoPick, savedFingerprint, settings],
   );
 
   const onPickProfile = (profileId: string) => {
@@ -165,7 +170,7 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
 
   const save = async () => {
     if (!canManage) {
-      toast.error('ليس لديك صلاحية manage_branches');
+      toast.error('ليس لديك صلاحية إدارة الفروع');
       return;
     }
     const sizes = [
@@ -429,6 +434,12 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
             />
           </>
         )}
+        <AppInput
+          label="اسم طابعة درج النقدية (اختياري / توافق سطح المكتب)"
+          value={settings.cash_drawer_printer_name}
+          onChangeText={(t) => setSettings((s) => ({ ...s, cash_drawer_printer_name: t }))}
+          placeholder="يُستخدم طابعة الإيصال افتراضياً عند تركه فارغاً"
+        />
       </FormSection>
 
       <FormSection title="سلوك الطباعة" icon="settings">
@@ -454,7 +465,25 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
         <SwitchRow
           label="طباعة المطبخ"
           value={settings.enable_kitchen_print}
-          onValueChange={(v) => setSettings((s) => ({ ...s, enable_kitchen_print: v }))}
+          onValueChange={(v) =>
+            setSettings((s) => ({
+              ...s,
+              enable_kitchen_print: v,
+              allow_unpaid_takeaway_kitchen_print: v ? s.allow_unpaid_takeaway_kitchen_print : false,
+            }))
+          }
+        />
+        <SwitchRow
+          label="السماح بإرسال التيك أواي للمطبخ قبل الدفع"
+          hint={!settings.enable_kitchen_print ? 'فعّل طباعة المطبخ أولاً' : undefined}
+          value={settings.enable_kitchen_print ? settings.allow_unpaid_takeaway_kitchen_print : false}
+          disabled={!settings.enable_kitchen_print}
+          onValueChange={(v) =>
+            setSettings((s) => ({
+              ...s,
+              allow_unpaid_takeaway_kitchen_print: s.enable_kitchen_print ? v : false,
+            }))
+          }
         />
         <SwitchRow
           label="طابور طباعة السيرفر"
@@ -467,6 +496,22 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
           value={settings.print_shift_close_report}
           onValueChange={(v) => setSettings((s) => ({ ...s, print_shift_close_report: v }))}
         />
+        {settings.print_shift_close_report ? (
+          <AppSelect
+            label="نوع ملخص إغلاق الوردية"
+            value={settings.shift_close_summary_type}
+            options={[
+              { label: 'مختصر (Compact)', value: 'compact' },
+              { label: 'تفصيلي (Detailed)', value: 'detailed' },
+            ]}
+            onChange={(v) =>
+              setSettings((s) => ({
+                ...s,
+                shift_close_summary_type: v === 'detailed' ? 'detailed' : 'compact',
+              }))
+            }
+          />
+        ) : null}
       </FormSection>
 
       <FormSection title="محتوى الإيصال" icon="receipt-long">
@@ -491,35 +536,31 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
           onValueChange={(v) => setSettings((s) => ({ ...s, receipt_show_branch_name: v }))}
         />
         <SwitchRow
-          label="تسلسل الطباعة"
+          label="إظهار تسلسل الطباعة على الإيصال"
           value={settings.receipt_show_print_sequence}
           onValueChange={(v) => setSettings((s) => ({ ...s, receipt_show_print_sequence: v }))}
         />
-        {settings.receipt_show_print_sequence ? (
-          <>
-            <AppSelect
-              label="تسلسل رقم تذكرة المطبخ"
-              value={settings.print_sequence_mode}
-              options={[
-                { label: 'تسلسل الفرع (الحالي)', value: 'branch_continuous' },
-                { label: 'ابدأ من 1 عند كل فتح', value: 'wrap_from_one' },
-                { label: 'الكاشير يختار البداية', value: 'manual_start' },
-              ]}
-              onChange={(v) =>
-                setSettings((s) => ({
-                  ...s,
-                  print_sequence_mode: (v as BranchSettingsForm['print_sequence_mode']) || 'branch_continuous',
-                }))
-              }
-            />
-            <AppInput
-              label="أقصى تسلسل تذكرة مطبخ (فارغ = بدون لف)"
-              value={settings.print_sequence_max}
-              onChangeText={(t) => setSettings((s) => ({ ...s, print_sequence_max: t.replace(/\D/g, '') }))}
-              keyboardType="number-pad"
-            />
-          </>
-        ) : null}
+        <AppSelect
+          label="تسلسل رقم تذكرة المطبخ"
+          value={settings.print_sequence_mode}
+          options={[
+            { label: 'تسلسل الفرع (الحالي)', value: 'branch_continuous' },
+            { label: 'ابدأ من 1 عند كل فتح', value: 'wrap_from_one' },
+            { label: 'الكاشير يختار البداية', value: 'manual_start' },
+          ]}
+          onChange={(v) =>
+            setSettings((s) => ({
+              ...s,
+              print_sequence_mode: (v as BranchSettingsForm['print_sequence_mode']) || 'branch_continuous',
+            }))
+          }
+        />
+        <AppInput
+          label="أقصى تسلسل تذكرة مطبخ (فارغ = بدون لف)"
+          value={settings.print_sequence_max}
+          onChangeText={(t) => setSettings((s) => ({ ...s, print_sequence_max: t.replace(/\D/g, '') }))}
+          keyboardType="number-pad"
+        />
       </FormSection>
 
       <FormSection title="أحجام الخط" icon="format-size">

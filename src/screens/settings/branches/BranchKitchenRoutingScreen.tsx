@@ -26,6 +26,8 @@ import {
 import { getPrinterProfilesStrict } from '@/services/printing/printerProfiles';
 import { invalidateKitchenRoutingCache } from '@/services/printing/kitchenRoutingResolver';
 import { useBranchPrintSummary } from '@/hooks/useBranchPrintSummary';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
@@ -55,17 +57,41 @@ const PRODUCT_ROUTING_OPTS: SelectOption[] = [
   ...ROUTING_OPTS,
 ];
 
-function routingLabel(type: KitchenRoutingType | null | 'inherit'): string {
-  if (type === 'screen') return 'شاشة';
-  if (type === 'printer') return 'طابعة';
-  if (type === 'inherit') return 'يرث';
-  return 'لا شيء';
+const PRINTER_ROLE_LABELS_AR: Record<string, string> = {
+  cashier: 'كاشير',
+  kitchen: 'مطبخ',
+  bar: 'بار',
+  shift: 'وردية',
+  report: 'تقارير',
+};
+
+function routingSummaryText(
+  kind: 'category' | 'product',
+  type: KitchenRoutingType | null | undefined,
+  stationName?: string,
+  printerName?: string,
+): string {
+  if (type === 'screen') {
+    return stationName ? `شاشة مطبخ · ${stationName}` : 'شاشة المطبخ العامة';
+  }
+  if (type === 'printer') {
+    return printerName ? `طابعة · ${printerName}` : 'طابعة مطبخ';
+  }
+  if (type == null) {
+    return kind === 'product' ? 'يرث من التصنيف' : 'غير معيّن';
+  }
+  return 'لا شيء (بدون توجيه)';
 }
 
 export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
   const branchId = String(route.params?.branchId ?? '');
   const c = useColors();
   const toast = useToast();
+  const user = useAuthStore((s) => s.user);
+  const canManage =
+    Boolean(user?.is_super_admin) ||
+    hasPermission(user, 'manage_branches') ||
+    hasPermission(user, 'manage_kitchen');
   const printSummary = useBranchPrintSummary(branchId);
 
   const [tab, setTab] = useState<Tab>('categories');
@@ -122,9 +148,19 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
   const summary = snapshot?.routing_summary;
   const printers = snapshot?.printers ?? [];
 
+  const stationById = useMemo(
+    () => new Map((snapshot?.stations ?? []).map((s) => [String(s.id), s.name])),
+    [snapshot?.stations],
+  );
+
+  const printerById = useMemo(
+    () => new Map((snapshot?.printers ?? []).map((p) => [String(p.id), p.name])),
+    [snapshot?.printers],
+  );
+
   const stationOptions: SelectOption[] = useMemo(
     () => [
-      { label: '— بدون محطة —', value: '' },
+      { label: 'شاشة المطبخ العامة (بدون محطة مخصصة)', value: '' },
       ...(snapshot?.stations ?? []).filter((s) => s.is_active).map((s) => ({ label: s.name, value: s.id })),
     ],
     [snapshot?.stations],
@@ -141,12 +177,16 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
   const localProfileOptions: SelectOption[] = useMemo(
     () => [
       { label: '— اختر طابعة محلية —', value: '' },
-      ...localProfiles.map((p) => ({ label: `${p.name} (${p.role})`, value: p.id })),
+      ...localProfiles.map((p) => ({
+        label: `${p.name} (${PRINTER_ROLE_LABELS_AR[p.role] ?? p.role})`,
+        value: p.id,
+      })),
     ],
     [localProfiles],
   );
 
   const openEdit = (target: RowTarget) => {
+    if (!canManage) return;
     const row = target.row;
     const type =
       target.kind === 'product' && row.kitchen_routing_type == null
@@ -170,13 +210,9 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
   });
 
   const saveEdit = async () => {
-    if (!editing || !branchId) return;
+    if (!editing || !branchId || !canManage) return;
     if (editType === 'printer' && !editPrinterId) {
       toast.error('اختر طابعة مطبخ من السيرفر');
-      return;
-    }
-    if (editType === 'screen' && !editStationId) {
-      toast.error('اختر محطة مطبخ');
       return;
     }
     setSaving(true);
@@ -198,10 +234,14 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
   };
 
   const saveBulk = async () => {
-    if (!bulkOpen || !branchId) return;
+    if (!bulkOpen || !branchId || !canManage) return;
     const ids = bulkOpen === 'category' ? selectedCategoryIds : selectedProductIds;
     if (ids.length === 0) {
       toast.error('اختر عناصر أولاً');
+      return;
+    }
+    if (editType === 'printer' && !editPrinterId) {
+      toast.error('اختر طابعة مطبخ من السيرفر');
       return;
     }
     setSaving(true);
@@ -324,56 +364,88 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
                   label={`${sp.name} (سيرفر)`}
                   value={serverMap[sp.id] ?? ''}
                   options={localProfileOptions}
-                  onChange={(v) => void onMapPrinter(sp.id, v)}
+                  onChange={(v) => {
+                    if (canManage) void onMapPrinter(sp.id, v);
+                  }}
                 />
               ))}
-              <AppButton
-                title="إدارة طابعات السيرفر"
-                variant="secondary"
-                onPress={() => navigation.navigate('BranchKitchenPrinters', { branchId })}
-              />
+              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                <AppButton
+                  title="إدارة طابعات السيرفر"
+                  variant="secondary"
+                  onPress={() => navigation.navigate('BranchKitchenPrinters', { branchId })}
+                />
+                <AppButton
+                  title="إدارة محطات المطبخ"
+                  variant="outline"
+                  onPress={() => navigation.navigate('KitchenStationsList')}
+                />
+              </View>
             </>
           ) : null}
 
           {tab === 'categories' ? (
             <>
-              {selectedCategoryIds.length > 0 ? (
-                <AppButton
-                  title={`تعديل جماعي (${selectedCategoryIds.length})`}
-                  onPress={() => {
-                    setBulkOpen('category');
-                    setEditType('none');
-                    setEditStationId('');
-                    setEditPrinterId('');
-                  }}
-                />
+              {canManage && snapshot.categories.length > 0 ? (
+                <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                  <AppButton
+                    title="تحديد الكل"
+                    size="sm"
+                    variant="outline"
+                    onPress={() => setSelectedCategoryIds(snapshot.categories.map((cat) => cat.id))}
+                  />
+                  {selectedCategoryIds.length > 0 ? (
+                    <>
+                      <AppButton
+                        title="إلغاء التحديد"
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => setSelectedCategoryIds([])}
+                      />
+                      <AppButton
+                        title={`تعديل جماعي (${selectedCategoryIds.length})`}
+                        size="sm"
+                        onPress={() => {
+                          setBulkOpen('category');
+                          setEditType('none');
+                          setEditStationId('');
+                          setEditPrinterId('');
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </View>
               ) : null}
               {snapshot.categories.map((cat) => {
                 const selected = selectedCategoryIds.includes(cat.id);
+                const stName = cat.kitchen_station_id ? stationById.get(String(cat.kitchen_station_id)) : undefined;
+                const prName = cat.kitchen_printer_id ? printerById.get(String(cat.kitchen_printer_id)) : undefined;
                 return (
-                  <Pressable key={cat.id} onPress={() => openEdit({ kind: 'category', row: cat })}>
+                  <Pressable key={cat.id} onPress={canManage ? () => openEdit({ kind: 'category', row: cat }) : undefined}>
                     <MadarSurface>
                       <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
-                        <Pressable
-                          onPress={(e) => {
-                            e.stopPropagation?.();
-                            toggleCategory(cat.id);
-                          }}
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 6,
-                            borderWidth: 2,
-                            borderColor: selected ? c.primary : c.border,
-                            backgroundColor: selected ? c.primary : 'transparent',
-                          }}
-                        />
+                        {canManage ? (
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              toggleCategory(cat.id);
+                            }}
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 6,
+                              borderWidth: 2,
+                              borderColor: selected ? c.primary : c.border,
+                              backgroundColor: selected ? c.primary : 'transparent',
+                            }}
+                          />
+                        ) : null}
                         <View style={{ flex: 1 }}>
                           <Text style={{ ...textStart, fontWeight: '600', color: c.text }}>
                             {cat.name_ar ?? cat.name}
                           </Text>
                           <Text style={{ ...textStart, color: c.textMuted, fontSize: 12 }}>
-                            {routingLabel(cat.kitchen_routing_type)}
+                            {routingSummaryText('category', cat.kitchen_routing_type, stName, prName)}
                           </Text>
                         </View>
                       </View>
@@ -391,42 +463,66 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
                 onChangeText={setSearch}
                 placeholder="بحث منتج…"
               />
-              {selectedProductIds.length > 0 ? (
-                <AppButton
-                  title={`تعديل جماعي (${selectedProductIds.length})`}
-                  onPress={() => {
-                    setBulkOpen('product');
-                    setEditType('inherit');
-                    setEditStationId('');
-                    setEditPrinterId('');
-                  }}
-                />
+              {canManage && (productPage?.data ?? []).length > 0 ? (
+                <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                  <AppButton
+                    title="تحديد الصفحة"
+                    size="sm"
+                    variant="outline"
+                    onPress={() => setSelectedProductIds((productPage?.data ?? []).map((p) => p.id))}
+                  />
+                  {selectedProductIds.length > 0 ? (
+                    <>
+                      <AppButton
+                        title="إلغاء التحديد"
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => setSelectedProductIds([])}
+                      />
+                      <AppButton
+                        title={`تعديل جماعي (${selectedProductIds.length})`}
+                        size="sm"
+                        onPress={() => {
+                          setBulkOpen('product');
+                          setEditType('inherit');
+                          setEditStationId('');
+                          setEditPrinterId('');
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </View>
               ) : null}
               {(productPage?.data ?? []).map((prod) => {
                 const selected = selectedProductIds.includes(prod.id);
-                const type =
-                  prod.kitchen_routing_type == null ? 'inherit' : prod.kitchen_routing_type;
+                const stName = prod.kitchen_station_id ? stationById.get(String(prod.kitchen_station_id)) : undefined;
+                const prName = prod.kitchen_printer_id ? printerById.get(String(prod.kitchen_printer_id)) : undefined;
                 return (
-                  <Pressable key={prod.id} onPress={() => openEdit({ kind: 'product', row: prod })}>
+                  <Pressable key={prod.id} onPress={canManage ? () => openEdit({ kind: 'product', row: prod }) : undefined}>
                     <MadarSurface>
                       <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
-                        <Pressable
-                          onPress={() => toggleProduct(prod.id)}
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 6,
-                            borderWidth: 2,
-                            borderColor: selected ? c.primary : c.border,
-                            backgroundColor: selected ? c.primary : 'transparent',
-                          }}
-                        />
+                        {canManage ? (
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              toggleProduct(prod.id);
+                            }}
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 6,
+                              borderWidth: 2,
+                              borderColor: selected ? c.primary : c.border,
+                              backgroundColor: selected ? c.primary : 'transparent',
+                            }}
+                          />
+                        ) : null}
                         <View style={{ flex: 1 }}>
                           <Text style={{ ...textStart, fontWeight: '600', color: c.text }}>
                             {prod.name}
                           </Text>
                           <Text style={{ ...textStart, color: c.textMuted, fontSize: 12 }}>
-                            {routingLabel(type)}
+                            {routingSummaryText('product', prod.kitchen_routing_type, stName, prName)}
                           </Text>
                         </View>
                       </View>

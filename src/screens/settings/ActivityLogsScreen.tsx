@@ -6,7 +6,7 @@ import { employeesAPI } from '@/api/employees';
 import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
 import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { DenseRow } from '@/components/madar';
-import { ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
@@ -145,6 +145,7 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const { can } = usePermissions();
+  const canView = can('view_activity_logs');
   const canClear = can(['manage_settings', 'access_admin_routes']);
 
   const [search, setSearch] = useState('');
@@ -153,6 +154,9 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
   const [modelType, setModelType] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [sortBy, setSortBy] = useState('created_at');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [perPage, setPerPage] = useState('40');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -161,6 +165,7 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
   ]);
 
   useEffect(() => {
+    if (!canView) return;
     employeesAPI
       .list({ limit: 200 } as never)
       .then((res) => {
@@ -173,7 +178,7 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
         ]);
       })
       .catch(() => {});
-  }, []);
+  }, [canView]);
 
   const actionOptions = useMemo(
     () => [
@@ -198,14 +203,25 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
   );
 
   const activeFilterCount = useMemo(
-    () => [userId, action, modelType, fromDate, toDate].filter(Boolean).length,
-    [action, fromDate, modelType, toDate, userId],
+    () =>
+      [
+        userId,
+        action,
+        modelType,
+        fromDate,
+        toDate,
+        sortBy !== 'created_at' || sortDir !== 'desc' ? 'sort' : '',
+        perPage !== '40' ? 'perPage' : '',
+      ].filter(Boolean).length,
+    [action, fromDate, modelType, perPage, sortBy, sortDir, toDate, userId],
   );
 
   const debounced = useDebouncedValue(search);
   const params = useMemo(
     () => ({
-      per_page: 40,
+      per_page: Number(perPage) || 40,
+      sort_by: sortBy,
+      sort_dir: sortDir,
       ...(debounced ? { search: debounced } : {}),
       ...(userId ? { user_id: userId } : {}),
       ...(action ? { action } : {}),
@@ -213,13 +229,21 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
       ...(fromDate ? { from_date: fromDate } : {}),
       ...(toDate ? { to_date: toDate } : {}),
     }),
-    [action, debounced, fromDate, modelType, toDate, userId],
+    [action, debounced, fromDate, modelType, perPage, sortBy, sortDir, toDate, userId],
   );
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
-    (p) => activityLogsAPI.getAll(p) as never,
+    (p) => (canView ? (activityLogsAPI.getAll(p) as never) : Promise.resolve({ data: [] } as never)),
     params,
   );
+
+  if (!canView) {
+    return (
+      <ListScreenLayout title={t('nav.activityLogs', { defaultValue: 'سجل النشاط' })} onBack={navigation.goBack}>
+        <AppBanner tone="warning" message="تتطلب هذه الشاشة صلاحية عرض سجل النشاط." />
+      </ListScreenLayout>
+    );
+  }
 
   const handleClearLogs = async () => {
     setClearing(true);
@@ -308,6 +332,42 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
           <AppSelect label="المستخدم" value={userId} options={userOptions} onChange={setUserId} />
           <AppSelect label="الإجراء" value={action} options={actionOptions} onChange={setAction} />
           <AppSelect label="النموذج" value={modelType} options={modelOptions} onChange={setModelType} />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="ترتيب حسب"
+                value={sortBy}
+                options={[
+                  { label: 'التاريخ والوقت', value: 'created_at' },
+                  { label: 'الإجراء', value: 'action' },
+                  { label: 'المستخدم', value: 'user' },
+                  { label: 'رقم السجل', value: 'id' },
+                ]}
+                onChange={setSortBy}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الاتجاه"
+                value={sortDir}
+                options={[
+                  { label: 'الأحدث / تنازلي', value: 'desc' },
+                  { label: 'الأقدم / تصاعدي', value: 'asc' },
+                ]}
+                onChange={(v) => setSortDir(v === 'asc' ? 'asc' : 'desc')}
+              />
+            </View>
+          </View>
+          <AppSelect
+            label="عدد السجلات لكل صفحة"
+            value={perPage}
+            options={[
+              { label: '15 سجل', value: '15' },
+              { label: '40 سجل', value: '40' },
+              { label: '100 سجل', value: '100' },
+            ]}
+            onChange={setPerPage}
+          />
           <AppDateRangePicker
             title="الفترة"
             fromDate={fromDate}
@@ -325,11 +385,15 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
               variant="outline"
               style={{ flex: 1 }}
               onPress={() => {
+                setSearch('');
                 setUserId('');
                 setAction('');
                 setModelType('');
                 setFromDate('');
                 setToDate('');
+                setSortBy('created_at');
+                setSortDir('desc');
+                setPerPage('40');
               }}
             />
             <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />

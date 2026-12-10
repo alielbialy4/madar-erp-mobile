@@ -14,7 +14,9 @@ export type BranchSettingsPatch = {
   receipt_show_print_sequence?: boolean;
   receipt_show_branch_name?: boolean;
   print_shift_close_report?: boolean;
+  shift_close_summary_type?: 'compact' | 'detailed';
   customer_printer_name?: string | null;
+  cash_drawer_printer_name?: string | null;
   /** Optional reference to a device-local PrinterProfile used by the mobile app
    * for actually dispatching the print. The desktop sets customer_printer_name
    * to a Windows printer name; mobile sets both: the name (for parity with the
@@ -57,16 +59,50 @@ export type BranchRegisterPlanRow = {
   drawer_name: string;
 };
 
+export type BranchUpgradeOperatorGroup = {
+  key: 'vault' | 'registers' | 'drawers' | 'shift' | 'offline' | 'financial' | 'history' | string;
+  state: 'READY' | 'ACTION_REQUIRED' | 'BLOCKED' | string;
+  classification?: string | null;
+  code?: string;
+  adoptable?: boolean;
+  reclassifiable?: boolean;
+  plan?: BranchRegisterPlanRow[];
+  preview?: Record<string, unknown>;
+  checks?: string[];
+  blockers?: string[];
+};
+
 export type BranchMultiRegisterUpgradePreview = {
+  branch_id?: string;
+  current_mode?: 'legacy_shared_drawer' | 'multi_register' | string;
   branch?: { id: string; name?: string; register_mode?: string };
   readiness: {
     ready: boolean;
-    blockers?: string[];
+    blockers?: Array<string | { code: string; status?: string; message?: string | null }>;
     checks?: Array<{ code: string; status: string; message?: string | null }>;
-    operator_groups?: Array<{ key: string; state: string; checks?: string[]; blockers?: string[] }>;
+    operator_groups?: BranchUpgradeOperatorGroup[];
     actionable_guidance?: { action?: string; vault_id?: string; vault_name?: string; reason?: string } | null;
   };
+  operator_groups?: BranchUpgradeOperatorGroup[];
+  vault_adoption?: {
+    classification?: string | null;
+    operator_status?: string | null;
+    can_adopt?: boolean;
+    preview?: Record<string, unknown>;
+  };
+  historical_guarantee?: {
+    historical_records_preserved?: boolean;
+    message?: string;
+    affected_records?: number;
+  };
   current_state?: Record<string, unknown>;
+};
+
+export type PosPaymentReadiness = {
+  policy_active: boolean;
+  eligible_account_counts?: Partial<
+    Record<'cash' | 'card' | 'electronic_wallet' | 'instapay' | 'bank_transfer' | 'payment_gateway', number>
+  >;
 };
 
 export const branchesManageAPI = {
@@ -77,6 +113,7 @@ export const branchesManageAPI = {
   delete: (id: string) => del(`/branches/${id}`),
   updateStatus: (id: string, status: string) => patch(`/branches/${id}/status`, { status }),
   summary: (id: string) => get<BranchSummary>(`/branches/${id}/summary`),
+  posPaymentReadiness: (id: string) => get<PosPaymentReadiness>(`/branches/${id}/pos-payment-readiness`),
   patchSettings: (id: string, settings: BranchSettingsPatch) =>
     patch<{ id: string; settings: Record<string, unknown> }>(`/branches/${id}/settings`, { settings }),
   uploadReceiptLogo: (id: string, image: PickedImage) => {

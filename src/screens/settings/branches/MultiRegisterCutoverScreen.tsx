@@ -48,6 +48,16 @@ const CHECK_LABELS_AR: Record<string, string> = {
   no_unresolved_reconciliation: 'عدم وجود فروقات تسوية غير محسومة',
   attribution_audit_clean: 'سلامة إسناد العمليات للأجهزة',
   register_configuration: 'اكتمال إعداد أجهزة الكاشير',
+  existing_register_topology_mismatch: 'تطابق هيكل الأجهزة الحالي مع الخطة',
+  upgrade_offline_rows_pending_or_failed: 'تسوية سجلات العمل دون اتصال قبل التحويل',
+  legacy_vault_financial_account_ready: 'جاهزية الحساب المالي للخزينة السابقة',
+  legacy_vault_financial_account_missing: 'الحساب المالي للخزينة السابقة غير موجود',
+  legacy_vault_financial_account_invalid: 'الحساب المالي للخزينة السابقة غير صالح',
+  legacy_vault_financial_account_ledger_mismatch: 'عدم تطابق دفتر الأستاذ للخزينة السابقة',
+  legacy_vault_empty_link_repair: 'إصلاح ربط الخزينة السابقة الفارغة',
+  legacy_vault_compatibility_required: 'تجهيز توافق الخزينة السابقة مع النظام الجديد',
+  legacy_vault_balance_review_required: 'مراجعة رصيد الخزينة السابقة قبل التحويل',
+  legacy_vault_link_conflict: 'تعارض في ربط الحساب المالي للخزينة السابقة',
 };
 
 function readinessCheckLabel(code: string): string {
@@ -61,7 +71,7 @@ function readinessCheckLabel(code: string): string {
 function readinessStatusLabel(status: string): string {
   if (status === 'PASS') return 'جاهز';
   if (status === 'WARNING') return 'تنبيه';
-  if (status === 'BLOCKER') return 'عائق';
+  if (status === 'FAIL' || status === 'BLOCKER') return 'عائق';
   return status;
 }
 

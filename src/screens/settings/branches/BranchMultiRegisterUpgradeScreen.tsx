@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import {
   branchesManageAPI,
   type BranchMultiRegisterUpgradePreview,
   type BranchRegisterPlanRow,
+  type BranchUpgradeOperatorGroup,
 } from '@/api/branchesManage';
 import { ListScreenLayout } from '@/components/layout';
-import { AppButton, AppInput } from '@/components/ui';
+import { AppBadge, AppButton, AppInput } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { EntityRow, MadarSection, MadarSurface } from '@/components/madar';
-import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { useTu } from '@/i18n/useTu';
 import { extractData } from '@/utils/data';
@@ -37,6 +38,42 @@ const CHECK_LABELS_AR: Record<string, string> = {
   no_unresolved_reconciliation: 'عدم وجود فروقات تسوية غير محسومة',
   attribution_audit_clean: 'سلامة إسناد العمليات للأجهزة',
   register_configuration: 'اكتمال إعداد أجهزة الكاشير',
+  existing_register_topology_mismatch: 'تطابق هيكل الأجهزة الحالي مع الخطة',
+  upgrade_offline_rows_pending_or_failed: 'تسوية سجلات العمل دون اتصال قبل الترقية',
+  legacy_vault_financial_account_ready: 'جاهزية الحساب المالي للخزينة السابقة',
+  legacy_vault_financial_account_missing: 'الحساب المالي للخزينة السابقة غير موجود',
+  legacy_vault_financial_account_invalid: 'الحساب المالي للخزينة السابقة غير صالح',
+  legacy_vault_financial_account_ledger_mismatch: 'عدم تطابق دفتر الأستاذ للخزينة السابقة',
+  legacy_vault_empty_link_repair: 'إصلاح ربط الخزينة السابقة الفارغة',
+  legacy_vault_compatibility_required: 'تجهيز توافق الخزينة السابقة مع النظام الجديد',
+  legacy_vault_balance_review_required: 'مراجعة رصيد الخزينة السابقة قبل الترقية',
+  legacy_vault_link_conflict: 'تعارض في ربط الحساب المالي للخزينة السابقة',
+};
+
+const STATE_FIELD_LABELS_AR: Record<string, string> = {
+  vault_id: 'معرّف الخزينة',
+  vault_name: 'اسم الخزينة',
+  vault_balance: 'رصيد الخزينة',
+  legacy_shared_account_retained: 'الاحتفاظ بالحساب المشترك السابق',
+  active_register_count: 'عدد الأجهزة النشطة',
+  topology_action: 'إجراء هيكل الأجهزة',
+  upgrade_plan: 'خطة الترقية',
+};
+
+const GROUP_TITLES_AR: Record<string, string> = {
+  vault: 'جاهزية خزينة الفرع',
+  registers: 'خطة أجهزة الكاشير',
+  drawers: 'الأدراج النقدية المستقلة',
+  shift: 'الورديات المفتوحة',
+  offline: 'طابور المزامنة غير المتصلة',
+  financial: 'التسويات المالية',
+  history: 'ضمان السجلات التاريخية',
+};
+
+const GROUP_STATE_LABELS_AR: Record<string, string> = {
+  READY: 'جاهز',
+  ACTION_REQUIRED: 'يتطلب إجراء',
+  BLOCKED: 'محظور',
 };
 
 function readinessCheckLabel(code: string): string {
@@ -50,13 +87,22 @@ function readinessCheckLabel(code: string): string {
 function readinessStatusLabel(status: string): string {
   if (status === 'PASS') return 'جاهز';
   if (status === 'WARNING') return 'تنبيه';
-  if (status === 'BLOCKER') return 'عائق';
+  if (status === 'FAIL' || status === 'BLOCKER') return 'عائق';
   return status;
 }
 
+function canShowVaultAdoptCta(group?: BranchUpgradeOperatorGroup | null): boolean {
+  return Boolean(
+    group?.key === 'vault' &&
+      group.adoptable &&
+      (group.classification === 'LEGACY_COMPATIBILITY_REQUIRED' ||
+        group.classification === 'EMPTY_LEGACY_LINK_REPAIR'),
+  );
+}
+
 const DEFAULT_PLAN: BranchRegisterPlanRow[] = [
-  { code: 'R1', name: 'Register 1', drawer_name: 'Drawer 1' },
-  { code: 'R2', name: 'Register 2', drawer_name: 'Drawer 2' },
+  { code: 'R1', name: 'جهاز كاشير 1', drawer_name: 'درج كاشير 1' },
+  { code: 'R2', name: 'جهاز كاشير 2', drawer_name: 'درج كاشير 2' },
 ];
 
 export function BranchMultiRegisterUpgradeScreen({
@@ -77,29 +123,74 @@ export function BranchMultiRegisterUpgradeScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [adoptConfirmOpen, setAdoptConfirmOpen] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(false);
 
-  const loadPreflight = useCallback(async (plan: BranchRegisterPlanRow[] = registers) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await branchesManageAPI.getMultiRegisterUpgradePreview(branchId, plan);
-      setPreview(extractData<BranchMultiRegisterUpgradePreview>(res) ?? null);
-    } catch (err) {
-      setError(normalizeApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [branchId, registers]);
+  const validPlan = useMemo(
+    () =>
+      registers.length > 0 &&
+      registers.every((r) => r.code.trim() !== '' && r.name.trim() !== '' && r.drawer_name.trim() !== ''),
+    [registers],
+  );
+
+  const trimPlan = useCallback(
+    (plan: BranchRegisterPlanRow[]): BranchRegisterPlanRow[] =>
+      plan.map((r) => ({
+        code: r.code.trim(),
+        name: r.name.trim(),
+        drawer_name: r.drawer_name.trim(),
+      })),
+    [],
+  );
+
+  const loadPreflight = useCallback(
+    async (plan: BranchRegisterPlanRow[] = registers) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await branchesManageAPI.getMultiRegisterUpgradePreview(branchId, trimPlan(plan));
+        setPreview(extractData<BranchMultiRegisterUpgradePreview>(res) ?? null);
+      } catch (err) {
+        setError(normalizeApiError(err).message);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [branchId, registers, trimPlan],
+  );
 
   useEffect(() => {
     void loadPreflight(DEFAULT_PLAN);
-    // Initial preflight runs once on mount; re-runs on explicit Check Preflight click.
+    mountedRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
+
+  useEffect(() => {
+    if (!mountedRef.current || !validPlan) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      void loadPreflight(registers);
+    }, 450);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registers, validPlan]);
 
   const updateRow = (idx: number, field: keyof BranchRegisterPlanRow, val: string) => {
     setRegisters((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: val } : r)));
   };
+
+  const groups = preview?.operator_groups ?? preview?.readiness?.operator_groups ?? [];
+  const vaultGroup = groups.find((g) => g.key === 'vault') ?? null;
+  const vaultPreview = (vaultGroup?.preview ?? preview?.vault_adoption?.preview ?? {}) as Record<string, unknown>;
+  const resolvedVaultId = String(
+    preview?.current_state?.vault_id ??
+      vaultPreview.vault_id ??
+      preview?.readiness?.actionable_guidance?.vault_id ??
+      '',
+  );
 
   const handleAdoptLegacyVault = async () => {
     if (busy) return;
@@ -107,12 +198,13 @@ export function BranchMultiRegisterUpgradeScreen({
     try {
       const res = await branchesManageAPI.adoptLegacyVaultForUpgrade(branchId, {
         confirm: true,
-        registers,
-        vault_id: preview?.readiness.actionable_guidance?.vault_id,
+        registers: trimPlan(registers),
+        ...(resolvedVaultId ? { vault_id: resolvedVaultId } : {}),
       });
       const data = extractData<{ preflight?: BranchMultiRegisterUpgradePreview }>(res);
       if (data?.preflight) setPreview(data.preflight);
       else await loadPreflight(registers);
+      setAdoptConfirmOpen(false);
       toast.success(tx('تم اعتماد الخزينة وتحديث فحص الترقية'));
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -121,17 +213,33 @@ export function BranchMultiRegisterUpgradeScreen({
     }
   };
 
+  const handleReclassifyVault = async () => {
+    if (busy || !resolvedVaultId) return;
+    setBusy(true);
+    try {
+      const res = await branchesManageAPI.reclassifyEmptyLegacyVaultForUpgrade(branchId, {
+        confirm: true,
+        vault_id: resolvedVaultId,
+        registers: trimPlan(registers),
+      });
+      const data = extractData<{ preflight?: BranchMultiRegisterUpgradePreview }>(res);
+      if (data?.preflight) setPreview(data.preflight);
+      else await loadPreflight(registers);
+      toast.success(tx('تمت إعادة تصنيف ربط الخزينة بنجاح'));
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleConfirmUpgrade = async () => {
-    if (busy) return;
+    if (busy || !validPlan) return;
     setBusy(true);
     try {
       await branchesManageAPI.upgradeToMultiRegister(branchId, {
         confirm: true,
-        registers: registers.map((r) => ({
-          code: r.code.trim(),
-          name: r.name.trim(),
-          drawer_name: r.drawer_name.trim(),
-        })),
+        registers: trimPlan(registers),
       });
       setConfirmOpen(false);
       toast.success(tx('تمت ترقية الفرع إلى تعدد أجهزة الكاشير بنجاح'));
@@ -145,8 +253,22 @@ export function BranchMultiRegisterUpgradeScreen({
     }
   };
 
-  const ready = Boolean(preview?.readiness?.ready);
+  const currentMode = preview?.current_mode ?? preview?.branch?.register_mode ?? 'legacy_shared_drawer';
+  const alreadyUpgraded = Boolean(preview && currentMode !== 'legacy_shared_drawer');
+  const ready = Boolean(preview?.readiness?.ready) && validPlan;
   const guidance = preview?.readiness?.actionable_guidance;
+
+  const formatStateValue = (key: string, value: unknown): string => {
+    if (key === 'legacy_shared_account_retained') return value ? 'نعم' : 'لا';
+    if (key === 'topology_action') {
+      if (value === 'create') return 'إنشاء أجهزة وأدراج جديدة';
+      if (value === 'reuse_exact') return 'إعادة استخدام الهيكل المطابق';
+      return '—';
+    }
+    if (key === 'upgrade_plan' && Array.isArray(value)) return `${value.length} أجهزة مخططة`;
+    if (value == null || value === '') return '—';
+    return String(value);
+  };
 
   return (
     <ListScreenLayout
@@ -158,12 +280,30 @@ export function BranchMultiRegisterUpgradeScreen({
       hero={{
         eyebrow: tx('معالج الترقية'),
         title: preview?.branch?.name ?? route.params.name ?? tx('ترقية أجهزة الفرع'),
-        subtitle: ready ? tx('الفرع جاهز للترقية') : tx('أكمل متطلبات الجاهزية قبل الترقية'),
+        subtitle: alreadyUpgraded
+          ? tx('الفرع يعمل بالفعل بوضع تعدد الأجهزة')
+          : ready
+            ? tx('الفرع جاهز للترقية')
+            : tx('أكمل متطلبات الجاهزية قبل الترقية'),
         compact: true,
-        actions: (
+        actions: alreadyUpgraded ? (
+          <AppButton
+            title={tx('إدارة أجهزة الفرع')}
+            onPress={() => navigation.replace('BranchRegisters', { id: branchId, name: route.params.name })}
+          />
+        ) : (
           <View style={{ ...flexRow, gap: spacing.xs }}>
-            <AppButton title={tx('إعادة الفحص')} variant="secondary" disabled={loading || busy} onPress={() => void loadPreflight(registers)} />
-            <AppButton title={tx('تأكيد الترقية')} disabled={!ready || loading || busy} onPress={() => setConfirmOpen(true)} />
+            <AppButton
+              title={tx('إعادة الفحص')}
+              variant="secondary"
+              disabled={loading || busy}
+              onPress={() => void loadPreflight(registers)}
+            />
+            <AppButton
+              title={tx('تأكيد الترقية')}
+              disabled={!ready || loading || busy}
+              onPress={() => setConfirmOpen(true)}
+            />
           </View>
         ),
       }}
@@ -172,81 +312,201 @@ export function BranchMultiRegisterUpgradeScreen({
       {error && !preview ? <AppErrorState message={error} onRetry={() => void loadPreflight(registers)} /> : null}
 
       <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
-        <MadarSection title={tx('خطة الأجهزة والأدراج')}>
-          <MadarSurface style={{ gap: spacing.md }}>
-            {registers.map((row, idx) => (
-              <View key={idx} style={{ gap: spacing.xs }}>
-                <Text style={{ ...textStart, color: c.textMuted }}>{`${tx('جهاز')} #${idx + 1}`}</Text>
-                <View style={{ ...flexRow, gap: spacing.xs }}>
-                  <View style={{ flex: 1 }}>
-                    <AppInput
-                      label={tx('الكود')}
-                      value={row.code}
-                      onChangeText={(v) => updateRow(idx, 'code', v)}
-                    />
-                  </View>
-                  <View style={{ flex: 2 }}>
-                    <AppInput
-                      label={tx('اسم الجهاز')}
-                      value={row.name}
-                      onChangeText={(v) => updateRow(idx, 'name', v)}
-                    />
-                  </View>
-                </View>
-                <AppInput
-                  label={tx('اسم الدرج النقدي')}
-                  value={row.drawer_name}
-                  onChangeText={(v) => updateRow(idx, 'drawer_name', v)}
-                />
-              </View>
-            ))}
-            <View style={{ ...flexRow, gap: spacing.xs }}>
-              <AppButton
-                title={tx('+ إضافة جهاز')}
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => {
-                  const n = registers.length + 1;
-                  setRegisters((prev) => [...prev, { code: `R${n}`, name: `Register ${n}`, drawer_name: `Drawer ${n}` }]);
-                }}
-              />
-              {registers.length > 1 ? (
-                <AppButton
-                  title={tx('إزالة آخر جهاز')}
-                  variant="ghost"
-                  onPress={() => setRegisters((prev) => prev.slice(0, -1))}
-                />
-              ) : null}
-            </View>
+        {alreadyUpgraded ? (
+          <MadarSurface style={{ gap: spacing.sm }}>
+            <AppBanner
+              tone="info"
+              message={tx('تمت ترقية هذا الفرع مسبقاً إلى وضع تعدد أجهزة الكاشير والأدراج النقدية.')}
+            />
+            <AppButton
+              title={tx('الانتقال لإدارة أجهزة الكاشير')}
+              onPress={() => navigation.replace('BranchRegisters', { id: branchId, name: route.params.name })}
+            />
           </MadarSurface>
-        </MadarSection>
+        ) : (
+          <>
+            {preview?.current_state ? (
+              <MadarSection title={tx('الحالة الحالية للفرع')}>
+                <MadarSurface padded={false}>
+                  {Object.entries(preview.current_state).map(([key, value], idx, arr) => (
+                    <EntityRow
+                      key={key}
+                      primary={STATE_FIELD_LABELS_AR[key] ?? key}
+                      secondary={formatStateValue(key, value)}
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </MadarSurface>
+              </MadarSection>
+            ) : null}
 
-        {guidance?.action ? (
-          <MadarSection title={tx('إجراء مطلوب للخزينة السابقة')}>
-            <MadarSurface style={{ gap: spacing.sm }}>
-              <Text style={{ ...textStart, color: c.warning }}>{guidance.reason || guidance.action}</Text>
-              <AppButton title={tx('اعتماد الخزينة وإصلاح الربط')} loading={busy} onPress={() => void handleAdoptLegacyVault()} />
-            </MadarSurface>
-          </MadarSection>
-        ) : null}
+            <MadarSection title={tx('خطة الأجهزة والأدراج')}>
+              <MadarSurface style={{ gap: spacing.md }}>
+                {registers.map((row, idx) => (
+                  <View key={idx} style={{ gap: spacing.xs }}>
+                    <Text style={{ ...textStart, color: c.textMuted }}>{`${tx('جهاز')} #${idx + 1}`}</Text>
+                    <View style={{ ...flexRow, gap: spacing.xs }}>
+                      <View style={{ flex: 1 }}>
+                        <AppInput
+                          label={tx('الكود')}
+                          value={row.code}
+                          onChangeText={(v) => updateRow(idx, 'code', v)}
+                        />
+                      </View>
+                      <View style={{ flex: 2 }}>
+                        <AppInput
+                          label={tx('اسم الجهاز')}
+                          value={row.name}
+                          onChangeText={(v) => updateRow(idx, 'name', v)}
+                        />
+                      </View>
+                    </View>
+                    <AppInput
+                      label={tx('اسم الدرج النقدي')}
+                      value={row.drawer_name}
+                      onChangeText={(v) => updateRow(idx, 'drawer_name', v)}
+                    />
+                  </View>
+                ))}
+                {!validPlan ? (
+                  <Text style={{ ...textStart, color: c.danger }}>
+                    {tx('أكمل الكود واسم الجهاز واسم الدرج النقدي لكل صف.')}
+                  </Text>
+                ) : null}
+                <View style={{ ...flexRow, gap: spacing.xs }}>
+                  <AppButton
+                    title={tx('+ إضافة جهاز')}
+                    variant="outline"
+                    style={{ flex: 1 }}
+                    onPress={() => {
+                      const n = registers.length + 1;
+                      setRegisters((prev) => [
+                        ...prev,
+                        { code: `R${n}`, name: `جهاز كاشير ${n}`, drawer_name: `درج كاشير ${n}` },
+                      ]);
+                    }}
+                  />
+                  {registers.length > 1 ? (
+                    <AppButton
+                      title={tx('إزالة آخر جهاز')}
+                      variant="ghost"
+                      onPress={() => setRegisters((prev) => prev.slice(0, -1))}
+                    />
+                  ) : null}
+                </View>
+              </MadarSurface>
+            </MadarSection>
 
-        {preview?.readiness?.checks?.length ? (
-          <MadarSection title={tx('فحوصات الجاهزية')}>
-            <MadarSurface padded={false}>
-              {preview.readiness.checks.map((chk, idx) => (
-                <EntityRow
-                  key={chk.code}
-                  primary={readinessCheckLabel(chk.code)}
-                  secondary={chk.message ?? undefined}
-                  badgeLabel={readinessStatusLabel(chk.status)}
-                  badgeTone={chk.status === 'PASS' ? 'success' : chk.status === 'WARNING' ? 'warning' : 'danger'}
-                  showDivider={idx < (preview.readiness.checks?.length ?? 0) - 1}
-                />
-              ))}
-            </MadarSurface>
-          </MadarSection>
-        ) : null}
+            {groups.length > 0 ? (
+              <MadarSection title={tx('مجموعات الجاهزية التشغيلية')}>
+                <MadarSurface style={{ gap: spacing.sm }}>
+                  {groups.map((group) => {
+                    const tone =
+                      group.state === 'READY' ? 'success' : group.state === 'ACTION_REQUIRED' ? 'warning' : 'danger';
+                    return (
+                      <View
+                        key={group.key}
+                        style={{
+                          gap: spacing.xs,
+                          paddingVertical: spacing.xs,
+                          borderBottomWidth: 0.5,
+                          borderBottomColor: c.borderSubtle,
+                        }}
+                      >
+                        <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Text style={{ ...textStart, color: c.text }}>
+                            {GROUP_TITLES_AR[group.key] ?? group.key}
+                          </Text>
+                          <AppBadge label={GROUP_STATE_LABELS_AR[group.state] ?? group.state} tone={tone} />
+                        </View>
+                        {canShowVaultAdoptCta(group) ? (
+                          <AppButton
+                            title={tx('اعتماد الخزينة الحالية للترقية')}
+                            size="sm"
+                            loading={busy}
+                            onPress={() => setAdoptConfirmOpen(true)}
+                          />
+                        ) : null}
+                        {group.key === 'vault' && group.reclassifiable ? (
+                          <AppButton
+                            title={tx('إعادة تصنيف ربط الخزينة الفارغة')}
+                            size="sm"
+                            variant="secondary"
+                            loading={busy}
+                            onPress={() => void handleReclassifyVault()}
+                          />
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </MadarSurface>
+              </MadarSection>
+            ) : null}
+
+            {!groups.length && (guidance?.action || preview?.vault_adoption?.can_adopt) ? (
+              <MadarSection title={tx('إجراء مطلوب للخزينة السابقة')}>
+                <MadarSurface style={{ gap: spacing.sm }}>
+                  <Text style={{ ...textStart, color: c.warning }}>
+                    {guidance?.reason || guidance?.action || tx('تتطلب الخزينة الحالية اعتماد الربط المالي قبل الترقية.')}
+                  </Text>
+                  <AppButton
+                    title={tx('اعتماد الخزينة وإصلاح الربط')}
+                    loading={busy}
+                    onPress={() => setAdoptConfirmOpen(true)}
+                  />
+                </MadarSurface>
+              </MadarSection>
+            ) : null}
+
+            {preview?.historical_guarantee ? (
+              <MadarSection title={tx('ضمان السجلات التاريخية')}>
+                <MadarSurface style={{ gap: spacing.xs }}>
+                  <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ ...textStart, color: c.text }}>
+                      {tx('جميع الورديات والفواتير والحركات السابقة تبقى محفوظة دون إعادة احتساب')}
+                    </Text>
+                    <AppBadge
+                      label={
+                        preview.historical_guarantee.historical_records_preserved === false
+                          ? tx('يتطلب مراجعة')
+                          : tx('محفوظة بالكامل')
+                      }
+                      tone={preview.historical_guarantee.historical_records_preserved === false ? 'danger' : 'success'}
+                    />
+                  </View>
+                </MadarSurface>
+              </MadarSection>
+            ) : null}
+
+            {preview?.readiness?.checks?.length ? (
+              <MadarSection title={tx('فحوصات الجاهزية التفصيلية')}>
+                <MadarSurface padded={false}>
+                  {preview.readiness.checks.map((chk, idx) => (
+                    <EntityRow
+                      key={chk.code}
+                      primary={readinessCheckLabel(chk.code)}
+                      secondary={chk.message ?? undefined}
+                      badgeLabel={readinessStatusLabel(chk.status)}
+                      badgeTone={chk.status === 'PASS' ? 'success' : chk.status === 'WARNING' ? 'warning' : 'danger'}
+                      showDivider={idx < (preview.readiness.checks?.length ?? 0) - 1}
+                    />
+                  ))}
+                </MadarSurface>
+              </MadarSection>
+            ) : null}
+          </>
+        )}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={adoptConfirmOpen}
+        title={tx('اعتماد الخزينة الحالية')}
+        message={`${tx('سيتم ربط الخزينة')} (${String(vaultPreview.vault_name ?? preview?.current_state?.vault_name ?? '—')}) ${tx('برصيدها الحالي')} (${String(vaultPreview.legacy_calculated_balance ?? preview?.current_state?.vault_balance ?? '0')}) ${tx('دون المساس بالسجلات التاريخية أو إنشاء إيرادات وهمية.')}`}
+        confirmLabel={tx('تأكيد الاعتماد')}
+        loading={busy}
+        onConfirm={() => void handleAdoptLegacyVault()}
+        onCancel={() => setAdoptConfirmOpen(false)}
+      />
 
       <ConfirmDialog
         visible={confirmOpen}

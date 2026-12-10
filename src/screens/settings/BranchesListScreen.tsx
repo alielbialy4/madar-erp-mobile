@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { ListScreenLayout } from '@/components/layout';
 import { ConfirmDialog } from '@/components/feedback';
-import { AppSelect, AppSwipeRow } from '@/components/ui';
+import { AppButton, AppSelect, AppSwipeRow } from '@/components/ui';
 import { DenseRow } from '@/components/madar';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { ResourceList } from '@/components/lists';
@@ -11,6 +12,8 @@ import { hasPermission } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText } from '@/utils/format';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import type { BranchManageRow } from '@/types/branches';
 import type { SelectOption } from '@/components/ui/AppSelect';
 
@@ -18,6 +21,13 @@ const STATUS_FILTER_OPTS: SelectOption[] = [
   { label: 'كل الحالات', value: 'all' },
   { label: 'نشط', value: 'active' },
   { label: 'غير نشط', value: 'inactive' },
+];
+
+const SORT_OPTS: SelectOption[] = [
+  { label: 'الاسم (أ-ي)', value: 'name_asc' },
+  { label: 'الاسم (ي-أ)', value: 'name_desc' },
+  { label: 'الكود (أ-ي)', value: 'code_asc' },
+  { label: 'الحالة', value: 'status' },
 ];
 
 export function BranchesListScreen({ navigation }: { navigation: any }) {
@@ -30,6 +40,7 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('name_asc');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -53,21 +64,33 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
   }, [load]);
 
   const filtered = useMemo(() => {
-    let rows = items;
+    let rows = [...items];
     if (statusFilter !== 'all') {
       rows = rows.filter((b) => b.status === statusFilter);
     }
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (b) =>
-        b.name.toLowerCase().includes(q) ||
-        b.code.toLowerCase().includes(q) ||
-        (b.location ?? '').toLowerCase().includes(q) ||
-        (b.default_warehouse?.name ?? '').toLowerCase().includes(q) ||
-        (b.default_vault?.name ?? '').toLowerCase().includes(q),
-    );
-  }, [items, search, statusFilter]);
+    if (q) {
+      rows = rows.filter(
+        (b) =>
+          b.name.toLowerCase().includes(q) ||
+          b.code.toLowerCase().includes(q) ||
+          (b.location ?? '').toLowerCase().includes(q) ||
+          (b.address ?? '').toLowerCase().includes(q) ||
+          (b.default_warehouse?.name ?? '').toLowerCase().includes(q) ||
+          (b.default_vault?.name ?? '').toLowerCase().includes(q),
+      );
+    }
+    rows.sort((a, b) => {
+      if (sortBy === 'name_desc') return (b.name || '').localeCompare(a.name || '');
+      if (sortBy === 'code_asc') return (a.code || '').localeCompare(b.code || '');
+      if (sortBy === 'status') {
+        if (a.status === b.status) return (a.name || '').localeCompare(b.name || '');
+        return a.status === 'active' ? -1 : 1;
+      }
+      return (a.name || '').localeCompare(b.name || '');
+    });
+    return rows;
+  }, [items, search, statusFilter, sortBy]);
 
   const toggleStatus = async (branch: BranchManageRow) => {
     if (!canManage) return;
@@ -107,7 +130,28 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
       onRefresh={() => void load(true)}
       refreshing={refreshing}
       fab={canManage ? { onPress: () => navigation.navigate('BranchForm', {}), label: 'فرع جديد' } : undefined}
-      filters={<AppSelect label="الحالة" value={statusFilter} options={STATUS_FILTER_OPTS} onChange={setStatusFilter} />}
+      filters={
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-end' }}>
+          <View style={{ minWidth: 140, flex: 1 }}>
+            <AppSelect label="الحالة" value={statusFilter} options={STATUS_FILTER_OPTS} onChange={setStatusFilter} />
+          </View>
+          <View style={{ minWidth: 140, flex: 1 }}>
+            <AppSelect label="الترتيب" value={sortBy} options={SORT_OPTS} onChange={setSortBy} />
+          </View>
+          {(statusFilter !== 'all' || search.trim() !== '' || sortBy !== 'name_asc') ? (
+            <AppButton
+              title="إعادة ضبط"
+              variant="ghost"
+              size="sm"
+              onPress={() => {
+                setSearch('');
+                setStatusFilter('all');
+                setSortBy('name_asc');
+              }}
+            />
+          ) : null}
+        </View>
+      }
       hero={{
         eyebrow: 'الإعدادات',
         title: 'إدارة الفروع',
@@ -129,12 +173,19 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
         renderItem={({ item }) => {
           const row = item as unknown as BranchManageRow;
           const inactive = row.status === 'inactive';
+          const isMulti = row.register_mode === 'multi_register';
           const card = (
             <DenseRow
               primary={asText(row.name, 'فرع')}
               secondary={`${asText(row.code)}${row.location ? ` · ${row.location}` : ''}`}
               meta={[row.default_warehouse?.name, row.default_vault?.name].filter(Boolean).join(' · ') || undefined}
-              status={<AppBadge label={inactive ? 'غير نشط' : 'نشط'} tone={inactive ? 'warning' : 'success'} />}
+              status={
+                <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                  {row.is_main ? <AppBadge label="رئيسي" tone="info" /> : null}
+                  <AppBadge label={isMulti ? 'أدراج متعددة' : 'درج مشترك'} tone={isMulti ? 'info' : 'neutral'} />
+                  <AppBadge label={inactive ? 'غير نشط' : 'نشط'} tone={inactive ? 'warning' : 'success'} />
+                </View>
+              }
               onPress={() => navigation.navigate('BranchDetail', { id: String(row.id) })}
             />
           );

@@ -7,12 +7,13 @@ import { SwitchRow } from '@/components/forms/FormSection';
 import {
   AppBadge,
   AppButton,
+  AppDecimalValueInput,
   AppIconButton,
   AppInput,
   AppSelect,
   AppText as Text,
 } from '@/components/ui';
-import { AppEmptyState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
+import { AppBanner, AppEmptyState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
 import { DenseRow, MadarSurface } from '@/components/madar';
 import { productsAPI } from '@/api/products';
 import {
@@ -22,7 +23,7 @@ import {
 } from '@/api/salesChannels';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
-import { canUseGlobalView } from '@/utils/permissions';
+import { canUseGlobalView, hasFeature, hasPermission } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -72,13 +73,17 @@ export function SalesChannelsScreen({
   navigation: { goBack: () => void; canGoBack?: () => boolean };
 }) {
   const c = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const branches = useBranchStore((s) => s.branches);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
 
+  const canManageChannels = hasPermission(user, 'manage_sales_channels');
+  const featureAllowed = hasFeature(user, 'sales_channels');
+  const canAccess = canManageChannels && featureAllowed;
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const canSeeGlobal = canUseGlobalView(user);
   const useMultiBranchView = Boolean(viewMode === 'global' && canSeeGlobal);
 
@@ -116,7 +121,7 @@ export function SalesChannelsScreen({
 
   const load = useCallback(async () => {
     const requestId = ++loadRequestIdRef.current;
-    if (scopedBranches.length === 0) {
+    if (!canAccess || scopedBranches.length === 0) {
       setChannels([]);
       setBranchRows({});
       setDrafts({});
@@ -128,7 +133,7 @@ export function SalesChannelsScreen({
     try {
       const productBranchId = String(scopedBranches[0]!.id);
       const [productResult, ...settingsResults] = await Promise.all([
-        productsAPI.getAll({ per_page: 500, page: 1, active: 1, branch_id: productBranchId }),
+        productsAPI.getAll({ per_page: 1000, page: 1, active: 1, branch_id: productBranchId }),
         ...scopedBranches.map((b) => salesChannelsAPI.getSettings(String(b.id))),
       ]);
 
@@ -137,11 +142,14 @@ export function SalesChannelsScreen({
       const productRows = extractArray<Product>(productResult);
       setProducts(
         productRows
-          .map((row) => ({
-            id: Number(row.id),
-            name: String(row.name ?? ''),
-            code: row.barcode ? String(row.barcode) : null,
-          }))
+          .map((row) => {
+            const rawCode = (row as { code?: string | null }).code ?? row.barcode ?? null;
+            return {
+              id: Number(row.id),
+              name: String(row.name ?? ''),
+              code: rawCode ? String(rawCode) : null,
+            };
+          })
           .filter((r) => r.id > 0),
       );
 
@@ -196,7 +204,7 @@ export function SalesChannelsScreen({
     } finally {
       if (requestId === loadRequestIdRef.current) setLoading(false);
     }
-  }, [scopedBranches, toast]);
+  }, [canAccess, scopedBranches, toast]);
 
   useEffect(() => {
     void load();
@@ -287,6 +295,11 @@ export function SalesChannelsScreen({
     }
   };
 
+  const productById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products],
+  );
+
   const productOptions = useMemo(
     () => [
       { value: '', label: t('salesChannels.chooseProduct', { defaultValue: 'اختر منتجاً...' }) },
@@ -298,6 +311,44 @@ export function SalesChannelsScreen({
     [products, t],
   );
 
+  const subtitleText = useMultiBranchView
+    ? lang.startsWith('fr')
+      ? `Gestion des canaux de vente sur ${scopedBranches.length} succursales`
+      : lang.startsWith('en')
+        ? `Manage sales channels and custom prices across ${scopedBranches.length} branches`
+        : `إدارة قنوات البيع والأسعار المخصصة عبر ${scopedBranches.length} فروع`
+    : lang.startsWith('fr')
+      ? `Gestion des canaux pour ${scopedBranches[0]?.name ?? '—'}`
+      : lang.startsWith('en')
+        ? `Manage sales channels for ${scopedBranches[0]?.name ?? '—'}`
+        : `إدارة قنوات البيع لفرع ${scopedBranches[0]?.name ?? '—'}`;
+
+  if (!canAccess) {
+    return (
+      <AppScreen title={t('salesChannels.title', { defaultValue: 'قنوات البيع' })} noHeader>
+        <ModuleHeader
+          eyebrow={t('nav.system', { defaultValue: 'النظام والإعدادات' })}
+          title={t('salesChannels.title', { defaultValue: 'قنوات البيع' })}
+          subtitle={subtitleText}
+          onBack={navigation.canGoBack?.() !== false ? navigation.goBack : undefined}
+          compact
+        />
+        <AppBanner
+          tone="warning"
+          message={
+            !featureAllowed
+              ? t('salesChannels.featureUnavailable', {
+                  defaultValue: 'ميزة قنوات البيع غير مفعّلة في باقة الاشتراك الحالية.',
+                })
+              : t('salesChannels.permissionDenied', {
+                  defaultValue: 'تتطلب هذه الشاشة صلاحية إدارة قنوات البيع.',
+                })
+          }
+        />
+      </AppScreen>
+    );
+  }
+
   return (
     <AppScreen
       title={t('salesChannels.title', { defaultValue: 'قنوات البيع' })}
@@ -308,11 +359,7 @@ export function SalesChannelsScreen({
       <ModuleHeader
         eyebrow={t('nav.system', { defaultValue: 'النظام والإعدادات' })}
         title={t('salesChannels.title', { defaultValue: 'قنوات البيع' })}
-        subtitle={
-          useMultiBranchView
-            ? `إدارة قنوات البيع والأسعار المخصصة عبر ${scopedBranches.length} فروع`
-            : `إدارة قنوات البيع لفرع ${scopedBranches[0]?.name ?? '—'}`
-        }
+        subtitle={subtitleText}
         onBack={navigation.canGoBack?.() !== false ? navigation.goBack : undefined}
         onRefresh={() => void load()}
         refreshing={loading}
@@ -397,7 +444,7 @@ export function SalesChannelsScreen({
                 <AppBadge
                   label={
                     useMultiBranchView
-                      ? `${enabledCount}/${rows.length} مفعل`
+                      ? `${enabledCount}/${rows.length} ${t('salesChannels.enabled', { defaultValue: 'مفعل' })}`
                       : enabledCount > 0
                         ? t('salesChannels.enabled', { defaultValue: 'مفعل' })
                         : t('salesChannels.disabled', { defaultValue: 'معطل' })
@@ -427,13 +474,14 @@ export function SalesChannelsScreen({
                       />
                       <View style={styles.markupRow}>
                         <View style={{ flex: 1, minWidth: 140 }}>
-                          <AppInput
+                          <AppDecimalValueInput
                             label={t('salesChannels.markupPercent', { defaultValue: 'نسبة الزيادة (%)' })}
-                            value={String(draft.markup_percent)}
-                            onChangeText={(v) =>
-                              updateDraft(channel.id, row.branchId, { markup_percent: Number(v) || 0 })
+                            value={draft.markup_percent}
+                            onChangeValue={(v) =>
+                              updateDraft(channel.id, row.branchId, {
+                                markup_percent: Math.max(0, Math.min(1000, v ?? 0)),
+                              })
                             }
-                            keyboardType="decimal-pad"
                           />
                         </View>
                         <AppButton
@@ -501,14 +549,14 @@ export function SalesChannelsScreen({
                         <DenseRow
                           key={ov.product_id}
                           showDivider={idx < overrides.length - 1}
-                          primary={ov.product_name || `#${ov.product_id}`}
+                          primary={ov.product_name || productById.get(ov.product_id)?.name || `#${ov.product_id}`}
                           secondary={money(ov.price)}
                           trailing={
                             <AppIconButton
                               icon="delete-outline"
                               variant="danger"
                               size={18}
-                              accessibilityLabel="حذف السعر المخصص"
+                              accessibilityLabel={t('salesChannels.removeOverride', { defaultValue: 'حذف السعر المخصص' })}
                               onPress={() => void handleClearOverridePrice(channel.id, ov.product_id)}
                             />
                           }

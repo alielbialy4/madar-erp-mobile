@@ -273,11 +273,19 @@ export function RegisterManagerDashboardScreen({
                 <View style={{ gap: spacing.xs }}>
                   {(rollup?.sessions ?? []).map((s) => {
                     const isOpen = s.status === 'open';
-                    const shortage = Number(s.effective_variance ?? s.variance ?? 0) < 0
-                      ? Math.abs(Number(s.effective_variance ?? s.variance))
+                    const isForceClosed =
+                      s.status === 'force_closed' || Boolean((s as { forced_close?: boolean }).forced_close);
+                    const rawSessionVariance = s.effective_variance ?? s.variance;
+                    const hasVarianceNumber =
+                      rawSessionVariance !== null &&
+                      rawSessionVariance !== undefined &&
+                      rawSessionVariance !== '' &&
+                      Number.isFinite(Number(rawSessionVariance));
+                    const shortage = hasVarianceNumber && Number(rawSessionVariance) < 0
+                      ? Math.abs(Number(rawSessionVariance))
                       : 0;
-                    const overage = Number(s.effective_variance ?? s.variance ?? 0) > 0
-                      ? Number(s.effective_variance ?? s.variance)
+                    const overage = hasVarianceNumber && Number(rawSessionVariance) > 0
+                      ? Number(rawSessionVariance)
                       : 0;
                     const needsReview = Boolean(s.metrics?.needs_reconciliation_review);
                     return (
@@ -292,9 +300,12 @@ export function RegisterManagerDashboardScreen({
                         ].filter(Boolean).join(' · ')}
                         status={
                           <View style={styles.badgeRow}>
+                            {isForceClosed ? <AppBadge label="إغلاق قسري" tone="danger" /> : null}
                             {needsReview ? <AppBadge label="مراجعة" tone="warning" /> : null}
                             {isOpen ? (
                               <AppBadge label="مفتوحة" tone="info" />
+                            ) : !hasVarianceNumber ? (
+                              <AppBadge label="غير متاح" tone="neutral" />
                             ) : shortage > 0 ? (
                               <AppBadge label={`عجز ${moneyOrDash(shortage)}`} tone="danger" />
                             ) : overage > 0 ? (

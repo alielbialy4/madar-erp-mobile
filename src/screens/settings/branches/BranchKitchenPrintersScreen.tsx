@@ -16,7 +16,7 @@ import {
 } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppErrorState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
+import { AppErrorState, AppInlineAlert, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import {
   getServerPrinterMap,
   mapServerPrinterToLocal,
@@ -62,6 +62,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<KitchenPrinterPayload | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<KitchenPrinter | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -149,6 +150,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
         name: draft.name.trim(),
         printer_name: draft.printer_name.trim(),
         copies_count: Math.max(1, Math.min(5, Number(draft.copies_count) || 1)),
+        sort_order: Math.max(0, Number(draft.sort_order) || 0),
         notes: (draft.notes || '').trim() || null,
       };
       if (editingId) {
@@ -176,9 +178,32 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
     try {
       await kitchenPrintersAPI.remove(printer.id);
       toast.success('تم حذف الطابعة');
+      setDeleteTarget(null);
       if (editingId === printer.id) cancelEdit();
       setLoading(true);
       setError(null);
+      await load();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleActive = async (printer: KitchenPrinter) => {
+    if (!canManage) return;
+    setSaving(true);
+    try {
+      await kitchenPrintersAPI.update(printer.id, {
+        name: printer.name,
+        printer_name: printer.printer_name,
+        is_active: !printer.is_active,
+        auto_print_enabled: printer.auto_print_enabled,
+        copies_count: printer.copies_count,
+        sort_order: printer.sort_order,
+        notes: printer.notes ?? null,
+      });
+      toast.success(printer.is_active ? 'تم تعطيل الطابعة' : 'تم تفعيل الطابعة');
       await load();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -291,6 +316,14 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
               keyboardType="number-pad"
             />
             <AppInput
+              label="ترتيب العرض"
+              value={String(draft.sort_order ?? 0)}
+              onChangeText={(t) =>
+                setDraft((d) => (d ? { ...d, sort_order: parseInt(t.replace(/\D/g, ''), 10) || 0 } : d))
+              }
+              keyboardType="number-pad"
+            />
+            <AppInput
               label="ملاحظات"
               value={draft.notes ?? ''}
               onChangeText={(t) => setDraft((d) => (d ? { ...d, notes: t } : d))}
@@ -320,10 +353,19 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
           </MadarSurface>
         ) : (
           printers.map((printer) => (
-            <MadarSurface key={printer.id}>
+            <MadarSurface key={printer.id} style={{ gap: spacing.sm }}>
               <AppListItem
                 title={printer.name}
-                subtitle={`${printer.printer_name} · ${printer.is_active ? 'نشطة' : 'معطّلة'}`}
+                subtitle={[
+                  printer.printer_name,
+                  printer.is_active ? 'نشطة' : 'معطّلة',
+                  printer.auto_print_enabled ? 'طباعة تلقائية' : 'طباعة يدوية',
+                  `النسخ: ${printer.copies_count ?? 1}`,
+                  `الترتيب: ${printer.sort_order ?? 0}`,
+                  printer.notes ? `ملاحظة: ${printer.notes}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 onPress={canManage ? () => startEdit(printer) : undefined}
               />
               <AppSelect
@@ -333,17 +375,45 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
                 onChange={(v) => void onMapLocal(printer.id, v)}
               />
               {canManage ? (
-                <AppButton
-                  title="حذف"
-                  variant="danger"
-                  onPress={() => void remove(printer)}
-                  loading={saving}
-                />
+                <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                  <AppButton
+                    title="تعديل"
+                    size="sm"
+                    variant="outline"
+                    onPress={() => startEdit(printer)}
+                  />
+                  <AppButton
+                    title={printer.is_active ? 'تعطيل' : 'تفعيل'}
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => void toggleActive(printer)}
+                    loading={saving}
+                  />
+                  <AppButton
+                    title="حذف"
+                    size="sm"
+                    variant="danger"
+                    onPress={() => setDeleteTarget(printer)}
+                    disabled={saving}
+                  />
+                </View>
               ) : null}
             </MadarSurface>
           ))
         )}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={Boolean(deleteTarget)}
+        title="حذف طابعة المطبخ"
+        message={deleteTarget ? `هل أنت متأكد من حذف طابعة «${deleteTarget.name}»؟` : ''}
+        confirmLabel="حذف"
+        loading={saving}
+        onConfirm={() => {
+          if (deleteTarget) void remove(deleteTarget);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </ListScreenLayout>
   );
 }

@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { ListScreenLayout } from '@/components/layout';
-import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
+import { AppBadge, AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
 import { AttentionBand, DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useBranchPrintSummary } from '@/hooks/useBranchPrintSummary';
+import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { hasFeature } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { money } from '@/utils/format';
@@ -20,6 +22,8 @@ type Props = NativeStackScreenProps<MoreStackParamList, 'BranchDetail'>;
 
 export function BranchDetailScreen({ route, navigation }: Props) {
   const id = String(route.params?.id ?? '');
+  const user = useAuthStore((s) => s.user);
+  const multiRegisterFeature = hasFeature(user, 'multi_register');
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const switchBranch = useBranchStore((s) => s.switchBranch);
   const printSummary = useBranchPrintSummary(id);
@@ -53,6 +57,7 @@ export function BranchDetailScreen({ route, navigation }: Props) {
 
   const isActivePos = activeBranch?.id === id;
   const statusLabel = branch?.status === 'inactive' ? 'غير نشط' : 'نشط';
+  const isMultiRegister = branch?.register_mode === 'multi_register';
 
   const statusLine = printSummary.loading
     ? 'جاري تحميل حالة الطباعة…'
@@ -96,6 +101,14 @@ export function BranchDetailScreen({ route, navigation }: Props) {
       }}
     >
       <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+          <AppBadge label={statusLabel} tone={branch?.status === 'inactive' ? 'warning' : 'success'} />
+          {branch?.is_main ? <AppBadge label="فرع رئيسي" tone="info" /> : null}
+          <AppBadge
+            label={isMultiRegister ? 'وضع الأدراج المتعددة' : 'وضع الدرج المشترك'}
+            tone={isMultiRegister ? 'info' : 'neutral'}
+          />
+        </View>
         {!isActivePos ? (
           <AppButton
             title="تفعيل كفرع POS النشط"
@@ -132,24 +145,30 @@ export function BranchDetailScreen({ route, navigation }: Props) {
             onPress={() => navigation.navigate('BranchPosSettings', { id })}
             showDivider
           />
-          <DenseRow
-            primary="أجهزة الكاشير"
-            secondary="إدارة نقاط البيع والربط بالأدراج"
-            onPress={() => navigation.navigate('BranchRegisters', { id, name: branch?.name })}
-            showDivider
-          />
-          <DenseRow
-            primary="ترقية تعدد الأجهزة"
-            secondary="معالج تجهيز الأجهزة والأدراج للفرع"
-            onPress={() => navigation.navigate('BranchMultiRegisterUpgrade', { id, name: branch?.name })}
-            showDivider
-          />
-          <DenseRow
-            primary="تبديل وضع أجهزة الكاشير"
-            secondary="فحص الجاهزية وسجل التحولات"
-            onPress={() => navigation.navigate('MultiRegisterCutover', { id, name: branch?.name })}
-            showDivider
-          />
+          {(multiRegisterFeature || isMultiRegister) ? (
+            <DenseRow
+              primary="أجهزة الكاشير"
+              secondary="إدارة نقاط البيع والربط بالأدراج"
+              onPress={() => navigation.navigate('BranchRegisters', { id, name: branch?.name })}
+              showDivider
+            />
+          ) : null}
+          {multiRegisterFeature && !isMultiRegister ? (
+            <DenseRow
+              primary="ترقية تعدد الأجهزة"
+              secondary="معالج تجهيز الأجهزة والأدراج للفرع"
+              onPress={() => navigation.navigate('BranchMultiRegisterUpgrade', { id, name: branch?.name })}
+              showDivider
+            />
+          ) : null}
+          {(multiRegisterFeature || isMultiRegister) ? (
+            <DenseRow
+              primary="تبديل وضع أجهزة الكاشير"
+              secondary="فحص الجاهزية وسجل التحولات"
+              onPress={() => navigation.navigate('MultiRegisterCutover', { id, name: branch?.name })}
+              showDivider
+            />
+          ) : null}
           <DenseRow
             primary="الطباعة والإيصالات"
             secondary={statusLine}
@@ -171,11 +190,39 @@ export function BranchDetailScreen({ route, navigation }: Props) {
               <AppListItem title="العنوان" subtitle={branch.address ?? '—'} />
               <AppListItem title="هاتف" subtitle={branch.contact_info?.phone ?? branch.phone ?? '—'} />
               <AppListItem title="بريد" subtitle={branch.contact_info?.email ?? branch.email ?? '—'} />
-              <AppListItem title="المخزن الافتراضي" subtitle={branch.default_warehouse?.name ?? '—'} />
-              <AppListItem title="الخزينة الافتراضية" subtitle={branch.default_vault?.name ?? '—'} />
+              <AppListItem title="المخزن الافتراضي" subtitle={branch.default_warehouse?.name ?? branch.warehouse?.name ?? '—'} />
+              <AppListItem title="الخزينة الافتراضية" subtitle={branch.default_vault?.name ?? branch.vault?.name ?? '—'} />
+              <AppListItem title="عدد المخازن" subtitle={String(branch.warehouses_count ?? branch.warehouses?.length ?? 0)} />
+              <AppListItem title="عدد الخزائن" subtitle={String(branch.vaults_count ?? branch.vaults?.length ?? 0)} />
+              <AppListItem title="الصالات" subtitle={String(branch.dining_halls_count ?? branch.dining_halls?.length ?? 0)} />
               <AppListItem title="الطاولات" subtitle={String(branch.dining_tables_count ?? 0)} />
+              <AppListItem title="الأقسام" subtitle={String(branch.sections_count ?? branch.sections?.length ?? 0)} />
               <AppListItem title="الموظفين" subtitle={String(branch.users_count ?? 0)} />
               <AppListItem title="فرع رئيسي" subtitle={branch.is_main ? 'نعم' : 'لا'} />
+              {branch.warehouses && branch.warehouses.length > 0 ? (
+                <AppListItem
+                  title="المخازن المرتبطة"
+                  subtitle={branch.warehouses.map((w) => `${w.name} (${w.code})`).join(' · ')}
+                />
+              ) : null}
+              {branch.vaults && branch.vaults.length > 0 ? (
+                <AppListItem
+                  title="الخزائن المرتبطة"
+                  subtitle={branch.vaults.map((v) => v.name).join(' · ')}
+                />
+              ) : null}
+              {branch.dining_halls && branch.dining_halls.length > 0 ? (
+                <AppListItem
+                  title="صالات الطعام"
+                  subtitle={branch.dining_halls.map((h) => `${h.name} (${h.tables?.length ?? 0})`).join(' · ')}
+                />
+              ) : null}
+              {branch.sections && branch.sections.length > 0 ? (
+                <AppListItem
+                  title="أقسام الفرع"
+                  subtitle={branch.sections.map((s) => s.name).join(' · ')}
+                />
+              ) : null}
             </MadarSurface>
           </MadarSection>
         ) : null}

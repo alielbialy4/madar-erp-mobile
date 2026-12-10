@@ -222,6 +222,18 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
       {loading && registers.length === 0 ? <AppLoadingState /> : null}
       {error && registers.length === 0 ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
       <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+        <MadarSection title="خزينة الفرع المرتبطة">
+          <MadarSurface>
+            <EntityRow
+              primary={branch?.default_vault?.name ?? branch?.vault?.name ?? 'لم تُحدَّد خزينة افتراضية'}
+              secondary={`وضع التشغيل: ${multiRegisterActive ? 'تعدد أجهزة الكاشير والأدراج' : 'الدرج المشترك للفرع'}`}
+              badgeLabel={multiRegisterActive ? 'أدراج متعددة' : 'درج مشترك'}
+              badgeTone={multiRegisterActive ? 'info' : 'warning'}
+              showDivider={false}
+            />
+          </MadarSurface>
+        </MadarSection>
+
         {!multiRegisterActive && !loading ? (
           <AttentionBand
             title="وضع الدرج المشترك"
@@ -230,6 +242,19 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
                 id: 'legacy-mode',
                 title: 'الفرع يعمل حالياً بنظام الدرج المشترك. تفعيل الأجهزة المتعددة يتم بعد ترقية وضع الفرع.',
                 tone: 'warning',
+              },
+            ]}
+          />
+        ) : null}
+
+        {multiRegisterActive && activeCount === 0 && !loading ? (
+          <AttentionBand
+            title="لا توجد أجهزة كاشير نشطة"
+            items={[
+              {
+                id: 'no-active-registers',
+                title: 'جميع أجهزة الكاشير معطّلة أو لا توجد أجهزة مسجلة؛ لن يتمكن الكاشير من فتح جلسة درج جديدة حتى تفعيل جهاز واحد على الأقل.',
+                tone: 'danger',
               },
             ]}
           />
@@ -247,28 +272,62 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
             <MadarSurface padded={false}>
               {registers.map((reg, index) => {
                 const pairedHere = Boolean(deviceUuid && reg.paired_device_uuid === deviceUuid);
+                const deviceLabel = (reg as { device_label?: string | null }).device_label;
+                const drawerFaId =
+                  reg.drawer?.financial_account_id ??
+                  (reg as { cash_drawer_financial_account_id?: string | null }).cash_drawer_financial_account_id ??
+                  null;
                 const subtitleParts = [
                   `كود: ${reg.code}`,
                   reg.drawer?.name ? `الدرج: ${reg.drawer.name}` : 'بدون درج',
+                  drawerFaId ? `حساب: ${String(drawerFaId).slice(0, 8)}` : null,
                   reg.drawer?.current_balance != null ? money(reg.drawer.current_balance) : null,
                 ].filter(Boolean);
                 const metaParts = [
-                  pairedHere ? 'مقترن بهذا الجهاز' : reg.paired_device_uuid ? 'مقترن بجهاز آخر' : 'غير مقترن',
+                  pairedHere
+                    ? `مقترن بهذا الجهاز${deviceLabel ? ` (${deviceLabel})` : ''}`
+                    : reg.paired_device_uuid
+                      ? `مقترن بجهاز آخر${deviceLabel ? ` (${deviceLabel})` : ''}`
+                      : 'غير مقترن',
                   reg.current_session
                     ? `جلسة مفتوحة${reg.current_session.cashier?.name ? ` (${reg.current_session.cashier.name})` : ''}`
                     : 'بدون جلسة مفتوحة',
                 ];
                 return (
-                  <EntityRow
-                    key={reg.uuid}
-                    primary={reg.name}
-                    secondary={subtitleParts.join(' · ')}
-                    meta={metaParts.join(' · ')}
-                    badgeLabel={reg.is_active ? 'نشط' : 'معطل'}
-                    badgeTone={reg.is_active ? 'success' : 'warning'}
-                    showDivider={index < registers.length - 1}
-                    onPress={canManage ? () => openEdit(reg) : undefined}
-                  />
+                  <View key={reg.uuid}>
+                    <EntityRow
+                      primary={reg.name}
+                      secondary={subtitleParts.join(' · ')}
+                      meta={metaParts.join(' · ')}
+                      badgeLabel={reg.is_active ? 'نشط' : 'معطل'}
+                      badgeTone={reg.is_active ? 'success' : 'warning'}
+                      showDivider={!reg.current_session && index < registers.length - 1}
+                      onPress={
+                        canManage
+                          ? () => openEdit(reg)
+                          : reg.current_session
+                            ? () => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid })
+                            : undefined
+                      }
+                    />
+                    {reg.current_session ? (
+                      <View
+                        style={{
+                          ...flexRow,
+                          justifyContent: 'flex-end',
+                          paddingHorizontal: spacing.md,
+                          paddingBottom: spacing.sm,
+                        }}
+                      >
+                        <AppButton
+                          title="تفاصيل الجلسة المفتوحة"
+                          size="sm"
+                          variant="ghost"
+                          onPress={() => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid })}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
                 );
               })}
             </MadarSurface>
@@ -318,6 +377,17 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
                 style={{ flex: 1 }}
               />
             </View>
+            {editing.current_session ? (
+              <AppButton
+                title="عرض تفاصيل الجلسة المفتوحة"
+                variant="secondary"
+                onPress={() => {
+                  const sessionId = editing.current_session!.uuid;
+                  setEditing(null);
+                  navigation.navigate('RegisterSessionDetail', { id: sessionId });
+                }}
+              />
+            ) : null}
           </View>
         ) : null}
       </AppBottomSheet>

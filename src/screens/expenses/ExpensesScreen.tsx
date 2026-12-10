@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import type { ApiEnvelope, ListParams } from '@/types/api';
+import type { ApiEnvelope, ListParams, Vault } from '@/types/api';
 import type { Expense, ExpenseCategory } from '@/types/expenses';
+import type { ShiftFilterUser, ShiftListRow } from '@/types/shifts';
 import { expensesAPI } from '@/api/expenses';
+import { shiftsAPI } from '@/api/shifts';
+import { vaultsAPI } from '@/api/vaults';
+import { formatShiftLabel } from '@/utils/shiftLabel';
 import { HeroActionChip, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { AppButton } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
@@ -56,6 +60,9 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
   const [filters, setFilters] = useState<ExpenseListFilters>({ ...EMPTY_EXPENSE_FILTERS });
   const [filterOpen, setFilterOpen] = useState(false);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
+  const [vaultOptions, setVaultOptions] = useState<{ label: string; value: string }[]>([]);
+  const [shiftOptions, setShiftOptions] = useState<{ label: string; value: string }[]>([]);
+  const [userOptions, setUserOptions] = useState<{ label: string; value: string }[]>([]);
   const [summary, setSummary] = useState<{ total: number; count: number }>({ total: 0, count: 0 });
   const [focusVersion, setFocusVersion] = useState(0);
   const debouncedQuery = useDebouncedValue(query);
@@ -77,9 +84,63 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
     setFocusVersion((version) => version + 1);
   }, []));
 
+  const effectiveFilterBranchId = globalView ? filters.branch_id || undefined : activeBranch?.id;
+
+  useEffect(() => {
+    let alive = true;
+    vaultsAPI
+      .list({ active_only: false, ...(effectiveFilterBranchId ? { branch_id: effectiveFilterBranchId } : {}) })
+      .then((res) => {
+        if (!alive) return;
+        const rows = extractArray<Vault>(res);
+        setVaultOptions(
+          rows.map((v) => ({
+            label: v.code ? `${v.name} (${v.code})` : v.name,
+            value: String(v.id),
+          })),
+        );
+      })
+      .catch(() => {
+        if (alive) setVaultOptions([]);
+      });
+    shiftsAPI
+      .list({ per_page: 50, ...(effectiveFilterBranchId ? { branch_id: effectiveFilterBranchId } : {}) })
+      .then((res) => {
+        if (!alive) return;
+        const rows = extractArray<ShiftListRow>(res);
+        setShiftOptions(
+          rows.map((s) => ({
+            label: formatShiftLabel(s, s.id, s.branch?.name),
+            value: String(s.id),
+          })),
+        );
+      })
+      .catch(() => {
+        if (alive) setShiftOptions([]);
+      });
+    shiftsAPI
+      .filterUsers(effectiveFilterBranchId ? { branch_id: effectiveFilterBranchId } : undefined)
+      .then((res) => {
+        if (!alive) return;
+        const rows = extractArray<ShiftFilterUser>(res);
+        setUserOptions(rows.map((u) => ({ label: u.name, value: String(u.id) })));
+      })
+      .catch(() => {
+        if (alive) setUserOptions([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [effectiveFilterBranchId]);
+
+  const [sortBy, sortDir] = (filters.sort_option || 'expense_date:desc').split(':') as [string, 'asc' | 'desc'];
+
   const listParams = useMemo<ListParams>(() => ({
     ...(debouncedQuery.trim() ? { search: debouncedQuery.trim() } : {}),
     ...(filters.expense_category_id ? { expense_category_id: filters.expense_category_id } : {}),
+    ...(filters.vault_id ? { vault_id: filters.vault_id } : {}),
+    ...(filters.shift_id ? { shift_id: filters.shift_id } : {}),
+    ...(filters.user_id ? { user_id: filters.user_id } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.cash_source ? { cash_source: filters.cash_source } : {}),
     ...(filters.from_date ? { from_date: filters.from_date } : {}),
@@ -91,10 +152,10 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
       : !globalView && activeBranch?.id
         ? { branch_id: activeBranch.id }
         : {}),
-    sort_by: 'expense_date',
-    sort_dir: 'desc',
+    sort_by: sortBy || 'expense_date',
+    sort_dir: sortDir || 'desc',
     focus_version: focusVersion,
-  }), [activeBranch, debouncedQuery, filters, focusVersion, globalView]);
+  }), [activeBranch, debouncedQuery, filters, focusVersion, globalView, sortBy, sortDir]);
 
   const loader = useCallback(async (params: ListParams): Promise<ApiEnvelope<Expense[]>> => {
     const requestParams = { ...params };
@@ -228,6 +289,9 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
         filters={filters}
         categories={categories}
         branches={branches}
+        vaultOptions={vaultOptions}
+        shiftOptions={shiftOptions}
+        userOptions={userOptions}
         showBranch={globalView}
         onClose={() => setFilterOpen(false)}
         onApply={setFilters}

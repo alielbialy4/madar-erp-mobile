@@ -17,6 +17,15 @@ export type ShiftListRow = {
   status: string;
   notes?: string | null;
   drawer_balance?: string | null;
+  mode?: 'legacy_shared_drawer' | 'multi_register' | string | null;
+  register_count?: number | null;
+  session_count?: number | null;
+  cashier_count?: number | null;
+  open_session_count?: number | null;
+  total_shortage?: string | number | null;
+  total_overage?: string | number | null;
+  net_variance?: string | number | null;
+  has_individual_variances?: boolean | null;
 };
 
 export type CurrentMeta = {

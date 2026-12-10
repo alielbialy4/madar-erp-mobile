@@ -41,12 +41,41 @@ export type MobileRegisterSession = {
   uuid?: string
   id?: string
   status: string
+  opening_cash?: string | null
   expected_cash?: string
   expected_cash_snapshot?: string
+  current_expected_cash?: string | null
+  original_close_expected?: string | null
   counted_cash?: string | null
+  closing_counted_cash?: string | null
   variance?: string | null
+  raw_variance?: string | null
+  effective_variance?: string | null
+  original_close_variance?: string | null
+  late_sync_cash_delta?: string | null
+  variance_severity?: string | null
+  late_adjustment_count?: number | null
+  needs_reconciliation_review?: boolean | null
+  forced_close?: boolean | null
+  opened_at?: string | null
+  closed_at?: string | null
+  cash_drawer_financial_account_id?: string | null
+  drawer?: { financial_account_id?: string | null; name?: string | null; account_type?: string | null } | null
   register?: { uuid?: string; code?: string; name?: string }
   cashier?: { id?: number; name?: string | null }
+  opened_by?: { id?: number; name?: string | null } | null
+  closed_by?: { id?: number; name?: string | null } | null
+  metrics?: Record<string, string | boolean | null> | null
+  timeline?: Array<{ type: string; at?: string | null; meta?: Record<string, unknown> }> | null
+  adjustments?: Array<{
+    id: string
+    amount: string
+    direction: string
+    reason?: string | null
+    review_status: string
+    review_note?: string | null
+    reviewed_at?: string | null
+  }> | null
 }
 
 export type RegisterReconciliationAdjustment = {
@@ -67,6 +96,8 @@ export type RegisterReconciliationAdjustment = {
   current_expected_cash?: string | null
   original_close_expected?: string | null
   counted_cash?: string | null
+  shortage?: string | number | null
+  overage?: string | number | null
   variance?: string | null
   effective_variance?: string | null
   original_close_variance?: string | null

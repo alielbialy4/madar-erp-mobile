@@ -55,10 +55,39 @@ function CapabilityCell({ label, enabled }: { label: string; enabled?: boolean }
   );
 }
 
-function FinancialTransactionRow({ row }: { row: FinancialAccountTransaction }) {
+function resolveFinancialTxTarget(row: FinancialAccountTransaction): { screen: string; params?: Record<string, unknown> } | null {
+  const raw = row as Record<string, unknown>;
+  const refId = raw.reference_id != null && String(raw.reference_id).trim() !== '' ? String(raw.reference_id) : '';
+  const txType = String(row.transaction_type ?? row.type ?? '');
+  const refType = String(raw.reference_type ?? '').toLowerCase();
+  if (!refId) return null;
+  if (txType === 'sale' || txType === 'sale_payment' || refType.includes('sale')) {
+    return { screen: 'SaleDetail', params: { id: Number(refId) || refId } };
+  }
+  if (txType === 'purchase' || txType === 'purchase_payment' || refType.includes('purchase')) {
+    return { screen: 'PurchaseDetail', params: { id: Number(refId) || refId } };
+  }
+  if (txType === 'expense' || txType === 'expense_payment' || refType.includes('expense')) {
+    const numId = Number(refId);
+    return Number.isFinite(numId) && numId > 0 ? { screen: 'ExpenseDetail', params: { id: numId } } : null;
+  }
+  if (txType === 'refund' || txType === 'refund_payment' || refType.includes('refund')) {
+    return { screen: 'Refunds' };
+  }
+  return null;
+}
+
+function FinancialTransactionRow({
+  row,
+  onOpenSource,
+}: {
+  row: FinancialAccountTransaction;
+  onOpenSource?: (target: { screen: string; params?: Record<string, unknown> }) => void;
+}) {
   const outgoing = row.direction === 'out';
   const directionLabel = outgoing ? 'صادر' : row.direction === 'in' ? 'وارد' : 'حركة';
   const refText = formatVaultReference(row as unknown as Record<string, unknown>);
+  const sourceTarget = resolveFinancialTxTarget(row);
   return (
     <FinancialRow
       primary={vaultTypeLabel(String(row.transaction_type ?? row.type ?? ''))}
@@ -73,6 +102,7 @@ function FinancialTransactionRow({ row }: { row: FinancialAccountTransaction }) 
       currency="ج.م"
       amountPrefix={outgoing ? '−' : '+'}
       amountTone={outgoing ? 'negative' : row.direction === 'in' ? 'positive' : 'default'}
+      onPress={sourceTarget && onOpenSource ? () => onOpenSource(sourceTarget) : undefined}
     />
   );
 }
@@ -115,10 +145,14 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
   const [editAllowSales, setEditAllowSales] = useState(true);
   const [editAllowRefunds, setEditAllowRefunds] = useState(true);
   const [editAllowExpenses, setEditAllowExpenses] = useState(true);
+  const [editAllowPayroll, setEditAllowPayroll] = useState(false);
+  const [editAllowSupplierPayments, setEditAllowSupplierPayments] = useState(false);
+  const [editAllowPurchasePayments, setEditAllowPurchasePayments] = useState(false);
   const [editAllowDeposits, setEditAllowDeposits] = useState(true);
   const [editAllowWithdrawals, setEditAllowWithdrawals] = useState(true);
   const [editAllowTransfers, setEditAllowTransfers] = useState(true);
   const [editAllowAdjust, setEditAllowAdjust] = useState(true);
+  const [editDefaultGlobal, setEditDefaultGlobal] = useState(false);
   const [editNotes, setEditNotes] = useState('');
   const [editSaving, setEditSaving] = useState(false);
   const actionIdempotencyKeyRef = useRef<string | null>(null);
@@ -281,10 +315,14 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
     setEditAllowSales(account.allow_sales !== false);
     setEditAllowRefunds(account.allow_refunds !== false);
     setEditAllowExpenses(account.allow_expenses !== false);
+    setEditAllowPayroll(account.allow_payroll === true);
+    setEditAllowSupplierPayments(account.allow_supplier_payments === true);
+    setEditAllowPurchasePayments(account.allow_purchase_payments === true);
     setEditAllowDeposits(account.allow_deposits !== false);
     setEditAllowWithdrawals(account.allow_withdrawals !== false);
     setEditAllowTransfers(account.allow_transfers !== false);
     setEditAllowAdjust(account.allow_manual_adjustments !== false);
+    setEditDefaultGlobal(account.is_default_global === true);
     setEditNotes(String((account as { notes?: string | null }).notes ?? ''));
     setEditOpen(true);
   };
@@ -311,14 +349,14 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
         branch_scope: editScope,
         branch_ids: editScope === 'selected_branches' ? editBranchIds : [],
         is_active: account.is_active !== false,
-        is_default_global: account.is_default_global === true,
+        is_default_global: editDefaultGlobal,
         allow_negative: rawAccount.allow_negative === true,
         allow_sales: editAllowSales,
         allow_refunds: editAllowRefunds,
         allow_expenses: editAllowExpenses,
-        allow_payroll: account.allow_payroll,
-        allow_supplier_payments: account.allow_supplier_payments,
-        allow_purchase_payments: account.allow_purchase_payments,
+        allow_payroll: editAllowPayroll,
+        allow_supplier_payments: editAllowSupplierPayments,
+        allow_purchase_payments: editAllowPurchasePayments,
         allow_deposits: editAllowDeposits,
         allow_withdrawals: editAllowWithdrawals,
         allow_transfers: editAllowTransfers,
@@ -466,9 +504,13 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                 <CapabilityCell label="مبيعات" enabled={account.allow_sales} />
                 <CapabilityCell label="مرتجعات" enabled={account.allow_refunds} />
                 <CapabilityCell label="مصروفات" enabled={account.allow_expenses} />
+                <CapabilityCell label="رواتب" enabled={account.allow_payroll} />
+                <CapabilityCell label="دفعات موردين" enabled={account.allow_supplier_payments} />
+                <CapabilityCell label="دفعات مشتريات" enabled={account.allow_purchase_payments} />
                 <CapabilityCell label="إيداع" enabled={account.allow_deposits} />
                 <CapabilityCell label="سحب" enabled={account.allow_withdrawals} />
                 <CapabilityCell label="تحويل" enabled={account.allow_transfers} />
+                <CapabilityCell label="تسوية يدوية" enabled={account.allow_manual_adjustments} />
               </View>
               {account.reconciliation ? (
                 <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.warning, backgroundColor: c.surface }}>
@@ -485,7 +527,13 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
               {!transactionsLoading && transactions.length === 0 ? <AppText style={{ ...textStart, color: c.textMuted }}>لا توجد حركات في نطاق الفرع الحالي.</AppText> : null}
               {transactions.length ? (
                 <View style={{ overflow: 'hidden', borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-                  {transactions.map((row) => <FinancialTransactionRow key={String(row.id)} row={row} />)}
+                  {transactions.map((row) => (
+                    <FinancialTransactionRow
+                      key={String(row.id)}
+                      row={row}
+                      onOpenSource={(target) => (navigation as any).navigate(target.screen, target.params)}
+                    />
+                  ))}
                 </View>
               ) : null}
             </View>
@@ -595,9 +643,13 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
           ) : null}
           <AppSectionHeader title="الصلاحيات التشغيلية للحساب" />
           {[
+            { label: 'حساب افتراضي عام', val: editDefaultGlobal, set: setEditDefaultGlobal },
             { label: 'السماح بالمبيعات', val: editAllowSales, set: setEditAllowSales },
             { label: 'السماح بالمرتجعات', val: editAllowRefunds, set: setEditAllowRefunds },
             { label: 'السماح بالمصروفات', val: editAllowExpenses, set: setEditAllowExpenses },
+            { label: 'السماح بالرواتب', val: editAllowPayroll, set: setEditAllowPayroll },
+            { label: 'السماح بدفعات الموردين', val: editAllowSupplierPayments, set: setEditAllowSupplierPayments },
+            { label: 'السماح بدفعات المشتريات', val: editAllowPurchasePayments, set: setEditAllowPurchasePayments },
             { label: 'السماح بالإيداعات', val: editAllowDeposits, set: setEditAllowDeposits },
             { label: 'السماح بالسحب', val: editAllowWithdrawals, set: setEditAllowWithdrawals },
             { label: 'السماح بالتحويلات', val: editAllowTransfers, set: setEditAllowTransfers },

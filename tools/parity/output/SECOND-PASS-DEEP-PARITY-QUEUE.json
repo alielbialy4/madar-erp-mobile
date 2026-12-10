@@ -1,7 +1,7 @@
 {
   "campaign": "MADAR Mobile — Second-Pass Deep Parity Review & Missing Functionality Closure",
   "baseCommit": "ef037c2809a565aac79fdc1b461b8556950229b1",
-  "updatedAt": "2026-12-10T15:40:00.000Z",
+  "updatedAt": "2026-12-10T16:05:00.000Z",
   "batches": [
     {
       "id": "SP-1",
@@ -19,26 +19,40 @@
     {
       "id": "SP-2",
       "title": "Auth, Dashboard, POS, Offline POS, Dining, Waiter, Kitchen & Incoming Ordering Control-Level Parity",
-      "status": "IN PROGRESS",
-      "discrepanciesFixed": []
+      "status": "IMPLEMENTED",
+      "discrepanciesFixed": [
+        "OrderingIncomingScreen: added 8s focused polling, localized status/fulfillment badges, stale_quote_requires_guest_resubmit alert & reject action, register_session_required/shift_required POS link banner, options_price breakdown, COD badge, and clickable SaleDetail navigation",
+        "OrderingSettingsScreen: preserved menu_category_order on save, added category reordering up/down controls, logo & cover image upload, feature_enabled status alert, theme color presets, localized QR token status badges, and native Share link action",
+        "KitchenStationsListScreen / KitchenStationFormScreen / KitchenPrintJobsScreen: added Web 8 color swatches, is_active + Global-View branch_id filters & reset, Global-View branch selector on station create, 1..240 SLA validation, localized print job statuses, and individual retry button on failed print jobs",
+        "DiningScreen / DiningHallFormScreen / DiningTableFormSheet: added Global-View branch selector + filter reset, branchId forwarding on hall create, and full non-occupied table status selector (available/reserved/closed)",
+        "ProfileScreen & sidebarNavMap: localized role badges and mapped /profile"
+      ]
     },
     {
       "id": "SP-3",
       "title": "Products, Categories, Raw Materials, Units, Recipes, Modifiers, Inventory, Warehouses, Transfers, Adjustments, Counts & Manufacturing",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "discrepanciesFixed": []
     },
     {
       "id": "SP-4",
       "title": "Suppliers, Purchases, Purchase Returns, Sales, Layaway, Sales Returns, Customers & Delivery/Drivers/Delivery Finance",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "discrepanciesFixed": []
     },
     {
       "id": "SP-5",
       "title": "Financial Accounts, Payments Ledger, Vaults, Expenses, Recurring Expenses, Budgets, Shifts & Multi-Register",
-      "status": "NOT STARTED",
-      "discrepanciesFixed": []
+      "status": "IMPLEMENTED",
+      "discrepanciesFixed": [
+        "PaymentsLedgerScreen: fixed payment_method filter ('electronic_wallet' + 'credit'), added sort_by/sort_direction selector, upgraded to ListScreenLayout + FinancialRow",
+        "VaultsScreen, VaultTransactionsScreen & VaultTransactionDetailScreen: aligned VaultsScreen with Web Phase-3 read-only compatibility view, added server sort_by/sort_dir on VaultTransactionsScreen, and added branch/shift fields + openSource navigation on VaultTransactionDetailScreen",
+        "BudgetsScreen & BudgetFormScreen: added AppBottomSheet filters with active count badge, Activate/Close budget workflow actions with ConfirmDialog, and locked scope/branchId on edit",
+        "ExpensesScreen, ExpenseFiltersSheet & ExpenseCategoriesScreen: added vault_id, shift_id, user_id filters + server sort_by/sort_dir on Expenses, and active/archived/all segmented filter + search on ExpenseCategories",
+        "FinancialAccountDetailScreen: exposed all 10 account capabilities (including allow_payroll, allow_supplier_payments, allow_purchase_payments) + is_default_global in display and edit sheet, and made transaction rows clickable to open source documents",
+        "ShiftScreen, ShiftFilterSheet, RegisterManagerDashboardScreen, RegisterReconciliationScreen & RegisterSessionDetailScreen: added mode & has_variance filters + sort + full reset + multi-register accountability metadata on ShiftScreen, added multi-register Shift selector on RegisterManagerDashboardScreen, localized review_status/direction + shortage/overage badges on RegisterReconciliationScreen, and added drawer/timestamps/actors/timeline/adjustments + RTL flexRow fix on RegisterSessionDetailScreen",
+        "FinancialValue & format.ts: added normalizeCurrencyLabel so 'ج.م' / 'EGP' automatically localizes to 'EGP' in en/fr and 'ج.م' in ar across all screens"
+      ]
     },
     {
       "id": "SP-6",

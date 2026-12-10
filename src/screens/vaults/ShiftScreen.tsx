@@ -12,10 +12,15 @@ import { MetricBlock, FinancialValue } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, AppBanner } from '@/components/feedback';
 import { CloseShiftSheet } from '@/components/shifts/CloseShiftSheet';
 import { OpenShiftSheet } from '@/components/shifts/OpenShiftSheet';
-import { ShiftFilterSheet, type ShiftListFilters } from '@/components/shifts/ShiftFilterSheet';
+import {
+  ShiftFilterSheet,
+  countActiveShiftFilters,
+  createDefaultShiftFilters,
+  type ShiftListFilters,
+} from '@/components/shifts/ShiftFilterSheet';
 import { ShiftSummarySheet } from '@/components/shifts/ShiftSummarySheet';
 import { extractArray, extractData, extractPagination } from '@/utils/data';
-import { dateText, money } from '@/utils/format';
+import { dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { formatShiftLabel } from '@/utils/shiftLabel';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
@@ -30,15 +35,25 @@ import type { ActiveShiftExtended, CurrentMeta, ShiftFilterUser, ShiftListRow } 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '@/types/navigation';
 
-const defaultFilters = (): ShiftListFilters => ({
-  from_date: dateDaysAgoLocal(30),
-  to_date: todayLocalDateString(),
-  status: 'all',
-  branch_id: '',
-  user_id: '',
-});
-
 type ShiftScreenProps = NativeStackScreenProps<MoreStackParamList, 'ShiftManagement'>;
+
+function shiftAccountabilitySubtitle(row: ShiftListRow): string {
+  const parts: string[] = [
+    row.branch?.name ?? '—',
+    row.user?.name ?? String(row.user_id),
+    row.mode === 'multi_register' ? 'أدراج متعددة' : 'درج مشترك',
+  ];
+  if (row.mode === 'multi_register') {
+    if (row.register_count) parts.push(`${numberText(row.register_count)} أدراج`);
+    if (row.session_count) parts.push(`${numberText(row.session_count)} جلسات`);
+    if (row.open_session_count) parts.push(`${numberText(row.open_session_count)} مفتوحة`);
+    const shortage = Number(row.total_shortage ?? 0);
+    const overage = Number(row.total_overage ?? 0);
+    if (Number.isFinite(shortage) && shortage > 0) parts.push(`عجز ${money(shortage)}`);
+    if (Number.isFinite(overage) && overage > 0) parts.push(`زيادة ${money(overage)}`);
+  }
+  return parts.join(' · ');
+}
 
 export function ShiftScreen({ navigation }: ShiftScreenProps) {
   const c = useColors();
@@ -47,7 +62,12 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
   const viewMode = useBranchStore((s) => s.viewMode);
   const isGlobalView = viewMode === 'global';
 
-  const [filters, setFilters] = useState(defaultFilters);
+  const defaultFiltersMemo = useMemo(() => createDefaultShiftFilters(), []);
+  const [filters, setFilters] = useState<ShiftListFilters>(() => createDefaultShiftFilters());
+  const activeFilterCount = useMemo(
+    () => countActiveShiftFilters(filters, defaultFiltersMemo),
+    [defaultFiltersMemo, filters],
+  );
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterUsers, setFilterUsers] = useState<ShiftFilterUser[]>([]);
   const [page, setPage] = useState(1);
@@ -139,6 +159,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
     setListError(null);
     try {
       const userNum = parseInt(filters.user_id.trim(), 10);
+      const [sortBy, sortDir] = (filters.sort_option || 'opened_at:desc').split(':') as [string, 'asc' | 'desc'];
       const res = await shiftsAPI.list({
         page,
         per_page: 20,
@@ -146,7 +167,11 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
         to_date: filters.to_date,
         status: filters.status === 'all' ? undefined : filters.status,
         branch_id: listBranchId,
+        mode: filters.mode === 'all' ? undefined : filters.mode,
+        has_variance: filters.has_variance || undefined,
         user_id: Number.isFinite(userNum) && userNum > 0 ? userNum : undefined,
+        sort_by: sortBy || 'opened_at',
+        sort_dir: sortDir || 'desc',
       });
       setRows(extractArray<ShiftListRow>(res));
       const pag = extractPagination(res);
@@ -165,7 +190,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
   }, [page, filters, listBranchId]);
 
   const loadCurrent = useCallback(async () => {
-    if (isGlobalView || !effectiveBranchForCurrent) {
+    if (!effectiveBranchForCurrent) {
       setCurrentShift(null);
       setCurrentMeta(null);
       return;
@@ -264,7 +289,25 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
         onBack={navigation.goBack}
         onRefresh={() => void refreshAll()}
         refreshing={listLoading || currentLoading}
-        actions={<HeroActionChip label="تصفية" icon="filter-list" onPress={() => setFilterOpen(true)} />}
+        actions={
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+            <HeroActionChip
+              label={activeFilterCount > 0 ? `تصفية (${numberText(activeFilterCount)})` : 'تصفية'}
+              icon="filter-list"
+              onPress={() => setFilterOpen(true)}
+            />
+            {activeFilterCount > 0 ? (
+              <HeroActionChip
+                label="إعادة تعيين"
+                icon="refresh"
+                onPress={() => {
+                  setFilters(createDefaultShiftFilters());
+                  setPage(1);
+                }}
+              />
+            ) : null}
+          </View>
+        }
         stats={[
           { label: 'الحالة الحالية', value: currentShift ? 'مفتوحة' : 'لا توجد', tone: currentShift ? 'success' : 'warning' },
           { label: 'السجلات', value: rows.length },
@@ -370,9 +413,18 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
                 <AppListItem
                   key={row.id}
                   title={formatShiftLabel(row, row.id, row.branch?.name)}
-                  subtitle={`${row.branch?.name ?? '—'} · ${row.user?.name ?? row.user_id}`}
+                  subtitle={shiftAccountabilitySubtitle(row)}
                   meta={money(row.drawer_balance ?? row.starting_cash ?? 0)}
-                  badge={statusBadge(row.status)}
+                  badge={
+                    row.has_individual_variances ? (
+                      <View style={{ ...flexRow, gap: spacing.xs }}>
+                        <AppBadge label="فروقات فردية" tone="warning" />
+                        {statusBadge(row.status)}
+                      </View>
+                    ) : (
+                      statusBadge(row.status)
+                    )
+                  }
                   onPress={canViewShiftSummary ? () => openSummary(row) : undefined}
                   showChevron={canViewShiftSummary}
                 />

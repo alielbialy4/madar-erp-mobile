@@ -5,21 +5,22 @@ import { ListScreenLayout } from '@/components/layout';
 import { AppBanner } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton, AppText as Text } from '@/components/ui';
-import { MadarSection } from '@/components/madar';
+import { DenseRow, MadarSection } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { normalizeApiError } from '@/utils/errors';
+import { dateText, money, numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
-const money = (value: unknown) =>
-  value === null || value === undefined || value === ''
-    ? '—'
-    : Number(value).toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moneyOrDash = (value: unknown) =>
+  value === null || value === undefined || value === '' ? '—' : money(value);
 
-const statusLabel = (status: string) => ({ open: 'مفتوحة', closed: 'مغلقة' })[status] ?? status;
-const statusTone = (status: string): 'success' | 'info' | 'neutral' =>
-  status === 'open' ? 'info' : status === 'closed' ? 'success' : 'neutral';
+const statusLabel = (status: string) =>
+  ({ open: 'مفتوحة', closed: 'مغلقة', force_closed: 'إغلاق قسري' })[status] ?? status;
+const statusTone = (status: string): 'success' | 'info' | 'danger' | 'neutral' =>
+  status === 'open' ? 'info' : status === 'force_closed' ? 'danger' : status === 'closed' ? 'success' : 'neutral';
 
 type MetricEntry = [string, string | boolean | null];
 
@@ -65,6 +66,27 @@ function metricLabel(key: string): string {
   return labels[key] ?? key;
 }
 
+function timelineLabel(type: string): string {
+  const labels: Record<string, string> = {
+    session_opened: 'افتتاح الجلسة',
+    session_closed: 'إغلاق الجلسة',
+    session_force_closed: 'إغلاق قسري للجلسة',
+    drawer_cash_sale: 'تحصيل مبيعات نقدي',
+    drawer_cash_refund: 'رد مرتجع نقدي',
+    drawer_expense: 'صرف مصروف من الدرج',
+    drawer_debt_collection: 'تحصيل مديونية عميل',
+    drawer_layaway_payment: 'تحصيل دفعة تقسيط',
+    drawer_wallet_deposit: 'شحن محفظة عميل نقداً',
+    drawer_wallet_withdrawal: 'سحب محفظة عميل نقداً',
+    drawer_cod_settlement: 'توريد تحصيل توصيل (COD)',
+    drawer_cash_drop: 'توريد نقدي للخزنة',
+    drawer_cash_in: 'حركة نقدية واردة',
+    drawer_cash_out: 'حركة نقدية صادرة',
+    late_adjustment: 'تسوية مزامنة متأخرة',
+  };
+  return labels[type] ?? type;
+}
+
 const INFLOW_KEYS = new Set([
   'opening_cash',
   'cash_sales',
@@ -88,7 +110,13 @@ const OUTFLOW_KEYS = new Set([
   'withdrawals',
 ]);
 
-export function RegisterSessionDetailScreen({ route, navigation }: { route: { params: { id: string } }; navigation: any }) {
+export function RegisterSessionDetailScreen({
+  route,
+  navigation,
+}: {
+  route: { params: { id: string } };
+  navigation: any;
+}) {
   const user = useAuthStore((state) => state.user);
   const canView = hasPermission(user, [
     'view_register_session_reconciliation',
@@ -118,7 +146,7 @@ export function RegisterSessionDetailScreen({ route, navigation }: { route: { pa
   }, [load]);
 
   const metrics = useMemo<EntryGroups>(() => {
-    const raw = (session as { metrics?: Record<string, string | boolean | null> | null } | null)?.metrics ?? null;
+    const raw = session?.metrics ?? null;
     if (!raw) return { inflow: [], outflow: [], other: [] };
     const inflow: MetricEntry[] = [];
     const outflow: MetricEntry[] = [];
@@ -134,19 +162,32 @@ export function RegisterSessionDetailScreen({ route, navigation }: { route: { pa
 
   if (!canView) {
     return (
-      <ListScreenLayout title="تفاصيل جلسة الدرج" subtitle="جلسة صندوق النقد">
+      <ListScreenLayout title="تفاصيل جلسة الدرج" subtitle="جلسة صندوق النقد" onBack={navigation.goBack}>
         <AppBanner tone="warning" message="تتطلب هذه الشاشة صلاحية متابعة جلسات الأدراج." />
       </ListScreenLayout>
     );
   }
 
-  const varianceValue = session?.variance ?? session?.expected_cash_snapshot ?? null;
-  const severity = (session as { variance_severity?: string | null } | null)?.variance_severity ?? null;
+  const varianceValue = session?.effective_variance ?? session?.raw_variance ?? session?.variance ?? null;
+  const severity = session?.variance_severity ?? null;
   const numericVariance = Number(varianceValue ?? 0);
   const isOpen = session?.status === 'open';
+  const drawerLabel =
+    session?.drawer?.name ||
+    session?.drawer?.financial_account_id ||
+    session?.cash_drawer_financial_account_id ||
+    '—';
+  const timeline = session?.timeline ?? [];
+  const adjustments = session?.adjustments ?? [];
 
   return (
-    <ListScreenLayout title="تفاصيل جلسة الدرج" subtitle={session?.register ? `${session.register.code ?? ''} ${session.register.name ?? ''}` : undefined}>
+    <ListScreenLayout
+      title="تفاصيل جلسة الدرج"
+      subtitle={session?.register ? `${session.register.code ?? ''} · ${session.register.name ?? ''}` : undefined}
+      onBack={navigation.goBack}
+      onRefresh={() => void load()}
+      refreshing={loading}
+    >
       {error ? <AppBanner tone="danger" message={error} /> : null}
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
@@ -158,29 +199,41 @@ export function RegisterSessionDetailScreen({ route, navigation }: { route: { pa
           <>
             <View style={styles.badgeRow}>
               <AppBadge label={statusLabel(session.status)} tone={statusTone(session.status)} />
-              {(session as { needs_reconciliation_review?: boolean } | null)?.needs_reconciliation_review ? (
+              {session.needs_reconciliation_review ? (
                 <AppBadge label="تحتاج مراجعة" tone="warning" />
               ) : null}
-              {(session as { forced_close?: boolean } | null)?.forced_close ? (
+              {session.forced_close ? (
                 <AppBadge label="إغلاق قسري" tone="danger" />
               ) : null}
             </View>
 
             <MadarSection title="بيانات الجلسة">
               <View style={{ gap: spacing.xs }}>
+                <InfoRow
+                  label="الدرج"
+                  value={session.register ? `${session.register.code ?? '—'} · ${session.register.name ?? '—'}` : '—'}
+                />
+                <InfoRow label="الحساب النقدي للدرج" value={drawerLabel} />
                 <InfoRow label="الكاشير" value={session.cashier?.name ?? '—'} />
-                <InfoRow label="الحالة" value={statusLabel(session.status)} />
+                <InfoRow label="وقت الافتتاح" value={session.opened_at ? dateText(session.opened_at) : '—'} />
+                <InfoRow label="وقت الإغلاق" value={session.closed_at ? dateText(session.closed_at) : '—'} />
+                <InfoRow label="افتتح بواسطة" value={session.opened_by?.name ?? '—'} />
+                <InfoRow label="أغلق بواسطة" value={session.closed_by?.name ?? '—'} />
+                <InfoRow label="تعديلات متأخرة" value={numberText(session.late_adjustment_count ?? adjustments.length)} />
                 <InfoRow label="معرف الجلسة" value={session.uuid ?? session.id ?? '—'} mono />
               </View>
             </MadarSection>
 
             <MadarSection title="التسوية">
               <View style={{ gap: spacing.xs }}>
-                <InfoRow label="المتوقع" value={money(session.expected_cash ?? session.expected_cash_snapshot)} />
-                <InfoRow label="المعدود" value={isOpen ? '—' : money((session as { counted_cash?: string | null }).counted_cash)} />
+                <InfoRow label="المتوقع" value={moneyOrDash(session.current_expected_cash ?? session.expected_cash ?? session.expected_cash_snapshot)} />
+                <InfoRow
+                  label="المعدود"
+                  value={isOpen ? 'بانتظار الجرد' : moneyOrDash(session.counted_cash ?? session.closing_counted_cash)}
+                />
                 <InfoRow
                   label="الفرق"
-                  value={isOpen ? '—' : money(varianceValue)}
+                  value={isOpen ? '—' : moneyOrDash(varianceValue)}
                   tone={
                     !isOpen && numericVariance === 0
                       ? 'positive'
@@ -191,6 +244,12 @@ export function RegisterSessionDetailScreen({ route, navigation }: { route: { pa
                           : undefined
                   }
                 />
+                {!isOpen && session.late_sync_cash_delta != null ? (
+                  <InfoRow label="فرق المزامنة المتأخرة" value={moneyOrDash(session.late_sync_cash_delta)} />
+                ) : null}
+                {!isOpen && session.original_close_expected && session.current_expected_cash && session.original_close_expected !== session.current_expected_cash ? (
+                  <InfoRow label="المتوقع عند الإغلاق الأول" value={moneyOrDash(session.original_close_expected)} />
+                ) : null}
                 {!isOpen && severity ? (
                   <InfoRow
                     label="الخطورة"
@@ -204,17 +263,72 @@ export function RegisterSessionDetailScreen({ route, navigation }: { route: { pa
               <MadarSection title="حركة النقد">
                 <View style={{ gap: spacing.xs }}>
                   {metrics.inflow.map(([key, value]) => (
-                    <InfoRow key={`in-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? value ? 'نعم' : 'لا' : money(value)} tone="positive" />
+                    <InfoRow key={`in-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? (value ? 'نعم' : 'لا') : moneyOrDash(value)} tone="positive" />
                   ))}
                   {metrics.outflow.map(([key, value]) => (
-                    <InfoRow key={`out-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? value ? 'نعم' : 'لا' : money(value)} tone="negative" />
+                    <InfoRow key={`out-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? (value ? 'نعم' : 'لا') : moneyOrDash(value)} tone="negative" />
                   ))}
                   {metrics.other.map(([key, value]) => (
-                    <InfoRow key={`o-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? value ? 'نعم' : 'لا' : money(value)} />
+                    <InfoRow key={`o-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? (value ? 'نعم' : 'لا') : moneyOrDash(value)} />
                   ))}
                 </View>
               </MadarSection>
             ) : null}
+
+            <MadarSection title="الخط الزمني للجلسة">
+              {timeline.length === 0 ? (
+                <Text>لا توجد أحداث مسجلة على الجلسة.</Text>
+              ) : (
+                <View style={{ gap: spacing.xs }}>
+                  {timeline.map((ev, idx) => {
+                    const amount = ev.meta?.amount;
+                    const direction = String(ev.meta?.direction ?? '');
+                    return (
+                      <DenseRow
+                        key={`${ev.type}-${idx}`}
+                        primary={timelineLabel(ev.type)}
+                        secondary={ev.at ? dateText(ev.at) : undefined}
+                        trailing={
+                          amount != null && String(amount) !== '' ? (
+                            <Text>{`${direction === 'out' ? '−' : direction === 'in' ? '+' : ''}${money(amount)}`}</Text>
+                          ) : undefined
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              )}
+            </MadarSection>
+
+            <MadarSection title="التسويات المتأخرة">
+              {adjustments.length === 0 ? (
+                <Text>لا توجد تسويات متأخرة على هذه الجلسة.</Text>
+              ) : (
+                <View style={{ gap: spacing.xs }}>
+                  {adjustments.map((adj) => {
+                    const isCredit = adj.direction === 'in' || adj.direction === 'credit';
+                    const resolved = adj.review_status === 'resolved' || adj.review_status === 'reviewed';
+                    return (
+                      <DenseRow
+                        key={adj.id}
+                        primary={`${isCredit ? 'وارد (+)' : 'صادر (−)'} ${money(adj.amount)}`}
+                        secondary={[
+                          adj.reason ? `السبب: ${adj.reason}` : null,
+                          adj.review_note ? `ملاحظة المراجعة: ${adj.review_note}` : null,
+                          adj.reviewed_at ? `تاريخ المراجعة: ${dateText(adj.reviewed_at)}` : null,
+                        ].filter(Boolean).join(' · ')}
+                        status={
+                          <AppBadge
+                            label={resolved ? 'تمت المراجعة' : 'قيد المراجعة'}
+                            tone={resolved ? 'success' : 'warning'}
+                          />
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              )}
+            </MadarSection>
 
             <AppButton title="تحديث" variant="outline" onPress={() => void load()} loading={loading} />
           </>
@@ -240,7 +354,7 @@ function InfoRow({ label, value, mono, tone }: { label: string; value: string; m
         : tone === 'warning' ? c.warning
           : undefined;
   return (
-    <View style={styles.infoRow}>
+    <View style={[styles.infoRow, { borderBottomColor: c.borderSubtle }]}>
       <Text style={styles.infoLabel}>{label}</Text>
       <Text style={[mono ? styles.mono : undefined, toneColor ? { color: toneColor } : undefined]} numberOfLines={1}>
         {value}
@@ -250,15 +364,14 @@ function InfoRow({ label, value, mono, tone }: { label: string; value: string; m
 }
 
 const styles = StyleSheet.create({
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  badgeRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
   infoRow: {
-    flexDirection: 'row-reverse',
+    ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
     paddingVertical: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(128,128,128,0.15)',
   },
   infoLabel: { flexShrink: 1 },
   mono: { fontVariant: ['tabular-nums'] },

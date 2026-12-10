@@ -1,7 +1,9 @@
 import React from 'react';
 import { vaultsAPI } from '@/api/vaults';
+import { AppButton } from '@/components/ui';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { dateText, money } from '@/utils/format';
+import { formatShiftLabel } from '@/utils/shiftLabel';
 import { statusTone } from '@/utils/statusTone';
 import { formatVaultNote, formatVaultReference, vaultTypeLabel } from '@/utils/vaultLabels';
 
@@ -20,9 +22,33 @@ type VaultTransaction = Record<string, unknown> & {
   transaction_date?: string | null;
   created_at?: string | null;
   vault_name?: string | null;
+  branch_name?: string | null;
+  shift_id?: string | null;
+  shift_no?: number | null;
+  shift_display?: string | null;
   vault?: { name?: string | null } | null;
   user?: { name?: string | null } | null;
 };
+
+function resolveSourceTarget(item: VaultTransaction): { screen: string; params?: Record<string, unknown> } | null {
+  const refId = item.reference_id != null && String(item.reference_id).trim() !== '' ? String(item.reference_id) : '';
+  if (!refId) return null;
+  const txType = String(item.type ?? '');
+  if (txType === 'sale' || txType === 'sale_payment') {
+    return { screen: 'SaleDetail', params: { id: Number(refId) || refId } };
+  }
+  if (txType === 'purchase' || txType === 'purchase_payment') {
+    return { screen: 'PurchaseDetail', params: { id: Number(refId) || refId } };
+  }
+  if (txType === 'expense' || txType === 'expense_payment') {
+    const numId = Number(refId);
+    return Number.isFinite(numId) && numId > 0 ? { screen: 'ExpenseDetail', params: { id: numId } } : null;
+  }
+  if (txType === 'refund' || txType === 'refund_payment') {
+    return { screen: 'Refunds' };
+  }
+  return null;
+}
 
 export function VaultTransactionDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = String(route.params?.id ?? '');
@@ -32,6 +58,17 @@ export function VaultTransactionDetailScreen({ route, navigation }: { route: any
       onBack={navigation.goBack}
       loader={() => vaultsAPI.transactionById(id)}
       badge={(item) => ({ label: vaultTypeLabel(item.type), tone: statusTone(item.type) })}
+      actions={(item) => {
+        const target = resolveSourceTarget(item);
+        if (!target) return null;
+        return (
+          <AppButton
+            title="فتح المستند الأصلي"
+            variant="secondary"
+            onPress={() => navigation.navigate(target.screen, target.params)}
+          />
+        );
+      }}
       fields={[
         { label: 'النوع', value: (item) => vaultTypeLabel(item.type) },
         {
@@ -40,6 +77,19 @@ export function VaultTransactionDetailScreen({ route, navigation }: { route: any
         },
         { label: 'المبلغ', value: (item) => money(item.amount ?? 0) },
         { label: 'الخزنة', value: (item) => item.vault?.name ?? item.vault_name },
+        { label: 'الفرع', value: (item) => item.branch_name ?? undefined },
+        {
+          label: 'الوردية',
+          value: (item) =>
+            item.shift_display ||
+            (item.shift_no != null || item.shift_id
+              ? formatShiftLabel(
+                  item.shift_no != null ? { shift_no: item.shift_no } : null,
+                  item.shift_id ?? undefined,
+                  item.branch_name ?? undefined,
+                )
+              : undefined),
+        },
         { label: 'المرجع', value: (item) => formatVaultReference(item) },
         { label: 'الوصف', value: (item) => formatVaultNote(item.description ?? item.note, item.type) },
         { label: 'التاريخ', value: (item) => dateText(item.transaction_date ?? item.created_at) },

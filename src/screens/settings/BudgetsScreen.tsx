@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { budgetsAPI, type Budget, type BudgetScope, type BudgetStatus } from '@/api/budgets';
-import { ListScreenLayout } from '@/components/layout';
+import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { AppButton, AppInput, AppSelect, AppSwipeRow } from '@/components/ui';
@@ -12,7 +13,10 @@ import { useBranchStore } from '@/store/branchStore';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 
 const statusOptions: SelectOption[] = [
   { label: 'كل الحالات', value: 'all' },
@@ -48,6 +52,7 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
   const [branchId, setBranchId] = useState('');
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
   const [busy, setBusy] = useState(false);
 
@@ -152,25 +157,52 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
       ? 'سيتم منع تعديل خطوط هذه الموازنة بعد الإغلاق.'
       : 'لا يمكن التراجع عن حذف الموازنة.';
 
+  const defaultYear = String(new Date().getFullYear());
+  const activeFilterCount = [
+    year.trim() && year.trim() !== defaultYear ? year.trim() : '',
+    status !== 'all' ? status : '',
+    scope !== 'all' ? scope : '',
+    branchId,
+  ].filter(Boolean).length;
+
   return (
     <ListScreenLayout
       title="الموازنات"
       subtitle={canManage ? 'إنشاء وإدارة موازنات الشركة والفروع' : 'عرض الموازنات المعتمدة'}
+      noHeader
+      commandsInlineOnPhone
+      onBack={navigation.goBack}
       searchValue={search}
       onSearchChange={setSearch}
       searchPlaceholder="بحث باسم الموازنة…"
       onRefresh={() => void load(1, false, true)}
       refreshing={refreshing}
-      fab={canManage ? { label: 'موازنة جديدة', icon: 'add', onPress: () => navigation.navigate('BudgetForm', {}) } : undefined}
-      hero={{ eyebrow: 'التخطيط المالي', title: 'الموازنات', subtitle: 'خطط سنوية حسب الشركة أو الفرع', stats: [{ label: 'المعروض', value: items.length }], compact: true }}
+      hero={{
+        eyebrow: 'التخطيط المالي',
+        title: 'الموازنات',
+        subtitle: 'خطط سنوية حسب الشركة أو الفرع',
+        stats: [{ label: 'المعروض', value: items.length }],
+        compact: true,
+        actions: canManage ? (
+          <HeroActionChip
+            label="موازنة جديدة"
+            icon="add"
+            onPress={() => navigation.navigate('BudgetForm', {})}
+          />
+        ) : undefined,
+      }}
       filters={
-        <>
-          <AppInput label="السنة" value={year} onChangeText={setYear} keyboardType="numeric" />
-          <AppSelect label="الحالة" value={status} options={statusOptions} onChange={(value) => setStatus(value as typeof status)} />
-          <AppSelect label="النطاق" value={scope} options={scopeOptions} onChange={(value) => setScope(value as typeof scope)} />
-          <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} />
-          <AppButton title="إعادة ضبط الفلاتر" variant="outline" onPress={clearFilters} />
-        </>
+        <View style={{ ...flexRow, gap: spacing.xs }}>
+          <AppButton
+            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+            size="sm"
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {activeFilterCount > 0 ? (
+            <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+          ) : null}
+        </View>
       }
     >
       <ResourceList
@@ -214,6 +246,33 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
           );
         }}
       />
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية الموازنات"
+        size="form"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppInput label="السنة" value={year} onChangeText={setYear} keyboardType="numeric" />
+          <AppSelect
+            label="الحالة"
+            value={status}
+            options={statusOptions}
+            onChange={(value) => setStatus(value as typeof status)}
+          />
+          <AppSelect
+            label="النطاق"
+            value={scope}
+            options={scopeOptions}
+            onChange={(value) => setScope(value as typeof scope)}
+          />
+          <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إعادة ضبط" variant="outline" style={{ flex: 1 }} onPress={clearFilters} />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        </View>
+      </AppBottomSheet>
       <ConfirmDialog
         visible={Boolean(pending)}
         title={pendingTitle}

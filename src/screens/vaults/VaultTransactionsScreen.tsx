@@ -76,6 +76,14 @@ function typeLabel(type?: string | null) {
   }
 }
 
+const SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'created_at:desc' },
+  { label: 'الأقدم أولاً', value: 'created_at:asc' },
+  { label: 'الأعلى مبلغاً', value: 'amount:desc' },
+  { label: 'الأقل مبلغاً', value: 'amount:asc' },
+  { label: 'حسب النوع', value: 'type:asc' },
+];
+
 export function VaultTransactionsScreen({ navigation, route }: { navigation: any; route?: any }) {
   const initialVaultId = String(route?.params?.vault_id ?? 'all');
   const [query, setQuery] = useState('');
@@ -83,6 +91,7 @@ export function VaultTransactionsScreen({ navigation, route }: { navigation: any
   const [type, setType] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [sortOption, setSortOption] = useState('created_at:desc');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [vaultOptions, setVaultOptions] = useState<{ label: string; value: string }[]>([
     { label: 'كل الخزن', value: 'all' },
@@ -108,20 +117,24 @@ export function VaultTransactionsScreen({ navigation, route }: { navigation: any
 
   const activeFilterCount = useMemo(
     () =>
-      [vaultId !== 'all' ? vaultId : '', type, fromDate, toDate].filter((v) => Boolean(v)).length,
-    [fromDate, toDate, type, vaultId],
+      [vaultId !== 'all' ? vaultId : '', type, fromDate, toDate, sortOption !== 'created_at:desc' ? sortOption : ''].filter((v) => Boolean(v)).length,
+    [fromDate, sortOption, toDate, type, vaultId],
   );
+
+  const [sortBy, sortDir] = sortOption.split(':') as [string, 'asc' | 'desc'];
 
   const params = useMemo<ListParams>(
     () => ({
       vault_id: vaultId || 'all',
       per_page: 20,
+      sort_by: sortBy || 'created_at',
+      sort_dir: sortDir || 'desc',
       ...(debounced.trim() ? { search: debounced.trim() } : {}),
       ...(type ? { type } : {}),
       ...(fromDate ? { from_date: fromDate } : {}),
       ...(toDate ? { to_date: toDate } : {}),
     }),
-    [debounced, fromDate, toDate, type, vaultId],
+    [debounced, fromDate, sortBy, sortDir, toDate, type, vaultId],
   );
 
   const { items, loading, refreshing, error, refresh, loadMore } =
@@ -132,6 +145,8 @@ export function VaultTransactionsScreen({ navigation, route }: { navigation: any
     setType('');
     setFromDate('');
     setToDate('');
+    setSortOption('created_at:desc');
+    setQuery('');
   };
 
   return (
@@ -205,6 +220,7 @@ export function VaultTransactionsScreen({ navigation, route }: { navigation: any
         <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
           <AppSelect label="الخزنة" value={vaultId} options={vaultOptions} onChange={(v) => setVaultId(v || 'all')} />
           <AppSelect label="نوع الحركة" value={type} options={TYPE_OPTIONS} onChange={setType} />
+          <AppSelect label="الترتيب" value={sortOption} options={SORT_OPTIONS} onChange={(v) => setSortOption(v || 'created_at:desc')} />
           <AppDateRangePicker
             title="الفترة"
             fromDate={fromDate}

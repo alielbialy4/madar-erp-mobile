@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
+import { normalizeCurrencyLabel } from '@/utils/format';
 import { textLtr, flexRow } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
@@ -39,7 +39,6 @@ export function FinancialValue({
   style,
 }: FinancialValueProps) {
   const c = useColors();
-  const { i18n } = useTranslation();
   const color =
     tone === 'positive' ? c.metricPositive
       : tone === 'negative' ? c.metricNegative
@@ -57,11 +56,7 @@ export function FinancialValue({
     ? parsed.toLocaleString('en-US', { maximumFractionDigits: 2 })
     : String(amount);
 
-  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
-  const normalizedCurrency =
-    currency && lang.startsWith('ar') && currency.trim().toUpperCase() === 'EGP'
-      ? 'ج.م'
-      : currency;
+  const normalizedCurrency = currency ? normalizeCurrencyLabel(currency) : undefined;
 
   const currencySize =
     level === 'hero' ? typography.sectionTitle

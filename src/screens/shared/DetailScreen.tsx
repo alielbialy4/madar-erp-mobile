@@ -16,11 +16,12 @@ type Props<T extends Record<string, unknown>> = {
   onBack?: () => void;
   headerRight?: React.ReactNode;
   badge?: (item: T) => { label: string; tone?: 'default' | 'success' | 'warning' | 'danger' | 'info' } | undefined;
+  actions?: (item: T, refresh: () => void) => React.ReactNode;
   children?: (item: T, actions: { refresh: () => void }) => React.ReactNode;
   embedded?: boolean;
 };
 
-export function DetailScreen<T extends Record<string, unknown>>({ title, loader, fields, onBack, headerRight, badge, children, embedded }: Props<T>) {
+export function DetailScreen<T extends Record<string, unknown>>({ title, loader, fields, onBack, headerRight, badge, actions, children, embedded }: Props<T>) {
   return (
     <DetailScreenLayout
       title={title}
@@ -28,6 +29,7 @@ export function DetailScreen<T extends Record<string, unknown>>({ title, loader,
       headerRight={headerRight}
       loader={loader}
       badge={badge}
+      actions={actions}
       heroTitle={(item) => asText(item.name ?? item.reference_no ?? item.invoice_number ?? item.number ?? item.code ?? item.id)}
       fields={fields}
       embedded={embedded}

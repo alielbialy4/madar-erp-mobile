@@ -1,23 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { posRegistersAPI, type RegisterManagerDashboard } from '@/api/posRegisters';
 import { shiftsAPI } from '@/api/shifts';
-import type { ActiveShift } from '@/types/api';
+import type { ShiftListRow } from '@/types/shifts';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppText as Text } from '@/components/ui';
+import { AppButton, AppSelect, AppText as Text } from '@/components/ui';
 import { DenseRow, MadarSection } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { dateText, money } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
-const money = (value: unknown) =>
-  value === null || value === undefined || value === ''
-    ? '—'
-    : Number(value).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const moneyOrDash = (value: unknown) =>
+  value === null || value === undefined || value === '' ? '—' : money(value);
 
 const RECONCILIATION_STATUS_LABELS_AR: Record<string, string> = {
   open: 'مفتوحة',
@@ -31,12 +32,25 @@ const RECONCILIATION_STATUS_LABELS_AR: Record<string, string> = {
   idle: 'خامل',
 };
 
+const SEVERITY_LABELS_AR: Record<string, string> = {
+  ok: 'مقبول',
+  warning: 'تحذير',
+  critical: 'حرج',
+};
+
 function reconciliationStatusLabel(status?: string | null): string | undefined {
   if (!status) return undefined;
   return RECONCILIATION_STATUS_LABELS_AR[status] ?? status;
 }
 
-export function RegisterManagerDashboardScreen({ navigation }: { navigation: any }) {
+export function RegisterManagerDashboardScreen({
+  navigation,
+  route,
+}: {
+  navigation: any;
+  route?: { params?: { shiftId?: string } };
+}) {
+  const routeShiftId = route?.params?.shiftId ?? '';
   const user = useAuthStore((state) => state.user);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const viewMode = useBranchStore((state) => state.viewMode);
@@ -46,44 +60,81 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
     'manage_shifts',
   ]);
 
-  const [shift, setShift] = useState<ActiveShift | null>(null);
+  const [availableShifts, setAvailableShifts] = useState<ShiftListRow[]>([]);
+  const [selectedShiftId, setSelectedShiftId] = useState<string>(routeShiftId);
   const [data, setData] = useState<RegisterManagerDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const loadShiftsAndPick = useCallback(async () => {
     if (!canView) return;
+    setError(null);
+    try {
+      const branchId = viewMode === 'branch' ? activeBranch?.id ?? undefined : undefined;
+      const [listRes, currentRes] = await Promise.all([
+        shiftsAPI.list({
+          page: 1,
+          per_page: 100,
+          mode: 'multi_register',
+          ...(branchId ? { branch_id: branchId } : {}),
+        }),
+        branchId ? shiftsAPI.current(branchId).catch(() => null) : Promise.resolve(null),
+      ]);
+      const rows = extractArray<ShiftListRow>(listRes);
+      setAvailableShifts(rows);
+      const preferred = routeShiftId || currentRes?.data?.id || '';
+      setSelectedShiftId((current) => {
+        if (preferred && rows.some((s) => s.id === preferred)) return preferred;
+        if (current && rows.some((s) => s.id === current)) return current;
+        return rows[0]?.id || preferred || '';
+      });
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    }
+  }, [activeBranch?.id, canView, routeShiftId, viewMode]);
+
+  const loadDashboard = useCallback(async () => {
+    if (!canView || !selectedShiftId) {
+      setData(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const branchId = viewMode === 'branch' ? activeBranch?.id ?? null : null;
-      if (!branchId) {
-        setShift(null);
-        setData(null);
-        return;
-      }
-      const currentRes = await shiftsAPI.current(branchId);
-      const activeShift = currentRes.data ?? null;
-      setShift(activeShift);
-      if (!activeShift?.id) {
-        setData(null);
-        return;
-      }
-      setData(await posRegistersAPI.getManagerDashboard(activeShift.id));
+      setData(await posRegistersAPI.getManagerDashboard(selectedShiftId));
     } catch (err) {
       setError(normalizeApiError(err).message);
+      setData(null);
     } finally {
       setLoading(false);
     }
-  }, [activeBranch, canView, viewMode]);
+  }, [canView, selectedShiftId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadShiftsAndPick();
+  }, [loadShiftsAndPick]);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const shiftOptions = useMemo(
+    () =>
+      availableShifts.map((s) => ({
+        value: s.id,
+        label: `${s.branch?.name ?? '—'} · #${s.shift_no ?? '—'} · ${s.user?.name ?? '—'} · ${dateText(s.opened_at)}`,
+      })),
+    [availableShifts],
+  );
+
+  const selectedShiftRow = useMemo(
+    () => availableShifts.find((s) => s.id === selectedShiftId) ?? null,
+    [availableShifts, selectedShiftId],
+  );
 
   if (!canView) {
     return (
-      <ListScreenLayout title="لوحة إدارة الأدراج" subtitle="متابعة جلسات صناديق النقد">
+      <ListScreenLayout title="لوحة إدارة الأدراج" subtitle="متابعة جلسات صناديق النقد" onBack={navigation.goBack}>
         <AppBanner tone="warning" message="تتطلب هذه الشاشة صلاحية متابعة جلسات الأدراج." />
       </ListScreenLayout>
     );
@@ -95,55 +146,81 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
   return (
     <ListScreenLayout
       title="لوحة إدارة الأدراج"
-      subtitle="النقد المتوقع لكل درج على حدة — دون دمج أفتراضي للأدراج"
-      onRefresh={() => void load()}
+      subtitle="النقد المتوقع لكل درج على حدة — دون دمج افتراضي للأدراج"
+      onBack={navigation.goBack}
+      onRefresh={() => {
+        void loadShiftsAndPick();
+        void loadDashboard();
+      }}
       refreshing={loading}
       hero={{
-        eyebrow: "الورديات",
+        eyebrow: 'الورديات',
         title: 'الأدراج المتعددة',
-        subtitle: shift ? `الوردية #${shift.shift_no ?? shift.id}` : 'لا توجد وردية مفتوحة',
+        subtitle: selectedShiftRow
+          ? `${selectedShiftRow.branch?.name ?? ''} · الوردية #${selectedShiftRow.shift_no ?? selectedShiftRow.id}`
+          : selectedShiftId
+            ? `الوردية #${selectedShiftId}`
+            : 'لا توجد ورديات أدراج متعددة',
         compact: true,
       }}
       headerRight={
         <AppButton title="مراجعة التسويات" variant="outline" onPress={() => navigation.navigate('RegisterReconciliation')} />
       }
+      filters={
+        shiftOptions.length > 0 ? (
+          <AppSelect
+            label="اختر الوردية"
+            value={selectedShiftId}
+            options={shiftOptions}
+            onChange={(val) => setSelectedShiftId(val || '')}
+          />
+        ) : undefined
+      }
     >
       {error ? <AppBanner tone="danger" message={error} /> : null}
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
-        {!shift ? <AppBanner tone="info" message="افتح أو اختر وردية لعرض ملخص الأدراج." /> : null}
+        {!selectedShiftId && !loading ? (
+          <AppBanner tone="info" message="افتح أو اختر وردية بنمط الأدراج المتعددة لعرض ملخص الأدراج." />
+        ) : null}
 
-        {shift && data ? (
+        {selectedShiftId && data ? (
           <>
             <View style={styles.badgeRow}>
               <AppBadge label={`جلسات مفتوحة: ${data.open_session_count ?? 0}`} tone="default" />
               <AppBadge label={`تتطلب مراجعة: ${data.review_required_count ?? 0}`} tone="warning" />
               <AppBadge label={`معلق أوفلاين: ${data.server_pending_offline_count ?? 0}`} tone="neutral" />
+              {rollup?.variance_severity ? (
+                <AppBadge
+                  label={`الخطورة: ${SEVERITY_LABELS_AR[rollup.variance_severity] ?? rollup.variance_severity}`}
+                  tone={rollup.variance_severity === 'critical' ? 'danger' : rollup.variance_severity === 'warning' ? 'warning' : 'success'}
+                />
+              ) : null}
             </View>
 
             {rollup ? (
               <MadarSection title="إجمالي الوردية">
                 <View style={{ gap: spacing.xs }}>
-                  <DenseRow primary="المتوقع" trailing={<Text>{money(rollup.expected_cash)}</Text>} />
+                  <DenseRow primary="المتوقع" trailing={<Text>{moneyOrDash(rollup.expected_cash)}</Text>} />
                   <DenseRow
                     primary="المعدود"
-                    trailing={<Text>{countComplete ? money(rollup.counted_cash) : '—'}</Text>}
+                    trailing={<Text>{countComplete ? moneyOrDash(rollup.counted_cash) : '—'}</Text>}
                   />
                   <DenseRow
                     primary="الصافي"
                     trailing={
                       <Text>
-                        {countComplete ? money(rollup.raw_variance ?? rollup.variance) : '—'}
+                        {countComplete ? moneyOrDash(rollup.raw_variance ?? rollup.variance) : '—'}
                       </Text>
                     }
                   />
                   <DenseRow
                     primary="العجز"
-                    trailing={<Text>{countComplete ? money(rollup.total_shortage) : '—'}</Text>}
+                    trailing={<Text>{countComplete ? moneyOrDash(rollup.total_shortage) : '—'}</Text>}
                   />
                   <DenseRow
                     primary="الزيادة"
-                    trailing={<Text>{countComplete ? money(rollup.total_overage) : '—'}</Text>}
+                    trailing={<Text>{countComplete ? moneyOrDash(rollup.total_overage) : '—'}</Text>}
                   />
                 </View>
                 {countComplete
@@ -151,7 +228,7 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
                 && Boolean(rollup.has_individual_variances) ? (
                   <AppBanner
                     tone="warning"
-                    message={`صافي الوردية متوازن لكن توجد فروقات فردية بين الأدراج — عجز ${money(rollup.total_shortage)} وزيادة ${money(rollup.total_overage)}.`}
+                    message={`صافي الوردية متوازن لكن توجد فروقات فردية بين الأدراج — عجز ${moneyOrDash(rollup.total_shortage)} وزيادة ${moneyOrDash(rollup.total_overage)}.`}
                   />
                 ) : null}
               </MadarSection>
@@ -166,7 +243,7 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
                       primary={`${r.code} — ${r.name ?? ''}`}
                       secondary={
                         r.current_session
-                          ? `الكاشير: ${r.current_session.cashier?.name ?? '—'} · المتوقع ${money(r.current_session.expected_cash)}`
+                          ? `الكاشير: ${r.current_session.cashier?.name ?? '—'} · المتوقع ${moneyOrDash(r.current_session.expected_cash)}`
                           : 'خامل'
                       }
                       meta={reconciliationStatusLabel(r.reconciliation_status)}
@@ -202,22 +279,30 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
                     const overage = Number(s.effective_variance ?? s.variance ?? 0) > 0
                       ? Number(s.effective_variance ?? s.variance)
                       : 0;
+                    const needsReview = Boolean(s.metrics?.needs_reconciliation_review);
                     return (
                       <DenseRow
                         key={s.uuid}
                         primary={`${s.register?.code ?? 'درج'} · ${s.cashier?.name ?? '—'}`}
-                        secondary={`مفتوح ${money(s.opening_cash)} · متوقع ${money(s.expected_cash ?? s.current_expected_cash)} · معدود ${isOpen ? '—' : money(s.counted_cash)}`}
-                        meta={`تعديلات متأخرة ${s.late_adjustment_count ?? 0} · أوفلاين ${s.server_pending_offline_count ?? 0}`}
+                        secondary={`مفتوح ${moneyOrDash(s.opening_cash)} · متوقع ${moneyOrDash(s.expected_cash ?? s.current_expected_cash)} · معدود ${isOpen ? '—' : moneyOrDash(s.counted_cash)}`}
+                        meta={[
+                          `تعديلات متأخرة ${s.late_adjustment_count ?? 0}`,
+                          `أوفلاين ${s.server_pending_offline_count ?? 0}`,
+                          s.last_activity_at ? `آخر نشاط ${dateText(s.last_activity_at)}` : null,
+                        ].filter(Boolean).join(' · ')}
                         status={
-                          isOpen ? (
-                            <AppBadge label="مفتوحة" tone="info" />
-                          ) : shortage > 0 ? (
-                            <AppBadge label={`عجز ${money(shortage)}`} tone="danger" />
-                          ) : overage > 0 ? (
-                            <AppBadge label={`زيادة ${money(overage)}`} tone="warning" />
-                          ) : (
-                            <AppBadge label="مطابق" tone="success" />
-                          )
+                          <View style={styles.badgeRow}>
+                            {needsReview ? <AppBadge label="مراجعة" tone="warning" /> : null}
+                            {isOpen ? (
+                              <AppBadge label="مفتوحة" tone="info" />
+                            ) : shortage > 0 ? (
+                              <AppBadge label={`عجز ${moneyOrDash(shortage)}`} tone="danger" />
+                            ) : overage > 0 ? (
+                              <AppBadge label={`زيادة ${moneyOrDash(overage)}`} tone="warning" />
+                            ) : (
+                              <AppBadge label="مطابق" tone="success" />
+                            )}
+                          </View>
                         }
                         onPress={() => navigation.navigate('RegisterSessionDetail', { id: s.uuid })}
                       />
@@ -234,5 +319,5 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
 }
 
 const styles = StyleSheet.create({
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  badgeRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
 });

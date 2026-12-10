@@ -5,7 +5,7 @@ import { expensesAPI } from '@/api/expenses';
 import { ListScreenLayout, SheetFormLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import { AppBanner, AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppButton, AppInput, AppPicker } from '@/components/ui';
+import { AppButton, AppInput, AppPicker, AppSegmentedControl } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { DenseRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
@@ -45,6 +45,8 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
   const branches = useBranchStore((state) => state.branches);
   const isOnline = useNetworkStore((state) => state.isOnline);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'active' | 'archived' | 'all'>('active');
   const [editing, setEditing] = useState<ExpenseCategory | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -145,6 +147,18 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
     ...branches.map((branch) => ({ label: branch.name, value: branch.id })),
   ], [branches]);
 
+  const filteredData = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return data.filter((item) => {
+      if (statusFilter === 'active' && item.is_active === false) return false;
+      if (statusFilter === 'archived' && item.is_active !== false) return false;
+      if (q && !item.name.toLowerCase().includes(q) && !(item.description ?? '').toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [data, query, statusFilter]);
+
   if (!canManage) {
     return (
       <ListScreenLayout title="تصنيفات المصروفات" onBack={navigation.goBack}>
@@ -159,8 +173,22 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
         title="تصنيفات المصروفات"
         subtitle="حوكمة بنود الصرف ونطاق استخدامها"
         onBack={navigation.goBack}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="ابحث باسم التصنيف..."
         onRefresh={refresh}
         refreshing={refreshing}
+        filters={
+          <AppSegmentedControl
+            value={statusFilter}
+            onChange={(next) => setStatusFilter((next as 'active' | 'archived' | 'all') || 'active')}
+            options={[
+              { value: 'active', label: 'النشطة' },
+              { value: 'archived', label: 'المؤرشفة' },
+              { value: 'all', label: 'الكل' },
+            ]}
+          />
+        }
         hero={{
           eyebrow: 'إدارة المصروفات',
           title: 'دليل التصنيفات',
@@ -175,7 +203,7 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
         fab={{ onPress: openCreate, label: 'تصنيف جديد' }}
       >
         <ResourceList<ExpenseCategory>
-          data={data}
+          data={filteredData}
           loading={loading}
           refreshing={refreshing}
           error={loadError}

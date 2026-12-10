@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
+import { SwitchRow } from '@/components/forms/FormSection';
 import { AppButton, AppChip, AppSelect, AppText } from '@/components/ui';
 import { ReportDateRangePicker } from '@/screens/reports/ReportDateRangePicker';
 import { ReportBranchFilter } from '@/screens/reports/ReportBranchFilter';
+import { dateDaysAgoLocal, todayLocalDateString } from '@/utils/dateLocal';
 import { spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 import type { ShiftFilterUser } from '@/types/shifts';
@@ -14,7 +16,35 @@ export type ShiftListFilters = {
   status: 'all' | 'open' | 'closed';
   branch_id: string;
   user_id: string;
+  mode: 'all' | 'legacy_shared_drawer' | 'multi_register';
+  has_variance: boolean;
+  sort_option: string;
 };
+
+export function createDefaultShiftFilters(): ShiftListFilters {
+  return {
+    from_date: dateDaysAgoLocal(30),
+    to_date: todayLocalDateString(),
+    status: 'all',
+    branch_id: '',
+    user_id: '',
+    mode: 'all',
+    has_variance: false,
+    sort_option: 'opened_at:desc',
+  };
+}
+
+export function countActiveShiftFilters(filters: ShiftListFilters, defaults: ShiftListFilters): number {
+  let count = 0;
+  if (filters.from_date !== defaults.from_date || filters.to_date !== defaults.to_date) count += 1;
+  if (filters.status !== 'all') count += 1;
+  if (filters.branch_id) count += 1;
+  if (filters.user_id) count += 1;
+  if (filters.mode !== 'all') count += 1;
+  if (filters.has_variance) count += 1;
+  if (filters.sort_option && filters.sort_option !== 'opened_at:desc') count += 1;
+  return count;
+}
 
 type Props = {
   visible: boolean;
@@ -31,6 +61,19 @@ const STATUS_OPTIONS: { value: ShiftListFilters['status']; label: string }[] = [
   { value: 'closed', label: 'مغلقة' },
 ];
 
+const MODE_OPTIONS: { value: ShiftListFilters['mode']; label: string }[] = [
+  { value: 'all', label: 'كل الأنماط' },
+  { value: 'legacy_shared_drawer', label: 'درج مشترك' },
+  { value: 'multi_register', label: 'أدراج متعددة' },
+];
+
+const SORT_OPTIONS = [
+  { label: 'وقت الافتتاح (الأحدث)', value: 'opened_at:desc' },
+  { label: 'وقت الافتتاح (الأقدم)', value: 'opened_at:asc' },
+  { label: 'نقدية الافتتاح (الأعلى)', value: 'starting_cash:desc' },
+  { label: 'نقدية الافتتاح (الأقل)', value: 'starting_cash:asc' },
+];
+
 export function ShiftFilterSheet({ visible, filters, filterUsers, showBranchFilter, onClose, onApply }: Props) {
   const [draft, setDraft] = useState(filters);
 
@@ -41,7 +84,7 @@ export function ShiftFilterSheet({ visible, filters, filterUsers, showBranchFilt
   const patch = (partial: Partial<ShiftListFilters>) => setDraft((f) => ({ ...f, ...partial }));
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="تصفية الورديات">
+    <AppBottomSheet visible={visible} onClose={onClose} title="تصفية الورديات" size="form">
       <View style={{ gap: spacing.lg, paddingBottom: spacing.md }}>
         <ReportDateRangePicker
           fromDate={draft.from_date}
@@ -65,6 +108,19 @@ export function ShiftFilterSheet({ visible, filters, filterUsers, showBranchFilt
           </View>
         </View>
 
+        <AppSelect
+          label="نمط الدرج"
+          value={draft.mode}
+          options={MODE_OPTIONS}
+          onChange={(v) => patch({ mode: (v as ShiftListFilters['mode']) || 'all' })}
+        />
+
+        <SwitchRow
+          label="ورديات بها فروقات نقدية فقط"
+          value={draft.has_variance}
+          onValueChange={(has_variance) => patch({ has_variance })}
+        />
+
         {showBranchFilter ? (
           <ReportBranchFilter branchId={draft.branch_id} onChange={(branch_id) => patch({ branch_id })} />
         ) : null}
@@ -79,13 +135,23 @@ export function ShiftFilterSheet({ visible, filters, filterUsers, showBranchFilt
           onChange={(v) => patch({ user_id: v ?? '' })}
         />
 
+        <AppSelect
+          label="الترتيب"
+          value={draft.sort_option || 'opened_at:desc'}
+          options={SORT_OPTIONS}
+          onChange={(sort_option) => patch({ sort_option: sort_option || 'opened_at:desc' })}
+        />
+
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => { onApply(draft); onClose(); }} />
           <AppButton
             title="إعادة"
             variant="secondary"
             style={{ flex: 1 }}
-            onPress={() => patch({ status: 'all', user_id: '', branch_id: '' })}
+            onPress={() => {
+              const reset = createDefaultShiftFilters();
+              setDraft(reset);
+            }}
           />
         </View>
       </View>

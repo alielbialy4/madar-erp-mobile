@@ -18,13 +18,22 @@ export function getAppTimezone(): string {
   return runtimeAppTimezone;
 }
 
-function defaultCurrencyLabel(): string {
+export function normalizeCurrencyLabel(currency?: string | null): string {
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
-  return lang.startsWith('ar') ? 'ج.م' : 'EGP';
+  const isAr = lang.startsWith('ar');
+  const trimmed = currency?.trim();
+  if (!trimmed) return isAr ? 'ج.م' : 'EGP';
+  if (trimmed === 'ج.م' || trimmed.toUpperCase() === 'EGP') {
+    return isAr ? 'ج.م' : 'EGP';
+  }
+  if (trimmed === 'ر.س' || trimmed.toUpperCase() === 'SAR') {
+    return isAr ? 'ر.س' : 'SAR';
+  }
+  return trimmed;
 }
 
 export function money(value: unknown, currency?: string): string {
-  const resolvedCurrency = currency ?? defaultCurrencyLabel();
+  const resolvedCurrency = normalizeCurrencyLabel(currency);
   const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
   if (!Number.isFinite(numberValue)) return `0 ${resolvedCurrency}`;
   return `${numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })} ${resolvedCurrency}`;

@@ -10,40 +10,74 @@ import { spacing } from '@/constants/spacing';
 export type ExpenseListFilters = {
   expense_category_id: string;
   branch_id: string;
+  vault_id: string;
+  shift_id: string;
+  user_id: string;
   from_date: string;
   to_date: string;
   status: string;
   cash_source: string;
   min_amount: string;
   max_amount: string;
+  sort_option: string;
 };
 
 export const EMPTY_EXPENSE_FILTERS: ExpenseListFilters = {
   expense_category_id: '',
   branch_id: '',
+  vault_id: '',
+  shift_id: '',
+  user_id: '',
   from_date: '',
   to_date: '',
   status: '',
   cash_source: '',
   min_amount: '',
   max_amount: '',
+  sort_option: 'expense_date:desc',
 };
 
 export function countExpenseFilters(filters: ExpenseListFilters): number {
-  return Object.values(filters).filter((value) => value !== '').length;
+  return Object.entries(filters).filter(([key, value]) =>
+    key === 'sort_option' ? value !== '' && value !== 'expense_date:desc' : value !== '',
+  ).length;
 }
+
+type Option = { label: string; value: string };
 
 type Props = {
   visible: boolean;
   filters: ExpenseListFilters;
   categories: ExpenseCategory[];
   branches: Branch[];
+  vaultOptions?: Option[];
+  shiftOptions?: Option[];
+  userOptions?: Option[];
   showBranch: boolean;
   onClose: () => void;
   onApply: (filters: ExpenseListFilters) => void;
 };
 
-export function ExpenseFiltersSheet({ visible, filters, categories, branches, showBranch, onClose, onApply }: Props) {
+const SORT_OPTIONS: Option[] = [
+  { label: 'تاريخ المصروف (الأحدث)', value: 'expense_date:desc' },
+  { label: 'تاريخ المصروف (الأقدم)', value: 'expense_date:asc' },
+  { label: 'الأعلى مبلغاً', value: 'amount:desc' },
+  { label: 'الأقل مبلغاً', value: 'amount:asc' },
+  { label: 'تاريخ الإنشاء (الأحدث)', value: 'created_at:desc' },
+];
+
+export function ExpenseFiltersSheet({
+  visible,
+  filters,
+  categories,
+  branches,
+  vaultOptions = [],
+  shiftOptions = [],
+  userOptions = [],
+  showBranch,
+  onClose,
+  onApply,
+}: Props) {
   const [draft, setDraft] = useState(filters);
 
   useEffect(() => {
@@ -103,6 +137,30 @@ export function ExpenseFiltersSheet({ visible, filters, categories, branches, sh
             { label: 'حساب مالي / خزنة', value: 'vault' },
           ]}
           onChange={(cash_source) => patch({ cash_source })}
+        />
+        <AppSelect
+          label="الخزنة"
+          value={draft.vault_id}
+          options={[{ label: 'الكل', value: '' }, ...vaultOptions]}
+          onChange={(vault_id) => patch({ vault_id })}
+        />
+        <AppSelect
+          label="الوردية"
+          value={draft.shift_id}
+          options={[{ label: 'الكل', value: '' }, ...shiftOptions]}
+          onChange={(shift_id) => patch({ shift_id })}
+        />
+        <AppSelect
+          label="المستخدم"
+          value={draft.user_id}
+          options={[{ label: 'الكل', value: '' }, ...userOptions]}
+          onChange={(user_id) => patch({ user_id })}
+        />
+        <AppSelect
+          label="الترتيب"
+          value={draft.sort_option || 'expense_date:desc'}
+          options={SORT_OPTIONS}
+          onChange={(sort_option) => patch({ sort_option: sort_option || 'expense_date:desc' })}
         />
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <View style={{ flex: 1 }}>

@@ -41,6 +41,7 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleteVisible, setDeleteVisible] = useState(false);
+  const [lifecycleConfirm, setLifecycleConfirm] = useState<'activate' | 'close' | null>(null);
 
   const branchOptions = useMemo<SelectOption[]>(() => branches.map((branch) => ({ label: branch.name, value: String(branch.id) })), [branches]);
   const editable = canManage && budget?.status !== 'closed';
@@ -151,6 +152,27 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
     }
   };
 
+  const runLifecycle = async () => {
+    if (!budget || !canManage || !lifecycleConfirm) return;
+    setBusy(true);
+    try {
+      const response =
+        lifecycleConfirm === 'activate'
+          ? await budgetsAPI.activate(budget.id)
+          : await budgetsAPI.close(budget.id);
+      const row = extractData<Budget>(response);
+      if (row) hydrate(row);
+      toast.success(lifecycleConfirm === 'activate' ? 'تم تفعيل الموازنة' : 'تم إغلاق الموازنة');
+      setLifecycleConfirm(null);
+    } catch (err) {
+      const message = normalizeApiError(err).message;
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = async () => {
     if (!budget || !canManage) return;
     setBusy(true);
@@ -192,6 +214,23 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
       heroAmount={budget ? `الإجمالي: ${Number(budget.annual_total ?? revenue + expenses).toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined}
       actions={budget && canManage ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {budget.status !== 'active' && budget.status !== 'closed' ? (
+            <AppButton
+              title="تفعيل الموازنة"
+              size="sm"
+              loading={busy}
+              onPress={() => setLifecycleConfirm('activate')}
+            />
+          ) : null}
+          {budget.status === 'active' ? (
+            <AppButton
+              title="إغلاق الموازنة"
+              variant="secondary"
+              size="sm"
+              loading={busy}
+              onPress={() => setLifecycleConfirm('close')}
+            />
+          ) : null}
           {budget.status !== 'closed' ? <AppButton title="تعبئة من الفعلي" variant="outline" size="sm" loading={busy} onPress={() => void runAction('seed')} /> : null}
           {budget.status !== 'closed' ? <AppButton title="مزامنة التصنيفات" variant="outline" size="sm" loading={busy} onPress={() => void runAction('sync')} /> : null}
           <AppButton title="نسخ للسنة التالية" variant="outline" size="sm" loading={busy} onPress={() => void runAction('clone')} />
@@ -199,11 +238,11 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
       ) : undefined}
     >
       {error ? <AppText style={{ color: c.danger }}>{error}</AppText> : null}
-      <FormSection title="بيانات الموازنة" subtitle="الحقول مطابقة لطلب إنشاء الموازنة في الويب" icon="account-balance-wallet">
+      <FormSection title="بيانات الموازنة" subtitle="تحديد النطاق المالي والسنة المستهدفة" icon="account-balance-wallet">
         <AppInput label="اسم الموازنة" value={form.name} onChangeText={(value) => patch({ name: value })} required editable={!budget || editable} />
         <AppInput label="السنة" value={form.year} onChangeText={(value) => patch({ year: value })} keyboardType="numeric" required editable={!budget} />
-        <AppSelect label="النطاق" value={form.scope} options={scopeOptions} onChange={(value) => patch({ scope: value as BudgetScope })} />
-        {form.scope === 'branch' ? <AppSelect label="الفرع" value={form.branchId} options={branchOptions} onChange={(value) => patch({ branchId: value })} required /> : null}
+        <AppSelect label="النطاق" value={form.scope} options={scopeOptions} disabled={Boolean(budget)} onChange={(value) => patch({ scope: value as BudgetScope })} />
+        {form.scope === 'branch' ? <AppSelect label="الفرع" value={form.branchId} options={branchOptions} disabled={Boolean(budget)} onChange={(value) => patch({ branchId: value })} required /> : null}
         <AppInput label="ملاحظات" value={form.notes} onChangeText={(value) => patch({ notes: value })} multiline numberOfLines={3} editable={!budget || editable} />
       </FormSection>
       {budget ? (
@@ -212,9 +251,9 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
             <AppText>الإيرادات المخططة: {revenue.toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
             <AppText>المصروفات المخططة: {expenses.toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
           </FormSection>
-          <FormSection title="خطوط الموازنة" subtitle="اختر شهراً ثم عدّل كل خط. هذه خطوة هاتفية مكافئة لجدول الويب السنوي." icon="calendar-month">
+          <FormSection title="خطوط الموازنة الشهرية" subtitle="اختر الشهر لتعديل التقديرات المالية لكل بند" icon="calendar-month">
             <AppSelect label="الشهر" value={String(month)} options={monthOptions} onChange={(value) => setMonth(Number(value))} />
-            {grid.length === 0 ? <AppText>لا توجد خطوط بعد. استخدم «مزامنة التصنيفات» أو «تعبئة من الفعلي» لإنشائها من البيانات القانونية للخادم.</AppText> : null}
+            {grid.length === 0 ? <AppText>لا توجد بنود بعد. استخدم «مزامنة التصنيفات» أو «تعبئة من الفعلي» لإنشاء البنود تلقائياً.</AppText> : null}
             {grid.map((row) => (
               <View key={row.key} style={{ gap: spacing.sm }}>
                 <AppText>{row.label}</AppText>
@@ -225,6 +264,19 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
           </FormSection>
         </>
       ) : null}
+      <ConfirmDialog
+        visible={Boolean(lifecycleConfirm)}
+        title={lifecycleConfirm === 'activate' ? 'تفعيل الموازنة' : 'إغلاق الموازنة'}
+        message={
+          lifecycleConfirm === 'activate'
+            ? 'سيتم اعتماد هذه الموازنة للاستخدام التشغيلي.'
+            : 'سيتم إغلاق الموازنة ومنع تعديل بنودها بعد الإغلاق.'
+        }
+        confirmLabel="تأكيد"
+        loading={busy}
+        onCancel={() => setLifecycleConfirm(null)}
+        onConfirm={() => void runLifecycle()}
+      />
       <ConfirmDialog visible={deleteVisible} title="حذف الموازنة" message="لا يمكن التراجع عن الحذف." confirmLabel="حذف" loading={busy} onCancel={() => setDeleteVisible(false)} onConfirm={() => void remove()} />
     </FormScreenLayout>
   );

@@ -47,8 +47,8 @@ export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav })
     Promise.all([
       inventoryAPI.warehouses(),
       productsAPI
-        .search('', { context: 'inventory', limit: 200 })
-        .catch(() => productsAPI.getAll({ per_page: 200, include_raw_materials: 1, active: 1 })),
+        .search('', { context: 'inventory', limit: 500 })
+        .catch(() => productsAPI.getAll({ per_page: 500, include_raw_materials: 1, active: 1 })),
     ])
       .then(([whRes, prodRes]) => {
         if (!active) return;
@@ -123,6 +123,11 @@ export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav })
     setSaving(true);
     try {
       const sourceWh = warehouses.find((w) => String(w.id) === String(warehouseId));
+      const sourceWhBranchId =
+        sourceWh?.branch?.id ??
+        (sourceWh as (Warehouse & { branch_id?: string | null }) | undefined)?.branch_id ??
+        activeBranch?.id ??
+        null;
       const res = await productionOrdersAPI.create({
         warehouse_id: warehouseId,
         target_warehouse_id: targetWarehouseId || warehouseId,
@@ -133,7 +138,7 @@ export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav })
         manufacturing_date: manufacturingDate.trim() || null,
         expiry_date: expiryDate.trim() || null,
         notes: notes.trim() || null,
-        branch_id: sourceWh?.branch?.id ?? activeBranch?.id ?? null,
+        branch_id: sourceWhBranchId,
       });
       const created = extractData<ProductionOrder>(res);
       void hapticSuccess();

@@ -30,7 +30,7 @@ export function BarcodesEditor({ value, onChange, embedded }: Props) {
               onChangeText={(text) => {
                 const next = [...rows];
                 next[index] = text;
-                onChange(next.filter((b, i) => b.trim() || i < next.length - 1));
+                onChange(next);
               }}
               placeholder="باركود"
             />

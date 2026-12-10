@@ -9,6 +9,7 @@ export { AppPicker } from './AppPicker';
 export { AppResourceRow } from './AppResourceRow';
 export { AppFAB } from './AppFAB';
 export { AppAmountInput } from './AppAmountInput';
+export { AppDecimalValueInput } from './AppDecimalValueInput';
 export { AppDatePicker } from './AppDatePicker';
 export { AppDateRangePicker } from './AppDateRangePicker';
 export { AppDomainCard } from './AppDomainCard';

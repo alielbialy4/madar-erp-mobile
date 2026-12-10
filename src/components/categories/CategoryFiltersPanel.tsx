@@ -5,6 +5,7 @@ import { useColors } from '@/hooks/useColors';
 import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
 import { spacing } from '@/constants/spacing';
 import type { CategoryListFilters, CategoryStatusFilter } from '@/constants/categoriesLayout';
+import { AppSelect } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 
 type Props = {
@@ -19,6 +20,14 @@ const STATUS_PILLS: { key: CategoryStatusFilter; label: string }[] = [
   { key: 'all', label: 'الكل' },
   { key: 'active', label: 'نشط' },
   { key: 'inactive', label: 'غير نشط' },
+];
+
+const SORT_OPTIONS = [
+  { label: 'الترتيب المخصص', value: 'sort_order:asc' },
+  { label: 'الاسم (أ - ي)', value: 'name:asc' },
+  { label: 'الاسم (ي - أ)', value: 'name:desc' },
+  { label: 'الأكثر منتجات', value: 'products_count:desc' },
+  { label: 'الأقل منتجات', value: 'products_count:asc' },
 ];
 
 export function CategoryFiltersPanel({
@@ -50,6 +59,13 @@ export function CategoryFiltersPanel({
           );
         })}
       </View>
+
+      <AppSelect
+        label="الترتيب"
+        value={filters.sort_option ?? 'sort_order:asc'}
+        options={SORT_OPTIONS}
+        onChange={(sort_option) => onChange({ ...filters, sort_option: sort_option || 'sort_order:asc' })}
+      />
 
       {showResultCount ? (
         <View

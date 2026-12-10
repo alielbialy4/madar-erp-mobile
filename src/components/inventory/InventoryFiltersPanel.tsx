@@ -11,6 +11,7 @@ import { spacing } from '@/constants/spacing';
 import type { InventoryListFilters, WarehouseStatusFilter } from '@/constants/inventoryLayout';
 import type { InventoryFilterKey, InventoryListSurface } from '@/components/inventory/inventoryListPresets';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
+import { useBranchStore } from '@/store/branchStore';
 import { Text } from '@/components/ui/AppText';
 
 type Props = {
@@ -30,7 +31,37 @@ const WAREHOUSE_STATUS_PILLS: { key: WarehouseStatusFilter; label: string }[] = 
   { key: 'inactive', label: 'غير نشط' },
 ];
 
-const DOC_STATUS_OPTIONS: SelectOption[] = [
+const REQUISITION_STATUS_OPTIONS: SelectOption[] = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'مسودة', value: 'draft' },
+  { label: 'مُرسَل', value: 'submitted' },
+  { label: 'موافق عليه', value: 'approved' },
+  { label: 'مرفوض', value: 'rejected' },
+  { label: 'منفّذ', value: 'fulfilled' },
+];
+
+const TRANSFER_STATUS_OPTIONS: SelectOption[] = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'معلّق', value: 'pending' },
+  { label: 'قيد النقل', value: 'in_transit' },
+  { label: 'مكتمل', value: 'completed' },
+  { label: 'مرفوض', value: 'rejected' },
+];
+
+const ADJUSTMENT_STATUS_OPTIONS: SelectOption[] = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'مسودة', value: 'draft' },
+  { label: 'مُرحّل', value: 'posted' },
+];
+
+const COUNT_STATUS_OPTIONS: SelectOption[] = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'مسودة', value: 'draft' },
+  { label: 'مُرحّل', value: 'posted' },
+  { label: 'ملغى', value: 'cancelled' },
+];
+
+const GENERIC_DOC_STATUS_OPTIONS: SelectOption[] = [
   { label: 'كل الحالات', value: '' },
   { label: 'مسودة', value: 'draft' },
   { label: 'معلّق', value: 'pending' },
@@ -40,20 +71,53 @@ const DOC_STATUS_OPTIONS: SelectOption[] = [
   { label: 'مُرحّل', value: 'posted' },
 ];
 
+function getStatusOptionsForSurface(surface: InventoryListSurface): SelectOption[] {
+  if (surface === 'requisitions') return REQUISITION_STATUS_OPTIONS;
+  if (surface === 'transfers') return TRANSFER_STATUS_OPTIONS;
+  if (surface === 'adjustments') return ADJUSTMENT_STATUS_OPTIONS;
+  if (surface === 'stockCounts') return COUNT_STATUS_OPTIONS;
+  return GENERIC_DOC_STATUS_OPTIONS;
+}
+
 const MOVEMENT_TYPES: SelectOption[] = [
   { label: 'كل الأنواع', value: '' },
   { label: 'بيع', value: 'sale' },
-  { label: 'مرتجع', value: 'refund' },
+  { label: 'مرتجع بيع', value: 'refund' },
   { label: 'شراء', value: 'purchase' },
+  { label: 'مرتجع شراء', value: 'purchase_return' },
   { label: 'تحويل', value: 'transfer' },
   { label: 'تسوية', value: 'adjustment' },
   { label: 'جرد', value: 'stock_count' },
+  { label: 'إدخال يدوي', value: 'manual_in' },
+  { label: 'إخراج يدوي', value: 'manual_out' },
+  { label: 'تالف', value: 'damage' },
 ];
 
 const DIRECTION_OPTIONS: SelectOption[] = [
   { label: 'كل الاتجاهات', value: '' },
   { label: 'إدخال', value: 'in' },
   { label: 'إخراج', value: 'out' },
+];
+
+const ADJUSTMENT_TYPE_OPTIONS: SelectOption[] = [
+  { label: 'كل الأنواع', value: '' },
+  { label: 'إضافة', value: 'addition' },
+  { label: 'خصم', value: 'subtraction' },
+];
+
+const ADJUSTMENT_REASON_OPTIONS: SelectOption[] = [
+  { label: 'كل الأسباب', value: '' },
+  { label: 'تالف', value: 'damage' },
+  { label: 'فقدان', value: 'loss' },
+  { label: 'عثر عليه', value: 'found' },
+  { label: 'جرد', value: 'count' },
+  { label: 'أخرى', value: 'other' },
+];
+
+const ACTIVE_RULE_OPTIONS: SelectOption[] = [
+  { label: 'كل القواعد', value: '' },
+  { label: 'النشطة فقط', value: '1' },
+  { label: 'المتوقفة فقط', value: '0' },
 ];
 
 const STOCK_STATUS_OPTIONS: SelectOption[] = [
@@ -65,10 +129,40 @@ const STOCK_STATUS_OPTIONS: SelectOption[] = [
 
 const BALANCE_STOCK_STATUS_OPTIONS: SelectOption[] = [
   { label: 'كل الحالات', value: '' },
-  { label: 'مخزون منخفض', value: 'low' },
   { label: 'قريب الانتهاء', value: 'near_expiry' },
   { label: 'منتهي الصلاحية', value: 'expired' },
 ];
+
+function getSortOptionsForSurface(surface: InventoryListSurface): SelectOption[] {
+  if (surface === 'movements') {
+    return [
+      { label: 'الأحدث أولاً', value: '' },
+      { label: 'الأقدم أولاً', value: 'occurred_at:asc' },
+      { label: 'الأعلى تغيراً', value: 'delta:desc' },
+      { label: 'الأقل تغيراً', value: 'delta:asc' },
+    ];
+  }
+  if (surface === 'balances') {
+    return [
+      { label: 'الترتيب الافتراضي', value: '' },
+      { label: 'الكمية (الأعلى)', value: 'quantity:desc' },
+      { label: 'الكمية (الأقل)', value: 'quantity:asc' },
+      { label: 'تاريخ الصلاحية (الأقرب)', value: 'expiry_date:asc' },
+    ];
+  }
+  if (surface === 'warehouses') {
+    return [
+      { label: 'الترتيب الافتراضي', value: '' },
+      { label: 'الاسم (أ - ي)', value: 'name:asc' },
+      { label: 'الاسم (ي - أ)', value: 'name:desc' },
+    ];
+  }
+  return [
+    { label: 'الأحدث أولاً', value: '' },
+    { label: 'الأقدم أولاً', value: 'created_at:asc' },
+    { label: 'رقم المرجع', value: 'reference_no:asc' },
+  ];
+}
 
 export function InventoryFiltersPanel({
   surface,
@@ -84,16 +178,21 @@ export function InventoryFiltersPanel({
   const cs = useMemo(() => createCategoryStyles(c), [c]);
   const ui = useMemo(() => createInventoryUiStyles(c), [c]);
   const { isGlobalView, effectiveBranchId } = useInventoryScope();
+  const branches = useBranchStore((s) => s.branches);
   const isSidebar = layout === 'sidebar';
   const [warehouses, setWarehouses] = useState<SelectOption[]>([]);
 
   const has = (key: InventoryFilterKey) => supportedFilters.includes(key);
-  const supportsWarehouse = supportedFilters.includes('warehouse_id');
+  const supportsWarehouse =
+    supportedFilters.includes('warehouse_id') ||
+    supportedFilters.includes('from_warehouse_id') ||
+    supportedFilters.includes('to_warehouse_id');
 
   useEffect(() => {
     if (!supportsWarehouse) return;
     const params: Record<string, unknown> = { per_page: 100, status: 'active' };
-    if (!isGlobalView && effectiveBranchId) params.branch_id = effectiveBranchId;
+    if (!isGlobalView && effectiveBranchId && surface !== 'transfers') params.branch_id = effectiveBranchId;
+    else if (isGlobalView && filters.branch_id && surface !== 'transfers') params.branch_id = filters.branch_id;
     void warehousesAPI.list(params).then((res) => {
       const list = extractArray<Record<string, unknown>>(res);
       setWarehouses([
@@ -101,12 +200,28 @@ export function InventoryFiltersPanel({
         ...list.map((w) => ({ label: String(w.name), value: String(w.id) })),
       ]);
     });
-  }, [isGlobalView, effectiveBranchId, supportsWarehouse]);
+  }, [isGlobalView, effectiveBranchId, filters.branch_id, supportsWarehouse, surface]);
 
   const warehouseValue = lockedWarehouseId ?? filters.warehouse_id ?? '';
+  const branchOptions = useMemo<SelectOption[]>(
+    () => [
+      { label: 'كل الفروع', value: '' },
+      ...branches.map((b) => ({ label: b.name, value: String(b.id) })),
+    ],
+    [branches],
+  );
 
   return (
     <View style={{ gap: spacing.md, ...(isSidebar ? { flex: 1 } : {}) }}>
+      {has('branch_id') && isGlobalView && branchOptions.length > 1 ? (
+        <AppSelect
+          label={surface === 'transfers' ? 'الفرع المرسل' : 'الفرع'}
+          value={filters.branch_id ?? ''}
+          options={branchOptions}
+          onChange={(v) => onChange({ ...filters, branch_id: v || null })}
+        />
+      ) : null}
+
       {has('status') && surface === 'warehouses' ? (
         <View style={{ gap: spacing.sm }}>
           {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الحالة</Text> : null}
@@ -131,7 +246,7 @@ export function InventoryFiltersPanel({
         <AppSelect
           label="الحالة"
           value={filters.status ?? ''}
-          options={DOC_STATUS_OPTIONS}
+          options={getStatusOptionsForSurface(surface)}
           onChange={(v) => onChange({ ...filters, status: v || null })}
         />
       ) : null}
@@ -145,6 +260,24 @@ export function InventoryFiltersPanel({
             if (lockedWarehouseId) return;
             onChange({ ...filters, warehouse_id: v || null });
           }}
+        />
+      ) : null}
+
+      {has('from_warehouse_id') && warehouses.length > 0 ? (
+        <AppSelect
+          label="من المخزن"
+          value={filters.from_warehouse_id ?? ''}
+          options={warehouses}
+          onChange={(v) => onChange({ ...filters, from_warehouse_id: v || null })}
+        />
+      ) : null}
+
+      {has('to_warehouse_id') && warehouses.length > 0 ? (
+        <AppSelect
+          label="إلى المخزن"
+          value={filters.to_warehouse_id ?? ''}
+          options={warehouses}
+          onChange={(v) => onChange({ ...filters, to_warehouse_id: v || null })}
         />
       ) : null}
 
@@ -163,6 +296,33 @@ export function InventoryFiltersPanel({
           value={filters.direction ?? ''}
           options={DIRECTION_OPTIONS}
           onChange={(v) => onChange({ ...filters, direction: v || null })}
+        />
+      ) : null}
+
+      {has('adjustment_type') ? (
+        <AppSelect
+          label="نوع التسوية"
+          value={filters.adjustment_type ?? ''}
+          options={ADJUSTMENT_TYPE_OPTIONS}
+          onChange={(v) => onChange({ ...filters, adjustment_type: v || null })}
+        />
+      ) : null}
+
+      {has('adjustment_reason') ? (
+        <AppSelect
+          label="سبب التسوية"
+          value={filters.adjustment_reason ?? ''}
+          options={ADJUSTMENT_REASON_OPTIONS}
+          onChange={(v) => onChange({ ...filters, adjustment_reason: v || null })}
+        />
+      ) : null}
+
+      {has('is_active') ? (
+        <AppSelect
+          label="حالة القاعدة"
+          value={filters.is_active ?? ''}
+          options={ACTIVE_RULE_OPTIONS}
+          onChange={(v) => onChange({ ...filters, is_active: v || null })}
         />
       ) : null}
 
@@ -212,6 +372,15 @@ export function InventoryFiltersPanel({
           onApplyRange={(from, to) =>
             onChange({ ...filters, date_from: from || null, date_to: to || null })
           }
+        />
+      ) : null}
+
+      {has('sort_option') ? (
+        <AppSelect
+          label="الترتيب"
+          value={filters.sort_option ?? ''}
+          options={getSortOptionsForSurface(surface)}
+          onChange={(v) => onChange({ ...filters, sort_option: v || null })}
         />
       ) : null}
 

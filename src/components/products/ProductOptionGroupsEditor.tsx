@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View , Pressable } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppButton, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import { AppButton, AppDecimalValueInput, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { OPTION_GROUPS_HELPER_AR } from './productFormLabels';
 import { flexRow, appTextAlignStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -143,11 +143,11 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
           />
           ) : null}
           {group.price_behavior !== 'defines_base_price' && group.pricing_type === 'group_price' ? (
-            <AppInput
+            <AppDecimalValueInput
               label="سعر المجموعة"
-              value={String(group.group_price ?? '')}
-              onChangeText={(t) => updateGroup(gi, { group_price: Number(t) || 0 })}
-              keyboardType="decimal-pad"
+              value={group.group_price ?? null}
+              allowNull
+              onChangeValue={(group_price) => updateGroup(gi, { group_price })}
             />
           ) : null}
           {group.price_behavior !== 'defines_base_price' && group.selection_type === 'multiple' ? (
@@ -213,15 +213,15 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
                 }}
               />
               {group.pricing_type === 'per_option' ? (
-                <AppInput
-                label={group.price_behavior === 'defines_base_price' ? 'سعر البيع لهذا الاختيار' : 'السعر الإضافي'}
-                  value={String(opt.price ?? 0)}
-                  onChangeText={(t) => {
+                <AppDecimalValueInput
+                  label={group.price_behavior === 'defines_base_price' ? 'سعر البيع لهذا الاختيار' : 'السعر الإضافي'}
+                  value={opt.price ?? 0}
+                  fallbackValue={0}
+                  onChangeValue={(price) => {
                     const options = [...(group.options ?? [])];
-                    options[oi] = { ...options[oi], price: Number(t) || 0 };
+                    options[oi] = { ...options[oi], price: price ?? 0 };
                     updateGroup(gi, { options });
                   }}
-                  keyboardType="decimal-pad"
                 />
               ) : null}
               <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>

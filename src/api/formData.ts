@@ -128,7 +128,7 @@ export function buildProductFormData(data: ProductPayload, forUpdate = false): F
     });
   }
   appendOptionGroupsToFormData(formData, data.option_groups);
-  if (mode === 'recipe_product' || data.product_role === 'semi_finished') {
+  if ((mode === 'recipe_product' || data.product_role === 'semi_finished') && data.recipes !== undefined) {
     if (Array.isArray(data.recipes) && data.recipes.length > 0) appendRecipesToFormData(formData, data.recipes);
     else formData.append('recipes_clear', '1');
   }

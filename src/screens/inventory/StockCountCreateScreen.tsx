@@ -11,14 +11,17 @@ import { ConfirmDialog, AppErrorState, AppLoadingState, useToast } from '@/compo
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
+import { useBranchStore } from '@/store/branchStore';
 import type { MoreStackParamList } from '@/types/navigation';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'StockCountCreate'>;
 
 export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
-  const { canOperateDocuments } = useInventoryScope();
-  const [warehouses, setWarehouses] = useState<SelectOption[]>([]);
+  const { canOperateDocuments, isGlobalView, effectiveBranchId } = useInventoryScope();
+  const branches = useBranchStore((s) => s.branches);
+  const [branchId, setBranchId] = useState<string>(effectiveBranchId ?? branches[0]?.id ?? '');
+  const [allWarehouses, setAllWarehouses] = useState<Record<string, unknown>[]>([]);
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
@@ -33,7 +36,7 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     }
     void inventoryAPI.warehouses().then((res) => {
       const list = extractArray<Record<string, unknown>>(res);
-      setWarehouses(list.map((w) => ({ label: String(w.name), value: String(w.id) })));
+      setAllWarehouses(list);
       if (list.length === 1) setWarehouseId(String(list[0].id));
       setLoading(false);
     }).catch((err) => {
@@ -42,12 +45,28 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     });
   }, [canOperateDocuments]);
 
+  const scopedWarehouses = React.useMemo<SelectOption[]>(() => {
+    const targetBranch = isGlobalView ? branchId : effectiveBranchId;
+    const filtered = targetBranch
+      ? allWarehouses.filter((w) => {
+          const wBranch = String(w.branch_id ?? (w.branch as Record<string, unknown> | undefined)?.id ?? '');
+          return !wBranch || wBranch === targetBranch;
+        })
+      : allWarehouses;
+    return filtered.map((w) => ({ label: String(w.name), value: String(w.id) }));
+  }, [allWarehouses, branchId, effectiveBranchId, isGlobalView]);
+
   const submit = useCallback(async () => {
     if (!warehouseId) return;
     setConfirmVisible(false);
     setSubmitting(true);
     try {
-      const res = await stockCountsAPI.create({ warehouse_id: warehouseId, notes: notes.trim() || undefined });
+      const targetBranch = isGlobalView ? branchId : effectiveBranchId;
+      const res = await stockCountsAPI.create({
+        warehouse_id: warehouseId,
+        notes: notes.trim() || undefined,
+        ...(targetBranch ? { branch_id: targetBranch } : {}),
+      });
       const data = (res as { data?: Record<string, unknown> }).data ?? res;
       const id = String((data as Record<string, unknown>).id ?? '');
       if (id) {
@@ -61,7 +80,7 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     } finally {
       setSubmitting(false);
     }
-  }, [navigation, notes, toast, warehouseId]);
+  }, [branchId, effectiveBranchId, isGlobalView, navigation, notes, toast, warehouseId]);
 
   if (!canOperateDocuments) {
     return (
@@ -109,10 +128,22 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
         subtitle="المستودع الذي ستتم مقارنة كمياته الدفترية بالكميات الفعلية"
         icon="warehouse"
       >
+        {isGlobalView && branches.length > 1 ? (
+          <AppSelect
+            label="الفرع"
+            value={branchId}
+            options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
+            onChange={(nextBranch) => {
+              setBranchId(nextBranch || '');
+              setWarehouseId(null);
+            }}
+            required
+          />
+        ) : null}
         <AppSelect
           label="المستودع"
           value={warehouseId}
-          options={warehouses}
+          options={scopedWarehouses}
           onChange={setWarehouseId}
           required
         />

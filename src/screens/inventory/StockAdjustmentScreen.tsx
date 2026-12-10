@@ -38,8 +38,8 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
   const ui = useMemo(() => createInventoryUiStyles(c), [c]);
   const [warehouses, setWarehouses] = useState<SelectOption[]>([]);
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
-  const [type, setType] = useState<string>('addition');
-  const [reason, setReason] = useState<string>('count');
+  const [type, setType] = useState<string>('subtraction');
+  const [reason, setReason] = useState<string>('damage');
   const [items, setItems] = useState<AdjustmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +94,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
           product_id: product.id,
           product_name: product.name ?? 'منتج',
           quantity: '1',
-          unit_cost: String(product.cost_price ?? product.selling_price ?? 0),
+          unit_cost: String(product.cost_price ?? 0),
           variant_id: null,
           batch_id: null,
         },
@@ -103,19 +103,46 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
   };
 
   const applyLotToItem = (itemKey: string, lot: InventoryLotSelection) => {
+    setItems((prev) => {
+      const target = prev.find((row) => row.key === itemKey);
+      if (!target) return prev;
+      const nextKey = stockCountLineKey(target.product_id, lot.variant_id, lot.batch_id);
+      const duplicate = prev.find((row) => row.key === nextKey && row.key !== itemKey);
+      if (duplicate) {
+        return prev
+          .filter((row) => row.key !== itemKey)
+          .map((row) =>
+            row.key === nextKey
+              ? { ...row, quantity: String(Number(row.quantity || 0) + Number(target.quantity || 0)) }
+              : row,
+          );
+      }
+      return prev.map((row) =>
+        row.key === itemKey
+          ? {
+              ...row,
+              key: nextKey,
+              variant_id: lot.variant_id,
+              batch_id: lot.batch_id,
+              variant_sku: lot.variant_sku ?? null,
+              batch_number: lot.batch_number ?? null,
+            }
+          : row,
+      );
+    });
+  };
+
+  const handleWarehouseChange = (nextWarehouseId: string | null) => {
+    setWarehouseId(nextWarehouseId);
     setItems((prev) =>
-      prev.map((row) => {
-        if (row.key !== itemKey) return row;
-        const nextKey = stockCountLineKey(row.product_id, lot.variant_id, lot.batch_id);
-        return {
-          ...row,
-          key: nextKey,
-          variant_id: lot.variant_id,
-          batch_id: lot.batch_id,
-          variant_sku: lot.variant_sku ?? null,
-          batch_number: lot.batch_number ?? null,
-        };
-      }),
+      prev.map((row) => ({
+        ...row,
+        key: stockCountLineKey(row.product_id, null, null),
+        variant_id: null,
+        batch_id: null,
+        variant_sku: null,
+        batch_number: null,
+      })),
     );
   };
 
@@ -223,7 +250,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
       ) : (
         <>
           <FormSection title="نطاق التسوية" subtitle="المخزن ونوع التصحيح والسبب التشغيلي" icon="edit">
-            <AppSelect label="المخزن" value={warehouseId} options={warehouses} onChange={setWarehouseId} />
+            <AppSelect label="المخزن" value={warehouseId} options={warehouses} onChange={handleWarehouseChange} />
             <AppSelect label="النوع" value={type} options={typeOptions} onChange={setType} />
             <AppSelect label="السبب" value={reason} options={reasonOptions} onChange={setReason} />
           </FormSection>

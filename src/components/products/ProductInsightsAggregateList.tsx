@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { DashboardSection } from '@/components/dashboard/DashboardSection';
 import { AppBadge } from '@/components/ui';
-import { money, numberText } from '@/utils/format';
+import { moneyNumberText, numberText } from '@/utils/format';
 import { ProductInsightsMetric } from './ProductInsightsMetric';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -65,7 +65,7 @@ function AggregateRow({
           <ProductInsightsMetric
             compact
             label="المبلغ"
-            value={money(amount).replace(' ج.م', '')}
+            value={moneyNumberText(amount)}
             kind="money"
             tone="success"
           />
@@ -97,7 +97,7 @@ export function ProductInsightsAggregateList(props: Props) {
             <View style={topStyles.metricBox}>
               <ProductInsightsMetric
                 label="إجمالي المبيعات"
-                value={money(row.amount).replace(' ج.م', '')}
+                value={moneyNumberText(row.amount)}
                 kind="money"
                 tone="success"
               />

@@ -72,6 +72,7 @@ export function ProductionOrderDetailScreen({ navigation, route }: { navigation:
         const order = doc as unknown as ProductionOrder;
         const items = Array.isArray(order.items) ? order.items : [];
         const isDraft = order.status === 'draft';
+        const canCancelOrder = order.status !== 'cancelled';
 
         return (
           <>
@@ -83,8 +84,8 @@ export function ProductionOrderDetailScreen({ navigation, route }: { navigation:
                   items.map((row, idx) => (
                     <AppListItem
                       key={String(row.id ?? idx)}
-                      title={asText(row.ingredient?.name, `خامة #${row.ingredient_product_id}`)}
-                      subtitle={`الكمية المطلوبة: ${numberText(row.required_base_quantity)} ${row.unit?.name ?? row.ingredient?.unit ?? ''}`.trim()}
+                      title={asText(row.ingredient?.name, `مادة خام #${row.ingredient_product_id}`)}
+                      subtitle={`الكمية المطلوبة: ${numberText(row.required_base_quantity)} ${row.ingredient?.unit ?? row.unit?.name ?? ''}`.trim()}
                       meta={`${money(row.total_cost)} (${money(row.unit_cost)} / وحدة)`}
                     />
                   ))
@@ -92,16 +93,20 @@ export function ProductionOrderDetailScreen({ navigation, route }: { navigation:
               </MadarSurface>
             </MadarSection>
 
-            {isDraft && canAct ? (
+            {canCancelOrder && canAct ? (
               <QuickActionBar
                 actions={[
-                  {
-                    id: 'post',
-                    label: 'ترحيل الأمر',
-                    icon: 'check-circle',
-                    onPress: () => setConfirmType('post'),
-                    tone: 'accent',
-                  },
+                  ...(isDraft
+                    ? [
+                        {
+                          id: 'post',
+                          label: 'ترحيل الأمر',
+                          icon: 'check-circle' as const,
+                          onPress: () => setConfirmType('post'),
+                          tone: 'accent' as const,
+                        },
+                      ]
+                    : []),
                   {
                     id: 'cancel',
                     label: 'إلغاء الأمر',
@@ -119,7 +124,9 @@ export function ProductionOrderDetailScreen({ navigation, route }: { navigation:
               message={
                 confirmType === 'post'
                   ? `سيتم خصم الخامات وإضافة ${numberText(order.quantity)} إلى مخزن الاستلام. هل تريد المتابعة؟`
-                  : 'سيتم إلغاء أمر التصنيع ولن يتأثر المخزون.'
+                  : order.status === 'posted'
+                    ? 'سيتم إلغاء أمر التصنيع المرحّل وعكس حركات المخزون المرتبطة به.'
+                    : 'سيتم إلغاء أمر التصنيع ولن يتأثر المخزون.'
               }
               confirmLabel={confirmType === 'post' ? 'ترحيل' : 'إلغاء الأمر'}
               tone={confirmType === 'cancel' ? 'danger' : 'primary'}

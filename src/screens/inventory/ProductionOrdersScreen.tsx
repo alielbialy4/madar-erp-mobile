@@ -11,7 +11,7 @@ import {
 } from '@/api/productionOrders';
 import { ListScreenLayout } from '@/components/layout';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppSelect } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -20,7 +20,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 import { hasPermission } from '@/utils/permissions';
-import { extractArray } from '@/utils/data';
+import { extractArray, extractPagination } from '@/utils/data';
 import { dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -51,13 +51,19 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
-  const canCreate = viewMode === 'branch' && (hasPermission(user, 'manage_inventory') || hasPermission(user, 'manage_products'));
+  const branches = useBranchStore((s) => s.branches);
+  const isGlobal = viewMode === 'global';
   const canAct = hasPermission(user, 'manage_inventory') || hasPermission(user, 'manage_products');
+  const canCreate = canAct;
   const tabBarInset = useTabBarBottomInset(spacing.sm);
 
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 260);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [branchFilter, setBranchFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [rows, setRows] = useState<ProductionOrder[]>([]);
   const [summary, setSummary] = useState<ProductionOrderSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,17 +73,25 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const [acting, setActing] = useState(false);
 
   const load = useCallback(
-    async (opts: { silent?: boolean } = {}) => {
-      if (opts.silent) setRefreshing(true);
+    async (opts: { silent?: boolean; nextPage?: number; append?: boolean } = {}) => {
+      const targetPage = opts.nextPage ?? 1;
+      if (opts.append) setLoadingMore(true);
+      else if (opts.silent) setRefreshing(true);
       else setLoading(true);
       setError(null);
       try {
         const res = await productionOrdersAPI.list({
-          per_page: 50,
+          page: targetPage,
+          per_page: 25,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           search: debouncedQuery.trim() || undefined,
+          ...(isGlobal && branchFilter ? { branch_id: branchFilter } : {}),
         });
-        setRows(extractArray<ProductionOrder>(res));
+        const nextRows = extractArray<ProductionOrder>(res);
+        setRows((prev) => (opts.append ? [...prev, ...nextRows.filter((n) => !prev.some((p) => p.id === n.id))] : nextRows));
+        const pag = extractPagination(res);
+        setPage(pag?.current_page ?? targetPage);
+        setLastPage(pag?.last_page ?? 1);
         if (res?.summary && typeof res.summary === 'object') {
           setSummary(res.summary);
         }
@@ -86,9 +100,10 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
       } finally {
         setLoading(false);
         setRefreshing(false);
+        setLoadingMore(false);
       }
     },
-    [statusFilter, debouncedQuery],
+    [branchFilter, debouncedQuery, isGlobal, statusFilter],
   );
 
   useFocusEffect(
@@ -131,20 +146,30 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const styles = useMemo(() => createStyles(c), [c]);
 
   const filtersNode = (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPills}>
-      {STATUS_FILTERS.map((f) => {
-        const active = statusFilter === f.key;
-        return (
-          <Pressable
-            key={f.key}
-            onPress={() => setStatusFilter(f.key)}
-            style={[styles.filterPill, active && styles.filterPillActive]}
-          >
-            <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={{ gap: spacing.xs }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPills}>
+        {STATUS_FILTERS.map((f) => {
+          const active = statusFilter === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => setStatusFilter(f.key)}
+              style={[styles.filterPill, active && styles.filterPillActive]}
+            >
+              <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {isGlobal && branches.length > 1 ? (
+        <AppSelect
+          label="الفرع"
+          value={branchFilter}
+          options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+          onChange={(val) => setBranchFilter(val || '')}
+        />
+      ) : null}
+    </View>
   );
 
   return (
@@ -190,6 +215,12 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ gap: spacing.sm, paddingBottom: tabBarInset }}
             showsVerticalScrollIndicator={false}
+            onEndReached={() => {
+              if (!loading && !loadingMore && page < lastPage) {
+                void load({ nextPage: page + 1, append: true });
+              }
+            }}
+            onEndReachedThreshold={0.35}
             ListEmptyComponent={
               <AppEmptyState
                 title="لا توجد أوامر تصنيع"
@@ -226,15 +257,17 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
                     <MaterialIcons name={chevronForwardIcon()} size={22} color={c.textCaption} />
                   </Pressable>
 
-                  {isDraft && canAct ? (
+                  {item.status !== 'cancelled' && canAct ? (
                     <View style={styles.cardActions}>
-                      <Pressable
-                        onPress={() => setConfirmAction({ type: 'post', order: item })}
-                        style={[styles.inlineBtn, styles.inlineBtnPrimary]}
-                      >
-                        <MaterialIcons name="check-circle" size={16} color={c.success} />
-                        <Text style={[styles.inlineBtnText, { color: c.success }]}>ترحيل</Text>
-                      </Pressable>
+                      {isDraft ? (
+                        <Pressable
+                          onPress={() => setConfirmAction({ type: 'post', order: item })}
+                          style={[styles.inlineBtn, styles.inlineBtnPrimary]}
+                        >
+                          <MaterialIcons name="check-circle" size={16} color={c.success} />
+                          <Text style={[styles.inlineBtnText, { color: c.success }]}>ترحيل</Text>
+                        </Pressable>
+                      ) : null}
                       <Pressable
                         onPress={() => setConfirmAction({ type: 'cancel', order: item })}
                         style={[styles.inlineBtn, styles.inlineBtnDanger]}

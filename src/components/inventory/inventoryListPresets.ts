@@ -11,16 +11,22 @@ export type InventoryListSurface =
 export type InventoryFilterKey =
   | 'status'
   | 'warehouse_id'
+  | 'from_warehouse_id'
+  | 'to_warehouse_id'
   | 'product_id'
   | 'movement_type'
   | 'direction'
+  | 'adjustment_type'
+  | 'adjustment_reason'
+  | 'is_active'
   | 'date_from'
   | 'date_to'
   | 'near_expiry_only'
   | 'expired_only'
   | 'low_stock_only'
   | 'branch_id'
-  | 'stock_status';
+  | 'stock_status'
+  | 'sort_option';
 
 export type InventoryListPreset = {
   key: InventoryListPresetKey;
@@ -47,7 +53,7 @@ export const INVENTORY_LIST_PRESETS: Record<InventoryListPresetKey, InventoryLis
     endpoint: '/inventory/balances',
     searchParam: 'q',
     supportsSearch: true,
-    supportedFilters: ['warehouse_id', 'stock_status', 'product_id', 'low_stock_only'],
+    supportedFilters: ['branch_id', 'warehouse_id', 'stock_status', 'product_id', 'low_stock_only', 'sort_option'],
     emptyTitle: 'لا توجد أرصدة',
     emptyMessage: 'لا توجد أرصدة مطابقة للبحث أو الفلاتر الحالية.',
   },
@@ -60,7 +66,7 @@ export const INVENTORY_LIST_PRESETS: Record<InventoryListPresetKey, InventoryLis
     endpoint: '/warehouses',
     searchParam: 'search',
     supportsSearch: true,
-    supportedFilters: ['status'],
+    supportedFilters: ['branch_id', 'status', 'sort_option'],
     emptyTitle: 'لا توجد مخازن',
     emptyMessage: 'لم يتم تعريف مخازن بعد في النظام.',
   },
@@ -73,7 +79,7 @@ export const INVENTORY_LIST_PRESETS: Record<InventoryListPresetKey, InventoryLis
     endpoint: '/inventory/movements',
     searchParam: 'q',
     supportsSearch: true,
-    supportedFilters: ['warehouse_id', 'movement_type', 'direction', 'date_from', 'date_to'],
+    supportedFilters: ['branch_id', 'warehouse_id', 'movement_type', 'direction', 'date_from', 'date_to', 'sort_option'],
     emptyTitle: 'لا توجد حركات',
     emptyMessage: 'لا توجد حركات في الفترة المعروضة.',
   },
@@ -86,7 +92,6 @@ export const INVENTORY_LIST_PRESETS: Record<InventoryListPresetKey, InventoryLis
     endpoint: '/inventory/expiry-stock',
     supportsSearch: false,
     supportedFilters: ['warehouse_id', 'near_expiry_only', 'expired_only'],
-    defaultParams: { near_expiry_only: 1 },
     emptyTitle: 'لا توجد تنبيهات',
     emptyMessage: 'لا توجد دفعات قريبة من انتهاء الصلاحية.',
   },
@@ -97,8 +102,9 @@ export const INVENTORY_LIST_PRESETS: Record<InventoryListPresetKey, InventoryLis
     eyebrow: 'سياسات',
     subtitle: 'حدود إعادة التوريد لكل منتج ومخزن.',
     endpoint: '/inventory/reorder-rules',
-    supportsSearch: false,
-    supportedFilters: ['branch_id'],
+    searchParam: 'search',
+    supportsSearch: true,
+    supportedFilters: ['branch_id', 'is_active', 'low_stock_only', 'sort_option'],
     emptyTitle: 'لا توجد قواعد',
   },
   requisitions: {
@@ -108,8 +114,9 @@ export const INVENTORY_LIST_PRESETS: Record<InventoryListPresetKey, InventoryLis
     eyebrow: 'المخزون',
     subtitle: 'طلبات التوريد بين الفروع والمخازن.',
     endpoint: '/inventory/requisitions',
-    supportsSearch: false,
-    supportedFilters: ['status'],
+    searchParam: 'search',
+    supportsSearch: true,
+    supportedFilters: ['branch_id', 'status', 'date_from', 'date_to', 'sort_option'],
     emptyTitle: 'لا توجد طلبات',
   },
   stockCounts: {
@@ -121,21 +128,24 @@ export const INVENTORY_LIST_PRESETS: Record<InventoryListPresetKey, InventoryLis
     endpoint: '/inventory/stock-counts',
     searchParam: 'search',
     supportsSearch: true,
-    supportedFilters: ['status', 'warehouse_id', 'date_from', 'date_to'],
+    supportedFilters: ['branch_id', 'status', 'warehouse_id', 'date_from', 'date_to', 'sort_option'],
     emptyTitle: 'لا توجد جلسات جرد',
   },
 };
 
-export const DOC_LIST_SURFACES: Record<'transfers' | 'adjustments', { surface: InventoryListSurface; searchParam: 'search' | 'q'; supportedFilters: InventoryFilterKey[] }> = {
+export const DOC_LIST_SURFACES: Record<
+  'transfers' | 'adjustments',
+  { surface: InventoryListSurface; searchParam: 'search' | 'q'; supportedFilters: InventoryFilterKey[] }
+> = {
   transfers: {
     surface: 'transfers',
     searchParam: 'search',
-    supportedFilters: ['status', 'warehouse_id', 'date_from', 'date_to'],
+    supportedFilters: ['branch_id', 'status', 'from_warehouse_id', 'to_warehouse_id', 'date_from', 'date_to', 'sort_option'],
   },
   adjustments: {
     surface: 'adjustments',
     searchParam: 'search',
-    supportedFilters: ['status', 'warehouse_id', 'date_from', 'date_to'],
+    supportedFilters: ['branch_id', 'status', 'warehouse_id', 'adjustment_type', 'adjustment_reason', 'date_from', 'date_to', 'sort_option'],
   },
 };
 

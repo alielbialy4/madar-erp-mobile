@@ -6,7 +6,9 @@ type InventoryMovementScreen = Extract<
   | 'StockAdjustmentDetail'
   | 'StockCountDetail'
   | 'PurchaseDetail'
+  | 'PurchaseReturnDetail'
   | 'RequisitionDetail'
+  | 'SaleDetail'
 >;
 
 export type MovementSourceResolvable = {
@@ -23,19 +25,26 @@ export type MovementLinkTarget =
   | { screen: 'StockAdjustmentDetail'; params: MoreStackParamList['StockAdjustmentDetail']; label: string }
   | { screen: 'StockCountDetail'; params: MoreStackParamList['StockCountDetail']; label: string }
   | { screen: 'PurchaseDetail'; params: MoreStackParamList['PurchaseDetail']; label: string }
-  | { screen: 'RequisitionDetail'; params: MoreStackParamList['RequisitionDetail']; label: string };
+  | { screen: 'PurchaseReturnDetail'; params: MoreStackParamList['PurchaseReturnDetail']; label: string }
+  | { screen: 'RequisitionDetail'; params: MoreStackParamList['RequisitionDetail']; label: string }
+  | { screen: 'SaleDetail'; params: MoreStackParamList['SaleDetail']; label: string };
 
 const REFERENCE_ROUTES: Record<string, { screen: InventoryMovementScreen; label: string }> = {
   stock_transfer: { screen: 'StockTransferDetail', label: 'فتح التحويل' },
+  transfer: { screen: 'StockTransferDetail', label: 'فتح التحويل' },
   stock_adjustment: { screen: 'StockAdjustmentDetail', label: 'فتح التسوية' },
+  adjustment: { screen: 'StockAdjustmentDetail', label: 'فتح التسوية' },
   stock_count: { screen: 'StockCountDetail', label: 'فتح الجرد' },
-  purchase: { screen: 'PurchaseDetail', label: 'فتح أمر الشراء' },
+  purchase: { screen: 'PurchaseDetail', label: 'فتح فاتورة الشراء' },
+  purchase_return: { screen: 'PurchaseReturnDetail', label: 'فتح مرتجع الشراء' },
   requisition: { screen: 'RequisitionDetail', label: 'فتح الطلب' },
+  sale: { screen: 'SaleDetail', label: 'فتح فاتورة البيع' },
+  refund: { screen: 'SaleDetail', label: 'فتح الفاتورة الأصلية' },
 };
 
 export function resolveMovementLink(row: MovementSourceResolvable): MovementLinkTarget | null {
   const refType = String(row.reference_type ?? row.movement_type ?? '').toLowerCase();
-  const refId = row.reference_id ?? row.reference_parent_id;
+  const refId = refType === 'refund' ? (row.reference_parent_id ?? row.reference_id) : (row.reference_id ?? row.reference_parent_id);
   if (!refId) return null;
 
   const route = REFERENCE_ROUTES[refType];
@@ -44,6 +53,20 @@ export function resolveMovementLink(row: MovementSourceResolvable): MovementLink
   if (route.screen === 'PurchaseDetail') {
     return {
       screen: 'PurchaseDetail',
+      params: { id: Number(refId) },
+      label: route.label,
+    };
+  }
+  if (route.screen === 'PurchaseReturnDetail') {
+    return {
+      screen: 'PurchaseReturnDetail',
+      params: { id: Number(refId) },
+      label: route.label,
+    };
+  }
+  if (route.screen === 'SaleDetail') {
+    return {
+      screen: 'SaleDetail',
       params: { id: Number(refId) },
       label: route.label,
     };

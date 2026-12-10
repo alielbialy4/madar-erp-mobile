@@ -1,6 +1,6 @@
 import type { Product } from '@/types/api';
 import type { MetricKind } from './ProductInsightsMetric';
-import { money, numberText, calendarDateText, asText } from '@/utils/format';
+import { moneyNumberText, numberText, calendarDateText, asText } from '@/utils/format';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
 import { priceDefiningRange } from '@/utils/posUnitPrice';
 import { getProductQuantity } from './productUtils';
@@ -13,7 +13,7 @@ export type DetailField = {
 };
 
 function moneyValue(v: unknown): string {
-  return money(parseApiMoneyFirst(v) ?? 0).replace(' ج.م', '');
+  return moneyNumberText(parseApiMoneyFirst(v) ?? 0);
 }
 
 function baseUnitName(product: Product): string {
@@ -63,8 +63,8 @@ export function buildPricingFields(product: Product, isRawMaterial: boolean): De
       label: priceRange ? 'سعر البيع حسب الاختيار' : 'سعر البيع',
       value: priceRange
         ? priceRange.min === priceRange.max
-          ? money(priceRange.min).replace(' ج.م', '')
-          : `${money(priceRange.min).replace(' ج.م', '')} – ${money(priceRange.max).replace(' ج.م', '')}`
+          ? moneyNumberText(priceRange.min)
+          : `${moneyNumberText(priceRange.min)} – ${moneyNumberText(priceRange.max)}`
         : moneyValue(product.selling_price),
       kind: 'money',
       tone: 'success',

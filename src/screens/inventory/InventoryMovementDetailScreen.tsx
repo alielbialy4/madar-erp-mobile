@@ -50,11 +50,25 @@ export function InventoryMovementDetailScreen({ navigation, route }: { navigatio
             variant="secondary"
             onPress={() => {
               if (link.screen === 'PurchaseDetail') navigation.navigate('PurchaseDetail', link.params);
+              else if (link.screen === 'PurchaseReturnDetail') navigation.navigate('PurchaseReturnDetail', link.params);
+              else if (link.screen === 'SaleDetail') navigation.navigate('SaleDetail', link.params);
               else if (link.screen === 'StockTransferDetail') navigation.navigate('StockTransferDetail', link.params);
               else if (link.screen === 'StockAdjustmentDetail') navigation.navigate('StockAdjustmentDetail', link.params);
               else if (link.screen === 'StockCountDetail') navigation.navigate('StockCountDetail', link.params);
               else navigation.navigate('RequisitionDetail', link.params);
             }}
+          />
+        ) : null}
+        {m.product_id ? (
+          <AppButton
+            title="تحليلات المنتج"
+            variant="outline"
+            onPress={() =>
+              (navigation as any).navigate('ProductsTab', {
+                screen: 'ProductInsights',
+                params: { id: Number(m.product_id), name: String(m.product_name ?? '') },
+              })
+            }
           />
         ) : null}
       </View>

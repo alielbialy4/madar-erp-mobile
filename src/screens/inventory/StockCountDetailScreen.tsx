@@ -201,6 +201,8 @@ function StockCountBody({
     }
   };
 
+  const [changedOnlyReview, setChangedOnlyReview] = useState(true);
+
   const reviewStats = useMemo(() => {
     let unchanged = 0;
     let positive = 0;
@@ -246,18 +248,24 @@ function StockCountBody({
   if (!isDraft) {
     return (
       <FormSection title="بنود الجرد المرحّل" subtitle="سجل للقراءة فقط بعد تحديث المخزون" icon="fact-check">
-        {serverItems.map((item, index) => (
-          <AppListItem
-            key={String(item.id ?? index)}
-            title={asText((item.product as Record<string, unknown>)?.name, 'منتج')}
-            subtitle={[
-              item.variant_id ? `متغير: ${String(item.variant_id)}` : null,
-              item.batch_id ? `دفعة: ${String(item.batch_id)}` : null,
-              `دفتري: ${numberText(item.system_quantity)}`,
-            ].filter(Boolean).join(' · ')}
-            meta={`فعلي: ${numberText(item.counted_quantity)}`}
-          />
-        ))}
+        {serverItems.map((item, index) => {
+          const variantObj = item.variant as Record<string, unknown> | undefined;
+          const batchObj = item.batch as Record<string, unknown> | undefined;
+          const variantLabel = variantObj?.sku ?? variantObj?.name ?? item.variant_id;
+          const batchLabel = batchObj?.batch_number ?? item.batch_id;
+          return (
+            <AppListItem
+              key={String(item.id ?? index)}
+              title={asText((item.product as Record<string, unknown>)?.name, 'منتج')}
+              subtitle={[
+                variantLabel ? `متغير: ${String(variantLabel)}` : null,
+                batchLabel ? `دفعة: ${String(batchLabel)}` : null,
+                `دفتري: ${numberText(item.system_quantity)}`,
+              ].filter(Boolean).join(' · ')}
+              meta={`فعلي: ${numberText(item.counted_quantity)}`}
+            />
+          );
+        })}
       </FormSection>
     );
   }
@@ -318,7 +326,7 @@ function StockCountBody({
                   </Text>
                   <AppInput
                     label="الكمية المعدودة"
-                    keyboardType="number-pad"
+                    keyboardType="decimal-pad"
                     value={line.counted_quantity}
                     onChangeText={(value) => updateLine(index, { counted_quantity: value })}
                     editable={canOperateDocuments}
@@ -363,10 +371,18 @@ function StockCountBody({
             subtitle={`${numberText(reviewStats.total)} سطر · زيادة ${numberText(reviewStats.positive)} · نقصان ${numberText(reviewStats.negative)} · مطابق ${numberText(reviewStats.unchanged)}`}
             icon="rule"
           >
+            {lines.length > changedLines.length ? (
+              <AppButton
+                title={changedOnlyReview ? `عرض كل البنود (${numberText(lines.length)})` : `عرض الفروقات فقط (${numberText(changedLines.length)})`}
+                variant="outline"
+                size="sm"
+                onPress={() => setChangedOnlyReview((prev) => !prev)}
+              />
+            ) : null}
             {changedLines.length === 0 ? (
               <AppBanner tone="info" message="كل الكميات مطابقة للأرصدة الدفترية؛ لن تنشأ فروقات كمية." />
             ) : null}
-            {changedLines.map((line) => {
+            {(changedOnlyReview ? changedLines : lines).map((line) => {
               const parsed = parseStockCountQuantity(line.counted_quantity);
               const counted = parsed.ok ? parsed.value : 0;
               const difference = counted - line.system_quantity;

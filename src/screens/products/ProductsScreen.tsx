@@ -81,7 +81,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
     [debounced, filters, isRawMaterials],
   );
 
-  const { items: rawItems, loading, refreshing, error, refresh, loadMore } = useListResource<Product & Record<string, unknown>>(
+  const { items: rawItems, pagination, loading, refreshing, error, refresh, loadMore } = useListResource<Product & Record<string, unknown>>(
     productsAPI.getAll,
     listParams,
   );
@@ -113,11 +113,11 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
   const rawMaterialStatItems = useMemo(() => {
     if (!isRawMaterials) return undefined;
     return [
-      { label: 'الخامات', value: stats.total },
+      { label: 'المواد الخام', value: pagination?.total ?? stats.total },
       { label: 'نشط', value: (items as Product[]).filter((product) => product.active !== false).length, tone: 'success' as const },
       { label: 'منخفض', value: stats.low, tone: 'warning' as const },
     ];
-  }, [isRawMaterials, items, stats.low, stats.total]);
+  }, [isRawMaterials, items, pagination?.total, stats.low, stats.total]);
 
   const categoryHint = useMemo(() => {
     if (!filters.category_id) return null;
@@ -125,7 +125,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
   }, [categories, filters.category_id]);
 
   const heroProps = {
-    totalCount: stats.total,
+    totalCount: pagination?.total ?? stats.total,
     lowStockCount: displayStats.low,
     outOfStockCount: displayStats.out,
     promoCount: displayStats.promo,

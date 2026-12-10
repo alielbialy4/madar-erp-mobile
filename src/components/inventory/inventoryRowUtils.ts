@@ -96,11 +96,19 @@ export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<stri
       const days = Number(row.days_to_expiry ?? 0);
       const expired = row.status === 'expired' || days < 0;
       const wh = row.warehouse as Record<string, unknown> | undefined;
+      const statusText =
+        expired
+          ? 'منتهي'
+          : row.status === 'near_expiry'
+            ? 'قريب الانتهاء'
+            : row.status === 'valid'
+              ? 'صالح'
+              : 'تنبيه';
       return {
         title: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, 'منتج'),
         subtitle: `${asText(row.warehouse_name ?? wh?.name, 'مخزن')} • دفعة ${asText(row.batch_number, '—')}`,
         meta: expired ? 'منتهية' : `متبقي ${numberText(days)} يوم`,
-        badgeLabel: asText(row.status, expired ? 'منتهي' : 'تنبيه'),
+        badgeLabel: statusText,
         badgeTone: expired ? 'danger' : 'warning',
       };
     }

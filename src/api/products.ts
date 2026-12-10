@@ -7,7 +7,7 @@ export type { ProductPayload } from '@/types/api';
 
 export const productsAPI = {
   getAll: (params?: ListParams) => get<Product[]>('/products', params),
-  getById: (id: number) => get<Product>(`/products/${id}`),
+  getById: (id: number, params?: Record<string, unknown>) => get<Product>(`/products/${id}`, params),
   getInsights: (id: number | string, params?: ProductInsightsParams) =>
     get<ProductInsightsResponse>(`/products/${id}/insights`, params),
   search: (query: string, params?: Record<string, unknown>) => get<Product[]>('/products/search', { query, ...(params ?? {}) }),

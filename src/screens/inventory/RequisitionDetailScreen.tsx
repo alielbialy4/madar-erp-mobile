@@ -6,7 +6,8 @@ import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
-import { dateText, numberText , asText } from '@/utils/format';
+import { dateText, numberText, asText } from '@/utils/format';
+import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -45,7 +46,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
       title="طلب توريد"
       onBack={navigation.goBack}
       loader={loader}
-      badge={(doc) => ({ label: asText(doc.status, '—'), tone: 'info' })}
+      badge={(doc) => ({ label: inventoryStatusLabel(doc.status), tone: 'info' })}
       fields={[
         { label: 'المرجع', value: (d) => asText(d.reference_no, '—'), ltr: true },
         { label: 'التاريخ', value: (d) => dateText(String(d.created_at ?? '')) },
@@ -64,6 +65,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
                   <AppListItem
                     key={String(it.id ?? index)}
                     title={asText((it.product as Record<string, unknown>)?.name, 'منتج')}
+                    subtitle={it.notes ? String(it.notes) : undefined}
                     meta={`× ${numberText(it.quantity)}`}
                   />
                 ))}
@@ -94,7 +96,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
             <ConfirmDialog
               visible={!!pendingStatus}
               title="تغيير الحالة"
-              message={`الحالة الجديدة: ${pendingStatus}`}
+              message={`الحالة الجديدة: ${inventoryStatusLabel(pendingStatus)}`}
               confirmLabel="تأكيد"
               loading={updating}
               onCancel={() => setPendingStatus(null)}

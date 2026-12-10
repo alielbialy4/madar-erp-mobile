@@ -60,7 +60,6 @@ export function ProductInsightsRangeCard({ range, appliedRange, onRangeChange, o
             onRangeChange('from', from);
             onRangeChange('to', to);
           }}
-          clearable={false}
         />
 
         {appliedLabel ? <Text style={styles.applied}>{appliedLabel}</Text> : null}

@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { productsAPI } from '@/api/products';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppDecimalValueInput, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { extractArray, extractData } from '@/utils/data';
 import { money } from '@/utils/format';
@@ -227,11 +227,12 @@ export function ProductRecipeBuilder({
               options={ingredientOptions}
               onChange={(value) => void selectIngredient(idx, value)}
             />
-            <AppInput
+            <AppDecimalValueInput
               label="الكمية"
-              value={String(row.quantity || '')}
-              onChangeText={(v) => updateRow(idx, { quantity: Number(v) || 0 })}
-              keyboardType="decimal-pad"
+              value={row.quantity}
+              emptyWhenZero
+              fallbackValue={0}
+              onChangeValue={(v) => updateRow(idx, { quantity: v ?? 0 })}
             />
             <AppSelect
               label="الوحدة"
@@ -243,11 +244,11 @@ export function ProductRecipeBuilder({
                 updateRow(idx, { unit_id: Number(value) || 0, unit: unit ?? undefined });
               }}
             />
-            <AppInput
+            <AppDecimalValueInput
               label="هالك %"
-              value={String(row.waste_percentage ?? 0)}
-              onChangeText={(v) => updateRow(idx, { waste_percentage: Number(v) || 0 })}
-              keyboardType="decimal-pad"
+              value={row.waste_percentage ?? 0}
+              fallbackValue={0}
+              onChangeValue={(v) => updateRow(idx, { waste_percentage: v ?? 0 })}
             />
             {(variantOptions.length > 1 || modifierOptions.length > 1 || warehouses.length > 0) ? (
               <>

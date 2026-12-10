@@ -10,7 +10,7 @@ import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { DetailInfoCard } from '@/components/products/DetailInfoCard';
 import { ProductInsightBlock } from '@/components/products/ProductInsightBlock';
 import { createCategoryStyles } from '@/components/categories/categoryStyles';
-import { AppErrorState, AppLoadingState, ConfirmDialog } from '@/components/feedback';
+import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useInventoryDirectoryAccess } from '@/hooks/useInventoryDirectoryAccess';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
@@ -26,6 +26,7 @@ type Route = RouteProp<MoreStackParamList, 'WarehouseDetail'>;
 
 export function WarehouseDetailScreen({ route, navigation }: { route: Route; navigation: Nav }) {
   const c = useColors();
+  const toast = useToast();
   const cs = useMemo(() => createCategoryStyles(c), [c]);
   const { canManage } = useInventoryDirectoryAccess();
   const id = route.params.id;
@@ -63,9 +64,11 @@ export function WarehouseDetailScreen({ route, navigation }: { route: Route; nav
     setDeleting(true);
     try {
       await warehousesAPI.delete(id);
+      toast.success('تم حذف المخزن');
       navigation.navigate('Warehouses');
-    } catch {
+    } catch (err) {
       setDeleteOpen(false);
+      toast.error(normalizeApiError(err).message);
     } finally {
       setDeleting(false);
     }

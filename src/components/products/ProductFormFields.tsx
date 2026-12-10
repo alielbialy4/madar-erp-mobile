@@ -64,7 +64,11 @@ export function ProductFormFields({
   const showRecipeNav = (!f.rawMaterialMode && f.inventoryMode === 'recipe_product') || f.productRole === 'semi_finished';
   const showModifiersNav = !f.rawMaterialMode;
 
-  const canEditSellable = !f.rawMaterialMode && (f.productRole === 'sellable_product' || f.inventoryMode === 'recipe_product');
+  const canEditSellable =
+    !f.rawMaterialMode &&
+    (f.productRole === 'sellable_product' ||
+      f.productRole === 'semi_finished' ||
+      f.inventoryMode === 'recipe_product');
   const canEditPurchasable = !f.rawMaterialMode && f.productRole !== 'service' && f.inventoryMode !== 'recipe_product';
   const canEditRecipeIngredient =
     !f.rawMaterialMode && !['raw_material', 'packaging_material', 'semi_finished'].includes(f.productRole);
@@ -117,9 +121,12 @@ export function ProductFormFields({
         {!f.rawMaterialMode ? (
           <AppSelect
             label="التصنيف"
-            value={f.categoryId}
-            options={f.categories.map((cat) => ({ label: cat.name, value: String(cat.id) }))}
-            onChange={f.setCategoryId}
+            value={f.categoryId ?? ''}
+            options={[
+              { label: 'بدون تصنيف', value: '' },
+              ...f.categories.map((cat) => ({ label: cat.name, value: String(cat.id) })),
+            ]}
+            onChange={(val) => f.setCategoryId(val || null)}
           />
         ) : null}
         <BarcodesEditor value={f.barcodes} onChange={f.setBarcodes} embedded />
@@ -216,8 +223,10 @@ export function ProductFormFields({
             />
           </>
         ) : null}
-        <UnitsEditor value={f.units} onChange={f.setUnits} embedded />
-        {!f.isEdit && isStockMode && f.warehouses.length > 0 ? (
+        {f.inventoryMode !== 'non_stock' || f.rawMaterialMode ? (
+          <UnitsEditor value={f.units} onChange={f.setUnits} embedded />
+        ) : null}
+        {!f.isEdit && isStockMode ? (
           <OpeningStockEditor
             value={f.openingStock}
             onChange={f.setOpeningStock}
@@ -248,22 +257,18 @@ export function ProductFormFields({
             options={[{ label: '—', value: '' }, ...STORAGE_TYPE_OPTIONS]}
             onChange={(v) => f.setStorageType(v || null)}
           />
-          {f.suppliers.length > 0 ? (
-            <AppSelect
-              label="المورد المفضل"
-              value={f.preferredSupplierId}
-              options={[{ label: '—', value: '' }, ...f.suppliers.map((s) => ({ label: s.name, value: String(s.id) }))]}
-              onChange={(v) => f.setPreferredSupplierId(v || null)}
-            />
-          ) : null}
-          {f.warehouses.length > 0 ? (
-            <AppSelect
-              label="المخزن الافتراضي"
-              value={f.defaultWarehouseId}
-              options={[{ label: '—', value: '' }, ...f.warehouses.map((w) => ({ label: w.name, value: w.id }))]}
-              onChange={(v) => f.setDefaultWarehouseId(v || null)}
-            />
-          ) : null}
+          <AppSelect
+            label="المورد المفضل"
+            value={f.preferredSupplierId ?? ''}
+            options={[{ label: '—', value: '' }, ...f.suppliers.map((s) => ({ label: s.name, value: String(s.id) }))]}
+            onChange={(v) => f.setPreferredSupplierId(v || null)}
+          />
+          <AppSelect
+            label="المخزن الافتراضي"
+            value={f.defaultWarehouseId ?? ''}
+            options={[{ label: '—', value: '' }, ...f.warehouses.map((w) => ({ label: w.name, value: w.id }))]}
+            onChange={(v) => f.setDefaultWarehouseId(v || null)}
+          />
           <AppInput label="العلامة التجارية" value={f.specBrand} onChangeText={f.setSpecBrand} />
           <AppInput label="الدرجة" value={f.specGrade} onChangeText={f.setSpecGrade} />
           <AppInput label="المنشأ" value={f.specOrigin} onChangeText={f.setSpecOrigin} />

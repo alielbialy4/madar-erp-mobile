@@ -6,7 +6,7 @@ import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { InventoryListShell } from '@/components/inventory/InventoryListShell';
 import type { InventoryTableConfig } from '@/components/inventory/inventoryTableConfig';
 import { DOC_LIST_SURFACES } from '@/components/inventory/inventoryListPresets';
-import type { InventoryListSurface } from '@/components/inventory/inventoryListPresets';
+import type { InventoryFilterKey, InventoryListSurface } from '@/components/inventory/inventoryListPresets';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 import { AppBadge } from '@/components/ui';
 import { spacing } from '@/constants/spacing';
@@ -86,15 +86,20 @@ export function ResourceListScreen({
   const docSurface = surface in DOC_LIST_SURFACES ? DOC_LIST_SURFACES[surface as 'transfers' | 'adjustments'] : null;
   const resolvedSearchParam = searchParam ?? docSurface?.searchParam ?? 'search';
   const resolvedSearchEnabled =
-    searchEnabled ?? (surface === 'stockCounts' || surface === 'transfers' || surface === 'adjustments');
-  const supportedFilters =
+    searchEnabled ??
+    (surface === 'stockCounts' ||
+      surface === 'transfers' ||
+      surface === 'adjustments' ||
+      surface === 'requisitions' ||
+      surface === 'reorderRules');
+  const supportedFilters: InventoryFilterKey[] =
     docSurface?.supportedFilters ??
     (surface === 'stockCounts'
-      ? ['status', 'warehouse_id', 'date_from', 'date_to']
+      ? ['branch_id', 'status', 'warehouse_id', 'date_from', 'date_to', 'sort_option']
       : surface === 'reorderRules'
-        ? ['branch_id']
+        ? ['branch_id', 'is_active', 'low_stock_only', 'sort_option']
         : surface === 'requisitions'
-          ? ['status']
+          ? ['branch_id', 'status', 'date_from', 'date_to', 'sort_option']
           : []);
 
   const hero = (

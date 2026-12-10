@@ -13,7 +13,7 @@ export function ReorderRulesListScreen({ navigation }: { navigation: Nav }) {
       title="قواعد إعادة الطلب"
       subtitle="حدود إعادة التوريد لكل منتج."
       surface="reorderRules"
-      searchEnabled={false}
+      searchEnabled
       loader={(params) => reorderRulesAPI.list(params)}
       onBack={navigation.goBack}
       headerAction={{ label: 'قاعدة جديدة', onPress: () => navigation.navigate('ReorderRuleForm', {}) }}

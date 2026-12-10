@@ -32,11 +32,15 @@ export function normalizeCurrencyLabel(currency?: string | null): string {
   return trimmed;
 }
 
+export function moneyNumberText(value: unknown): string {
+  const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
+  if (!Number.isFinite(numberValue)) return '0';
+  return numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 });
+}
+
 export function money(value: unknown, currency?: string): string {
   const resolvedCurrency = normalizeCurrencyLabel(currency);
-  const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
-  if (!Number.isFinite(numberValue)) return `0 ${resolvedCurrency}`;
-  return `${numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })} ${resolvedCurrency}`;
+  return `${moneyNumberText(value)} ${resolvedCurrency}`;
 }
 
 export function numberText(value: unknown): string {

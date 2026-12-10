@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
-import { AppErrorState, ConfirmDialog } from '@/components/feedback';
+import { AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppScreen } from '@/components/layout';
 import { ProductDetailHero } from '@/components/products/ProductDetailHero';
 import { DetailInfoCard } from '@/components/products/DetailInfoCard';
@@ -123,6 +123,7 @@ function ProductDetailSections({ product, isRawMaterial }: SectionRenderCtx) {
 }
 
 export function ProductDetailScreen({ route, navigation }: { route: Route; navigation: Nav }) {
+  const toast = useToast();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
   const user = useAuthStore((s) => s.user);
@@ -143,7 +144,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
       else setLoading(true);
       setError(null);
       try {
-        const res = await productsAPI.getById(Number(rawId));
+        const res = await productsAPI.getById(Number(rawId), { include: 'recipes' });
         const p = extractData<Product>(res);
         setProduct(p ?? null);
         setLastUpdatedAt(new Date());
@@ -184,9 +185,11 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     setDeleting(true);
     try {
       await productsAPI.delete(id);
+      toast.success('تم حذف العنصر بنجاح');
       navigation.goBack();
-    } catch {
+    } catch (err) {
       setDeleteOpen(false);
+      toast.error(normalizeApiError(err).message);
     } finally {
       setDeleting(false);
     }

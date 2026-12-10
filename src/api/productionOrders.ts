@@ -85,7 +85,14 @@ export type ProductionOrderListEnvelope = ApiEnvelope<ProductionOrder[]> & {
 export const productionOrdersAPI = {
   list: (params?: ListParams) => get<ProductionOrder[]>('/production-orders', params) as Promise<ProductionOrderListEnvelope>,
   get: (id: string) => get<ProductionOrder>(`/production-orders/${id}`),
-  create: (payload: CreateProductionOrderPayload) => post<ProductionOrder>('/production-orders', payload),
+  create: (payload: CreateProductionOrderPayload) => {
+    const { branch_id, ...body } = payload;
+    return post<ProductionOrder>(
+      '/production-orders',
+      branch_id ? { ...body, branch_id } : body,
+      branch_id ? { 'X-Branch-Id': String(branch_id) } : undefined,
+    );
+  },
   post: (id: string) => post<ProductionOrder>(`/production-orders/${id}/post`),
   cancel: (id: string) => post<ProductionOrder>(`/production-orders/${id}/cancel`),
 };

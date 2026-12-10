@@ -10,6 +10,10 @@ const INVENTORY_STATUS_LABELS: Record<string, string> = {
   canceled: 'ملغى',
   in_transit: 'قيد النقل',
   posted: 'مُرحّل',
+  fulfilled: 'منفّذ',
+  near_expiry: 'قريب الانتهاء',
+  expired: 'منتهي الصلاحية',
+  valid: 'صالح',
   active: 'نشط',
   inactive: 'غير نشط',
 };

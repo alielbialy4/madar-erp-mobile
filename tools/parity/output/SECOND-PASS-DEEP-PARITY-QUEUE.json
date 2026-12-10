@@ -31,8 +31,13 @@
     {
       "id": "SP-3",
       "title": "Products, Categories, Raw Materials, Units, Recipes, Modifiers, Inventory, Warehouses, Transfers, Adjustments, Counts & Manufacturing",
-      "status": "IN PROGRESS",
-      "discrepanciesFixed": []
+      "status": "IMPLEMENTED",
+      "discrepanciesFixed": [
+        "Product & Raw Material Form: requested { include: 'recipes' } + tracked recipesHydrated + guarded buildProductFormData recipes_clear so BOM recipes are never wiped on edit; preserved sellable semi_finished products & option_groups sort_order on edit; made category_id optional/clearable; required promoStart/promoEnd when promotional; validated blank option group titles; fixed estimateRecipeRowCost factor_to_base & cost_price fallback",
+        "Controlled Decimal Inputs & Editors: added AppDecimalValueInput so typing decimals (0.5, 0.25) works smoothly across UnitsEditor, OpeningStockEditor, ProductOptionGroupsEditor, and ProductRecipeBuilder; locked base unit factor_to_base=1 with radio behavior; hid UnitsEditor on non_stock; added OpeningStock toggle, row delete & base-unit default; prevented BarcodesEditor auto-deleting cleared rows",
+        "Cross-Platform Barcode Print & Catalog Lists: replaced Web-only DOM SVG in BarcodePrintInfoScreen with pure-JS JsBarcode encoding->SVG generator working on iOS, Android & Expo Web, added EAN13 preview, raised copy cap to 999, localized HTML dir/lang, fixed 1-based ProductsReorder sort_order, added Categories sort selector, fixed pagination.total hero counts, surfaced Product/Warehouse delete errors, and eliminated en/fr duplicate currency suffixes in ProductInsights & ProductDetail",
+        "Inventory & Manufacturing Parity: included raw materials & excluded non-stock services in InventoryProductSearch; fixed Movements from/to date keys, Requisitions from_date/to_date + search + line notes + Global branch selector, Transfers from_warehouse_id/to_warehouse_id, Expiry sticky near_expiry_only filter, surface-specific status enums & server sorting across all Inventory lists, ReorderRuleForm Global branch + is_active + threshold validation, StockAdjustment default type/reason & cost_price fallback, StockCount Global branch + decimal keypad + show-all review toggle + variant/batch labels, InventoryProducts low_stock count, StockBalance/Movement cross-links, and ProductionOrders Global View creation + pagination + cancelling posted orders"
+      ]
     },
     {
       "id": "SP-4",

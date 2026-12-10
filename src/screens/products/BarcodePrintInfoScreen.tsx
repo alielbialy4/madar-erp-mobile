@@ -99,6 +99,8 @@ function getProductBarcodeSources(product: Product): BarcodeSource[] {
   return sources;
 }
 
+import i18n from '@/i18n';
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -108,32 +110,41 @@ function escapeHtml(value: string): string {
 }
 
 function renderBarcodeSvgMarkup(code: string): string {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return '';
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const JsBarcode = require('jsbarcode');
     const runner = JsBarcode?.default ?? JsBarcode;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const isEan13 = /^\d{12,13}$/.test(code);
+    const dataHolder: { encodings?: Array<{ data?: string }> } = {};
     try {
-      runner(svg, code, {
+      runner(dataHolder, code, {
         format: isEan13 ? 'EAN13' : 'CODE128',
-        width: 1.5,
-        height: 40,
         displayValue: false,
-        margin: 2,
       });
     } catch {
-      runner(svg, String(code), {
+      runner(dataHolder, String(code), {
         format: 'CODE128',
-        width: 1.5,
-        height: 40,
         displayValue: false,
-        margin: 2,
       });
     }
-    svg.setAttribute('style', 'max-width:100%;height:38px;display:block;margin:0 auto;');
-    return svg.outerHTML;
+    const bits = (dataHolder.encodings ?? []).map((e) => e.data ?? '').join('');
+    if (!bits) return '';
+    const barHeight = 38;
+    const margin = 2;
+    const rects: string[] = [];
+    let i = 0;
+    while (i < bits.length) {
+      if (bits[i] === '1') {
+        let run = 1;
+        while (i + run < bits.length && bits[i + run] === '1') run += 1;
+        rects.push(`<rect x="${margin + i}" y="0" width="${run}" height="${barHeight}" fill="black" />`);
+        i += run;
+      } else {
+        i += 1;
+      }
+    }
+    const totalWidth = bits.length + margin * 2;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} ${barHeight}" preserveAspectRatio="none" style="width:100%;max-width:100%;height:38px;display:block;margin:0 auto;">${rects.join('')}</svg>`;
   } catch {
     return '';
   }
@@ -150,10 +161,11 @@ function BarcodeGraphicPreview({
   lineColor: string;
   backgroundColor: string;
 }) {
+  const isEan13 = /^\d{13}$/.test(value);
   return (
     <Barcode
       value={value}
-      format="CODE128"
+      format={isEan13 ? 'EAN13' : 'CODE128'}
       singleBarWidth={1.3}
       height={36}
       maxWidth={maxWidth}
@@ -252,7 +264,7 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
   }, [debouncedQuery]);
 
   const setCopies = (key: string, nextValue: number) => {
-    const safe = Math.max(1, Math.min(200, Math.floor(nextValue || 1)));
+    const safe = Math.max(1, Math.min(999, Math.floor(nextValue || 1)));
     setSelected((prev) => prev.map((item) => (item.key === key ? { ...item, copies: safe } : item)));
   };
 
@@ -293,8 +305,10 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
       }
     }
 
+    const activeLang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').split('-')[0];
+    const activeDir = activeLang === 'ar' ? 'rtl' : 'ltr';
     return `<!doctype html>
-<html dir="rtl" lang="ar">
+<html dir="${activeDir}" lang="${activeLang}">
 <head>
 <meta charset="utf-8" />
 <title>طباعة الباركود</title>

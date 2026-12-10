@@ -65,7 +65,7 @@ export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; ro
 
   const save = async () => {
     if (!canManage) return;
-    if (name.trim().length < 2) {
+    if (!name.trim()) {
       setFormError('اسم المخزن مطلوب');
       return;
     }

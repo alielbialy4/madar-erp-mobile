@@ -5,7 +5,7 @@ import type { RouteProp } from '@react-navigation/native';
 import { inventoryAPI } from '@/api/inventory';
 import { productsAPI } from '@/api/products';
 import { AppScreen } from '@/components/layout';
-import { AppListItem } from '@/components/ui';
+import { AppButton, AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { extractArray, extractData } from '@/utils/data';
@@ -30,7 +30,11 @@ export function StockBalanceDetailScreen({ navigation, route }: { navigation: Na
     setError(null);
     try {
       const [balRes, prodRes] = await Promise.all([
-        inventoryAPI.balances({ product_id, warehouse_id, per_page: 100 }),
+        inventoryAPI.balances({
+          product_id,
+          ...(warehouse_id ? { warehouse_id } : {}),
+          per_page: 100,
+        }),
         productsAPI.getById(product_id),
       ]);
       setBalances(extractArray(balRes));
@@ -67,19 +71,45 @@ export function StockBalanceDetailScreen({ navigation, route }: { navigation: Na
           <MadarSection title="أرصدة حسب المخزن">
             <MadarSurface padded={false}>
               {balances.length ? (
-                balances.map((b, i) => (
-                  <AppListItem
-                    key={String(b.id ?? i)}
-                    title={asText(b.warehouse_name ?? (b.warehouse as Record<string, unknown>)?.name, 'مخزن')}
-                    subtitle={b.batch_number ? `دفعة: ${String(b.batch_number)}` : undefined}
-                    meta={numberText(b.quantity)}
-                  />
-                ))
+                balances.map((b, i) => {
+                  const batchObj = b.batch as Record<string, unknown> | undefined;
+                  const batchNumber = batchObj?.batch_number ?? b.batch_number;
+                  return (
+                    <AppListItem
+                      key={String(b.id ?? i)}
+                      title={asText(b.warehouse_name ?? (b.warehouse as Record<string, unknown>)?.name, 'مخزن')}
+                      subtitle={batchNumber ? `دفعة: ${String(batchNumber)}` : undefined}
+                      meta={numberText(b.quantity)}
+                    />
+                  );
+                })
               ) : (
                 <AppEmptyState title="لا يوجد رصيد لهذا المنتج" />
               )}
             </MadarSurface>
           </MadarSection>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+            <AppButton
+              title="حركات المخزون"
+              variant="secondary"
+              onPress={() =>
+                navigation.navigate('InventoryList', {
+                  preset: 'movements',
+                  ...(warehouse_id ? { warehouse_id } : {}),
+                })
+              }
+            />
+            <AppButton
+              title="تحليلات المنتج"
+              variant="outline"
+              onPress={() =>
+                (navigation as any).navigate('ProductsTab', {
+                  screen: 'ProductInsights',
+                  params: { id: product_id, name: product_name ?? asText(product?.name, '') },
+                })
+              }
+            />
+          </View>
         </View>
       ) : null}
     </AppScreen>

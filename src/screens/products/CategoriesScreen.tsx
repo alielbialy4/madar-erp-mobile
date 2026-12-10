@@ -55,7 +55,7 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
     [debounced, filters],
   );
 
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Category & Record<string, unknown>>(
+  const { items, pagination, loading, refreshing, error, refresh, loadMore } = useListResource<Category & Record<string, unknown>>(
     categoriesAPI.getAll,
     listParams,
   );
@@ -69,7 +69,7 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
   const stats = useMemo(() => categoryListStats(items), [items]);
 
   const heroProps = {
-    totalCount: stats.total,
+    totalCount: pagination?.total ?? stats.total,
     activeCount: stats.active,
     inactiveCount: stats.inactive,
     productsTotal: stats.productsTotal,

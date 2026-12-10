@@ -665,8 +665,8 @@
       "reason": "Reviewed browser E2E harness commit is fast-forwarded and verified on origin/main."
     },
     "mobile": {
-      "localHeadAtCheckpointUpdate": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
-      "originMainAtCheckpointUpdate": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
+      "localHeadAtCheckpointUpdate": "1ae6bc3b91acca372d9954b3d75a280eea72f622",
+      "originMainAtCheckpointUpdate": "1ae6bc3b91acca372d9954b3d75a280eea72f622",
       "sourceSnapshotSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
       "ready": true
     }
@@ -681,7 +681,7 @@
   },
   "rapidDevelopment": {
     "startedAt": "2026-12-10",
-    "currentModule": "16 Dashboard — parity",
+    "currentModule": "03 Products and categories — parity",
     "completedFeatures": [
       "Started Expo Web at http://localhost:3001 under Node 22.23.1 using the isolated loopback API URL.",
       "Started the Laravel Backend at http://127.0.0.1:8082, bound to loopback, using the existing synthetic tenant and dedicated QA schemas; APP_ENV=e2e blocks stray outbound HTTP and payment integrations are disabled.",
@@ -695,9 +695,12 @@
       "Address writes with ambiguous outcomes require closing and reviewing the refreshed address list before retrying.",
       "Customer list now supports branch, address, delivery-zone, debt, wallet, points, and last-order date filters using the Web query parameters.",
       "Customer create and edit now perform the Web-compatible debounced duplicate-phone lookup; the create form can open the matching customer, and edit excludes the current customer.",
-      "Visible Expo Web QA with a synthetic cashier verified login, branch selection, Dashboard rendering, and the customer list, create form, and filters; the isolated tenant contains no customers, and no business mutation was submitted."
+      "Visible Expo Web QA with a synthetic cashier verified login, branch selection, Dashboard rendering, and the customer list, create form, and filters; the isolated tenant contains no customers, and no business mutation was submitted.",
+      "Added the canonical Dashboard home API contract, last-30-days and all-time report controls, localized net/gross/refund/order/profit/expense KPIs, and period-specific charts for branch and global views; profit appears only when Backend COGS is available.",
+      "Added a browser-native date input for Expo Web and guarded dashboard refresh results against stale branch, period, and request contexts.",
+      "Mobile TypeScript typecheck and locale JSON validation passed; visible Expo Web hot reload kept the cashier dashboard rendering. Admin-only canonical dashboard states still need authenticated interaction."
     ],
-    "currentFinding": "Customer balance, address book, list filters, and duplicate-phone lookup parity are implemented. Authenticated review covered the Dashboard and customer list/create/filter surfaces; the isolated tenant has no customer records, so customer detail actions remain unexercised. Dashboard parity is next.",
+    "currentFinding": "Customer list/create/filter parity and the first Dashboard parity batch are implemented. Cashier Dashboard rendering was reviewed in Expo Web; the admin-only canonical dashboard date and drill-down interactions remain unexercised. No business mutation was submitted. Next: inspect current Web product forms and close field/action gaps.",
     "runtime": {
       "expoWebUrl": "http://localhost:3001",
       "backendUrl": "http://127.0.0.1:8082",
@@ -715,7 +718,15 @@
         "missingFields": "Login exposes tenant slug, email, and password; no form field gap found.",
         "implementationStatus": "PARTIAL — positive synthetic cashier login, branch selection, and authenticated Dashboard/customer navigation were verified in Expo Web.",
         "remainingWork": "Review session restoration, branch switching, and permission-denied states during later module passes.",
-        "nextTask": "Continue access-state review while implementing Dashboard parity."
+        "nextTask": "Continue session and permission review during role-specific modules."
+      },
+      {
+        "module": "02 Dashboard",
+        "missingFunctionality": "Exercise the new owner/admin canonical report, custom dates, all-time mode, and selected-period drill-downs in authenticated Expo Web.",
+        "missingFields": "Revenue/profit/expense fields follow the canonical Backend payload; verify role-hidden finance and COGS-unavailable cases in the UI.",
+        "implementationStatus": "PARTIAL — canonical home API, date range controls, financial availability gates, and period charts are implemented; typecheck passes and cashier rendering remains intact.",
+        "remainingWork": "Review branch/global states with the synthetic admin role and exercise date changes and available drill-downs.",
+        "nextTask": "Continue with 03 Products and categories."
       },
       {
         "module": "15 Customers",
@@ -723,7 +734,7 @@
         "missingFields": "Customer create/edit, balance adjustment, and address forms include the inspected Web/Backend fields; customer filters include branch, address, delivery zone, debt, wallet, points, and last-order date.",
         "implementationStatus": "PARTIAL — list, create, and filter surfaces were reviewed in authenticated Expo Web; duplicate lookup code compiles, and no customer write was submitted.",
         "remainingWork": "Review detail/address/balance controls when an approved disposable customer fixture is available.",
-        "nextTask": "Continue with Dashboard parity."
+        "nextTask": "Continue with 03 Products and categories."
       }
     ],
     "ciSuspension": {
@@ -833,7 +844,7 @@
         }
       ]
     },
-    "implementationCommitSha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
+    "implementationCommitSha": "1ae6bc3b91acca372d9954b3d75a280eea72f622",
     "implementationRemoteVerified": true,
     "pushStatus": "PUSHED_AND_VERIFIED"
   }

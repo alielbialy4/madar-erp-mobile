@@ -91,8 +91,11 @@ export function PurchaseReturnDetailScreen({ navigation, route }: { navigation: 
               <MadarSurface padded={false}>
                 {items.map((it, index) => {
                   const qty = Number(it.quantity ?? 0);
-                  const cost = Number(it.cost_price ?? it.unit_cost ?? 0);
-                  const lineTotal = Number(it.total ?? qty * cost);
+                  const purchaseItem = it.purchase_item as Record<string, unknown> | undefined;
+                  const cost = Number(
+                    it.unit_price ?? it.cost_price ?? it.unit_cost ?? purchaseItem?.cost_price ?? purchaseItem?.unit_price ?? 0,
+                  );
+                  const lineTotal = Number(it.subtotal ?? it.total ?? qty * cost);
                   return (
                     <AppListItem
                       key={String(it.id ?? index)}

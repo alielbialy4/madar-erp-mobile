@@ -9,6 +9,7 @@ export type SupplierPaymentRow = {
   purchase_id?: number | null;
   purchase?: { id?: number | string; invoice_number?: string | null } | null;
   vault?: { id?: string; name?: string | null } | null;
+  financial_account?: { id?: string | number; name?: string | null } | null;
 };
 
 function resolvePurchaseId(payment: SupplierPaymentRow): number | null {
@@ -50,9 +51,10 @@ export function purchaseStatusLabel(status?: string | null): string {
       return 'مرتجع جزئي';
     case 'returned':
       return 'مرتجع بالكامل';
-    case 'pending':
     case 'draft':
       return 'مسودة';
+    case 'pending':
+      return 'غير مسددة';
     case 'cancelled':
       return 'ملغاة';
     case 'paid':
@@ -61,11 +63,45 @@ export function purchaseStatusLabel(status?: string | null): string {
     case 'partially_paid':
       return 'مدفوعة جزئياً';
     case 'unpaid':
-    case 'credit':
       return 'غير مدفوعة';
+    case 'credit':
+      return 'رصيد دائن';
     default:
       return String(status || '—');
   }
+}
+
+export function resolvePurchaseDisplayBadge(purchase: Record<string, unknown>): {
+  label: string;
+  toneKey: string;
+} {
+  const rawStatus = String(purchase.status ?? '');
+  if (rawStatus === 'cancelled') {
+    return { label: 'ملغاة', toneKey: 'cancelled' };
+  }
+  const returnStatus = String(purchase.return_status ?? '');
+  if (returnStatus === 'returned' || rawStatus === 'returned') {
+    return { label: 'مرتجع بالكامل', toneKey: 'returned' };
+  }
+
+  let payStatus = String(purchase.payment_status ?? '');
+  if (!payStatus) {
+    const total = Number(purchase.total ?? purchase.subtotal ?? 0);
+    const returnsSum = Number(purchase.completed_returns_sum ?? 0);
+    const netPayable = Math.max(0, total - returnsSum);
+    const paid = Number(purchase.paid ?? 0);
+    if (paid > netPayable + 0.01 && total > 0) payStatus = 'credit';
+    else if (netPayable > 0 && paid >= netPayable - 0.01) payStatus = 'paid';
+    else if (paid > 0.01) payStatus = 'partial';
+    else payStatus = 'unpaid';
+  }
+
+  const baseLabel = purchaseStatusLabel(payStatus);
+  const toneKey = payStatus === 'credit' ? 'info' : payStatus;
+  if (returnStatus === 'partially_returned' || rawStatus === 'partially_returned') {
+    return { label: `${baseLabel} · مرتجع جزئي`, toneKey };
+  }
+  return { label: baseLabel, toneKey };
 }
 
 export function supplierPaymentMethodLabel(method?: string | null): string {

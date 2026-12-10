@@ -16,6 +16,8 @@ import type { MoreStackParamList } from '@/types/navigation';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'StockCountCreate'>;
 
+const STANDALONE_BRANCH_KEY = '__standalone__';
+
 export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
   const { canOperateDocuments, isGlobalView, effectiveBranchId } = useInventoryScope();
@@ -45,27 +47,63 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     });
   }, [canOperateDocuments]);
 
+  const hasStandaloneWarehouses = React.useMemo(
+    () =>
+      allWarehouses.some((w) => {
+        const wBranch = String(w.branch_id ?? (w.branch as Record<string, unknown> | undefined)?.id ?? '');
+        return !wBranch;
+      }),
+    [allWarehouses],
+  );
+
+  const branchSelectOptions = React.useMemo<SelectOption[]>(() => {
+    const opts = branches.map((b) => ({ label: b.name, value: String(b.id) }));
+    if (isGlobalView && hasStandaloneWarehouses) {
+      opts.push({ label: 'مخازن مستقلة (بدون فرع)', value: STANDALONE_BRANCH_KEY });
+    }
+    return opts;
+  }, [branches, hasStandaloneWarehouses, isGlobalView]);
+
   const scopedWarehouses = React.useMemo<SelectOption[]>(() => {
     const targetBranch = isGlobalView ? branchId : effectiveBranchId;
     const filtered = targetBranch
       ? allWarehouses.filter((w) => {
           const wBranch = String(w.branch_id ?? (w.branch as Record<string, unknown> | undefined)?.id ?? '');
-          return !wBranch || wBranch === targetBranch;
+          if (targetBranch === STANDALONE_BRANCH_KEY) return !wBranch;
+          return wBranch === targetBranch;
         })
       : allWarehouses;
     return filtered.map((w) => ({ label: String(w.name), value: String(w.id) }));
   }, [allWarehouses, branchId, effectiveBranchId, isGlobalView]);
+
+  useEffect(() => {
+    if (scopedWarehouses.length === 1 && !warehouseId) {
+      setWarehouseId(scopedWarehouses[0].value);
+    } else if (warehouseId && !scopedWarehouses.some((w) => w.value === warehouseId)) {
+      setWarehouseId(scopedWarehouses[0]?.value ?? null);
+    }
+  }, [scopedWarehouses, warehouseId]);
 
   const submit = useCallback(async () => {
     if (!warehouseId) return;
     setConfirmVisible(false);
     setSubmitting(true);
     try {
-      const targetBranch = isGlobalView ? branchId : effectiveBranchId;
+      const rawTargetBranch = isGlobalView ? branchId : effectiveBranchId;
+      const selectedWarehouseObj = allWarehouses.find((w) => String(w.id) === String(warehouseId));
+      const warehouseBranchId = String(
+        selectedWarehouseObj?.branch_id ??
+          (selectedWarehouseObj?.branch as Record<string, unknown> | undefined)?.id ??
+          '',
+      );
+      const effectivePayloadBranch =
+        rawTargetBranch === STANDALONE_BRANCH_KEY || !warehouseBranchId
+          ? undefined
+          : rawTargetBranch || warehouseBranchId || undefined;
       const res = await stockCountsAPI.create({
         warehouse_id: warehouseId,
         notes: notes.trim() || undefined,
-        ...(targetBranch ? { branch_id: targetBranch } : {}),
+        ...(effectivePayloadBranch ? { branch_id: effectivePayloadBranch } : {}),
       });
       const data = (res as { data?: Record<string, unknown> }).data ?? res;
       const id = String((data as Record<string, unknown>).id ?? '');
@@ -80,7 +118,7 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     } finally {
       setSubmitting(false);
     }
-  }, [branchId, effectiveBranchId, isGlobalView, navigation, notes, toast, warehouseId]);
+  }, [allWarehouses, branchId, effectiveBranchId, isGlobalView, navigation, notes, toast, warehouseId]);
 
   if (!canOperateDocuments) {
     return (
@@ -128,11 +166,11 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
         subtitle="المستودع الذي ستتم مقارنة كمياته الدفترية بالكميات الفعلية"
         icon="warehouse"
       >
-        {isGlobalView && branches.length > 1 ? (
+        {isGlobalView && branchSelectOptions.length > 1 ? (
           <AppSelect
             label="الفرع"
             value={branchId}
-            options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
+            options={branchSelectOptions}
             onChange={(nextBranch) => {
               setBranchId(nextBranch || '');
               setWarehouseId(null);

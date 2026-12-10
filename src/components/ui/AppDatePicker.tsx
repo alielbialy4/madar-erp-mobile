@@ -312,6 +312,7 @@ const styles = StyleSheet.create({
   },
   modalRoot: {
     flex: 1,
+    zIndex: 1200,
   },
   modalRootCenter: {
     alignItems: 'center',
@@ -327,8 +328,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    zIndex: 1,
   },
   dialogCard: {
+    position: 'relative',
+    zIndex: 2,
     borderWidth: 1,
     overflow: 'hidden',
   },

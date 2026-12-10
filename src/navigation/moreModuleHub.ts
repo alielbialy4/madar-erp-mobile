@@ -69,7 +69,7 @@ const ROUTE_GROUP: { prefix: string; group: MoreHubGroupId; description?: string
   { prefix: '/inventory/stock-counts', group: 'inventory', description: 'جرد المخزون' },
   { prefix: '/inventory/expiry', group: 'inventory', description: 'تنبيهات الصلاحية' },
   { prefix: '/inventory/reorder-rules', group: 'inventory', description: 'قواعد إعادة الطلب' },
-  { prefix: '/inventory/requisitions', group: 'inventory', description: 'طلبات الصرف' },
+  { prefix: '/inventory/requisitions', group: 'inventory', description: 'طلبات الشراء الداخلية والتوريد' },
   { prefix: '/inventory/production-orders', group: 'inventory', description: 'أوامر التصنيع والإنتاج' },
   { prefix: '/raw-materials', group: 'inventory', description: 'المواد الخام' },
   { prefix: '/purchases/returns', group: 'purchases', description: 'مرتجعات الشراء' },

@@ -80,7 +80,7 @@ export function ProductRecipeBuilder({
   useEffect(() => {
     let active = true;
     void productsAPI
-      .getAll({ per_page: 100 })
+      .getAll({ per_page: 200, include_raw_materials: 1, active: 1 })
       .then((res) => {
         if (!active) return;
         const list = filterEligibleIngredients(extractArray<Product>(res));

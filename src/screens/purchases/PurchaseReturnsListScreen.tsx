@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { purchaseReturnsAPI, purchasesAPI } from '@/api/purchases';
 import { suppliersAPI } from '@/api/suppliers';
@@ -136,6 +137,12 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
 
   const { items, loading, refreshing, error, refresh, loadMore } =
     useListResource<Record<string, unknown>>(purchaseReturnsAPI.getAll, params);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
 
   const clearFilters = () => {
     setQuery('');

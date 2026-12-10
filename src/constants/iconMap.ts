@@ -143,6 +143,11 @@ export const phosphorIconMap: Record<string, string> = {
 
   // MaterialIcons name → Phosphor name mappings (non-duplicate)
   'account-balance-wallet': 'Wallet',
+  'wallet': 'Wallet',
+  'arrows-left-right': 'ArrowsLeftRight',
+  'swap-horizontal': 'ArrowsLeftRight',
+  'swap-horiz': 'ArrowsLeftRight',
+  'arrow-u-up-left': 'ArrowUUpLeft',
   'attach-money': 'CurrencyDollar',
   'bar-chart': 'ChartBar',
   'campaign': 'Megaphone',

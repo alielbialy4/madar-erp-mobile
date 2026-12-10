@@ -47,8 +47,8 @@ export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav })
     Promise.all([
       inventoryAPI.warehouses(),
       productsAPI
-        .search('', { context: 'inventory', limit: 500 })
-        .catch(() => productsAPI.getAll({ per_page: 500, include_raw_materials: 1, active: 1 })),
+        .getAll({ per_page: 500, include_raw_materials: 1, active: 1 })
+        .catch(() => productsAPI.search('', { context: 'inventory', limit: 500 })),
     ])
       .then(([whRes, prodRes]) => {
         if (!active) return;

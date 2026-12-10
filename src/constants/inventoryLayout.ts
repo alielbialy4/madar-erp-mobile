@@ -1,4 +1,5 @@
 import type { InventoryListSurface } from '@/components/inventory/inventoryListPresets';
+import { inventoryMovementTypeLabel } from '@/components/inventory/inventoryRowUtils';
 
 export const INVENTORY_FILTER_SIDEBAR_WIDTH = 272;
 
@@ -168,7 +169,7 @@ export function getActiveInventoryFilterChips(
   if (filters.movement_type) {
     chips.push({
       key: 'movement_type',
-      label: filters.movement_type,
+      label: inventoryMovementTypeLabel(filters.movement_type),
       clear: (prev) => ({ ...prev, movement_type: null }),
     });
   }
@@ -187,9 +188,16 @@ export function getActiveInventoryFilterChips(
     });
   }
   if (filters.adjustment_reason) {
+    const reasonLabels: Record<string, string> = {
+      damage: 'تالف',
+      loss: 'فقدان',
+      found: 'عثر عليه',
+      count: 'جرد',
+      other: 'أخرى',
+    };
     chips.push({
       key: 'adjustment_reason',
-      label: filters.adjustment_reason,
+      label: reasonLabels[filters.adjustment_reason] ?? filters.adjustment_reason,
       clear: (prev) => ({ ...prev, adjustment_reason: null }),
     });
   }

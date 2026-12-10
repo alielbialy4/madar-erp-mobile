@@ -37,9 +37,18 @@ type Props = {
   onCancel?: () => void;
 };
 
-function resolveTone(tone: DialogTone | undefined, variant: 'primary' | 'danger' | undefined): DialogTone {
+const DESTRUCTIVE_DIALOG_RE =
+  /(?:حذف|إلغاء|عكس|رفض|إيقاف|تصفير|مسح|استرداد|تعطيل|تفريغ|فصل|delete|remove|cancel|reverse|reject|void|revoke|reset|clear)/i;
+
+function resolveTone(
+  tone: DialogTone | undefined,
+  variant: 'primary' | 'danger' | undefined,
+  title: string,
+  confirmLabel: string,
+): DialogTone {
   if (tone) return tone;
-  if (variant === 'danger') return 'danger';
+  if (variant) return variant === 'danger' ? 'danger' : 'primary';
+  if (DESTRUCTIVE_DIALOG_RE.test(`${title} ${confirmLabel}`)) return 'danger';
   return 'primary';
 }
 
@@ -50,7 +59,7 @@ export function ConfirmDialog({
   confirmLabel = 'تأكيد',
   cancelLabel = 'إلغاء',
   loading,
-  variant = 'danger',
+  variant,
   tone,
   icon,
   hideCancel = false,
@@ -59,7 +68,7 @@ export function ConfirmDialog({
 }: Props) {
   const c = useColors();
   const { height } = useWindowDimensions();
-  const resolvedTone = resolveTone(tone, variant);
+  const resolvedTone = resolveTone(tone, variant, title, confirmLabel);
   const toneStyle = useMemo(() => dialogToneStyle(c, resolvedTone), [c, resolvedTone]);
   const cardStyle = useMemo(() => dialogCardStyle(c), [c]);
   const iconName = icon ?? toneStyle.defaultIcon;

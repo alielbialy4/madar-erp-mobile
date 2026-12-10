@@ -64,6 +64,6 @@ export const dashboardAPI = {
   getBranchComparison: () => get('/dashboard/branch-comparison'),
   getTreasurySummary: () => get('/dashboard/treasury-summary'),
   getGlobalAnalytics: () => get('/dashboard/global-analytics'),
-  getBranchOperational: () => get('/dashboard/branch-operational'),
+  getBranchOperational: (params?: { branch_id?: string }) => get('/dashboard/branch-operational', params),
   getHome: (params?: DashboardHomeParams) => get<DashboardHomeData>('/dashboard/home', params),
 };

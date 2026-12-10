@@ -44,6 +44,7 @@ export function AppIcon({ name, size = 22, color, weight = 'regular', style }: A
     }
   }
 
-  const miName = name as keyof typeof MaterialIcons.glyphMap;
+  const glyphMap = MaterialIcons.glyphMap as Record<string, number>;
+  const miName = (name in glyphMap ? name : 'circle') as keyof typeof MaterialIcons.glyphMap;
   return <MaterialIcons name={miName} size={size} color={iconColor} style={style} />;
 }

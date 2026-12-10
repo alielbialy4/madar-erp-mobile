@@ -14,6 +14,19 @@ export type StockCountLineDraft = {
   batch_number?: string | null;
 };
 
+export function formatStockCountQuantityString(raw: unknown): string {
+  const str = String(raw ?? '0').trim();
+  if (!str) return '0';
+  if (/^\d+(?:\.0+)?$/.test(str)) {
+    return String(Math.trunc(Number(str)));
+  }
+  const n = Number(str);
+  if (Number.isFinite(n) && n >= 0 && Math.abs(n - Math.round(n)) < 1e-6) {
+    return String(Math.round(n));
+  }
+  return str;
+}
+
 export function stockCountLineKey(productId: number, variantId: string | null, batchId: string | null): string {
   return `${productId}|${variantId ?? ''}|${batchId ?? ''}`;
 }
@@ -56,7 +69,7 @@ export function balancesToStockCountLines(rows: InventoryBalance[]): StockCountL
       batch_id: batchId,
       product_name: r.product?.name ?? `منتج #${productId}`,
       system_quantity: qty,
-      counted_quantity: String(qty),
+      counted_quantity: formatStockCountQuantityString(qty),
       variant_sku: r.variant?.sku ?? null,
       batch_number: batch?.batch_number ?? null,
     };

@@ -5,6 +5,7 @@ import type { RouteProp } from '@react-navigation/native';
 import { BatchPickerSheet } from '@/components/inventory/BatchPickerSheet';
 import { InventoryProductSearch } from '@/components/inventory/InventoryProductSearch';
 import { stockCountsAPI } from '@/api/stockCounts';
+import { inventoryAPI } from '@/api/inventory';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { FormSection } from '@/components/forms/FormSection';
 import { AppButton, AppInput, AppListItem } from '@/components/ui';
@@ -17,15 +18,17 @@ import { typography } from '@/constants/typography';
 import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
-import { inventoryStatusLabel } from '@/utils/inventoryLabels';
+import { inventoryDocumentReference, inventoryStatusLabel } from '@/utils/inventoryLabels';
 import type { MoreStackParamList } from '@/types/navigation';
 import {
   balancesToStockCountLines,
   fetchAllBalancesForWarehouse,
+  formatStockCountQuantityString,
   mergeStockCountLines,
   stockCountLineKey,
   type StockCountLineDraft,
 } from '@/services/inventory/stockCountLines';
+import { extractArray } from '@/utils/data';
 import { upsertStockCountItemsChunked } from '@/services/inventory/stockCountChunkedUpsert';
 import { parseStockCountQuantity } from '@/utils/stockCountQuantity';
 
@@ -99,7 +102,7 @@ function StockCountBody({
         batch_id: batchId,
         product_name: asText((item.product as Record<string, unknown>)?.name ?? item.product_name, 'منتج'),
         system_quantity: Number(item.system_quantity ?? 0),
-        counted_quantity: String(item.counted_quantity ?? 0),
+        counted_quantity: formatStockCountQuantityString(item.counted_quantity ?? 0),
         variant_sku: (item.variant as Record<string, unknown>)?.sku
           ? String((item.variant as Record<string, unknown>).sku)
           : null,
@@ -113,7 +116,18 @@ function StockCountBody({
   }, [doc.id, doc.status, serverItems]);
 
   const updateLine = (index: number, patch: Partial<StockCountLineDraft>) => {
+    const prevKey = lines[index]?.key;
+    const nextKey = patch.key ?? prevKey;
     setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line));
+    if (prevKey || nextKey) {
+      setLineErrors((errs) => {
+        if ((!prevKey || !errs[prevKey]) && (!nextKey || !errs[nextKey])) return errs;
+        const copy = { ...errs };
+        if (prevKey) delete copy[prevKey];
+        if (nextKey) delete copy[nextKey];
+        return copy;
+      });
+    }
     setDirty(true);
     setStage('entry');
   };
@@ -138,6 +152,29 @@ function StockCountBody({
     ]);
     setDirty(true);
     setStage('entry');
+    if (warehouseId) {
+      void inventoryAPI
+        .balances({ warehouse_id: warehouseId, product_id: product.id, per_page: 20 })
+        .then((res) => {
+          const rows = extractArray<Record<string, unknown>>(res);
+          const unbatched = rows.find((r) => r.variant_id == null && r.batch_id == null);
+          const sysQty = Number(unbatched?.quantity ?? 0);
+          if (sysQty > 0) {
+            setLines((current) =>
+              current.map((line) =>
+                line.key === key
+                  ? {
+                      ...line,
+                      system_quantity: sysQty,
+                      counted_quantity: line.counted_quantity === '0' ? formatStockCountQuantityString(sysQty) : line.counted_quantity,
+                    }
+                  : line,
+              ),
+            );
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const loadWarehouseBalances = async () => {
@@ -458,6 +495,7 @@ export function StockCountDetailScreen({ navigation, route }: { navigation: Nav;
         tone: doc.status === 'posted' ? 'success' : 'warning',
       })}
       fields={[
+        { label: 'المرجع', value: (doc) => inventoryDocumentReference(doc, 'جرد'), ltr: true },
         { label: 'المستودع', value: (doc) => asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name) },
         { label: 'التاريخ', value: (doc) => dateText(String(doc.created_at ?? '')) },
         { label: 'إجمالي الفرق', value: (doc) => numberText(doc.variance_total ?? 0), ltr: true },

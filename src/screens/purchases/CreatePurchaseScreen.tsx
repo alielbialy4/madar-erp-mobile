@@ -296,7 +296,31 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   };
 
   const updateItem = (index: number, field: keyof PurchaseItem, value: any) => {
-    setItems(items.map((item, i) => i === index ? { ...item, [field]: value } : item));
+    setItems((current) =>
+      current.map((item, i) => {
+        if (i !== index) return item;
+        if (field === 'unit_id') {
+          const nextUnitId = value ? Number(value) : undefined;
+          const units = item.units ?? [];
+          const prevUnit =
+            units.find((u) => Number(u.id) === Number(item.unit_id)) ??
+            units.find((u) => u.is_base) ??
+            units[0];
+          const nextUnit =
+            units.find((u) => Number(u.id) === Number(nextUnitId)) ??
+            units.find((u) => u.is_base) ??
+            units[0];
+          const prevFactor = Number(prevUnit?.factor_to_base ?? 1) || 1;
+          const nextFactor = Number(nextUnit?.factor_to_base ?? 1) || 1;
+          let nextCost = item.cost_price;
+          if (item.cost_price > 0 && Math.abs(nextFactor - prevFactor) > 1e-6) {
+            nextCost = Number(((item.cost_price / prevFactor) * nextFactor).toFixed(4));
+          }
+          return { ...item, unit_id: nextUnitId, cost_price: nextCost };
+        }
+        return { ...item, [field]: value };
+      }),
+    );
   };
 
   const removeItem = (index: number) => {

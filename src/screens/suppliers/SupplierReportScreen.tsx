@@ -12,7 +12,7 @@ import { normalizeApiError } from '@/utils/errors';
 import { money, calendarDateText, asText } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
-import { purchaseStatusLabel, supplierVoucherTypeLabel } from '@/utils/supplierPaymentLabels';
+import { purchaseStatusLabel, supplierPaymentMethodLabel, supplierVoucherTypeLabel } from '@/utils/supplierPaymentLabels';
 import { todayLocalDateString } from '@/utils/dateLocal';
 import { parsePositiveMoneyInput, purchaseRemainingAmount } from '@/utils/supplierPurchaseFinancials';
 import { FormError } from '@/components/forms';
@@ -251,18 +251,18 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
     >
       <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
-          <MetricBlock label="إجمالي المشتريات" value={money(summary?.total_purchases ?? 0)} level="B" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="سندات الصرف" value={money(summary?.total_payments ?? 0)} level="B" tone="positive" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="التسويات" value={money(summary?.total_credit_allocations ?? 0)} level="B" tone="info" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="الرصيد الحالي" value={money(currentBalance)} hint={balanceInfo.label_ar} level="A" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="رصيد دائن متاح" value={money(summary?.available_credit ?? 0)} level="B" tone="info" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="عدد الفواتير" value={String(summary?.purchases_count ?? 0)} level="C" style={{ flex: 1, minWidth: 140 }} />
+          <MetricBlock label="إجمالي المشتريات" value={money(summary?.total_purchases ?? 0)} level="B" style={{ flex: 1, minWidth: 168 }} />
+          <MetricBlock label="سندات الصرف" value={money(summary?.total_payments ?? 0)} level="B" tone="positive" style={{ flex: 1, minWidth: 168 }} />
+          <MetricBlock label="التسويات" value={money(summary?.total_credit_allocations ?? 0)} level="B" tone="info" style={{ flex: 1, minWidth: 168 }} />
+          <MetricBlock label="الرصيد الحالي" value={money(currentBalance)} hint={balanceInfo.label_ar} level="A" style={{ flex: 1, minWidth: 168 }} />
+          <MetricBlock label="رصيد دائن متاح" value={money(summary?.available_credit ?? 0)} level="B" tone="info" style={{ flex: 1, minWidth: 168 }} />
+          <MetricBlock label="عدد الفواتير" value={String(summary?.purchases_count ?? 0)} level="C" style={{ flex: 1, minWidth: 168 }} />
         </View>
 
         <QuickActionBar
           actions={[
             ...(canPay
-              ? [{ id: 'vault', label: 'دفع من الخزنة', icon: 'account-balance-wallet' as const, onPress: () => void openSheet('vault'), tone: 'accent' as const }]
+              ? [{ id: 'vault', label: 'دفع من الخزنة', icon: 'wallet' as const, onPress: () => void openSheet('vault'), tone: 'accent' as const }]
               : []),
             {
               id: 'statement',
@@ -338,7 +338,12 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
               meta={money(payment.amount ?? 0)}
               badge={
                 <AppBadge
-                  label={String((payment.vault as Record<string, unknown> | undefined)?.name ?? 'بدون خزنة')}
+                  label={String(
+                    (payment.financial_account as Record<string, unknown> | undefined)?.name ??
+                      (payment.vault as Record<string, unknown> | undefined)?.name ??
+                      (payment.payment_method ? supplierPaymentMethodLabel(String(payment.payment_method)) : null) ??
+                      'حساب مالي',
+                  )}
                   tone="default"
                 />
               }

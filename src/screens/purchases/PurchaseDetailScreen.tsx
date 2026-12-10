@@ -17,7 +17,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { canCreateSupplierPayment, canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
 import { buildSupplierPaymentReversePayload } from '@/utils/supplierPaymentPayload';
-import { purchaseStatusLabel } from '@/utils/supplierPaymentLabels';
+import { resolvePurchaseDisplayBadge } from '@/utils/supplierPaymentLabels';
 import { extractArray } from '@/utils/data';
 import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -352,7 +352,7 @@ export function PurchaseDetail({
         { label: 'الإجمالي', value: (item) => money(item.total ?? item.subtotal ?? 0) },
         { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
         { label: 'مرتجعات مكتملة', value: (item) => money(item.completed_returns_sum ?? 0) },
-        { label: 'الحالة', value: (item) => purchaseStatusLabel(String(item.status ?? '')) },
+        { label: 'الحالة', value: (item) => resolvePurchaseDisplayBadge(item).label },
         { label: 'ملاحظات', value: (item) => String(item.notes ?? '—') },
       ]}
     >
@@ -379,7 +379,7 @@ export function PurchaseDetail({
               title={String(purchase.invoice_number ?? purchase.reference_no ?? `شراء #${id}`)}
               subtitle={supplierName}
               meta={purchase.purchase_date ? calendarDateText(String(purchase.purchase_date)) : dateText(String(purchase.created_at ?? ''))}
-              statusLabel={purchaseStatusLabel(String(purchase.status ?? ''))}
+              statusLabel={resolvePurchaseDisplayBadge(purchase).label}
               amount={total}
               currency="ج.م"
             />
@@ -400,7 +400,7 @@ export function PurchaseDetail({
                 ...(supplierId > 0
                   ? [{ id: 'statement', label: 'كشف المورد', icon: 'receipt' as const, onPress: () => navigation.navigate('SupplierStatement', { id: supplierId, name: supplierName }) }]
                   : []),
-                { id: 'movements', label: 'حركات المخزون', icon: 'swap-horizontal' as const, onPress: () => navigation.navigate('InventoryList', { type: 'movements' }) },
+                { id: 'movements', label: 'حركات المخزون', icon: 'arrows-left-right' as const, onPress: () => navigation.navigate('InventoryList', { type: 'movements' }) },
                 ...(canDelete
                   ? [{ id: 'delete', label: 'حذف', icon: 'trash' as const, onPress: () => setDeleteOpen(true), tone: 'danger' as const }]
                   : []),

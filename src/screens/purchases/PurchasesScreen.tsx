@@ -19,7 +19,7 @@ import { statusTone } from '@/utils/statusTone';
 import { extractArray } from '@/utils/data';
 import { calendarDateText, dateText } from '@/utils/format';
 import { useBranchStore } from '@/store/branchStore';
-import { purchaseStatusLabel } from '@/utils/supplierPaymentLabels';
+import { resolvePurchaseDisplayBadge } from '@/utils/supplierPaymentLabels';
 import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
@@ -33,7 +33,7 @@ const PAYMENT_STATUS_PILLS: { key: PaymentStatusFilter; label: string }[] = [
   { key: 'paid', label: 'مدفوعة' },
   { key: 'partial', label: 'مدفوعة جزئياً' },
   { key: 'unpaid', label: 'غير مدفوعة' },
-  { key: 'credit', label: 'آجل' },
+  { key: 'credit', label: 'رصيد دائن' },
 ];
 
 const RETURN_STATUS_PILLS: { key: ReturnStatusFilter; label: string }[] = [
@@ -261,14 +261,15 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
             keyExtractor={(item, index) => `purchase-${String(item.id ?? index)}`}
             renderItem={({ item }) => {
               const id = Number(item.id);
+              const badge = resolvePurchaseDisplayBadge(item);
               return (
                 <OperationalRow
                   primary={String(item.invoice_number ?? item.reference_no ?? `شراء ${item.id}`)}
                   secondary={`${item.purchase_date ? calendarDateText(String(item.purchase_date)) : dateText(String(item.created_at ?? ''))} · ${String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? 'مورد')}`}
                   amount={Number(item.total ?? item.subtotal ?? 0)}
                   currency="ج.م"
-                  statusLabel={purchaseStatusLabel(String(item.status ?? ''))}
-                  statusTone={statusTone(item.status)}
+                  statusLabel={badge.label}
+                  statusTone={statusTone(badge.toneKey)}
                   selected={tablet && selectedId === id}
                   onPress={() => openPurchase(id)}
                 />

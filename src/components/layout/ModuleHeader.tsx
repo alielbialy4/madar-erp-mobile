@@ -49,6 +49,7 @@ export function ModuleHeader({
   const { width } = useWindowDimensions();
   const tier = getProductLayoutTier(width);
   const tablet = isProductTablet(tier);
+  const inlineHeaderActions = width >= 1180;
   const dense = compact || tier === 'compactPhone';
   const styles = useMemo(() => createStyles(c, { tablet, dense }), [c, dense, tablet]);
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
@@ -103,13 +104,13 @@ export function ModuleHeader({
         </View>
 
         <View style={styles.rightCluster}>
-          {tablet && actions ? <View style={styles.inlineActions}>{actions}</View> : null}
+          {inlineHeaderActions && actions ? <View style={styles.inlineActions}>{actions}</View> : null}
           {headerRight}
           {refreshAction}
         </View>
       </View>
 
-      {!tablet && actions ? <View style={styles.actionRail}>{actions}</View> : null}
+      {!inlineHeaderActions && actions ? <View style={styles.actionRail}>{actions}</View> : null}
 
       {stats?.length ? (
         <View style={[styles.summaryRail, stats.length === 1 && styles.summaryRailSingle, elevation(c, 'sm')]}>
@@ -155,7 +156,7 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
     titleCluster: {
       ...flexRow,
       flex: 1,
-      minWidth: 0,
+      minWidth: 160,
       alignItems: 'center',
       gap: spacing.md,
     },

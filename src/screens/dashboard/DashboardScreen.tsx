@@ -104,7 +104,7 @@ export function DashboardScreen({ navigation }: Props) {
           if (res.status === 'rejected' && homeRes.status === 'rejected') throw res.reason;
         } else if (canAccessBranch && activeBranch?.id) {
           const [res, homeRes] = await Promise.allSettled([
-            dashboardAPI.getBranchOperational(),
+            dashboardAPI.getBranchOperational({ branch_id: activeBranch.id }),
             dashboardAPI.getHome({ ...rangeParams, branch_id: activeBranch.id }),
           ]);
           if (!isCurrent()) return;

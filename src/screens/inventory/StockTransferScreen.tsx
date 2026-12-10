@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { inventoryAPI } from '@/api/inventory';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
@@ -13,12 +14,17 @@ import type { SelectOption } from '@/components/ui/AppSelect';
 import { AppBanner, ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { spacing } from '@/constants/spacing';
 import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
 import { useColors } from '@/hooks/useColors';
+import { useBranchStore } from '@/store/branchStore';
+import { useAuthStore } from '@/store/authStore';
+import { canUseGlobalView } from '@/utils/permissions';
 import type { MoreStackParamList } from '@/types/navigation';
 import { Text } from '@/components/ui/AppText';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'StockTransfer'>;
+const STANDALONE_BRANCH_KEY = '__standalone__';
 
 type TransferItem = {
   key: string;
@@ -35,7 +41,17 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
   const c = useColors();
   const ui = useMemo(() => createInventoryUiStyles(c), [c]);
+  const user = useAuthStore((s) => s.user);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
+  const branches = useBranchStore((s) => s.branches);
+  const switchBranch = useBranchStore((s) => s.switchBranch);
+  const isGlobalView = viewMode === 'global';
+  const allowGlobalSwitch = canUseGlobalView(user);
+  const [rawWarehouses, setRawWarehouses] = useState<Record<string, unknown>[]>([]);
   const [warehouses, setWarehouses] = useState<SelectOption[]>([]);
+  const [fromBranchKey, setFromBranchKey] = useState<string>('');
+  const [toBranchKey, setToBranchKey] = useState<string>('');
   const [fromWarehouseId, setFromWarehouseId] = useState<string | null>(null);
   const [toWarehouseId, setToWarehouseId] = useState<string | null>(null);
   const [shippingCost, setShippingCost] = useState('');
@@ -46,8 +62,48 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [lotPickerKey, setLotPickerKey] = useState<string | null>(null);
 
-  const filteredToWarehouses = warehouses.filter((w) => w.value !== fromWarehouseId);
-  const filteredFromWarehouses = warehouses.filter((w) => w.value !== toWarehouseId);
+  const hasStandaloneWarehouses = useMemo(
+    () =>
+      rawWarehouses.some((w) => {
+        const bId = String(w.branch_id ?? (w.branch as Record<string, unknown> | undefined)?.id ?? '');
+        return !bId;
+      }),
+    [rawWarehouses],
+  );
+
+  const branchFilterOptions = useMemo<SelectOption[]>(() => {
+    const opts: SelectOption[] = [
+      { label: 'كل الفروع والمخازن', value: '' },
+      ...branches.map((b) => ({ label: b.name, value: String(b.id) })),
+    ];
+    if (hasStandaloneWarehouses) {
+      opts.push({ label: 'مخازن مستقلة (بدون فرع)', value: STANDALONE_BRANCH_KEY });
+    }
+    return opts;
+  }, [branches, hasStandaloneWarehouses]);
+
+  const filterByBranchKey = useCallback(
+    (branchKey: string, excludeWarehouseId: string | null): SelectOption[] =>
+      rawWarehouses
+        .filter((w) => String(w.id) !== String(excludeWarehouseId ?? ''))
+        .filter((w) => {
+          if (!isGlobalView || !branchKey) return true;
+          const wBranch = String(w.branch_id ?? (w.branch as Record<string, unknown> | undefined)?.id ?? '');
+          if (branchKey === STANDALONE_BRANCH_KEY) return !wBranch;
+          return wBranch === branchKey;
+        })
+        .map((w) => ({ label: String(w.name), value: String(w.id) })),
+    [isGlobalView, rawWarehouses],
+  );
+
+  const filteredFromWarehouses = useMemo(
+    () => filterByBranchKey(fromBranchKey, toWarehouseId),
+    [filterByBranchKey, fromBranchKey, toWarehouseId],
+  );
+  const filteredToWarehouses = useMemo(
+    () => filterByBranchKey(toBranchKey, fromWarehouseId),
+    [filterByBranchKey, fromWarehouseId, toBranchKey],
+  );
 
   const loadWarehouses = useCallback(async () => {
     setLoading(true);
@@ -55,11 +111,14 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
     try {
       const res = await inventoryAPI.warehouses();
       const list = extractArray<Record<string, unknown>>(res);
+      setRawWarehouses(list);
       setWarehouses(list.map((w) => ({ label: String(w.name), value: String(w.id) })));
-      if (list.length === 1) setFromWarehouseId(String(list[0].id));
-      if (list.length === 2) {
+      if (list.length === 1) {
         setFromWarehouseId(String(list[0].id));
-        setToWarehouseId(String(list[1].id));
+        setToWarehouseId(null);
+      } else if (list.length === 2) {
+        setFromWarehouseId((prev) => prev ?? String(list[0].id));
+        setToWarehouseId((prev) => prev ?? String(list[1].id));
       }
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -70,7 +129,7 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
 
   useEffect(() => {
     void loadWarehouses();
-  }, [loadWarehouses]);
+  }, [loadWarehouses, viewMode, activeBranchId]);
 
   const addProduct = (product: { id: number; name?: string }) => {
     const key = stockCountLineKey(product.id, null, null);
@@ -173,8 +232,47 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
         tone="info"
         message="إنشاء التحويل لا يغيّر الأرصدة. يتم الخصم من المصدر والإضافة للوجهة فقط عند إكمال التحويل."
       />
+      {!isGlobalView && warehouses.length < 2 ? (
+        <View style={{ gap: spacing.sm }}>
+          <AppBanner
+            tone="warning"
+            message="في عرض الفرع يظهر مخزن الفرع الافتراضي فقط. انتقل إلى العرض الشامل للتحويل بين مخازن الفروع أو المخازن المستقلة."
+          />
+          {allowGlobalSwitch ? (
+            <AppButton
+              title="التبديل إلى العرض الشامل لإتمام التحويل"
+              variant="secondary"
+              onPress={() => {
+                void switchBranch(null).catch((err) => toast.error(normalizeApiError(err).message));
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
       <FormSection title="نطاق التحويل" subtitle="مخزن المصدر والوجهة والتكلفة التشغيلية" icon="swap-horiz">
+            {isGlobalView && branchFilterOptions.length > 2 ? (
+              <AppSelect
+                label="نطاق المصدر (الفرع)"
+                value={fromBranchKey}
+                options={branchFilterOptions}
+                onChange={(val) => {
+                  setFromBranchKey(val || '');
+                  setFromWarehouseId(null);
+                }}
+              />
+            ) : null}
             <AppSelect label="من مخزن" value={fromWarehouseId} options={filteredFromWarehouses} onChange={setFromWarehouseId} />
+            {isGlobalView && branchFilterOptions.length > 2 ? (
+              <AppSelect
+                label="نطاق الوجهة (الفرع)"
+                value={toBranchKey}
+                options={branchFilterOptions}
+                onChange={(val) => {
+                  setToBranchKey(val || '');
+                  setToWarehouseId(null);
+                }}
+              />
+            ) : null}
             <AppSelect label="إلى مخزن" value={toWarehouseId} options={filteredToWarehouses} onChange={setToWarehouseId} />
             {fromWarehouseId && toWarehouseId && fromWarehouseId === toWarehouseId ? (
               <Text style={ui.errorInline}>لا يمكن أن يكون المصدر والوجهة نفس المخزن</Text>

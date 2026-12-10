@@ -116,10 +116,16 @@ export function PosTopBar({
 
   if (immersive) return null;
 
+  const formattedRegLabel = registerLabel
+    ? /^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(registerLabel.trim())
+      ? `#${registerLabel.trim().slice(0, 8)}`
+      : registerLabel.trim()
+    : null;
+
   const metaParts = [
     cashierName,
-    registerLabel ? `نقطة ${registerLabel}` : null,
-    sessionLabel ? `جلسة ${sessionLabel.slice(0, 8)}` : null,
+    formattedRegLabel ? `نقطة ${formattedRegLabel}` : null,
+    sessionLabel ? `جلسة #${sessionLabel.slice(0, 8)}` : null,
     lastSyncedLabel ? `مزامنة ${lastSyncedLabel}` : null,
   ].filter(Boolean);
 
@@ -157,7 +163,23 @@ export function PosTopBar({
           compact
           showLabels={false}
           showSeparators={false}
-          include={{ search: false, notifications: true }}
+          include={
+            splitStatusRow
+              ? {
+                  search: false,
+                  sync: false,
+                  fullscreen: false,
+                  language: false,
+                  theme: false,
+                  user: false,
+                  notifications: true,
+                }
+              : {
+                  search: false,
+                  sync: false,
+                  notifications: true,
+                }
+          }
         />
 
         {menuActions.length > 0 ? (

@@ -18,6 +18,7 @@ type Props = {
   onAdd?: () => void;
   onReorder?: () => void;
   onProducts?: () => void;
+  onBack?: () => void;
   compact?: boolean;
   statsOnly?: boolean;
   showActions?: boolean;
@@ -34,6 +35,7 @@ export function CategoriesHero({
   onAdd,
   onReorder,
   onProducts,
+  onBack,
   compact: compactProp,
   statsOnly = false,
   showActions = false,
@@ -107,6 +109,7 @@ export function CategoriesHero({
       rail={rail}
       compact={compact}
       edgeInset={false}
+      onBack={onBack}
     />
   );
 }

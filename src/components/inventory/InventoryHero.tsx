@@ -29,6 +29,7 @@ type Props = {
   compact?: boolean;
   statsOnly?: boolean;
   showActions?: boolean;
+  onBack?: () => void;
 };
 
 function statTone(tone?: Stat['tone']): 'default' | 'success' | 'warning' | 'danger' {
@@ -48,6 +49,7 @@ export function InventoryHero({
   compact: compactProp,
   statsOnly = false,
   showActions = false,
+  onBack,
 }: Props) {
   const { width } = useWindowDimensions();
   const compact = compactProp ?? width < 600;
@@ -118,6 +120,7 @@ export function InventoryHero({
       rail={onRefresh || actions ? rail : undefined}
       compact={compact}
       edgeInset={false}
+      onBack={onBack}
     />
   );
 }

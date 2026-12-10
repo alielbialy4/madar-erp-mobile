@@ -68,6 +68,7 @@ export function WarehousesScreen({ navigation }: { navigation: Nav }) {
       statsOnly={!isTablet}
       showActions={Boolean(canManageDirectory && !isTablet)}
       compact
+      onBack={isTablet ? navigation.goBack : undefined}
     />
   );
 

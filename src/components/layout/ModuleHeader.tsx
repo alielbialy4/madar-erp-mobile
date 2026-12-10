@@ -121,7 +121,6 @@ export function ModuleHeader({
               <AppText
                 style={[styles.statValue, { color: toneColor(c, stat.tone) }]}
                 numberOfLines={1}
-                adjustsFontSizeToFit
               >
                 {stat.value}
               </AppText>
@@ -234,7 +233,9 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
       paddingHorizontal: opts.tablet ? spacing.lg : spacing.md,
     },
     statSingle: {
-      flex: 0,
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 'auto',
       ...flexRow,
       alignItems: 'center',
       gap: spacing.sm,

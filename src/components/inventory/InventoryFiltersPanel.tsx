@@ -202,6 +202,9 @@ export function InventoryFiltersPanel({
           toDate={filters.date_to ?? ''}
           onChangeFrom={(v) => onChange({ ...filters, date_from: v || null })}
           onChangeTo={(v) => onChange({ ...filters, date_to: v || null })}
+          onApplyRange={(from, to) =>
+            onChange({ ...filters, date_from: from || null, date_to: to || null })
+          }
         />
       ) : null}
 

@@ -103,6 +103,7 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
       }}
       statsOnly={!isTablet}
       compact
+      onBack={isTablet ? navigation.goBack : undefined}
     />
   );
 

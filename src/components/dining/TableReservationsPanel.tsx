@@ -319,9 +319,16 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
       {!loading && !error && reservations.map((row) => {
         const badge = STATUS_BADGE[row.status] ?? { label: row.status, tone: 'neutral' as const };
         const canModify = canManage && row.status !== 'cancelled' && row.status !== 'completed';
-        const tblTitle = row.dining_table?.dining_hall?.name
-          ? `${row.dining_table.dining_hall.name} — ${row.dining_table.name ?? row.dining_table_id}`
-          : row.dining_table?.name ?? row.dining_table_id;
+        const matchedTableLabel = allTables.find((t) => t.value === String(row.dining_table_id))?.label;
+        const rawTableName =
+          row.dining_table?.name ||
+          (row.dining_table?.number != null ? `طاولة ${row.dining_table.number}` : null);
+        const tblTitle =
+          matchedTableLabel ||
+          (row.dining_table?.dining_hall?.name && rawTableName
+            ? `${row.dining_table.dining_hall.name} — ${rawTableName}`
+            : rawTableName) ||
+          (row.customer?.name ? `حجز — ${row.customer.name}` : `حجز #${row.id}`);
 
         return (
           <MadarSurface key={row.id} style={styles.card}>

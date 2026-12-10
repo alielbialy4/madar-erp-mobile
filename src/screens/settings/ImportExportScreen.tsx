@@ -27,6 +27,59 @@ function statusTone(status: string): 'default' | 'success' | 'warning' | 'danger
   return 'neutral';
 }
 
+function formatModuleLabel(key: string, riskClass: string, lang: string): string {
+  const isEn = lang.startsWith('en');
+  const isFr = lang.startsWith('fr');
+  const moduleNames: Record<string, { ar: string; en: string; fr: string }> = {
+    categories: { ar: 'التصنيفات', en: 'Categories', fr: 'Catégories' },
+    products: { ar: 'المنتجات', en: 'Products', fr: 'Produits' },
+    raw_materials: { ar: 'المواد الخام', en: 'Raw Materials', fr: 'Matières premières' },
+    customers: { ar: 'العملاء', en: 'Customers', fr: 'Clients' },
+    suppliers: { ar: 'الموردون', en: 'Suppliers', fr: 'Fournisseurs' },
+    expenses: { ar: 'المصروفات', en: 'Expenses', fr: 'Dépenses' },
+    inventory_opening_balances: { ar: 'أرصدة المخزون الافتتاحية', en: 'Opening Inventory Balances', fr: 'Soldes initiaux de stock' },
+    sales: { ar: 'المبيعات', en: 'Sales', fr: 'Ventes' },
+    purchases: { ar: 'المشتريات', en: 'Purchases', fr: 'Achats' },
+  };
+  const riskNames: Record<string, { ar: string; en: string; fr: string }> = {
+    normal: { ar: 'عادي', en: 'Standard', fr: 'Standard' },
+    low: { ar: 'منخفض', en: 'Low risk', fr: 'Risque faible' },
+    medium: { ar: 'متوسط', en: 'Medium risk', fr: 'Risque moyen' },
+    high: { ar: 'حساس', en: 'High sensitivity', fr: 'Sensibilité élevée' },
+    financial: { ar: 'مالي', en: 'Financial', fr: 'Financier' },
+  };
+  const modEntry = moduleNames[key];
+  const riskEntry = riskNames[riskClass];
+  const modText = modEntry ? (isFr ? modEntry.fr : isEn ? modEntry.en : modEntry.ar) : key;
+  const riskText = riskEntry ? (isFr ? riskEntry.fr : isEn ? riskEntry.en : riskEntry.ar) : riskClass;
+  return riskText ? `${modText} (${riskText})` : modText;
+}
+
+function formatCommitPolicy(policy: string, lang: string): string {
+  const isEn = lang.startsWith('en');
+  const isFr = lang.startsWith('fr');
+  const map: Record<string, { ar: string; en: string; fr: string }> = {
+    valid_rows_partial_commit: {
+      ar: 'اعتماد الصفوف الصحيحة وتخطي الصفوف الخاطئة',
+      en: 'Commit valid rows (partial commit)',
+      fr: 'Valider les lignes correctes (validation partielle)',
+    },
+    all_or_nothing: {
+      ar: 'اعتماد الكل أو إلغاء الكل عند وجود خطأ',
+      en: 'All or nothing (atomic commit)',
+      fr: 'Tout ou rien (validation atomique)',
+    },
+    atomic: {
+      ar: 'اعتماد ذري متكامل',
+      en: 'Atomic commit',
+      fr: 'Validation atomique',
+    },
+  };
+  const entry = map[policy];
+  if (!entry) return policy;
+  return isFr ? entry.fr : isEn ? entry.en : entry.ar;
+}
+
 function triggerBlobDownload(blob: Blob, filename: string) {
   if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') return;
   const url = window.URL.createObjectURL(blob);
@@ -305,7 +358,7 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
                 disabled={busy || modules.length === 0}
                 options={modules.map((m) => ({
                   value: m.key,
-                  label: `${m.key} (${m.risk_class})`,
+                  label: formatModuleLabel(m.key, m.risk_class, lang),
                 }))}
                 onChange={setModuleKey}
               />
@@ -330,7 +383,7 @@ export function ImportExportScreen({ navigation }: { navigation: { goBack: () =>
 
           {selected ? (
             <Text style={[styles.policyNote, { color: c.textMuted }]}>
-              {`${copy.commitPolicy}: ${selected.commit_policy}`}
+              {`${copy.commitPolicy}: ${formatCommitPolicy(selected.commit_policy, lang)}`}
             </Text>
           ) : null}
         </MadarSurface>

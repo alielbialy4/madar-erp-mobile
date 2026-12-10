@@ -208,6 +208,9 @@ export function TabbedReportScreen({
               toDate={filters.to_date}
               onChangeFrom={(from_date) => onFiltersChange({ ...filters, from_date })}
               onChangeTo={(to_date) => onFiltersChange({ ...filters, to_date })}
+              onApplyRange={(from_date, to_date) =>
+                onFiltersChange({ ...filters, from_date, to_date })
+              }
             />
           ) : null}
           {supportsComparison ? (

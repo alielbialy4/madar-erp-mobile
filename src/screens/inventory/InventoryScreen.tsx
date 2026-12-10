@@ -102,7 +102,7 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
   const hubLinkKey = (link: HubLink) => ('screen' in link ? link.screen : link.preset);
 
   return (
-    <AppScreen title="المخزون" onBack={navigation.goBack} scroll onRefresh={() => void load()} refreshing={loading}>
+    <AppScreen title="المخزون" noHeader scroll onRefresh={() => void load()} refreshing={loading}>
       <View style={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           <InventoryScopeBanner />
@@ -110,6 +110,7 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
             eyebrow="المخزون"
             title="مركز تشغيل المخزون"
             subtitle="راقب الرصيد والصلاحية، ثم انتقل مباشرة إلى حركة المخزون المطلوبة."
+            onBack={navigation.canGoBack?.() ? navigation.goBack : undefined}
             stats={[
               { label: 'مخازن', value: warehouses.length },
               { label: 'أرصدة', value: balances.length },

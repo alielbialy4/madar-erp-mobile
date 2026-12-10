@@ -20,6 +20,7 @@ type Props = {
   compact?: boolean;
   statsOnly?: boolean;
   showActions?: boolean;
+  onBack?: () => void;
 };
 
 export function WarehousesHero({
@@ -35,6 +36,7 @@ export function WarehousesHero({
   compact: compactProp,
   statsOnly = false,
   showActions = false,
+  onBack,
 }: Props) {
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
@@ -101,6 +103,7 @@ export function WarehousesHero({
       rail={rail}
       compact={compact}
       edgeInset={false}
+      onBack={onBack}
     />
   );
 }

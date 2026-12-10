@@ -177,7 +177,9 @@ const styles = StyleSheet.create({
   },
   filtersSlotTablet: {
     width: 'auto',
+    flexGrow: 1,
     flexShrink: 1,
+    minWidth: 260,
   },
   content: {
     flex: 1,

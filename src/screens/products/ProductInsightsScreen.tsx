@@ -106,7 +106,7 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
   return (
     <AppScreen
       title={screenTitle}
-      onBack={navigation.goBack}
+      noHeader
       scroll
       onRefresh={() => void load({ silent: true })}
       refreshing={refreshing}
@@ -118,6 +118,7 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
           branchName={activeBranch?.name}
           totalQuantity={payload?.inventory.total_quantity}
           onRefresh={() => void load({ silent: true })}
+          onBack={navigation.goBack}
           isLoading={refreshing}
           loading={isInitialLoad}
           lastUpdatedAt={lastUpdatedAt}

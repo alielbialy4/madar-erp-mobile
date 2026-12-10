@@ -238,7 +238,13 @@ export function InventoryListShell<T extends Record<string, unknown>>({
   );
 
   return (
-    <AppScreen title={title} onBack={onBack} scroll={false} contentStyle={{ padding: 0, gap: 0 }}>
+    <AppScreen
+      title={title}
+      onBack={onBack}
+      noHeader={isTablet && Boolean(listHeader)}
+      scroll={false}
+      contentStyle={{ padding: 0, gap: 0 }}
+    >
       {loading && items.length === 0 ? (
         <AppLoadingState variant="skeleton" skeletonRows={8} />
       ) : error && items.length === 0 ? (

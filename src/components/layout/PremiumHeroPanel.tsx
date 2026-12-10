@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText } from '@/components/ui/AppText';
-import { contentAreaRtl, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { contentAreaRtl, flexRow, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
+import { backArrowIcon } from '@/utils/rtl';
 
 export type PremiumHeroPanelProps = {
   eyebrow?: string;
@@ -18,9 +20,10 @@ export type PremiumHeroPanelProps = {
   compact?: boolean;
   /** When false, parent provides horizontal padding (list screens). */
   edgeInset?: boolean;
+  onBack?: () => void;
 };
 
-export function PremiumHeroPanel({ eyebrow, title, subtitle, badges, rail, compact, edgeInset = true }: PremiumHeroPanelProps) {
+export function PremiumHeroPanel({ eyebrow, title, subtitle, badges, rail, compact, edgeInset = true, onBack }: PremiumHeroPanelProps) {
   const c = useColors();
   const { width, height } = useWindowDimensions();
   const isTablet = isProductTablet(getProductLayoutTier(width));
@@ -36,10 +39,34 @@ export function PremiumHeroPanel({ eyebrow, title, subtitle, badges, rail, compa
 
   const mainBlock = (
     <View style={styles.mainColumn}>
-      {eyebrow ? <AppText style={styles.eyebrow}>{eyebrow}</AppText> : null}
-      <AppText style={styles.title} numberOfLines={landscapeTablet ? 1 : 2}>
-        {title}
-      </AppText>
+      <View style={[flexRow, { alignItems: 'center', gap: spacing.sm }]}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="رجوع"
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: radius.button,
+              borderWidth: 1,
+              borderColor: c.border,
+              backgroundColor: pressed ? c.surfaceElement : c.surface,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            })}
+          >
+            <MaterialIcons name={backArrowIcon()} size={18} color={c.text} />
+          </Pressable>
+        ) : null}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          {eyebrow ? <AppText style={styles.eyebrow}>{eyebrow}</AppText> : null}
+          <AppText style={styles.title} numberOfLines={landscapeTablet ? 1 : 2}>
+            {title}
+          </AppText>
+        </View>
+      </View>
       {subtitle ? (
         <AppText style={styles.subtitle} numberOfLines={dense ? 1 : 2}>
           {subtitle}

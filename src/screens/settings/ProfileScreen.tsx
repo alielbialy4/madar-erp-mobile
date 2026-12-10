@@ -72,7 +72,7 @@ export function ProfileScreen() {
       await authAPI.updateProfile({
         name: trimmedName,
         email: trimmedEmail,
-        ...(trimmedPhone ? { phone: trimmedPhone } : {}),
+        phone: trimmedPhone,
       });
       await refreshMe();
       toast.success('تم تحديث الملف الشخصي بنجاح');
@@ -218,7 +218,7 @@ export function ProfileScreen() {
         <MadarSection title="إدارة النظام">
           <MadarSurface style={{ gap: spacing.sm }}>
             <AppButton title="الإعدادات" variant="outline" onPress={() => navigation.navigate('Settings')} fullWidth />
-            <AppButton title="معلومات النسخ الاحتياطي" variant="ghost" onPress={() => navigation.navigate('BackupInfo')} fullWidth />
+            <AppButton title="النسخ الاحتياطي لقاعدة البيانات" variant="ghost" onPress={() => navigation.navigate('BackupInfo')} fullWidth />
           </MadarSurface>
         </MadarSection>
       ) : null}

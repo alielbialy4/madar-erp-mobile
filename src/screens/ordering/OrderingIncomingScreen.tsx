@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { orderingAPI, type StaffOrderingRequest } from '@/api/ordering';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppInput, AppSegmentedControl } from '@/components/ui';
+import { AppBadge, AppButton, AppInput, AppSegmentedControl, AppTabs } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { EntityRow, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
@@ -165,7 +165,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
         ) : undefined,
       }}
       filters={(
-        <View style={{ gap: spacing.xs }}>
+        <View style={{ width: '100%', gap: spacing.sm }}>
           <AppSegmentedControl
             value={channelFilter}
             onChange={(v) => setChannelFilter(v as (typeof CHANNEL_OPTS)[number])}
@@ -176,15 +176,16 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
               { value: 'delivery', label: tx('توصيل') },
             ]}
           />
-          <AppSegmentedControl
-            value={statusFilter}
+          <AppTabs
+            activeKey={statusFilter}
             onChange={(v) => setStatusFilter(v as (typeof STATUS_OPTS)[number])}
-            options={[
-              { value: 'all', label: tx('الكل') },
-              { value: 'submitted', label: tx('جديد') },
-              { value: 'seen', label: tx('شوهد') },
-              { value: 'accepted', label: tx('مقبول') },
-              { value: 'rejected', label: tx('مرفوض') },
+            tabs={[
+              { key: 'all', label: tx('الكل') },
+              { key: 'submitted', label: tx('جديد') },
+              { key: 'seen', label: tx('شوهد') },
+              { key: 'accepted', label: tx('مقبول') },
+              { key: 'rejected', label: tx('مرفوض') },
+              { key: 'expired', label: tx('منتهي') },
             ]}
           />
         </View>

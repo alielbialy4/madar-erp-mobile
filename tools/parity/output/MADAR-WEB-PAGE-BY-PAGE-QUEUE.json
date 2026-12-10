@@ -12,13 +12,13 @@
           "webRoute": "/login",
           "webSource": "src/pages/Authentication/Login.tsx",
           "mobileScreen": "LoginScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/profile",
           "webSource": "src/pages/Authentication/user-profile.tsx",
           "mobileScreen": "ProfileScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/",
@@ -36,49 +36,49 @@
           "webRoute": "/waiter",
           "webSource": "src/pages/Waiter/index.tsx",
           "mobileScreen": "WaiterPosScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/dining-halls",
           "webSource": "src/pages/DiningHalls/index.tsx",
           "mobileScreen": "DiningScreen + TableOrderScreen + DiningHallFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/ordering/incoming",
           "webSource": "src/pages/Ordering/IncomingOrdersPage.tsx",
           "mobileScreen": "OrderingIncomingScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/ordering/settings",
           "webSource": "src/pages/Ordering/OrderingSettingsPage.tsx",
           "mobileScreen": "OrderingSettingsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/kitchen",
           "webSource": "src/pages/Kitchen/index.tsx",
           "mobileScreen": "KitchenScreen + KitchenOrderScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/kitchen/ticket/:id",
           "webSource": "src/pages/Kitchen/KitchenTicketPage.tsx",
           "mobileScreen": "KitchenTicketPreviewScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/kitchen/print-jobs",
           "webSource": "src/pages/Kitchen/KitchenPrintJobsPage.tsx",
           "mobileScreen": "KitchenPrintJobsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/kitchen/stations",
           "webSource": "src/pages/Kitchen/KitchenStationsPage.tsx",
           "mobileScreen": "KitchenStationsListScreen + KitchenStationFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/order/:token",
@@ -498,7 +498,7 @@
           "webRoute": "/intelligence",
           "webSource": "src/pages/Intelligence/rebirth/EditorialIntelligence.tsx",
           "mobileScreen": "IntelligenceScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/intelligence/targets",
@@ -876,13 +876,13 @@
           "webRoute": "/backup",
           "webSource": "src/pages/Backup/index.tsx",
           "mobileScreen": "BackupInfoScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/import-export",
           "webSource": "src/pages/ImportExport/index.tsx",
           "mobileScreen": "ImportExportScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/notifications",

@@ -117,6 +117,7 @@ export function ResourceListScreen({
       }}
       statsOnly={!isTablet}
       compact
+      onBack={isTablet ? onBack : undefined}
     />
   );
 

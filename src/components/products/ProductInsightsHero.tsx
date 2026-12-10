@@ -22,6 +22,7 @@ type Props = {
   loading?: boolean;
   lastUpdatedAt?: Date | null;
   edgeInset?: boolean;
+  onBack?: () => void;
 };
 
 export function ProductInsightsHero({
@@ -34,6 +35,7 @@ export function ProductInsightsHero({
   loading,
   lastUpdatedAt,
   edgeInset = false,
+  onBack,
 }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
@@ -116,6 +118,7 @@ export function ProductInsightsHero({
           badges={badges}
           rail={rail}
           edgeInset={edgeInset}
+          onBack={onBack}
         />
       </View>
     </View>

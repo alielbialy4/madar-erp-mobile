@@ -79,6 +79,7 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
     onAdd: canManage ? () => navigation.navigate('CategoryForm', {}) : undefined,
     onReorder: canManage ? () => navigation.navigate('CategoriesReorder') : undefined,
     onProducts: () => navigation.navigate('ProductsHome'),
+    onBack: navigation.canGoBack?.() ? () => navigation.goBack() : undefined,
   };
 
   const navigateDetail = useCallback(
@@ -99,16 +100,11 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
 
   const listHeader = (
     <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.xs }}>
-      {isTablet ? (
-        <CategoriesHero {...heroProps} showActions />
-      ) : (
-        <CategoriesHero
-          {...heroProps}
-          statsOnly
-          showActions={Boolean(heroProps.onAdd || heroProps.onReorder || heroProps.onProducts)}
-          compact
-        />
-      )}
+      <CategoriesHero
+        {...heroProps}
+        showActions={Boolean(heroProps.onAdd || heroProps.onReorder || heroProps.onProducts)}
+        compact={!isTablet}
+      />
       <CategoriesListToolbar
         query={query}
         onQueryChange={setQuery}
@@ -171,7 +167,7 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
   );
 
   return (
-    <AppScreen title="التصنيفات" onBack={() => navigation.goBack()} scroll={false} contentStyle={{ padding: 0, gap: 0 }}>
+    <AppScreen title="التصنيفات" noHeader scroll={false} contentStyle={{ padding: 0, gap: 0 }}>
       {loading && items.length === 0 ? (
         <AppLoadingState variant="skeleton" skeletonRows={8} />
       ) : error && items.length === 0 ? (

@@ -1304,8 +1304,10 @@ export function IntelligenceScreen({
                       return (
                         <DenseRow
                           key={mode.service_mode}
-                          primary={t(`intelligence.channels.modes.${mode.service_mode}`, {
-                            defaultValue: mode.service_mode,
+                          primary={t(`intelligence.orderValue.mode.${mode.service_mode}`, {
+                            defaultValue: t(`intelligence.channels.${mode.service_mode}`, {
+                              defaultValue: mode.service_mode,
+                            }),
                           })}
                           secondary={
                             orders != null

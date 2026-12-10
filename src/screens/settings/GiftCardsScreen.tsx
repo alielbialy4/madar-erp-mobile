@@ -1,38 +1,89 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
-import { AppButton, AppInput } from '@/components/ui';
-import { AppBadge } from '@/components/ui/AppBadge';
+import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppInput, AppPicker, AppSelect } from '@/components/ui';
 import { FinancialRow } from '@/components/madar';
+import { AppErrorState, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { giftCardsAPI } from '@/api/giftCards';
+import { customersAPI } from '@/api/customers';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
-import { extractData } from '@/utils/data';
-import { asText, money } from '@/utils/format';
+import { extractArray, extractData } from '@/utils/data';
+import { asText, dateText, money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
+import type { Customer } from '@/types/api';
+
+const STATUS_OPTIONS = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'نشطة', value: 'active' },
+  { label: 'مستخدمة بالكامل', value: 'redeemed' },
+  { label: 'منتهية الصلاحية', value: 'expired' },
+  { label: 'ملغاة', value: 'cancelled' },
+];
+
+function cardStatusLabel(status?: unknown): string {
+  switch (String(status ?? '')) {
+    case 'active': return 'نشطة';
+    case 'redeemed': return 'مستخدمة';
+    case 'expired': return 'منتهية';
+    case 'cancelled': return 'ملغاة';
+    default: return asText(status, '—');
+  }
+}
+
+function cardStatusTone(status?: unknown): 'success' | 'info' | 'warning' | 'danger' {
+  switch (String(status ?? '')) {
+    case 'active': return 'success';
+    case 'redeemed': return 'info';
+    case 'expired': return 'warning';
+    default: return 'danger';
+  }
+}
 
 export function GiftCardsScreen({ navigation }: { navigation: any }) {
+  const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const branch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const viewMode = useBranchStore((s) => s.viewMode);
   const canManage = hasPermission(user, 'manage_gift_cards');
+
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const debounced = useDebouncedValue(query);
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+
   const [createOpen, setCreateOpen] = useState(false);
   const [balance, setBalance] = useState('');
   const [code, setCode] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [branchId, setBranchId] = useState(viewMode === 'branch' && branch?.id ? String(branch.id) : '');
+  const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const listParams = useMemo(
+    () => ({
+      ...(debounced ? { search: debounced } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+    }),
+    [debounced, statusFilter],
+  );
+
   const { items, loading, refreshing, error: listError, refresh, loadMore } = useListResource<Record<string, unknown>>(
     (p) => giftCardsAPI.getAll(p) as never,
-    debounced ? { search: debounced } : {},
+    listParams,
   );
+  useFocusRefresh(refresh);
 
   const loadStats = useCallback(() => {
     void giftCardsAPI.statistics().then((res) => setStats(extractData(res) as Record<string, unknown> | null)).catch(() => setStats(null));
@@ -42,23 +93,49 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
     loadStats();
   }, [loadStats]);
 
+  useEffect(() => {
+    if (!createOpen) return;
+    setBranchId(viewMode === 'branch' && branch?.id ? String(branch.id) : branches[0]?.id ? String(branches[0].id) : '');
+    void customersAPI.getAll({ per_page: 50 }).then((res) => setCustomers(extractArray<Customer>(res))).catch(() => setCustomers([]));
+  }, [branch?.id, branches, createOpen, viewMode]);
+
+  const customerOptions = useMemo(
+    () => [
+      { label: 'بدون عميل محدد', value: '' },
+      ...customers.map((cust) => ({ label: `${cust.name}${cust.phone ? ` · ${cust.phone}` : ''}`, value: String(cust.id) })),
+    ],
+    [customers],
+  );
+
   const createCard = async () => {
     if (!canManage) {
-      setError('ليس لديك صلاحية لتنفيذ هذه العملية.');
+      setError('ليس لديك صلاحية لإصدار بطاقات الهدايا.');
       return;
     }
     const amt = Number(balance);
     if (!Number.isFinite(amt) || amt <= 0) {
-      setError('أدخل رصيداً موجباً');
+      setError('أدخل رصيداً موجباً أكبر من صفر.');
       return;
     }
     setBusy(true);
+    setError(null);
     try {
-      await giftCardsAPI.create({ initial_balance: amt, branch_id: branch?.id ?? null, ...(code.trim() ? { code: code.trim() } : {}) });
+      await giftCardsAPI.create({
+        initial_balance: amt,
+        branch_id: branchId || branch?.id || null,
+        ...(code.trim() ? { code: code.trim() } : {}),
+        ...(expiresAt.trim() ? { expires_at: expiresAt.trim() } : {}),
+        ...(customerId ? { purchased_by_customer_id: Number(customerId) } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      });
+      toast.success('تم إصدار بطاقة الهدية بنجاح');
       setCreateOpen(false);
       setBalance('');
       setCode('');
-      void refresh();
+      setExpiresAt('');
+      setCustomerId(null);
+      setNotes('');
+      await refresh();
       loadStats();
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -72,10 +149,12 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
       title="بطاقات الهدايا"
       searchValue={query}
       onSearchChange={setQuery}
-      searchPlaceholder="بحث بالكود..."
-      onRefresh={refresh}
+      searchPlaceholder="بحث بالكود أو الملاحظات..."
+      onBack={navigation.goBack}
+      onRefresh={() => { void refresh(); loadStats(); }}
       refreshing={refreshing}
       fab={canManage ? { onPress: () => setCreateOpen(true), label: 'إنشاء بطاقة' } : undefined}
+      filters={<AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />}
       hero={{
         eyebrow: 'التسويق',
         title: 'بطاقات الهدايا',
@@ -86,7 +165,10 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
             ]
           : [{ label: 'البطاقات', value: items.length }],
         actions: (
-          <AppButton title="تقرير بطاقات الهدايا" variant="secondary" onPress={() => navigation.navigate('ReportViewer', { reportId: 'gift-cards' })} />
+          <View style={styles.actions}>
+            {canManage ? <AppButton title="+ بطاقة جديدة" size="sm" onPress={() => setCreateOpen(true)} /> : null}
+            <AppButton title="تقرير بطاقات الهدايا" size="sm" variant="secondary" onPress={() => navigation.navigate('ReportViewer', { reportId: 'gift-cards' })} />
+          </View>
         ),
         compact: true,
       }}
@@ -98,30 +180,51 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
         error={listError}
         onRefresh={refresh}
         onEndReached={loadMore}
-        emptyTitle="لا بطاقات"
+        emptyTitle="لا توجد بطاقات هدايا"
         emptyCtaLabel={canManage ? 'إنشاء بطاقة' : undefined}
         onEmptyCta={canManage ? () => setCreateOpen(true) : undefined}
         keyExtractor={(item, i) => String(item.id ?? i)}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <FinancialRow
             primary={asText(item.code)}
             secondary={`${money(item.remaining_balance ?? 0)} / ${money(item.initial_balance ?? 0)}`}
+            meta={[item.expires_at ? `تنتهي ${dateText(String(item.expires_at))}` : null, item.notes ? String(item.notes) : null].filter(Boolean).join(' · ') || undefined}
             amount={Number(item.remaining_balance ?? 0)}
             currency="ج.م"
-            status={<AppBadge label={String(item.status ?? '—')} tone={item.status === 'active' ? 'success' : 'danger'} />}
+            status={<AppBadge label={cardStatusLabel(item.status)} tone={cardStatusTone(item.status)} />}
+            showDivider={index < items.length - 1}
             onPress={() => navigation.navigate('GiftCardDetail', { id: String(item.id) })}
           />
         )}
       />
 
-      <AppBottomSheet visible={createOpen} onClose={() => setCreateOpen(false)}>
-        <View style={{ gap: spacing.md }}>
-          <AppInput label="الرصيد" value={balance} onChangeText={setBalance} keyboardType="decimal-pad" />
-          <AppInput label="كود (اختياري)" value={code} onChangeText={setCode} />
-          {error ? <AppInput label="خطأ" value={error} editable={false} /> : null}
-          <AppButton title="إنشاء" onPress={() => void createCard()} loading={busy} />
+      <AppBottomSheet visible={createOpen} onClose={() => { if (!busy) setCreateOpen(false); }} title="إصدار بطاقة هدية" size="form">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          <AppAmountInput label="الرصيد الافتتاحي *" value={balance} onChangeText={setBalance} required />
+          <AppInput label="كود مخصص (اختياري)" value={code} onChangeText={setCode} autoCapitalize="characters" />
+          <AppDatePicker label="تاريخ الانتهاء (اختياري)" value={expiresAt} onChange={setExpiresAt} />
+          <AppPicker label="العميل المشتري (اختياري)" value={customerId} options={customerOptions} onChange={setCustomerId} />
+          {viewMode === 'global' ? (
+            <AppSelect
+              label="الفرع"
+              value={branchId}
+              options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+              onChange={setBranchId}
+            />
+          ) : null}
+          <AppInput label="ملاحظات (اختياري)" value={notes} onChangeText={setNotes} multiline />
+          {error ? <AppErrorState message={error} /> : null}
+          <AppButton title="إصدار البطاقة" onPress={() => void createCard()} loading={busy} />
         </View>
       </AppBottomSheet>
     </ListScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  actions: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+});

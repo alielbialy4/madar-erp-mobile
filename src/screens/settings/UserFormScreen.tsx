@@ -1,74 +1,187 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { employeesAPI } from '@/api/employees';
 import { settingsAPI } from '@/api/settings';
-import { FormScreenLayout } from '@/components/layout';
-import { FormSection } from '@/components/forms';
-import { ConfirmDialog, useToast } from '@/components/feedback';
-import { AppInput, AppSelect } from '@/components/ui';
-import { AppText as Text } from '@/components/ui/AppText';
+import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
+import { FormSection, SwitchRow } from '@/components/forms/FormSection';
+import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppAmountInput, AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
-import { extractArray, extractData } from '@/utils/data';
+import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import type { SelectOption } from '@/components/ui/AppSelect';
+
+const EMP_TYPE_OPTIONS: SelectOption[] = [
+  { label: 'راتب ثابت', value: 'salary' },
+  { label: 'عمولة فقط', value: 'commission' },
+  { label: 'راتب + عمولة', value: 'hybrid' },
+];
+
+const EMP_STATUS_OPTIONS: SelectOption[] = [
+  { label: 'نشط', value: 'active' },
+  { label: 'في إجازة', value: 'on_leave' },
+  { label: 'موقوف', value: 'suspended' },
+  { label: 'منتهي الخدمة', value: 'terminated' },
+];
 
 export function UserFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = route.params?.id as number | undefined;
   const user = useAuthStore((s) => s.user);
-  const canManage = hasPermission(user, 'manage_users');
+  const branches = useBranchStore((s) => s.branches);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const canManage = hasPermission(user, ['manage_users', 'manage_employees']);
+  const canManageUsers = hasPermission(user, 'manage_users');
   const toast = useToast();
 
+  const [loading, setLoading] = useState(Boolean(id));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [department, setDepartment] = useState('');
+  const [employmentStatus, setEmploymentStatus] = useState('active');
+  const [hireDate, setHireDate] = useState('');
+  const [terminationDate, setTerminationDate] = useState('');
+
+  const [branchIds, setBranchIds] = useState<string[]>(
+    !id && viewMode === 'branch' && activeBranch?.id ? [String(activeBranch.id)] : [],
+  );
+
+  const [employeeType, setEmployeeType] = useState('salary');
+  const [baseSalary, setBaseSalary] = useState('');
+  const [commission, setCommission] = useState('');
+  const [bankTransfer, setBankTransfer] = useState('');
+
+  const [shiftStart, setShiftStart] = useState('09:00');
+  const [shiftEnd, setShiftEnd] = useState('17:00');
+  const [lateGrace, setLateGrace] = useState('15');
+  const [lateDeduction, setLateDeduction] = useState('');
+  const [absenceDeduction, setAbsenceDeduction] = useState('');
+
+  const [canLogin, setCanLogin] = useState(false);
   const [password, setPassword] = useState('');
-  const [active, setActive] = useState('1');
-  const [roles, setRoles] = useState<string[]>([]);
+  const [userType, setUserType] = useState('cashier');
+  const [isActive, setIsActive] = useState(true);
   const [roleOptions, setRoleOptions] = useState<SelectOption[]>([]);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [blockConfirm, setBlockConfirm] = useState(false);
+  const [passwordSheetOpen, setPasswordSheetOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
-  useEffect(() => {
-    void settingsAPI.getRoles().then((res) => {
-      const list = extractArray<Record<string, unknown>>(res);
-      setRoleOptions(list.map((r) => ({ label: String(r.name ?? r.slug ?? r.id), value: String(r.name ?? r.slug) })));
-    });
-    if (id) {
-      void settingsAPI.getUsers({ per_page: 200 }).then((res) => {
-        const list = extractArray<Record<string, unknown>>(res);
-        const row = list.find((u) => Number(u.id) === id);
-        if (row) {
-          setName(String(row.name ?? ''));
-          setEmail(String(row.email ?? ''));
-          setPhone(String(row.phone ?? ''));
-          setActive(row.active === false ? '0' : '1');
-          setRoles(Array.isArray(row.roles) ? (row.roles as string[]) : []);
-        }
-      });
+  const loadData = useCallback(async () => {
+    setLoading(Boolean(id));
+    try {
+      const [rolesRes, emp] = await Promise.all([
+        settingsAPI.getRoles().catch(() => null),
+        id ? employeesAPI.get(id) : Promise.resolve(null),
+      ]);
+      if (rolesRes) {
+        const list = extractArray<Record<string, unknown>>(rolesRes);
+        setRoleOptions(list.map((r) => ({ label: String(r.label ?? r.name ?? r.slug ?? r.id), value: String(r.name ?? r.slug) })));
+      }
+      if (emp) {
+        setName(String(emp.name ?? ''));
+        setEmail(String(emp.email ?? ''));
+        setPhone(String(emp.phone ?? ''));
+        setJobTitle(String(emp.job_title ?? ''));
+        setDepartment(String(emp.department ?? ''));
+        setEmploymentStatus(String(emp.employment_status ?? 'active'));
+        setHireDate(String(emp.hire_date ?? '').slice(0, 10));
+        setTerminationDate(String(emp.termination_date ?? '').slice(0, 10));
+        setBranchIds(Array.isArray(emp.branch_ids) ? emp.branch_ids.map(String) : []);
+        setEmployeeType(String(emp.employee_type ?? 'salary'));
+        setBaseSalary(emp.base_salary != null ? String(emp.base_salary) : '');
+        setCommission(emp.commission ?? emp.commission_rate != null ? String(emp.commission ?? emp.commission_rate) : '');
+        setBankTransfer(emp.bank_transfer != null ? String(emp.bank_transfer) : '');
+        setShiftStart(emp.shift_start ? String(emp.shift_start).slice(0, 5) : '09:00');
+        setShiftEnd(emp.shift_end ? String(emp.shift_end).slice(0, 5) : '17:00');
+        setLateGrace(emp.late_grace_minutes != null ? String(emp.late_grace_minutes) : '15');
+        setLateDeduction(emp.late_deduction_per_minute != null ? String(emp.late_deduction_per_minute) : '');
+        setAbsenceDeduction(emp.absence_deduction_amount != null ? String(emp.absence_deduction_amount) : '');
+        setCanLogin(Boolean(emp.can_login));
+        setUserType(String(emp.user_type || 'cashier'));
+        setIsActive(emp.is_active !== 0 && emp.is_active !== false && emp.approved !== 0);
+      }
+      setError(null);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    } finally {
+      setLoading(false);
     }
   }, [id]);
 
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const toggleBranch = (bId: string) => {
+    setBranchIds((prev) => (prev.includes(bId) ? prev.filter((item) => item !== bId) : [...prev, bId]));
+  };
+
+  const roleChoices = useMemo(
+    () => (roleOptions.length > 0 ? roleOptions : [{ label: 'كاشير (cashier)', value: 'cashier' }]),
+    [roleOptions],
+  );
+
   const save = async () => {
     if (!canManage) {
-      setError('ليس لديك صلاحية لتنفيذ هذه العملية.');
+      setError('ليس لديك صلاحية لإدارة الموظفين.');
       return;
     }
+    if (!name.trim() || !email.trim() || (!id && !phone.trim())) {
+      setError(id ? 'أدخل الاسم والبريد الإلكتروني.' : 'أدخل الاسم والبريد الإلكتروني ورقم الهاتف.');
+      return;
+    }
+    if (!id && canLogin && (!password.trim() || password.trim().length < 6)) {
+      setError('أدخل كلمة مرور من 6 أحرف على الأقل عند تفعيل الدخول للنظام.');
+      return;
+    }
+
     setBusy(true);
     setError(null);
     try {
-      const payload: Record<string, unknown> = { name: name.trim(), email: email.trim() || null, phone: phone.trim() || null, active: active === '1' };
-      if (!id && password) payload.password = password;
-      let userId = id;
+      const basePayload: Record<string, unknown> = {
+        name: name.trim(),
+        email: email.trim(),
+        can_login: canLogin,
+        is_active: isActive,
+        employee_type: employeeType,
+        base_salary: baseSalary.trim() ? Number(baseSalary) : 0,
+        commission: commission.trim() ? Number(commission) : 0,
+        bank_transfer: bankTransfer.trim() ? Number(bankTransfer) : 0,
+        employment_status: employmentStatus,
+        job_title: jobTitle.trim() || null,
+        department: department.trim() || null,
+        hire_date: hireDate.trim() || null,
+        shift_start: shiftStart.trim() ? shiftStart.trim().slice(0, 5) : null,
+        shift_end: shiftEnd.trim() ? shiftEnd.trim().slice(0, 5) : null,
+        late_grace_minutes: lateGrace.trim() ? Number(lateGrace) : 0,
+        late_deduction_per_minute: lateDeduction.trim() ? Number(lateDeduction) : 0,
+        absence_deduction_amount: absenceDeduction.trim() ? Number(absenceDeduction) : 0,
+        ...(canLogin && userType ? { user_type: userType } : {}),
+        ...(password.trim() ? { password: password.trim() } : {}),
+      };
+
       if (id) {
-        await settingsAPI.updateUser(id, payload);
+        if (terminationDate.trim()) basePayload.termination_date = terminationDate.trim();
+        if (branchIds.length > 0) basePayload.branch_ids = branchIds;
+        await employeesAPI.update(id, basePayload);
       } else {
-        const created = await settingsAPI.createUser({ ...payload, password: password || 'changeme123' });
-        const row = extractData(created) as Record<string, unknown> | undefined;
-        userId = Number(row?.id ?? 0) || undefined;
+        basePayload.phone = phone.trim();
+        if (branchIds.length > 0) basePayload.branch_ids = branchIds;
+        await employeesAPI.create(basePayload);
       }
-      if (userId && roles.length) await settingsAPI.syncUserRoles(userId, roles);
-      toast.success(id ? 'تم تحديث المستخدم' : 'تم إنشاء المستخدم');
+      toast.success(id ? 'تم تحديث بيانات الموظف' : 'تم إنشاء الموظف بنجاح');
       void hapticSuccess();
       navigation.goBack();
     } catch (err) {
@@ -81,8 +194,41 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
     }
   };
 
-  const remove = async () => {
+  const toggleBlock = async () => {
     if (!id || !canManage) return;
+    setBusy(true);
+    try {
+      await employeesAPI.block(id);
+      toast.success(isActive ? 'تم حظر/تعطيل الحساب' : 'تم تفعيل الحساب');
+      setBlockConfirm(false);
+      await loadData();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitPasswordChange = async () => {
+    if (!id || newPassword.trim().length < 6) {
+      toast.error('كلمة المرور يجب أن لا تقل عن 6 أحرف.');
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      await employeesAPI.updatePassword({ employee_id: id, password: newPassword.trim() });
+      toast.success('تم تغيير كلمة المرور بنجاح');
+      setPasswordSheetOpen(false);
+      setNewPassword('');
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!id || !canManageUsers) return;
     setBusy(true);
     try {
       await settingsAPI.deleteUser(id);
@@ -100,39 +246,164 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
     }
   };
 
-  const toggleRole = (role: string) => {
-    setRoles((prev) => (prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]));
-  };
-
   if (!canManage && !id) {
     return (
-      <FormScreenLayout title="مستخدم" onBack={navigation.goBack}>
-        <Text>ليس لديك صلاحية manage_users لإنشاء مستخدمين.</Text>
+      <FormScreenLayout title="موظف" onBack={navigation.goBack}>
+        <AppErrorState message="ليس لديك صلاحية لإدارة الموظفين والمستخدمين." />
+      </FormScreenLayout>
+    );
+  }
+
+  if (loading) {
+    return (
+      <FormScreenLayout title="بيانات الموظف" onBack={navigation.goBack}>
+        <AppLoadingState />
       </FormScreenLayout>
     );
   }
 
   return (
     <FormScreenLayout
-      title={id ? 'تعديل مستخدم' : 'مستخدم جديد'}
+      title={id ? 'تعديل موظف' : 'موظف جديد'}
       onBack={navigation.goBack}
       onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
-      onDelete={id && canManage ? () => setDeleteConfirm(true) : undefined}
+      onDelete={id && canManageUsers ? () => setDeleteConfirm(true) : undefined}
     >
-      <FormSection title="بيانات المستخدم" icon="person">
-        {error ? <AppInput label="خطأ" value={error} editable={false} /> : null}
-        <AppInput label="الاسم" value={name} onChangeText={setName} editable={canManage} />
-        <AppInput label="البريد" value={email} onChangeText={setEmail} keyboardType="email-address" editable={canManage} />
-        <AppInput label="الهاتف" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={canManage} />
-        {!id ? <AppInput label="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry editable={canManage} /> : null}
-        <AppSelect label="نشط" value={active} options={[{ label: 'نعم', value: '1' }, { label: 'لا', value: '0' }]} onChange={setActive} />
+      {error ? <AppErrorState message={error} /> : null}
+
+      <FormSection title="البيانات الأساسية والوظيفة" icon="person">
+        <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} />
+        <AppInput label="البريد الإلكتروني *" value={email} onChangeText={setEmail} keyboardType="email-address" editable={canManage} />
+        <AppInput label={id ? 'رقم الهاتف' : 'رقم الهاتف *'} value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={canManage && !id} />
+        <AppInput label="المسمى الوظيفي" value={jobTitle} onChangeText={setJobTitle} editable={canManage} placeholder="كاشير / طباخ / مدير فرع" />
+        <AppInput label="القسم" value={department} onChangeText={setDepartment} editable={canManage} />
+        <AppSelect label="حالة التوظيف" value={employmentStatus} options={EMP_STATUS_OPTIONS} onChange={setEmploymentStatus} />
+        <AppDatePicker label="تاريخ التعيين" value={hireDate} onChange={setHireDate} />
+        {employmentStatus === 'terminated' || terminationDate ? (
+          <AppDatePicker label="تاريخ انتهاء الخدمة" value={terminationDate} onChange={setTerminationDate} />
+        ) : null}
       </FormSection>
-      <FormSection title="الأدوار" icon="admin-panel-settings">
-        <AppSelect label="إضافة دور" value={null} options={[{ label: 'اختر دور', value: '' }, ...roleOptions]} onChange={(v) => v && toggleRole(v)} />
-        <Text>الأدوار: {roles.length ? roles.join('، ') : '—'}</Text>
+
+      <FormSection title="الفروع المسموحة" icon="store">
+        <View style={styles.chipWrap}>
+          {branches.map((b) => {
+            const bId = String(b.id);
+            const selected = branchIds.includes(bId);
+            return (
+              <AppButton
+                key={bId}
+                title={b.name}
+                size="sm"
+                variant={selected ? 'primary' : 'outline'}
+                onPress={canManage ? () => toggleBranch(bId) : undefined}
+              />
+            );
+          })}
+        </View>
       </FormSection>
-      <ConfirmDialog visible={deleteConfirm} title="حذف المستخدم" message="حذف هذا المستخدم؟" confirmLabel="حذف" onConfirm={() => void remove()} onCancel={() => setDeleteConfirm(false)} loading={busy} />
+
+      <FormSection title="الراتب والعمولة" icon="payments">
+        <AppSelect label="نوع التعاقد والأجر" value={employeeType} options={EMP_TYPE_OPTIONS} onChange={setEmployeeType} />
+        {employeeType === 'salary' || employeeType === 'hybrid' ? (
+          <AppAmountInput label="الراتب الأساسي" value={baseSalary} onChangeText={setBaseSalary} editable={canManage} />
+        ) : null}
+        {employeeType === 'commission' || employeeType === 'hybrid' ? (
+          <AppInput label="نسبة العمولة (%)" value={commission} onChangeText={setCommission} keyboardType="decimal-pad" editable={canManage} />
+        ) : null}
+        <AppAmountInput label="مبلغ التحويل البنكي الثابت" value={bankTransfer} onChangeText={setBankTransfer} editable={canManage} />
+      </FormSection>
+
+      <FormSection title="قواعد الدوام والتأخير" icon="schedule">
+        <View style={styles.rowGap}>
+          <View style={{ flex: 1 }}>
+            <AppInput label="بداية الدوام (HH:mm)" value={shiftStart} onChangeText={setShiftStart} placeholder="09:00" editable={canManage} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppInput label="نهاية الدوام (HH:mm)" value={shiftEnd} onChangeText={setShiftEnd} placeholder="17:00" editable={canManage} />
+          </View>
+        </View>
+        <AppInput label="فترة السماح للتأخير (دقيقة)" value={lateGrace} onChangeText={setLateGrace} keyboardType="number-pad" editable={canManage} />
+        <AppAmountInput label="خصم التأخير / دقيقة" value={lateDeduction} onChangeText={setLateDeduction} editable={canManage} />
+        <AppAmountInput label="خصم يوم الغياب" value={absenceDeduction} onChangeText={setAbsenceDeduction} editable={canManage} />
+      </FormSection>
+
+      <FormSection title="دخول النظام والأدوار" icon="admin-panel-settings">
+        <SwitchRow label="يمتلك صلاحية الدخول للنظام" value={canLogin} onValueChange={setCanLogin} disabled={!canManage} />
+        {canLogin ? (
+          <>
+            <AppSelect label="الدور الوظيفي *" value={userType} options={roleChoices} onChange={setUserType} />
+            <AppInput
+              label={id ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور *'}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              editable={canManage}
+            />
+          </>
+        ) : null}
+        <SwitchRow label="الحساب نشط" value={isActive} onValueChange={setIsActive} disabled={!canManage} />
+        {id && canManage ? (
+          <View style={styles.chipWrap}>
+            {canLogin ? (
+              <AppButton
+                title="تغيير كلمة المرور"
+                size="sm"
+                variant="secondary"
+                onPress={() => {
+                  setNewPassword('');
+                  setPasswordSheetOpen(true);
+                }}
+              />
+            ) : null}
+            <AppButton
+              title={isActive ? 'حظر / تعطيل الحساب' : 'فك حظر الحساب'}
+              size="sm"
+              variant={isActive ? 'danger' : 'outline'}
+              onPress={() => setBlockConfirm(true)}
+            />
+          </View>
+        ) : null}
+      </FormSection>
+
+      <AppBottomSheet visible={passwordSheetOpen} onClose={() => setPasswordSheetOpen(false)} title="تغيير كلمة المرور" size="default">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppInput label="كلمة المرور الجديدة (6 أحرف فأكثر)" value={newPassword} onChangeText={setNewPassword} secureTextEntry />
+          <AppButton title="حفظ كلمة المرور" loading={passwordBusy} onPress={() => void submitPasswordChange()} />
+        </View>
+      </AppBottomSheet>
+
+      <ConfirmDialog
+        visible={blockConfirm}
+        title={isActive ? 'حظر / تعطيل الموظف' : 'إعادة تفعيل الموظف'}
+        message={isActive ? `تعطيل دخول ونشاط ${name}؟` : `إعادة تفعيل حساب ${name}؟`}
+        confirmLabel={isActive ? 'تعطيل' : 'تفعيل'}
+        onConfirm={() => void toggleBlock()}
+        onCancel={() => setBlockConfirm(false)}
+        loading={busy}
+      />
+
+      <ConfirmDialog
+        visible={deleteConfirm}
+        title="حذف المستخدم"
+        message="حذف هذا المستخدم نهائياً؟ لا يمكن التراجع."
+        confirmLabel="حذف"
+        onConfirm={() => void remove()}
+        onCancel={() => setDeleteConfirm(false)}
+        loading={busy}
+      />
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  chipWrap: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  rowGap: {
+    ...flexRow,
+    gap: spacing.sm,
+  },
+});

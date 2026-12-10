@@ -1,50 +1,70 @@
 import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { promotionsAPI } from '@/api/promotions';
-import { FormScreenLayout } from '@/components/layout';
-import { FormSection } from '@/components/forms';
-import { useToast } from '@/components/feedback';
-import { AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
+import { productsAPI } from '@/api/products';
+import { categoriesAPI } from '@/api/categories';
+import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
+import { FormSection, SwitchRow } from '@/components/forms/FormSection';
+import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
-import { extractData } from '@/utils/data';
+import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { useColors } from '@/hooks/useColors';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { flexRow, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import type { Category, Product } from '@/types/api';
+
+type ScopeType = 'all' | 'products' | 'categories';
 
 export function PromotionFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const c = useColors();
   const id = route.params?.id as string | undefined;
   const user = useAuthStore((s) => s.user);
+  const branches = useBranchStore((s) => s.branches);
   const branch = useBranchStore((s) => s.activeBranch);
+  const viewMode = useBranchStore((s) => s.viewMode);
   const canManage = hasPermission(user, ['manage_promotions']);
   const toast = useToast();
 
   const [name, setName] = useState('');
-  const [promotionBranchId, setPromotionBranchId] = useState<string | null | undefined>(undefined);
+  const [promotionBranchId, setPromotionBranchId] = useState<string>(
+    !id && viewMode === 'branch' && branch?.id ? String(branch.id) : '',
+  );
   const [type, setType] = useState('percentage_discount');
   const [rewardValue, setRewardValue] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [endDate, setEndDate] = useState(new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10));
   const [minCart, setMinCart] = useState('');
   const [minQuantity, setMinQuantity] = useState('');
   const [buyQty, setBuyQty] = useState('2');
   const [getQty, setGetQty] = useState('1');
-  const [dineIn, setDineIn] = useState('1');
-  const [takeaway, setTakeaway] = useState('1');
-  const [delivery, setDelivery] = useState('1');
-  const [stackable, setStackable] = useState('0');
-  const [scopeConfig, setScopeConfig] = useState<Record<string, unknown>>({
-    schema_version: 2,
-    scope_type: 'all',
-    product_ids: [],
-    category_ids: [],
-  });
+  const [dineIn, setDineIn] = useState(true);
+  const [takeaway, setTakeaway] = useState(true);
+  const [delivery, setDelivery] = useState(true);
+  const [stackable, setStackable] = useState(false);
+
+  const [scopeType, setScopeType] = useState<ScopeType>('all');
+  const [productIds, setProductIds] = useState<number[]>([]);
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+  const [scopePickerOpen, setScopePickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const debouncedPickerSearch = useDebouncedValue(pickerSearch);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+
   const [scopeNeedsWebReview, setScopeNeedsWebReview] = useState(false);
   const [priority, setPriority] = useState('0');
-  const [isActive, setIsActive] = useState('1');
+  const [isActive, setIsActive] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,77 +73,112 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
       const p = extractData(res) as Record<string, unknown> | undefined;
       if (!p) return;
       setName(String(p.name ?? ''));
-      setPromotionBranchId(p.branch_id == null ? null : String(p.branch_id));
+      setPromotionBranchId(p.branch_id == null ? '' : String(p.branch_id));
       setType(String(p.type ?? 'percentage_discount'));
       setRewardValue(String(p.reward_value ?? ''));
       setStartDate(String(p.start_date ?? '').slice(0, 10));
       setEndDate(String(p.end_date ?? '').slice(0, 10));
       setPriority(String(p.priority ?? 0));
-      setIsActive(p.is_active === false ? '0' : '1');
-      const config = p.config && typeof p.config === 'object'
-        ? p.config as Record<string, unknown>
-        : {};
+      setIsActive(p.is_active !== false);
+      const config = p.config && typeof p.config === 'object' ? (p.config as Record<string, unknown>) : {};
       const cond = Array.isArray(p.conditions) ? (p.conditions as Record<string, unknown>[]) : [];
       const min = cond.find((x) => x.condition_type === 'min_cart_total');
       const productCondition = cond.find((x) => x.condition_type === 'specific_product');
       const categoryCondition = cond.find((x) => x.condition_type === 'specific_category');
-      const unsupportedLegacy = cond.some((x) => x.condition_type === 'specific_brand')
-        || Boolean(productCondition && categoryCondition);
+      const unsupportedLegacy = cond.some((x) => x.condition_type === 'specific_brand') || Boolean(productCondition && categoryCondition);
       const isV2 = Number(config.schema_version ?? 0) >= 2;
 
       if (isV2) {
-        setScopeConfig(config);
+        const sType = String(config.scope_type ?? 'all');
+        setScopeType(sType === 'products' || sType === 'categories' ? sType : 'all');
+        setProductIds(Array.isArray(config.product_ids) ? config.product_ids.map(Number).filter(Boolean) : []);
+        setCategoryIds(Array.isArray(config.category_ids) ? config.category_ids.map(Number).filter(Boolean) : []);
         setMinCart(config.minimum_cart_total == null ? '' : String(config.minimum_cart_total));
         setMinQuantity(config.minimum_item_quantity == null ? '' : String(config.minimum_item_quantity));
         const channels = Array.isArray(config.order_types) ? config.order_types.map(String) : ['dine_in', 'takeaway', 'delivery'];
-        setDineIn(channels.includes('dine_in') ? '1' : '0');
-        setTakeaway(channels.includes('takeaway') ? '1' : '0');
-        setDelivery(channels.includes('delivery') ? '1' : '0');
-        setStackable(config.stackable === true ? '1' : '0');
+        setDineIn(channels.includes('dine_in'));
+        setTakeaway(channels.includes('takeaway'));
+        setDelivery(channels.includes('delivery'));
+        setStackable(config.stackable === true);
         setBuyQty(String(config.buy_qty ?? 2));
         setGetQty(String(config.get_qty ?? 1));
       } else {
-        const productIds = (productCondition?.condition_value as Record<string, unknown> | undefined)?.product_ids;
-        const categoryIds = (categoryCondition?.condition_value as Record<string, unknown> | undefined)?.category_ids;
-        setScopeConfig({
-          schema_version: 2,
-          scope_type: productCondition ? 'products' : categoryCondition ? 'categories' : 'all',
-          product_ids: Array.isArray(productIds) ? productIds : [],
-          category_ids: Array.isArray(categoryIds) ? categoryIds : [],
-        });
+        const pIds = (productCondition?.condition_value as Record<string, unknown> | undefined)?.product_ids;
+        const cIds = (categoryCondition?.condition_value as Record<string, unknown> | undefined)?.category_ids;
+        setScopeType(productCondition ? 'products' : categoryCondition ? 'categories' : 'all');
+        setProductIds(Array.isArray(pIds) ? pIds.map(Number).filter(Boolean) : []);
+        setCategoryIds(Array.isArray(cIds) ? cIds.map(Number).filter(Boolean) : []);
         if (min) setMinCart(String((min.condition_value as Record<string, unknown>)?.min ?? ''));
         setScopeNeedsWebReview(unsupportedLegacy);
       }
     });
   }, [id]);
 
+  useEffect(() => {
+    if (!scopePickerOpen) return;
+    setPickerLoading(true);
+    if (scopeType === 'products') {
+      void productsAPI.getAll({ ...(debouncedPickerSearch ? { search: debouncedPickerSearch } : {}), per_page: 40 })
+        .then((res) => setProducts(extractArray<Product>(res)))
+        .catch(() => setProducts([]))
+        .finally(() => setPickerLoading(false));
+    } else if (scopeType === 'categories') {
+      void categoriesAPI.getAll({ per_page: 100 })
+        .then((res) => setCategories(extractArray<Category>(res)))
+        .catch(() => setCategories([]))
+        .finally(() => setPickerLoading(false));
+    } else {
+      setPickerLoading(false);
+    }
+  }, [debouncedPickerSearch, scopePickerOpen, scopeType]);
+
+  const toggleProductId = (pid: number) => {
+    setProductIds((prev) => (prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]));
+  };
+
+  const toggleCategoryId = (cid: number) => {
+    setCategoryIds((prev) => (prev.includes(cid) ? prev.filter((x) => x !== cid) : [...prev, cid]));
+  };
+
   const save = async () => {
     if (!canManage) {
-      setError('ليس لديك صلاحية لتنفيذ هذه العملية.');
+      setError('ليس لديك صلاحية لإدارة العروض.');
+      return;
+    }
+    if (!name.trim()) {
+      setError('أدخل اسم العرض.');
       return;
     }
     if (scopeNeedsWebReview) {
-      setError('هذا عرض قديم بنطاق مركب أو علامة تجارية. راجع نطاقه من لوحة الويب قبل الحفظ.');
+      setError('هذا عرض قديم بنطاق مركب. راجع نطاقه قبل الحفظ.');
       return;
     }
-    const channels = [
-      dineIn === '1' ? 'dine_in' : null,
-      takeaway === '1' ? 'takeaway' : null,
-      delivery === '1' ? 'delivery' : null,
-    ].filter(Boolean);
+    if (scopeType === 'products' && productIds.length === 0) {
+      setError('اختر منتجاً واحداً على الأقل لنطاق العرض.');
+      return;
+    }
+    if (scopeType === 'categories' && categoryIds.length === 0) {
+      setError('اختر تصنيفاً واحداً على الأقل لنطاق العرض.');
+      return;
+    }
+    const channels = [dineIn ? 'dine_in' : null, takeaway ? 'takeaway' : null, delivery ? 'delivery' : null].filter(Boolean);
     if (channels.length === 0) {
       setError('اختر قناة طلب واحدة على الأقل.');
       return;
     }
+
     setBusy(true);
+    setError(null);
     try {
       const config: Record<string, unknown> = {
-        ...scopeConfig,
         schema_version: 2,
+        scope_type: scopeType,
+        product_ids: scopeType === 'products' ? productIds : [],
+        category_ids: scopeType === 'categories' ? categoryIds : [],
         minimum_cart_total: minCart.trim() ? Number(minCart) : null,
         minimum_item_quantity: minQuantity.trim() ? Number(minQuantity) : null,
         order_types: channels,
-        stackable: stackable === '1',
+        stackable,
       };
       if (type === 'bogo') {
         config.buy_qty = Number(buyQty) || 2;
@@ -136,9 +191,9 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
         reward_value: Number(rewardValue) || 0,
         start_date: startDate || new Date().toISOString().slice(0, 10),
         end_date: endDate || new Date().toISOString().slice(0, 10),
-        is_active: isActive === '1',
+        is_active: isActive,
         priority: Number(priority) || 0,
-        branch_id: id ? (promotionBranchId ?? null) : (branch?.id ?? null),
+        branch_id: promotionBranchId.trim() || null,
         config,
         conditions: [],
       };
@@ -157,52 +212,218 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
     }
   };
 
+  const remove = async () => {
+    if (!id || !canManage) return;
+    setBusy(true);
+    try {
+      await promotionsAPI.delete(id);
+      toast.success('تم حذف العرض');
+      void hapticSuccess();
+      navigation.goBack();
+    } catch (err) {
+      const msg = normalizeApiError(err).message;
+      setError(msg);
+      toast.error(msg);
+      void hapticError();
+    } finally {
+      setBusy(false);
+      setDeleteConfirm(false);
+    }
+  };
+
+  const filteredCategories = categories.filter((cat) =>
+    !pickerSearch.trim() || String(cat.name ?? '').toLowerCase().includes(pickerSearch.trim().toLowerCase()),
+  );
+
   return (
     <FormScreenLayout
       title={id ? 'تعديل عرض' : 'عرض جديد'}
       onBack={navigation.goBack}
       onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
+      onDelete={id && canManage ? () => setDeleteConfirm(true) : undefined}
     >
+      {error ? <AppErrorState message={error} /> : null}
       <FormSection title="تفاصيل العرض" icon="campaign">
-        {error ? <AppInput label="خطأ" value={error} editable={false} /> : null}
-        <Text style={{ color: c.textMuted, fontSize: 12 }}>
-          العرض يُعاد احتسابه داخل POS والخادم. النطاق يحدد العناصر التي تحصل على الخصم، وليس مجرد شرط لتشغيله.
+        <Text style={{ color: c.textMuted, fontSize: typography.caption, ...textStart }}>
+          العرض يُعاد احتسابه داخل POS والخادم. النطاق يحدد العناصر المؤهلة للخصم.
         </Text>
-        {scopeNeedsWebReview ? <AppInput label="مراجعة مطلوبة" value="راجع نطاق العرض من لوحة الويب قبل الحفظ" editable={false} /> : null}
-        <AppInput label="الاسم" value={name} onChangeText={setName} editable={canManage} />
+        <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} />
         <AppSelect
-          label="النوع"
+          label="نطاق الفرع"
+          value={promotionBranchId}
+          options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+          onChange={setPromotionBranchId}
+        />
+        <AppSelect
+          label="نوع العرض *"
           value={type}
           options={[
-            { label: 'نسبة', value: 'percentage_discount' },
+            { label: 'نسبة خصم (%)', value: 'percentage_discount' },
             { label: 'مبلغ ثابت', value: 'fixed_discount' },
-            { label: 'BOGO', value: 'bogo' },
+            { label: 'اشترِ واحصل (BOGO)', value: 'bogo' },
           ]}
           onChange={setType}
         />
-        <AppInput label="قيمة المكافأة" value={rewardValue} onChangeText={setRewardValue} keyboardType="decimal-pad" editable={canManage} />
+        {type === 'fixed_discount' ? (
+          <AppAmountInput
+            label="مبلغ الخصم *"
+            value={rewardValue}
+            onChangeText={setRewardValue}
+            editable={canManage}
+          />
+        ) : (
+          <AppInput
+            label={type === 'bogo' ? 'نسبة الخصم على القطعة المجانية (%) *' : 'نسبة الخصم (%) *'}
+            value={rewardValue}
+            onChangeText={setRewardValue}
+            keyboardType="decimal-pad"
+            editable={canManage}
+            placeholder={type === 'bogo' ? '100' : '15'}
+          />
+        )}
         {type === 'bogo' ? (
-          <>
-            <AppInput label="كمية الشراء" value={buyQty} onChangeText={setBuyQty} keyboardType="number-pad" editable={canManage} />
-            <AppInput label="كمية المكافأة" value={getQty} onChangeText={setGetQty} keyboardType="number-pad" editable={canManage} />
-          </>
+          <View style={styles.rowGap}>
+            <View style={{ flex: 1 }}>
+              <AppInput label="كمية الشراء" value={buyQty} onChangeText={setBuyQty} keyboardType="number-pad" editable={canManage} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppInput label="كمية المكافأة" value={getQty} onChangeText={setGetQty} keyboardType="number-pad" editable={canManage} />
+            </View>
+          </View>
         ) : null}
-        <AppDatePicker label="تاريخ البداية" value={startDate} onChange={setStartDate} />
-        <AppDatePicker label="تاريخ النهاية" value={endDate} onChange={setEndDate} />
-        <AppInput label="نطاق الخصم" value={scopeConfig.scope_type === 'products' ? 'منتجات محددة' : scopeConfig.scope_type === 'categories' ? 'تصنيفات محددة' : 'الطلب بالكامل'} editable={false} />
-        <AppInput label="حد أدنى لقيمة الطلب (اختياري)" value={minCart} onChangeText={setMinCart} keyboardType="decimal-pad" editable={canManage} />
-        <AppInput label="أقل كمية مؤهلة (اختياري)" value={minQuantity} onChangeText={setMinQuantity} keyboardType="number-pad" editable={canManage} />
-        <AppSelect label="داخل المطعم" value={dineIn} options={[{ label: 'متاح', value: '1' }, { label: 'غير متاح', value: '0' }]} onChange={setDineIn} />
-        <AppSelect label="استلام من الفرع" value={takeaway} options={[{ label: 'متاح', value: '1' }, { label: 'غير متاح', value: '0' }]} onChange={setTakeaway} />
-        <AppSelect label="توصيل" value={delivery} options={[{ label: 'متاح', value: '1' }, { label: 'غير متاح', value: '0' }]} onChange={setDelivery} />
-        <AppSelect label="تجميعه مع عروض أخرى" value={stackable} options={[{ label: 'لا (موصى به)', value: '0' }, { label: 'نعم', value: '1' }]} onChange={setStackable} />
-        <AppInput label="الأولوية" value={priority} onChangeText={setPriority} keyboardType="number-pad" editable={canManage} />
-        <AppSelect label="نشط" value={isActive} options={[{ label: 'نعم', value: '1' }, { label: 'لا', value: '0' }]} onChange={setIsActive} />
+        <AppDatePicker label="تاريخ البداية *" value={startDate} onChange={setStartDate} />
+        <AppDatePicker label="تاريخ النهاية *" value={endDate} onChange={setEndDate} />
       </FormSection>
+
+      <FormSection title="النطاق والشروط" icon="category">
+        <AppSelect
+          label="نطاق التطبيق"
+          value={scopeType}
+          options={[
+            { label: 'الطلب بالكامل', value: 'all' },
+            { label: 'منتجات محددة', value: 'products' },
+            { label: 'تصنيفات محددة', value: 'categories' },
+          ]}
+          onChange={(v) => {
+            setScopeNeedsWebReview(false);
+            setScopeType((v as ScopeType) || 'all');
+          }}
+        />
+        {scopeType === 'products' ? (
+          <AppButton
+            title={`اختيار المنتجات (${productIds.length} محدد)`}
+            variant="secondary"
+            onPress={() => {
+              setPickerSearch('');
+              setScopePickerOpen(true);
+            }}
+          />
+        ) : null}
+        {scopeType === 'categories' ? (
+          <AppButton
+            title={`اختيار التصنيفات (${categoryIds.length} محدد)`}
+            variant="secondary"
+            onPress={() => {
+              setPickerSearch('');
+              setScopePickerOpen(true);
+            }}
+          />
+        ) : null}
+        <AppAmountInput label="حد أدنى لقيمة الطلب (اختياري)" value={minCart} onChangeText={setMinCart} editable={canManage} />
+        <AppInput label="أقل كمية مؤهلة (اختياري)" value={minQuantity} onChangeText={setMinQuantity} keyboardType="number-pad" editable={canManage} />
+      </FormSection>
+
+      <FormSection title="القنوات والتفعيل" icon="tune">
+        <SwitchRow label="متاح لطلبات الصالة" value={dineIn} onValueChange={setDineIn} disabled={!canManage} />
+        <SwitchRow label="متاح للاستلام (تيك أواي)" value={takeaway} onValueChange={setTakeaway} disabled={!canManage} />
+        <SwitchRow label="متاح للتوصيل" value={delivery} onValueChange={setDelivery} disabled={!canManage} />
+        <SwitchRow label="قابل للتجميع مع عروض أخرى" value={stackable} onValueChange={setStackable} disabled={!canManage} />
+        <AppInput label="الأولوية" value={priority} onChangeText={setPriority} keyboardType="number-pad" editable={canManage} />
+        <SwitchRow label="العرض نشط" value={isActive} onValueChange={setIsActive} disabled={!canManage} />
+      </FormSection>
+
       <FormSection title="تقارير" icon="assessment">
         <AppButton title="تقرير العروض" variant="secondary" onPress={() => navigation.navigate('ReportViewer', { reportId: 'marketing-promotions' })} />
       </FormSection>
+
+      <AppBottomSheet
+        visible={scopePickerOpen}
+        onClose={() => setScopePickerOpen(false)}
+        title={scopeType === 'products' ? 'تحديد المنتجات' : 'تحديد التصنيفات'}
+        size="form"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          <AppInput label="بحث" value={pickerSearch} onChangeText={setPickerSearch} placeholder="اكتب للاختيار..." />
+          {pickerLoading ? <AppLoadingState /> : (
+            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: spacing.xs }}>
+              {scopeType === 'products'
+                ? products.map((prod) => {
+                    const pid = Number(prod.id);
+                    const picked = productIds.includes(pid);
+                    return (
+                      <Pressable
+                        key={pid}
+                        onPress={() => toggleProductId(pid)}
+                        style={[
+                          styles.pickRow,
+                          { borderColor: picked ? c.accent : c.border, backgroundColor: picked ? c.accentSoft : c.surface },
+                        ]}
+                      >
+                        <Text style={{ color: c.text, ...textStart, flex: 1 }}>{prod.name}</Text>
+                        <AppBadge label={picked ? 'محدد' : 'اختر'} tone={picked ? 'info' : 'default'} />
+                      </Pressable>
+                    );
+                  })
+                : filteredCategories.map((cat) => {
+                    const cid = Number(cat.id);
+                    const picked = categoryIds.includes(cid);
+                    return (
+                      <Pressable
+                        key={cid}
+                        onPress={() => toggleCategoryId(cid)}
+                        style={[
+                          styles.pickRow,
+                          { borderColor: picked ? c.accent : c.border, backgroundColor: picked ? c.accentSoft : c.surface },
+                        ]}
+                      >
+                        <Text style={{ color: c.text, ...textStart, flex: 1 }}>{cat.name}</Text>
+                        <AppBadge label={picked ? 'محدد' : 'اختر'} tone={picked ? 'info' : 'default'} />
+                      </Pressable>
+                    );
+                  })}
+            </ScrollView>
+          )}
+          <AppButton title="تم الاختيار" onPress={() => setScopePickerOpen(false)} />
+        </View>
+      </AppBottomSheet>
+
+      <ConfirmDialog
+        visible={deleteConfirm}
+        title="حذف العرض"
+        message="هل تريد حذف هذا العرض الترويجي نهائياً؟"
+        confirmLabel="حذف"
+        onConfirm={() => void remove()}
+        onCancel={() => setDeleteConfirm(false)}
+        loading={busy}
+      />
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  rowGap: {
+    ...flexRow,
+    gap: spacing.sm,
+  },
+  pickRow: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.control,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+});

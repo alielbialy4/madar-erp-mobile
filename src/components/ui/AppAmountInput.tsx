@@ -13,9 +13,10 @@ type Props = {
   onChangeText: (value: string) => void;
   error?: string;
   required?: boolean;
+  editable?: boolean;
 };
 
-export function AppAmountInput({ label, value, onChangeText, error, required }: Props) {
+export function AppAmountInput({ label, value, onChangeText, error, required, editable }: Props) {
   const c = useColors();
   const numeric = value.replace(/[^\d.]/g, '');
 
@@ -28,6 +29,7 @@ export function AppAmountInput({ label, value, onChangeText, error, required }: 
         keyboardType="decimal-pad"
         error={error}
         required={required}
+        editable={editable}
       />
       {numeric ? (
         <AppText style={{ ...textStart, color: c.textMuted, fontSize: typography.tiny }}>

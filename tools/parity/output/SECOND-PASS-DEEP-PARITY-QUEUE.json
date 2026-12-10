@@ -1,16 +1,49 @@
 {
   "campaign": "MADAR Mobile — Second-Pass Deep Parity Review & Missing Functionality Closure",
   "baseCommit": "ef037c2809a565aac79fdc1b461b8556950229b1",
-  "updatedAt": "2026-12-10T16:05:00.000Z",
+  "updatedAt": "2026-12-10T22:04:00.000Z",
+  "status": "BROWSER EXERCISED",
+  "commits": [
+    "8213f12f",
+    "f92eeeb1",
+    "cda43dde",
+    "49e5d296",
+    "e83ca3e4",
+    "fe094378",
+    "acd32253",
+    "ca0fe2ed",
+    "cb46b5b3",
+    "8521c62a",
+    "564b4542"
+  ],
+  "browserVerification": {
+    "subagent": "e200dba3-1e40-4ac5-8be2-ddffc6c3689f",
+    "visitedOrigins": [
+      "http://localhost:3001"
+    ],
+    "qaBackend": "http://127.0.0.1:8082",
+    "webReference": "http://127.0.0.1:3000",
+    "qaTenant": "mobile-phase02-qa-20261208",
+    "unexpectedHttp4xx5xxCount": 0,
+    "consoleErrorCount": 0,
+    "latestScreenshot": "/Users/alielmetwaly/.gemini/antigravity/brain/9e13e0a4-a527-4b20-95e7-9d301ead0f71/browser_evidence/e200dba3-1e40-4ac5-8be2-ddffc6c3689f/final_step_310.png"
+  },
+  "remainingPlatformBlockers": [
+    "Physical ESC/POS TCP and Bluetooth thermal printer hardware transport cannot execute from an Expo Web browser sandbox; native print engines, profiles, Arabic shaping/encoding, and queue safeguards are preserved intact for physical-device certification."
+  ],
   "batches": [
     {
       "id": "SP-1",
       "title": "Cross-platform file I/O (Backup, Import/Export, Reports, Statements, Delivery Finance) & Date-vs-Timestamp Separation",
-      "status": "IMPLEMENTED",
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "8213f12f",
+        "8521c62a"
+      ],
       "discrepanciesFixed": [
         "Created src/utils/fileTransfer.ts + buildAuthenticatedDownloadTarget in src/api/client.ts supporting Android/iOS (expo-file-system, expo-sharing, expo-document-picker with tenant/branch/bearer isolation) + Expo Web",
         "Replaced Web-only Blob/DOM downloads in BackupInfoScreen, ImportExportScreen, SupplierStatementScreen, DeliveryFinanceLiabilitiesScreen, DeliveryFinanceSettlementsScreen, DeliveryFinanceAlertsScreen, and ReportExportActions",
-        "Replaced Web-only <input type=file> restriction in ImportExportScreen with cross-platform pickSpreadsheetDocument + uploadDocument; added XLSX template download, job result download, error CSV download, preview_sample inspection, and fixed preview_ready confirm from job history rows",
+        "Replaced Web-only <input type=file> restriction in ImportExportScreen with cross-platform pickSpreadsheetDocument + uploadDocument; added XLSX template download, job result download, error CSV download, separated import vs export progress panels, and formatted PreviewDecision rows without [object Object]",
         "Separated calendarDateText (using apiDateToYmd for pure DATE columns) from dateText (preserving hour:minute in tenant timezone for transaction timestamps without misclassifying 00/21/22/23:00:00 timestamps)",
         "Fixed normalizeYmd in src/utils/dateLocal.ts and 6 edit forms (UserFormScreen, PromotionFormScreen, RecurringExpensesScreen, CouponFormScreen, PayrollAdjustmentsScreen, useProductForm) so Laravel UTC-shifted date casts (T21/T22/T23:00:00Z) never lose 1 day on edit",
         "Standardized Latin numerals (ar-EG-u-nu-latn) and timezone-aware todayLocalDateString across BudgetFormScreen, RegisterSessionDetailScreen, RegisterReconciliationScreen, PayrollRunDetailScreen, PayrollAdjustmentsScreen, AttendanceRecordsScreen, AttendanceTodayScreen, and ProductInsightsSectionGroup"
@@ -19,19 +52,26 @@
     {
       "id": "SP-2",
       "title": "Auth, Dashboard, POS, Offline POS, Dining, Waiter, Kitchen & Incoming Ordering Control-Level Parity",
-      "status": "IMPLEMENTED",
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "f92eeeb1",
+        "8521c62a"
+      ],
       "discrepanciesFixed": [
         "OrderingIncomingScreen: added 8s focused polling, localized status/fulfillment badges, stale_quote_requires_guest_resubmit alert & reject action, register_session_required/shift_required POS link banner, options_price breakdown, COD badge, and clickable SaleDetail navigation",
         "OrderingSettingsScreen: preserved menu_category_order on save, added category reordering up/down controls, logo & cover image upload, feature_enabled status alert, theme color presets, localized QR token status badges, and native Share link action",
         "KitchenStationsListScreen / KitchenStationFormScreen / KitchenPrintJobsScreen: added Web 8 color swatches, is_active + Global-View branch_id filters & reset, Global-View branch selector on station create, 1..240 SLA validation, localized print job statuses, and individual retry button on failed print jobs",
         "DiningScreen / DiningHallFormScreen / DiningTableFormSheet: added Global-View branch selector + filter reset, branchId forwarding on hall create, and full non-occupied table status selector (available/reserved/closed)",
-        "ProfileScreen & sidebarNavMap: localized role badges and mapped /profile"
+        "ProfileScreen, DashboardScreen, RevenueTrendChart & DashboardShortcutsHub: localized role badges, mapped /profile, localized Dashboard update clock & chart month labels across ar/en/fr, and prevented 390px phone shortcut-card chevron clipping"
       ]
     },
     {
       "id": "SP-3",
       "title": "Products, Categories, Raw Materials, Units, Recipes, Modifiers, Inventory, Warehouses, Transfers, Adjustments, Counts & Manufacturing",
-      "status": "IMPLEMENTED",
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "49e5d296"
+      ],
       "discrepanciesFixed": [
         "Product & Raw Material Form: requested { include: 'recipes' } + tracked recipesHydrated + guarded buildProductFormData recipes_clear so BOM recipes are never wiped on edit; preserved sellable semi_finished products & option_groups sort_order on edit; made category_id optional/clearable; required promoStart/promoEnd when promotional; validated blank option group titles; fixed estimateRecipeRowCost factor_to_base & cost_price fallback",
         "Controlled Decimal Inputs & Editors: added AppDecimalValueInput so typing decimals (0.5, 0.25) works smoothly across UnitsEditor, OpeningStockEditor, ProductOptionGroupsEditor, and ProductRecipeBuilder; locked base unit factor_to_base=1 with radio behavior; hid UnitsEditor on non_stock; added OpeningStock toggle, row delete & base-unit default; prevented BarcodesEditor auto-deleting cleared rows",
@@ -42,13 +82,27 @@
     {
       "id": "SP-4",
       "title": "Suppliers, Purchases, Purchase Returns, Sales, Layaway, Sales Returns, Customers & Delivery/Drivers/Delivery Finance",
-      "status": "IN PROGRESS",
-      "discrepanciesFixed": []
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "e83ca3e4",
+        "cb46b5b3",
+        "8521c62a",
+        "564b4542"
+      ],
+      "discrepanciesFixed": [
+        "Suppliers, Purchases & Purchase Returns: aligned supplier create/edit/statement/payment contracts, added purchase list filters/sorting/payment flows, and preserved returnable quantities & financial account routing",
+        "Sales, Sold Items, Bill Split, Layaway & Refunds: aligned /pos/sales/sold-items filters, omitted default sale_date desc params unless customized, added localized SaleDetail timeline + Collect Payment + Full/Partial Refund flows, and preserved historical pricing/service-charge snapshots",
+        "Customers: added multiple phones CRUD, wallet deposit/withdrawal with canonical customer_wallet_deposit & customer_wallet_withdrawal payment-sources operations + cash-drawer session picker, recent sales/deliveries sections, and guarded CustomersScreen delivery-zones/active against empty Global-View branch_id",
+        "Delivery, Drivers & Delivery Finance: aligned delivery orders, driver assignment, COD/platform-collected payment safeguards, driver settlements, and cross-platform Delivery Finance CSV exports"
+      ]
     },
     {
       "id": "SP-5",
       "title": "Financial Accounts, Payments Ledger, Vaults, Expenses, Recurring Expenses, Budgets, Shifts & Multi-Register",
-      "status": "IMPLEMENTED",
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "cda43dde"
+      ],
       "discrepanciesFixed": [
         "PaymentsLedgerScreen: fixed payment_method filter ('electronic_wallet' + 'credit'), added sort_by/sort_direction selector, upgraded to ListScreenLayout + FinancialRow",
         "VaultsScreen, VaultTransactionsScreen & VaultTransactionDetailScreen: aligned VaultsScreen with Web Phase-3 read-only compatibility view, added server sort_by/sort_dir on VaultTransactionsScreen, and added branch/shift fields + openSource navigation on VaultTransactionDetailScreen",
@@ -62,20 +116,46 @@
     {
       "id": "SP-6",
       "title": "HR, Employees, Attendance, Payroll, Users, Roles, Promotions, Coupons & Gift Cards",
-      "status": "NOT STARTED",
-      "discrepanciesFixed": []
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "fe094378"
+      ],
+      "discrepanciesFixed": [
+        "Employees, Attendance, Payroll & Commissions: aligned employee form fields, termination date, salary/commission settings, attendance check-in/out & records filters, payroll runs/adjustments/payment sources, and commissions filtering",
+        "Users & Roles: localized system role names across ar/en/fr, aligned branch assignments & global-view toggles, preserved unrelated user properties on edit, and exposed permission matrix inspection",
+        "Promotions, Coupons & Gift Cards: aligned conditional discount/rule fields, date range restoration without UTC -1 day drift, /gift-cards/statistics KPI cards, and card current_balance display"
+      ]
     },
     {
       "id": "SP-7",
-      "title": "Reports (all 49), Settings, Branches, Print Hub, Intelligence, Sales Channels, Activity Logs & Client Diagnostics",
-      "status": "NOT STARTED",
-      "discrepanciesFixed": []
+      "title": "Reports (all modular + tabbed + legacy + financial), Settings, Branches, Print Hub, Intelligence, Sales Channels, Activity Logs & Client Diagnostics",
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "acd32253",
+        "ca0fe2ed",
+        "8521c62a",
+        "564b4542"
+      ],
+      "discrepanciesFixed": [
+        "Branches, Multi-Register Upgrade/Cutover, POS/Print Settings & Kitchen Print Jobs: added address, unassigned warehouse/vault filtering, Multi-Register create topology & preflight/cutover parity, separated POS accepted payment methods policy save, unlimited manual discount toggle, synced allow_unpaid_takeaway_kitchen_print, General KDS routing, real local PrinterProfile deletion, and KitchenPrintJobs Health Monitor tab",
+        "Settings, Sales Channels, Client Diagnostics & Activity Logs: fixed Settings->Branches post-global-switch root navigation via navigationRef, permission/feature-gated admin links, aligned TenantSettings & SalesChannels decimal markup_percent, added full Backend filters + purge actions on ClientDiagnostics, and server sorting + per_page + localized event labels on ActivityLogs",
+        "Reports & Saved Reports: preserved null COGS/margin metrics ('غير متاح' instead of fake 0), wired cross-platform modular GET ?format=xlsx|csv|pdf downloads, added Save Report (POST /reports/saved) & Edit Saved Report (PUT /reports/saved/:id) with resolved branch names, handled 409 missing_budget CTA, added supplier-cash-out & financial-accounts (defaulting to account-balances with normalized account rows & summary KPIs), localized Reports Hub in ar/en/fr, and added sales_by_channel/products_sold_by_channel legacy reports",
+        "Intelligence & IntelligenceTargets: resolved all intelligence.attention.* trilingual keys, added Attention Evidence & CTA BottomSheet, Executive Brief, Comparative Findings, ORDERS_PACE, HourlyOrderActivity, DemandPeaks, DataHealth, and FUTURE/zeroTargetProgress target alerts"
+      ]
     },
     {
       "id": "SP-8",
       "title": "Trilingual (ar/en/fr) Terminology Audit, Edit Field-Preservation Verification & Live Expo Web Browser Exercises",
-      "status": "NOT STARTED",
-      "discrepanciesFixed": []
+      "status": "BROWSER EXERCISED",
+      "commits": [
+        "cb46b5b3",
+        "8521c62a",
+        "564b4542"
+      ],
+      "discrepanciesFixed": [
+        "Verified 0 missing flat dotted translation keys across all 867 TypeScript/TSX files in ar, en, and fr plus check:locales, check:colors, check:ui, typecheck, and targeted unit/offline-safety specs",
+        "Exercised all modified modules, DatePickers/DateRangePickers, Backup & Import/Export file transfers, Product edit field preservation, Customer Wallet payment-sources, Branches/Settings/Print Hub, Modular Report exports & Saved Reports, Intelligence, Light/Dark themes, ar/en/fr locales, and 390x844 + 1024x768 viewports in live Expo Web with 0 HTTP >= 400 errors and 0 console errors"
+      ]
     }
   ]
 }

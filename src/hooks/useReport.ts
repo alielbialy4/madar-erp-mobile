@@ -332,7 +332,7 @@ export function useReport(definition: ReportDefinition, filters: ReportFilters) 
         if (definition.useInventoryExpiry) {
           response = await inventoryAPI.expiryStock(params);
         } else if (definition.useFinancialTabApi) {
-          response = await reportsAPI.financialReportByTab(filters.financial_tab || 'overview', params);
+          response = await reportsAPI.financialReportByTab(filters.financial_tab || 'account-balances', params);
         } else if (definition.usePartnerApi) {
           response = await partnerReportsAPI.getPerformance({
             start_date: params.start_date as string | undefined,

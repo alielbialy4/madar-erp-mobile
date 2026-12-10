@@ -135,9 +135,14 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     const zoneBranchId = viewMode === 'global' ? filterBranchId : activeBranch?.id;
+    if (!zoneBranchId) {
+      setDeliveryZones([]);
+      setDeliveryZonesLoading(false);
+      return;
+    }
     let active = true;
     setDeliveryZonesLoading(true);
-    void deliveryZonesAPI.getActive(zoneBranchId ? { branch_id: zoneBranchId } : undefined)
+    void deliveryZonesAPI.getActive({ branch_id: zoneBranchId })
       .then((response) => {
         if (active) setDeliveryZones(extractArray<DeliveryZone>(extractData(response)));
       })

@@ -199,9 +199,9 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
         {definition.filters.includes('financialReportTab') ? (
           <AppSelect
             label="القسم المالي"
-            value={draft.financial_tab || 'overview'}
+            value={draft.financial_tab || 'account-balances'}
             options={FINANCIAL_TAB_OPTIONS}
-            onChange={(financial_tab) => patch({ financial_tab: financial_tab || 'overview' })}
+            onChange={(financial_tab) => patch({ financial_tab: financial_tab || 'account-balances' })}
           />
         ) : null}
 

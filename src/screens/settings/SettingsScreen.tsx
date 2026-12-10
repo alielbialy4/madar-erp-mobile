@@ -18,6 +18,7 @@ import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useTu } from '@/i18n/useTu';
+import { navigationRef } from '@/navigation/navigationRef';
 
 const PREF_LABELS = {
   ar: {
@@ -286,6 +287,10 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                     void (async () => {
                       if (viewMode !== 'global' && canUseGlobalView(user)) {
                         await useBranchStore.getState().switchBranch(null);
+                        if (navigationRef.isReady()) {
+                          navigationRef.navigate('MoreTab', { screen: 'BranchesList' });
+                          return;
+                        }
                       }
                       navigation.navigate('BranchesList');
                     })();

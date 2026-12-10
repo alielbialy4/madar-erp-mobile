@@ -56,6 +56,8 @@ export const customersAPI = {
   }[]>(`/customers/${id}/history`),
   addBalance: (id: number, payload: CustomerBalanceAdjustment) => post<Customer>(`/customers/${id}/balance`, payload),
   getLoyaltyTransactions: (id: number, params?: ListParams) => get(`/customers/${id}/loyalty-transactions`, params),
+  adjustLoyalty: (id: number, payload: { points_delta: number; description?: string }) =>
+    post(`/customers/${id}/loyalty/adjust`, payload),
   getAddresses: (id: number) => get<CustomerAddress[]>(`/customers/${id}/addresses`),
   addAddress: (id: number, payload: Partial<CustomerAddress>) => post(`/customers/${id}/addresses`, payload),
   updateAddress: (id: number, addressId: string, payload: Partial<CustomerAddress>) => put(`/customers/${id}/addresses/${addressId}`, payload),

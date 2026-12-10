@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ListParams } from '@/types/api';
 import { HeroActionChip, ListScreenLayout } from '@/components/layout';
@@ -12,8 +12,12 @@ import {
   type DeliveryTrackingItem,
   type DeliveryTrackingResponse,
 } from '@/api/deliveries';
+import { driversAPI } from '@/api/drivers';
+import { deliveryZonesAPI } from '@/api/deliveryZones';
+import { extractArray } from '@/utils/data';
 import { deliveryStatusLabel, deliveryStatusTone } from '@/utils/deliveryStatus';
 import { asText, dateText, money, numberText } from '@/utils/format';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
 type DeliveryView = 'active' | 'history';
@@ -36,16 +40,35 @@ const historyStatuses = [
 export function DeliveryScreen({ navigation }: { navigation: any }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
+  const [driverId, setDriverId] = useState('');
+  const [zoneId, setZoneId] = useState('');
+  const [collectionMethod, setCollectionMethod] = useState('');
+  const [drivers, setDrivers] = useState<{ label: string; value: string }[]>([{ label: 'كل السائقين', value: '' }]);
+  const [zones, setZones] = useState<{ label: string; value: string }[]>([{ label: 'كل المناطق', value: '' }]);
   const [view, setView] = useState<DeliveryView>('active');
   const debounced = useDebouncedValue(query);
+
+  useEffect(() => {
+    void driversAPI.getActive({ per_page: 100 }).then((res) => {
+      const list = extractArray<Record<string, unknown>>(res);
+      setDrivers([{ label: 'كل السائقين', value: '' }, ...list.map((d) => ({ label: String(d.name), value: String(d.id) }))]);
+    }).catch(() => {});
+    void deliveryZonesAPI.getAll({ per_page: 100 }).then((res) => {
+      const list = extractArray<Record<string, unknown>>(res);
+      setZones([{ label: 'كل المناطق', value: '' }, ...list.map((z) => ({ label: String(z.name), value: String(z.id) }))]);
+    }).catch(() => {});
+  }, []);
 
   const params: ListParams = useMemo(
     () => ({
       ...(debounced ? { search: debounced } : {}),
       ...(status ? { status } : {}),
+      ...(driverId ? { driver_id: driverId } : {}),
+      ...(zoneId ? { delivery_zone_id: zoneId } : {}),
+      ...(collectionMethod ? { collection_method: collectionMethod } : {}),
       include_completed: view === 'history' ? 100 : 30,
     }),
-    [debounced, status, view],
+    [debounced, status, driverId, zoneId, collectionMethod, view],
   );
   const loader = useCallback(() => deliveriesAPI.tracking(params), [params]);
   const { data, loading, refreshing, error, refresh } = useAsyncResource<DeliveryTrackingResponse>(loader);
@@ -83,12 +106,46 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
               { label: 'السجل', value: 'history' },
             ]}
           />
-          <AppSelect
-            label="الحالة"
-            value={status || null}
-            onChange={(value) => setStatus(value ?? '')}
-            options={view === 'active' ? activeStatuses : historyStatuses}
-          />
+          <View style={[flexRow, { gap: spacing.sm }]}>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الحالة"
+                value={status || null}
+                onChange={(value) => setStatus(value ?? '')}
+                options={view === 'active' ? activeStatuses : historyStatuses}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="السائق"
+                value={driverId || null}
+                onChange={(value) => setDriverId(value ?? '')}
+                options={drivers}
+              />
+            </View>
+          </View>
+          <View style={[flexRow, { gap: spacing.sm }]}>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="المنطقة"
+                value={zoneId || null}
+                onChange={(value) => setZoneId(value ?? '')}
+                options={zones}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="طريقة التحصيل"
+                value={collectionMethod || null}
+                onChange={(value) => setCollectionMethod(value ?? '')}
+                options={[
+                  { label: 'الكل', value: '' },
+                  { label: 'تحصيل مع السائق', value: 'driver' },
+                  { label: 'نقطة البيع', value: 'cashier' },
+                ]}
+              />
+            </View>
+          </View>
         </View>
       }
       hero={{

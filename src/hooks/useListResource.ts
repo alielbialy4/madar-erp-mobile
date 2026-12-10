@@ -16,6 +16,8 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pageRef = useRef(1);
+  const loaderRef = useRef(loader);
+  loaderRef.current = loader;
 
   const stableParams = useMemo(() => JSON.stringify(baseParams), [baseParams]);
 
@@ -36,7 +38,7 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
       try {
         const parsed = JSON.parse(stableParams) as ListParams;
         const params = { ...parsed, page: nextPage, per_page: parsed.per_page ?? 20 };
-        const response = await loader(params);
+        const response = await loaderRef.current(params);
         const rows = extractArray<T>(response);
         const meta = extractPagination(response);
         setPagination(meta);
@@ -52,7 +54,7 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
         if (mode === 'append') setLoadingMore(false);
       }
     },
-    [loader, stableParams],
+    [stableParams],
   );
 
   useEffect(() => {

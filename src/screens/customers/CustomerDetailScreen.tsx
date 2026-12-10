@@ -12,7 +12,7 @@ import { shiftsAPI } from '@/api/shifts';
 import { useBranchStore } from '@/store/branchStore';
 import { useCustomerPhoneLookup } from '@/hooks/useCustomerPhoneLookup';
 import { AppBadge, AppButton, AppInput, AppListItem, AppSectionHeader, AppSelect } from '@/components/ui';
-import { AppErrorState, AppInlineAlert, ConfirmDialog } from '@/components/feedback';
+import { AppErrorState, AppInlineAlert, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
@@ -73,8 +73,10 @@ function walletTypeLabel(type?: string | null) {
 
 export function CustomerDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const canManageCustomers = hasPermission(user, 'manage_customers');
+  const canManageLoyalty = hasPermission(user, 'manage_loyalty');
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const branches = useBranchStore((s) => s.branches);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -144,6 +146,23 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     created_at?: string | null;
   }[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [loyaltyRows, setLoyaltyRows] = useState<{
+    id: number | string;
+    points_earned?: number;
+    points_redeemed?: number;
+    reference_type?: string | null;
+    reference_id?: number | null;
+    description?: string | null;
+    created_at?: string | null;
+  }[]>([]);
+  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [loyaltyOpen, setLoyaltyOpen] = useState(false);
+  const [loyaltyDelta, setLoyaltyDelta] = useState('');
+  const [loyaltyReason, setLoyaltyReason] = useState('');
+  const [loyaltySubmitting, setLoyaltySubmitting] = useState(false);
+  const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const refreshRef = useRef<RefreshAction | null>(null);
   const rawId = route.params?.id;
   const id = Number(rawId ?? 0);
@@ -368,6 +387,68 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     }
   }, [id]);
 
+  const customerLoader = useCallback(() => customersAPI.getById(id), [id]);
+
+  const loadLoyalty = useCallback(async () => {
+    if (!hasValidId) return;
+    setLoyaltyLoading(true);
+    try {
+      const response = await customersAPI.getLoyaltyTransactions(id, { per_page: 25 });
+      const rows = extractData(response) ?? response;
+      setLoyaltyRows(Array.isArray(rows) ? rows : []);
+    } catch {
+      setLoyaltyRows([]);
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  }, [hasValidId, id]);
+
+  useEffect(() => {
+    void loadLoyalty();
+  }, [loadLoyalty]);
+
+  const submitLoyaltyAdjust = useCallback(async () => {
+    const delta = parseInt(loyaltyDelta, 10);
+    if (!Number.isFinite(delta) || delta === 0) {
+      setLoyaltyError('أدخل قيمة نقاط صحيحة لا تساوي صفراً (موجب للإضافة أو سالب للخصم).');
+      return;
+    }
+    setLoyaltySubmitting(true);
+    setLoyaltyError(null);
+    try {
+      await customersAPI.adjustLoyalty(id, {
+        points_delta: delta,
+        description: loyaltyReason.trim() || undefined,
+      });
+      toast.success('تم تعديل رصيد نقاط الولاء');
+      setLoyaltyOpen(false);
+      setLoyaltyDelta('');
+      setLoyaltyReason('');
+      refreshRef.current?.();
+      void loadLoyalty();
+    } catch (err) {
+      setLoyaltyError(normalizeApiError(err).message);
+    } finally {
+      setLoyaltySubmitting(false);
+    }
+  }, [id, loadLoyalty, loyaltyDelta, loyaltyReason, toast]);
+
+  const handleDeleteCustomer = useCallback(async () => {
+    if (!hasValidId) return;
+    setDeleteSubmitting(true);
+    try {
+      await customersAPI.delete(id);
+      toast.success('تم حذف العميل');
+      setDeleteConfirmOpen(false);
+      navigation.goBack();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+      setDeleteConfirmOpen(false);
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  }, [hasValidId, id, navigation, toast]);
+
   const openWallet = useCallback((refresh: RefreshAction) => {
     refreshRef.current = refresh;
     setWalletOpen(true);
@@ -590,7 +671,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         title={route.params?.name || 'تفاصيل العميل'}
         onBack={navigation.goBack}
         embedded={Boolean(route.params?.embedded)}
-        loader={() => customersAPI.getById(id)}
+        loader={customerLoader}
         fields={[
           { label: 'الاسم', value: (item) => item.name },
           { label: 'الهاتف', value: (item) => item.phone ?? item.primary_phone, ltr: true },
@@ -614,6 +695,12 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                     : []),
                   ...(Number(item.debt) > 0
                     ? [{ id: 'debt', label: 'تحصيل دين', icon: 'wallet', onPress: () => void openDebtCollection(item, actions.refresh) }]
+                    : []),
+                  ...(canManageLoyalty
+                    ? [{ id: 'loyalty', label: 'تعديل النقاط', icon: 'wallet' as const, onPress: () => { refreshRef.current = actions.refresh; setLoyaltyError(null); setLoyaltyOpen(true); } }]
+                    : []),
+                  ...(canManageCustomers
+                    ? [{ id: 'delete', label: 'حذف العميل', icon: 'delete' as const, tone: 'danger' as const, onPress: () => setDeleteConfirmOpen(true) }]
                     : []),
                 ]}
               />
@@ -671,6 +758,25 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                     meta={`${money(row.amount)}${row.invoice_number ? ` • ${row.invoice_number}` : ''}${row.vault_name ? ` • ${row.vault_name}` : ''}`}
                   />
                 ))}
+              </MadarSurface>
+            </MadarSection>
+            <MadarSection title="سجل نقاط الولاء">
+              <MadarSurface padded={false}>
+                {loyaltyLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
+                {!loyaltyLoading && loyaltyRows.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>لا توجد حركات ولاء مسجلة.</Text> : null}
+                {!loyaltyLoading && loyaltyRows.map((row) => {
+                  const earned = Number(row.points_earned ?? 0);
+                  const redeemed = Number(row.points_redeemed ?? 0);
+                  const deltaLabel = earned > 0 ? `+${earned} نقطة` : `-${redeemed} نقطة`;
+                  return (
+                    <AppListItem
+                      key={String(row.id)}
+                      title={row.description || (earned > 0 ? 'كسب نقاط' : 'استبدال / خصم نقاط')}
+                      subtitle={dateText(row.created_at)}
+                      meta={deltaLabel}
+                    />
+                  );
+                })}
               </MadarSurface>
             </MadarSection>
           </>
@@ -963,6 +1069,41 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         variant={walletAction === 'withdraw' ? 'danger' : 'primary'}
         onConfirm={() => void submitWalletAction()}
         onCancel={() => setWalletConfirmOpen(false)}
+      />
+
+      <AppBottomSheet visible={loyaltyOpen} onClose={() => setLoyaltyOpen(false)} title="تعديل نقاط الولاء">
+        <View style={{ gap: spacing.md }}>
+          <AppInput
+            label="قيمة التعديل (موجب للإضافة / سالب للخصم) *"
+            value={loyaltyDelta}
+            onChangeText={setLoyaltyDelta}
+            keyboardType="numeric"
+            placeholder="مثال: 50 أو -20"
+          />
+          <AppInput
+            label="السبب / الوصف"
+            value={loyaltyReason}
+            onChangeText={setLoyaltyReason}
+            placeholder="تعديل يدوي"
+          />
+          {loyaltyError ? <AppErrorState message={loyaltyError} /> : null}
+          <AppButton
+            title="حفظ تعديل النقاط"
+            onPress={() => void submitLoyaltyAdjust()}
+            loading={loyaltySubmitting}
+          />
+        </View>
+      </AppBottomSheet>
+
+      <ConfirmDialog
+        visible={deleteConfirmOpen}
+        title="حذف العميل"
+        message="هل تريد حذف هذا العميل نهائياً؟"
+        confirmLabel="حذف"
+        variant="danger"
+        loading={deleteSubmitting}
+        onConfirm={() => void handleDeleteCustomer()}
+        onCancel={() => setDeleteConfirmOpen(false)}
       />
     </>
   );

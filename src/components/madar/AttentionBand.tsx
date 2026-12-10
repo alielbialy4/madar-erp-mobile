@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
@@ -21,13 +22,22 @@ type Props = {
 };
 
 /** Command-center exceptions strip — louder than vanity metrics */
-export function AttentionBand({ title = 'يتطلب انتباهك', items }: Props) {
+export function AttentionBand({ title, items }: Props) {
   const c = useColors();
+  const { i18n } = useTranslation();
   if (!items.length) return null;
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const resolvedTitle =
+    title ??
+    (lang.startsWith('fr')
+      ? 'Nécessite votre attention'
+      : lang.startsWith('en')
+        ? 'Needs your attention'
+        : 'يتطلب انتباهك');
 
   return (
     <View style={[styles.root, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-      <AppText style={[textStyle('sectionTitle'), { color: c.text }]}>{title}</AppText>
+      <AppText style={[textStyle('sectionTitle'), { color: c.text }]}>{resolvedTitle}</AppText>
       {items.map((item) => {
         const toneColor =
           item.tone === 'danger' ? c.danger

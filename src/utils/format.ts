@@ -1,7 +1,15 @@
-export function money(value: unknown, currency = 'ج.م'): string {
+import i18n from '@/i18n';
+
+function defaultCurrencyLabel(): string {
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  return lang.startsWith('ar') ? 'ج.م' : 'EGP';
+}
+
+export function money(value: unknown, currency?: string): string {
+  const resolvedCurrency = currency ?? defaultCurrencyLabel();
   const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
-  if (!Number.isFinite(numberValue)) return `0 ${currency}`;
-  return `${numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })} ${currency}`;
+  if (!Number.isFinite(numberValue)) return `0 ${resolvedCurrency}`;
+  return `${numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })} ${resolvedCurrency}`;
 }
 
 export function numberText(value: unknown): string {

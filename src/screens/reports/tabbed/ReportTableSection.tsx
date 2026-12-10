@@ -30,7 +30,13 @@ type Props = {
 
 function cellValue(col: ReportColumnDef, row: Record<string, unknown>, rowIndex: number): React.ReactNode {
   const raw = row[col.key];
-  if (col.render) return col.render(raw, row, rowIndex);
+  if (col.render) {
+    const rendered = col.render(raw, row, rowIndex);
+    if (typeof rendered === 'string' || typeof rendered === 'number') {
+      return <AppText style={col.align === 'end' ? textLtr : textStart}>{rendered}</AppText>;
+    }
+    return rendered;
+  }
   const text = raw == null || raw === '' ? '—' : String(raw);
   return <AppText style={col.align === 'end' ? textLtr : textStart}>{text}</AppText>;
 }

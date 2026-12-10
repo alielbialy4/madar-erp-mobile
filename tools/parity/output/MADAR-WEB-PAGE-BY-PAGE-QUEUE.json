@@ -504,7 +504,8 @@
           "webRoute": "/intelligence/targets",
           "webSource": "src/pages/Intelligence/targets/index.tsx",
           "mobileScreen": "IntelligenceTargetsScreen",
-          "status": "BROWSER EXERCISED"
+          "status": "IMPLEMENTED",
+          "note": "Full screen & API parity implemented; SaaS plan_feature_disabled on QA tenant mobile-phase02-qa-20261208 (sidebar gating verified identical on Web and Mobile)"
         },
         {
           "webRoute": "/reports/overview",
@@ -834,7 +835,8 @@
           "webRoute": "/sales-channels",
           "webSource": "src/pages/SalesChannels/index.tsx",
           "mobileScreen": "SalesChannelsScreen",
-          "status": "BROWSER EXERCISED"
+          "status": "IMPLEMENTED",
+          "note": "Full screen & API parity implemented; SaaS plan_feature_disabled on QA tenant mobile-phase02-qa-20261208 (sidebar gating verified identical on Web and Mobile)"
         },
         {
           "webRoute": "/branches",

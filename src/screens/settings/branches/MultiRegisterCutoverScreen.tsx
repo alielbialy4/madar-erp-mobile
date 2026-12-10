@@ -35,7 +35,19 @@ const CHECK_LABELS_AR: Record<string, string> = {
   active_registers: 'توفر أجهزة كاشير نشطة',
   offline_queue_clear: 'خلو طابور المزامنة غير المتصلة',
   offline_schema_ready: 'جاهزية مخطط العمل دون اتصال',
+  offline_schema: 'توافق مخطط التخزين دون اتصال',
   legacy_vault_clean: 'سلامة ربط الخزينة السابقة',
+  unique_drawers: 'استقلالية الأدراج النقدية لكل جهاز',
+  migrations_current: 'تحديث مخطط قاعدة البيانات',
+  session_owned_offline_failed: 'عدم وجود عمليات مزامنة فاشلة على الجلسات',
+  session_owned_offline_pending: 'عدم وجود عمليات مزامنة معلّقة على الجلسات',
+  permissions_ready: 'جاهزية صلاحيات تعدد الأدراج',
+  frontend_version: 'توافق إصدار واجهة الويب',
+  mobile_version: 'توافق إصدار تطبيق الجوال',
+  no_pending_offline_cash: 'عدم وجود حركات نقدية غير متزامنة',
+  no_unresolved_reconciliation: 'عدم وجود فروقات تسوية غير محسومة',
+  attribution_audit_clean: 'سلامة إسناد العمليات للأجهزة',
+  register_configuration: 'اكتمال إعداد أجهزة الكاشير',
 };
 
 function readinessCheckLabel(code: string): string {
@@ -54,9 +66,11 @@ function readinessStatusLabel(status: string): string {
 }
 
 function translateNextStep(step: string): string {
-  const m = step.match(/^Resolve blocker:\s*([a-z0-9_]+)$/i);
+  const m = step.match(/^Resolve blocker:\s*([a-z0-9_]+)(?:\s*[—-]\s*(.*))?$/i);
   if (m) {
-    return `معالجة العائق قبل التحويل: ${readinessCheckLabel(m[1])}`;
+    const label = readinessCheckLabel(m[1]);
+    const detail = m[2]?.trim();
+    return detail ? `معالجة العائق (${label}): ${detail}` : `معالجة العائق قبل التحويل: ${label}`;
   }
   return step;
 }

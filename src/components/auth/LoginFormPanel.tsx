@@ -284,8 +284,8 @@ export function LoginFormPanel({
                   onChangeText={onChange}
                   placeholder={authCopy.emailPlaceholder}
                   autoCapitalize="none"
-                  keyboardType="email-address"
-                  autoComplete="email"
+                  keyboardType="default"
+                  autoComplete="username"
                   error={errors.email?.message}
                   required
                   prefixIcon="mail-outline"

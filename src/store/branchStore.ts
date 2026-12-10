@@ -265,7 +265,7 @@ export const useBranchStore = create<BranchState>((set, get) => ({
       });
       if (!committed) return;
 
-      postSwitch.refresh = () => useAuthStore.getState().refreshMe();
+      postSwitch.refresh = () => useAuthStore.getState().refreshMe({ skipBranchBootstrap: true });
       const { onBranchScopeChanged } = await import('./branchScopeEffects');
       if (sessionGeneration === getSessionGeneration() && operation === branchEpoch) onBranchScopeChanged();
     });

@@ -11,7 +11,8 @@ import { useBranchStore } from './branchStore';
 import { useThemeStore } from './themeStore';
 
 type LoginInput = {
-  email: string;
+  email?: string;
+  phone?: string;
   password: string;
   tenant_slug?: string;
 };
@@ -25,7 +26,7 @@ type AuthState = {
   error: string | null;
   bootstrap: () => Promise<void>;
   login: (input: LoginInput) => Promise<boolean>;
-  refreshMe: () => Promise<void>;
+  refreshMe: (options?: { skipBranchBootstrap?: boolean }) => Promise<void>;
   logout: () => Promise<void>;
   clearLocalSession: (expectedGeneration?: number) => Promise<void>;
 };
@@ -141,7 +142,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
     },
 
-    login: async ({ email, password, tenant_slug }) => {
+    login: async ({ email, phone, password, tenant_slug }) => {
       const epoch = beginSessionTransition();
       set({ token: null, user: null, tenantSlug: null, loading: true, error: null });
       try {
@@ -154,10 +155,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
           else await storage.delete(storageKeys.tenantSlug);
         });
         if (epoch !== getSessionGeneration()) return false;
-        const cleanEmail = email.trim();
+        const cleanEmail = email?.trim();
+        const cleanPhone = phone?.trim();
         const response = await authAPI.login(
           {
-            email: cleanEmail,
+            ...(cleanEmail ? { email: cleanEmail } : {}),
+            ...(cleanPhone ? { phone: cleanPhone } : {}),
             password,
           },
           slug ? { 'X-Tenant-Slug': slug } : undefined,
@@ -181,7 +184,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
     },
 
-    refreshMe: async () => {
+    refreshMe: async (options) => {
       const epoch = getSessionGeneration();
       const token = get().token;
       if (!token) return;
@@ -193,7 +196,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const persisted = await persistSession(session, epoch);
         if (!persisted || epoch !== getSessionGeneration() || get().token !== token) return;
         set({ user, bootstrapping: false });
-        await useBranchStore.getState().bootstrap(user);
+        if (!options?.skipBranchBootstrap) {
+          await useBranchStore.getState().bootstrap(user);
+        }
       } else {
         set({ bootstrapping: false });
       }

@@ -44,6 +44,7 @@ type Props = {
   allTime: boolean;
   onChangeFrom: (value: string) => void;
   onChangeTo: (value: string) => void;
+  onApplyPreset?: (range: { from: string; to: string }) => void;
   onToggleAllTime: () => void;
   loading: boolean;
   error: string | null;
@@ -52,7 +53,7 @@ type Props = {
   onRetry: () => void;
 };
 
-export function BranchDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
+export function BranchDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onApplyPreset, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
@@ -68,7 +69,7 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
           isLoading
           onRefresh={shell.onRefresh}
         />
-        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onToggleAllTime={onToggleAllTime} />
+        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onApplyPreset={onApplyPreset} onToggleAllTime={onToggleAllTime} navigation={navigation} />
         <DashboardSkeleton variant="branch" />
       </View>
     );
@@ -156,7 +157,7 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
     <View style={ds.page}>
       <DashboardHero
         title="لوحة تشغيل الفرع"
-        subtitle="إيراد اليوم أولاً — ثم الاستثناءات والوردية والاتجاه."
+        subtitle="متابعة أداء الفرع، الوردية الحالية، والتنبيهات التشغيلية."
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={shell.isLoading}
@@ -169,7 +170,9 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
         allTime={allTime}
         onChangeFrom={onChangeFrom}
         onChangeTo={onChangeTo}
+        onApplyPreset={onApplyPreset}
         onToggleAllTime={onToggleAllTime}
+        navigation={navigation}
       />
 
       <MadarSection title="نبض اليوم">
@@ -241,6 +244,9 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
               badgeTone: s.status === 'completed' ? 'success' : 'warning',
               icon: 'receipt',
               iconTone: 'accent',
+              onPress: s.id
+                ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(s.id) } })
+                : undefined,
             }))}
             emptyMessage="لا توجد مبيعات حديثة."
           />
@@ -270,6 +276,17 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
                   })
                 : [{ name: '—', qty: '—', threshold: '—', status: 'لا تنبيهات' }]
             }
+            onRowPress={lowStock.length > 0
+              ? (_row, idx) => {
+                  const item = lowStock[idx];
+                  if (item?.id) {
+                    navigation.navigate('ProductsTab', {
+                      screen: 'ProductDetail',
+                      params: { id: Number(item.id), name: String(item.name ?? '') },
+                    });
+                  }
+                }
+              : undefined}
             emptyMessage="لا توجد منتجات منخفضة."
           />
         </View>

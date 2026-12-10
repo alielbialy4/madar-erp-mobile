@@ -1,28 +1,125 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
-import { flexRow } from '@/constants/layout';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { flexRow, textStart } from '@/constants/layout';
 import { AppText } from '@/components/ui/AppText';
 import { AppScreen } from '@/components/layout';
-import { AppButton, AppListItem, AppBadge } from '@/components/ui';
+import { AppButton, AppInput, AppListItem, AppBadge, AppPasswordInput } from '@/components/ui';
 import { DocumentHeader, MadarSection, MadarSurface } from '@/components/madar';
-import { ConfirmDialog } from '@/components/feedback';
+import { ConfirmDialog, useToast } from '@/components/feedback';
+import { authAPI } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
+import { hasPermission } from '@/utils/permissions';
+import { normalizeApiError } from '@/utils/errors';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 
 export function ProfileScreen() {
   const c = useColors();
+  const toast = useToast();
+  const navigation = useNavigation<any>();
   const user = useAuthStore((state) => state.user);
+  const refreshMe = useAuthStore((state) => state.refreshMe);
   const logout = useAuthStore((state) => state.logout);
   const loading = useAuthStore((state) => state.loading);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const viewMode = useBranchStore((state) => state.viewMode);
+
+  const [name, setName] = useState(user?.name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
   const [logoutConfirm, setLogoutConfirm] = useState(false);
 
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name ?? '');
+    setEmail(user.email ?? '');
+    setPhone(user.phone ?? '');
+  }, [user]);
+
   const permCount = user?.permissions?.length ?? 0;
+  const isAdmin = Boolean(user?.is_super_admin || hasPermission(user, 'access_admin_routes'));
+
+  const handleUpdateProfile = async () => {
+    if (profileSaving) return;
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    if (trimmedName.length < 2) {
+      setProfileError('الاسم يجب أن لا يقل عن حرفين');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setProfileError('أدخل بريداً إلكترونياً صحيحاً');
+      return;
+    }
+    setProfileSaving(true);
+    setProfileError(null);
+    try {
+      await authAPI.updateProfile({
+        name: trimmedName,
+        email: trimmedEmail,
+        ...(trimmedPhone ? { phone: trimmedPhone } : {}),
+      });
+      await refreshMe();
+      toast.success('تم تحديث الملف الشخصي بنجاح');
+    } catch (err) {
+      const msg = normalizeApiError(err).message;
+      setProfileError(msg);
+      toast.error(msg);
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (passwordSaving) return;
+    if (!currentPassword) {
+      setPasswordError('أدخل كلمة المرور الحالية');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordError('كلمة المرور الجديدة يجب أن لا تقل عن 6 أحرف');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('تأكيد كلمة المرور غير مطابق');
+      return;
+    }
+    setPasswordSaving(true);
+    setPasswordError(null);
+    try {
+      await authAPI.changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+        new_password_confirmation: confirmPassword,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordOpen(false);
+      toast.success('تم تغيير كلمة المرور بنجاح');
+    } catch (err) {
+      const msg = normalizeApiError(err).message;
+      setPasswordError(msg);
+      toast.error(msg);
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
 
   return (
     <AppScreen title="الملف الشخصي">
@@ -30,7 +127,7 @@ export function ProfileScreen() {
         title={user?.name ?? 'مستخدم'}
         subtitle={user?.email ?? user?.phone ?? undefined}
         statusLabel={user?.is_super_admin ? 'مدير أعلى' : undefined}
-        statusTone="danger"
+        statusTone="info"
         meta={activeBranch?.name ? `فرع: ${activeBranch.name}` : 'عرض عام'}
       />
 
@@ -45,15 +142,55 @@ export function ProfileScreen() {
           backgroundColor: c.surface,
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: spacing.md,
+          marginBottom: spacing.xs,
         }}
       >
-        <AppText style={{ color: c.accent, fontSize: typography.h2, fontFamily: fonts.extraBold, fontWeight: '800' }}>
-          {user?.name?.charAt(0) ?? 'U'}
+        <AppText translate={false} align="center" style={{ color: c.accent, fontSize: typography.h2, fontFamily: fonts.extraBold, fontWeight: '800' }}>
+          {user?.name?.charAt(0)?.toUpperCase() ?? 'U'}
         </AppText>
       </View>
 
-      <MadarSection title="بيانات المستخدم">
+      <MadarSection title="تحديث البيانات الشخصية">
+        <MadarSurface style={{ gap: spacing.md }}>
+          <AppInput label="الاسم" value={name} onChangeText={setName} required />
+          <AppInput label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" required />
+          <AppInput label="رقم الهاتف" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          {profileError ? <AppText style={[styles.error, { color: c.danger }]}>{profileError}</AppText> : null}
+          <AppButton title="حفظ التعديلات" onPress={() => void handleUpdateProfile()} loading={profileSaving} fullWidth />
+        </MadarSurface>
+      </MadarSection>
+
+      <MadarSection title="الأمان وكلمة المرور">
+        <MadarSurface style={{ gap: spacing.md }}>
+          {!passwordOpen ? (
+            <AppButton title="تغيير كلمة المرور" variant="secondary" onPress={() => setPasswordOpen(true)} fullWidth />
+          ) : (
+            <>
+              <AppPasswordInput label="كلمة المرور الحالية" value={currentPassword} onChangeText={setCurrentPassword} required />
+              <AppPasswordInput label="كلمة المرور الجديدة" value={newPassword} onChangeText={setNewPassword} required />
+              <AppPasswordInput label="تأكيد كلمة المرور الجديدة" value={confirmPassword} onChangeText={setConfirmPassword} required />
+              {passwordError ? <AppText style={[styles.error, { color: c.danger }]}>{passwordError}</AppText> : null}
+              <View style={styles.rowBtns}>
+                <AppButton
+                  title="إلغاء"
+                  variant="outline"
+                  onPress={() => {
+                    setPasswordOpen(false);
+                    setPasswordError(null);
+                    setCurrentPassword('');
+                    setNewPassword('');
+                    setConfirmPassword('');
+                  }}
+                  style={{ flex: 1 }}
+                />
+                <AppButton title="تأكيد التغيير" onPress={() => void handleChangePassword()} loading={passwordSaving} style={{ flex: 2 }} />
+              </View>
+            </>
+          )}
+        </MadarSurface>
+      </MadarSection>
+
+      <MadarSection title="بيانات المستخدم والسياق">
         <MadarSurface padded={false}>
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, padding: spacing.lg }}>
             {(user?.roles ?? []).map((role) => (
@@ -61,15 +198,19 @@ export function ProfileScreen() {
             ))}
           </View>
           <AppListItem title="الصلاحيات" subtitle={`${permCount} صلاحية فعالة`} />
-        </MadarSurface>
-      </MadarSection>
-
-      <MadarSection title="السياق الحالي">
-        <MadarSurface padded={false}>
-          <AppListItem title="الفرع" subtitle={activeBranch?.name ?? 'عرض عام'} />
+          <AppListItem title="الفرع الحالي" subtitle={activeBranch?.name ?? 'عرض عام'} />
           <AppListItem title="وضع العرض" subtitle={viewMode === 'global' ? 'عرض عام' : 'فرع'} />
         </MadarSurface>
       </MadarSection>
+
+      {isAdmin ? (
+        <MadarSection title="إدارة النظام">
+          <MadarSurface style={{ gap: spacing.sm }}>
+            <AppButton title="الإعدادات" variant="outline" onPress={() => navigation.navigate('Settings')} fullWidth />
+            <AppButton title="معلومات النسخ الاحتياطي" variant="ghost" onPress={() => navigation.navigate('BackupInfo')} fullWidth />
+          </MadarSurface>
+        </MadarSection>
+      ) : null}
 
       <AppButton title="تسجيل الخروج" variant="danger" onPress={() => setLogoutConfirm(true)} loading={loading} fullWidth />
 
@@ -87,3 +228,8 @@ export function ProfileScreen() {
     </AppScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  error: { ...textStart, fontSize: typography.small, fontFamily: fonts.bold },
+  rowBtns: { ...flexRow, gap: spacing.sm },
+});

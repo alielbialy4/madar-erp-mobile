@@ -44,7 +44,7 @@ export type DashboardHomeData = {
     top_categories?: Array<{ category_id?: string | null; category_name?: string; revenue?: number | string | null; quantity?: number | string | null }>;
   };
   operational?: {
-    branch_performance?: Array<{ branch_id?: string; branch_name?: string; orders_count?: number; gross_revenue?: number | string; net_revenue?: number | string; gross_profit?: number | string; contribution_pct?: number }>;
+    branch_performance?: Array<{ branch_id?: string; branch_name?: string; orders_count?: number; gross_revenue?: number | string; net_revenue?: number | string; total_refunds?: number | string; avg_order_value?: number | string; gross_profit?: number | string; contribution_pct?: number }>;
     open_shifts?: Array<{ id: string; branch_name?: string; cashier_name?: string; opened_at?: string; shift_no?: number }>;
     low_stock_products?: Array<{ id: string; name: string; stock_quantity?: number | string; min_stock_alert?: number | string; out_of_stock?: boolean }>;
     recent_sales?: Array<{ id: string; invoice_number?: string | null; branch_name?: string; customer_name?: string; total?: number | string; sale_date?: string }>;
@@ -54,6 +54,7 @@ export type DashboardHomeData = {
     available?: boolean;
     expenses_paid?: number | string | null;
     payment_methods?: Array<{ payment_method: string; collected?: number | string | null; refunds?: number | string | null; net_collections?: number | string | null }>;
+    balances?: Array<{ account_id: string | number; account?: string; payment_method?: string; provider_name?: string | null; masked_identifier?: string | null; current_balance?: number | string | null; period_net?: number | string | null }>;
     reconciliation_alert_count?: number | null;
   };
 };

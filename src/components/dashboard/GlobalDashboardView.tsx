@@ -15,6 +15,8 @@ import { useColors } from '@/hooks/useColors';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { MainTabParamList } from '@/types/navigation';
 import type { DashboardHomeData } from '@/api/dashboard';
 import { DashboardHomeParityPanel } from './DashboardHomeParityPanel';
 
@@ -40,14 +42,16 @@ type Props = {
   allTime: boolean;
   onChangeFrom: (value: string) => void;
   onChangeTo: (value: string) => void;
+  onApplyPreset?: (range: { from: string; to: string }) => void;
   onToggleAllTime: () => void;
   loading: boolean;
   error: string | null;
   shell: Shell;
+  navigation: BottomTabNavigationProp<MainTabParamList>;
   onRetry: () => void;
 };
 
-export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onToggleAllTime, loading, error, shell, onRetry }: Props) {
+export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onApplyPreset, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
@@ -63,7 +67,7 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
           isLoading
           onRefresh={shell.onRefresh}
         />
-        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onToggleAllTime={onToggleAllTime} globalView />
+        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onApplyPreset={onApplyPreset} onToggleAllTime={onToggleAllTime} globalView navigation={navigation} />
         <DashboardSkeleton variant="global" />
       </View>
     );
@@ -105,6 +109,7 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
           title: `${numberText(lowStock.length)} تنبيه مخزون عبر الفروع`,
           detail: 'راجع المنتجات المنخفضة قبل تأثيرها على المبيعات.',
           tone: 'warning' as const,
+          onPress: () => navigation.navigate('ProductsTab'),
         }
       : null,
     monthExpenses > 0 && monthRevenue > 0 && monthExpenses / monthRevenue >= 0.35
@@ -113,6 +118,7 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
           title: 'ضغط مصروفات مرتفع هذا الشهر',
           detail: `${money(monthExpenses)} مصروف مقابل ${money(monthRevenue)} إيراد`,
           tone: 'danger' as const,
+          onPress: () => navigation.navigate('MoreTab', { screen: 'Expenses' }),
         }
       : null,
   ].filter(Boolean) as {
@@ -120,13 +126,14 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
     title: string;
     detail?: string;
     tone?: 'warning' | 'danger' | 'info';
+    onPress?: () => void;
   }[];
 
   return (
     <View style={ds.page}>
       <DashboardHero
         title="لوحة التحكم الشاملة"
-        subtitle="مركز عمليات — إيراد اليوم يقود، والاستثناءات تظهر قبل الزخرفة."
+        subtitle="الوضع العام — متابعة الإيرادات والأداء والتنبيهات عبر جميع الفروع."
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={shell.isLoading}
@@ -139,8 +146,10 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
         allTime={allTime}
         onChangeFrom={onChangeFrom}
         onChangeTo={onChangeTo}
+        onApplyPreset={onApplyPreset}
         onToggleAllTime={onToggleAllTime}
         globalView
+        navigation={navigation}
       />
 
       <MadarSection title="الإيرادات">
@@ -266,6 +275,15 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
               status: <StockStatusBadge quantity={qty} />,
             };
           })}
+          onRowPress={(_row, idx) => {
+            const item = lowStock[idx];
+            if (item?.id) {
+              navigation.navigate('ProductsTab', {
+                screen: 'ProductDetail',
+                params: { id: Number(item.id), name: String(item.name ?? '') },
+              });
+            }
+          }}
         />
       ) : null}
     </View>

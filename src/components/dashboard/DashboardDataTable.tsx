@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { LayoutChangeEvent, ScrollView, StyleSheet, View } from 'react-native';
+import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBadge, AppText as Text } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { contentAreaRtl, flexRow, textStart, textLtr } from '@/constants/layout';
@@ -27,6 +27,7 @@ type Props = {
   rows: DashboardTableRow[];
   emptyMessage?: string;
   footerHint?: string;
+  onRowPress?: (row: DashboardTableRow, index: number) => void;
 };
 
 const MIN_TABLE_WIDTH = 640;
@@ -64,6 +65,7 @@ export function DashboardDataTable({
   rows,
   emptyMessage = 'لا توجد بيانات.',
   footerHint,
+  onRowPress,
 }: Props) {
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
@@ -122,18 +124,31 @@ export function DashboardDataTable({
           <Text style={[styles.emptyText, { color: c.textMuted }]}>{emptyMessage}</Text>
         </View>
       ) : (
-        rows.map((row, rowIdx) => (
-          <View
-            key={`row-${rowIdx}`}
-            style={[
-              styles.dataRow,
-              { borderBottomColor: c.borderSubtle },
-              rowIdx === rows.length - 1 && { borderBottomWidth: 0 },
-            ]}
-          >
-            {columns.map((col, idx) => renderCell(col, columnWidths[idx], row[col.key]))}
-          </View>
-        ))
+        rows.map((row, rowIdx) => {
+          const rowView = (
+            <View
+              style={[
+                styles.dataRow,
+                { borderBottomColor: c.borderSubtle },
+                rowIdx === rows.length - 1 && { borderBottomWidth: 0 },
+              ]}
+            >
+              {columns.map((col, idx) => renderCell(col, columnWidths[idx], row[col.key]))}
+            </View>
+          );
+          return onRowPress ? (
+            <Pressable
+              key={`row-${rowIdx}`}
+              onPress={() => onRowPress(row, rowIdx)}
+              accessibilityRole="button"
+              style={({ pressed }) => pressed && { backgroundColor: c.surfaceMuted }}
+            >
+              {rowView}
+            </Pressable>
+          ) : (
+            <React.Fragment key={`row-${rowIdx}`}>{rowView}</React.Fragment>
+          );
+        })
       )}
     </View>
   );

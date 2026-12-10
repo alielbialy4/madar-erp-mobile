@@ -185,7 +185,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
       <View style={ds.page}>
         <DashboardHero
           title="لوحة الكاشير"
-          subtitle="حالة الوردية أولاً — ثم إجراء واحد واضح للبيع أو الإغلاق."
+          subtitle="إدارة الوردية الحالية ومؤشرات نقطة البيع."
           scopeBadges={scopeBadges}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading={false}
@@ -260,7 +260,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     <View style={ds.page}>
       <DashboardHero
         title="لوحة الكاشير"
-        subtitle="حالة الوردية أولاً — ثم إجراء واحد واضح للبيع أو الإغلاق."
+        subtitle="إدارة الوردية الحالية ومؤشرات نقطة البيع."
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={loading || shell.isLoading}

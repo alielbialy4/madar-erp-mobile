@@ -159,17 +159,22 @@ export function formatDocumentTitle(options: Record<string, unknown> | undefined
     : typeof route?.params?.name === 'string' && route.params.name.trim()
       ? route.params.name.trim()
       : '';
+  const nestedScreen =
+    typeof route?.params?.screen === 'string' && route.params.screen.trim()
+      ? route.params.screen.trim()
+      : '';
   const routeName = route?.name && route.name !== 'undefined' ? route.name : '';
+  const resolvedRouteName = routeName === 'MoreTab' && nestedScreen ? nestedScreen : routeName;
 
   let label = optTitle || paramTitle;
-  if (!label && routeName === 'ProductsHome' && route?.params?.scope === 'raw_materials') {
+  if (!label && resolvedRouteName === 'ProductsHome' && route?.params?.scope === 'raw_materials') {
     label = tu('المواد الخام');
   }
-  if (!label && routeName && ROUTE_TITLES[routeName]) {
-    label = tu(ROUTE_TITLES[routeName]);
+  if (!label && resolvedRouteName && ROUTE_TITLES[resolvedRouteName]) {
+    label = tu(ROUTE_TITLES[resolvedRouteName]);
   }
   if (!label) {
-    label = tabLabel || (routeName && routeName !== 'MoreTab' ? routeName : '');
+    label = tabLabel || (resolvedRouteName && resolvedRouteName !== 'MoreTab' ? resolvedRouteName : '');
   }
   return label ? `${label} · MADAR ERP` : 'MADAR ERP';
 }

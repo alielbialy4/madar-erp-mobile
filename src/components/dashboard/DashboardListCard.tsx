@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { AppBadge } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
@@ -19,6 +19,7 @@ export type ListItem = {
   badgeTone?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
   icon?: string;
   iconTone?: KpiTone;
+  onPress?: () => void;
 };
 
 type Props = {
@@ -61,9 +62,8 @@ export function DashboardListCard({
             const tone = item.iconTone ?? 'neutral';
             const iconFg = c[tone === 'accent' ? 'accent' : tone === 'success' ? 'success' : tone === 'warning' ? 'warning' : tone === 'danger' ? 'danger' : 'textMuted'];
             const isLast = index === Math.min(items.length, 8) - 1;
-            return (
+            const rowContent = (
               <View
-                key={item.id}
                 style={[ds.listRow, isLast && { borderBottomWidth: 0 }]}
               >
                 <View style={[ds.listRowIcon, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderSubtle }]}>
@@ -82,6 +82,13 @@ export function DashboardListCard({
                 {item.meta ? <Text style={ds.listRowMeta}>{item.meta}</Text> : null}
                 {item.badge ? <AppBadge label={item.badge} tone={item.badgeTone ?? 'neutral'} /> : null}
               </View>
+            );
+            return item.onPress ? (
+              <Pressable key={item.id} onPress={item.onPress} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.85 }}>
+                {rowContent}
+              </Pressable>
+            ) : (
+              <React.Fragment key={item.id}>{rowContent}</React.Fragment>
             );
           })
         )}

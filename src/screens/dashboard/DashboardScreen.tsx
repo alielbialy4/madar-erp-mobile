@@ -184,10 +184,12 @@ export function DashboardScreen({ navigation }: Props) {
           allTime={allTime}
           onChangeFrom={(from) => setDateRange((current) => ({ from, to: current.to && current.to < from ? from : current.to }))}
           onChangeTo={(to) => setDateRange((current) => ({ from: current.from && current.from > to ? to : current.from, to }))}
+          onApplyPreset={(range) => setDateRange(range)}
           onToggleAllTime={() => setAllTime((value) => !value)}
           loading={loading}
           error={error}
           shell={shell}
+          navigation={navigation}
           onRetry={() => void refreshNow()}
         />
       ) : !canAccessBranch ? (
@@ -200,6 +202,7 @@ export function DashboardScreen({ navigation }: Props) {
           allTime={allTime}
           onChangeFrom={(from) => setDateRange((current) => ({ from, to: current.to && current.to < from ? from : current.to }))}
           onChangeTo={(to) => setDateRange((current) => ({ from: current.from && current.from > to ? to : current.from, to }))}
+          onApplyPreset={(range) => setDateRange(range)}
           onToggleAllTime={() => setAllTime((value) => !value)}
           loading={loading}
           error={error}

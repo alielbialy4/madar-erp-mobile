@@ -28,11 +28,11 @@
       "url": "https://github.com/alielbialy4/madar-erp-mobile",
       "path": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
       "branch": "main",
-      "sha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
+      "sha": "b2edf10461e3ca322e13c86c397f84257d03d288",
       "sourceSnapshotSha": "fc523c7f819ae8062d94b4d25c62ef9399681f23",
-      "originMainSha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef",
+      "originMainSha": "b2edf10461e3ca322e13c86c397f84257d03d288",
       "remoteVerified": true,
-      "codeCommitSha": "9be876f1542a18c8f826119b18b8cd7619e6e1ef"
+      "codeCommitSha": "b2edf10461e3ca322e13c86c397f84257d03d288"
     },
     "mobileOriginalCheckoutPreserved": "/Volumes/UGREEN/ERP/madar-erp-mobile"
   },
@@ -698,9 +698,10 @@
       "Visible Expo Web QA with a synthetic cashier verified login, branch selection, Dashboard rendering, and the customer list, create form, and filters; the isolated tenant contains no customers, and no business mutation was submitted.",
       "Added the canonical Dashboard home API contract, last-30-days and all-time report controls, localized net/gross/refund/order/profit/expense KPIs, and period-specific charts for branch and global views; profit appears only when Backend COGS is available.",
       "Added a browser-native date input for Expo Web and guarded dashboard refresh results against stale branch, period, and request contexts.",
-      "Mobile TypeScript typecheck and locale JSON validation passed; visible Expo Web hot reload kept the cashier dashboard rendering. Admin-only canonical dashboard states still need authenticated interaction."
+      "Mobile TypeScript typecheck and locale JSON validation passed; visible Expo Web hot reload kept the cashier dashboard rendering. Admin-only canonical dashboard states still need authenticated interaction.",
+      "Module 03: added active/inactive filtering and Web-matched product sort keys/directions; TypeScript passes and Backend sort contracts were inspected. The live cashier product route returns a permission denial; no role or tenant data was changed."
     ],
-    "currentFinding": "Customer list/create/filter parity and the first Dashboard parity batch are implemented. Cashier Dashboard rendering was reviewed in Expo Web; the admin-only canonical dashboard date and drill-down interactions remain unexercised. No business mutation was submitted. Next: inspect current Web product forms and close field/action gaps.",
+    "currentFinding": "Mobile product forms already cover the inspected Web fields. Added the Web-matched active/inactive product filter and server-backed sorting for the Web sortable columns; TypeScript passes. Expo Web visibly denies the product route for the synthetic cashier. The seeded admin@pos.com fixture is absent; no account or permission was changed, and no business mutation was submitted. Continue Module 04 while manager-only product interactions remain blocked.",
     "runtime": {
       "expoWebUrl": "http://localhost:3001",
       "backendUrl": "http://127.0.0.1:8082",
@@ -708,7 +709,7 @@
       "baseSchema": "madar_mobile_phase02_base_20261208",
       "centralSchema": "madar_mobile_phase02_central_20261208",
       "tenantSchema": "tenant_mobile-phase02-qa-20261208",
-      "authenticatedSession": true,
+      "authenticatedSession": false,
       "businessMutationSubmitted": false
     },
     "developmentQueue": [
@@ -735,6 +736,14 @@
         "implementationStatus": "PARTIAL — list, create, and filter surfaces were reviewed in authenticated Expo Web; duplicate lookup code compiles, and no customer write was submitted.",
         "remainingWork": "Review detail/address/balance controls when an approved disposable customer fixture is available.",
         "nextTask": "Continue with 03 Products and categories."
+      },
+      {
+        "module": "03 Products and categories",
+        "missingFunctionality": "Admin-only product list, search, filter, sort, detail, and category actions need visible interaction with a manager identity.",
+        "missingFields": "Prior field review found mobile product and category forms cover the inspected Web fields; confirm conditional tax and association fields during manager UI review.",
+        "implementationStatus": "PARTIAL — product forms are implemented; status and server sorting filters added. TypeScript passes; live product route is denied to the cashier role.",
+        "remainingWork": "Review product list/search/status/sorting, product create/edit/detail, and category list/form/reorder in Expo Web under a manager identity.",
+        "nextTask": "Continue Module 04 Units and alternative units while manager-only product interactions are blocked."
       }
     ],
     "ciSuspension": {
@@ -844,7 +853,7 @@
         }
       ]
     },
-    "implementationCommitSha": "1ae6bc3b91acca372d9954b3d75a280eea72f622",
+    "implementationCommitSha": "b2edf10461e3ca322e13c86c397f84257d03d288",
     "implementationRemoteVerified": true,
     "pushStatus": "PUSHED_AND_VERIFIED"
   }

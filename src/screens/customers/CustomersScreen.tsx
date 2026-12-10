@@ -11,9 +11,11 @@ import { AppButton, AppInput, AppSectionHeader, AppSelect } from '@/components/u
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { EntityRow } from '@/components/madar';
 import { FormError } from '@/components/forms';
+import { AppInlineAlert } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { CustomerDetailScreen } from '@/screens/customers/CustomerDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useCustomerPhoneLookup } from '@/hooks/useCustomerPhoneLookup';
 import { useListResource } from '@/hooks/useListResource';
 import { isTablet } from '@/constants/responsive';
 import type { Customer, DeliveryZone } from '@/types/api';
@@ -74,7 +76,8 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
     ...(lastOrderTo ? { last_order_to: lastOrderTo } : {}),
   }), [debounced, deliveryZoneId, filterBranchId, hasAddressFilter, hasDebtFilter, hasPointsFilter, hasWalletFilter, lastOrderFrom, lastOrderTo, viewMode]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Customer & Record<string, unknown>>(customersAPI.getAll, params);
-  const { control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<CustomerForm>({ resolver: zodResolver(schema), defaultValues: { name: '', phone: '', email: '', notes: '', credit_limit: '' } });
+  const { control, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm<CustomerForm>({ resolver: zodResolver(schema), defaultValues: { name: '', phone: '', email: '', notes: '', credit_limit: '' } });
+  const phoneMatch = useCustomerPhoneLookup(watch('phone') ?? '', open);
   const branchOptions = useMemo<SelectOption[]>(() => [
     { label: t('customers.create.selectBranch'), value: '' },
     ...branches.map((branch) => ({ label: branch.name, value: branch.id })),
@@ -155,6 +158,16 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
     setExtraPhones([]);
     setBranchId('');
     reset();
+  };
+
+  const openExistingCustomer = (id: number, name: string) => {
+    closeCreate();
+    if (tablet) {
+      setSelectedId(id);
+      setSelectedName(name);
+      return;
+    }
+    navigation.navigate('CustomerDetail', { id, name });
   };
 
   const clearFilters = () => {
@@ -250,6 +263,16 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
           <AppSectionHeader title={t('customers.create.title')} />
           <Controller control={control} name="name" render={({ field }) => <AppInput label={t('customers.create.name')} value={field.value} onChangeText={field.onChange} error={errors.name?.message ? t(errors.name.message) : undefined} />} />
           <Controller control={control} name="phone" render={({ field }) => <AppInput label={t('customers.create.phone')} value={field.value} onChangeText={field.onChange} error={errors.phone?.message ? t(errors.phone.message) : undefined} keyboardType="phone-pad" maxLength={20} />} />
+          {phoneMatch ? (
+            <View style={{ gap: spacing.sm }}>
+              <AppInlineAlert message={t(phoneMatch.kind === 'exact' ? 'customers.create.phoneExactMatch' : 'customers.create.phoneSimilarMatch')} />
+              <AppButton
+                title={t('customers.create.useExisting')}
+                variant="outline"
+                onPress={() => openExistingCustomer(phoneMatch.customer.id, phoneMatch.customer.name)}
+              />
+            </View>
+          ) : null}
           <Controller control={control} name="email" render={({ field }) => <AppInput label={t('customers.create.email')} value={field.value} onChangeText={field.onChange} error={errors.email?.message ? t(errors.email.message) : undefined} keyboardType="email-address" />} />
           <Controller control={control} name="credit_limit" render={({ field }) => <AppInput label={t('Credit limit')} value={field.value ?? ''} onChangeText={field.onChange} keyboardType="decimal-pad" placeholder={t('Credit limit optional')} />} />
           <Controller control={control} name="notes" render={({ field }) => <AppInput label={t('customers.create.notesOptional')} value={field.value ?? ''} onChangeText={field.onChange} multiline numberOfLines={3} />} />

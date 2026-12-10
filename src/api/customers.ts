@@ -16,6 +16,17 @@ export type CustomerOpenDebts = {
   credit_sales: { id: number; invoice_number?: string | null; remaining: number; sale_date?: string | null }[];
 };
 
+export type CustomerPhoneLookupCustomer = Pick<Customer, 'id' | 'name'> & {
+  phone?: string | null;
+};
+
+export type CustomerPhoneLookupData = {
+  exists: boolean;
+  exact_match: boolean;
+  customers: CustomerPhoneLookupCustomer[];
+  duplicate_phone_warning: string | null;
+};
+
 export type CustomerBalanceAdjustment = {
   amount: number;
   type: 'credit' | 'debit';
@@ -50,7 +61,7 @@ export const customersAPI = {
   updateAddress: (id: number, addressId: string, payload: Partial<CustomerAddress>) => put(`/customers/${id}/addresses/${addressId}`, payload),
   deleteAddress: (id: number, addressId: string) => del(`/customers/${id}/addresses/${addressId}`),
   setDefaultAddress: (id: number, addressId: string) => post(`/customers/${id}/addresses/${addressId}/default`),
-  lookupForPos: (phone: string) => get('/pos/customers/lookup', { phone }),
+  lookupForPos: (phone: string) => get<CustomerPhoneLookupData>('/pos/customers/lookup', { phone }),
   quickCreateForPos: (payload: CustomerPayload & { address?: Record<string, unknown> }) => post('/pos/customers/quick-create', payload),
   getOpenDebts: (id: number) => get<CustomerOpenDebts>(`/customers/${id}/open-debts`),
   recordDebtPayment: (

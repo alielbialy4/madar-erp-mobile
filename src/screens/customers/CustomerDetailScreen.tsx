@@ -10,8 +10,9 @@ import { walletAPI, type WalletTransaction } from '@/api/wallet';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { shiftsAPI } from '@/api/shifts';
 import { useBranchStore } from '@/store/branchStore';
+import { useCustomerPhoneLookup } from '@/hooks/useCustomerPhoneLookup';
 import { AppBadge, AppButton, AppInput, AppListItem, AppSectionHeader, AppSelect } from '@/components/ui';
-import { AppErrorState, ConfirmDialog } from '@/components/feedback';
+import { AppErrorState, AppInlineAlert, ConfirmDialog } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
@@ -146,6 +147,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const refreshRef = useRef<RefreshAction | null>(null);
   const rawId = route.params?.id;
   const id = Number(rawId ?? 0);
+  const phoneMatch = useCustomerPhoneLookup(editForm.phone, editOpen, id);
   const hasValidId = rawId !== undefined && rawId !== null && rawId !== '' && !Number.isNaN(id);
   const styles = useMemo(() => createStyles(), []);
 
@@ -679,6 +681,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         <View style={{ gap: spacing.md }}>
           <AppInput label={t('customers.create.name')} value={editForm.name} onChangeText={(value) => setEditForm((f) => ({ ...f, name: value }))} />
           <AppInput label={t('customers.create.phone')} value={editForm.phone} onChangeText={(value) => setEditForm((f) => ({ ...f, phone: value }))} keyboardType="phone-pad" maxLength={20} />
+          {phoneMatch ? <AppInlineAlert message={t(phoneMatch.kind === 'exact' ? 'customers.update.phoneExactMatch' : 'customers.update.phoneSimilarMatch')} /> : null}
           <AppInput label={t('customers.create.email')} value={editForm.email} onChangeText={(value) => setEditForm((f) => ({ ...f, email: value }))} keyboardType="email-address" />
           <AppInput label={t('Credit limit')} value={editForm.credit_limit} onChangeText={(value) => setEditForm((f) => ({ ...f, credit_limit: value }))} keyboardType="decimal-pad" placeholder={t('Credit limit optional')} />
           <AppInput label={t('customers.create.notes')} value={editForm.notes} onChangeText={(value) => setEditForm((f) => ({ ...f, notes: value }))} multiline numberOfLines={3} />

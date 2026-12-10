@@ -2,7 +2,7 @@ import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isRtl, sidebarAreaRtl } from '@/constants/layout';
-import { SIDEBAR_WIDTH } from '@/constants/sidebarLayout';
+import { SIDEBAR_BORDER, SIDEBAR_WIDTH } from '@/constants/sidebarLayout';
 import { useColors } from '@/hooks/useColors';
 import { SidebarPanel } from './SidebarPanel';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
@@ -29,8 +29,10 @@ export function PersistentTabletSidebar({
       style={{
         ...sidebarAreaRtl,
         width: SIDEBAR_WIDTH,
-        backgroundColor: c.surface,
-        ...(isRtl ? { borderLeftWidth: 1, borderLeftColor: c.borderSubtle } : { borderRightWidth: 1, borderRightColor: c.borderSubtle }),
+        backgroundColor: c.sidebar,
+        ...(isRtl
+          ? { borderLeftWidth: 1, borderLeftColor: SIDEBAR_BORDER }
+          : { borderRightWidth: 1, borderRightColor: SIDEBAR_BORDER }),
         paddingTop: insets.top,
         paddingBottom: insets.bottom,
       }}

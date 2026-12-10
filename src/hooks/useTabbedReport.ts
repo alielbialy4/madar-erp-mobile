@@ -29,13 +29,15 @@ export type TabbedFetchParams = {
   compare_to_date?: string;
 };
 
+import { dateToLocalDateString } from '@/utils/dateLocal';
+
 const PER_PAGE = 20;
 
 export function defaultTabbedFilters(): TabbedReportFilters {
   const to = new Date();
   const from = new Date();
   from.setMonth(from.getMonth() - 1);
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const fmt = (d: Date) => dateToLocalDateString(d);
   return {
     branch_id: '',
     warehouse_id: '',

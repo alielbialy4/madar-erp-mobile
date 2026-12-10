@@ -1,11 +1,15 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { BranchSwitcher } from '@/components/layout/BranchSwitcher';
 import { HeaderEndTools, HeaderGhostIcon } from '@/components/layout/header';
+import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
-import { flexRow } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
 import { HEADER_CHROME } from '@/constants/headerChrome';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
@@ -25,16 +29,21 @@ export function Navbar({
   menuAccessibilityLabel,
   activeTab,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const tier = getProductLayoutTier(width);
   const tablet = isProductTablet(tier);
   const compact = tier === 'compactPhone' || tier === 'phone';
-  /** Narrow phones: icon. Tablets / large phones: pill (must not shrink into sync). */
   const branchDensity = compact ? 'icon' : 'pill';
   const gap = tablet ? HEADER_CHROME.gapTablet : HEADER_CHROME.gapPhone;
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const quickSearchLabel = lang.startsWith('fr')
+    ? 'Recherche rapide...'
+    : lang.startsWith('en')
+      ? 'Quick search...'
+      : 'بحث سريع...';
 
   return (
     <View
@@ -46,7 +55,7 @@ export function Navbar({
             ? HEADER_CHROME.horizontalPaddingTablet
             : HEADER_CHROME.horizontalPaddingPhone,
           backgroundColor: c.surfaceHeader,
-          borderBottomColor: c.borderSubtle,
+          borderBottomColor: c.border,
         },
       ]}
     >
@@ -69,10 +78,33 @@ export function Navbar({
             selected={activeTab === 'POSTab'}
             onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
           />
+          {tablet && onOpenCommandPalette ? (
+            <Pressable
+              onPress={onOpenCommandPalette}
+              accessibilityRole="button"
+              accessibilityLabel={t('header.search')}
+              style={({ pressed }) => [
+                styles.quickSearchTrigger,
+                {
+                  backgroundColor: pressed ? c.surfaceHover : c.surfaceMuted,
+                  borderColor: c.border,
+                },
+              ]}
+            >
+              <MaterialIcons name="search" size={16} color={c.textMuted} />
+              <AppText style={[styles.quickSearchText, { color: c.textMuted }]} numberOfLines={1}>
+                {quickSearchLabel}
+              </AppText>
+              <View style={[styles.kbdPill, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <AppText translate={false} style={[styles.kbdText, { color: c.textCaption }]}>
+                  ⌘K
+                </AppText>
+              </View>
+            </Pressable>
+          ) : null}
         </View>
 
         <View style={[styles.endCluster, { gap }]}>
-          {/* shrink-0: branch must never collapse into the status/sync chip */}
           <View
             style={[
               styles.branchWrap,
@@ -82,7 +114,6 @@ export function Navbar({
             <BranchSwitcher density={branchDensity} />
           </View>
 
-          {/* Scroll when tools don't fit — prevents overlap onto the branch control */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -98,7 +129,7 @@ export function Navbar({
               showSeparators={tier === 'largeTablet'}
               include={
                 tablet
-                  ? undefined
+                  ? { search: false }
                   : {
                       language: false,
                       theme: false,
@@ -114,7 +145,10 @@ export function Navbar({
 }
 
 const styles = StyleSheet.create({
-  root: { borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 30 },
+  root: {
+    borderBottomWidth: 1,
+    zIndex: 30,
+  },
   row: {
     ...flexRow,
     minHeight: HEADER_CHROME.rowHeight,
@@ -126,6 +160,34 @@ const styles = StyleSheet.create({
     ...flexRow,
     alignItems: 'center',
     flexShrink: 0,
+  },
+  quickSearchTrigger: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    height: 36,
+    minWidth: 180,
+    maxWidth: 240,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    marginStart: spacing.xs,
+  },
+  quickSearchText: {
+    ...textStart,
+    flex: 1,
+    fontSize: 12.5,
+    fontFamily: fonts.medium,
+  },
+  kbdPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: radius.xs,
+    borderWidth: 1,
+  },
+  kbdText: {
+    fontSize: 10,
+    fontFamily: fonts.bold,
   },
   endCluster: {
     ...flexRow,

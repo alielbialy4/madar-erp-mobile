@@ -54,15 +54,39 @@ type Props = {
   onRetry: () => void;
 };
 
-export function BranchDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onApplyPreset, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
+export function BranchDashboardView({
+  data,
+  homeData,
+  dateRange,
+  allTime,
+  onChangeFrom,
+  onChangeTo,
+  onApplyPreset,
+  onToggleAllTime,
+  loading,
+  error,
+  shell,
+  navigation,
+  onRetry,
+}: Props) {
   const c = useColors();
   const language = useLocaleStore((s) => s.language);
   const copy =
     language === 'en'
       ? {
-          title: 'Branch Operations Dashboard',
-          subtitle: 'Track branch performance, active shift, and operational alerts.',
+          eyebrow: 'Branch Overview',
+          title: 'Operations Dashboard',
+          subtitle: 'Real-time branch KPIs, active shift status, dining occupancy, and operational alerts.',
           loadingSub: 'Loading branch metrics…',
+          activeBranch: 'Active Branch',
+          inactiveBranch: 'Inactive',
+          openShift: 'Shift Open',
+          noShift: 'No Open Shift',
+          noShiftDetail: 'Open a register shift before processing POS sales.',
+          lowStockAlert: 'low-stock items',
+          lowStockDetail: 'Review minimum stock thresholds before stockout.',
+          hallBusy: 'High dining occupancy',
+          tablesActive: 'active tables',
           pulse: "Today's Pulse",
           todayRev: "Today's Revenue",
           opsAvg: 'ops · avg',
@@ -71,51 +95,72 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
         }
       : language === 'fr'
         ? {
-            title: 'Tableau de bord de la succursale',
-            subtitle: 'Suivi de la performance, du quart actif et des alertes.',
+            eyebrow: 'Aperçu succursale',
+            title: 'Tableau de bord opérationnel',
+            subtitle: 'Indicateurs en temps réel, quart actif, salle et alertes opérationnelles.',
             loadingSub: 'Chargement des indicateurs…',
-            pulse: "Activité du jour",
+            activeBranch: 'Succursale active',
+            inactiveBranch: 'Inactive',
+            openShift: 'Quart ouvert',
+            noShift: 'Aucun quart ouvert',
+            noShiftDetail: 'Ouvrez un quart avant les ventes en caisse.',
+            lowStockAlert: 'articles en stock bas',
+            lowStockDetail: 'Vérifiez les seuils de réapprovisionnement.',
+            hallBusy: 'Salle presque pleine',
+            tablesActive: 'tables actives',
+            pulse: 'Activité du jour',
             todayRev: 'Revenus du jour',
             opsAvg: 'ventes · moy.',
             todaySales: 'Ventes du jour',
             monthRev: 'Revenus du mois',
           }
         : {
-            title: 'لوحة تشغيل الفرع',
-            subtitle: 'متابعة أداء الفرع، الوردية الحالية، والتنبيهات التشغيلية.',
+            eyebrow: 'تشغيل الفرع',
+            title: 'لوحة التحكم التشغيلية',
+            subtitle: 'متابعة أداء الفرع والمبيعات والوردية الحالية والتنبيهات التشغيلية.',
             loadingSub: 'جاري تحميل مؤشرات الفرع…',
+            activeBranch: 'فرع نشط',
+            inactiveBranch: 'غير نشط',
+            openShift: 'وردية مفتوحة',
+            noShift: 'لا وردية مفتوحة',
+            noShiftDetail: 'افتح وردية قبل متابعة عمليات نقاط البيع.',
+            lowStockAlert: 'منتج بمخزون منخفض',
+            lowStockDetail: 'راجع حدود التنبيه قبل نفاد المخزون.',
+            hallBusy: 'قاعة شبه ممتلئة',
+            tablesActive: 'طاولة نشطة',
             pulse: 'نبض اليوم',
             todayRev: 'إيرادات اليوم',
             opsAvg: 'عملية · متوسط',
             todaySales: 'مبيعات اليوم',
             monthRev: 'إيرادات الشهر',
           };
+
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
   const ds = useMemo(() => createDashboardStyles(c), [c]);
 
-  if (loading && !data) {
+  if (loading && !data && !homeData) {
     return (
       <View style={ds.page}>
         <DashboardHero
+          eyebrow={copy.eyebrow}
           title={copy.title}
           subtitle={copy.loadingSub}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading
           onRefresh={shell.onRefresh}
         />
-        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onApplyPreset={onApplyPreset} onToggleAllTime={onToggleAllTime} navigation={navigation} />
         <DashboardSkeleton variant="branch" />
       </View>
     );
   }
 
-  if (error && !data) {
+  if (error && !data && !homeData) {
     return <AppErrorState message={error} onRetry={onRetry} />;
   }
 
   const d = data ?? {};
-  if (d.error) {
+  if (d.error && !homeData) {
     const msg = d.error === 'Branch not found' ? 'الفرع غير موجود' : String(d.error);
     return <AppErrorState message={msg} onRetry={onRetry} />;
   }
@@ -133,18 +178,25 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
   const monthRev = Number(kpis.month_revenue ?? 0);
   const activeTables = Number((dining as { active_tables?: number }).active_tables ?? 0);
   const totalTables = Number((dining as { total_tables?: number }).total_tables ?? 0);
+  const hasHomeParity = Boolean(homeData?.sales?.kpis);
 
   const scopeBadges = (
     <>
-      <DashboardScopePill variant="hero" label={`${branch.name ?? '—'} · ${branch.code ?? '—'}`} dotColor={c.accent} />
+      {branch.name ? (
+        <DashboardScopePill
+          variant="hero"
+          label={`${branch.name}${branch.code ? ` · ${branch.code}` : ''}`}
+          dotColor={c.accent}
+        />
+      ) : null}
       <DashboardScopePill
         variant="hero"
-        label={branch.status === 'active' ? 'فرع نشط' : 'غير نشط'}
+        label={branch.status === 'active' ? copy.activeBranch : copy.inactiveBranch}
         dotColor={branch.status === 'active' ? c.success : c.danger}
       />
       <DashboardScopePill
         variant="hero"
-        label={shift ? 'وردية مفتوحة' : 'لا وردية'}
+        label={shift ? copy.openShift : copy.noShift}
         dotColor={shift ? c.success : c.warning}
       />
     </>
@@ -157,8 +209,8 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
     !shift
       ? {
           id: 'no-shift',
-          title: 'لا توجد وردية مفتوحة',
-          detail: 'افتح وردية قبل متابعة عمليات نقاط البيع.',
+          title: copy.noShift,
+          detail: copy.noShiftDetail,
           tone: 'warning' as const,
           onPress: navigateShifts,
         }
@@ -166,8 +218,8 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
     lowStock.length > 0
       ? {
           id: 'low-stock',
-          title: `${numberText(lowStock.length)} منتج بمخزون منخفض`,
-          detail: 'راجع حدود التنبيه قبل نفاد المخزون.',
+          title: `${numberText(lowStock.length)} ${copy.lowStockAlert}`,
+          detail: copy.lowStockDetail,
           tone: 'warning' as const,
           onPress: navigateProducts,
         }
@@ -175,8 +227,8 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
     totalTables > 0 && activeTables / totalTables >= 0.85
       ? {
           id: 'dining-pressure',
-          title: 'قاعة شبه ممتلئة',
-          detail: `${numberText(activeTables)} / ${numberText(totalTables)} طاولة نشطة`,
+          title: copy.hallBusy,
+          detail: `${numberText(activeTables)} / ${numberText(totalTables)} ${copy.tablesActive}`,
           tone: 'info' as const,
         }
       : null,
@@ -191,6 +243,7 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
   return (
     <View style={ds.page}>
       <DashboardHero
+        eyebrow={copy.eyebrow}
         title={copy.title}
         subtitle={copy.subtitle}
         scopeBadges={scopeBadges}
@@ -198,6 +251,8 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
         isLoading={shell.isLoading}
         onRefresh={shell.onRefresh}
       />
+
+      <AttentionBand items={attentionItems} />
 
       <DashboardHomeParityPanel
         data={homeData}
@@ -210,127 +265,124 @@ export function BranchDashboardView({ data, homeData, dateRange, allTime, onChan
         navigation={navigation}
       />
 
-      <MadarSection title={copy.pulse}>
-        <MetricBlock
-          label={copy.todayRev}
-          value={money(revenue)}
-          hint={`${numberText(salesCount)} ${copy.opsAvg} ${money(avgOrder)}`}
-          level="A"
-          tone="positive"
-        />
-        <View style={styles.secondaryRow}>
-          <MetricBlock
-            label={copy.todaySales}
-            value={numberText(salesCount)}
-            level="C"
-            style={styles.secondaryMetric}
-          />
-          <MetricBlock
-            label={copy.monthRev}
-            value={money(monthRev)}
-            level="C"
-            style={styles.secondaryMetric}
-          />
-        </View>
-      </MadarSection>
-
-      <AttentionBand items={attentionItems} />
-
-      <View style={isTablet ? ds.widgetGridTablet : ds.widgetStack}>
-        {homeData?.sales?.daily === undefined ? (
-          <View style={isTablet ? ds.widgetMain : undefined}>
-            <RevenueTrendChart
-              days={trend.days ?? []}
-              revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
-              title="اتجاه الإيرادات"
-              hint="آخر 14 يومًا على مستوى الفرع."
-              badge="14 يوم"
-              variant="line"
-              compact
-            />
-          </View>
-        ) : null}
-        <View style={isTablet ? ds.widgetSide : undefined}>
+      {/* Active Shift & Dining Hall Operational Panels */}
+      <View style={isTablet ? styles.opsGridTablet : styles.opsStack}>
+        <View style={isTablet ? styles.opsCell : undefined}>
           <DashboardShiftPanel shift={shift} onOpenShift={navigateShifts} onManageShifts={navigateShifts} />
+        </View>
+        <View style={isTablet ? styles.opsCell : undefined}>
           <DashboardDiningPanel dining={dining as { active_tables?: number; total_tables?: number }} />
         </View>
       </View>
 
-      {!isTablet ? (
+      {/* Fallback operational widgets only when DashboardHomeData is unavailable */}
+      {!hasHomeParity ? (
         <>
-          <DashboardShiftPanel shift={shift} onOpenShift={navigateShifts} onManageShifts={navigateShifts} />
-          <DashboardDiningPanel dining={dining as { active_tables?: number; total_tables?: number }} />
+          <MadarSection title={copy.pulse}>
+            <MetricBlock
+              label={copy.todayRev}
+              value={money(revenue)}
+              hint={`${numberText(salesCount)} ${copy.opsAvg} ${money(avgOrder)}`}
+              level="A"
+              tone="positive"
+            />
+            <View style={styles.secondaryRow}>
+              <MetricBlock
+                label={copy.todaySales}
+                value={numberText(salesCount)}
+                level="C"
+                style={styles.secondaryMetric}
+              />
+              <MetricBlock
+                label={copy.monthRev}
+                value={money(monthRev)}
+                level="C"
+                style={styles.secondaryMetric}
+              />
+            </View>
+          </MadarSection>
+
+          <RevenueTrendChart
+            days={trend.days ?? []}
+            revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
+            title="اتجاه الإيرادات"
+            hint="آخر 14 يومًا على مستوى الفرع."
+            badge="14 يوم"
+            variant="line"
+            compact
+          />
+
+          <View style={isTablet ? ds.dataGridTablet : styles.opsStack}>
+            <View style={isTablet ? ds.dataGridCell : undefined}>
+              <DashboardListCard
+                title="آخر المبيعات"
+                hint="أحدث العمليات على الفرع"
+                sectionIcon="receipt"
+                badge={`${recentSales.length} سجل`}
+                items={recentSales.map((s, i) => ({
+                  id: String(s.id ?? i),
+                  title: String(s.invoice_number ?? s.id ?? '—'),
+                  subtitle: String(s.customer_name ?? 'عميل نقدي'),
+                  meta: money(s.total ?? 0),
+                  badge: s.status === 'completed' ? 'مكتملة' : 'معلقة',
+                  badgeTone: s.status === 'completed' ? 'success' : 'warning',
+                  icon: 'receipt',
+                  iconTone: 'accent',
+                  onPress: s.id
+                    ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(s.id) } })
+                    : undefined,
+                }))}
+                emptyMessage="لا توجد مبيعات حديثة."
+              />
+            </View>
+            <View style={isTablet ? ds.dataGridCell : undefined}>
+              <DashboardDataTable
+                title="مخزون منخفض"
+                hint="منتجات تحت حد التنبيه"
+                badge={`${lowStock.length}`}
+                badgeTone="warning"
+                columns={[
+                  { key: 'name', label: 'المنتج', flex: 1.2 },
+                  { key: 'qty', label: 'الكمية', align: 'center', width: 80 },
+                  { key: 'threshold', label: 'الحد', align: 'center', width: 80 },
+                  { key: 'status', label: 'الحالة', align: 'center', width: 88 },
+                ]}
+                rows={
+                  lowStock.length > 0
+                    ? lowStock.map((p) => {
+                        const qty = Number(p.stock_quantity ?? 0);
+                        return {
+                          name: String(p.name ?? '—'),
+                          qty: numberText(qty),
+                          threshold: numberText(p.min_stock_alert ?? 0),
+                          status: <StockStatusBadge quantity={qty} />,
+                        };
+                      })
+                    : [{ name: '—', qty: '—', threshold: '—', status: 'لا تنبيهات' }]
+                }
+                emptyMessage="لا توجد منتجات منخفضة."
+              />
+            </View>
+          </View>
         </>
       ) : null}
-
-      <View style={isTablet ? ds.dataGridTablet : undefined}>
-        <View style={isTablet ? ds.dataGridCell : undefined}>
-          <DashboardListCard
-            title="آخر المبيعات"
-            hint="أحدث العمليات على الفرع"
-            sectionIcon="receipt"
-            badge={`${recentSales.length} سجل`}
-            items={recentSales.map((s, i) => ({
-              id: String(s.id ?? i),
-              title: String(s.invoice_number ?? s.id ?? '—'),
-              subtitle: String(s.customer_name ?? 'عميل نقدي'),
-              meta: money(s.total ?? 0),
-              badge: s.status === 'completed' ? 'مكتملة' : 'معلقة',
-              badgeTone: s.status === 'completed' ? 'success' : 'warning',
-              icon: 'receipt',
-              iconTone: 'accent',
-              onPress: s.id
-                ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(s.id) } })
-                : undefined,
-            }))}
-            emptyMessage="لا توجد مبيعات حديثة."
-          />
-        </View>
-        <View style={isTablet ? ds.dataGridCell : undefined}>
-          <DashboardDataTable
-            title="مخزون منخفض"
-            hint="منتجات تحت حد التنبيه"
-            badge={`${lowStock.length}`}
-            badgeTone="warning"
-            columns={[
-              { key: 'name', label: 'المنتج', flex: 1.2 },
-              { key: 'qty', label: 'الكمية', align: 'center', width: 80 },
-              { key: 'threshold', label: 'الحد', align: 'center', width: 80 },
-              { key: 'status', label: 'الحالة', align: 'center', width: 88 },
-            ]}
-            rows={
-              lowStock.length > 0
-                ? lowStock.map((p) => {
-                    const qty = Number(p.stock_quantity ?? 0);
-                    return {
-                      name: String(p.name ?? '—'),
-                      qty: numberText(qty),
-                      threshold: numberText(p.min_stock_alert ?? 0),
-                      status: <StockStatusBadge quantity={qty} />,
-                    };
-                  })
-                : [{ name: '—', qty: '—', threshold: '—', status: 'لا تنبيهات' }]
-            }
-            onRowPress={lowStock.length > 0
-              ? (_row, idx) => {
-                  const item = lowStock[idx];
-                  if (item?.id) {
-                    navigation.navigate('ProductsTab', {
-                      screen: 'ProductDetail',
-                      params: { id: Number(item.id), name: String(item.name ?? '') },
-                    });
-                  }
-                }
-              : undefined}
-            emptyMessage="لا توجد منتجات منخفضة."
-          />
-        </View>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  opsGridTablet: {
+    ...flexRow,
+    gap: spacing.lg,
+    alignItems: 'stretch',
+  },
+  opsCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  opsStack: {
+    gap: spacing.lg,
+  },
   secondaryRow: {
     ...flexRow,
     gap: spacing.md,

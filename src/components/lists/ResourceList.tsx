@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { FlatList, ListRenderItem, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, ListRenderItem, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 
@@ -21,12 +22,31 @@ type Props<T> = {
   noPadding?: boolean;
 };
 
-export function ResourceList<T>({ data, loading, error, refreshing, onRefresh, onEndReached, renderItem, keyExtractor, emptyTitle, emptyCtaLabel, onEmptyCta, noPadding }: Props<T>) {
+export function ResourceList<T>({
+  data,
+  loading,
+  error,
+  refreshing,
+  onRefresh,
+  onEndReached,
+  renderItem,
+  keyExtractor,
+  emptyTitle,
+  emptyCtaLabel,
+  onEmptyCta,
+  noPadding,
+}: Props<T>) {
   const tabBarInset = useTabBarBottomInset(spacing.lg);
   const c = useColors();
-  const styles = useMemo(() => createStyles(c), [c]);
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
+  const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
   const contentStyle = useMemo(
-    () => [styles.content, { paddingBottom: tabBarInset }, noPadding ? styles.noPadding : undefined],
+    () => [
+      styles.content,
+      { paddingBottom: tabBarInset + spacing.md },
+      noPadding ? styles.noPadding : undefined,
+    ],
     [noPadding, tabBarInset, styles],
   );
 
@@ -38,20 +58,52 @@ export function ResourceList<T>({ data, loading, error, refreshing, onRefresh, o
       data={data}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
+      style={styles.list}
       contentContainerStyle={contentStyle}
       ItemSeparatorComponent={() => <View style={styles.gap} />}
-      refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} /> : undefined}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} />
+        ) : undefined
+      }
       onEndReached={onEndReached}
       onEndReachedThreshold={0.4}
-      ListEmptyComponent={<AppEmptyState title={emptyTitle || 'لا توجد بيانات'} ctaLabel={emptyCtaLabel} onCtaPress={onEmptyCta} />}
+      ListEmptyComponent={
+        <View style={styles.emptyCard}>
+          <AppEmptyState title={emptyTitle} ctaLabel={emptyCtaLabel} onCtaPress={onEmptyCta} />
+        </View>
+      }
     />
   );
 }
 
-function createStyles(_c: AppColors) {
+function createStyles(c: AppColors, tablet: boolean) {
   return StyleSheet.create({
-    content: { padding: spacing.lg, paddingBottom: spacing.xxxl, flexGrow: 1 },
-    noPadding: { padding: 0 },
-    gap: { height: 0 },
+    list: {
+      flex: 1,
+    },
+    content: {
+      width: '100%',
+      maxWidth: 1280,
+      alignSelf: 'center',
+      paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+      paddingTop: spacing.xs,
+      flexGrow: 1,
+    },
+    noPadding: {
+      paddingHorizontal: 0,
+      paddingTop: 0,
+    },
+    gap: {
+      height: 0,
+    },
+    emptyCard: {
+      backgroundColor: c.surface,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      paddingVertical: spacing.xl,
+      marginTop: spacing.xs,
+    },
   });
 }

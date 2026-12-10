@@ -60,8 +60,10 @@ function paymentLabel(row: SupplierPaymentRow) {
   return method || type || 'دفعة';
 }
 
+import { todayLocalDateString } from '@/utils/dateLocal';
+
 function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
+  return todayLocalDateString();
 }
 
 export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {

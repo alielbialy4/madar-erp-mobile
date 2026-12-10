@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useColors } from '@/hooks/useColors';
 import { radius } from '@/constants/spacing';
@@ -12,14 +12,43 @@ type Props = {
   color?: string;
   variant?: 'default' | 'primary' | 'danger' | 'ghost';
   accessibilityLabel?: string;
-  style?: any;
+  style?: StyleProp<ViewStyle>;
 };
 
-export function AppIconButton({ icon, onPress, disabled, size = 22, color, variant = 'default', accessibilityLabel, style }: Props) {
+export function AppIconButton({
+  icon,
+  onPress,
+  disabled,
+  size = 20,
+  color,
+  variant = 'default',
+  accessibilityLabel,
+  style,
+}: Props) {
   const c = useColors();
-  const iconColor = color ?? (variant === 'primary' ? c.accent : variant === 'danger' ? c.danger : c.text);
-  const bg = variant === 'primary' ? c.softPrimary : variant === 'danger' ? c.softDanger : 'transparent';
-  const border = variant === 'primary' ? c.softPrimaryBorder : variant === 'danger' ? c.softDangerBorder : 'transparent';
+  const iconColor =
+    color ??
+    (variant === 'primary'
+      ? c.accent
+      : variant === 'danger'
+        ? c.danger
+        : c.textMuted);
+  const bg =
+    variant === 'primary'
+      ? c.softPrimary
+      : variant === 'danger'
+        ? c.softDanger
+        : variant === 'default'
+          ? c.surface
+          : 'transparent';
+  const border =
+    variant === 'primary'
+      ? c.softPrimaryBorder
+      : variant === 'danger'
+        ? c.softDangerBorder
+        : variant === 'default'
+          ? c.border
+          : 'transparent';
 
   return (
     <Pressable
@@ -29,9 +58,9 @@ export function AppIconButton({ icon, onPress, disabled, size = 22, color, varia
       onPress={onPress}
       style={({ pressed }) => [
         {
-          width: 40,
-          height: 40,
-          borderRadius: radius.lg,
+          width: 38,
+          height: 38,
+          borderRadius: radius.button,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: pressed ? c.surfaceMuted : bg,

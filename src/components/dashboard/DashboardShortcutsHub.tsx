@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppSearchField } from '@/components/ui/AppSearchField';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -11,18 +12,19 @@ import { useBranchStore } from '@/store/branchStore';
 import { useLocaleStore } from '@/store/localeStore';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
+import { elevation } from '@/constants/elevation';
 import { useTu } from '@/i18n/useTu';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
+import { chevronForwardIcon } from '@/utils/rtl';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
 
 function shortcutColumns(width: number): number {
-  if (width >= 1100) return 4;
-  if (width >= 800) return 3;
-  if (width >= 520) return 2;
+  if (width >= 1120) return 4;
+  if (width >= 820) return 3;
   return 2;
 }
 
@@ -41,17 +43,6 @@ export function DashboardShortcutsHub({ navigation }: Props) {
   const { can, hasFeature } = usePermissions();
   const [query, setQuery] = useState('');
 
-  const tonePalette = useMemo(
-    () => [
-      { border: c.softPrimaryBorder, bg: c.softPrimary, fg: c.accent },
-      { border: c.softSuccessBorder, bg: c.softSuccess, fg: c.success },
-      { border: c.softWarningBorder, bg: c.softWarning, fg: c.warning },
-      { border: c.softNeutralBorder, bg: c.softNeutral, fg: c.text },
-      { border: c.border, bg: c.surfaceMuted, fg: c.textMuted },
-    ],
-    [c],
-  );
-
   const groups = useMemo(
     () =>
       buildDashboardShortcutGroups(
@@ -68,63 +59,73 @@ export function DashboardShortcutsHub({ navigation }: Props) {
 
   if (groups.length === 0) return null;
 
+  const basisPercent = columns === 4 ? '23.5%' : columns === 3 ? '31.5%' : '47.5%';
+
   return (
     <View style={styles.section}>
-      <View style={[styles.topRow, flexRow]}>
-        <Text style={[styles.title, { color: c.text }]}>{tx('dashboard.shortcuts.title')}</Text>
-        <View style={styles.searchWrap}>
-          <AppSearchField compact value={query} onChangeText={setQuery} placeholder={tx('بحث...')} />
+      <View style={[styles.hubCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }, elevation(c, 'sm')]}>
+        <View style={[styles.topRow, { borderBottomColor: c.borderSubtle }]}>
+          <View style={styles.titleBlock}>
+            <Text style={[styles.title, { color: c.text }]}>{tx('dashboard.shortcuts.title')}</Text>
+          </View>
+          <View style={styles.searchWrap}>
+            <AppSearchField compact value={query} onChangeText={setQuery} />
+          </View>
         </View>
-      </View>
 
-      <View style={[styles.hubCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-        {filtered.length === 0 ? (
-          <Text style={[styles.noResults, { color: c.textMuted }]}>{tx('لا توجد نتائج مطابقة.')}</Text>
-        ) : (
-          filtered.map((group, gIdx) => (
-            <View key={group.id} style={styles.group}>
-              <View style={[styles.groupHeader, flexRow]}>
-                <Text style={[styles.groupTitle, { color: c.text }]}>{group.title}</Text>
-                <View style={[styles.groupCount, { backgroundColor: c.surfaceMuted }]}>
-                  <Text style={[styles.groupCountText, { color: c.textMuted }]}>{group.items.length}</Text>
+        <View style={styles.groupsBody}>
+          {filtered.length === 0 ? (
+            <Text style={[styles.noResults, { color: c.textMuted }]}>{tx('لا توجد نتائج مطابقة.')}</Text>
+          ) : (
+            filtered.map((group) => (
+              <View key={group.id} style={styles.group}>
+                <View style={styles.groupHeader}>
+                  <Text style={[styles.groupTitle, { color: c.textMuted }]}>{group.title}</Text>
+                  <View style={[styles.groupCount, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                    <Text translate={false} style={[styles.groupCountText, { color: c.textMuted }]}>
+                      {group.items.length}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.grid}>
+                  {group.items.map((item) => {
+                    const iconName = resolveSidebarIcon(item.icon);
+                    return (
+                      <Pressable
+                        key={item.id}
+                        onPress={() => navigateSidebarAction(navigation, item.nav)}
+                        style={({ pressed }) => [
+                          styles.shortcutCard,
+                          {
+                            flexBasis: basisPercent as `${number}%`,
+                            borderColor: pressed ? c.softPrimaryBorder : c.borderSubtle,
+                            backgroundColor: pressed ? c.softPrimary : c.surfaceMuted,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={item.label}
+                      >
+                        <View
+                          style={[
+                            styles.shortcutIcon,
+                            { borderColor: c.softPrimaryBorder, backgroundColor: c.softPrimary },
+                          ]}
+                        >
+                          <AppIcon name={iconName} size={16} color={c.accent} weight="duotone" />
+                        </View>
+                        <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={2}>
+                          {item.label}
+                        </Text>
+                        <MaterialIcons name={chevronForwardIcon()} size={15} color={c.textCaption} />
+                      </Pressable>
+                    );
+                  })}
                 </View>
               </View>
-              <View style={styles.grid}>
-                {group.items.map((item, idx) => {
-                  const tone = tonePalette[(gIdx + idx) % tonePalette.length]!;
-                  const iconName = resolveSidebarIcon(item.icon);
-                  const colWidth = 100 / columns;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => navigateSidebarAction(navigation, item.nav)}
-                      style={({ pressed }) => [
-                        styles.shortcutCard,
-                        flexRow,
-                        {
-                          width: `${colWidth}%` as `${number}%`,
-                          maxWidth: `${colWidth}%` as `${number}%`,
-                          borderColor: tone.border,
-                          backgroundColor: tone.bg,
-                        },
-                        pressed && { opacity: 0.88 },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={item.label}
-                    >
-                      <View style={[styles.shortcutIcon, { borderColor: tone.border, backgroundColor: c.surface }]}>
-                        <AppIcon name={iconName} size={16} color={tone.fg} weight="duotone" />
-                      </View>
-                      <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={2}>
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ))
-        )}
+            ))
+          )}
+        </View>
       </View>
     </View>
   );
@@ -132,84 +133,93 @@ export function DashboardShortcutsHub({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   section: {
-    gap: spacing.sm,
     width: '100%',
   },
+  hubCard: {
+    borderRadius: radius.card,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
   topRow: {
+    ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: spacing.md,
     flexWrap: 'wrap',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+  },
+  titleBlock: {
+    flexShrink: 0,
   },
   title: {
     ...textStart,
-    fontSize: typography.body,
+    fontSize: typography.cardTitle,
     fontFamily: fonts.bold,
-    flexShrink: 0,
   },
   searchWrap: {
     flex: 1,
-    minWidth: 160,
-    maxWidth: 280,
+    minWidth: 180,
+    maxWidth: 300,
   },
-  hubCard: {
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    padding: spacing.sm,
-    gap: spacing.sm,
+  groupsBody: {
+    padding: spacing.lg,
+    gap: spacing.lg,
   },
   noResults: {
-    ...textStart,
     textAlign: 'center',
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
     fontSize: typography.small,
-    fontFamily: fonts.regular,
+    fontFamily: fonts.medium,
   },
   group: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   groupHeader: {
+    ...flexRow,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
+    gap: spacing.xs + 2,
   },
   groupTitle: {
     ...textStart,
-    flex: 1,
-    fontSize: typography.small,
+    fontSize: 11.5,
     fontFamily: fonts.bold,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
   },
   groupCount: {
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.xs + 2,
+    borderWidth: 1,
+    paddingHorizontal: 7,
     paddingVertical: 1,
   },
   groupCountText: {
-    fontSize: 9,
+    fontSize: 10,
     fontFamily: fonts.bold,
   },
   grid: {
-    flexDirection: 'row',
+    ...flexRow,
     flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   shortcutCard: {
-    minHeight: 40,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing.sm,
+    ...flexRow,
+    flexGrow: 1,
+    minWidth: 146,
+    minHeight: 46,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs + 2,
-    gap: spacing.xs,
+    gap: spacing.sm,
     alignItems: 'center',
-    marginBottom: spacing.xs,
   },
   shortcutIcon: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -217,8 +227,8 @@ const styles = StyleSheet.create({
   shortcutLabel: {
     ...textStart,
     flex: 1,
-    fontSize: 11,
+    fontSize: 12.5,
     fontFamily: fonts.bold,
-    lineHeight: 14,
+    lineHeight: 16,
   },
 });

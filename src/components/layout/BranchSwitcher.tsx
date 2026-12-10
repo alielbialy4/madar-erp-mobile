@@ -109,7 +109,7 @@ type BranchSwitcherProps = {
 };
 
 export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const c = useColors();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -171,7 +171,19 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
       setSwitching(true);
       try {
         await switchBranch(branchId);
-        toast.success(branchId ? 'تم تحديث الفرع' : 'تم التحويل إلى العرض العام');
+        const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+        const msg = branchId
+          ? lang.startsWith('fr')
+            ? 'Succursale mise à jour'
+            : lang.startsWith('en')
+              ? 'Branch updated'
+              : 'تم تحديث الفرع'
+          : lang.startsWith('fr')
+            ? 'Basculé vers la vue globale'
+            : lang.startsWith('en')
+              ? 'Switched to Global View'
+              : 'تم التحويل إلى العرض العام';
+        toast.success(msg);
         setOpen(false);
         setSearch('');
       } catch (err) {
@@ -180,7 +192,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         setSwitching(false);
       }
     },
-    [switchBranch, switching, toast],
+    [i18n.language, i18n.resolvedLanguage, switchBranch, switching, toast],
   );
 
   const iconWell = (
@@ -253,8 +265,8 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
     !iconOnly && pillWidth ? { width: pillWidth } : null,
     !iconOnly && showSubtitle ? styles.pillTwoLine : styles.pillSingleLine,
     {
-      backgroundColor: isGlobal ? c.primarySoftMuted : c.surface,
-      borderColor: open ? c.primarySoftBorder : c.borderSubtle,
+      backgroundColor: isGlobal ? c.softPrimary : c.surfaceMuted,
+      borderColor: open ? c.accent : isGlobal ? c.softPrimaryBorder : c.border,
       opacity: branchLoading ? 0.75 : 1,
       zIndex: 1,
     },
@@ -351,8 +363,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: HEADER_CHROME.pillPaddingX,
-    borderRadius: HEADER_CHROME.pillRadius,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    borderWidth: 1,
     maxWidth: HEADER_CHROME.pillMaxWidth,
     overflow: 'hidden',
   },

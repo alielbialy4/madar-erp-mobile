@@ -5,6 +5,7 @@ import { callReportApi, type ReportsApiKey } from '@/api/reports';
 import type { ReportDefinition, ReportFilters } from '@/reports/types';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { dateToLocalDateString } from '@/utils/dateLocal';
 import { metricValue, normalizeMetrics, reportPagination, reportSummary } from '@/utils/reportNormalizers';
 
 function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, page: number): Record<string, string | number | boolean | (string | number)[] | undefined> {
@@ -306,7 +307,7 @@ export function defaultReportFilters(): ReportFilters {
   const to = new Date();
   const from = new Date();
   from.setMonth(from.getMonth() - 1);
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const fmt = (d: Date) => dateToLocalDateString(d);
   return {
     from_date: fmt(from),
     to_date: fmt(to),

@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
-import { AppButton, AppInput, AppSelect, AppText } from '@/components/ui';
+import { AppButton, AppInput, AppSegmentedControl, AppSelect } from '@/components/ui';
+import { SwitchRow } from '@/components/forms/FormSection';
 import type { ReportDefinition, ReportFilters } from '@/reports/types';
 import { defaultReportFilters } from '@/hooks/useReport';
 import { useReportFilterOptions } from '@/hooks/useReportFilterOptions';
 import { useBranchStore } from '@/store/branchStore';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { ReportDateRangePicker } from './ReportDateRangePicker';
 import { ReportBranchFilter } from './ReportBranchFilter';
@@ -93,7 +95,11 @@ const WALLET_TYPE_OPTIONS = [
   { value: 'adjustment', label: 'تسوية' },
 ];
 
-const PER_PAGE_OPTIONS = ['25', '50', '100'];
+const PER_PAGE_OPTIONS = [
+  { value: '25', label: '25 صف' },
+  { value: '50', label: '50 صف' },
+  { value: '100', label: '100 صف' },
+];
 
 type Props = {
   visible: boolean;
@@ -130,44 +136,69 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
     setDraft(base);
   };
 
-  const optionButtons = (label: string, items: { id: string; label: string }[], selected: string, onSelect: (id: string) => void) => (
-    <View style={{ gap: spacing.sm }}>
-      <AppText style={{ fontWeight: '600' }}>{label}</AppText>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, flexDirection: 'row' }}>
-        <AppButton variant={!selected ? 'primary' : 'secondary'} title="الكل" size="sm" onPress={() => onSelect('')} />
-        {items.map((item) => (
-          <AppButton
-            key={item.id}
-            variant={selected === item.id ? 'primary' : 'secondary'}
-            title={item.label}
-            size="sm"
-            onPress={() => onSelect(selected === item.id ? '' : item.id)}
-          />
-        ))}
-      </ScrollView>
-    </View>
-  );
+  const toSelectOpts = (items: { id: string; label: string }[]) => [
+    { value: '', label: 'الكل' },
+    ...items.map((item) => ({ value: item.id, label: item.label })),
+  ];
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose}>
-      <View style={{ gap: spacing.lg, paddingBottom: spacing.md }}>
-        <AppText style={{ fontWeight: '700', fontSize: 18 }}>تصفية التقرير</AppText>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="تصفية التقرير"
+      subtitle={definition.title}
+      size="form"
+      footer={
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <AppButton title="إعادة ضبط" variant="outline" onPress={reset} style={{ flex: 1 }} />
+          <AppButton title="تطبيق التصفية" onPress={apply} style={{ flex: 1 }} />
+        </View>
+      }
+    >
+      <View style={{ gap: spacing.md }}>
         {definition.filters.includes('dateRange') ? (
           <ReportDateRangePicker
+            title="الفترة الزمنية"
             fromDate={draft.from_date}
             toDate={draft.to_date}
             onChangeFrom={(v) => patch({ from_date: v })}
             onChangeTo={(v) => patch({ to_date: v })}
+            onApplyRange={(from_date, to_date) => patch({ from_date, to_date })}
           />
         ) : null}
+
         {definition.filters.includes('branch') ? (
           <ReportBranchFilter branchId={draft.branch_id} onChange={(branch_id) => patch({ branch_id })} />
         ) : null}
-        {definition.filters.includes('warehouse') ? optionButtons('المستودع', options.warehouses, draft.warehouse_id, (warehouse_id) => patch({ warehouse_id })) : null}
-        {definition.filters.includes('category') ? optionButtons('التصنيف', options.categories, draft.category_id, (category_id) => patch({ category_id })) : null}
+
+        {definition.filters.includes('warehouse') ? (
+          <AppSelect
+            label="المستودع"
+            value={draft.warehouse_id}
+            options={toSelectOpts(options.warehouses)}
+            onChange={(warehouse_id) => patch({ warehouse_id })}
+          />
+        ) : null}
+
+        {definition.filters.includes('category') ? (
+          <AppSelect
+            label="التصنيف"
+            value={draft.category_id}
+            options={toSelectOpts(options.categories)}
+            onChange={(category_id) => patch({ category_id })}
+          />
+        ) : null}
+
         {definition.filters.includes('product') ? (
           <>
-            {options.products.length ? optionButtons('المنتج', options.products.slice(0, 24), draft.product_id, (product_id) => patch({ product_id })) : null}
+            {options.products.length ? (
+              <AppSelect
+                label="المنتج"
+                value={draft.product_id}
+                options={toSelectOpts(options.products)}
+                onChange={(product_id) => patch({ product_id })}
+              />
+            ) : null}
             <AppInput
               label="معرف المنتج"
               value={draft.product_id}
@@ -177,15 +208,51 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             />
           </>
         ) : null}
-        {definition.filters.includes('customer') ? optionButtons('العميل', options.customers.slice(0, 30), draft.customer_id, (customer_id) => patch({ customer_id })) : null}
-        {definition.filters.includes('supplier') ? optionButtons('المورد', options.suppliers.slice(0, 30), draft.supplier_id, (supplier_id) => patch({ supplier_id })) : null}
-        {definition.filters.includes('cashier') ? optionButtons('الكاشير', options.cashiers, draft.cashier_id, (cashier_id) => patch({ cashier_id })) : null}
+
+        {definition.filters.includes('customer') ? (
+          <AppSelect
+            label="العميل"
+            value={draft.customer_id}
+            options={toSelectOpts(options.customers)}
+            onChange={(customer_id) => patch({ customer_id })}
+          />
+        ) : null}
+
+        {definition.filters.includes('supplier') ? (
+          <AppSelect
+            label="المورد"
+            value={draft.supplier_id}
+            options={toSelectOpts(options.suppliers)}
+            onChange={(supplier_id) => patch({ supplier_id })}
+          />
+        ) : null}
+
+        {definition.filters.includes('cashier') ? (
+          <AppSelect
+            label="الكاشير"
+            value={draft.cashier_id}
+            options={toSelectOpts(options.cashiers)}
+            onChange={(cashier_id) => patch({ cashier_id })}
+          />
+        ) : null}
+
         {definition.filters.includes('search') ? (
-          <AppInput label="بحث" value={draft.search} onChangeText={(search) => patch({ search })} placeholder="اسم أو باركود" />
+          <AppInput
+            label="بحث"
+            value={draft.search}
+            onChangeText={(search) => patch({ search })}
+            placeholder="اسم أو باركود"
+          />
         ) : null}
+
         {definition.filters.includes('couponCode') ? (
-          <AppInput label="كود الكوبون" value={draft.coupon_code} onChangeText={(coupon_code) => patch({ coupon_code })} />
+          <AppInput
+            label="كود الكوبون"
+            value={draft.coupon_code}
+            onChangeText={(coupon_code) => patch({ coupon_code })}
+          />
         ) : null}
+
         {definition.filters.includes('status') ? (
           <AppSelect
             label="الحالة"
@@ -194,6 +261,7 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             onChange={(status) => patch({ status })}
           />
         ) : null}
+
         {definition.filters.includes('paymentMethod') ? (
           <AppSelect
             label="طريقة الدفع"
@@ -202,6 +270,7 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             onChange={(payment_method) => patch({ payment_method })}
           />
         ) : null}
+
         {definition.filters.includes('movementType') ? (
           <AppSelect
             label="نوع الحركة"
@@ -210,6 +279,7 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             onChange={(type) => patch({ type })}
           />
         ) : null}
+
         {definition.filters.includes('type') ? (
           <AppSelect
             label="النوع"
@@ -218,6 +288,7 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             onChange={(type) => patch({ type })}
           />
         ) : null}
+
         {definition.filters.includes('expiryOptions') ? (
           <>
             <AppInput
@@ -226,38 +297,26 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
               onChangeText={(v) => patch({ days_threshold: Number(v) || 30 })}
               keyboardType="number-pad"
             />
-            <AppButton
-              variant={draft.expired_only ? 'primary' : 'secondary'}
-              title="منتهي فقط"
-              onPress={() => patch({ expired_only: !draft.expired_only, near_expiry_only: false })}
+            <SwitchRow
+              label="المنتجات المنتهية الصلاحية فقط"
+              value={Boolean(draft.expired_only)}
+              onValueChange={(v) => patch({ expired_only: v, near_expiry_only: v ? false : draft.near_expiry_only })}
             />
-            <AppButton
-              variant={draft.near_expiry_only ? 'primary' : 'secondary'}
-              title="قريب الانتهاء فقط"
-              onPress={() => patch({ near_expiry_only: !draft.near_expiry_only, expired_only: false })}
+            <SwitchRow
+              label="المنتجات قريبة الانتهاء فقط"
+              value={Boolean(draft.near_expiry_only)}
+              onValueChange={(v) => patch({ near_expiry_only: v, expired_only: v ? false : draft.expired_only })}
             />
           </>
         ) : null}
+
         {definition.filters.includes('perPage') ? (
-          <View style={{ gap: spacing.sm }}>
-            <AppText>عدد الصفوف في الصفحة</AppText>
-            <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-              {PER_PAGE_OPTIONS.map((n) => (
-                <AppButton
-                  key={n}
-                  variant={String(draft.per_page) === n ? 'primary' : 'secondary'}
-                  title={n}
-                  size="sm"
-                  onPress={() => patch({ per_page: Number(n) })}
-                />
-              ))}
-            </View>
-          </View>
+          <AppSegmentedControl
+            options={PER_PAGE_OPTIONS}
+            value={String(draft.per_page)}
+            onChange={(n) => patch({ per_page: Number(n) })}
+          />
         ) : null}
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <AppButton title="إعادة ضبط" variant="secondary" onPress={reset} style={{ flex: 1 }} />
-          <AppButton title="تطبيق" onPress={apply} style={{ flex: 1 }} />
-        </View>
       </View>
     </AppBottomSheet>
   );

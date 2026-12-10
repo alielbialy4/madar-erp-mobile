@@ -22,6 +22,7 @@ import { useNetworkStore } from '@/store/networkStore';
 import { usePermissions } from '@/hooks/usePermissions';
 import { extractArray } from '@/utils/data';
 import { isManualExpenseCategory } from '@/utils/expenseCategories';
+import { todayLocalDateString } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { validateExpenseSplit, type ExpenseSplitDraft } from '@/utils/expenseFinancials';
 import { createUuid } from '@/utils/uuid';
@@ -65,7 +66,7 @@ export function ExpenseCreateScreen({ navigation }: Props) {
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
   const [reference, setReference] = useState('');
-  const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [expenseDate, setExpenseDate] = useState(todayLocalDateString);
   const [paymentState, setPaymentState] = useState<PaymentState>('paid');
   const [cashSource, setCashSource] = useState<'drawer' | 'vault'>('vault');
   const [drawerAvailable, setDrawerAvailable] = useState(false);

@@ -1,13 +1,17 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/ui/AppText';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
+import { elevation } from '@/constants/elevation';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
+import { backArrowIcon } from '@/utils/rtl';
 
 export type ModuleHeaderStat = {
   label: string;
@@ -21,61 +25,110 @@ type Props = {
   subtitle?: string;
   stats?: ModuleHeaderStat[];
   actions?: React.ReactNode;
+  headerRight?: React.ReactNode;
+  onBack?: () => void;
   onRefresh?: () => void;
   refreshing?: boolean;
   compact?: boolean;
 };
 
-export function ModuleHeader({ eyebrow, title, subtitle, stats, actions, onRefresh, refreshing, compact }: Props) {
+export function ModuleHeader({
+  eyebrow,
+  title,
+  subtitle,
+  stats,
+  actions,
+  headerRight,
+  onBack,
+  onRefresh,
+  refreshing,
+  compact,
+}: Props) {
   const c = useColors();
+  const { i18n } = useTranslation();
   const { width } = useWindowDimensions();
   const tier = getProductLayoutTier(width);
   const tablet = isProductTablet(tier);
   const dense = compact || tier === 'compactPhone';
   const styles = useMemo(() => createStyles(c, { tablet, dense }), [c, dense, tablet]);
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const refreshText = lang.startsWith('fr') ? 'Actualiser' : lang.startsWith('en') ? 'Refresh' : 'تحديث';
+  const backText = lang.startsWith('fr') ? 'Retour' : lang.startsWith('en') ? 'Back' : 'رجوع';
 
   const refreshAction = onRefresh ? (
     <Pressable
       onPress={onRefresh}
       disabled={refreshing}
       accessibilityRole="button"
-      accessibilityLabel="تحديث البيانات"
+      accessibilityLabel={refreshText}
       style={({ pressed }) => [styles.refreshAction, pressed && styles.pressed, refreshing && styles.disabled]}
     >
       {refreshing ? (
         <ActivityIndicator size="small" color={c.textMuted} />
       ) : (
-        <MaterialIcons name="refresh" size={18} color={c.textMuted} />
+        <MaterialIcons name="refresh" size={17} color={c.textMuted} />
       )}
-      {!dense ? <AppText style={styles.refreshLabel}>تحديث</AppText> : null}
+      {tablet ? <AppText style={styles.refreshLabel}>{refreshText}</AppText> : null}
     </Pressable>
   ) : null;
 
   return (
     <View style={styles.root}>
       <View style={styles.headingRow}>
-        <View style={styles.copy}>
-          {eyebrow ? <AppText style={styles.eyebrow}>{eyebrow}</AppText> : null}
-          <AppText style={styles.title} numberOfLines={2}>{title}</AppText>
-          {subtitle ? <AppText style={styles.subtitle} numberOfLines={dense ? 2 : 3}>{subtitle}</AppText> : null}
+        <View style={styles.titleCluster}>
+          {onBack ? (
+            <Pressable
+              onPress={onBack}
+              accessibilityRole="button"
+              accessibilityLabel={backText}
+              style={({ pressed }) => [
+                styles.backBtn,
+                { backgroundColor: pressed ? c.surfaceElement : c.surface, borderColor: c.border },
+              ]}
+            >
+              <AppIcon name={backArrowIcon()} size={18} color={c.text} />
+            </Pressable>
+          ) : null}
+          <View style={styles.copy}>
+            {eyebrow ? <AppText style={styles.eyebrow}>{eyebrow}</AppText> : null}
+            <AppText style={styles.title} numberOfLines={2}>
+              {title}
+            </AppText>
+            {subtitle ? (
+              <AppText style={styles.subtitle} numberOfLines={dense ? 1 : 2}>
+                {subtitle}
+              </AppText>
+            ) : null}
+          </View>
         </View>
-        {refreshAction}
+
+        <View style={styles.rightCluster}>
+          {tablet && actions ? <View style={styles.inlineActions}>{actions}</View> : null}
+          {headerRight}
+          {refreshAction}
+        </View>
       </View>
 
+      {!tablet && actions ? <View style={styles.actionRail}>{actions}</View> : null}
+
       {stats?.length ? (
-        <View style={styles.summaryRail}>
+        <View style={[styles.summaryRail, elevation(c, 'sm')]}>
           {stats.map((stat, index) => (
             <View key={`${stat.label}-${index}`} style={[styles.stat, index > 0 && styles.statDivider]}>
-              <AppText style={[styles.statValue, { color: toneColor(c, stat.tone) }]} numberOfLines={1} adjustsFontSizeToFit>
+              <AppText style={styles.statLabel} numberOfLines={1}>
+                {stat.label}
+              </AppText>
+              <AppText
+                style={[styles.statValue, { color: toneColor(c, stat.tone) }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {stat.value}
               </AppText>
-              <AppText style={styles.statLabel} numberOfLines={2}>{stat.label}</AppText>
             </View>
           ))}
         </View>
       ) : null}
-
-      {actions ? <View style={styles.actionRail}>{actions}</View> : null}
     </View>
   );
 }
@@ -90,87 +143,135 @@ function toneColor(c: ReturnType<typeof useColors>, tone: ModuleHeaderStat['tone
 function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; dense: boolean }) {
   return StyleSheet.create({
     root: {
-      gap: opts.dense ? spacing.sm : spacing.md,
-      paddingVertical: opts.dense ? spacing.sm : spacing.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
+      gap: spacing.md,
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.xs,
     },
     headingRow: {
       ...flexRow,
-      alignItems: 'flex-start',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      gap: spacing.lg,
+      gap: spacing.md,
     },
-    copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+    titleCluster: {
+      ...flexRow,
+      flex: 1,
+      minWidth: 0,
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    backBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    copy: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
     eyebrow: {
       ...textStart,
-      color: c.textCaption,
+      color: c.accent,
       fontFamily: fonts.bold,
-      fontSize: typography.micro,
-      letterSpacing: 0.6,
+      fontSize: 11,
+      letterSpacing: 0.5,
+      textTransform: 'uppercase',
     },
     title: {
       ...textStart,
       color: c.text,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      fontSize: opts.tablet ? 24 : opts.dense ? 19 : 21,
-      lineHeight: opts.tablet ? 32 : 28,
+      fontSize: opts.tablet ? 23 : 20,
+      lineHeight: opts.tablet ? 29 : 26,
     },
     subtitle: {
       ...textStart,
       color: c.textMuted,
       fontFamily: fonts.regular,
       fontSize: typography.small,
-      lineHeight: 20,
+      lineHeight: 19,
+    },
+    rightCluster: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+      flexShrink: 0,
+    },
+    inlineActions: {
+      ...flexRow,
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
     },
     summaryRail: {
       ...flexRow,
-      minHeight: 62,
+      minHeight: 60,
       alignItems: 'stretch',
-      borderRadius: radius.lg,
+      borderRadius: radius.card,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.borderSubtle,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm + 2,
+      paddingHorizontal: spacing.xs,
     },
     stat: {
       flex: 1,
       minWidth: 0,
       justifyContent: 'center',
-      gap: 1,
-      paddingHorizontal: opts.tablet ? spacing.md : spacing.sm,
+      gap: 2,
+      paddingHorizontal: opts.tablet ? spacing.lg : spacing.md,
+    },
+    statLabel: {
+      ...textStart,
+      color: c.textMuted,
+      fontFamily: fonts.bold,
+      fontSize: 11.5,
+      lineHeight: 15,
     },
     statValue: {
       ...textLtr,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      fontSize: typography.cardTitle,
+      fontSize: opts.tablet ? 18 : 16,
       lineHeight: 22,
     },
-    statLabel: {
-      ...textStart,
-      color: c.textMuted,
-      fontFamily: fonts.medium,
-      fontSize: typography.caption,
-      lineHeight: 15,
+    statDivider: {
+      borderStartWidth: 1,
+      borderStartColor: c.borderSubtle,
     },
-    statDivider: { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: c.border },
-    actionRail: { ...flexRow, alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+    actionRail: {
+      ...flexRow,
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
     refreshAction: {
       ...flexRow,
-      minHeight: 40,
+      minHeight: 38,
       alignItems: 'center',
       gap: spacing.xs,
       paddingHorizontal: spacing.md,
-      borderRadius: radius.md,
+      borderRadius: radius.button,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.border,
     },
-    refreshLabel: { color: c.textMuted, fontFamily: fonts.bold, fontSize: typography.caption },
-    pressed: { backgroundColor: c.surfaceMuted },
-    disabled: { opacity: 0.55 },
+    refreshLabel: {
+      color: c.text,
+      fontFamily: fonts.bold,
+      fontSize: typography.controlLabel,
+    },
+    pressed: {
+      backgroundColor: c.surfaceMuted,
+    },
+    disabled: {
+      opacity: 0.55,
+    },
   });
 }

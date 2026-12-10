@@ -102,12 +102,30 @@ export function TabbedReportScreen({
   );
 
   const headerRight = (
-    <View style={{ ...flexRow, gap: spacing.sm }}>
-      <Pressable onPress={() => setFilterOpen(true)} accessibilityLabel="فلاتر">
-        <MaterialIcons name="filter-list" size={24} color={c.text} />
-      </Pressable>
-      <Pressable onPress={() => void onRefresh()} accessibilityLabel="تحديث">
-        <MaterialIcons name="refresh" size={24} color={c.accent} />
+    <View style={{ ...flexRow, gap: spacing.xs + 2, alignItems: 'center' }}>
+      <AppButton
+        title="تصفية"
+        variant="outline"
+        size="sm"
+        icon={<MaterialIcons name="tune" size={16} color={c.text} />}
+        onPress={() => setFilterOpen(true)}
+      />
+      <Pressable
+        onPress={() => void onRefresh()}
+        accessibilityRole="button"
+        accessibilityLabel="تحديث"
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: c.border,
+          backgroundColor: c.surface,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <MaterialIcons name="refresh" size={20} color={c.textMuted} />
       </Pressable>
     </View>
   );
@@ -117,7 +135,21 @@ export function TabbedReportScreen({
 
   return (
     <AppScreen title={title} subtitle={subtitle} onBack={onBack} headerRight={headerRight}>
-      <ReportTabBar tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+      <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.md }}>
+        <ReportTabBar tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+        {needsDates ? (
+          <View style={{ minWidth: 260 }}>
+            <AppDateRangePicker
+              fromDate={filters.from_date}
+              toDate={filters.to_date}
+              onChangeFrom={(from_date) => onFiltersChange({ ...filters, from_date })}
+              onChangeTo={(to_date) => onFiltersChange({ ...filters, to_date })}
+              onApplyRange={(from_date, to_date) => onFiltersChange({ ...filters, from_date, to_date })}
+              clearable={false}
+            />
+          </View>
+        ) : null}
+      </View>
 
       {extraBadges ? <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>{extraBadges}</View> : null}
 

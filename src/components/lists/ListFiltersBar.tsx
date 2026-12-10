@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppSelect } from '@/components/ui';
 import { spacing } from '@/constants/spacing';
 
@@ -8,13 +9,23 @@ export type ProductListFilters = {
   stock_status?: 'low' | 'out' | null;
   featured?: '0' | '1' | null;
   active?: '0' | '1' | null;
-  sort_by?: 'name' | 'barcode' | 'category' | 'cost_price' | 'selling_price' | 'stock_quantity' | 'inventory_mode' | 'active' | 'featured' | 'product_role' | 'avg_cost' | 'min_stock_alert' | null;
+  sort_by?:
+    | 'name'
+    | 'barcode'
+    | 'category'
+    | 'cost_price'
+    | 'selling_price'
+    | 'stock_quantity'
+    | 'inventory_mode'
+    | 'active'
+    | 'featured'
+    | 'product_role'
+    | 'avg_cost'
+    | 'min_stock_alert'
+    | null;
   sort_dir?: 'asc' | 'desc' | null;
-  /** Include raw materials when listing regular products */
   include_raw_materials?: boolean;
-  /** Raw materials list: filter by product_role */
   product_role?: string | null;
-  /** Raw materials list: all | low | expiry | inactive */
   raw_status?: 'low' | 'expiry' | 'inactive' | null;
 };
 
@@ -27,15 +38,50 @@ type Props = {
 };
 
 export function ListFiltersBar({ categories, filters, onChange }: Props) {
+  const { i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const copy = lang.startsWith('fr')
+    ? {
+        all: 'Tout',
+        category: 'Catégorie',
+        stock: 'Stock',
+        low: 'Stock bas',
+        out: 'Rupture',
+        featured: 'Mis en avant',
+        featuredYes: 'Mis en avant',
+        featuredNo: 'Standard',
+      }
+    : lang.startsWith('en')
+      ? {
+          all: 'All',
+          category: 'Category',
+          stock: 'Stock',
+          low: 'Low stock',
+          out: 'Out of stock',
+          featured: 'Featured',
+          featuredYes: 'Featured',
+          featuredNo: 'Not featured',
+        }
+      : {
+          all: 'الكل',
+          category: 'التصنيف',
+          stock: 'المخزون',
+          low: 'منخفض',
+          out: 'نفد',
+          featured: 'مميز',
+          featuredYes: 'مميز',
+          featuredNo: 'غير مميز',
+        };
+
   return (
     <View style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View key="filter-category" style={styles.block}>
           <AppSelect
-            label="التصنيف"
-            value={filters.category_id ?? null}
+            label={copy.category}
+            value={filters.category_id ?? ''}
             options={[
-              { label: 'الكل', value: '' },
+              { label: copy.all, value: '' },
               ...categories.map((c) => ({ label: c.name, value: String(c.id) })),
             ]}
             onChange={(category_id) => onChange({ ...filters, category_id: category_id || null })}
@@ -43,12 +89,12 @@ export function ListFiltersBar({ categories, filters, onChange }: Props) {
         </View>
         <View key="filter-stock" style={styles.block}>
           <AppSelect
-            label="المخزون"
-            value={filters.stock_status ?? null}
+            label={copy.stock}
+            value={filters.stock_status ?? ''}
             options={[
-              { label: 'الكل', value: '' },
-              { label: 'منخفض', value: 'low' },
-              { label: 'نفد', value: 'out' },
+              { label: copy.all, value: '' },
+              { label: copy.low, value: 'low' },
+              { label: copy.out, value: 'out' },
             ]}
             onChange={(stock_status) =>
               onChange({ ...filters, stock_status: (stock_status || null) as ProductListFilters['stock_status'] })
@@ -57,12 +103,12 @@ export function ListFiltersBar({ categories, filters, onChange }: Props) {
         </View>
         <View key="filter-featured" style={styles.block}>
           <AppSelect
-            label="مميز"
-            value={filters.featured ?? null}
+            label={copy.featured}
+            value={filters.featured ?? ''}
             options={[
-              { label: 'الكل', value: '' },
-              { label: 'مميز', value: '1' },
-              { label: 'غير مميز', value: '0' },
+              { label: copy.all, value: '' },
+              { label: copy.featuredYes, value: '1' },
+              { label: copy.featuredNo, value: '0' },
             ]}
             onChange={(featured) =>
               onChange({ ...filters, featured: (featured || null) as ProductListFilters['featured'] })
@@ -75,7 +121,14 @@ export function ListFiltersBar({ categories, filters, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  scroll: { gap: spacing.md, paddingVertical: spacing.xs },
-  block: { minWidth: 160 },
+  wrap: {
+    width: '100%',
+  },
+  scroll: {
+    gap: spacing.sm + 2,
+    alignItems: 'flex-end',
+  },
+  block: {
+    minWidth: 152,
+  },
 });

@@ -44,8 +44,10 @@ const STATUS_BADGE: Record<string, { label: string; tone: 'info' | 'success' | '
   cancelled: { label: 'ملغى', tone: 'danger' },
 };
 
+import { todayLocalDateString } from '@/utils/dateLocal';
+
 function todayYmd(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayLocalDateString();
 }
 
 function splitDateTime(iso?: string | null): { date: string; time: string } {

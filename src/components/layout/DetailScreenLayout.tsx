@@ -7,6 +7,7 @@ import { AppText } from '@/components/ui/AppText';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useColors } from '@/hooks/useColors';
+import { elevation } from '@/constants/elevation';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
@@ -34,7 +35,6 @@ type Props<T extends Record<string, unknown>> = {
   heroAmount?: (item: T) => string | undefined;
   actions?: (item: T, refresh: () => void) => React.ReactNode;
   children?: (item: T, actions: { refresh: () => void }) => React.ReactNode;
-  /** Pane mode inside MasterDetailLayout — no stack header chrome. */
   embedded?: boolean;
 };
 
@@ -64,31 +64,56 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
       {loading && !data ? <AppLoadingState /> : null}
       {error && !data ? <AppErrorState message={error} onRetry={refresh} /> : null}
       {data ? (
-        <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 960 : undefined }]}>
-          <View style={[styles.identity, { borderBottomColor: c.border }]}>
-            <View style={styles.identityCopy}>
-              {badge?.(data) ? <View style={styles.badgeSlot}><AppBadge {...badge(data)!} /></View> : null}
-              <AppText style={[styles.identityTitle, { color: c.text }]}>
-                {heroTitle?.(data) ?? asText(data.name ?? data.invoice_number ?? data.id)}
-              </AppText>
+        <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 980 : undefined }]}>
+          <View
+            style={[
+              styles.identityCard,
+              { backgroundColor: c.surface, borderColor: c.borderSubtle },
+              elevation(c, 'sm'),
+            ]}
+          >
+            <View style={styles.identityRow}>
+              <View style={styles.identityCopy}>
+                {badge?.(data) ? (
+                  <View style={styles.badgeSlot}>
+                    <AppBadge {...badge(data)!} />
+                  </View>
+                ) : null}
+                <AppText style={[styles.identityTitle, { color: c.text }]}>
+                  {heroTitle?.(data) ?? asText(data.name ?? data.invoice_number ?? data.id)}
+                </AppText>
+              </View>
+              {heroAmount?.(data) ? (
+                <AppText style={[styles.primaryValue, { color: c.text }]}>{heroAmount(data)}</AppText>
+              ) : null}
             </View>
-            {heroAmount?.(data) ? (
-              <AppText style={[styles.primaryValue, { color: c.text }]}>{heroAmount(data)}</AppText>
+            {actionContent ? (
+              <View style={[styles.actions, { borderTopColor: c.borderSubtle }]}>{actionContent}</View>
             ) : null}
           </View>
 
-          {actionContent ? <View style={styles.actions}>{actionContent}</View> : null}
-
           {allSections.map((section) => (
-            <View key={section.title} style={[styles.section, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-              <AppText style={[styles.sectionTitle, { color: c.text }]}>{section.title}</AppText>
+            <View
+              key={section.title}
+              style={[
+                styles.section,
+                { backgroundColor: c.surface, borderColor: c.borderSubtle },
+                elevation(c, 'sm'),
+              ]}
+            >
+              <View style={[styles.sectionHeader, { borderBottomColor: c.borderSubtle }]}>
+                <AppText style={[styles.sectionTitle, { color: c.text }]}>{section.title}</AppText>
+              </View>
               <View>
                 {section.fields.map((field, index) => (
                   <View
                     key={field.label}
                     style={[
                       styles.fieldRow,
-                      index < section.fields.length - 1 && { borderBottomColor: c.borderSubtle, borderBottomWidth: StyleSheet.hairlineWidth },
+                      index < section.fields.length - 1 && {
+                        borderBottomColor: c.borderSubtle,
+                        borderBottomWidth: 1,
+                      },
                     ]}
                   >
                     <AppText style={[styles.fieldLabel, { color: c.textMuted }]}>{field.label}</AppText>
@@ -125,54 +150,77 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
 
 const styles = StyleSheet.create({
   frame: { width: '100%', alignSelf: 'center', gap: spacing.lg },
-  identity: {
+  identityCard: {
+    borderRadius: radius.card,
+    borderWidth: 1,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  identityRow: {
     ...flexRow,
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  identityCopy: { flex: 1, minWidth: 0, gap: spacing.sm },
+  identityCopy: { flex: 1, minWidth: 0, gap: spacing.xs + 2 },
   badgeSlot: { alignSelf: 'flex-start' },
   identityTitle: {
     ...textStart,
     fontFamily: fonts.extraBold,
     fontWeight: '800',
     fontSize: typography.pageTitle,
-    lineHeight: 32,
+    lineHeight: 30,
   },
   primaryValue: {
     ...textLtr,
     fontFamily: fonts.extraBold,
     fontWeight: '800',
     fontSize: typography.metric,
-    lineHeight: 34,
+    lineHeight: 32,
   },
-  actions: { ...flexRow, alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  actions: {
+    ...flexRow,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+  },
   section: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
+    borderWidth: 1,
     overflow: 'hidden',
+  },
+  sectionHeader: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
   },
   sectionTitle: {
     ...textStart,
     fontFamily: fonts.bold,
     fontWeight: '700',
     fontSize: typography.cardTitle,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
   },
   fieldRow: {
     ...flexRow,
-    minHeight: 48,
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
-    marginHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
   },
-  fieldLabel: { ...textStart, fontFamily: fonts.regular, fontSize: typography.small, minWidth: 104 },
-  fieldValue: { ...textStart, flex: 1, fontFamily: fonts.bold, fontSize: typography.body },
+  fieldLabel: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.small,
+    minWidth: 112,
+  },
+  fieldValue: {
+    ...textStart,
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
 });

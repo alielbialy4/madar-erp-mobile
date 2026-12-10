@@ -4,6 +4,7 @@ import { AppSwitch } from '@/components/ui/AppSwitch';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { ComponentProps } from 'react';
 import { useColors } from '@/hooks/useColors';
+import { elevation } from '@/constants/elevation';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -25,10 +26,10 @@ export function FormSection({ title, subtitle, icon, children }: Props) {
   const styles = useMemo(() => createFormSectionStyles(c), [c]);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, elevation(c, 'sm')]}>
       <View style={styles.header}>
         <View style={styles.iconWrap}>
-          <MaterialIcons name={icon} size={22} color={c.accent} />
+          <MaterialIcons name={icon} size={18} color={c.accent} />
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>
@@ -40,7 +41,13 @@ export function FormSection({ title, subtitle, icon, children }: Props) {
   );
 }
 
-export function SwitchRow({ label, hint, value, onValueChange, disabled }: {
+export function SwitchRow({
+  label,
+  hint,
+  value,
+  onValueChange,
+  disabled,
+}: {
   label: string;
   hint?: string;
   value: boolean;
@@ -70,14 +77,22 @@ export function SwitchRow({ label, hint, value, onValueChange, disabled }: {
 function createFormSectionStyles(c: AppColors) {
   return StyleSheet.create({
     card: {
-      borderRadius: radius.lg,
+      borderRadius: radius.card,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.borderSubtle,
       overflow: 'hidden',
-      gap: spacing.md,
     },
-    header: { ...flexRow, alignItems: 'center', gap: spacing.md, padding: spacing.md, paddingBottom: 0 },
+    header: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: c.borderSubtle,
+      backgroundColor: c.surface,
+    },
     iconWrap: {
       width: 34,
       height: 34,
@@ -85,8 +100,10 @@ function createFormSectionStyles(c: AppColors) {
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.softPrimary,
+      borderWidth: 1,
+      borderColor: c.softPrimaryBorder,
     },
-    headerText: { flex: 1, gap: 2 },
+    headerText: { flex: 1, gap: 1 },
     title: {
       ...textStart,
       fontSize: typography.cardTitle,
@@ -100,12 +117,21 @@ function createFormSectionStyles(c: AppColors) {
       fontFamily: fonts.regular,
       color: c.textMuted,
     },
-    body: { padding: spacing.md, paddingTop: spacing.sm, gap: spacing.md },
-    switchRow: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+    body: {
+      padding: spacing.lg,
+      gap: spacing.md,
+    },
+    switchRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      paddingVertical: spacing.xs,
+    },
     switchLabel: {
       ...textStart,
       fontSize: typography.body,
-      fontFamily: fonts.medium,
+      fontFamily: fonts.bold,
       color: c.text,
     },
     switchHint: {

@@ -16,20 +16,37 @@ type Props = {
   options: SelectOption[];
   onChange: (value: string) => void;
   variant?: 'soft' | 'solid';
+  /** Defaults to Web-consistent 'dropdown' trigger so filter bars & forms never explode into multi-row chip clouds. */
+  mode?: 'dropdown' | 'pills';
+  placeholder?: string;
+  disabled?: boolean;
   required?: boolean;
   error?: string;
 };
 
-export function AppSelect({ label, value, options, onChange, variant = 'soft', required, error }: Props) {
+export function AppSelect({
+  label,
+  value,
+  options,
+  onChange,
+  variant = 'soft',
+  mode = 'dropdown',
+  placeholder,
+  disabled,
+  required,
+  error,
+}: Props) {
   const c = useColors();
 
-  if (options.length > 5) {
+  if (mode === 'dropdown') {
     return (
       <AppPicker
         label={label}
-        value={value ?? null}
+        value={value ?? ''}
         options={options}
         onChange={(v) => onChange(v ?? '')}
+        placeholder={placeholder}
+        disabled={disabled}
         required={required}
         error={error}
       />
@@ -37,40 +54,46 @@ export function AppSelect({ label, value, options, onChange, variant = 'soft', r
   }
 
   return (
-    <View style={{ gap: spacing.sm }}>
+    <View style={{ gap: 5 }}>
       {label ? (
-        <AppText style={{ color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.label, ...textStart }}>
+        <AppText style={{ color: c.text, fontFamily: fonts.bold, fontSize: typography.controlLabel, ...textStart }}>
           {label}
         </AppText>
       ) : null}
-      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs + 2 }}>
         {options.map((option, index) => {
           const selected = option.value === value;
           return (
             <Pressable
               key={`${option.value}-${index}`}
               onPress={() => onChange(option.value)}
+              disabled={disabled}
               style={{
                 minHeight: 36,
-                borderRadius: radius.lg,
+                borderRadius: radius.button,
                 borderWidth: 1,
                 borderColor: selected ? c.accent : c.border,
                 paddingHorizontal: spacing.md,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: selected
-                  ? variant === 'solid' ? c.accent : c.accentSoft
+                  ? variant === 'solid'
+                    ? c.accent
+                    : c.softPrimary
                   : c.surface,
               }}
             >
-              <AppText style={{
-                fontSize: typography.label,
-                color: selected
-                  ? variant === 'solid' ? c.primaryForeground : c.accent
-                  : c.text,
-                fontFamily: selected ? fonts.bold : fonts.medium,
-                fontWeight: selected ? '700' : '500',
-              }}>
+              <AppText
+                style={{
+                  fontSize: typography.controlLabel,
+                  color: selected
+                    ? variant === 'solid'
+                      ? c.onPrimary
+                      : c.accent
+                    : c.text,
+                  fontFamily: selected ? fonts.bold : fonts.medium,
+                }}
+              >
                 {option.label}
               </AppText>
             </Pressable>

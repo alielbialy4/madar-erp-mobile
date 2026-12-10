@@ -174,7 +174,7 @@ export function DashboardScreen({ navigation }: Props) {
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      contentStyle={{ padding: 0, gap: spacing.md }}
+      contentStyle={{ width: '100%', maxWidth: 1280, alignSelf: 'center', padding: 0, gap: spacing.lg }}
     >
       {isGlobalView ? (
         <GlobalDashboardView
@@ -211,7 +211,7 @@ export function DashboardScreen({ navigation }: Props) {
           onRetry={() => void refreshNow()}
         />
       )}
-      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl }}>
         <DashboardShortcutsHub navigation={navigation} />
       </View>
     </AppScreen>

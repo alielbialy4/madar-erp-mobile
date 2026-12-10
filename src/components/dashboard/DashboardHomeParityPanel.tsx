@@ -1,13 +1,18 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { AppBadge, AppButton, AppChip } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppText } from '@/components/ui';
 import { AppDateRangePicker } from '@/components/ui/AppDateRangePicker';
 import { AppInlineAlert } from '@/components/feedback';
 import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
-import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { elevation } from '@/constants/elevation';
+import { fonts } from '@/constants/fonts';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { SIDEBAR_BORDER, SIDEBAR_FOOTER_BTN_BG, SIDEBAR_MUTED } from '@/constants/sidebarLayout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { DashboardBarChart } from './DashboardBarChart';
@@ -64,6 +69,8 @@ export function DashboardHomeParityPanel({
 }: Props) {
   const { t } = useTranslation();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 900;
   const { can, hasFeature } = usePermissions();
   const sales = data?.sales;
   const kpis = sales?.kpis;
@@ -110,11 +117,12 @@ export function DashboardHomeParityPanel({
   }, [kpis?.net_revenue, sales?.comparison?.previous?.net_revenue]);
 
   const paymentData = useMemo(
-    () => (financial?.payment_methods ?? []).map((row, index) => ({
-      label: paymentLabel(row.payment_method, t),
-      value: apiNumber(row.collected),
-      color: [c.chartPrimary, c.success, c.warning, c.info, c.refund][index % 5],
-    })),
+    () =>
+      (financial?.payment_methods ?? []).map((row, index) => ({
+        label: paymentLabel(row.payment_method, t),
+        value: apiNumber(row.collected),
+        color: [c.chartPrimary, c.success, c.warning, c.info, c.refund][index % 5],
+      })),
     [c.chartPrimary, c.info, c.refund, c.success, c.warning, financial?.payment_methods, t],
   );
 
@@ -128,179 +136,419 @@ export function DashboardHomeParityPanel({
   const openShifts = operational?.open_shifts ?? [];
   const recentSales = operational?.recent_sales ?? [];
   const lowStock = operational?.low_stock_products ?? [];
-  const reconciliationAlerts = Number(financial?.reconciliation_alert_count ?? operational?.alerts?.reconciliation_issues ?? 0);
+  const reconciliationAlerts = Number(
+    financial?.reconciliation_alert_count ?? operational?.alerts?.reconciliation_issues ?? 0,
+  );
 
-  const metrics = [
-    { label: t('dashboard.home.grossSales'), value: money(apiNumber(kpis?.gross_revenue)), hint: t('dashboard.home.grossSalesHint'), tone: 'neutral' as const },
-    { label: t('dashboard.home.refunds'), value: money(apiNumber(kpis?.total_refunds)), hint: t('dashboard.home.refundsHint'), tone: 'warning' as const },
-    { label: t('dashboard.home.orders'), value: numberText(apiNumber(kpis?.orders_count)), hint: t('dashboard.home.ordersHint'), tone: 'info' as const },
-    { label: t('dashboard.home.averageOrder'), value: money(apiNumber(kpis?.avg_order_value)), hint: t('dashboard.home.averageOrderHint'), tone: 'neutral' as const },
-    ...(kpis?.sale_cohort_net_sales != null ? [{ label: t('dashboard.home.saleCohortNetSales'), value: money(apiNumber(kpis.sale_cohort_net_sales)), hint: t('dashboard.home.saleCohortNetSalesHint'), tone: 'info' as const }] : []),
+  const heroSubMetrics = [
+    {
+      label: t('dashboard.home.grossSales'),
+      value: money(apiNumber(kpis?.gross_revenue)),
+    },
+    {
+      label: t('dashboard.home.orders'),
+      value: numberText(apiNumber(kpis?.orders_count)),
+    },
+    {
+      label: t('dashboard.home.averageOrder'),
+      value: money(apiNumber(kpis?.avg_order_value)),
+    },
+  ];
+
+  const metrics: {
+    label: string;
+    value: string;
+    hint?: string;
+    tone: 'neutral' | 'positive' | 'negative' | 'warning' | 'info';
+    icon: keyof typeof MaterialIcons.glyphMap;
+  }[] = [
+    {
+      label: t('dashboard.home.refunds'),
+      value: money(apiNumber(kpis?.total_refunds)),
+      hint: t('dashboard.home.refundsHint'),
+      tone: 'warning',
+      icon: 'assignment-return',
+    },
+    ...(kpis?.sale_cohort_net_sales != null
+      ? [
+          {
+            label: t('dashboard.home.saleCohortNetSales'),
+            value: money(apiNumber(kpis.sale_cohort_net_sales)),
+            hint: t('dashboard.home.saleCohortNetSalesHint'),
+            tone: 'info' as const,
+            icon: 'insights' as const,
+          },
+        ]
+      : []),
     ...(kpis?.gross_profit != null && kpis.cogs_status === 'available'
-      ? [{ label: t('dashboard.home.grossProfit'), value: money(apiNumber(kpis.gross_profit)), hint: kpis.gross_margin_pct == null ? undefined : `${t('dashboard.home.grossMargin')}: ${numberText(apiNumber(kpis.gross_margin_pct))}%`, tone: 'positive' as const }]
+      ? [
+          {
+            label: t('dashboard.home.grossProfit'),
+            value: money(apiNumber(kpis.gross_profit)),
+            hint:
+              kpis.gross_margin_pct == null
+                ? undefined
+                : `${t('dashboard.home.grossMargin')}: ${numberText(apiNumber(kpis.gross_margin_pct))}%`,
+            tone: 'positive' as const,
+            icon: 'trending-up' as const,
+          },
+        ]
       : []),
     ...(financial?.available && financial.expenses_paid != null
-      ? [{ label: t('dashboard.home.expenses'), value: money(apiNumber(financial.expenses_paid)), hint: t('dashboard.home.expensesHint'), tone: 'warning' as const }]
+      ? [
+          {
+            label: t('dashboard.home.expenses'),
+            value: money(apiNumber(financial.expenses_paid)),
+            hint: t('dashboard.home.expensesHint'),
+            tone: 'warning' as const,
+            icon: 'account-balance-wallet' as const,
+          },
+        ]
       : []),
     ...(financial?.available
       ? [
-          { label: t('dashboard.home.paidSales'), value: money(apiNumber(kpis?.total_paid)), hint: t('dashboard.home.paidSalesHint'), tone: 'positive' as const },
-          { label: t('dashboard.home.unpaidBalance'), value: money(apiNumber(kpis?.unpaid_balance)), hint: t('dashboard.home.unpaidBalanceHint'), tone: 'warning' as const },
+          {
+            label: t('dashboard.home.paidSales'),
+            value: money(apiNumber(kpis?.total_paid)),
+            hint: t('dashboard.home.paidSalesHint'),
+            tone: 'positive' as const,
+            icon: 'payments' as const,
+          },
+          {
+            label: t('dashboard.home.unpaidBalance'),
+            value: money(apiNumber(kpis?.unpaid_balance)),
+            hint: t('dashboard.home.unpaidBalanceHint'),
+            tone: 'warning' as const,
+            icon: 'pending-actions' as const,
+          },
         ]
       : []),
-    ...(apiNumber(kpis?.total_tax) > 0 ? [{ label: t('Tax'), value: money(apiNumber(kpis?.total_tax)), tone: 'neutral' as const }] : []),
-    ...(apiNumber(kpis?.total_discount) > 0 ? [{ label: t('Discount'), value: money(apiNumber(kpis?.total_discount)), tone: 'neutral' as const }] : []),
-    ...(apiNumber(kpis?.total_service_charge) > 0 ? [{ label: t('Service charge'), value: money(apiNumber(kpis?.total_service_charge)), tone: 'neutral' as const }] : []),
-    { label: t('dashboard.home.averageDailyRevenue'), value: money(apiNumber(kpis?.avg_daily_revenue)), hint: `${numberText(apiNumber(kpis?.active_selling_days))} ${t('dashboard.home.sellingDays')}`, tone: 'neutral' as const },
-    { label: t('dashboard.home.unitsSold'), value: numberText(apiNumber(kpis?.total_quantity_sold)), tone: 'info' as const },
+    ...(apiNumber(kpis?.total_tax) > 0
+      ? [{ label: t('Tax'), value: money(apiNumber(kpis?.total_tax)), tone: 'neutral' as const, icon: 'receipt-long' as const }]
+      : []),
+    ...(apiNumber(kpis?.total_discount) > 0
+      ? [{ label: t('Discount'), value: money(apiNumber(kpis?.total_discount)), tone: 'neutral' as const, icon: 'local-offer' as const }]
+      : []),
+    ...(apiNumber(kpis?.total_service_charge) > 0
+      ? [
+          {
+            label: t('Service charge'),
+            value: money(apiNumber(kpis?.total_service_charge)),
+            tone: 'neutral' as const,
+            icon: 'room-service' as const,
+          },
+        ]
+      : []),
+    {
+      label: t('dashboard.home.averageDailyRevenue'),
+      value: money(apiNumber(kpis?.avg_daily_revenue)),
+      hint: `${numberText(apiNumber(kpis?.active_selling_days))} ${t('dashboard.home.sellingDays')}`,
+      tone: 'neutral',
+      icon: 'today',
+    },
+    {
+      label: t('dashboard.home.unitsSold'),
+      value: numberText(apiNumber(kpis?.total_quantity_sold)),
+      tone: 'info',
+      icon: 'inventory-2',
+    },
   ];
 
   return (
-    <>
-      <MadarSection title={t('dashboard.home.filters')}>
-        <MadarSurface style={{ gap: spacing.md }}>
-          <View style={[styles.presetRow, flexRow]}>
-            <AppChip label={t('ui.dateRange.presets.today', { defaultValue: 'اليوم' })} active={activePreset === 'today'} onPress={() => applyPresetRange(todayStr, todayStr)} />
-            <AppChip label={t('ui.dateRange.presets.last7Days', { defaultValue: 'آخر 7 أيام' })} active={activePreset === '7d'} onPress={() => applyPresetRange(d7Str, todayStr)} />
-            <AppChip label={t('dashboard.home.last30Days')} active={activePreset === '30d'} onPress={() => applyPresetRange(d30Str, todayStr)} />
-            <AppChip label={t('ui.dateRange.presets.thisMonth', { defaultValue: 'هذا الشهر' })} active={activePreset === 'month'} onPress={() => applyPresetRange(monthStartStr, todayStr)} />
-            <AppChip label={t('ui.dateRange.presets.all')} active={activePreset === 'all'} onPress={() => { if (!allTime) onToggleAllTime(); }} />
+    <View style={styles.root}>
+      {/* Web-Matched Unified Filter Bar */}
+      <MadarSurface style={styles.filterBarCard}>
+        <View style={[styles.filterBarRow, isTablet && styles.filterBarRowTablet]}>
+          <View style={styles.presetRow}>
+            <AppChip
+              label={t('ui.dateRange.presets.today', { defaultValue: 'اليوم' })}
+              active={activePreset === 'today'}
+              onPress={() => applyPresetRange(todayStr, todayStr)}
+            />
+            <AppChip
+              label={t('ui.dateRange.presets.last7Days', { defaultValue: 'آخر 7 أيام' })}
+              active={activePreset === '7d'}
+              onPress={() => applyPresetRange(d7Str, todayStr)}
+            />
+            <AppChip
+              label={t('dashboard.home.last30Days')}
+              active={activePreset === '30d'}
+              onPress={() => applyPresetRange(d30Str, todayStr)}
+            />
+            <AppChip
+              label={t('ui.dateRange.presets.thisMonth', { defaultValue: 'هذا الشهر' })}
+              active={activePreset === 'month'}
+              onPress={() => applyPresetRange(monthStartStr, todayStr)}
+            />
+            <AppChip
+              label={t('ui.dateRange.presets.all')}
+              active={activePreset === 'all'}
+              onPress={() => {
+                if (!allTime) onToggleAllTime();
+              }}
+            />
           </View>
-          {!allTime ? (
+
+          <View style={[styles.rangePickerSlot, isTablet && styles.rangePickerSlotTablet]}>
             <AppDateRangePicker
-              title={t('dashboard.home.periodLabel')}
-              fromLabel={t('dashboard.home.from')}
-              toLabel={t('dashboard.home.to')}
               fromDate={dateRange.from}
               toDate={dateRange.to}
               onChangeFrom={onChangeFrom}
               onChangeTo={onChangeTo}
+              onApplyRange={applyPresetRange}
+              allTime={allTime}
+              onSelectAllTime={() => {
+                if (!allTime) onToggleAllTime();
+              }}
+              clearable={false}
             />
-          ) : null}
-        </MadarSurface>
-      </MadarSection>
+          </View>
+        </View>
+      </MadarSurface>
 
       {kpis ? (
         <>
-          <MadarSection title={t('dashboard.home.primaryKpis')}>
-            <View style={{ gap: spacing.sm }}>
-              <MetricBlock
-                label={t('dashboard.home.netSales')}
-                value={money(apiNumber(kpis.net_revenue))}
-                hint={t('dashboard.home.netSalesHint')}
-                delta={revenueDelta == null ? undefined : `${revenueDelta > 0 ? '+' : ''}${numberText(revenueDelta)}%`}
-                deltaUp={revenueDelta == null ? undefined : revenueDelta >= 0}
-                level="A"
-                tone="positive"
-              />
-              <View style={[styles.metricGrid, flexRow]}>
-                {metrics.map((metric, index) => (
-                  <MetricBlock
-                    key={`${metric.label}-${index}`}
-                    label={metric.label}
-                    value={metric.value}
-                    hint={metric.hint}
-                    level="C"
-                    tone={metric.tone}
-                    style={styles.metric}
-                  />
+          {/* Web Signature Deep Navy Executive Revenue Hero */}
+          <View style={[styles.revenueHero, { backgroundColor: c.sidebar }, elevation(c, 'md')]}>
+            <View style={[styles.revenueHeroTop, isTablet && styles.revenueHeroTopTablet]}>
+              <View style={styles.revenueHeroMain}>
+                <View style={styles.revenueLabelRow}>
+                  <View style={[styles.revenueBadgeDot, { backgroundColor: c.navDot }]} />
+                  <AppText style={[styles.revenueEyebrow, { color: SIDEBAR_MUTED }]}>
+                    {t('dashboard.home.netSales')}
+                  </AppText>
+                  {revenueDelta != null ? (
+                    <View
+                      style={[
+                        styles.heroDeltaPill,
+                        {
+                          backgroundColor:
+                            revenueDelta >= 0 ? 'rgba(21, 128, 61, 0.28)' : 'rgba(220, 38, 38, 0.28)',
+                          borderColor:
+                            revenueDelta >= 0 ? 'rgba(74, 222, 128, 0.35)' : 'rgba(248, 113, 113, 0.35)',
+                        },
+                      ]}
+                    >
+                      <MaterialIcons
+                        name={revenueDelta >= 0 ? 'trending-up' : 'trending-down'}
+                        size={13}
+                        color={c.sidebarForeground}
+                      />
+                      <AppText translate={false} style={[styles.heroDeltaText, { color: c.sidebarForeground }]}>
+                        {`${revenueDelta > 0 ? '+' : ''}${numberText(Number(revenueDelta.toFixed(1)))}%`}
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
+
+                <AppText
+                  numeric
+                  translate={false}
+                  style={[styles.revenueHeroAmount, { color: c.sidebarForeground }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {money(apiNumber(kpis.net_revenue))}
+                </AppText>
+
+                <AppText style={[styles.revenueHeroHint, { color: SIDEBAR_MUTED }]} numberOfLines={2}>
+                  {t('dashboard.home.netSalesHint')}
+                </AppText>
+              </View>
+
+              <View style={[styles.heroStatsStrip, isTablet && styles.heroStatsStripTablet]}>
+                {heroSubMetrics.map((sub, idx) => (
+                  <View
+                    key={sub.label}
+                    style={[
+                      styles.heroStatBox,
+                      {
+                        backgroundColor: SIDEBAR_FOOTER_BTN_BG,
+                        borderColor: SIDEBAR_BORDER,
+                      },
+                      idx > 0 && styles.heroStatSpacer,
+                    ]}
+                  >
+                    <AppText style={[styles.heroStatLabel, { color: SIDEBAR_MUTED }]} numberOfLines={1}>
+                      {sub.label}
+                    </AppText>
+                    <AppText
+                      numeric
+                      translate={false}
+                      style={[styles.heroStatValue, { color: c.sidebarForeground }]}
+                      numberOfLines={1}
+                    >
+                      {sub.value}
+                    </AppText>
+                  </View>
                 ))}
               </View>
-              {financial?.available === false ? <AppInlineAlert message={t('dashboard.home.financialRestricted')} /> : null}
-              {reconciliationAlerts > 0 ? (
-                <AppInlineAlert
-                  tone="warning"
-                  message={t('dashboard.home.reconciliationAlerts', {
-                    count: reconciliationAlerts,
-                    defaultValue: `يوجد ${reconciliationAlerts} تنبيه مطابقة مالية يتطلب المراجعة`,
-                  })}
-                />
-              ) : null}
             </View>
-          </MadarSection>
+          </View>
 
+          {/* Responsive Executive KPI Metric Grid */}
+          <View style={styles.metricGrid}>
+            {metrics.map((metric, index) => (
+              <MetricBlock
+                key={`${metric.label}-${index}`}
+                label={metric.label}
+                value={metric.value}
+                hint={metric.hint}
+                level="C"
+                tone={metric.tone}
+                icon={metric.icon}
+                style={isTablet ? styles.metricTablet : styles.metricPhone}
+              />
+            ))}
+          </View>
+
+          {financial?.available === false ? (
+            <AppInlineAlert message={t('dashboard.home.financialRestricted')} />
+          ) : null}
+          {reconciliationAlerts > 0 ? (
+            <AppInlineAlert
+              tone="warning"
+              message={t('dashboard.home.reconciliationAlerts', {
+                count: reconciliationAlerts,
+                defaultValue: `يوجد ${reconciliationAlerts} تنبيه مطابقة مالية يتطلب المراجعة`,
+              })}
+            />
+          ) : null}
+
+          {/* Sales Trend Chart */}
           <RevenueTrendChart
             days={daily.map((row) => row.date)}
             revenue={daily.map((row) => apiNumber(row.net_revenue))}
             title={t('dashboard.home.salesPerformance')}
             hint={t('dashboard.home.salesPerformanceHint')}
-            badge={allTime ? t('ui.dateRange.presets.all') : t('dashboard.home.period', { from: dateRange.from, to: dateRange.to })}
+            badge={
+              allTime
+                ? t('ui.dateRange.presets.all')
+                : t('dashboard.home.period', { from: dateRange.from, to: dateRange.to })
+            }
             variant="line"
           />
 
-          <View style={styles.chartStack}>
-            {financial?.available ? (
-              <DashboardDonutChart
-                title={t('dashboard.home.paymentMethods')}
-                hint={t('dashboard.home.paymentMethodsHint')}
-                data={paymentData}
-              />
-            ) : null}
-            {financial?.available && paymentMethods.length > 0 ? (
-              <DashboardDataTable
-                title={t('dashboard.home.paymentMethods')}
-                hint={t('dashboard.home.paymentMethodsHint')}
-                columns={[
-                  { key: 'method', label: t('dashboard.home.paymentMethod'), flex: 1.2 },
-                  { key: 'collected', label: t('dashboard.home.paidSales'), align: 'end', width: 108 },
-                  { key: 'refunds', label: t('dashboard.home.refunds'), align: 'end', width: 100 },
-                  { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 108 },
-                ]}
-                rows={paymentMethods.map((row) => ({
-                  method: paymentLabel(row.payment_method, t),
-                  collected: money(apiNumber(row.collected)),
-                  refunds: money(apiNumber(row.refunds)),
-                  net: money(apiNumber(row.net_collections ?? row.collected)),
-                }))}
-              />
-            ) : null}
-            {financial?.available && balances.length > 0 ? (
-              <DashboardDataTable
-                title={t('dashboard.home.accounts')}
-                hint={t('dashboard.home.accountsHint')}
-                columns={[
-                  { key: 'account', label: t('dashboard.home.account'), flex: 1.4 },
-                  { key: 'method', label: t('dashboard.home.paymentMethod'), width: 100 },
-                  { key: 'balance', label: t('dashboard.home.balance'), align: 'end', width: 112 },
-                  { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 108 },
-                ]}
-                rows={balances.map((acc) => ({
-                  account: [acc.account, acc.masked_identifier || acc.provider_name].filter(Boolean).join(' · '),
-                  method: acc.payment_method ? paymentLabel(acc.payment_method, t) : '—',
-                  balance: money(apiNumber(acc.current_balance)),
-                  net: money(apiNumber(acc.period_net)),
-                }))}
-                onRowPress={navigation ? () => navigation.navigate('MoreTab', { screen: 'FinancialAccounts' }) : undefined}
-              />
-            ) : null}
-            {hourly.length ? (
-              <DashboardBarChart
-                title={t('dashboard.home.hourlySales')}
-                hint={t('dashboard.home.hourlySalesHint')}
-                data={hourly.map((row) => ({
-                  label: row.label?.trim() || `${String(row.hour).padStart(2, '0')}:00`,
-                  value: apiNumber(row.net_revenue ?? row.revenue),
-                }))}
-              />
-            ) : null}
-            {topProducts.length ? (
-              <DashboardBarChart
-                title={t('dashboard.home.topProducts')}
-                hint={t('dashboard.home.productsHint')}
-                icon="package-variant"
-                data={topProducts.map((row) => ({ label: row.product_name || '—', value: apiNumber(row.revenue) }))}
-              />
-            ) : null}
-            {topCategories.length ? (
-              <DashboardBarChart
-                title={t('dashboard.home.topCategories')}
-                hint={t('dashboard.home.productsHint')}
-                icon="tag-multiple"
-                data={topCategories.map((row) => ({ label: row.category_name || '—', value: apiNumber(row.revenue) }))}
-              />
-            ) : null}
-            {globalView && branchPerformance.length ? (
-              <>
+          {/* Payment Methods Breakdown (2-column on Tablet) */}
+          {financial?.available && (paymentData.length > 0 || paymentMethods.length > 0) ? (
+            <View style={isTablet ? styles.twoColGrid : styles.chartStack}>
+              <View style={isTablet ? styles.colHalf : undefined}>
+                <DashboardDonutChart
+                  title={t('dashboard.home.paymentMethods')}
+                  hint={t('dashboard.home.paymentMethodsHint')}
+                  data={paymentData}
+                />
+              </View>
+              {paymentMethods.length > 0 ? (
+                <View style={isTablet ? styles.colHalf : undefined}>
+                  <DashboardDataTable
+                    title={t('dashboard.home.paymentMethods')}
+                    hint={t('dashboard.home.paymentMethodsHint')}
+                    columns={[
+                      { key: 'method', label: t('dashboard.home.paymentMethod'), flex: 1.2 },
+                      { key: 'collected', label: t('dashboard.home.paidSales'), align: 'end', width: 108 },
+                      { key: 'refunds', label: t('dashboard.home.refunds'), align: 'end', width: 100 },
+                      { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 108 },
+                    ]}
+                    rows={paymentMethods.map((row) => ({
+                      method: paymentLabel(row.payment_method, t),
+                      collected: money(apiNumber(row.collected)),
+                      refunds: money(apiNumber(row.refunds)),
+                      net: money(apiNumber(row.net_collections ?? row.collected)),
+                    }))}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Hourly Sales & Top Products (2-column on Tablet) */}
+          {hourly.length > 0 || topProducts.length > 0 ? (
+            <View style={isTablet && hourly.length > 0 && topProducts.length > 0 ? styles.twoColGrid : styles.chartStack}>
+              {hourly.length > 0 ? (
+                <View style={isTablet && topProducts.length > 0 ? styles.colHalf : undefined}>
+                  <DashboardBarChart
+                    title={t('dashboard.home.hourlySales')}
+                    hint={t('dashboard.home.hourlySalesHint')}
+                    data={hourly.map((row) => ({
+                      label: row.label?.trim() || `${String(row.hour).padStart(2, '0')}:00`,
+                      value: apiNumber(row.net_revenue ?? row.revenue),
+                    }))}
+                  />
+                </View>
+              ) : null}
+              {topProducts.length > 0 ? (
+                <View style={isTablet && hourly.length > 0 ? styles.colHalf : undefined}>
+                  <DashboardBarChart
+                    title={t('dashboard.home.topProducts')}
+                    hint={t('dashboard.home.productsHint')}
+                    icon="package-variant"
+                    data={topProducts.map((row) => ({
+                      label: row.product_name || '—',
+                      value: apiNumber(row.revenue),
+                    }))}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Top Categories & Financial Accounts (2-column on Tablet) */}
+          {topCategories.length > 0 || (financial?.available && balances.length > 0) ? (
+            <View
+              style={
+                isTablet && topCategories.length > 0 && financial?.available && balances.length > 0
+                  ? styles.twoColGrid
+                  : styles.chartStack
+              }
+            >
+              {topCategories.length > 0 ? (
+                <View
+                  style={
+                    isTablet && financial?.available && balances.length > 0 ? styles.colHalf : undefined
+                  }
+                >
+                  <DashboardBarChart
+                    title={t('dashboard.home.topCategories')}
+                    hint={t('dashboard.home.productsHint')}
+                    icon="tag-multiple"
+                    data={topCategories.map((row) => ({
+                      label: row.category_name || '—',
+                      value: apiNumber(row.revenue),
+                    }))}
+                  />
+                </View>
+              ) : null}
+              {financial?.available && balances.length > 0 ? (
+                <View style={isTablet && topCategories.length > 0 ? styles.colHalf : undefined}>
+                  <DashboardDataTable
+                    title={t('dashboard.home.accounts')}
+                    hint={t('dashboard.home.accountsHint')}
+                    columns={[
+                      { key: 'account', label: t('dashboard.home.account'), flex: 1.4 },
+                      { key: 'method', label: t('dashboard.home.paymentMethod'), width: 100 },
+                      { key: 'balance', label: t('dashboard.home.balance'), align: 'end', width: 112 },
+                      { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 108 },
+                    ]}
+                    rows={balances.map((acc) => ({
+                      account: [acc.account, acc.masked_identifier || acc.provider_name].filter(Boolean).join(' · '),
+                      method: acc.payment_method ? paymentLabel(acc.payment_method, t) : '—',
+                      balance: money(apiNumber(acc.current_balance)),
+                      net: money(apiNumber(acc.period_net)),
+                    }))}
+                    onRowPress={
+                      navigation ? () => navigation.navigate('MoreTab', { screen: 'FinancialAccounts' }) : undefined
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Global Branch Performance */}
+          {globalView && branchPerformance.length > 0 ? (
+            <View style={isTablet ? styles.twoColGrid : styles.chartStack}>
+              <View style={isTablet ? styles.colHalf : undefined}>
                 <DashboardBarChart
                   title={t('dashboard.home.branchPerformance')}
                   hint={t('dashboard.home.branchPerformanceHint')}
@@ -310,6 +558,8 @@ export function DashboardHomeParityPanel({
                     value: apiNumber(row.net_revenue),
                   }))}
                 />
+              </View>
+              <View style={isTablet ? styles.colHalf : undefined}>
                 <DashboardDataTable
                   title={t('dashboard.home.branchPerformance')}
                   hint={t('dashboard.home.branchPerformanceHint')}
@@ -329,93 +579,118 @@ export function DashboardHomeParityPanel({
                     share: `${numberText(Number(apiNumber(row.contribution_pct).toFixed(1)))}%`,
                   }))}
                 />
-              </>
-            ) : null}
-            {openShifts.length > 0 ? (
-              <DashboardDataTable
-                title={t('dashboard.home.shifts')}
-                hint={t('dashboard.home.shiftsHint')}
-                badge={`${openShifts.length}`}
-                badgeTone="success"
-                columns={[
-                  { key: 'branch', label: t('dashboard.home.branch'), flex: 1 },
-                  { key: 'cashier', label: t('dashboard.home.cashier'), flex: 1 },
-                  { key: 'opened', label: t('dashboard.home.openedAt'), width: 132 },
-                  { key: 'status', label: t('dashboard.home.status'), align: 'center', width: 92 },
-                ]}
-                rows={openShifts.map((shift) => ({
-                  branch: shift.branch_name || '—',
-                  cashier: shift.cashier_name || '—',
-                  opened: shift.opened_at ? dateText(shift.opened_at) : '—',
-                  status: <AppBadge label={t('dashboard.status.openShift')} tone="success" />,
-                }))}
-                onRowPress={navigation ? () => navigation.navigate('MoreTab', { screen: 'ShiftManagement' }) : undefined}
-              />
-            ) : null}
-            {recentSales.length > 0 ? (
-              <DashboardListCard
-                title={t('dashboard.home.recentActivity')}
-                hint={t('dashboard.home.recentActivityHint')}
-                sectionIcon="receipt"
-                badge={`${recentSales.length}`}
-                items={recentSales.map((sale) => ({
-                  id: String(sale.id),
-                  title: sale.invoice_number || `#${sale.id}`,
-                  subtitle: [sale.branch_name, sale.customer_name].filter(Boolean).join(' · ') || '—',
-                  meta: money(apiNumber(sale.total)),
-                  icon: 'receipt',
-                  iconTone: 'accent',
-                  onPress: navigation
-                    ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(sale.id) } })
-                    : undefined,
-                }))}
-                emptyMessage={t('dashboard.home.noPeriodData')}
-              />
-            ) : null}
-            {inventoryEnabled && lowStock.length > 0 ? (
-              <DashboardDataTable
-                title={t('dashboard.home.inventoryAlerts')}
-                hint={t('dashboard.home.inventoryHint')}
-                badge={`${lowStock.length}`}
-                badgeTone="warning"
-                columns={[
-                  { key: 'name', label: t('dashboard.home.product'), flex: 1.3 },
-                  { key: 'qty', label: t('dashboard.home.currentStock'), align: 'center', width: 84 },
-                  { key: 'threshold', label: t('dashboard.home.alertLevel'), align: 'center', width: 84 },
-                  { key: 'status', label: t('dashboard.home.status'), align: 'center', width: 92 },
-                ]}
-                rows={lowStock.map((product) => {
-                  const qty = apiNumber(product.stock_quantity);
-                  return {
-                    name: product.name || '—',
-                    qty: numberText(qty),
-                    threshold: numberText(apiNumber(product.min_stock_alert)),
-                    status: <StockStatusBadge quantity={qty} />,
-                  };
-                })}
-                onRowPress={navigation
-                  ? (_row, idx) => {
-                      const prod = lowStock[idx];
-                      if (prod?.id) {
-                        navigation.navigate('ProductsTab', {
-                          screen: 'ProductDetail',
-                          params: { id: Number(prod.id), name: prod.name },
-                        });
-                      }
-                    }
-                  : undefined}
-              />
-            ) : null}
-          </View>
+              </View>
+            </View>
+          ) : null}
 
+          {/* Open Shifts */}
+          {openShifts.length > 0 ? (
+            <DashboardDataTable
+              title={t('dashboard.home.shifts')}
+              hint={t('dashboard.home.shiftsHint')}
+              badge={`${openShifts.length}`}
+              badgeTone="success"
+              columns={[
+                { key: 'branch', label: t('dashboard.home.branch'), flex: 1 },
+                { key: 'cashier', label: t('dashboard.home.cashier'), flex: 1 },
+                { key: 'opened', label: t('dashboard.home.openedAt'), width: 132 },
+                { key: 'status', label: t('dashboard.home.status'), align: 'center', width: 92 },
+              ]}
+              rows={openShifts.map((shift) => ({
+                branch: shift.branch_name || '—',
+                cashier: shift.cashier_name || '—',
+                opened: shift.opened_at ? dateText(shift.opened_at) : '—',
+                status: <AppBadge label={t('dashboard.status.openShift')} tone="success" />,
+              }))}
+              onRowPress={
+                navigation ? () => navigation.navigate('MoreTab', { screen: 'ShiftManagement' }) : undefined
+              }
+            />
+          ) : null}
+
+          {/* Recent Activity & Inventory Alerts (2-column on Tablet) */}
+          {recentSales.length > 0 || (inventoryEnabled && lowStock.length > 0) ? (
+            <View
+              style={
+                isTablet && recentSales.length > 0 && inventoryEnabled && lowStock.length > 0
+                  ? styles.twoColGrid
+                  : styles.chartStack
+              }
+            >
+              {recentSales.length > 0 ? (
+                <View style={isTablet && inventoryEnabled && lowStock.length > 0 ? styles.colHalf : undefined}>
+                  <DashboardListCard
+                    title={t('dashboard.home.recentActivity')}
+                    hint={t('dashboard.home.recentActivityHint')}
+                    sectionIcon="receipt"
+                    badge={`${recentSales.length}`}
+                    items={recentSales.map((sale) => ({
+                      id: String(sale.id),
+                      title: sale.invoice_number || `#${sale.id}`,
+                      subtitle: [sale.branch_name, sale.customer_name].filter(Boolean).join(' · ') || '—',
+                      meta: money(apiNumber(sale.total)),
+                      icon: 'receipt',
+                      iconTone: 'accent',
+                      onPress: navigation
+                        ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(sale.id) } })
+                        : undefined,
+                    }))}
+                    emptyMessage={t('dashboard.home.noPeriodData')}
+                  />
+                </View>
+              ) : null}
+
+              {inventoryEnabled && lowStock.length > 0 ? (
+                <View style={isTablet && recentSales.length > 0 ? styles.colHalf : undefined}>
+                  <DashboardDataTable
+                    title={t('dashboard.home.inventoryAlerts')}
+                    hint={t('dashboard.home.inventoryHint')}
+                    badge={`${lowStock.length}`}
+                    badgeTone="warning"
+                    columns={[
+                      { key: 'name', label: t('dashboard.home.product'), flex: 1.3 },
+                      { key: 'qty', label: t('dashboard.home.currentStock'), align: 'center', width: 84 },
+                      { key: 'threshold', label: t('dashboard.home.alertLevel'), align: 'center', width: 84 },
+                      { key: 'status', label: t('dashboard.home.status'), align: 'center', width: 92 },
+                    ]}
+                    rows={lowStock.map((product) => {
+                      const qty = apiNumber(product.stock_quantity);
+                      return {
+                        name: product.name || '—',
+                        qty: numberText(qty),
+                        threshold: numberText(apiNumber(product.min_stock_alert)),
+                        status: <StockStatusBadge quantity={qty} />,
+                      };
+                    })}
+                    onRowPress={
+                      navigation
+                        ? (_row, idx) => {
+                            const prod = lowStock[idx];
+                            if (prod?.id) {
+                              navigation.navigate('ProductsTab', {
+                                screen: 'ProductDetail',
+                                params: { id: Number(prod.id), name: prod.name },
+                              });
+                            }
+                          }
+                        : undefined
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Quick Actions Bar */}
           {navigation ? (
             <MadarSection title={t('dashboard.home.quickActions')}>
               <MadarSurface style={styles.quickStrip}>
-                <View style={[styles.quickRow, flexRow]}>
+                <View style={styles.quickRow}>
                   {hasFeature('pos') && can('process_sales') ? (
                     <AppButton
                       title={t('dashboard.home.openPos')}
                       size="sm"
+                      icon={<MaterialIcons name="point-of-sale" size={16} color={c.primaryForeground} />}
                       onPress={() => navigation.navigate('POSTab')}
                     />
                   ) : null}
@@ -441,13 +716,17 @@ export function DashboardHomeParityPanel({
                         title={t('dashboard.home.viewExpenses')}
                         variant="outline"
                         size="sm"
-                        onPress={() => navigation.navigate('MoreTab', { screen: 'ReportViewer', params: { reportId: 'expenses' } })}
+                        onPress={() =>
+                          navigation.navigate('MoreTab', { screen: 'ReportViewer', params: { reportId: 'expenses' } })
+                        }
                       />
                       <AppButton
                         title={t('dashboard.home.viewDelivery')}
                         variant="outline"
                         size="sm"
-                        onPress={() => navigation.navigate('MoreTab', { screen: 'ReportViewer', params: { reportId: 'delivery' } })}
+                        onPress={() =>
+                          navigation.navigate('MoreTab', { screen: 'ReportViewer', params: { reportId: 'delivery' } })
+                        }
                       />
                     </>
                   ) : null}
@@ -457,15 +736,163 @@ export function DashboardHomeParityPanel({
           ) : null}
         </>
       ) : null}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  presetRow: { flexWrap: 'wrap', gap: spacing.xs },
-  metricGrid: { flexWrap: 'wrap', gap: spacing.sm },
-  metric: { flexGrow: 1, flexBasis: '46%', minWidth: 142 },
-  chartStack: { gap: spacing.md },
-  quickStrip: { gap: spacing.sm },
-  quickRow: { flexWrap: 'wrap', gap: spacing.sm },
+  root: {
+    gap: spacing.lg,
+  },
+  filterBarCard: {
+    padding: spacing.md,
+  },
+  filterBarRow: {
+    gap: spacing.md,
+  },
+  filterBarRowTablet: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+  },
+  presetRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+    alignItems: 'center',
+  },
+  rangePickerSlot: {
+    width: '100%',
+  },
+  rangePickerSlotTablet: {
+    width: 'auto',
+    minWidth: 280,
+    maxWidth: 340,
+  },
+  revenueHero: {
+    borderRadius: radius.card,
+    padding: spacing.xl,
+    borderWidth: 1,
+    borderColor: SIDEBAR_BORDER,
+  },
+  revenueHeroTop: {
+    gap: spacing.lg,
+  },
+  revenueHeroTopTablet: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  revenueHeroMain: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs + 2,
+  },
+  revenueLabelRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  revenueBadgeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  revenueEyebrow: {
+    ...textStart,
+    fontSize: typography.controlLabel,
+    fontFamily: fonts.bold,
+    letterSpacing: 0.3,
+  },
+  heroDeltaPill: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  heroDeltaText: {
+    fontSize: 11.5,
+    fontFamily: fonts.bold,
+  },
+  revenueHeroAmount: {
+    ...textStart,
+    fontSize: 34,
+    lineHeight: 42,
+    fontFamily: fonts.extraBold,
+    fontWeight: '800',
+  },
+  revenueHeroHint: {
+    ...textStart,
+    fontSize: typography.metadata,
+    fontFamily: fonts.regular,
+    lineHeight: 18,
+  },
+  heroStatsStrip: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  heroStatsStripTablet: {
+    flexShrink: 0,
+  },
+  heroStatBox: {
+    minWidth: 132,
+    flexGrow: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    gap: 2,
+  },
+  heroStatSpacer: {},
+  heroStatLabel: {
+    ...textStart,
+    fontSize: 11,
+    fontFamily: fonts.medium,
+  },
+  heroStatValue: {
+    ...textLtr,
+    fontSize: 15,
+    fontFamily: fonts.bold,
+  },
+  metricGrid: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  metricPhone: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    minWidth: 146,
+  },
+  metricTablet: {
+    flexGrow: 1,
+    flexBasis: '31%',
+    minWidth: 196,
+  },
+  twoColGrid: {
+    ...flexRow,
+    alignItems: 'stretch',
+    gap: spacing.lg,
+  },
+  colHalf: {
+    flex: 1,
+    minWidth: 0,
+  },
+  chartStack: {
+    gap: spacing.lg,
+  },
+  quickStrip: {
+    padding: spacing.md,
+  },
+  quickRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
 });

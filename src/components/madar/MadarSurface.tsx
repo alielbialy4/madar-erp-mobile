@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { useColors } from '@/hooks/useColors';
+import { elevation } from '@/constants/elevation';
 import { radius, spacing } from '@/constants/spacing';
 
 type Props = {
@@ -11,7 +12,6 @@ type Props = {
   style?: ViewStyle;
 };
 
-/** Subtle mass for genuine grouping — prefer MadarSection first. */
 export function MadarSurface({ children, elevated, padded = true, bordered = true, style }: Props) {
   const c = useColors();
   return (
@@ -20,11 +20,12 @@ export function MadarSurface({ children, elevated, padded = true, bordered = tru
         {
           backgroundColor: elevated ? c.surfaceMuted : c.surface,
           borderRadius: radius.surface,
-          borderWidth: bordered ? StyleSheet.hairlineWidth : 0,
+          borderWidth: bordered ? 1 : 0,
           borderColor: c.borderSubtle,
           padding: padded ? spacing.lg : 0,
           overflow: 'hidden',
         },
+        !elevated && bordered ? elevation(c, 'sm') : undefined,
         style,
       ]}
     >

@@ -1,6 +1,5 @@
 /**
- * MADAR Executive Operational Fintech — spacing, radius, shadows.
- * Prefer spacing over borders; elevation only for real overlays.
+ * MADAR Web-Aligned Spacing, Radii, Shadows & Control Sizing.
  */
 export const spacing = {
   xxs: 2,
@@ -14,10 +13,10 @@ export const spacing = {
   huge: 40,
   massive: 48,
   cardPadding: 16,
-  sectionGap: 24,
+  sectionGap: 20,
 };
 
-/** Mature radii — no bubble ERP */
+/** Web-aligned rounded-lg (10) / rounded-xl (12) / rounded-2xl (16) */
 export const radius = {
   xs: 4,
   sm: 6,
@@ -25,10 +24,10 @@ export const radius = {
   lg: 10,
   xl: 12,
   xxl: 16,
-  xxxl: 16,
+  xxxl: 20,
   pill: 999,
-  control: 8,
-  button: 8,
+  control: 10,
+  button: 10,
   input: 10,
   badge: 6,
   card: 12,
@@ -38,62 +37,62 @@ export const radius = {
 
 export const shadows = {
   sm: {
-    shadowColor: '#080D18',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowRadius: 3,
     elevation: 1,
   },
   md: {
-    shadowColor: '#080D18',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
   },
   lg: {
-    shadowColor: '#080D18',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.12,
-    shadowRadius: 20,
+    shadowRadius: 22,
     elevation: 6,
   },
   xl: {
-    shadowColor: '#080D18',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.16,
-    shadowRadius: 28,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.18,
+    shadowRadius: 32,
     elevation: 10,
   },
   card: {
-    shadowColor: '#080D18',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowRadius: 4,
     elevation: 1,
   },
   dock: {
-    shadowColor: '#080D18',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 6,
   },
 };
 
-/** Target row heights for density discipline */
 export const rowHeight = {
-  dense: 52,
-  standard: 60,
-  financial: 56,
-  operational: 64,
-  entity: 68,
+  dense: 48,
+  standard: 56,
+  financial: 52,
+  operational: 60,
+  entity: 64,
 } as const;
 
 export const controlHeight = {
-  icon: 40,
-  field: 44,
-  button: 48,
-  chip: 28,
-  nav: 48,
+  icon: 38,
+  field: 42,
+  input: 42,
+  button: 42,
+  chip: 32,
+  nav: 44,
 } as const;

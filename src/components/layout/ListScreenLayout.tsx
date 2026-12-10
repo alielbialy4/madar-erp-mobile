@@ -4,8 +4,10 @@ import { AppScreen } from './AppScreen';
 import { ModuleHero, type ModuleHeroStat } from './ModuleHero';
 import { AppSearchField } from '@/components/ui/AppSearchField';
 import { AppFAB } from '@/components/ui/AppFAB';
-import { spacing } from '@/constants/spacing';
+import { elevation } from '@/constants/elevation';
+import { radius, spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
+import { useOptionalGoBack } from '@/hooks/useOptionalGoBack';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 
 type Props = {
@@ -55,52 +57,75 @@ export function ListScreenLayout({
   const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
+  const defaultBack = useOptionalGoBack();
+  const resolvedBack = onBack ?? defaultBack;
   const inlineCommands = tablet || commandsInlineOnPhone;
   const hasCommands = (onSearchChange != null && searchValue != null) || Boolean(filters);
+  const horizontalGutter = tablet ? spacing.xxl : spacing.lg;
+
+  /**
+   * Eliminate double headers: render ONE unified Web-matched PageHeader (ModuleHero) inside the centered
+   * 1280px frame instead of stacking AppScreen's AppHeader on top of ModuleHero.
+   */
+  const showUnifiedHeader = Boolean(hero) || !noHeader;
 
   return (
     <AppScreen
       title={title}
       subtitle={subtitle}
       scroll={false}
-      headerRight={headerRight}
-      noHeader={noHeader}
-      onBack={onBack}
+      noHeader
       onRefresh={onRefresh}
       refreshing={refreshing}
-      contentStyle={{ padding: 0, gap: spacing.md, ...(contentStyle ?? {}) }}
+      contentStyle={{ padding: 0, gap: spacing.sm, ...(contentStyle ?? {}) }}
     >
       <View style={styles.root}>
-        {hero ? (
-          <View style={styles.horizontalInset}>
+        {showUnifiedHeader ? (
+          <View style={[styles.frameInset, { paddingHorizontal: horizontalGutter }]}>
             <ModuleHero
-              eyebrow={hero.eyebrow}
-              title={hero.title ?? title}
-              subtitle={hero.subtitle ?? subtitle}
-              stats={hero.stats}
-              actions={hero.actions}
-              compact={hero.compact}
+              eyebrow={hero?.eyebrow}
+              title={hero?.title ?? title}
+              subtitle={hero?.subtitle ?? subtitle}
+              stats={hero?.stats}
+              actions={hero?.actions}
+              headerRight={headerRight}
+              onBack={resolvedBack}
+              compact={hero?.compact}
               onRefresh={onRefresh}
               refreshing={refreshing}
             />
           </View>
         ) : null}
+
         {hasCommands ? (
-          <View
-            style={[
-              styles.commandBar,
-              inlineCommands && styles.commandBarTablet,
-              { backgroundColor: c.surface, borderColor: c.borderSubtle },
-            ]}
-          >
-            {onSearchChange != null && searchValue != null ? (
-              <View style={[styles.searchSlot, inlineCommands && styles.searchSlotTablet]}>
-                <AppSearchField compact value={searchValue} onChangeText={onSearchChange} placeholder={searchPlaceholder ?? 'بحث...'} />
-              </View>
-            ) : null}
-            {filters ? <View style={[styles.filtersSlot, inlineCommands && styles.filtersSlotTablet]}>{filters}</View> : null}
+          <View style={[styles.frameInset, { paddingHorizontal: horizontalGutter }]}>
+            <View
+              style={[
+                styles.commandCard,
+                inlineCommands && styles.commandCardTablet,
+                { backgroundColor: c.surface, borderColor: c.borderSubtle },
+                elevation(c, 'sm'),
+              ]}
+            >
+              {onSearchChange != null && searchValue != null ? (
+                <View style={[styles.searchSlot, inlineCommands && styles.searchSlotTablet]}>
+                  <AppSearchField
+                    compact
+                    value={searchValue}
+                    onChangeText={onSearchChange}
+                    placeholder={searchPlaceholder}
+                  />
+                </View>
+              ) : null}
+              {filters ? (
+                <View style={[styles.filtersSlot, inlineCommands && styles.filtersSlotTablet]}>
+                  {filters}
+                </View>
+              ) : null}
+            </View>
           </View>
         ) : null}
+
         <View style={styles.content}>{children}</View>
       </View>
       {fab ? <AppFAB onPress={fab.onPress} icon={fab.icon} accessibilityLabel={fab.label ?? 'إضافة'} /> : null}
@@ -109,21 +134,51 @@ export function ListScreenLayout({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, gap: spacing.sm, paddingTop: spacing.xs },
-  horizontalInset: { paddingHorizontal: spacing.lg },
-  commandBar: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    marginBottom: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    zIndex: 1,
+  root: {
+    flex: 1,
+    gap: spacing.md,
+    paddingTop: spacing.md,
   },
-  commandBarTablet: { flexDirection: 'row', alignItems: 'flex-start' },
-  searchSlot: { width: '100%', minWidth: 0, flexGrow: 0, flexShrink: 0 },
-  searchSlotTablet: { width: 'auto', flex: 1, minWidth: 220 },
-  filtersSlot: { width: '100%', gap: spacing.sm, flexGrow: 0, flexShrink: 0 },
-  filtersSlotTablet: { width: 'auto', flexShrink: 1 },
-  content: { flex: 1, minHeight: 0 },
+  frameInset: {
+    width: '100%',
+    maxWidth: 1280,
+    alignSelf: 'center',
+  },
+  commandCard: {
+    gap: spacing.sm + 2,
+    padding: spacing.md,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    zIndex: 2,
+  },
+  commandCardTablet: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    flexWrap: 'wrap',
+  },
+  searchSlot: {
+    width: '100%',
+    minWidth: 0,
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  searchSlotTablet: {
+    width: 'auto',
+    flex: 1,
+    minWidth: 220,
+  },
+  filtersSlot: {
+    width: '100%',
+    gap: spacing.sm,
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  filtersSlotTablet: {
+    width: 'auto',
+    flexShrink: 1,
+  },
+  content: {
+    flex: 1,
+    minHeight: 0,
+  },
 });

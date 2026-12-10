@@ -17,6 +17,7 @@ import { canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
 import { extractArray } from '@/utils/data';
 import { dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { todayLocalDateString } from '@/utils/dateLocal';
 import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
 import { purchaseRemainingAmount } from '@/utils/supplierPurchaseFinancials';
@@ -137,7 +138,7 @@ export function PurchaseDetail({
       await purchasesAPI.addPayment(id, {
         client_uuid: createUuid(),
         amount: Number(payAmount),
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: todayLocalDateString(),
         financial_account_id: paymentAccountId || undefined,
         payment_branch_id: paymentSource?.branch_id ?? undefined,
         vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? undefined : undefined,
@@ -165,7 +166,7 @@ export function PurchaseDetail({
       await supplierPaymentsAPI.applyPurchaseCredit(id, {
         client_uuid: createUuid(),
         amount: val,
-        allocated_at: new Date().toISOString().slice(0, 10),
+        allocated_at: todayLocalDateString(),
         notes: creditNotes.trim() || undefined,
       });
       toast.success('تم تطبيق رصيد المورد الدائن على الفاتورة');

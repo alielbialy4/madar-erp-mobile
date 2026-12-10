@@ -192,6 +192,28 @@ export function MainTabs() {
     setSidebarOpen(true);
   }, [isTablet]);
 
+  const menuA11yLabel = useMemo(() => {
+    if (language.startsWith('fr')) {
+      return isTablet
+        ? tabletSidebarCollapsed
+          ? 'Afficher la barre latérale'
+          : 'Masquer la barre latérale'
+        : 'Ouvrir le menu';
+    }
+    if (language.startsWith('en')) {
+      return isTablet
+        ? tabletSidebarCollapsed
+          ? 'Show sidebar'
+          : 'Hide sidebar'
+        : 'Open menu';
+    }
+    return isTablet
+      ? tabletSidebarCollapsed
+        ? 'إظهار القائمة الجانبية'
+        : 'إخفاء القائمة الجانبية'
+      : 'فتح القائمة';
+  }, [isTablet, language, tabletSidebarCollapsed]);
+
   return (
     <NavShellProvider value={shellActions}>
       <View style={[styles.shell, { backgroundColor: c.background }]}>
@@ -203,13 +225,7 @@ export function MainTabs() {
                 onNavigate={handleSidebarNavigate}
                 onOpenCommandPalette={() => setCommandOpen(true)}
                 activeTab={activeTab}
-                menuAccessibilityLabel={
-                  isTablet
-                    ? tabletSidebarCollapsed
-                      ? 'إظهار القائمة الجانبية'
-                      : 'إخفاء القائمة الجانبية'
-                    : 'فتح القائمة'
-                }
+                menuAccessibilityLabel={menuA11yLabel}
               />
             ) : null}
             <ImmersiveExitChip />

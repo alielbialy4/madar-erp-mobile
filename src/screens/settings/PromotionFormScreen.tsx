@@ -12,6 +12,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray, extractData } from '@/utils/data';
+import { dateDaysFromNowLocal, todayLocalDateString } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { useColors } from '@/hooks/useColors';
@@ -39,8 +40,8 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
   );
   const [type, setType] = useState('percentage_discount');
   const [rewardValue, setRewardValue] = useState('');
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState(new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(todayLocalDateString);
+  const [endDate, setEndDate] = useState(() => dateDaysFromNowLocal(7));
   const [minCart, setMinCart] = useState('');
   const [minQuantity, setMinQuantity] = useState('');
   const [buyQty, setBuyQty] = useState('2');
@@ -189,8 +190,8 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
         name: name.trim(),
         type,
         reward_value: Number(rewardValue) || 0,
-        start_date: startDate || new Date().toISOString().slice(0, 10),
-        end_date: endDate || new Date().toISOString().slice(0, 10),
+        start_date: startDate || todayLocalDateString(),
+        end_date: endDate || todayLocalDateString(),
         is_active: isActive,
         priority: Number(priority) || 0,
         branch_id: promotionBranchId.trim() || null,
@@ -292,8 +293,8 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
             </View>
           </View>
         ) : null}
-        <AppDatePicker label="تاريخ البداية *" value={startDate} onChange={setStartDate} />
-        <AppDatePicker label="تاريخ النهاية *" value={endDate} onChange={setEndDate} />
+        <AppDatePicker label="تاريخ البداية *" value={startDate} onChange={setStartDate} required />
+        <AppDatePicker label="تاريخ النهاية *" value={endDate} onChange={setEndDate} minDate={startDate} required />
       </FormSection>
 
       <FormSection title="النطاق والشروط" icon="category">

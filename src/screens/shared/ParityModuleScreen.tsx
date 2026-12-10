@@ -30,8 +30,10 @@ type Props = {
   navigation: { goBack: () => void };
 };
 
+import { todayLocalDateString } from '@/utils/dateLocal';
+
 function defaultParams(endpoint: string, extra?: Record<string, unknown>, query?: string, searchParam: 'search' | 'q' = 'search') {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocalDateString();
   const params: Record<string, unknown> = { per_page: 30, ...(extra ?? {}) };
   if (endpoint.startsWith('/reports/') && !('from_date' in params)) params.from_date = today;
   if (endpoint.startsWith('/reports/') && !('to_date' in params)) params.to_date = today;

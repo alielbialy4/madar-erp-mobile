@@ -1,9 +1,8 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
-import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { resolveSidebarIcon } from '@/constants/sidebarIcons';
 import type { MobileSidebarMenuItem } from '@/navigation/buildSidebarMenu';
@@ -11,7 +10,12 @@ import { isNavItemActive } from '@/navigation/sidebarNavMap';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
 import { chevronForwardIcon } from '@/utils/rtl';
 import { Text } from '@/components/ui/AppText';
-import { useColors } from '@/hooks/useColors';
+import {
+  SIDEBAR_BORDER,
+  SIDEBAR_ICON_ACTIVE_BG,
+  SIDEBAR_ITEM_ACTIVE_BG,
+  SIDEBAR_ITEM_PRESSED_BG,
+} from '@/constants/sidebarLayout';
 
 export function getMenuKey(item: MobileSidebarMenuItem, index: number): string {
   if (item.type === 'section') return `section:${item.label}:${index}`;
@@ -25,8 +29,10 @@ export function hasActiveDescendant(item: MobileSidebarMenuItem, activeRoute?: s
 
 export function SidebarSectionHeader({ label, muted }: { label: string; muted: string; border: string }) {
   return (
-    <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs }}>
-      <Text style={{ ...textStart, fontSize: 10, letterSpacing: 0.5, fontFamily: fonts.bold, color: muted }}>{label}</Text>
+    <View style={styles.sectionHeader}>
+      <Text style={[styles.sectionText, { color: muted }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -58,70 +64,56 @@ export function SidebarNavItem({
   border: string;
   accent: string;
 }) {
-  const c = useColors();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active, expanded: expandable ? expanded : undefined }}
       style={({ pressed }) => [
-        {
-          ...flexRow,
-          alignItems: 'center',
-          gap: spacing.sm,
-          minHeight: 44,
-          paddingHorizontal: spacing.md,
-          paddingVertical: 6,
-          borderRadius: radius.lg,
-          marginHorizontal: spacing.sm,
-          overflow: 'hidden',
-          position: 'relative',
-        },
-        nested ? { marginStart: spacing.lg, minHeight: 40 } : undefined,
-        active ? { backgroundColor: c.primarySoftMuted } : undefined,
-        pressed ? { backgroundColor: c.surfaceMuted } : undefined,
+        styles.item,
+        nested ? styles.itemNested : undefined,
+        active ? styles.itemActive : undefined,
+        pressed && !active ? styles.itemPressed : undefined,
       ]}
     >
       {showIndicator ? (
         <View
           pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 8,
-            bottom: 8,
-            start: 0,
-            width: 3,
-            borderRadius: 2,
-            backgroundColor: accent,
-          }}
+          style={[styles.indicator, { backgroundColor: accent }]}
         />
       ) : null}
       <View
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: radius.md,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: active ? c.primarySoftMuted : c.surfaceMuted,
-        }}
+        style={[
+          styles.iconSlot,
+          nested ? styles.iconSlotNested : undefined,
+          active && !nested ? { backgroundColor: SIDEBAR_ICON_ACTIVE_BG } : undefined,
+        ]}
       >
-        <MaterialIcons name={icon} size={16} color={active ? accent : muted} />
+        <MaterialIcons
+          name={icon}
+          size={nested ? 15 : 18}
+          color={active ? accent : muted}
+        />
       </View>
       <Text
-        style={{
-          ...textStart,
-          flex: 1,
-          fontSize: typography.body,
-          fontFamily: active ? fonts.bold : fonts.medium,
-          color: active ? fg : muted,
-        }}
+        style={[
+          styles.itemLabel,
+          nested ? styles.itemLabelNested : undefined,
+          {
+            fontFamily: active ? fonts.bold : fonts.medium,
+            color: active ? fg : muted,
+          },
+        ]}
         numberOfLines={1}
       >
         {label}
       </Text>
       {expandable ? (
-        <MaterialIcons name={expanded ? 'expand-less' : chevronForwardIcon()} size={18} color={muted} />
+        <MaterialIcons
+          name={expanded ? 'expand-more' : chevronForwardIcon()}
+          size={17}
+          color={active ? fg : muted}
+        />
       ) : null}
     </Pressable>
   );
@@ -166,7 +158,7 @@ export function SidebarTree({
 
   if (hasChildren) {
     return (
-      <View>
+      <View style={styles.groupBlock}>
         <SidebarNavItem
           icon={icon}
           label={item.label}
@@ -180,8 +172,9 @@ export function SidebarTree({
           border={border}
           accent={accent}
         />
-        {isOpen
-          ? item.subItems!.map((sub, idx) => (
+        {isOpen ? (
+          <View style={styles.subList}>
+            {item.subItems!.map((sub, idx) => (
               <SidebarTree
                 key={`${menuKey}-sub-${idx}`}
                 item={sub}
@@ -196,8 +189,9 @@ export function SidebarTree({
                 border={border}
                 accent={accent}
               />
-            ))
-          : null}
+            ))}
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -218,3 +212,87 @@ export function SidebarTree({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  sectionHeader: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg - 2,
+    paddingBottom: 6,
+  },
+  sectionText: {
+    ...textStart,
+    fontSize: 10.5,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    fontFamily: fonts.bold,
+  },
+  groupBlock: {
+    marginBottom: 1,
+  },
+  subList: {
+    marginStart: spacing.lg + 6,
+    marginEnd: spacing.sm,
+    paddingStart: spacing.xs,
+    borderStartWidth: 1,
+    borderStartColor: SIDEBAR_BORDER,
+    marginTop: 2,
+    marginBottom: 4,
+    gap: 1,
+  },
+  item: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    minHeight: 38,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    marginHorizontal: spacing.sm + 2,
+    marginVertical: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  itemNested: {
+    marginHorizontal: 0,
+    minHeight: 34,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 5,
+    gap: spacing.sm,
+  },
+  itemActive: {
+    backgroundColor: SIDEBAR_ITEM_ACTIVE_BG,
+  },
+  itemPressed: {
+    backgroundColor: SIDEBAR_ITEM_PRESSED_BG,
+  },
+  indicator: {
+    position: 'absolute',
+    top: 7,
+    bottom: 7,
+    start: 0,
+    width: 3,
+    borderRadius: 2,
+  },
+  iconSlot: {
+    width: 26,
+    height: 26,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  iconSlotNested: {
+    width: 20,
+    height: 20,
+  },
+  itemLabel: {
+    ...textStart,
+    flex: 1,
+    fontSize: 13.5,
+    lineHeight: 18,
+  },
+  itemLabelNested: {
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+});

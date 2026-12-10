@@ -29,7 +29,12 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
       style={({ pressed }) => [
         styles.btn,
         {
-          backgroundColor: pressed || selected ? c.surfaceMuted : 'transparent',
+          backgroundColor: selected
+            ? c.softPrimary
+            : pressed
+              ? c.surfaceMuted
+              : 'transparent',
+          borderColor: selected ? c.softPrimaryBorder : 'transparent',
           opacity: disabled ? 0.45 : 1,
         },
       ]}
@@ -37,7 +42,7 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
       <MaterialIcons
         name={icon}
         size={HEADER_CHROME.actionIconSize}
-        color={selected ? c.primarySoftForeground : c.text}
+        color={selected ? c.accent : c.textMuted}
       />
       {badge ? (
         <View style={[styles.badge, { backgroundColor: c.danger, borderColor: c.surfaceHeader }]}>
@@ -54,7 +59,8 @@ const styles = StyleSheet.create({
   btn: {
     width: HEADER_CHROME.actionSize,
     height: HEADER_CHROME.actionSize,
-    borderRadius: HEADER_CHROME.actionRadius,
+    borderRadius: radius.md,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',

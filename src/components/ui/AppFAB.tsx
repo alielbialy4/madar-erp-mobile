@@ -22,15 +22,15 @@ export function AppFAB({ onPress, icon = 'add', accessibilityLabel = 'إضافة
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={[
+      style={({ pressed }) => [
         {
           position: 'absolute',
           bottom,
           end: spacing.lg,
-          width: 56,
-          height: 56,
-          borderRadius: radius.pill,
-          backgroundColor: c.primary,
+          width: 52,
+          height: 52,
+          borderRadius: radius.xl,
+          backgroundColor: pressed ? c.primaryPressed : c.primary,
           alignItems: 'center',
           justifyContent: 'center',
           ...elevation(c, 'lg'),
@@ -38,7 +38,7 @@ export function AppFAB({ onPress, icon = 'add', accessibilityLabel = 'إضافة
         style,
       ]}
     >
-      <MaterialIcons name={icon} size={26} color={c.onPrimary} />
+      <MaterialIcons name={icon} size={24} color={c.primaryForeground} />
     </Pressable>
   );
 }

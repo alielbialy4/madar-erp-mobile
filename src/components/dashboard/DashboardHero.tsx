@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
 import { HeroRefreshFooter } from '@/components/layout/HeroRefreshFooter';
 import { spacing } from '@/constants/spacing';
@@ -25,11 +26,19 @@ export function DashboardHero({
   onRefresh,
   quickActions,
 }: Props) {
+  const { i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const updatedPrefix = lang.startsWith('fr')
+    ? 'Mis à jour'
+    : lang.startsWith('en')
+      ? 'Updated'
+      : 'آخر تحديث';
+
   const rail = (
     <View style={{ width: '100%', gap: spacing.sm }}>
       {quickActions ? <View style={{ width: '100%' }}>{quickActions}</View> : null}
       <HeroRefreshFooter
-        metaText={`آخر تحديث ${lastUpdatedLabel}`}
+        metaText={`${updatedPrefix} ${lastUpdatedLabel}`}
         onRefresh={onRefresh}
         isLoading={isLoading}
       />

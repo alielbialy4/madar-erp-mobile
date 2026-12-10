@@ -1,14 +1,11 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppBadge } from '@/components/ui';
 import { AppErrorState } from '@/components/feedback';
 import { AttentionBand, MadarSection, MetricBlock } from '@/components/madar';
 import { DashboardHero } from './DashboardHero';
 import { DashboardScopePill } from './DashboardScopePill';
 import { RevenueTrendChart } from './RevenueTrendChart';
 import { TopProductsChart } from './TopProductsChart';
-import { BranchPerformanceChart } from './BranchPerformanceChart';
-import { DashboardDataTable, StockStatusBadge } from './DashboardDataTable';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
@@ -52,89 +49,134 @@ type Props = {
   onRetry: () => void;
 };
 
-export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChangeFrom, onChangeTo, onApplyPreset, onToggleAllTime, loading, error, shell, navigation, onRetry }: Props) {
+export function GlobalDashboardView({
+  data,
+  homeData,
+  dateRange,
+  allTime,
+  onChangeFrom,
+  onChangeTo,
+  onApplyPreset,
+  onToggleAllTime,
+  loading,
+  error,
+  shell,
+  navigation,
+  onRetry,
+}: Props) {
   const c = useColors();
   const language = useLocaleStore((s) => s.language);
   const copy =
     language === 'en'
       ? {
-          title: 'Global Control Dashboard',
-          subtitle: 'Global view — track revenue, performance, and alerts across all branches.',
+          eyebrow: 'Global View',
+          title: 'Executive Control Dashboard',
+          subtitle: 'Consolidated revenue, financial movements, branch performance, and alerts across all branches.',
           loadingSub: 'Loading system metrics…',
+          globalScope: 'All Branches',
+          activeBranches: 'active branches',
+          lowStockTitle: 'stock alerts across branches',
+          lowStockDetail: 'Review low-stock items before they impact branch sales.',
+          expensePressure: 'High monthly expense ratio',
+          opsBase: 'Enterprise Footprint',
+          branches: 'Branches',
+          customers: 'Customers',
+          products: 'Products',
+          purchases: 'Purchases',
           revenue: 'Revenue',
           todayRev: "Today's Revenue",
           opsToday: 'ops today',
           monthRev: 'Monthly Revenue',
           total: 'Total',
-          todaySales: "Today's Sales",
         }
       : language === 'fr'
         ? {
-            title: 'Tableau de bord global',
-            subtitle: 'Vue globale — revenus, performances et alertes sur toutes les succursales.',
+            eyebrow: 'Vue globale',
+            title: 'Tableau de bord exécutif',
+            subtitle: 'Revenus consolidés, trésorerie, performance par succursale et alertes.',
             loadingSub: 'Chargement des indicateurs système…',
+            globalScope: 'Toutes les succursales',
+            activeBranches: 'succursales actives',
+            lowStockTitle: 'alertes de stock inter-succursales',
+            lowStockDetail: 'Vérifiez les articles en stock bas.',
+            expensePressure: 'Ratio de dépenses mensuelles élevé',
+            opsBase: 'Empreinte opérationnelle',
+            branches: 'Succursales',
+            customers: 'Clients',
+            products: 'Produits',
+            purchases: 'Achats',
             revenue: 'Revenus',
             todayRev: 'Revenus du jour',
             opsToday: 'ventes aujourd’hui',
             monthRev: 'Revenus du mois',
             total: 'Total',
-            todaySales: 'Ventes du jour',
           }
         : {
-            title: 'لوحة التحكم الشاملة',
-            subtitle: 'الوضع العام — متابعة الإيرادات والأداء والتنبيهات عبر جميع الفروع.',
+            eyebrow: 'العرض العام',
+            title: 'لوحة التحكم التنفيذية',
+            subtitle: 'متابعة الإيرادات الموحدة وحركة الحسابات وأداء الفروع والتنبيهات عبر كامل الشبكة.',
             loadingSub: 'جاري تحميل مؤشرات النظام…',
+            globalScope: 'جميع الفروع',
+            activeBranches: 'فرع نشط',
+            lowStockTitle: 'تنبيه مخزون عبر الفروع',
+            lowStockDetail: 'راجع المنتجات المنخفضة قبل تأثيرها على المبيعات.',
+            expensePressure: 'ضغط مصروفات مرتفع هذا الشهر',
+            opsBase: 'القاعدة التشغيلية للشبكة',
+            branches: 'الفروع النشطة',
+            customers: 'العملاء',
+            products: 'المنتجات',
+            purchases: 'المشتريات',
             revenue: 'الإيرادات',
             todayRev: 'إيرادات اليوم',
             opsToday: 'عملية اليوم',
             monthRev: 'إيرادات الشهر',
             total: 'إجمالي',
-            todaySales: 'مبيعات اليوم',
           };
+
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
   const ds = useMemo(() => createDashboardStyles(c), [c]);
 
-  if (loading && !data) {
+  if (loading && !data && !homeData) {
     return (
       <View style={ds.page}>
         <DashboardHero
+          eyebrow={copy.eyebrow}
           title={copy.title}
           subtitle={copy.loadingSub}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading
           onRefresh={shell.onRefresh}
         />
-        <DashboardHomeParityPanel data={homeData} dateRange={dateRange} allTime={allTime} onChangeFrom={onChangeFrom} onChangeTo={onChangeTo} onApplyPreset={onApplyPreset} onToggleAllTime={onToggleAllTime} globalView navigation={navigation} />
         <DashboardSkeleton variant="global" />
       </View>
     );
   }
 
-  if (error && !data) {
+  if (error && !data && !homeData) {
     return <AppErrorState message={error} onRetry={onRetry} />;
   }
 
   const d = data ?? {};
-  if (d.error) {
+  if (d.error && !homeData) {
     return <AppErrorState message={String(d.error)} onRetry={onRetry} />;
   }
 
   const overview = d.overview ?? {};
   const trend = d.revenue_trend ?? {};
-  const branchPerf = d.branch_performance ?? [];
   const topProducts = d.top_products ?? [];
   const lowStock = d.low_stock_products ?? [];
   const todayRevenue = Number(overview.today_revenue ?? 0);
   const monthRevenue = Number(overview.month_revenue ?? 0);
   const monthExpenses = Number(overview.month_expenses ?? 0);
+  const hasHomeParity = Boolean(homeData?.sales?.kpis);
 
   const scopeBadges = (
     <>
-      <DashboardScopePill variant="hero" label="النطاق العام" dotColor={c.info} />
+      <DashboardScopePill variant="hero" label={copy.globalScope} dotColor={c.info} />
       <DashboardScopePill
         variant="hero"
-        label={`${numberText(overview.branches_count ?? 0)} فرع نشط`}
+        label={`${numberText(overview.branches_count ?? 0)} ${copy.activeBranches}`}
         dotColor={c.accent}
       />
     </>
@@ -144,8 +186,8 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
     lowStock.length > 0
       ? {
           id: 'low-stock',
-          title: `${numberText(lowStock.length)} تنبيه مخزون عبر الفروع`,
-          detail: 'راجع المنتجات المنخفضة قبل تأثيرها على المبيعات.',
+          title: `${numberText(lowStock.length)} ${copy.lowStockTitle}`,
+          detail: copy.lowStockDetail,
           tone: 'warning' as const,
           onPress: () => navigation.navigate('ProductsTab'),
         }
@@ -153,8 +195,8 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
     monthExpenses > 0 && monthRevenue > 0 && monthExpenses / monthRevenue >= 0.35
       ? {
           id: 'expense-pressure',
-          title: 'ضغط مصروفات مرتفع هذا الشهر',
-          detail: `${money(monthExpenses)} مصروف مقابل ${money(monthRevenue)} إيراد`,
+          title: copy.expensePressure,
+          detail: `${money(monthExpenses)} / ${money(monthRevenue)}`,
           tone: 'danger' as const,
           onPress: () => navigation.navigate('MoreTab', { screen: 'Expenses' }),
         }
@@ -170,6 +212,7 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
   return (
     <View style={ds.page}>
       <DashboardHero
+        eyebrow={copy.eyebrow}
         title={copy.title}
         subtitle={copy.subtitle}
         scopeBadges={scopeBadges}
@@ -177,6 +220,8 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
         isLoading={shell.isLoading}
         onRefresh={shell.onRefresh}
       />
+
+      <AttentionBand items={attentionItems} />
 
       <DashboardHomeParityPanel
         data={homeData}
@@ -190,139 +235,76 @@ export function GlobalDashboardView({ data, homeData, dateRange, allTime, onChan
         navigation={navigation}
       />
 
-      <MadarSection title={copy.revenue}>
-        <View style={isTablet ? styles.heroSplit : styles.heroStack}>
-          <MetricBlock
-            label={copy.todayRev}
-            value={money(todayRevenue)}
-            hint={`${numberText(overview.today_sales ?? 0)} ${copy.opsToday}`}
-            level="A"
-            tone="positive"
-            style={styles.heroMetric}
-          />
-          <MetricBlock
-            label={copy.monthRev}
-            value={money(monthRevenue)}
-            hint={`${copy.total} ${money(overview.total_revenue ?? 0)}`}
-            level="B"
-            style={styles.heroMetric}
-          />
-        </View>
-        <View style={styles.secondaryRow}>
-          <MetricBlock
-            label={copy.todaySales}
-            value={numberText(overview.today_sales ?? 0)}
-            level="C"
-            style={styles.secondaryMetric}
-          />
-          <MetricBlock
-            label="مصروفات الشهر"
-            value={money(monthExpenses)}
-            level="C"
-            tone={monthExpenses > 0 ? 'warning' : 'neutral'}
-            style={styles.secondaryMetric}
-          />
-          <MetricBlock
-            label="الفروع"
-            value={numberText(overview.branches_count ?? 0)}
-            level="C"
-            style={styles.secondaryMetric}
-          />
-        </View>
-      </MadarSection>
-
-      <AttentionBand items={attentionItems} />
-
-      <MadarSection title="قاعدة تشغيلية">
-        <View style={styles.secondaryRow}>
-          <MetricBlock label="العملاء" value={numberText(overview.total_customers ?? 0)} level="D" style={styles.secondaryMetric} />
-          <MetricBlock label="المنتجات" value={numberText(overview.total_products ?? 0)} level="D" style={styles.secondaryMetric} />
-          <MetricBlock label="المشتريات" value={numberText(overview.total_purchases ?? 0)} level="D" style={styles.secondaryMetric} />
-        </View>
-      </MadarSection>
-
-      <View style={isTablet ? ds.widgetGridTablet : ds.widgetStack}>
-        <View style={isTablet ? ds.widgetMain : undefined}>
-          {homeData?.sales?.daily === undefined ? (
-            <RevenueTrendChart
-              days={trend.days ?? []}
-              revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
-              title="اتجاه الإيرادات"
-              hint="آخر 30 يومًا على مستوى النظام."
-              badge="30 يوم"
-              variant="line"
+      {Object.keys(overview).length > 0 ? (
+        <MadarSection title={copy.opsBase}>
+          <View style={styles.secondaryRow}>
+            <MetricBlock
+              label={copy.branches}
+              value={numberText(overview.branches_count ?? 0)}
+              level="D"
+              icon="store"
+              style={styles.secondaryMetric}
             />
-          ) : null}
-        </View>
-        <View style={isTablet ? ds.widgetSide : undefined}>
-          {homeData?.sales?.top_products === undefined ? (
-            <TopProductsChart products={topProducts as { product_name?: string; name?: string; total_sold?: number }[]} />
-          ) : null}
-        </View>
-      </View>
-
-      {homeData?.operational?.branch_performance === undefined && branchPerf.length > 0 ? (
-        <>
-          <BranchPerformanceChart branches={branchPerf} />
-          <DashboardDataTable
-            title="مقارنة الفروع"
-            hint="مبيعات وإيرادات وورديات نشطة"
-            badge={`${branchPerf.length} فرع`}
-            columns={[
-              { key: 'name', label: 'الفرع', flex: 1.2 },
-              { key: 'today_sales', label: 'مبيعات اليوم', align: 'center', width: 96 },
-              { key: 'today_revenue', label: 'إيراد اليوم', align: 'center', width: 104 },
-              { key: 'month_revenue', label: 'إيراد الشهر', align: 'center', width: 104 },
-              { key: 'active_shifts', label: 'ورديات', align: 'center', width: 72 },
-            ]}
-            rows={branchPerf.map((b) => ({
-              name: String(b.name ?? '—'),
-              today_sales: numberText(b.today_sales ?? 0),
-              today_revenue: money(b.today_revenue ?? 0),
-              month_revenue: money(b.month_revenue ?? 0),
-              active_shifts: (
-                <AppBadge
-                  label={numberText(b.active_shifts ?? 0)}
-                  tone={Number(b.active_shifts ?? 0) > 0 ? 'success' : 'neutral'}
-                />
-              ),
-            }))}
-            footerHint={branchPerf.length === 1 ? 'فرع واحد فقط — أضف فروعًا لمقارنة أوضح.' : undefined}
-          />
-        </>
+            <MetricBlock
+              label={copy.customers}
+              value={numberText(overview.total_customers ?? 0)}
+              level="D"
+              icon="people-outline"
+              style={styles.secondaryMetric}
+            />
+            <MetricBlock
+              label={copy.products}
+              value={numberText(overview.total_products ?? 0)}
+              level="D"
+              icon="inventory-2"
+              style={styles.secondaryMetric}
+            />
+            <MetricBlock
+              label={copy.purchases}
+              value={numberText(overview.total_purchases ?? 0)}
+              level="D"
+              icon="shopping-bag"
+              style={styles.secondaryMetric}
+            />
+          </View>
+        </MadarSection>
       ) : null}
 
-      {lowStock.length > 0 ? (
-        <DashboardDataTable
-          title="تنبيهات المخزون"
-          hint="منتجات منخفضة أو نافدة عبر الفروع"
-          badge={`${lowStock.length}`}
-          badgeTone="warning"
-          columns={[
-            { key: 'name', label: 'المنتج', flex: 1.2 },
-            { key: 'qty', label: 'الكمية', align: 'center', width: 80 },
-            { key: 'threshold', label: 'حد التنبيه', align: 'center', width: 96 },
-            { key: 'status', label: 'الحالة', align: 'center', width: 88 },
-          ]}
-          rows={lowStock.map((p) => {
-            const qty = Number(p.stock_quantity ?? 0);
-            return {
-              name: String(p.name ?? '—'),
-              qty: numberText(qty),
-              threshold: numberText(p.min_stock_alert ?? 0),
-              status: <StockStatusBadge quantity={qty} />,
-            };
-          })}
-          onRowPress={(_row, idx) => {
-            const item = lowStock[idx];
-            if (item?.id) {
-              navigation.navigate('ProductsTab', {
-                screen: 'ProductDetail',
-                params: { id: Number(item.id), name: String(item.name ?? '') },
-              });
-            }
-          }}
-        />
+      {!hasHomeParity ? (
+        <>
+          <MadarSection title={copy.revenue}>
+            <View style={isTablet ? styles.heroSplit : styles.heroStack}>
+              <MetricBlock
+                label={copy.todayRev}
+                value={money(todayRevenue)}
+                hint={`${numberText(overview.today_sales ?? 0)} ${copy.opsToday}`}
+                level="A"
+                tone="positive"
+                style={styles.heroMetric}
+              />
+              <MetricBlock
+                label={copy.monthRev}
+                value={money(monthRevenue)}
+                hint={`${copy.total} ${money(overview.total_revenue ?? 0)}`}
+                level="B"
+                style={styles.heroMetric}
+              />
+            </View>
+          </MadarSection>
+
+          <RevenueTrendChart
+            days={trend.days ?? []}
+            revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
+            title="اتجاه الإيرادات"
+            hint="آخر 30 يومًا على مستوى النظام."
+            badge="30 يوم"
+            variant="line"
+          />
+
+          <TopProductsChart
+            products={topProducts as { product_name?: string; name?: string; total_sold?: number }[]}
+          />
+        </>
       ) : null}
     </View>
   );
@@ -341,12 +323,12 @@ const styles = StyleSheet.create({
   },
   secondaryRow: {
     ...flexRow,
-    gap: spacing.sm,
+    gap: spacing.md,
     flexWrap: 'wrap',
   },
   secondaryMetric: {
     flexGrow: 1,
-    flexBasis: '30%',
-    minWidth: 96,
+    flexBasis: '22%',
+    minWidth: 136,
   },
 });

@@ -22,6 +22,7 @@ import { useNetworkStore } from '@/store/networkStore';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
 import { activeExpensePaymentLines, expensePaymentTotals } from '@/utils/expenseFinancials';
 import { dateText, money } from '@/utils/format';
+import { todayLocalDateString } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
@@ -62,7 +63,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const [sourcesLoading, setSourcesLoading] = useState(false);
   const [payAccountId, setPayAccountId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState('');
-  const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
+  const [paidAt, setPaidAt] = useState(todayLocalDateString);
   const [payReference, setPayReference] = useState('');
   const [payError, setPayError] = useState<string | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
@@ -101,7 +102,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     refreshRef.current = refresh;
     setPaymentExpense(expense);
     setPayAmount(totals.remaining.toFixed(2));
-    setPaidAt(new Date().toISOString().slice(0, 10));
+    setPaidAt(todayLocalDateString());
     setPayReference('');
     setPayAccountId(null);
     setPayError(null);

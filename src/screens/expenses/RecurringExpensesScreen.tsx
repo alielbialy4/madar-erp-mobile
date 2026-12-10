@@ -18,6 +18,7 @@ import { spacing } from '@/constants/spacing';
 import { extractArray } from '@/utils/data';
 import { isManualExpenseCategory } from '@/utils/expenseCategories';
 import { dateText } from '@/utils/format';
+import { todayLocalDateString } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
 import type { ExpenseCategory, RecurringExpense, RecurringExpensePage } from '@/types/expenses';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -61,7 +62,7 @@ function emptyForm(branchId = ''): FormState {
     description: '',
     amount: '',
     frequency: 'monthly',
-    start_date: new Date().toISOString().slice(0, 10),
+    start_date: todayLocalDateString(),
     end_date: '',
     reference_number: '',
     notes: '',

@@ -2,8 +2,9 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText } from '@/components/ui/AppText';
+import { elevation } from '@/constants/elevation';
 import { flexRow } from '@/constants/layout';
-import { spacing, radius } from '@/constants/spacing';
+import { controlHeight, spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 
@@ -13,7 +14,6 @@ type Props = {
   label: string;
   icon?: IconName;
   variant?: 'primary' | 'secondary';
-  /** Stretch to fill an equal-width slot in a row. */
   fill?: boolean;
   onPress: () => void;
 };
@@ -26,12 +26,12 @@ export function HeroActionChip({ label, icon, variant = 'secondary', fill, onPre
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.chip, elevation(c, 'sm'), pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
       {icon ? (
-        <MaterialIcons name={icon} size={18} color={isPrimary ? c.primaryForeground : c.textMuted} />
+        <MaterialIcons name={icon} size={17} color={isPrimary ? c.primaryForeground : c.textMuted} />
       ) : null}
       <AppText style={styles.label} numberOfLines={1}>
         {label}
@@ -46,24 +46,24 @@ function createStyles(c: ReturnType<typeof useColors>, isPrimary: boolean, fill?
       ...flexRow,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: spacing.xs,
+      gap: spacing.xs + 2,
       paddingHorizontal: fill ? spacing.sm : spacing.lg,
-      paddingVertical: spacing.sm + 2,
-      borderRadius: radius.md,
-      minHeight: 42,
+      paddingVertical: spacing.xs + 2,
+      borderRadius: radius.button,
+      minHeight: controlHeight.button - 4,
       ...(fill ? { flexGrow: 1, flexShrink: 0, minWidth: 112 } : {}),
       ...(isPrimary
-        ? { backgroundColor: c.primary }
+        ? { backgroundColor: c.primary, borderWidth: 1, borderColor: c.primary }
         : {
             backgroundColor: c.surface,
-            borderWidth: StyleSheet.hairlineWidth,
+            borderWidth: 1,
             borderColor: c.border,
           }),
     },
     pressed: { backgroundColor: isPrimary ? c.primaryPressed : c.surfaceMuted },
     label: {
       fontSize: 13,
-      fontFamily: isPrimary ? fonts.bold : fonts.medium,
+      fontFamily: fonts.bold,
       color: isPrimary ? c.primaryForeground : c.text,
     },
   });

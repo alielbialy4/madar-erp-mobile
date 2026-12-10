@@ -6,6 +6,7 @@ import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, resolvePo
 import { unitMeta, unitSellingPrice } from '@/utils/posUnitPrice';
 import { giftCardsAPI } from '@/api/giftCards';
 import { diningAPI } from '@/api/dining';
+import { pendingTakeawayAPI } from '@/api/pendingTakeaway';
 import { pullFullPosCatalog } from '@/api/sync';
 import { posAPI } from '@/api/pos';
 import { createUuid } from '@/utils/uuid';
@@ -14,8 +15,9 @@ import { getPendingOrders } from '@/services/offline/posOrders';
 import type { OfflinePosOrderRecord } from '@/types/offline';
 import { saveOfflinePosOrder, OFFLINE_SAVE_MESSAGE } from '@/services/offline/offlineCheckout';
 import { getPaymentPrintLabel } from '@/constants/printLabels';
-import { runPostCheckoutPrint } from '@/services/pos/posCheckoutPrint';
+import { buildOnlineReceiptPayload, runPostCheckoutPrint } from '@/services/pos/posCheckoutPrint';
 import type { PostCheckoutPrintResult } from '@/services/pos/posCheckoutPrint';
+import type { ReceiptPrintPayload } from '@/types/printing';
 import { prewarmReceiptLogoFromSettings } from '@/services/printing/printLogoCache';
 import { normalizeApiError } from '@/utils/errors';
 import { useAuthStore } from './authStore';
@@ -41,6 +43,7 @@ type SplitLine = {
   vault_id?: string | null;
   amount: string;
   payment_method: 'cash' | 'card' | 'wallet' | 'electronic_wallet' | 'instapay' | 'bank_transfer' | 'payment_gateway';
+  reference?: string;
 };
 
 type PosState = {
@@ -73,6 +76,16 @@ type PosState = {
     unitId?: number | null,
   ) => void;
   updateQuantity: (lineKey: string, delta: number) => void;
+  updateLineDetails: (
+    lineKey: string,
+    updates: {
+      unitId?: number | null;
+      unitName?: string | null;
+      unitPrice?: number;
+      discount?: number;
+      notes?: string;
+    },
+  ) => void;
   removeLine: (lineKey: string) => void;
   clearCart: () => void;
   setCustomer: (customer: Customer | null) => void;
@@ -90,6 +103,7 @@ type PosState = {
     saleId?: number;
     queued?: boolean;
     printFeedback?: import('@/services/pos/posCheckoutPrint').PostCheckoutPrintResult;
+    receiptPayload?: ReceiptPrintPayload;
   }>;
   refreshPendingOrders: () => Promise<void>;
   setWalletBalance: (balance: number | null) => void;
@@ -126,9 +140,17 @@ export type SubmitSaleExtras = {
   cashTarget?: PosCashTargetContext;
   /** Canonical financial account selected for a non-split sale payment. */
   paymentAccountId?: string | null;
+  paymentReference?: string | null;
+  cashTendered?: number;
   warehouseId?: string | null;
   /** When set, settle an existing table order instead of creating a new sale. */
   settleTable?: { tableId: string; orderId?: number | string | null };
+  /** When set, settle an existing pending takeaway order instead of creating a new sale. */
+  settlePendingTakeaway?: {
+    saleId: number;
+    expectedCartRevision?: number | null;
+    expectedSaleUpdatedAt?: string | null;
+  };
   /** Called when background post-checkout printing finishes. */
   onPrintComplete?: (result: PostCheckoutPrintResult) => void;
 };
@@ -348,6 +370,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           unit_price: unitSellingPrice(product, variantId, resolvedUnitId),
           discount: 0,
           unit_id: resolvedUnitId,
+          unit_name: uMeta?.name ?? null,
           variant_id: variantId,
           variant_name: variant?.name ?? null,
           selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
@@ -362,6 +385,49 @@ export const usePosStore = create<PosState>((set, get) => ({
         .map((line) => (cartLineKey(line) === lineKey ? { ...line, quantity: Math.max(0, line.quantity + delta) } : line))
         .filter((line) => line.quantity > 0),
     }));
+  },
+
+  updateLineDetails: (lineKey, updates) => {
+    set((state) => {
+      const idx = state.cart.findIndex((line) => cartLineKey(line) === lineKey);
+      if (idx === -1) return state;
+      const current = state.cart[idx];
+      const product = state.products.find((p) => p.id === current.product_id);
+      const nextUnitId = updates.unitId !== undefined ? updates.unitId : current.unit_id;
+      const resolvedMeta = product ? unitMeta(product, nextUnitId) : null;
+      const nextUnitName =
+        updates.unitName !== undefined
+          ? updates.unitName
+          : updates.unitId !== undefined
+            ? resolvedMeta?.name ?? current.unit_name ?? null
+            : current.unit_name ?? resolvedMeta?.name ?? null;
+      const nextUnitPrice =
+        updates.unitPrice !== undefined && Number.isFinite(updates.unitPrice)
+          ? Math.max(0, Math.round(updates.unitPrice * 100) / 100)
+          : updates.unitId !== undefined && product
+            ? unitSellingPrice(product, current.variant_id, nextUnitId)
+            : current.unit_price;
+      const nextNotes =
+        updates.notes !== undefined
+          ? updates.notes.trim() || undefined
+          : current.notes;
+      const nextDiscount =
+        updates.discount !== undefined && Number.isFinite(updates.discount)
+          ? Math.max(0, Math.round(updates.discount * 100) / 100)
+          : current.discount;
+
+      const updatedLine: CartLine = {
+        ...current,
+        unit_id: nextUnitId ?? null,
+        unit_name: nextUnitName ?? null,
+        unit_price: nextUnitPrice,
+        discount: nextDiscount,
+        notes: nextNotes,
+      };
+
+      const nextCart = state.cart.map((line, i) => (i === idx ? updatedLine : line));
+      return { cart: nextCart };
+    });
   },
 
   removeLine: (lineKey) => set((state) => ({ cart: state.cart.filter((line) => cartLineKey(line) !== lineKey) })),
@@ -463,6 +529,11 @@ export const usePosStore = create<PosState>((set, get) => ({
     const posRegisterId = extras?.posRegisterId ?? (await getSelectedPosRegisterId());
     const registerSessionId = extras?.registerSessionId ?? (await getActiveRegisterSessionId());
 
+    const cashTendered =
+      paymentType === 'cash'
+        ? Math.max(salePaid, Number(extras?.cashTendered ?? paid) || 0)
+        : undefined;
+
     const payload: SalePayload = {
       client_uuid: clientUuid,
       price_defining_options_version: 1,
@@ -478,6 +549,7 @@ export const usePosStore = create<PosState>((set, get) => ({
         discount: line.discount,
         unit_id: line.unit_id ?? null,
         variant_id: line.variant_id ?? null,
+        ...(line.notes?.trim() ? { notes: line.notes.trim() } : {}),
         selected_options: line.selected_options?.map((so) => ({
           product_option_group_id: so.product_option_group_id,
           option_ids: so.options.map((o) => o.product_option_id),
@@ -489,6 +561,7 @@ export const usePosStore = create<PosState>((set, get) => ({
       promotion_discount: checkout.promotionDiscount,
       total: saleTotal,
       paid: salePaid,
+      ...(cashTendered !== undefined ? { cash_tendered: cashTendered } : {}),
       payment_type: paymentType,
       order_type: orderType,
       dining_table_id: extras?.diningTableId ?? null,
@@ -516,6 +589,7 @@ export const usePosStore = create<PosState>((set, get) => ({
               amount: salePaid,
               shiftVaultId: extras?.shiftVaultId,
               cashTarget: extras?.cashTarget,
+              reference: extras?.paymentReference,
             });
             return line ? [line] : null;
           })(),
@@ -556,6 +630,104 @@ export const usePosStore = create<PosState>((set, get) => ({
         return { ok: false, message: err instanceof Error ? err.message : 'تعذر حفظ الطلب محلياً' };
       }
     }
+    const finalizeOnlineSale = async (saleDataRaw: unknown, defaultMessage: string) => {
+      const saleData = (saleDataRaw ?? {}) as import('@/types/api').Sale;
+      const saleId = Number(saleData.id) || undefined;
+      if (extras?.giftCard && saleId && extras.giftCard.amount > 0) {
+        try {
+          await giftCardsAPI.redeem(String(extras.giftCard.id), {
+            amount: extras.giftCard.amount,
+            sale_id: saleId,
+            customer_id: get().selectedCustomer?.id ?? undefined,
+          });
+        } catch (err) {
+          return {
+            ok: false,
+            message:
+              err instanceof Error
+                ? `تم إنشاء البيع #${saleId} لكن فشل خصم بطاقة الهدايا: ${err.message}`
+                : `تم إنشاء البيع #${saleId} لكن فشل خصم بطاقة الهدايا`,
+            saleId,
+          };
+        }
+      }
+      const tendered = cashTendered ?? salePaid;
+      const change = tendered > saleTotal ? Math.round((tendered - saleTotal) * 100) / 100 : 0;
+      const balance = paymentType === 'credit' ? Math.max(0, saleTotal - salePaid) : 0;
+      const branch = useBranchStore.getState().activeBranch;
+      const user = useAuthStore.getState().user;
+      const printInput = {
+        branchId,
+        saleId,
+        invoiceNumber: saleData.invoice_number ?? null,
+        printSequence: saleData.print_sequence ?? null,
+        cart,
+        catalogSettings: get().catalogSettings,
+        subtotal: checkout.gross,
+        discount: checkout.invoiceDiscount,
+        tax: checkout.tax,
+        deliveryFee: checkout.deliveryFee,
+        total: saleTotal,
+        paid: salePaid,
+        change,
+        balance,
+        paymentType,
+        paymentBreakdown: splitLines
+          ?.filter((r) => (parseFloat(r.amount) || 0) > 0)
+          .map((r) => ({
+            label: getPaymentPrintLabel(r.payment_method ?? 'cash'),
+            amount: parseFloat(r.amount) || 0,
+          })),
+        couponCode: get().appliedCoupon?.coupon?.code ?? null,
+        couponDiscount: checkout.couponDiscount,
+        notes: notes ?? null,
+        customerName: get().selectedCustomer?.name ?? null,
+        orderType,
+        tableName: extras?.tableName ?? null,
+        products: get().products,
+        categories: get().categories.map((c) => ({ id: c.id, name: c.name })),
+      };
+      const receiptPayload = buildOnlineReceiptPayload({
+        branchId,
+        branchName: branch?.name,
+        cashierName: user?.name,
+        customerName: printInput.customerName,
+        saleId,
+        invoiceNumber: printInput.invoiceNumber,
+        printSequence: printInput.printSequence,
+        cartLines: cart,
+        products: get().products.map((p) => ({ id: p.id, name: p.name, category_id: p.category_id ?? null })),
+        categories: printInput.categories,
+        catalogSettings: printInput.catalogSettings,
+        orderType,
+        tableName: printInput.tableName,
+        receipt: {
+          subtotal: printInput.subtotal,
+          discount: printInput.discount,
+          tax: printInput.tax,
+          deliveryFee: printInput.deliveryFee,
+          total: printInput.total,
+          paid: printInput.paid,
+          change,
+          balance,
+          payment_type: paymentType,
+          payment_breakdown: printInput.paymentBreakdown,
+          coupon_code: printInput.couponCode,
+          coupon_discount: printInput.couponDiscount,
+          notes: printInput.notes,
+        },
+      });
+      get().clearCart();
+      schedulePostCheckoutPrint(printInput, extras?.onPrintComplete);
+      void triggerBackgroundSync();
+      return {
+        ok: true,
+        message: defaultMessage,
+        saleId,
+        receiptPayload,
+      };
+    };
+
     try {
       const settleTable = extras?.settleTable;
       if (settleTable?.tableId && orderType === 'dine_in') {
@@ -576,6 +748,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           price_defining_options_version: 1,
           payment_type: payload.payment_type,
           paid: salePaid,
+          ...(cashTendered !== undefined ? { cash_tendered: cashTendered } : {}),
           payment_lines: payload.payment_lines,
           customer_id: payload.customer_id,
           loyalty_points_redeemed: loyaltyPoints > 0 ? loyaltyPoints : undefined,
@@ -588,134 +761,52 @@ export const usePosStore = create<PosState>((set, get) => ({
           layaway_terms: paymentType === 'layaway' ? (extras?.layawayTerms ?? null) : null,
         });
         if (settleRes.status === 'success') {
-          const saleId = Number((settleRes.data as { id?: number })?.id) || undefined;
-          if (extras?.giftCard && saleId && extras.giftCard.amount > 0) {
-            try {
-              await giftCardsAPI.redeem(String(extras.giftCard.id), {
-                amount: extras.giftCard.amount,
-                sale_id: saleId,
-                customer_id: get().selectedCustomer?.id ?? undefined,
-              });
-            } catch (err) {
-              return {
-                ok: false,
-                message:
-                  err instanceof Error
-                    ? `تم تحصيل الطاولة #${saleId} لكن فشل خصم بطاقة الهدايا: ${err.message}`
-                    : `تم تحصيل الطاولة #${saleId} لكن فشل خصم بطاقة الهدايا`,
-                saleId,
-              };
-            }
-          }
-          const saleData = (settleRes.data ?? {}) as import('@/types/api').Sale;
-          const change = salePaid > saleTotal ? salePaid - saleTotal : 0;
-          const balance = paymentType === 'credit' ? Math.max(0, saleTotal - salePaid) : 0;
-          const printInput = {
-            branchId,
-            saleId,
-            invoiceNumber: saleData.invoice_number ?? null,
-            printSequence: saleData.print_sequence ?? null,
-            cart,
-            catalogSettings: get().catalogSettings,
-            subtotal: checkout.gross,
-            discount: checkout.invoiceDiscount,
-            tax: checkout.tax,
-            deliveryFee: checkout.deliveryFee,
-            total: saleTotal,
-            paid: salePaid,
-            change,
-            balance,
-            paymentType,
-            paymentBreakdown: splitLines
-              ?.filter((r) => (parseFloat(r.amount) || 0) > 0)
-              .map((r) => ({
-                label: getPaymentPrintLabel(r.payment_method ?? 'cash'),
-                amount: parseFloat(r.amount) || 0,
-              })),
-            couponCode: get().appliedCoupon?.coupon?.code ?? null,
-            couponDiscount: checkout.couponDiscount,
-            notes: notes ?? null,
-            customerName: get().selectedCustomer?.name ?? null,
-            orderType: orderType,
-            tableName: extras?.tableName ?? null,
-            products: get().products,
-            categories: get().categories.map((c) => ({ id: c.id, name: c.name })),
-          };
-          get().clearCart();
-          schedulePostCheckoutPrint(printInput, extras?.onPrintComplete);
-          void triggerBackgroundSync();
-          return {
-            ok: true,
-            message: settleRes.message || 'تم تحصيل طلب الطاولة بنجاح',
-            saleId,
-          };
+          return await finalizeOnlineSale(
+            settleRes.data,
+            settleRes.message || 'تم تحصيل طلب الطاولة بنجاح',
+          );
         }
         return { ok: false, message: settleRes.message || 'تعذر تحصيل طلب الطاولة' };
       }
 
+      if (extras?.settlePendingTakeaway?.saleId) {
+        const settlePendingRes = await pendingTakeawayAPI.settle(extras.settlePendingTakeaway.saleId, {
+          client_op_id: clientUuid,
+          expected_cart_revision: extras.settlePendingTakeaway.expectedCartRevision ?? null,
+          expected_sale_updated_at: extras.settlePendingTakeaway.expectedSaleUpdatedAt ?? null,
+          price_defining_options_version: 1,
+          payment_type: payload.payment_type,
+          paid: salePaid,
+          ...(cashTendered !== undefined ? { cash_tendered: cashTendered } : {}),
+          payment_lines: payload.payment_lines,
+          customer_id: payload.customer_id,
+          loyalty_points_redeemed: loyaltyPoints > 0 ? loyaltyPoints : undefined,
+          loyalty_discount: checkout.loyaltyDiscount > 0 ? checkout.loyaltyDiscount : undefined,
+          discount: checkout.invoiceDiscount,
+          promotion_discount: checkout.promotionDiscount,
+          coupon_id: allowCoupon ? (couponData?.coupon_id ?? null) : null,
+          coupon_discount: checkout.couponDiscount,
+          service_charge: checkout.serviceCharge,
+          notes: payload.notes ?? undefined,
+          pos_register_id: posRegisterId,
+          register_session_id: registerSessionId,
+          shift_id: shiftId,
+        });
+        if (settlePendingRes.status === 'success') {
+          return await finalizeOnlineSale(
+            settlePendingRes.data,
+            settlePendingRes.message || 'تم تحصيل طلب التيك أواي المعلق',
+          );
+        }
+        return { ok: false, message: settlePendingRes.message || 'تعذر تحصيل الطلب المعلق' };
+      }
+
       const response = await posAPI.createSale(payload);
       if (response.status === 'success') {
-        const saleId = Number((response.data as { id?: number })?.id) || undefined;
-        if (extras?.giftCard && saleId && extras.giftCard.amount > 0) {
-          try {
-            await giftCardsAPI.redeem(String(extras.giftCard.id), {
-              amount: extras.giftCard.amount,
-              sale_id: saleId,
-              customer_id: get().selectedCustomer?.id ?? undefined,
-            });
-          } catch (err) {
-            return {
-              ok: false,
-              message:
-                err instanceof Error
-                  ? `تم إنشاء البيع #${saleId} لكن فشل خصم بطاقة الهدايا: ${err.message}`
-                  : `تم إنشاء البيع #${saleId} لكن فشل خصم بطاقة الهدايا`,
-              saleId,
-            };
-          }
-        }
-        const saleData = (response.data ?? {}) as import('@/types/api').Sale;
-        const change = salePaid > saleTotal ? salePaid - saleTotal : 0;
-        const balance = paymentType === 'credit' ? Math.max(0, saleTotal - salePaid) : 0;
-        const printInput = {
-          branchId,
-          saleId,
-          invoiceNumber: saleData.invoice_number ?? null,
-          printSequence: saleData.print_sequence ?? null,
-          cart,
-          catalogSettings: get().catalogSettings,
-          subtotal: checkout.gross,
-          discount: checkout.invoiceDiscount,
-          tax: checkout.tax,
-          deliveryFee: checkout.deliveryFee,
-          total: saleTotal,
-          paid: salePaid,
-          change,
-          balance,
-          paymentType,
-          paymentBreakdown: splitLines
-            ?.filter((r) => (parseFloat(r.amount) || 0) > 0)
-            .map((r) => ({
-              label: getPaymentPrintLabel(r.payment_method ?? 'cash'),
-              amount: parseFloat(r.amount) || 0,
-            })),
-          couponCode: get().appliedCoupon?.coupon?.code ?? null,
-          couponDiscount: checkout.couponDiscount,
-          notes: notes ?? null,
-          customerName: get().selectedCustomer?.name ?? null,
-          orderType: orderType,
-          tableName: extras?.tableName ?? null,
-          products: get().products,
-          categories: get().categories.map((c) => ({ id: c.id, name: c.name })),
-        };
-        get().clearCart();
-        schedulePostCheckoutPrint(printInput, extras?.onPrintComplete);
-        void triggerBackgroundSync();
-        return {
-          ok: true,
-          message: response.message || 'تمت عملية البيع بنجاح',
-          saleId,
-        };
+        return await finalizeOnlineSale(
+          response.data,
+          response.message || 'تمت عملية البيع بنجاح',
+        );
       }
       return { ok: false, message: response.message || 'لا يمكن تنفيذ هذه العملية حالياً' };
     } catch (error) {

@@ -93,6 +93,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           'service_charge_label',
           'allow_pos_discount',
           'allow_pos_coupon',
+          'allow_unpaid_takeaway_kitchen_print',
         ]),
       );
       await loadCatalog();
@@ -202,7 +203,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         ) : null}
       </FormSection>
 
-      <FormSection title="خصومات POS" icon="local-offer">
+      <FormSection title="خصومات وطبخ التيك أواي" icon="local-offer">
         <SwitchRow
           label="السماح بالخصم اليدوي"
           value={settings.allow_pos_discount}
@@ -212,6 +213,13 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           label="السماح بالكوبونات"
           value={settings.allow_pos_coupon}
           onValueChange={(v) => setSettings((s) => ({ ...s, allow_pos_coupon: v }))}
+        />
+        <SwitchRow
+          label="السماح بإرسال التيك أواي للمطبخ قبل الدفع"
+          value={settings.allow_unpaid_takeaway_kitchen_print}
+          onValueChange={(v) =>
+            setSettings((s) => ({ ...s, allow_unpaid_takeaway_kitchen_print: v }))
+          }
         />
       </FormSection>
     </FormScreenLayout>

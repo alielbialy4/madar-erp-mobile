@@ -322,6 +322,7 @@ export type SaleItemPayload = {
   discount?: number;
   unit_id?: number | null;
   variant_id?: string | null;
+  notes?: string;
   selected_options?: { product_option_group_id: number; option_ids: number[] }[];
 };
 
@@ -341,6 +342,7 @@ export type SalePayload = {
   discount?: number;
   total: number;
   paid: number;
+  cash_tendered?: number;
   payment_type: 'cash' | 'card' | 'credit' | 'layaway' | 'split' | 'wallet' | 'electronic_wallet' | 'instapay' | 'bank_transfer' | 'payment_gateway';
   notes?: string;
   warehouse_id?: string | null;

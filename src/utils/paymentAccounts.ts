@@ -5,6 +5,7 @@ export type CanonicalSplitLine = {
   vault_id?: string | null;
   amount: string | number;
   payment_method: string;
+  reference?: string | null;
 };
 
 export type PosCashTargetMode = 'legacy_shift_vault' | 'register_session_drawer';
@@ -97,6 +98,7 @@ export function buildCanonicalPaymentLine(input: {
   amount: number;
   shiftVaultId?: string | null;
   cashTarget?: PosCashTargetContext;
+  reference?: string | null;
 }): SalePaymentLine | null {
   if (input.amount <= 0 || NO_ACCOUNT_METHODS.has(input.paymentMethod)) return null;
   const cashTarget = input.cashTarget
@@ -104,11 +106,13 @@ export function buildCanonicalPaymentLine(input: {
   const account = availablePaymentAccounts(input.accounts, input.paymentMethod, cashTarget)
     .find((row) => row.id === input.accountId);
   if (!account) return null;
+  const trimmedRef = input.reference?.trim();
   return {
     financial_account_id: account.id,
     vault_id: input.paymentMethod === 'cash' ? account.legacy_vault_id ?? null : null,
     amount: input.amount,
     payment_method: input.paymentMethod,
+    ...(trimmedRef ? { reference: trimmedRef } : {}),
   };
 }
 
@@ -125,11 +129,13 @@ export function buildCanonicalSplitPaymentLines(
         ? undefined
         : availablePaymentAccounts(accounts, line.payment_method, resolvedCashTarget)
           .find((row) => row.id === line.financial_account_id);
+      const trimmedRef = line.reference?.trim();
       return {
         ...(account ? { financial_account_id: account.id } : { financial_account_id: null }),
         ...(line.payment_method === 'cash' && account?.legacy_vault_id ? { vault_id: account.legacy_vault_id } : {}),
         amount: Number(line.amount),
         payment_method: line.payment_method,
+        ...(trimmedRef ? { reference: trimmedRef } : {}),
       };
     });
 }

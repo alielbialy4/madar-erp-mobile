@@ -23,9 +23,9 @@ export function AppSearchField({ value, onChangeText, compact, ...props }: Props
         value={value}
         onChangeText={onChangeText}
         placeholder={props.placeholder ?? 'بحث...'}
-        returnKeyType="search"
-        style={[compact ? { minHeight: 40 } : undefined, value.length > 0 ? { paddingEnd: 40 } : undefined, props.style]}
+        returnKeyType={props.returnKeyType ?? 'search'}
         {...props}
+        style={[compact ? { minHeight: 40 } : undefined, value.length > 0 ? { paddingEnd: 40 } : undefined, props.style]}
       />
       {value.length > 0 ? (
         <Pressable

@@ -42,10 +42,19 @@ type Props = {
   onOpenHoldCarts?: () => void;
   onCashMovement?: () => void;
   onUpdateQty: (lineKey: string, delta: number) => void;
+  onEditLine?: (lineKey: string, line: CartLine) => void;
   onRemoveLine: (lineKey: string) => void;
   onPrintKitchen?: () => void;
   kitchenPrintEnabled?: boolean;
   onPrintTableInvoice?: () => void;
+  pendingTakeawaysCount?: number;
+  activePendingTakeawayRef?: string | null;
+  unpaidTakeawayKitchenEnabled?: boolean;
+  pendingTakeawayBusy?: boolean;
+  onOpenPendingTakeaways?: () => void;
+  onSendTakeawayToKitchen?: () => void;
+  onCancelPendingTakeaway?: () => void;
+  onPreviewLastReceipt?: () => void;
   /** Tablet split layout: denser cart chrome, utilities in top bar. */
   variant?: 'default' | 'tablet';
 };
@@ -58,11 +67,12 @@ function splitFeeLabel(label: string): { name: string; value: string } {
 
 function formatCartLineSummary(item: CartLine): string {
   const parts = [item.product_name];
+  if (item.unit_name) parts.push(item.unit_name);
   if (item.variant_name) parts.push(item.variant_name);
   for (const opt of item.selected_options ?? []) {
     parts.push(`${opt.group_title}: ${opt.options.map((o) => o.name).join(', ')}`);
   }
-  if (item.notes) parts.push('ملاحظة');
+  if (item.notes?.trim()) parts.push(`ملاحظة: ${item.notes.trim()}`);
   return parts.join(' · ');
 }
 
@@ -138,10 +148,19 @@ export function PosOrderPanelInner({
   onOpenHoldCarts,
   onCashMovement,
   onUpdateQty,
+  onEditLine,
   onRemoveLine,
   onPrintKitchen,
   kitchenPrintEnabled = false,
   onPrintTableInvoice,
+  pendingTakeawaysCount = 0,
+  activePendingTakeawayRef = null,
+  unpaidTakeawayKitchenEnabled = false,
+  pendingTakeawayBusy = false,
+  onOpenPendingTakeaways,
+  onSendTakeawayToKitchen,
+  onCancelPendingTakeaway,
+  onPreviewLastReceipt,
   variant = 'default',
 }: Props) {
   const isTablet = variant === 'tablet';
@@ -150,9 +169,15 @@ export function PosOrderPanelInner({
   const styles = useMemo(() => createStyles(c, isTablet), [c, isTablet]);
   const dialog = useAppDialog();
 
-  const showKitchenPrint = Boolean(onPrintKitchen) && kitchenPrintEnabled;
-  const showTableInvoice = Boolean(onPrintTableInvoice) && Boolean(selectedTableId);
+  const isPendingTakeawayActive = Boolean(activePendingTakeawayRef);
   const isDineIn = Boolean(selectedTableId);
+  const showKitchenPrint =
+    Boolean(onPrintKitchen) && kitchenPrintEnabled && (isDineIn || !unpaidTakeawayKitchenEnabled);
+  const showTakeawayKitchenSend =
+    Boolean(onSendTakeawayToKitchen) &&
+    !isDineIn &&
+    (unpaidTakeawayKitchenEnabled || isPendingTakeawayActive);
+  const showTableInvoice = Boolean(onPrintTableInvoice) && Boolean(selectedTableId);
 
   const handleClearCart = () => {
     if (cart.length === 0) return;
@@ -211,6 +236,30 @@ export function PosOrderPanelInner({
           <Text style={styles.alertDangerText}>{shiftError}</Text>
         </View>
       ) : null}
+      {isPendingTakeawayActive ? (
+        <View style={[styles.alertInfo, { borderColor: c.warning, justifyContent: 'space-between' }]}>
+          <Text style={[styles.alertInfoText, { color: c.warning }]}>
+            طلب تيك أواي معلق: {activePendingTakeawayRef}
+          </Text>
+          {onCancelPendingTakeaway ? (
+            <Pressable onPress={onCancelPendingTakeaway} disabled={pendingTakeawayBusy} hitSlop={6}>
+              <Text style={{ color: c.danger, fontFamily: fonts.bold, fontSize: typography.caption }}>إلغاء الطلب</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {pendingTakeawaysCount > 0 && onOpenPendingTakeaways ? (
+        <Pressable
+          onPress={onOpenPendingTakeaways}
+          style={[styles.alertInfo, { justifyContent: 'space-between' }]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.alertInfoText}>
+            طلبات تيك أواي معلقة بانتظار الدفع: {numberText(pendingTakeawaysCount)}
+          </Text>
+          <Text style={{ color: c.primary, fontFamily: fonts.bold, fontSize: typography.caption }}>استعراض</Text>
+        </Pressable>
+      ) : null}
       {pendingCount > 0 ? (
         <View style={styles.alertInfo}>
           <Text style={styles.alertInfoText}>طلبات محلية معلقة: {numberText(pendingCount)}</Text>
@@ -218,11 +267,19 @@ export function PosOrderPanelInner({
       ) : null}
 
       {cart.length === 0 ? (
-        <View style={styles.emptyWrap}>
+        <View style={[styles.emptyWrap, { gap: spacing.md }]}>
           <AppEmptyState
             title="السلة فارغة"
             message={isTablet ? 'اختر منتجات من الكتالوج على اليمين.' : 'اختر منتجات من الكتالوج.'}
           />
+          {onPreviewLastReceipt ? (
+            <AppButton
+              title="معاينة الإيصال الأخير"
+              variant="outline"
+              size="sm"
+              onPress={onPreviewLastReceipt}
+            />
+          ) : null}
         </View>
       ) : (
         <FlatList
@@ -236,12 +293,21 @@ export function PosOrderPanelInner({
             return (
               <View style={styles.line}>
                 <View style={styles.lineRow}>
-                  <View style={styles.lineLeading}>
-                    <Text style={styles.lineSummary} numberOfLines={1} ellipsizeMode="tail">
+                  <Pressable
+                    onPress={onEditLine ? () => onEditLine(key, item) : undefined}
+                    disabled={!onEditLine}
+                    style={[styles.lineLeading, { ...flexRow, alignItems: 'center', gap: spacing.xs }]}
+                    accessibilityRole={onEditLine ? 'button' : undefined}
+                    accessibilityLabel={onEditLine ? `تعديل ${item.product_name}` : undefined}
+                  >
+                    <Text style={[styles.lineSummary, { flex: 1 }]} numberOfLines={2} ellipsizeMode="tail">
                       {formatCartLineSummary(item)}
-                      {item.discount > 0 ? ` · -${money(item.discount)}` : ''}
+                      {item.discount > 0 ? ` · خصم -${money(item.discount)}` : ''}
                     </Text>
-                  </View>
+                    {onEditLine ? (
+                      <MaterialIcons name="tune" size={15} color={c.textCaption} />
+                    ) : null}
+                  </Pressable>
                   <View style={styles.qtyGroup}>
                     <Pressable onPress={() => onUpdateQty(key, -1)} style={styles.qtyBtn} hitSlop={4}>
                       <MaterialIcons name="remove" size={16} color={c.textMuted} />
@@ -320,14 +386,24 @@ export function PosOrderPanelInner({
         </View>
         <View style={styles.checkoutRow}>
           <AppButton
-            title={`الدفع — ${money(effectiveTotal)}`}
-            disabled={cart.length === 0 || !hasShift}
+            title={`${isPendingTakeawayActive ? 'تحصيل الطلب المعلق' : 'الدفع'} — ${money(effectiveTotal)}`}
+            disabled={cart.length === 0 || !hasShift || pendingTakeawayBusy}
+            loading={pendingTakeawayBusy}
             onPress={onCheckout}
             size="xl"
             style={styles.checkoutBtn}
           />
           <View style={styles.checkoutIcons}>
             <PosCartIconBtn size="lg" icon="person-outline" accessibilityLabel="اختيار عميل" onPress={onSelectCustomer} />
+            {onOpenPendingTakeaways ? (
+              <PosCartIconBtn
+                size="lg"
+                icon="schedule"
+                accessibilityLabel="التيك أواي المعلق"
+                onPress={onOpenPendingTakeaways}
+                tone={pendingTakeawaysCount > 0 ? 'accent' : 'default'}
+              />
+            ) : null}
             {POS_HOLD_CARTS_ENABLED && onOpenHoldCarts ? (
               <PosCartIconBtn
                 size="lg"
@@ -360,6 +436,16 @@ export function PosOrderPanelInner({
                 accessibilityLabel="طباعة فاتورة الطاولة"
                 onPress={onPrintTableInvoice!}
                 disabled={cart.length === 0}
+                tone="accent"
+              />
+            ) : null}
+            {showTakeawayKitchenSend ? (
+              <PosCartIconBtn
+                size="lg"
+                icon="soup-kitchen"
+                accessibilityLabel="حفظ وإرسال للمطبخ"
+                onPress={onSendTakeawayToKitchen!}
+                disabled={cart.length === 0 || pendingTakeawayBusy}
                 tone="accent"
               />
             ) : null}

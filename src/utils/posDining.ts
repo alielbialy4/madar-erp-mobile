@@ -52,6 +52,12 @@ export function saleToCartLines(sale: Record<string, unknown> | null | undefined
       ? { ...group, options: group.options.map((option) => ({ ...option, option_price: 0 })) }
       : group);
 
+    const productUnits = Array.isArray(product?.units) ? (product.units as Record<string, unknown>[]) : [];
+    const matchedUnit = item.unit_id != null
+      ? productUnits.find((u) => Number(u.id) === Number(item.unit_id))
+      : undefined;
+    const itemUnit = item.unit as Record<string, unknown> | undefined;
+
     const line: CartLine = {
       product_id: Number(item.product_id),
       product_name: String(product?.name ?? ''),
@@ -61,8 +67,14 @@ export function saleToCartLines(sale: Record<string, unknown> | null | undefined
       unit_price: Math.max(0, Number(item.unit_price ?? 0) - optionExtras),
       discount: Number(item.discount ?? 0),
       unit_id: item.unit_id != null ? Number(item.unit_id) : null,
+      unit_name: itemUnit?.name != null
+        ? String(itemUnit.name)
+        : matchedUnit?.name != null
+          ? String(matchedUnit.name)
+          : null,
       variant_id: item.variant_id != null ? String(item.variant_id) : null,
       variant_name: variant?.name != null ? String(variant.name) : null,
+      notes: typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined,
       selected_options: normalizedOptions,
     };
 
@@ -132,6 +144,7 @@ export function buildTableOrderDraftPayload(input: BuildTableDraftInput): TableO
       unit_price: line.unit_price,
       discount: allowDiscount ? line.discount || 0 : 0,
       variant_id: line.variant_id ?? null,
+      notes: line.notes?.trim() ? line.notes.trim() : undefined,
       selected_options: line.selected_options?.map((group) => ({
         product_option_group_id: group.product_option_group_id,
         option_ids: group.options.map((option) => option.product_option_id),

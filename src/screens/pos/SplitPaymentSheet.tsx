@@ -19,6 +19,7 @@ export type SplitLine = {
   vault_id?: string | null;
   amount: string;
   payment_method: 'cash' | 'card' | 'wallet' | 'electronic_wallet' | 'instapay' | 'bank_transfer' | 'payment_gateway';
+  reference?: string;
 };
 
 type Props = {

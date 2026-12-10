@@ -42,6 +42,7 @@ export type BranchSettingsPatch = {
   service_charge_label?: string;
   allow_pos_discount?: boolean;
   allow_pos_coupon?: boolean;
+  allow_unpaid_takeaway_kitchen_print?: boolean;
   customer_receipt_font_size?: number;
   kitchen_ticket_font_size?: number;
   shift_close_font_size?: number;

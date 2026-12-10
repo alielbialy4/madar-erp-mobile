@@ -39,6 +39,8 @@ type Props = {
   sessionLabel?: string | null;
   onCloseRegisterSession?: () => void;
   onOpenTables?: () => void;
+  onOpenPendingTakeaways?: () => void;
+  pendingTakeawaysCount?: number;
 };
 
 export function PosTopBar({
@@ -62,6 +64,8 @@ export function PosTopBar({
   sessionLabel,
   onCloseRegisterSession,
   onOpenTables,
+  onOpenPendingTakeaways,
+  pendingTakeawaysCount = 0,
 }: Props) {
   const c = useColors();
   const bar = usePosHeaderBarStyle();
@@ -72,6 +76,7 @@ export function PosTopBar({
   const immersive = useImmersiveStore((s) => s.enabled);
   const { width } = useWindowDimensions();
   const compact = getProductLayoutTier(width) === 'compactPhone';
+  const splitStatusRow = width < 520;
 
   const menuActions = useMemo(() => {
     const items: { key: string; label: string; icon: keyof typeof MaterialIcons.glyphMap; onPress?: () => void }[] = [];
@@ -89,9 +94,17 @@ export function PosTopBar({
       items.push({ key: 'close-register', label: 'إغلاق جلسة نقطة البيع', icon: 'point-of-sale', onPress: onCloseRegisterSession });
     }
     if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables });
+    if (onOpenPendingTakeaways) {
+      items.push({
+        key: 'pending-takeaways',
+        label: pendingTakeawaysCount > 0 ? `التيك أواي المعلق (${pendingTakeawaysCount})` : 'التيك أواي المعلق',
+        icon: 'schedule',
+        onPress: onOpenPendingTakeaways,
+      });
+    }
     if (onCashMovement) items.push({ key: 'cash', label: 'حركة نقدية', icon: 'payments', onPress: onCashMovement });
     return items;
-  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onCloseRegisterSession, onOpenTables, onCashMovement]);
+  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onCloseRegisterSession, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onCashMovement]);
 
   useEffect(() => {
     if (!cartPulse) return;
@@ -124,7 +137,7 @@ export function PosTopBar({
         </View>
 
         <View style={styles.identity}>
-          <Text style={bar.title}>نقطة البيع</Text>
+          <Text style={bar.title} numberOfLines={1}>نقطة البيع</Text>
           {!compact ? (
             <Text style={bar.branchName} numberOfLines={1}>
               {branchName?.trim() || 'بدون فرع'}
@@ -132,10 +145,12 @@ export function PosTopBar({
           ) : null}
         </View>
 
-        <View style={styles.chips}>
-          <PosShiftChip active={hasShift} label={shiftLabel} />
-          {!compact ? <PosOnlineChip compact /> : null}
-        </View>
+        {!splitStatusRow ? (
+          <View style={styles.chips}>
+            <PosShiftChip active={hasShift} label={shiftLabel} />
+            {!compact ? <PosOnlineChip compact /> : null}
+          </View>
+        ) : null}
 
         <HeaderEndTools
           onNavigate={navigate}
@@ -151,6 +166,18 @@ export function PosTopBar({
           </Pressable>
         ) : null}
       </View>
+
+      {splitStatusRow ? (
+        <View style={styles.subStatusRow}>
+          <PosShiftChip active={hasShift} label={shiftLabel} />
+          <PosOnlineChip compact />
+          {branchName?.trim() ? (
+            <Text style={[bar.meta, { flex: 1 }]} numberOfLines={1}>
+              {branchName.trim()}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {metaParts.length > 0 && !compact ? (
         <Text style={bar.meta} numberOfLines={1}>
@@ -229,8 +256,14 @@ function createStyles(c: AppColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    identity: { flex: 1, minWidth: 0, gap: 1 },
+    identity: { flex: 1, minWidth: 72, gap: 1 },
     chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
+    subStatusRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingTop: 2,
+    },
     segment: {
       ...flexRow,
       backgroundColor: c.surfaceMuted,

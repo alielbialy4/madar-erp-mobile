@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { PosFlexGrid, posGridColumns } from '@/components/pos/PosFlexGrid';
@@ -148,6 +148,7 @@ const CategoryTile = React.memo(function CategoryTile({
 type Props = {
   query: string;
   onQueryChange: (v: string) => void;
+  onSubmitBarcode?: (code: string) => void;
   categories: CategoryItem[];
   categoryId: string;
   onCategoryChange: (id: string) => void;
@@ -169,6 +170,7 @@ type Props = {
 function PosCatalogPanelInner({
   query,
   onQueryChange,
+  onSubmitBarcode,
   categories,
   categoryId,
   onCategoryChange,
@@ -188,7 +190,10 @@ function PosCatalogPanelInner({
   const c = useColors();
   const tablet = variant === 'tablet';
   const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
-  const gridWidth = containerWidth > 0 ? containerWidth : 640;
+  const { width: windowWidth } = useWindowDimensions();
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const gridWidth =
+    containerWidth > 0 ? containerWidth : measuredWidth > 0 ? measuredWidth : windowWidth;
   const columns = posGridColumns(gridWidth, tablet);
   const isSearching = query.trim().length > 0;
   const showCategoryRoot = showCategoryCards && !isSearching;
@@ -215,13 +220,29 @@ function PosCatalogPanelInner({
         <AppSearchField
           value={query}
           onChangeText={onQueryChange}
+          onSubmitEditing={() => {
+            if (query.trim() && onSubmitBarcode) onSubmitBarcode(query);
+          }}
           placeholder="بحث باسم المنتج أو الباركود..."
           compact
         />
       </View>
-      <View style={styles.scanButton} accessibilityLabel="قراءة باركود">
-        <MaterialIcons name="qr-code-scanner" size={22} color={c.textMuted} />
-      </View>
+      <Pressable
+        onPress={() => onSubmitBarcode?.(query)}
+        style={({ pressed }) => [
+          styles.scanButton,
+          query.trim().length > 0 && { borderColor: c.primary, backgroundColor: c.softPrimary },
+          pressed && styles.pressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="قراءة باركود"
+      >
+        <MaterialIcons
+          name="qr-code-scanner"
+          size={22}
+          color={query.trim().length > 0 ? c.primary : c.textMuted}
+        />
+      </Pressable>
     </View>
   );
 
@@ -303,9 +324,17 @@ function PosCatalogPanelInner({
     [c, onProductPress, productQuantities, styles],
   );
 
+  const handlePanelLayout = useCallback(
+    (e: { nativeEvent: { layout: { width: number } } }) => {
+      const w = Math.floor(e.nativeEvent.layout.width);
+      if (w > 0) setMeasuredWidth((prev) => (prev === w ? prev : w));
+    },
+    [],
+  );
+
   if (showCategoryRoot) {
     return (
-      <View style={styles.panel}>
+      <View style={styles.panel} onLayout={handlePanelLayout}>
         <PosFlexGrid
           data={categoryCards}
           columns={columns}
@@ -320,7 +349,7 @@ function PosCatalogPanelInner({
   }
 
   return (
-    <View style={styles.panel}>
+    <View style={styles.panel} onLayout={handlePanelLayout}>
       <PosFlexGrid
         data={products}
         columns={columns}

@@ -7,6 +7,7 @@ export type CartLine = {
   unit_price: number;
   discount: number;
   unit_id?: number | null;
+  unit_name?: string | null;
   variant_id?: string | null;
   variant_name?: string | null;
   notes?: string;

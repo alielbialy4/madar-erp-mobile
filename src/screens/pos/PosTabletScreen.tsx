@@ -38,9 +38,19 @@ type CartPanelProps = {
   onCashMovement?: () => void;
   onOpenTables?: () => void;
   onUpdateQty: (lineKey: string, delta: number) => void;
+  onEditLine?: (lineKey: string, line: CartLine) => void;
   onRemoveLine: (lineKey: string) => void;
   onPrintKitchen?: () => void;
   kitchenPrintEnabled?: boolean;
+  onPrintTableInvoice?: () => void;
+  pendingTakeawaysCount?: number;
+  activePendingTakeawayRef?: string | null;
+  unpaidTakeawayKitchenEnabled?: boolean;
+  pendingTakeawayBusy?: boolean;
+  onOpenPendingTakeaways?: () => void;
+  onSendTakeawayToKitchen?: () => void;
+  onCancelPendingTakeaway?: () => void;
+  onPreviewLastReceipt?: () => void;
 };
 
 type Props = {
@@ -51,6 +61,8 @@ type Props = {
   onExitPos: () => void;
   onCashMovement: () => void;
   onOpenTables: () => void;
+  onOpenPendingTakeaways?: () => void;
+  pendingTakeawaysCount?: number;
   onOpenHoldCarts?: () => void;
   onSaveHoldCart?: () => void;
   onShiftSummary?: () => void;
@@ -65,6 +77,7 @@ type Props = {
   onRetryCatalog: () => void;
   query: string;
   onQueryChange: (v: string) => void;
+  onSubmitBarcode?: (code: string) => void;
   categories: CategoryItem[];
   categoryId: string;
   onCategoryChange: (id: string) => void;
@@ -90,6 +103,8 @@ export function PosTabletScreenInner({
   onExitPos,
   onCashMovement,
   onOpenTables,
+  onOpenPendingTakeaways,
+  pendingTakeawaysCount = 0,
   onOpenHoldCarts,
   onSaveHoldCart,
   onShiftSummary,
@@ -104,6 +119,7 @@ export function PosTabletScreenInner({
   onRetryCatalog,
   query,
   onQueryChange,
+  onSubmitBarcode,
   categories,
   categoryId,
   onCategoryChange,
@@ -141,6 +157,8 @@ export function PosTabletScreenInner({
         onExitPos={onExitPos}
         onCashMovement={onCashMovement}
         onOpenTables={onOpenTables}
+        onOpenPendingTakeaways={onOpenPendingTakeaways}
+        pendingTakeawaysCount={pendingTakeawaysCount}
         onOpenHoldCarts={onOpenHoldCarts}
         onSaveHoldCart={onSaveHoldCart}
         onShiftSummary={onShiftSummary}
@@ -197,6 +215,7 @@ export function PosTabletScreenInner({
                 containerWidth={catalogWidth}
                 query={query}
                 onQueryChange={onQueryChange}
+                onSubmitBarcode={onSubmitBarcode}
                 categories={categories}
                 categoryId={categoryId}
                 onCategoryChange={onCategoryChange}

@@ -111,6 +111,9 @@ type Props = {
   financialAccounts: FinancialAccount[];
   paymentAccountId: string;
   onPaymentAccountIdChange: (id: string) => void;
+  paymentReference?: string;
+  onPaymentReferenceChange?: (reference: string) => void;
+  settlingPendingTakeawayLabel?: string | null;
   splitLines: SplitLine[];
   onSplitLinesChange: (lines: SplitLine[]) => void;
   onConfirm: () => void;
@@ -196,6 +199,9 @@ export function PosPaymentModal({
   financialAccounts,
   paymentAccountId,
   onPaymentAccountIdChange,
+  paymentReference = '',
+  onPaymentReferenceChange,
+  settlingPendingTakeawayLabel = null,
   splitLines,
   onSplitLinesChange,
   onConfirm,
@@ -416,8 +422,15 @@ export function PosPaymentModal({
       && !accountsForMethod(line.payment_method).some((account) => account.id === line.financial_account_id),
   );
   const requiresAccount = ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType);
+  const isElectronicMethod = ['card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType);
+  const cashUnderpaid =
+    paymentType === 'cash' && paid.trim() !== '' && (Number(paid) || 0) + 0.01 < cashDue;
+  const electronicMismatch =
+    isElectronicMethod && paid.trim() !== '' && Math.abs((Number(paid) || 0) - cashDue) > 0.02;
   const confirmDisabled =
     !paymentType || !paymentAvailability.availableMethods.includes(paymentType) ||
+    cashUnderpaid ||
+    electronicMismatch ||
     (paymentType === 'split' && (activeSplitLines.length < 2 || splitMismatch || accountsEmpty || splitHasInvalidAccount)) ||
     (requiresAccount && !paymentAccountId) ||
     (paymentType === 'wallet' && (walletBalance == null || walletBalance < cashDue)) ||
@@ -569,6 +582,15 @@ export function PosPaymentModal({
               }))}
             />
           )}
+          {isElectronicMethod && onPaymentReferenceChange ? (
+            <AppInput
+              label="رقم المرجع / الموافقة (اختياري)"
+              value={paymentReference}
+              onChangeText={onPaymentReferenceChange}
+              placeholder="مثال: RRN / رقم العملية"
+              maxLength={255}
+            />
+          ) : null}
         </PosSheetSection>
       ) : null}
       {walletText ? (
@@ -617,11 +639,72 @@ export function PosPaymentModal({
               الرصيد: {pointsBalance ?? 0} نقطة — سعر النقطة: {money(loyaltyEgpPerPoint)}
             </Text>
           ) : null}
-          {paymentType === 'cash' && paidAmount > 0 ? (
-            <Text style={[local.hint, cashChange > 0 && { color: c.success, fontFamily: fonts.bold }]}>
-              {cashChange > 0
-                ? `الباقي للعميل: ${money(cashChange)}`
-                : `المتبقي للتحصيل: ${money(Math.max(0, cashDue - paidAmount))}`}
+          {paymentType === 'cash' ? (
+            <>
+              <View style={[flexRow, { flexWrap: 'wrap', gap: spacing.xs }]}>
+                {Array.from(
+                  new Set([
+                    Math.round(cashDue * 100) / 100,
+                    ...[50, 100, 200, 500].filter((note) => note >= cashDue),
+                    Math.ceil(cashDue / 10) * 10,
+                    Math.ceil(cashDue / 50) * 50,
+                  ]),
+                )
+                  .filter((val) => Number.isFinite(val) && val >= cashDue)
+                  .sort((a, b) => a - b)
+                  .slice(0, 5)
+                  .map((preset) => {
+                    const active = Math.abs((Number(paid) || 0) - preset) < 0.01;
+                    return (
+                      <Pressable
+                        key={String(preset)}
+                        onPress={() => onPaidChange(String(preset))}
+                        style={{
+                          paddingHorizontal: spacing.sm,
+                          paddingVertical: 6,
+                          borderRadius: radius.control,
+                          borderWidth: 1,
+                          borderColor: active ? c.primary : c.border,
+                          backgroundColor: active ? c.softPrimary : c.surface,
+                        }}
+                        accessibilityRole="button"
+                      >
+                        <Text
+                          style={{
+                            fontSize: typography.caption,
+                            fontFamily: fonts.bold,
+                            color: active ? c.primary : c.text,
+                          }}
+                        >
+                          {Math.abs(preset - cashDue) < 0.01 ? `المضبوط (${money(preset)})` : money(preset)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+              </View>
+              {paidAmount > 0 ? (
+                <Text
+                  style={[
+                    local.hint,
+                    cashUnderpaid
+                      ? { color: c.danger, fontFamily: fonts.bold }
+                      : cashChange > 0
+                        ? { color: c.success, fontFamily: fonts.bold }
+                        : undefined,
+                  ]}
+                >
+                  {cashUnderpaid
+                    ? `المدفوع أقل من المستحق بمقدار: ${money(cashDue - paidAmount)}`
+                    : cashChange > 0
+                      ? `الباقي للعميل: ${money(cashChange)}`
+                      : `المبلغ مطابق للمستحق: ${money(cashDue)}`}
+                </Text>
+              ) : null}
+            </>
+          ) : null}
+          {electronicMismatch ? (
+            <Text style={[local.hint, { color: c.danger, fontFamily: fonts.bold }]}>
+              مبلغ الدفع الإلكتروني يجب أن يساوي المستحق ({money(cashDue)})
             </Text>
           ) : null}
         </PosSheetSection>
@@ -903,6 +986,15 @@ export function PosPaymentModal({
                         onChangeText={(v) => updateSplitLine(index, 'amount', v)}
                         placeholder="0.00"
                       />
+                      {['card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(item.payment_method) ? (
+                        <AppInput
+                          label="رقم المرجع (اختياري)"
+                          value={item.reference ?? ''}
+                          onChangeText={(v) => updateSplitLine(index, 'reference', v)}
+                          placeholder="مرجع العملية"
+                          maxLength={255}
+                        />
+                      ) : null}
                       {item.payment_method !== 'wallet' ? (
                         <AppSelect
                           label="حساب الدفع"
@@ -1022,10 +1114,12 @@ export function PosPaymentModal({
           </View>
           <View style={modalStyles.headerText}>
             <Text style={modalStyles.headerTitle} numberOfLines={1}>
-              إتمام البيع
+              {settlingPendingTakeawayLabel ? `تحصيل ${settlingPendingTakeawayLabel}` : 'إتمام البيع'}
             </Text>
             <Text style={modalStyles.headerSubtitle} numberOfLines={2}>
-              اختر طريقة الدفع ثم أكّد العملية
+              {settlingPendingTakeawayLabel
+                ? 'تحصيل طلب تيك أواي معلق وإغلاق ذمته'
+                : 'اختر طريقة الدفع ثم أكّد العملية'}
             </Text>
           </View>
           <Pressable onPress={onClose} style={modalStyles.closeBtn} accessibilityLabel="إغلاق">

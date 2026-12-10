@@ -1,16 +1,17 @@
 import type { Product } from '@/types/api';
-import { effectiveCatalogUnitPrice } from '@/utils/productPromotions';
+import { effectiveCatalogUnitPrice, isProductPromotional } from '@/utils/productPromotions';
 
 /** Base catalog unit price (per `is_base` unit, before unit conversion). */
 export function baseCatalogUnitPrice(product: Product, variantId?: string | null): number {
   return effectiveCatalogUnitPrice(product, variantId);
 }
 
-/** Selling price for the selected sale unit (base price × factor ratio). */
+/** Selling price for the selected sale unit (explicit unit price override or base price × factor ratio). */
 export function unitSellingPrice(
   product: Product,
   variantId?: string | null,
   unitId?: number | null,
+  options?: { isBasePriceOverride?: boolean },
 ): number {
   const baseUnitPrice = baseCatalogUnitPrice(product, variantId);
   const units = product.units ?? [];
@@ -20,6 +21,27 @@ export function unitSellingPrice(
   const saleUnit =
     unitId != null ? units.find((u) => Number(u.id) === Number(unitId)) ?? baseUnit : baseUnit;
   if (!baseUnit || !saleUnit) return baseUnitPrice;
+
+  if (
+    !options?.isBasePriceOverride
+    && !saleUnit.is_base
+    && saleUnit.selling_price != null
+    && String(saleUnit.selling_price).trim() !== ''
+  ) {
+    let unitPrice = Number(saleUnit.selling_price);
+    if (Number.isFinite(unitPrice) && unitPrice >= 0) {
+      const regularBase = Number(product.selling_price ?? 0);
+      if (isProductPromotional(product) && Number.isFinite(regularBase) && regularBase > 0) {
+        unitPrice = (unitPrice * Number(product.promotional_price ?? regularBase)) / regularBase;
+      }
+      if (variantId) {
+        const variant = product.variants?.find((v) => String(v.id) === String(variantId));
+        const extra = Number(variant?.additional_price ?? 0);
+        if (Number.isFinite(extra)) unitPrice += extra;
+      }
+      return Math.round(unitPrice * 100) / 100;
+    }
+  }
 
   const baseFactor = Number(baseUnit.factor_to_base);
   const saleFactor = Number(saleUnit.factor_to_base);
@@ -35,6 +57,7 @@ export function priceDefiningOptionUnitPrice(product: Product, choicePrice: numb
     { ...product, selling_price: choicePrice, is_promotional: false },
     null,
     unitId,
+    { isBasePriceOverride: true },
   );
 }
 

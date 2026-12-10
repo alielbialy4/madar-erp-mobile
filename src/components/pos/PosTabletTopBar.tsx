@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, rtlDirection, textStart } from '@/constants/layout';
@@ -8,7 +8,6 @@ import type { AppColors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
-import { useBranchStore } from '@/store/branchStore';
 import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
 import { backArrowIcon } from '@/utils/rtl';
 import {
@@ -36,6 +35,8 @@ type Props = {
   onCloseShift?: () => void;
   onOpenDrawer?: () => void;
   openDrawerBusy?: boolean;
+  onOpenPendingTakeaways?: () => void;
+  pendingTakeawaysCount?: number;
 };
 
 type MenuAction = {
@@ -56,6 +57,8 @@ function QuickAction({
   onPress?: () => void;
   accent?: boolean;
 }) {
+  const { width } = useWindowDimensions();
+  const compactBranch = width < 1100;
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
   return (
@@ -65,7 +68,7 @@ function QuickAction({
       accessibilityRole="button"
     >
       <View style={[styles.quickActionIcon, accent && styles.quickActionIconAccent]}>
-        <MaterialIcons name={icon} size={18} color={accent ? c.accent : c.text} />
+        <MaterialIcons name={icon} size={16} color={accent ? c.accent : c.text} />
       </View>
       <Text style={[styles.quickActionLabel, accent && styles.quickActionLabelAccent]} numberOfLines={1}>
         {label}
@@ -88,9 +91,11 @@ export function PosTabletTopBar({
   onCloseShift,
   onOpenDrawer,
   openDrawerBusy = false,
+  onOpenPendingTakeaways,
+  pendingTakeawaysCount = 0,
 }: Props) {
-  const activeBranch = useBranchStore((s) => s.activeBranch);
-  const viewMode = useBranchStore((s) => s.viewMode);
+  const { width } = useWindowDimensions();
+  const compactBranch = width < 1100;
   const c = useColors();
   const bar = usePosHeaderBarStyle();
   const styles = useMemo(() => createStyles(c), [c]);
@@ -98,7 +103,6 @@ export function PosTabletTopBar({
   const { navigate } = useNavShell();
   const immersive = useImmersiveStore((s) => s.enabled);
 
-  const branchLabel = viewMode === 'global' ? 'كل الفروع' : activeBranch?.name ?? 'بدون فرع';
   const metaParts = [cashierName, lastSyncedLabel ? `آخر مزامنة ${lastSyncedLabel}` : null].filter(Boolean);
 
   const menuActions = useMemo(() => {
@@ -126,6 +130,15 @@ export function PosTabletTopBar({
     }
     if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
     if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, accent: true });
+    if (onOpenPendingTakeaways) {
+      items.push({
+        key: 'pending-takeaways',
+        label: pendingTakeawaysCount > 0 ? `تيك أواي (${pendingTakeawaysCount})` : 'تيك أواي',
+        icon: 'schedule',
+        onPress: onOpenPendingTakeaways,
+        accent: pendingTakeawaysCount > 0,
+      });
+    }
     if (onOpenHoldCarts && POS_HOLD_CARTS_ENABLED) {
       items.push({ key: 'hold-list', label: 'السلات', icon: 'inventory-2', onPress: onOpenHoldCarts });
     }
@@ -133,7 +146,7 @@ export function PosTabletTopBar({
       items.push({ key: 'hold-save', label: 'حفظ', icon: 'pause-circle-outline', onPress: onSaveHoldCart });
     }
     return items;
-  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onOpenTables, onOpenHoldCarts, onSaveHoldCart]);
+  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onOpenHoldCarts, onSaveHoldCart]);
 
   if (immersive) return null;
 
@@ -145,19 +158,14 @@ export function PosTabletTopBar({
         </Pressable>
 
         <View style={styles.branchSlot}>
-          <BranchSwitcher density="pill" />
+          <BranchSwitcher density={compactBranch ? 'icon' : 'pill'} />
         </View>
 
         <View style={styles.main}>
           <View style={styles.center}>
-            <View style={styles.centerTop}>
-              <Text style={bar.branchName} numberOfLines={1}>
-                {branchLabel}
-              </Text>
-              <View style={styles.chips}>
-                <PosShiftChip active={hasShift} label={shiftLabel} />
-                <PosOnlineChip compact />
-              </View>
+            <View style={styles.chips}>
+              <PosShiftChip active={hasShift} label={shiftLabel} />
+              <PosOnlineChip compact />
             </View>
             {metaParts.length > 0 ? (
               <Text style={bar.meta} numberOfLines={1}>
@@ -167,30 +175,32 @@ export function PosTabletTopBar({
           </View>
 
           {toolbarActions.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.actionsScroll}
-              contentContainerStyle={[styles.actionsRow, rtlDirection]}
-            >
-              {toolbarActions.map((action) => (
-                <QuickAction
-                  key={action.key}
-                  label={action.label}
-                  icon={action.icon}
-                  onPress={action.onPress}
-                  accent={action.accent}
-                />
-              ))}
-            </ScrollView>
+            <View style={styles.actionsWrap}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.actionsScroll}
+                contentContainerStyle={[styles.actionsRow, rtlDirection]}
+              >
+                {toolbarActions.map((action) => (
+                  <QuickAction
+                    key={action.key}
+                    label={action.label}
+                    icon={action.icon}
+                    onPress={action.onPress}
+                    accent={action.accent}
+                  />
+                ))}
+              </ScrollView>
+            </View>
           ) : null}
         </View>
 
         <HeaderEndTools
           onNavigate={navigate}
-          compact={false}
-          showLabels
-          showSeparators
+          compact
+          showLabels={false}
+          showSeparators={false}
           include={{ search: false, notifications: true }}
         />
 
@@ -239,23 +249,28 @@ function createStyles(c: AppColors) {
       minHeight: 60,
       ...posHeaderElevation(c),
     },
-    branchSlot: { flexShrink: 1, maxWidth: 220, minWidth: 0 },
+    branchSlot: { flexShrink: 0 },
     main: {
       flex: 1,
       minWidth: 0,
       ...flexRow,
       alignItems: 'center',
       gap: spacing.sm,
+      overflow: 'hidden',
     },
-    actionsScroll: {
+    actionsWrap: {
       flex: 1,
       minWidth: 0,
-      flexGrow: 1,
+      overflow: 'hidden',
+    },
+    actionsScroll: {
+      width: '100%',
+      flexGrow: 0,
     },
     actionsRow: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.md,
+      gap: spacing.xs,
       paddingVertical: 2,
     },
     exitBtn: {
@@ -269,8 +284,7 @@ function createStyles(c: AppColors) {
       borderColor: c.danger,
       flexShrink: 0,
     },
-    center: { flexShrink: 1, minWidth: 88, maxWidth: '38%', gap: 2 },
-    centerTop: { ...flexRow, alignItems: 'center', gap: spacing.sm },
+    center: { flexShrink: 0, maxWidth: 230, gap: 2, overflow: 'hidden' },
     chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
     quickActionBtn: {
       ...flexRow,
@@ -289,8 +303,8 @@ function createStyles(c: AppColors) {
       borderColor: c.accent,
     },
     quickActionIcon: {
-      width: 32,
-      height: 32,
+      width: 26,
+      height: 26,
       borderRadius: radius.control,
       alignItems: 'center',
       justifyContent: 'center',

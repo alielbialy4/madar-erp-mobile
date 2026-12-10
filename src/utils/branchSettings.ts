@@ -48,6 +48,7 @@ export type BranchSettingsForm = {
   service_charge_label: string;
   allow_pos_discount: boolean;
   allow_pos_coupon: boolean;
+  allow_unpaid_takeaway_kitchen_print: boolean;
   customer_receipt_font_size: string;
   kitchen_ticket_font_size: string;
   shift_close_font_size: string;
@@ -90,6 +91,7 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     service_charge_label: 'رسوم الخدمة',
     allow_pos_discount: true,
     allow_pos_coupon: true,
+    allow_unpaid_takeaway_kitchen_print: false,
     customer_receipt_font_size: String(DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -163,6 +165,7 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     service_charge_label: String(obj.service_charge_label ?? 'رسوم الخدمة'),
     allow_pos_discount: !falsyFlag(obj.allow_pos_discount),
     allow_pos_coupon: !falsyFlag(obj.allow_pos_coupon),
+    allow_unpaid_takeaway_kitchen_print: truthy(obj.allow_unpaid_takeaway_kitchen_print),
     customer_receipt_font_size: String(obj.customer_receipt_font_size ?? DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(obj.kitchen_ticket_font_size ?? DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(obj.shift_close_font_size ?? DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -214,6 +217,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     service_charge_label: form.service_charge_label.trim() || 'رسوم الخدمة',
     allow_pos_discount: form.allow_pos_discount,
     allow_pos_coupon: form.allow_pos_coupon,
+    allow_unpaid_takeaway_kitchen_print: form.allow_unpaid_takeaway_kitchen_print,
     customer_receipt_font_size: parseInt(form.customer_receipt_font_size, 10),
     kitchen_ticket_font_size: parseInt(form.kitchen_ticket_font_size, 10),
     shift_close_font_size: parseInt(form.shift_close_font_size, 10),

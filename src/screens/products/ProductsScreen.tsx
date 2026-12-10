@@ -52,6 +52,9 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
     category_id: initialCategoryId ? String(initialCategoryId) : null,
     stock_status: null,
     featured: null,
+    active: null,
+    sort_by: null,
+    sort_dir: 'asc',
   });
 
   const debounced = useDebouncedValue(query);
@@ -65,7 +68,11 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
           : filters.stock_status ?? undefined
         : filters.stock_status ?? undefined,
       featured: !isRawMaterials ? filters.featured ?? undefined : undefined,
-      active: isRawMaterials && filters.raw_status === 'inactive' ? 0 : undefined,
+      active: isRawMaterials
+        ? filters.raw_status === 'inactive' ? 0 : undefined
+        : filters.active ?? undefined,
+      sort_by: filters.sort_by ?? undefined,
+      sort_dir: filters.sort_by ? filters.sort_dir ?? 'asc' : undefined,
       product_role: isRawMaterials && filters.product_role ? filters.product_role : undefined,
       scope: isRawMaterials ? 'raw_materials' : undefined,
       include_raw_materials: isRawMaterials ? 1 : undefined,

@@ -6,6 +6,7 @@ import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyle
 import { spacing } from '@/constants/spacing';
 import type { ProductListFilters } from '@/components/lists/ListFiltersBar';
 import { Text } from '@/components/ui/AppText';
+import { AppSelect } from '@/components/ui';
 
 type CategoryOption = { id: number; name: string };
 
@@ -48,6 +49,23 @@ export function ProductFiltersPanel({ categories, filters, onChange, resultCount
     { key: 'all', label: 'الكل' },
     { key: '1', label: 'مميز' },
     { key: '0', label: 'عادي' },
+  ];
+  const activePills: { key: ProductListFilters['active'] | 'all'; label: string }[] = [
+    { key: 'all', label: 'الكل' },
+    { key: '1', label: 'نشط' },
+    { key: '0', label: 'غير نشط' },
+  ];
+  const sortOptions = [
+    { value: '', label: 'الترتيب الافتراضي' },
+    { value: 'name', label: 'الاسم' },
+    { value: 'barcode', label: 'الباركود' },
+    { value: 'category', label: 'التصنيف' },
+    { value: 'cost_price', label: 'سعر التكلفة' },
+    { value: 'selling_price', label: 'سعر البيع' },
+    { value: 'stock_quantity', label: 'الكمية المتاحة' },
+    { value: 'inventory_mode', label: 'نوع المخزون' },
+    { value: 'active', label: 'الحالة' },
+    { value: 'featured', label: 'التمييز' },
   ];
 
   const isSidebar = layout === 'sidebar';
@@ -157,6 +175,44 @@ export function ProductFiltersPanel({ categories, filters, onChange, resultCount
           );
         })}
       </View>
+      ) : null}
+
+      {!rawMaterialMode && isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الحالة</Text> : null}
+      {!rawMaterialMode ? (
+        <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
+          {activePills.map((p) => {
+            const active = (p.key === 'all' && !filters.active) || filters.active === p.key;
+            return (
+              <Pressable
+                key={p.label}
+                onPress={() => onChange({ ...filters, active: p.key === 'all' ? null : p.key })}
+                style={[cs.filterPill, active && cs.filterPillActive]}
+              >
+                <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الترتيب</Text> : null}
+      <AppSelect
+        label={isSidebar ? undefined : 'ترتيب حسب'}
+        value={filters.sort_by ?? null}
+        options={sortOptions}
+        onChange={(sort_by) => onChange({
+          ...filters,
+          sort_by: (sort_by || null) as ProductListFilters['sort_by'],
+          sort_dir: sort_by ? filters.sort_dir ?? 'asc' : 'asc',
+        })}
+      />
+      {filters.sort_by ? (
+        <AppSelect
+          label="اتجاه الترتيب"
+          value={filters.sort_dir ?? 'asc'}
+          options={[{ value: 'asc', label: 'تصاعدي' }, { value: 'desc', label: 'تنازلي' }]}
+          onChange={(sort_dir) => onChange({ ...filters, sort_dir: sort_dir as ProductListFilters['sort_dir'] })}
+        />
       ) : null}
 
       {showResultCount ? (

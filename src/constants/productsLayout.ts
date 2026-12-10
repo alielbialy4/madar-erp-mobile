@@ -10,7 +10,7 @@ export function getProductGridColumns(width: number, height: number): number {
 }
 
 export function countActiveProductFilters(filters: ProductListFilters, rawMaterialMode = false): number {
-  let count = 0;
+  let count = filters.sort_by ? 1 : 0;
   if (rawMaterialMode) {
     if (filters.product_role) count += 1;
     if (filters.raw_status) count += 1;
@@ -19,6 +19,7 @@ export function countActiveProductFilters(filters: ProductListFilters, rawMateri
   if (filters.category_id) count += 1;
   if (filters.stock_status) count += 1;
   if (filters.featured) count += 1;
+  if (filters.active) count += 1;
   return count;
 }
 
@@ -26,6 +27,9 @@ export const EMPTY_PRODUCT_FILTERS: ProductListFilters = {
   category_id: null,
   stock_status: null,
   featured: null,
+  active: null,
+  sort_by: null,
+  sort_dir: 'asc',
   product_role: null,
   raw_status: null,
 };
@@ -38,6 +42,12 @@ export type ActiveFilterChip = {
 
 const STOCK_LABELS: Record<string, string> = { low: 'مخزون منخفض', out: 'نفد المخزون' };
 const FEATURED_LABELS: Record<string, string> = { '1': 'مميز', '0': 'عادي' };
+const ACTIVE_LABELS: Record<string, string> = { '1': 'نشط', '0': 'غير نشط' };
+const SORT_LABELS: Record<string, string> = {
+  name: 'الاسم', barcode: 'الباركود', category: 'التصنيف', cost_price: 'سعر التكلفة',
+  selling_price: 'سعر البيع', stock_quantity: 'الكمية المتاحة', inventory_mode: 'نوع المخزون',
+  active: 'الحالة', featured: 'التمييز',
+};
 const RAW_ROLE_LABELS: Record<string, string> = {
   raw_material: 'خامات',
   packaging_material: 'تعبئة',
@@ -55,6 +65,14 @@ export function getActiveProductFilterChips(
   rawMaterialMode = false,
 ): ActiveFilterChip[] {
   const chips: ActiveFilterChip[] = [];
+  if (filters.sort_by) {
+    const direction = filters.sort_dir === 'desc' ? 'تنازلي' : 'تصاعدي';
+    chips.push({
+      key: 'sort',
+      label: `ترتيب: ${SORT_LABELS[filters.sort_by] ?? filters.sort_by} · ${direction}`,
+      clear: (prev) => ({ ...prev, sort_by: null, sort_dir: 'asc' }),
+    });
+  }
 
   if (rawMaterialMode) {
     if (filters.product_role) {
@@ -96,6 +114,12 @@ export function getActiveProductFilterChips(
       clear: (prev) => ({ ...prev, featured: null }),
     });
   }
-
+  if (filters.active) {
+    chips.push({
+      key: 'active',
+      label: ACTIVE_LABELS[filters.active] ?? filters.active,
+      clear: (prev) => ({ ...prev, active: null }),
+    });
+  }
   return chips;
 }

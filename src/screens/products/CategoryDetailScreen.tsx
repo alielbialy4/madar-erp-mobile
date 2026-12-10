@@ -98,7 +98,7 @@ export function CategoryDetailScreen({ route, navigation }: { route: Route; navi
     <>
       <AppScreen
         title={screenTitle}
-        onBack={navigation.goBack}
+        noHeader
         scroll
         onRefresh={() => void load({ silent: true })}
         refreshing={refreshing}
@@ -109,6 +109,7 @@ export function CategoryDetailScreen({ route, navigation }: { route: Route; navi
             <CategoryDetailHero
               category={category}
               canManage={canManage}
+              onBack={navigation.goBack}
               onProducts={() => navigation.navigate('ProductsHome', { category_id: id })}
               onEdit={canManage ? () => navigation.navigate('CategoryForm', { id }) : undefined}
               onDelete={canManage ? () => setDeleteOpen(true) : undefined}

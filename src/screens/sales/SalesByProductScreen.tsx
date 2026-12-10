@@ -215,6 +215,10 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
             toDate={toDate}
             onChangeFrom={setFromDate}
             onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
           />
           <View style={styles.actions}>
             <AppButton title="مسح" variant="outline" onPress={() => { setFromDate(''); setToDate(''); }} />

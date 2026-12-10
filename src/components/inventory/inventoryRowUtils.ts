@@ -1,6 +1,43 @@
 import { asText, dateText, money, numberText } from '@/utils/format';
 import type { InventoryListPresetKey } from '@/types/navigation';
 
+const MOVEMENT_TYPE_LABELS_AR: Record<string, string> = {
+  sale: 'بيع',
+  sale_return: 'مرتجع بيع',
+  refund: 'مرتجع بيع',
+  purchase: 'شراء',
+  purchase_return: 'مرتجع شراء',
+  manual_in: 'إدخال يدوي',
+  manual_out: 'إخراج يدوي',
+  in: 'إدخال مخزني',
+  out: 'إخراج مخزني',
+  adjustment: 'تسوية مخزون',
+  adjustment_in: 'تسوية إضافة',
+  adjustment_out: 'تسوية خصم',
+  transfer: 'تحويل مخزني',
+  transfer_in: 'تحويل وارد',
+  transfer_out: 'تحويل صادر',
+  production: 'أمر إنتاج',
+  production_in: 'إنتاج تام',
+  production_out: 'استهلاك إنتاج',
+  recipe_consumption: 'استهلاك وصفة',
+  opening_stock: 'رصيد افتتاحي',
+  opening_balance: 'رصيد افتتاحي',
+  stock_count: 'جرد مخزني',
+  waste: 'تالف / هالك',
+  damage: 'تالف / هالك',
+  expired: 'منتهي الصلاحية',
+};
+
+export function inventoryMovementTypeLabel(rawType?: unknown, fallbackLabel?: unknown): string {
+  if (typeof fallbackLabel === 'string' && fallbackLabel.trim() && !/^[a-z_]+$/i.test(fallbackLabel.trim())) {
+    return fallbackLabel.trim();
+  }
+  const key = String(rawType ?? '').trim();
+  if (!key) return typeof fallbackLabel === 'string' && fallbackLabel.trim() ? fallbackLabel.trim() : 'حركة';
+  return MOVEMENT_TYPE_LABELS_AR[key] ?? key;
+}
+
 export type InventoryCardModel = {
   title: string;
   subtitle: string;
@@ -38,8 +75,12 @@ export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<stri
     }
     case 'movements': {
       const wh = row.warehouse as Record<string, unknown> | undefined;
+      const moveLabel = inventoryMovementTypeLabel(
+        row.movement_type ?? row.type,
+        row.movement_type_label_ar ?? row.movement_type_label,
+      );
       return {
-        title: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name ?? row.movement_type_label ?? row.movement_type, 'حركة'),
+        title: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name ?? moveLabel, 'حركة'),
         subtitle: [
           row.warehouse_name ?? wh?.name,
           row.occurred_at ? dateText(String(row.occurred_at)) : undefined,
@@ -47,7 +88,7 @@ export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<stri
           .filter(Boolean)
           .join(' • '),
         meta: `التغير: ${numberText(row.delta ?? row.quantity ?? 0)}`,
-        badgeLabel: asText(row.movement_type ?? row.type, 'حركة'),
+        badgeLabel: moveLabel,
         badgeTone: 'info',
       };
     }

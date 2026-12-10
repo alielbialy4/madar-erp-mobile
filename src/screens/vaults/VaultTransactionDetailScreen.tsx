@@ -1,35 +1,28 @@
 import React from 'react';
 import { vaultsAPI } from '@/api/vaults';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import { asText, dateText, money } from '@/utils/format';
+import { dateText, money } from '@/utils/format';
 import { statusTone } from '@/utils/statusTone';
+import { formatVaultReference, vaultTypeLabel } from '@/utils/vaultLabels';
 
 type VaultTransaction = Record<string, unknown> & {
   id?: string | number;
   type?: string | null;
+  direction?: string | null;
   amount?: string | number | null;
   description?: string | null;
-  reference?: string | null;
+  note?: string | null;
+  notes?: string | null;
+  reference?: unknown;
   reference_no?: string | null;
+  reference_type?: string | null;
+  reference_id?: string | number | null;
   transaction_date?: string | null;
   created_at?: string | null;
+  vault_name?: string | null;
   vault?: { name?: string | null } | null;
   user?: { name?: string | null } | null;
-  notes?: string | null;
 };
-
-function typeLabel(type?: string | null) {
-  switch (type) {
-    case 'deposit': return 'إيداع';
-    case 'withdraw':
-    case 'withdrawal': return 'سحب';
-    case 'transfer_in': return 'تحويل وارد';
-    case 'transfer_out': return 'تحويل صادر';
-    case 'sale': return 'بيع';
-    case 'expense': return 'مصروف';
-    default: return type || 'حركة';
-  }
-}
 
 export function VaultTransactionDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = String(route.params?.id ?? '');
@@ -38,16 +31,20 @@ export function VaultTransactionDetailScreen({ route, navigation }: { route: any
       title="تفاصيل حركة الخزنة"
       onBack={navigation.goBack}
       loader={() => vaultsAPI.transactionById(id)}
-      badge={(item) => ({ label: typeLabel(item.type), tone: statusTone(item.type) })}
+      badge={(item) => ({ label: vaultTypeLabel(item.type), tone: statusTone(item.type) })}
       fields={[
-        { label: 'النوع', value: (item) => typeLabel(item.type) },
+        { label: 'النوع', value: (item) => vaultTypeLabel(item.type) },
+        {
+          label: 'الاتجاه',
+          value: (item) => (item.direction === 'out' ? 'صادر' : item.direction === 'in' ? 'وارد' : undefined),
+        },
         { label: 'المبلغ', value: (item) => money(item.amount ?? 0) },
-        { label: 'الخزنة', value: (item) => item.vault?.name },
-        { label: 'المرجع', value: (item) => asText(item.reference_no ?? item.reference) },
-        { label: 'الوصف', value: (item) => item.description },
+        { label: 'الخزنة', value: (item) => item.vault?.name ?? item.vault_name },
+        { label: 'المرجع', value: (item) => formatVaultReference(item) },
+        { label: 'الوصف', value: (item) => item.description ?? item.note },
         { label: 'التاريخ', value: (item) => dateText(item.transaction_date ?? item.created_at) },
         { label: 'المستخدم', value: (item) => item.user?.name },
-        { label: 'ملاحظات', value: (item) => item.notes },
+        { label: 'ملاحظات', value: (item) => item.notes ?? item.note },
       ]}
     />
   );

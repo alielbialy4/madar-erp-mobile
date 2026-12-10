@@ -8,8 +8,9 @@ import {
   type DriverSettlementUnsettledRow,
 } from '@/api/driverSettlements';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { driversAPI } from '@/api/drivers';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppInput, AppSelect, AppListItem } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppInput, AppSelect, AppListItem } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AttentionBand, MadarSurface } from '@/components/madar';
 import { AppBanner, useToast } from '@/components/feedback';
@@ -46,11 +47,47 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   );
   const canManage = canCreateDriverSettlement(user);
 
+  const [filterDriverId, setFilterDriverId] = useState('');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
+  const [filterDateTo, setFilterDateTo] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [allDrivers, setAllDrivers] = useState<{ label: string; value: string }[]>([
+    { label: 'كل السائقين', value: '' },
+  ]);
+
+  useEffect(() => {
+    driversAPI
+      .getActive({ per_page: 200 })
+      .then((res) => {
+        const list = Array.isArray((res as any)?.data) ? (res as any).data : [];
+        setAllDrivers([
+          { label: 'كل السائقين', value: '' },
+          ...list.map((d: any) => ({ label: String(d.name ?? d.id), value: String(d.id) })),
+        ]);
+      })
+      .catch(() => {});
+  }, []);
+
+  const listParams = useMemo<ListParams>(
+    () => ({
+      ...(branchId ? { branch_id: branchId } : {}),
+      ...(filterDriverId ? { driver_id: filterDriverId } : {}),
+      ...(filterDateFrom ? { date_from: filterDateFrom } : {}),
+      ...(filterDateTo ? { date_to: filterDateTo } : {}),
+    }),
+    [branchId, filterDateFrom, filterDateTo, filterDriverId],
+  );
+
+  const activeFilterCount = useMemo(
+    () => [filterDriverId, filterDateFrom, filterDateTo].filter(Boolean).length,
+    [filterDateFrom, filterDateTo, filterDriverId],
+  );
+
   const loader = useCallback(
     (p: ListParams) => driverSettlementsAPI.list(p) as Promise<ApiEnvelope<Record<string, unknown>[]>>,
     [],
   );
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource(loader, {});
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource(loader, listParams);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [queueDrivers, setQueueDrivers] = useState<DriverSettlementQueueDriver[]>([]);
@@ -226,15 +263,28 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   };
 
   return (
-    <AppScreen title="تسويات السائقين" subtitle="تحصيل COD وإيداع الدرج/الخزنة" onBack={navigation.goBack} scroll={false}>
+    <AppScreen
+      title="تسويات السائقين"
+      subtitle="تحصيل COD وإيداع الدرج/الخزنة"
+      onBack={navigation.goBack}
+      scroll={false}
+      headerRight={
+        <AppButton
+          title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
+          variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+          size="sm"
+          onPress={() => setFilterOpen(true)}
+        />
+      }
+    >
       <View style={{ padding: spacing.lg, gap: spacing.md }}>
         <AttentionBand
           title="سلامة مالية"
           items={[
             {
               id: 'uuid',
-              title: 'client_uuid على الإنشاء',
-              detail: 'يُختم معرف عميل ثابت لكل محاولة تسوية لمنع التكرار.',
+              title: 'حماية التسوية من التكرار',
+              detail: 'يُختم كل طلب تسوية بمعرف عملية فريد تلقائياً لمنع الإيداع المزدوج عند إعادة المحاولة.',
               tone: 'info',
             },
           ]}
@@ -366,6 +416,41 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
           <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} />
           {formError ? <AppBanner tone="danger" message={formError} /> : null}
           <AppButton title="تسجيل التسوية" loading={busy} onPress={() => void submit()} />
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="تصفية تسويات السائقين">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppSelect
+            label="السائق"
+            value={filterDriverId}
+            options={allDrivers}
+            onChange={setFilterDriverId}
+          />
+          <AppDateRangePicker
+            title="فترة التسوية"
+            fromDate={filterDateFrom}
+            toDate={filterDateTo}
+            onChangeFrom={setFilterDateFrom}
+            onChangeTo={setFilterDateTo}
+            onApplyRange={(from, to) => {
+              setFilterDateFrom(from);
+              setFilterDateTo(to);
+            }}
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setFilterDriverId('');
+                setFilterDateFrom('');
+                setFilterDateTo('');
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />
+          </View>
         </View>
       </AppBottomSheet>
     </AppScreen>

@@ -23,6 +23,7 @@ import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 import { chevronForwardIcon } from '@/utils/rtl';
+import { paymentMethodLabel } from '@/utils/vaultLabels';
 import type { FinancialAccount } from '@/types/api';
 
 type Navigation = {
@@ -111,7 +112,7 @@ function FinancialAccountRow({
           />
         </View>
         <AppText style={styles.identity} numberOfLines={1}>
-          {[account.provider_name, account.masked_identifier, account.payment_method].filter(Boolean).join(' · ') || 'حساب مالي'}
+          {[account.provider_name, account.masked_identifier, paymentMethodLabel(account.payment_method)].filter(Boolean).join(' · ') || 'حساب مالي'}
         </AppText>
         <AppText style={styles.scope} numberOfLines={1}>
           {accountScope(account)}{capabilities ? ` · ${capabilities}` : ''}

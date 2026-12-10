@@ -1,76 +1,227 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { vaultsAPI } from '@/api/vaults';
-import { AppScreen } from '@/components/layout';
-import { AppBadge, AppInput, AppListItem } from '@/components/ui';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { FinancialRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
-import { asText, dateText, money } from '@/utils/format';
+import { extractArray } from '@/utils/data';
+import { asText, dateText, numberText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
+import { flexRow } from '@/constants/layout';
 import { statusTone } from '@/utils/statusTone';
+import { formatVaultReference, vaultTypeLabel } from '@/utils/vaultLabels';
+import type { ListParams, Vault } from '@/types/api';
 
 type VaultTransactionRow = Record<string, unknown> & {
   id?: string | number;
   type?: string | null;
+  direction?: string | null;
   amount?: string | number | null;
+  note?: string | null;
   description?: string | null;
   reference?: string | null;
   reference_no?: string | null;
+  reference_type?: string | null;
+  reference_id?: string | number | null;
   created_at?: string | null;
   transaction_date?: string | null;
+  vault_name?: string | null;
+  branch_name?: string | null;
   vault?: { name?: string | null } | null;
 };
 
+const TYPE_OPTIONS = [
+  { label: 'كل أنواع الحركات', value: '' },
+  { label: 'تحصيل مبيعات', value: 'sale_payment' },
+  { label: 'فاتورة بيع', value: 'sale' },
+  { label: 'إيداع خارجي', value: 'external_deposit' },
+  { label: 'سحب خارجي', value: 'external_withdrawal' },
+  { label: 'تحويل وارد', value: 'transfer_in' },
+  { label: 'تحويل صادر', value: 'transfer_out' },
+  { label: 'سداد مصروف', value: 'expense_payment' },
+  { label: 'دفعة مورد', value: 'supplier_payment' },
+  { label: 'رد نقدي لمرتجع', value: 'refund_payment' },
+  { label: 'تسوية إغلاق وردية', value: 'shift_close_settlement' },
+  { label: 'تحصيل توصيل من مندوب', value: 'delivery_collection' },
+];
+
 function typeLabel(type?: string | null) {
   switch (type) {
-    case 'deposit': return 'إيداع';
+    case 'deposit':
+      return 'إيداع';
     case 'withdraw':
-    case 'withdrawal': return 'سحب';
-    case 'transfer_in': return 'تحويل وارد';
-    case 'transfer_out': return 'تحويل صادر';
-    case 'sale': return 'بيع';
-    case 'expense': return 'مصروف';
-    default: return type || 'حركة';
+    case 'withdrawal':
+      return 'سحب';
+    case 'transfer_in':
+      return 'تحويل وارد';
+    case 'transfer_out':
+      return 'تحويل صادر';
+    case 'sale':
+      return 'بيع';
+    case 'expense':
+      return 'مصروف';
+    case 'shift_close':
+      return 'إغلاق وردية';
+    case 'supplier_payment':
+      return 'دفعة مورد';
+    case 'customer_collection':
+      return 'تحصيل عميل';
+    case 'driver_settlement':
+      return 'تسوية سائق';
+    default:
+      return type || 'حركة';
   }
 }
 
-export function VaultTransactionsScreen({ navigation }: { navigation: any }) {
+export function VaultTransactionsScreen({ navigation, route }: { navigation: any; route?: any }) {
+  const initialVaultId = String(route?.params?.vault_id ?? 'all');
   const [query, setQuery] = useState('');
+  const [vaultId, setVaultId] = useState(initialVaultId);
+  const [type, setType] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [vaultOptions, setVaultOptions] = useState<{ label: string; value: string }[]>([
+    { label: 'كل الخزن', value: 'all' },
+  ]);
+
   const debounced = useDebouncedValue(query);
-  const params = useMemo(() => ({ search: debounced, per_page: 20 }), [debounced]);
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<VaultTransactionRow>(
-    vaultsAPI.transactionsAll,
-    params,
+
+  useEffect(() => {
+    vaultsAPI
+      .list({ active_only: false })
+      .then((res) => {
+        const list = extractArray<Vault>(res);
+        setVaultOptions([
+          { label: 'كل الخزن', value: 'all' },
+          ...list.map((v) => ({
+            label: v.code ? `${v.name} (${v.code})` : v.name,
+            value: String(v.id),
+          })),
+        ]);
+      })
+      .catch(() => {});
+  }, []);
+
+  const activeFilterCount = useMemo(
+    () =>
+      [vaultId !== 'all' ? vaultId : '', type, fromDate, toDate].filter((v) => Boolean(v)).length,
+    [fromDate, toDate, type, vaultId],
   );
-  const styles = useMemo(() => StyleSheet.create({
-    searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  }), []);
+
+  const params = useMemo<ListParams>(
+    () => ({
+      vault_id: vaultId || 'all',
+      per_page: 20,
+      ...(debounced.trim() ? { search: debounced.trim() } : {}),
+      ...(type ? { type } : {}),
+      ...(fromDate ? { from_date: fromDate } : {}),
+      ...(toDate ? { to_date: toDate } : {}),
+    }),
+    [debounced, fromDate, toDate, type, vaultId],
+  );
+
+  const { items, loading, refreshing, error, refresh, loadMore } =
+    useListResource<VaultTransactionRow>(vaultsAPI.transactionsAll, params);
+
+  const clearFilters = () => {
+    setVaultId('all');
+    setType('');
+    setFromDate('');
+    setToDate('');
+  };
 
   return (
-    <AppScreen title="حركات الخزن" subtitle="سجل مالي للقراءة والتتبع" scroll={false} onBack={navigation.goBack}>
-      <View style={styles.searchWrap}>
-        <AppInput value={query} onChangeText={setQuery} placeholder="بحث برقم المرجع أو الوصف..." />
-      </View>
-      <ResourceList
-        data={items}
-        loading={loading}
-        refreshing={refreshing}
-        error={error}
+    <>
+      <ListScreenLayout
+        title="حركات الخزن"
+        subtitle="سجل مالي للقراءة والتتبع"
+        noHeader
+        onBack={navigation.goBack}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="بحث برقم المرجع أو الوصف..."
+        commandsInlineOnPhone
         onRefresh={refresh}
-        onEndReached={loadMore}
-        emptyTitle="لا توجد حركات خزنة"
-        keyExtractor={(item, index) => `${asText(item.id, 'tx')}-${index}`}
-        renderItem={({ item }) => (
-          <AppListItem
-            title={item.description ?? typeLabel(item.type)}
-            subtitle={`${item.vault?.name ?? 'خزنة غير محددة'} • ${dateText(item.transaction_date ?? item.created_at)}`}
-            meta={`${money(item.amount ?? 0)} • ${asText(item.reference_no ?? item.reference, 'بدون مرجع')}`}
-            badge={<AppBadge label={typeLabel(item.type)} tone={statusTone(item.type)} />}
-            onPress={() => navigation.navigate('VaultTransactionDetail', { id: String(item.id) })}
+        refreshing={refreshing}
+        filters={
+          <AppButton
+            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            size="sm"
+            onPress={() => setFiltersOpen(true)}
           />
-        )}
-      />
-    </AppScreen>
+        }
+        hero={{
+          eyebrow: 'المالية والخزينة',
+          title: 'حركات الخزن',
+          subtitle: 'متابعة الإيداعات والسحوبات والتحويلات وربطها بالورديات والمراجع',
+          stats: [{ label: 'الحركات المعروضة', value: numberText(items.length) }],
+          compact: true,
+        }}
+      >
+        <ResourceList
+          data={items}
+          loading={loading}
+          refreshing={refreshing}
+          error={error}
+          onRefresh={refresh}
+          onEndReached={loadMore}
+          emptyTitle="لا توجد حركات خزنة"
+          keyExtractor={(item, index) => `${asText(item.id, 'tx')}-${index}`}
+          renderItem={({ item }) => {
+            const vaultName = item.vault_name ?? item.vault?.name ?? 'خزنة غير محددة';
+            const refLabel = formatVaultReference(item);
+            const tLabel = vaultTypeLabel(item.type);
+            const directionTone =
+              item.direction === 'out' || item.type === 'withdrawal' || item.type === 'transfer_out'
+                ? 'negative'
+                : item.direction === 'in' || item.type === 'deposit' || item.type === 'transfer_in'
+                  ? 'positive'
+                  : 'default';
+            return (
+              <FinancialRow
+                primary={item.note ?? item.description ?? tLabel}
+                secondary={[vaultName, item.branch_name].filter(Boolean).join(' · ')}
+                meta={[
+                  dateText(item.transaction_date ?? item.created_at),
+                  refLabel,
+                ].join(' · ')}
+                amount={item.amount ?? 0}
+                currency="ج.م"
+                amountTone={directionTone}
+                status={<AppBadge label={tLabel} tone={statusTone(item.type)} />}
+                onPress={() => navigation.navigate('VaultTransactionDetail', { id: String(item.id) })}
+              />
+            );
+          }}
+        />
+      </ListScreenLayout>
+
+      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية حركات الخزن">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppSelect label="الخزنة" value={vaultId} options={vaultOptions} onChange={(v) => setVaultId(v || 'all')} />
+          <AppSelect label="نوع الحركة" value={type} options={TYPE_OPTIONS} onChange={setType} />
+          <AppDateRangePicker
+            title="الفترة"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </AppBottomSheet>
+    </>
   );
 }

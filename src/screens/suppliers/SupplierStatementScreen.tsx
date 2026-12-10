@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { suppliersAPI } from '@/api/suppliers';
 import { AppScreen } from '@/components/layout';
-import { AppBadge, AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
-import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppBadge, AppButton } from '@/components/ui';
+import { AppText as Text } from '@/components/ui/AppText';
+import { DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { money, dateText, asText } from '@/utils/format';
+import { money, dateText, asText, numberText } from '@/utils/format';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
 import { supplierStatementMovementLabel, statementPaymentTypeLabel } from '@/utils/supplierPaymentLabels';
 import { flexRow } from '@/constants/layout';
@@ -25,29 +26,61 @@ function SummaryBadge({ label, value }: { label: string; value: string }) {
 
 export function SupplierStatementScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const { id, name } = route.params;
+  const toast = useToast();
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
   const [data, setData] = useState<Record<string, unknown> | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await suppliersAPI.statement(id, { page: 1, per_page: 100 });
-      setData(extractData(res) ?? (res as Record<string, unknown>));
-    } catch (err) {
-      setError(normalizeApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  const load = useCallback(
+    async (targetPage = page) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await suppliersAPI.statement(id, { page: targetPage, per_page: 100 });
+        setData(extractData(res) ?? (res as Record<string, unknown>));
+      } catch (err) {
+        setError(normalizeApiError(err).message);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [id, page],
+  );
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(page);
+  }, [load, page]);
+
+  const handleExportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const blob = await suppliersAPI.downloadStatementCsv(id);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `supplier-${id}-statement.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      }
+      toast.success('تم تصدير كشف الحساب (CSV)');
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const supplier = (data?.supplier as Record<string, unknown>) ?? {};
   const summary = (data?.summary as Record<string, unknown>) ?? {};
+  const pagination = (data?.pagination as Record<string, unknown>) ?? {};
+  const currentPage = Number(pagination.current_page ?? page);
+  const lastPage = Number(pagination.last_page ?? 1);
   const lines = Array.isArray(data?.statement_lines) ? (data.statement_lines as Record<string, unknown>[]) : [];
   const purchases = Array.isArray(data?.purchases) ? (data.purchases as Record<string, unknown>[]) : [];
   const payments = Array.isArray(data?.supplier_payments) ? (data.supplier_payments as Record<string, unknown>[]) : [];
@@ -62,12 +95,21 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
     <AppScreen
       title={`كشف حساب — ${name ?? asText(supplier.name, 'مورد')}`}
       onBack={navigation.goBack}
-      onRefresh={() => void load()}
+      onRefresh={() => void load(page)}
       refreshing={loading}
       scroll={false}
+      headerRight={
+        <AppButton
+          title="تصدير CSV"
+          variant="outline"
+          size="sm"
+          loading={exporting}
+          onPress={() => void handleExportCsv()}
+        />
+      }
     >
       {loading && !data ? <AppLoadingState /> : null}
-      {error ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
+      {error ? <AppErrorState message={error} onRetry={() => void load(page)} /> : null}
       {data ? (
         <ScrollView contentContainerStyle={{ gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xxl }}>
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
@@ -102,36 +144,56 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
             <MadarSurface padded={false}>
               {lines.length ? (
                 lines.map((row, idx) => (
-                  <AppListItem
+                  <DenseRow
                     key={`${row.type}-${row.date}-${idx}`}
-                    title={asText(row.label, supplierStatementMovementLabel(String(row.type)))}
-                    subtitle={dateText(String(row.date ?? ''))}
-                    meta={`مدين ${money(row.debit ?? 0)} • دائن ${money(row.credit ?? 0)}`}
-                    badge={
+                    primary={asText(row.label, supplierStatementMovementLabel(String(row.type)))}
+                    secondary={`${dateText(String(row.date ?? ''))} · مدين ${money(row.debit ?? 0)} · دائن ${money(row.credit ?? 0)}`}
+                    trailing={
                       <AppBadge
                         label={row.purchase_id ? `#${row.purchase_id}` : row.supplier_payment_id ? String(row.supplier_payment_id).slice(0, 8) : '—'}
                         tone="default"
                       />
                     }
-                    showChevron={false}
+                    showDivider={idx < lines.length - 1}
                   />
                 ))
               ) : (
                 <AppEmptyState title="لا توجد حركات" />
               )}
             </MadarSurface>
+            {lastPage > 1 ? (
+              <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm }}>
+                <Text>صفحة {numberText(currentPage)} من {numberText(lastPage)}</Text>
+                <View style={{ ...flexRow, gap: spacing.sm }}>
+                  <AppButton
+                    title="السابق"
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onPress={() => setPage((p) => Math.max(1, p - 1))}
+                  />
+                  <AppButton
+                    title="التالي"
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= lastPage}
+                    onPress={() => setPage((p) => p + 1)}
+                  />
+                </View>
+              </View>
+            ) : null}
           </MadarSection>
 
           <MadarSection title="فواتير الشراء">
             <MadarSurface padded={false}>
               {purchases.length ? (
                 purchases.map((row, idx) => (
-                  <AppListItem
+                  <DenseRow
                     key={String(row.id ?? idx)}
-                    title={String(row.invoice_number ?? '—')}
-                    subtitle={String(row.status ?? '—')}
-                    meta={`إجمالي ${money(row.total ?? 0)} • مدفوع ${money(row.paid ?? 0)}`}
-                    showChevron={false}
+                    primary={String(row.invoice_number ?? `#${row.id ?? '—'}`)}
+                    secondary={`إجمالي ${money(row.total ?? 0)} · مدفوع ${money(row.paid ?? 0)}`}
+                    trailing={<AppBadge label={String(row.status ?? '—')} tone="default" />}
+                    showDivider={idx < purchases.length - 1}
                   />
                 ))
               ) : (
@@ -144,13 +206,12 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
             <MadarSurface padded={false}>
               {payments.length ? (
                 payments.map((row, idx) => (
-                  <AppListItem
+                  <DenseRow
                     key={String(row.id ?? idx)}
-                    title={statementPaymentTypeLabel(row)}
-                    subtitle={dateText(String(row.payment_date ?? ''))}
-                    meta={money(row.amount ?? 0)}
-                    badge={<AppBadge label={String(row.payment_method ?? '—')} tone="default" />}
-                    showChevron={false}
+                    primary={statementPaymentTypeLabel(row)}
+                    secondary={`${dateText(String(row.payment_date ?? ''))} · ${money(row.amount ?? 0)}`}
+                    trailing={<AppBadge label={String(row.payment_method ?? '—')} tone="default" />}
+                    showDivider={idx < payments.length - 1}
                   />
                 ))
               ) : (

@@ -22,6 +22,7 @@ type Props = {
   onDelete?: () => void;
   onProducts?: () => void;
   onRefresh?: () => void;
+  onBack?: () => void;
   isLoading?: boolean;
   loading?: boolean;
 };
@@ -33,6 +34,7 @@ export function CategoryDetailHero({
   onDelete,
   onProducts,
   onRefresh,
+  onBack,
   isLoading,
   loading,
 }: Props) {
@@ -126,6 +128,7 @@ export function CategoryDetailHero({
       rail={rail}
       compact={!isTablet}
       edgeInset={false}
+      onBack={onBack}
     />
   );
 }

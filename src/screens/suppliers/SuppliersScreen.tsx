@@ -395,9 +395,8 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         }
       />
 
-      <AppBottomSheet visible={createOpen} onClose={() => setCreateOpen(false)}>
+      <AppBottomSheet visible={createOpen} onClose={() => setCreateOpen(false)} title="إضافة مورد جديد" size="form">
         <View style={{ gap: spacing.md }}>
-          <AppSectionHeader title="إضافة مورد جديد" />
           <Controller control={createForm.control} name="name" render={({ field }) => (
             <AppInput label="الاسم" required value={field.value} onChangeText={field.onChange} error={createForm.formState.errors.name?.message} />
           )} />
@@ -443,9 +442,8 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={editOpen} onClose={() => { setEditOpen(false); setSelected(null); }}>
+      <AppBottomSheet visible={editOpen} onClose={() => { setEditOpen(false); setSelected(null); }} title="تحديث المورد" size="form">
         <View style={{ gap: spacing.md }}>
-          <AppSectionHeader title="تحديث المورد" />
           {selected ? (
             <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: 8, borderWidth: 1, borderColor: c.borderSubtle, backgroundColor: c.surface }}>
               <AppInput label="الرصيد الابتدائي (قراءة فقط)" value={money(selected.opening_balance ?? 0)} editable={false} />

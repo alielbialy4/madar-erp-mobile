@@ -60,6 +60,7 @@ export function ExpenseFiltersSheet({ visible, filters, categories, branches, sh
           toDate={draft.to_date}
           onChangeFrom={(from_date) => patch({ from_date })}
           onChangeTo={(to_date) => patch({ to_date })}
+          onApplyRange={(from_date, to_date) => patch({ from_date, to_date })}
         />
         {showBranch ? (
           <AppSelect

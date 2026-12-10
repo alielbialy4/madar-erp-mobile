@@ -25,6 +25,7 @@ import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
 import { dateText, money } from '@/utils/format';
+import { formatVaultReference, paymentMethodLabel, vaultTypeLabel } from '@/utils/vaultLabels';
 import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -57,10 +58,16 @@ function CapabilityCell({ label, enabled }: { label: string; enabled?: boolean }
 function FinancialTransactionRow({ row }: { row: FinancialAccountTransaction }) {
   const outgoing = row.direction === 'out';
   const directionLabel = outgoing ? 'صادر' : row.direction === 'in' ? 'وارد' : 'حركة';
+  const refText = formatVaultReference(row as unknown as Record<string, unknown>);
   return (
     <FinancialRow
-      primary={String(row.transaction_type ?? row.type ?? 'حركة مالية')}
-      secondary={[directionLabel, row.branch?.name, row.note, row.reference].filter(Boolean).join(' · ')}
+      primary={vaultTypeLabel(String(row.transaction_type ?? row.type ?? ''))}
+      secondary={[
+        directionLabel,
+        row.branch?.name,
+        row.note,
+        refText !== 'بدون مرجع' ? refText : null,
+      ].filter(Boolean).join(' · ')}
       meta={dateText(row.occurred_at)}
       amount={Math.abs(Number(row.amount ?? 0))}
       currency="ج.م"
@@ -398,7 +405,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
             <View style={{ gap: spacing.md, paddingBottom: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.borderSubtle }}>
               <DocumentHeader
                 title={account.name}
-                subtitle={[account.provider_name, account.payment_method, account.masked_identifier].filter(Boolean).join(' · ')}
+                subtitle={[account.provider_name, paymentMethodLabel(account.payment_method), account.masked_identifier].filter(Boolean).join(' · ')}
                 statusLabel={active ? 'نشط' : 'متوقف'}
                 statusTone={active ? 'success' : 'danger'}
                 amount={account.balance == null ? '—' : Number(account.balance)}

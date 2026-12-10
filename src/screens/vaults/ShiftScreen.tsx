@@ -6,7 +6,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { shiftsAPI } from '@/api/shifts';
 import { useBranchStore } from '@/store/branchStore';
-import { AppScreen, ModuleHeader } from '@/components/layout';
+import { AppScreen, HeroActionChip, ModuleHeader } from '@/components/layout';
 import { AppBadge, AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
 import { MetricBlock, FinancialValue } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, AppBanner } from '@/components/feedback';
@@ -251,9 +251,8 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
 
   return (
     <AppScreen
-      title="العمليات"
-      onBack={navigation.goBack}
-      headerRight={headerRight}
+      title="الورديات"
+      noHeader
       refreshing={listLoading && !listError}
       onRefresh={() => void refreshAll()}
     >
@@ -262,8 +261,10 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
         title="الورديات"
         subtitle="الحالة الحالية، النقد المتوقع، الإغلاق، وسجل الورديات."
         compact
+        onBack={navigation.goBack}
         onRefresh={() => void refreshAll()}
         refreshing={listLoading || currentLoading}
+        actions={<HeroActionChip label="تصفية" icon="filter-list" onPress={() => setFilterOpen(true)} />}
         stats={[
           { label: 'الحالة الحالية', value: currentShift ? 'مفتوحة' : 'لا توجد', tone: currentShift ? 'success' : 'warning' },
           { label: 'السجلات', value: rows.length },

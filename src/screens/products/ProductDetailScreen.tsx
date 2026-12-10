@@ -204,7 +204,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     <>
       <AppScreen
         title={screenTitle}
-        onBack={navigation.goBack}
+        noHeader
         scroll
         onRefresh={() => void load({ silent: true })}
         refreshing={refreshing}
@@ -216,6 +216,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
               product={product}
               canManage={canManage}
               isRawMaterial={isRawMaterial}
+              onBack={navigation.goBack}
               onInsights={() => navigation.navigate('ProductInsights', { id, name: product.name })}
               onBarcodePrint={
                 canManage && (product.barcode || (product.barcodes && product.barcodes.length > 0))

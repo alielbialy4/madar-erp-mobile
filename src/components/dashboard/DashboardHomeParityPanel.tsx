@@ -482,7 +482,7 @@ export function DashboardHomeParityPanel({
                   <DashboardBarChart
                     title={t('dashboard.home.topProducts')}
                     hint={t('dashboard.home.productsHint')}
-                    icon="package-variant"
+                    icon="inventory-2"
                     data={topProducts.map((row) => ({
                       label: row.product_name || '—',
                       value: apiNumber(row.revenue),
@@ -511,7 +511,7 @@ export function DashboardHomeParityPanel({
                   <DashboardBarChart
                     title={t('dashboard.home.topCategories')}
                     hint={t('dashboard.home.productsHint')}
-                    icon="tag-multiple"
+                    icon="category"
                     data={topCategories.map((row) => ({
                       label: row.category_name || '—',
                       value: apiNumber(row.revenue),

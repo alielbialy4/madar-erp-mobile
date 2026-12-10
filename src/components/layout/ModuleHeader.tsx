@@ -115,7 +115,7 @@ export function ModuleHeader({
         <View style={[styles.summaryRail, stats.length === 1 && styles.summaryRailSingle, elevation(c, 'sm')]}>
           {stats.map((stat, index) => (
             <View key={`${stat.label}-${index}`} style={[styles.stat, stats.length === 1 && styles.statSingle, index > 0 && styles.statDivider]}>
-              <AppText style={styles.statLabel} numberOfLines={1}>
+              <AppText style={styles.statLabel} numberOfLines={2}>
                 {stat.label}
               </AppText>
               <AppText
@@ -210,6 +210,7 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
     },
     summaryRail: {
       ...flexRow,
+      flexWrap: 'wrap',
       minHeight: 60,
       alignItems: 'stretch',
       borderRadius: radius.card,
@@ -218,6 +219,7 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
       borderColor: c.borderSubtle,
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.xs,
+      rowGap: spacing.xs,
     },
     summaryRailSingle: {
       alignSelf: 'flex-start',
@@ -227,10 +229,10 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
     },
     stat: {
       flex: 1,
-      minWidth: 0,
+      minWidth: opts.tablet ? 120 : 104,
       justifyContent: 'center',
       gap: 2,
-      paddingHorizontal: opts.tablet ? spacing.lg : spacing.md,
+      paddingHorizontal: opts.tablet ? spacing.md : spacing.sm,
     },
     statSingle: {
       flexGrow: 0,

@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { textLtr, flexRow } from '@/constants/layout';
@@ -38,6 +39,7 @@ export function FinancialValue({
   style,
 }: FinancialValueProps) {
   const c = useColors();
+  const { i18n } = useTranslation();
   const color =
     tone === 'positive' ? c.metricPositive
       : tone === 'negative' ? c.metricNegative
@@ -45,9 +47,21 @@ export function FinancialValue({
           : tone === 'accent' ? c.accent
             : c.text;
 
-  const display = typeof amount === 'number'
-    ? amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  const parsed =
+    typeof amount === 'number'
+      ? amount
+      : typeof amount === 'string' && /^-?\d+(?:\.\d+)?$/.test(amount.trim())
+        ? Number(amount.trim())
+        : NaN;
+  const display = Number.isFinite(parsed)
+    ? parsed.toLocaleString('en-US', { maximumFractionDigits: 2 })
     : String(amount);
+
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const normalizedCurrency =
+    currency && lang.startsWith('ar') && currency.trim().toUpperCase() === 'EGP'
+      ? 'ج.م'
+      : currency;
 
   const currencySize =
     level === 'hero' ? typography.sectionTitle
@@ -77,7 +91,7 @@ export function FinancialValue({
       >
         {display}
       </AppText>
-      {currency ? (
+      {normalizedCurrency ? (
         <AppText
           numeric
           translate={false}
@@ -90,7 +104,7 @@ export function FinancialValue({
             marginStart: spacing.xs,
           }}
         >
-          {currency}
+          {normalizedCurrency}
         </AppText>
       ) : null}
     </View>

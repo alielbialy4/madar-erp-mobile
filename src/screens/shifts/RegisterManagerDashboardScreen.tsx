@@ -17,7 +17,24 @@ import { spacing } from '@/constants/spacing';
 const money = (value: unknown) =>
   value === null || value === undefined || value === ''
     ? '—'
-    : Number(value).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    : Number(value).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+const RECONCILIATION_STATUS_LABELS_AR: Record<string, string> = {
+  open: 'مفتوحة',
+  closed: 'مغلقة',
+  ok: 'مطابق',
+  matched: 'مطابق',
+  review_required: 'تتطلب مراجعة',
+  pending_offline: 'معلق أوفلاين',
+  shortage: 'عجز',
+  overage: 'زيادة',
+  idle: 'خامل',
+};
+
+function reconciliationStatusLabel(status?: string | null): string | undefined {
+  if (!status) return undefined;
+  return RECONCILIATION_STATUS_LABELS_AR[status] ?? status;
+}
 
 export function RegisterManagerDashboardScreen({ navigation }: { navigation: any }) {
   const user = useAuthStore((state) => state.user);
@@ -152,10 +169,15 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
                           ? `الكاشير: ${r.current_session.cashier?.name ?? '—'} · المتوقع ${money(r.current_session.expected_cash)}`
                           : 'خامل'
                       }
-                      meta={r.reconciliation_status ?? undefined}
+                      meta={reconciliationStatusLabel(r.reconciliation_status)}
                       status={
                         r.reconciliation_status && r.reconciliation_status !== 'ok'
-                          ? <AppBadge label={r.reconciliation_status} tone="warning" />
+                          ? (
+                            <AppBadge
+                              label={reconciliationStatusLabel(r.reconciliation_status) ?? r.reconciliation_status}
+                              tone={r.reconciliation_status === 'open' ? 'info' : 'warning'}
+                            />
+                          )
                           : undefined
                       }
                       onPress={

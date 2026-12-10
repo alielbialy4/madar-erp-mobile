@@ -154,8 +154,7 @@ export function AppBottomSheet({
           <Pressable
             style={{ flex: 1 }}
             onPress={dismissable ? handleClose : undefined}
-            accessibilityRole="button"
-            accessibilityLabel={t('Close')}
+            accessible={false}
           />
         </Animated.View>
 
@@ -273,6 +272,34 @@ export function AppBottomSheet({
                     <MaterialIcons name="close" size={17} color={c.textMuted} />
                   </Pressable>
                 ) : null}
+              </View>
+            ) : dismissable && isCenteredDialog ? (
+              <View
+                style={{
+                  ...flexRow,
+                  justifyContent: 'flex-end',
+                  paddingHorizontal: padX,
+                  paddingTop: spacing.md,
+                }}
+              >
+                <Pressable
+                  onPress={handleClose}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Close')}
+                  style={({ pressed }) => ({
+                    width: 32,
+                    height: 32,
+                    borderRadius: radius.md,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: pressed ? c.surfaceElement : c.surfaceMuted,
+                    borderWidth: 1,
+                    borderColor: c.borderSubtle,
+                  })}
+                >
+                  <MaterialIcons name="close" size={17} color={c.textMuted} />
+                </Pressable>
               </View>
             ) : null}
 

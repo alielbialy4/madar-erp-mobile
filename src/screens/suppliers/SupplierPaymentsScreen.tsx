@@ -4,7 +4,7 @@ import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccount
 import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { suppliersAPI } from '@/api/suppliers';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDatePicker, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppBanner, useToast } from '@/components/feedback';
@@ -76,12 +76,41 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   const canReverse = canReverseSupplierPayment(user);
 
   const [methodFilter, setMethodFilter] = useState('');
+  const [filterSupplierId, setFilterSupplierId] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterSuppliers, setFilterSuppliers] = useState<{ label: string; value: string }[]>([
+    { label: 'كل الموردين', value: '' },
+  ]);
+
+  React.useEffect(() => {
+    suppliersAPI
+      .getAll({ per_page: 200 })
+      .then((res) => {
+        const list = extractArray<{ id: number; name: string }>(res);
+        setFilterSuppliers([
+          { label: 'كل الموردين', value: '' },
+          ...list.map((s) => ({ label: String(s.name ?? s.id), value: String(s.id) })),
+        ]);
+      })
+      .catch(() => {});
+  }, []);
+
+  const activeFilterCount = useMemo(
+    () => [filterSupplierId, fromDate, toDate, methodFilter].filter(Boolean).length,
+    [filterSupplierId, fromDate, methodFilter, toDate],
+  );
+
   const listParams = useMemo(
     () => ({
       per_page: 20,
       ...(methodFilter ? { payment_method: methodFilter } : {}),
+      ...(filterSupplierId ? { supplier_id: filterSupplierId } : {}),
+      ...(fromDate ? { date_from: fromDate } : {}),
+      ...(toDate ? { date_to: toDate } : {}),
     }),
-    [methodFilter],
+    [filterSupplierId, fromDate, methodFilter, toDate],
   );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<SupplierPaymentRow>(
     supplierPaymentsAPI.getAll,
@@ -240,8 +269,14 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       onBack={navigation.goBack}
       headerRight={
         <View style={{ ...flexRow, gap: spacing.xs }}>
-          {canPay ? <AppButton title="دفعة جديدة" onPress={openCreate} /> : null}
-          <AppButton title="الموردون" variant="secondary" onPress={() => navigation.navigate('Suppliers')} />
+          <AppButton
+            title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            size="sm"
+            onPress={() => setFilterOpen(true)}
+          />
+          {canPay ? <AppButton title="دفعة جديدة" size="sm" onPress={openCreate} /> : null}
+          <AppButton title="الموردون" variant="secondary" size="sm" onPress={() => navigation.navigate('Suppliers')} />
         </View>
       }
     >
@@ -270,7 +305,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       <MadarSection title="إجراء مالي">
         <MadarSurface>
           <Text style={styles.meta}>
-            إنشاء دفعة عامة من هذه الشاشة يطابق نموذج الويب (حساب مالي + client_uuid). التسوية المختلطة وتخصيص الرصيد الدائن تبقى من ملف المورد/الفاتورة.
+            إنشاء دفعة عامة من هذه الشاشة يسجل السند على الحساب المالي المختار مع حماية تلقائية من تكرار الترحيل. التسوية المختلطة وتخصيص الرصيد الدائن تتم من ملف المورد أو الفاتورة.
           </Text>
           {canPay ? (
             <AppButton title="إنشاء دفعة مورد" onPress={openCreate} style={{ marginTop: spacing.sm }} />
@@ -376,6 +411,42 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
             loading={busy}
             onPress={() => void submitReverse()}
           />
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="تصفية دفعات الموردين">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppSelect
+            label="المورد"
+            value={filterSupplierId}
+            options={filterSuppliers}
+            onChange={setFilterSupplierId}
+          />
+          <AppDateRangePicker
+            title="فترة الدفع"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setFilterSupplierId('');
+                setFromDate('');
+                setToDate('');
+                setMethodFilter('');
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />
+          </View>
         </View>
       </AppBottomSheet>
 

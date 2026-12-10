@@ -220,7 +220,16 @@ export function RefundsScreen({
       <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية المرتجعات" size="form">
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTS} onChange={setStatusFilter} />
-          <AppDateRangePicker fromDate={fromDate} toDate={toDate} onChangeFrom={setFromDate} onChangeTo={setToDate} />
+          <AppDateRangePicker
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
           <View style={styles.rowGap}>
             <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
             <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />

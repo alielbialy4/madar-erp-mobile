@@ -3,6 +3,7 @@ import { AppBadge } from '@/components/ui';
 import type { DashboardTableColumn } from '@/components/dashboard/DashboardDataTable';
 import type { InventoryListSurface } from '@/components/inventory/inventoryListPresets';
 import { docRowMeta, docRowSubtitle, docRowTitle } from '@/components/inventory/inventoryDocRow';
+import { inventoryMovementTypeLabel } from '@/components/inventory/inventoryRowUtils';
 import { asText, dateText, numberText } from '@/utils/format';
 
 export type InventoryTableConfig = {
@@ -78,7 +79,7 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
           const toWh = row.to_warehouse as Record<string, unknown> | undefined;
           return {
             product: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, '—'),
-            type: asText(row.movement_type_label_ar ?? row.movement_type, '—'),
+            type: inventoryMovementTypeLabel(row.movement_type ?? row.type, row.movement_type_label_ar),
             warehouse: asText(
               row.warehouse_name ?? wh?.name ?? fromWh?.name ?? toWh?.name,
               '—',

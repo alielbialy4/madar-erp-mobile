@@ -200,6 +200,10 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
             toDate={toDate}
             onChangeFrom={setFromDate}
             onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
           />
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />

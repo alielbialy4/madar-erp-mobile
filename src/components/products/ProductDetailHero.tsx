@@ -30,6 +30,7 @@ type Props = {
   onInsights?: () => void;
   onBarcodePrint?: () => void;
   onRefresh?: () => void;
+  onBack?: () => void;
   isLoading?: boolean;
   loading?: boolean;
   lastUpdatedAt?: Date | null;
@@ -44,6 +45,7 @@ export function ProductDetailHero({
   onInsights,
   onBarcodePrint,
   onRefresh,
+  onBack,
   isLoading,
   loading,
   lastUpdatedAt,
@@ -133,6 +135,7 @@ export function ProductDetailHero({
             subtitle={subtitle}
             badges={badges}
             edgeInset={false}
+            onBack={onBack}
           />
         </View>
       </View>

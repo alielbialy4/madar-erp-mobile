@@ -204,13 +204,13 @@
           "webRoute": "/suppliers",
           "webSource": "src/pages/Suppliers/index.tsx",
           "mobileScreen": "SuppliersScreen + SupplierDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/suppliers/report/:id",
           "webSource": "src/pages/Suppliers/SupplierReport.tsx",
           "mobileScreen": "SupplierReportScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/purchases",
@@ -222,127 +222,127 @@
           "webRoute": "/purchases/create",
           "webSource": "src/pages/Purchases/CreatePurchase.tsx",
           "mobileScreen": "CreatePurchaseScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/purchases/edit/:id",
           "webSource": "src/pages/Purchases/EditPurchase.tsx",
           "mobileScreen": "EditPurchaseScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/purchases/:id",
           "webSource": "src/pages/Purchases/PurchaseDetails.tsx",
           "mobileScreen": "PurchaseDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/purchases/suppliers",
           "webSource": "src/pages/Suppliers/index.tsx",
           "mobileScreen": "SuppliersScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/purchases/suppliers/:id/statement",
           "webSource": "src/pages/Suppliers/SupplierStatement.tsx",
           "mobileScreen": "SupplierStatementScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/purchases/returns",
           "webSource": "src/pages/Purchases/Returns/index.tsx",
           "mobileScreen": "PurchaseReturnsListScreen + CreatePurchaseReturnScreen + PurchaseReturnDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/supplier-payments",
           "webSource": "src/pages/SupplierPayments/index.tsx",
           "mobileScreen": "SupplierPaymentsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/customers",
           "webSource": "src/pages/Customers/index.tsx",
           "mobileScreen": "CustomersScreen + CustomerDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/sales",
           "webSource": "src/pages/Sales/index.tsx",
           "mobileScreen": "SalesScreen + SaleDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/sales/products",
           "webSource": "src/pages/Sales/SalesByProduct.tsx",
           "mobileScreen": "SalesByProductScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/sales/layaway",
           "webSource": "src/pages/Sales/Layaway.tsx",
           "mobileScreen": "LayawayScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/sales/returns",
           "webSource": "src/pages/Sales/Returns.tsx",
           "mobileScreen": "RefundsScreen + PartialRefundScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/delivery",
           "webSource": "src/pages/Delivery/index.tsx",
           "mobileScreen": "DeliveryScreen + DeliveryDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/drivers",
           "webSource": "src/pages/Drivers/index.tsx",
           "mobileScreen": "DriversListScreen + DriverFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/delivery-zones",
           "webSource": "src/pages/DeliveryZones/index.tsx",
           "mobileScreen": "DeliveryZonesListScreen + DeliveryZoneFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/driver-settlements",
           "webSource": "src/pages/DriverSettlements/index.tsx",
           "mobileScreen": "DriverSettlementsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/delivery-finance",
           "webSource": "src/pages/DeliveryFinance/index.tsx",
           "mobileScreen": "DeliveryFinanceDashboardScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/delivery-finance/liabilities",
           "webSource": "src/pages/DeliveryFinance/Liabilities.tsx",
           "mobileScreen": "DeliveryFinanceLiabilitiesScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/delivery-finance/settlements",
           "webSource": "src/pages/DeliveryFinance/Settlements.tsx",
           "mobileScreen": "DeliveryFinanceSettlementsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/delivery-finance/alerts",
           "webSource": "src/pages/DeliveryFinance/Alerts.tsx",
           "mobileScreen": "DeliveryFinanceAlertsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/delivery-finance/drivers/:driverId",
           "webSource": "src/pages/DeliveryFinance/DriverDetail.tsx",
           "mobileScreen": "DeliveryFinanceDriverDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         }
       ]
     },
@@ -354,61 +354,61 @@
           "webRoute": "/financial-accounts",
           "webSource": "src/pages/FinancialAccounts/index.tsx",
           "mobileScreen": "FinancialAccountsScreen + FinancialAccountDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/payments",
           "webSource": "src/pages/Payments/index.tsx",
           "mobileScreen": "PaymentsLedgerScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/vaults",
           "webSource": "src/pages/Vaults/index.tsx",
           "mobileScreen": "VaultsScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/vaults/transactions",
           "webSource": "src/pages/Vaults/Transactions.tsx",
           "mobileScreen": "VaultTransactionsScreen + VaultTransactionDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/expenses",
           "webSource": "src/pages/Expenses/index.tsx",
           "mobileScreen": "ExpensesScreen + ExpenseCreateScreen + ExpenseDetailScreen + ExpenseCategoriesScreen + RecurringExpensesScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/budgets",
           "webSource": "src/pages/Budgets/index.tsx",
           "mobileScreen": "BudgetsScreen + BudgetFormScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/shifts",
           "webSource": "src/pages/Shifts/index.tsx",
           "mobileScreen": "ShiftScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/register-manager",
           "webSource": "src/pages/Registers/RegisterManagerPage.tsx",
           "mobileScreen": "RegisterManagerDashboardScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/register-reconciliation",
           "webSource": "src/pages/Registers/RegisterReconciliationPage.tsx",
           "mobileScreen": "RegisterReconciliationScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         },
         {
           "webRoute": "/register-sessions/:id",
           "webSource": "src/pages/Registers/RegisterSessionDetailPage.tsx",
           "mobileScreen": "RegisterSessionDetailScreen",
-          "status": "IMPLEMENTED"
+          "status": "BROWSER EXERCISED"
         }
       ]
     },

@@ -100,13 +100,13 @@ export function WarehouseDetailScreen({ route, navigation }: { route: Route; nav
 
   return (
     <>
-      <AppScreen title="تفاصيل المخزن" onBack={navigation.goBack} scroll contentStyle={{ padding: 0 }}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxl }}>
+      <AppScreen title="تفاصيل المخزن" noHeader scroll contentStyle={{ padding: 0, paddingBottom: spacing.xxl }}>
           <View style={[cs.pageHeader, { paddingBottom: 0 }]}>
             <InventoryHero
               eyebrow="المخزن"
               title={warehouse.name}
               subtitle={warehouse.location ?? 'بدون موقع محدد'}
+              onBack={navigation.goBack}
               stats={[
                 { label: 'أصناف', value: numberText(warehouse.products_count ?? balances.length) },
                 { label: 'الحالة', value: isActive ? 'نشط' : 'غير نشط', tone: isActive ? 'success' : 'warning' },
@@ -197,7 +197,6 @@ export function WarehouseDetailScreen({ route, navigation }: { route: Route; nav
               </View>
             ) : null}
           </View>
-        </ScrollView>
       </AppScreen>
 
       <ConfirmDialog

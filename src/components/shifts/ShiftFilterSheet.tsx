@@ -48,6 +48,7 @@ export function ShiftFilterSheet({ visible, filters, filterUsers, showBranchFilt
           toDate={draft.to_date}
           onChangeFrom={(v) => patch({ from_date: v })}
           onChangeTo={(v) => patch({ to_date: v })}
+          onApplyRange={(from_date, to_date) => patch({ from_date, to_date })}
         />
 
         <View style={{ gap: spacing.sm }}>

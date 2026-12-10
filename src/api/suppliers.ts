@@ -1,5 +1,5 @@
 import type { ListParams } from '@/types/api';
-import { del, get, post, put } from './client';
+import { apiClient, del, get, post, put } from './client';
 
 export const suppliersAPI = {
   getAll: (params?: ListParams) =>
@@ -10,4 +10,11 @@ export const suppliersAPI = {
   delete: (id: number | string) => del(`/suppliers/${id}`),
   report: (id: number | string, params?: ListParams) => get(`/suppliers/${id}/report`, params),
   statement: (id: number | string, params?: ListParams) => get<Record<string, unknown>>(`/suppliers/${id}/statement`, params),
+  downloadStatementCsv: async (id: number | string): Promise<Blob> => {
+    const res = await apiClient.get<Blob>(`/suppliers/${id}/statement`, {
+      params: { export_all: 1, format: 'csv' },
+      responseType: 'blob',
+    });
+    return res.data;
+  },
 };

@@ -16,6 +16,7 @@ type Input = {
   online: boolean;
   driverCod?: boolean;
   settlingPendingTakeaway?: boolean;
+  canUsePosGiftCard?: boolean;
 };
 
 type ConfigurablePaymentMethod =
@@ -86,7 +87,9 @@ export function selectMobilePaymentMethods(input: Input): {
 
   const splitEligible = [...available].filter((method) => SPLIT_LINE_METHODS.has(method)).length >= 2;
   if (splitEligible) available.add('split');
-  if (input.online && Boolean(input.branchId)) available.add('gift_card');
+  if (input.online && Boolean(input.branchId) && input.hasOpenShift && input.canUsePosGiftCard !== false) {
+    available.add('gift_card');
+  }
 
   return {
     availableMethods: [...available] as MobilePaymentMethod[],

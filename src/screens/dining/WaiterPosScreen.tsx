@@ -3,10 +3,14 @@ import { View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { flexRow } from '@/constants/layout';
 import { waiterAPI, type WaiterPaymentType } from '@/api/waiter';
+import { diningAPI } from '@/api/dining';
 import { financialAccountsAPI } from '@/api/financialAccounts';
 import { kitchenPrintJobsAPI } from '@/api/kitchenPrintJobs';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { shiftsAPI } from '@/api/shifts';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import { WaiterOrderViewSheet } from '@/components/waiter/WaiterOrderViewSheet';
 import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -23,8 +27,9 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { usePosStore } from '@/store/posStore';
 import { hasPermission } from '@/utils/permissions';
-import { availablePaymentAccounts, buildCanonicalPaymentLine, defaultPaymentAccount } from '@/utils/paymentAccounts';
-import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
+import { availablePaymentAccounts, buildCanonicalPaymentLine, defaultPaymentAccount, resolvePosCashTarget } from '@/utils/paymentAccounts';
+import { registerMoneyContextFields, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
+import { createUuid } from '@/utils/uuid';
 import type { FinancialAccount } from '@/types/api';
 
 function tableDisplayName(table: WaiterTableRow): string {
@@ -40,6 +45,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const catalogProducts = usePosStore((s) => s.products);
   const catalogAccounts = usePosStore((s) => s.financialAccounts);
+  const catalogCustomers = usePosStore((s) => s.customers);
   const catalogSettings = usePosStore((s) => s.catalogSettings);
   const loadCatalog = usePosStore((s) => s.loadCatalog);
   const [tables, setTables] = useState<WaiterTableRow[]>([]);
@@ -48,6 +54,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   const [message, setMessage] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [hasActiveRegisterSession, setHasActiveRegisterSession] = useState(false);
+  const [shiftVaultId, setShiftVaultId] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<WaiterTableRow | null>(null);
   const [sheetMode, setSheetMode] = useState<'create' | 'add' | 'view' | null>(null);
@@ -60,12 +67,17 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     setLineNotes,
   } = useWaiterCart();
   const [activeOrder, setActiveOrder] = useState<Record<string, unknown> | null>(null);
+  const [orderNotes, setOrderNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [settleConfirm, setSettleConfirm] = useState(false);
   const [settlePaid, setSettlePaid] = useState('');
   const [settlePaymentType, setSettlePaymentType] = useState<WaiterPaymentType>('cash');
   const [settleAccountId, setSettleAccountId] = useState('');
   const [settleReference, setSettleReference] = useState('');
+  const [settleCustomerId, setSettleCustomerId] = useState('');
+  const [drawerSessionId, setDrawerSessionId] = useState('');
+  const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [drawerBlocked, setDrawerBlocked] = useState(false);
   const toast = useToast();
 
   const canReprintKitchen = useMemo(
@@ -103,6 +115,10 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
       .then((ctx) => setHasActiveRegisterSession(Boolean(ctx.register_session_id)))
       .catch(() => setHasActiveRegisterSession(false));
     if (activeBranch?.id) {
+      void shiftsAPI
+        .current(activeBranch.id)
+        .then((res) => setShiftVaultId((res.data as { vault_id?: string | null } | null)?.vault_id ?? null))
+        .catch(() => setShiftVaultId(null));
       void financialAccountsAPI
         .available({ branch_id: activeBranch.id, capability: 'sales' })
         .then((res) => {
@@ -138,6 +154,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
 
   const closePicker = () => {
     setSheetMode(null);
+    setOrderNotes('');
     clearCart();
   };
 
@@ -198,13 +215,14 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         price_defining_options_version: 1,
         order_type: 'dine_in',
         items: waiterLinesToApiItems(cart, catalogProducts),
+        ...(orderNotes.trim() ? { notes: orderNotes.trim() } : {}),
       });
       const saleId = Number((res.data as Record<string, unknown>)?.id);
-      if (canReprintKitchen && Number.isFinite(saleId) && saleId > 0) {
-        try {
-          await kitchenPrintJobsAPI.reprintOrder(saleId);
-        } catch {
-          // optional
+      try {
+        await diningAPI.dispatchKitchen(selected.id, { client_op_id: createUuid() });
+      } catch {
+        if (canReprintKitchen && Number.isFinite(saleId) && saleId > 0) {
+          await kitchenPrintJobsAPI.reprintOrder(saleId).catch(() => {});
         }
       }
       setMessage('تم إنشاء الطلب وإرساله للمطبخ');
@@ -232,11 +250,11 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
       if (updatedOrder?.total != null) {
         setSettlePaid(String(updatedOrder.total));
       }
-      if (canReprintKitchen) {
-        try {
-          await kitchenPrintJobsAPI.reprintOrder(selected.current_order.id);
-        } catch {
-          // optional
+      try {
+        await diningAPI.dispatchKitchen(selected.id, { client_op_id: createUuid() });
+      } catch {
+        if (canReprintKitchen) {
+          await kitchenPrintJobsAPI.reprintOrder(selected.current_order.id).catch(() => {});
         }
       }
       await loadTables();
@@ -248,14 +266,21 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   };
 
   const sendKitchen = async () => {
+    const tableId = selected?.id;
     const saleId = Number(activeOrder?.id ?? selected?.current_order?.id);
-    if (!saleId) return;
+    if (!tableId && !saleId) return;
     setBusy(true);
     try {
-      await kitchenPrintJobsAPI.reprintOrder(saleId);
-      setMessage('تم إرسال/إعادة طباعة تذكرة المطبخ');
+      if (tableId) {
+        await diningAPI.dispatchKitchen(tableId, { client_op_id: createUuid() });
+      } else if (canReprintKitchen && saleId) {
+        await kitchenPrintJobsAPI.reprintOrder(saleId);
+      }
+      setMessage('تم إرسال تذكرة المطبخ');
+      toast.success('تم إرسال تذكرة المطبخ');
     } catch (err) {
       setMessage(normalizeApiError(err).message);
+      toast.error(normalizeApiError(err).message);
     } finally {
       setBusy(false);
     }
@@ -287,13 +312,45 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     setSettlePaid(String(orderTotal));
     setSettleAccountId('');
     setSettleReference('');
+    const existingCustomer =
+      activeOrder?.customer_id ?? (activeOrder?.customer as { id?: number } | null | undefined)?.id ?? null;
+    setSettleCustomerId(existingCustomer != null ? String(existingCustomer) : '');
+    setDrawerSessionId('');
+    setDrawerSession(null);
+    setDrawerBlocked(false);
     setSettleConfirm(true);
   };
 
   const settle = async () => {
     const orderId = Number(activeOrder?.id ?? selected?.current_order?.id);
     if (!orderId) return;
+    const orderStatus = String(activeOrder?.status ?? 'pending');
+    if (!['pending', 'served'].includes(orderStatus)) {
+      toast.error('لا يمكن تحصيل الطلب قبل تأكيد تقديمه (الحالة المسموحة: انتظار أو تم التقديم).');
+      return;
+    }
+    const orderTotal = Number(activeOrder?.total ?? 0);
+    const rawPaid = Number(settlePaid || 0);
+    const isCash = settlePaymentType === 'cash';
+    const isCredit = settlePaymentType === 'credit';
     const isNonCashAccount = nonCashAccountMethods.has(settlePaymentType);
+    const resolvedCustomerId =
+      settleCustomerId
+        ? Number(settleCustomerId)
+        : Number(activeOrder?.customer_id ?? (activeOrder?.customer as { id?: number } | null)?.id ?? 0) || null;
+
+    if (isCredit && !resolvedCustomerId) {
+      toast.error('التحصيل بالآجل يتطلب اختيار عميل.');
+      return;
+    }
+    if (!isCredit && rawPaid + 0.01 < orderTotal) {
+      toast.error(`المبلغ المدفوع يجب أن يغطي كامل المستحق (${money(orderTotal)}).`);
+      return;
+    }
+    if (isCash && registerMode === 'multi_register' && (drawerBlocked || !drawerSession)) {
+      toast.error('اختر جلسة درج مفتوحة لتحصيل النقد في وضع تعدد الصناديق.');
+      return;
+    }
     const resolvedAccountId =
       settleAccountId || defaultPaymentAccount(effectiveAccounts, settlePaymentType)?.id || '';
     if (isNonCashAccount && !resolvedAccountId) {
@@ -309,24 +366,35 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     }
     setBusy(true);
     try {
-      const orderTotal = Number(activeOrder?.total ?? 0);
-      const rawPaid = Number(settlePaid || 0);
-      const effectivePaid = settlePaymentType === 'credit' ? rawPaid : Math.min(rawPaid, orderTotal);
-      const registerContext = await registerMoneyContextFields();
-      const paymentLine = isNonCashAccount
+      const effectivePaid = isCredit ? Math.max(0, Math.min(rawPaid, orderTotal)) : orderTotal;
+      const registerContext = isCash
+        ? registerMode === 'multi_register'
+          ? registerMoneyContextFromSession(drawerSession)
+          : await registerMoneyContextFields()
+        : {};
+      const cashTarget = resolvePosCashTarget({
+        registerMode,
+        shiftVaultId,
+        sessionDrawerAccountId: drawerSession?.drawer?.financial_account_id ?? null,
+        hasActiveRegisterSession: registerMode === 'multi_register' ? Boolean(drawerSession) : true,
+      });
+      const paymentLine = !isCredit
         ? buildCanonicalPaymentLine({
             accounts: effectiveAccounts,
             paymentMethod: settlePaymentType,
-            accountId: resolvedAccountId,
+            accountId: isCash ? drawerSession?.drawer?.financial_account_id ?? null : resolvedAccountId,
             amount: effectivePaid,
-            reference: settleReference.trim() || null,
+            cashTarget,
+            shiftVaultId,
+            reference: isNonCashAccount ? settleReference.trim() || null : null,
           })
         : null;
       await waiterAPI.settleOrder(orderId, {
         price_defining_options_version: 1,
         payment_type: settlePaymentType,
         paid: effectivePaid,
-        ...(settlePaymentType === 'cash' ? { cash_tendered: Math.max(effectivePaid, rawPaid) } : {}),
+        ...(resolvedCustomerId ? { customer_id: resolvedCustomerId } : {}),
+        ...(isCash ? { cash_tendered: Math.max(effectivePaid, rawPaid) } : {}),
         ...(paymentLine ? { payment_lines: [paymentLine] } : {}),
         ...(activeOrder?.service_charge != null ? { service_charge: Number(activeOrder.service_charge) } : {}),
         ...registerContext,
@@ -377,6 +445,8 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         onUpdateQty={updateQuantity}
         onRemoveLine={removeLine}
         onLineNotesChange={setLineNotes}
+        orderNotes={orderNotes}
+        onOrderNotesChange={setOrderNotes}
         onClose={closePicker}
         onSubmit={() => void (sheetMode === 'create' ? submitCreate() : submitAddItems())}
       />
@@ -391,15 +461,17 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
               order={activeOrder}
               busy={busy}
               canSettle={
-                !['completed', 'cancelled'].includes(String(activeOrder.status ?? '')) &&
+                ['pending', 'served'].includes(String(activeOrder.status ?? 'pending')) &&
                 !multiRegisterBlockedForWaiter
               }
               settleBlockedReason={
                 multiRegisterBlockedForWaiter
                   ? 'التحصيل يتم عبر الكاشير في وضع تعدد الصناديق.'
-                  : null
+                  : ['preparing', 'ready'].includes(String(activeOrder.status ?? ''))
+                    ? 'يلزم تأكيد تقديم الطلب للطاولة أولاً قبل التحصيل.'
+                    : null
               }
-              canSendKitchen={canReprintKitchen}
+              canSendKitchen={true}
               canMarkServed={String(activeOrder.kitchen_status ?? activeOrder.status ?? '') === 'ready'}
               onClose={closeView}
               onStartAdd={() => {
@@ -452,6 +524,33 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
               { label: 'آجل', value: 'credit' },
             ]}
           />
+          {settlePaymentType === 'cash' && registerMode === 'multi_register' ? (
+            <RegisterDrawerSessionPicker
+              visible={settleConfirm}
+              required
+              branchId={activeBranch?.id ?? null}
+              value={drawerSessionId}
+              onChange={(sid, sess) => {
+                setDrawerSessionId(sid);
+                setDrawerSession(sess);
+              }}
+              onAvailabilityChange={(info) => setDrawerBlocked(info.requiredBlocked)}
+            />
+          ) : null}
+          {settlePaymentType === 'credit' ? (
+            <AppSelect
+              label="العميل *"
+              value={settleCustomerId}
+              onChange={setSettleCustomerId}
+              options={[
+                { label: 'اختر العميل...', value: '' },
+                ...catalogCustomers.map((cust) => ({
+                  label: `${cust.name}${cust.phone ? ` · ${cust.phone}` : ''}`,
+                  value: String(cust.id),
+                })),
+              ]}
+            />
+          ) : null}
           {nonCashAccountMethods.has(settlePaymentType) ? (
             <>
               <AppSelect

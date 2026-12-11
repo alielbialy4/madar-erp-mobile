@@ -1,13 +1,34 @@
 import { create } from 'zustand';
-import type { CartLineSelectedOption, CatalogPromotion, Category, Coupon, Customer, DeliveryZone, FinancialAccount, LayawayTerms, Product, SalePayload } from '@/types/api';
+import type { CartLineSelectedOption, CatalogPromotion, Category, Coupon, Customer, DeliveryZone, FinancialAccount, LayawayTerms, PosCatalogSalesChannel, Product, SaleCustomerSnapshot, SalePayload } from '@/types/api';
 import { cartLineKey, type CartLine } from '@/utils/cartLine';
-import { cartLineGross, lineUnitPriceWithOptions } from '@/utils/cartPricing';
-import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, resolvePosCatalogSettings, type PosOrderType } from '@/utils/posTotals';
-import { unitMeta, unitSellingPrice } from '@/utils/posUnitPrice';
+import { buildCatalogLinePricing, cartLineGross, lineUnitPriceWithOptions } from '@/utils/cartPricing';
+import {
+  branchStockInsufficientMessage,
+  computeLayawayPricing,
+  computePosCheckoutTotals,
+  findFirstCartStockIssue,
+  findRecipeIngredientIssue,
+  posAllowsCoupon,
+  posAllowsDiscount,
+  resolvePosCatalogSettings,
+  type PosOrderType,
+} from '@/utils/posTotals';
+import {
+  combinedManualDiscountExceedsCap,
+  maxManualDiscountAmount,
+  normalizeMaxPosManualDiscountPercent,
+} from '@/utils/posManualDiscountCap';
+import {
+  catalogForPricingContract,
+  channelTokenClaims,
+  isSignedChannelTokenExpired,
+  requestedSalesChannelPricingContract,
+} from '@/utils/salesChannelPricingContract';
+import { unitMeta } from '@/utils/posUnitPrice';
 import { giftCardsAPI } from '@/api/giftCards';
 import { diningAPI } from '@/api/dining';
 import { pendingTakeawayAPI } from '@/api/pendingTakeaway';
-import { pullFullPosCatalog } from '@/api/sync';
+import { pullFullPosCatalog, syncAPI } from '@/api/sync';
 import { posAPI } from '@/api/pos';
 import { createUuid } from '@/utils/uuid';
 import { loadPosCatalog, savePosCatalog } from '@/services/offline/catalogCache';
@@ -53,7 +74,14 @@ type PosState = {
   coupons: Coupon[];
   promotions: CatalogPromotion[];
   deliveryZones: DeliveryZone[];
+  deliveryZonesKnown: boolean;
   financialAccounts: FinancialAccount[];
+  salesChannels: PosCatalogSalesChannel[];
+  salesChannelsEnabled: boolean;
+  salesChannelCollectionModes: string[];
+  selectedSalesChannelId: string | null;
+  recipeIngredientBalances: Record<string, number>;
+  recipeIngredientProducts: Record<string, { id?: number; name?: string; units?: Product['units'] }>;
   cart: CartLine[];
   selectedCustomer: Customer | null;
   loading: boolean;
@@ -83,10 +111,12 @@ type PosState = {
       unitId?: number | null;
       unitName?: string | null;
       unitPrice?: number;
+      selectedOptions?: CartLineSelectedOption[];
       discount?: number;
       notes?: string;
     },
   ) => void;
+  setSelectedSalesChannelId: (channelId: string | null) => void;
   removeLine: (lineKey: string) => void;
   clearCart: () => void;
   setCustomer: (customer: Customer | null) => void;
@@ -131,7 +161,12 @@ export type SubmitSaleExtras = {
   deliveryAddress?: string;
   deliveryPhone?: string;
   deliveryZoneId?: string | null;
+  customerAddressId?: string | null;
+  customerSnapshot?: SaleCustomerSnapshot | null;
+  deliveryFeeOverrideReason?: string | null;
   deliveryCollectionMethod?: 'cashier' | 'driver';
+  salesChannelId?: string | null;
+  externalOrderReference?: string | null;
   diningTableId?: string | null;
   tableName?: string | null;
   shiftId?: string | null;
@@ -253,15 +288,38 @@ function resolveDefaultWarehouseId(catalog: import('@/types/api').PosCatalog): s
   return first != null ? String(first) : null;
 }
 
-function applyCatalogToState(catalog: import('@/types/api').PosCatalog, lastSyncedAt: string) {
+function applyCatalogToState(
+  rawCatalog: import('@/types/api').PosCatalog,
+  lastSyncedAt: string,
+  salesChannelsSupported = true,
+) {
+  const contract = requestedSalesChannelPricingContract();
+  const catalog = catalogForPricingContract(rawCatalog, contract) ?? rawCatalog;
+  const rawZones = rawCatalog.delivery_zones;
+  const zonesKnown = Array.isArray(rawZones);
+  const channelsList =
+    salesChannelsSupported && catalog.sales_channels?.enabled === true
+      ? (catalog.sales_channels.channels ?? []).filter((ch) => ch.is_active !== false)
+      : [];
+  const collectionModes = catalog.sales_channels?.collection_modes ?? ['restaurant_collects'];
   return {
     products: catalog.products ?? [],
     categories: catalog.categories ?? [],
     customers: catalog.customers ?? [],
     coupons: catalog.coupons ?? [],
     promotions: (catalog.promotions ?? []) as CatalogPromotion[],
-    deliveryZones: catalog.delivery_zones ?? [],
+    deliveryZones: zonesKnown ? rawZones : [],
+    deliveryZonesKnown: zonesKnown,
     financialAccounts: catalog.financial_accounts ?? [],
+    salesChannels: channelsList,
+    salesChannelsEnabled:
+      salesChannelsSupported &&
+      catalog.sales_channels?.enabled === true &&
+      collectionModes.includes('restaurant_collects') &&
+      channelsList.length > 0,
+    salesChannelCollectionModes: collectionModes,
+    recipeIngredientBalances: catalog.recipe_ingredient_balances ?? {},
+    recipeIngredientProducts: catalog.recipe_ingredient_products ?? {},
     catalogSettings: resolvePosCatalogSettings(catalog),
     openShiftId: catalog.open_shift?.id ? String(catalog.open_shift.id) : null,
     defaultWarehouseId: resolveDefaultWarehouseId(catalog),
@@ -289,7 +347,14 @@ export const usePosStore = create<PosState>((set, get) => ({
   coupons: [],
   promotions: [],
   deliveryZones: [],
+  deliveryZonesKnown: false,
   financialAccounts: [],
+  salesChannels: [],
+  salesChannelsEnabled: false,
+  salesChannelCollectionModes: ['restaurant_collects'],
+  selectedSalesChannelId: null,
+  recipeIngredientBalances: {},
+  recipeIngredientProducts: {},
   cart: [],
   selectedCustomer: null,
   loading: false,
@@ -316,14 +381,28 @@ export const usePosStore = create<PosState>((set, get) => ({
     const online = useNetworkStore.getState().isOnline;
     try {
       if (online && branchId) {
-        const response = await pullFullPosCatalog(branchId);
+        const requestedContract = requestedSalesChannelPricingContract() ?? 'sales_channel_price_v1';
+        const [response, compatRes] = await Promise.all([
+          pullFullPosCatalog(branchId, { pricingContract: requestedContract }),
+          syncAPI.clientCompatibility().catch(() => null),
+        ]);
+        const compatData = (compatRes?.data ?? compatRes) as Record<string, unknown> | null;
+        const salesChannelsSupported = compatData?.sales_channels_supported !== false;
         const catalog = response.data;
         if (catalog && response.status === 'success') {
           if (!isCurrentScope()) return;
           await savePosCatalog(catalog, branchId);
           if (!isCurrentScope()) return;
-          const nextState = applyCatalogToState(catalog, catalog.generated_at ?? new Date().toISOString());
-          set(nextState);
+          const nextState = applyCatalogToState(
+            catalog,
+            catalog.generated_at ?? new Date().toISOString(),
+            salesChannelsSupported,
+          );
+          const curChannel = get().selectedSalesChannelId;
+          const keepChannel =
+            curChannel && nextState.salesChannels.some((ch) => ch.id === curChannel) ? curChannel : null;
+          set({ ...nextState, selectedSalesChannelId: keepChannel });
+          void syncAPI.issueOfflineRecoveryIdentities(branchId).catch(() => {});
           void prewarmReceiptLogoFromSettings(nextState.catalogSettings);
           await get().refreshPendingOrders();
           return;
@@ -360,14 +439,23 @@ export const usePosStore = create<PosState>((set, get) => ({
 
   addProduct: (product, selectedOptions, variant, unitId) => {
     const current = get().cart;
+    const activeChannelId = get().selectedSalesChannelId;
     const variantId = variant?.id ?? null;
     const uMeta = unitMeta(product, unitId);
     const resolvedUnitId = uMeta?.id ?? null;
+    const unitFactor = uMeta?.factor_to_base != null ? Number(uMeta.factor_to_base) || 1 : 1;
+    const pricing = buildCatalogLinePricing(
+      product,
+      variantId,
+      resolvedUnitId,
+      selectedOptions,
+      activeChannelId,
+    );
     const newLineKey = cartLineKey({
       product_id: product.id,
       variant_id: variantId,
       unit_id: resolvedUnitId,
-      selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
+      selected_options: pricing.selectedOptions,
     });
 
     const existing = current.find((line) => cartLineKey(line) === newLineKey);
@@ -383,15 +471,51 @@ export const usePosStore = create<PosState>((set, get) => ({
           product_id: product.id,
           product_name: product.name,
           quantity: 1,
-          unit_price: unitSellingPrice(product, variantId, resolvedUnitId),
+          unit_price: pricing.lineUnitPrice,
           discount: 0,
           unit_id: resolvedUnitId,
           unit_name: uMeta?.name ?? null,
+          unit_factor: unitFactor,
           variant_id: variantId,
           variant_name: variant?.name ?? null,
-          selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
+          selected_options: pricing.selectedOptions,
+          channel_price_token: pricing.channelPriceToken,
+          channel_pricing_version: pricing.channelPricingVersion,
+          pricing_channel_id: activeChannelId,
         },
       ],
+    });
+  },
+
+  setSelectedSalesChannelId: (channelId) => {
+    set((state) => {
+      const nextChannelId =
+        channelId && state.salesChannelsEnabled && state.salesChannels.some((ch) => ch.id === channelId)
+          ? channelId
+          : null;
+      const repricedCart = state.cart.map((line) => {
+        const product = state.products.find((p) => Number(p.id) === Number(line.product_id));
+        if (!product) return line;
+        const pricing = buildCatalogLinePricing(
+          product,
+          line.variant_id,
+          line.unit_id,
+          line.selected_options,
+          nextChannelId,
+        );
+        return {
+          ...line,
+          unit_price: pricing.lineUnitPrice,
+          selected_options: pricing.selectedOptions,
+          channel_price_token: pricing.channelPriceToken,
+          channel_pricing_version: pricing.channelPricingVersion,
+          pricing_channel_id: nextChannelId,
+        };
+      });
+      return {
+        selectedSalesChannelId: nextChannelId,
+        cart: repricedCart,
+      };
     });
   },
 
@@ -417,12 +541,30 @@ export const usePosStore = create<PosState>((set, get) => ({
           : updates.unitId !== undefined
             ? resolvedMeta?.name ?? current.unit_name ?? null
             : current.unit_name ?? resolvedMeta?.name ?? null;
+      const recomputedPricing =
+        updates.unitId !== undefined && product
+          ? buildCatalogLinePricing(
+              product,
+              current.variant_id,
+              nextUnitId,
+              updates.selectedOptions ?? current.selected_options,
+              state.selectedSalesChannelId,
+            )
+          : null;
       const nextUnitPrice =
         updates.unitPrice !== undefined && Number.isFinite(updates.unitPrice)
           ? Math.max(0, Math.round(updates.unitPrice * 100) / 100)
-          : updates.unitId !== undefined && product
-            ? unitSellingPrice(product, current.variant_id, nextUnitId)
+          : recomputedPricing
+            ? recomputedPricing.lineUnitPrice
             : current.unit_price;
+      const nextSelectedOptions =
+        updates.selectedOptions !== undefined
+          ? updates.selectedOptions
+          : recomputedPricing
+            ? recomputedPricing.selectedOptions
+            : current.selected_options;
+      const nextUnitFactor =
+        resolvedMeta?.factor_to_base != null ? Number(resolvedMeta.factor_to_base) || 1 : current.unit_factor ?? 1;
       const nextNotes =
         updates.notes !== undefined
           ? updates.notes.trim() || undefined
@@ -442,7 +584,16 @@ export const usePosStore = create<PosState>((set, get) => ({
         quantity: nextQuantity,
         unit_id: nextUnitId ?? null,
         unit_name: nextUnitName ?? null,
+        unit_factor: nextUnitFactor,
         unit_price: nextUnitPrice,
+        selected_options: nextSelectedOptions,
+        ...(recomputedPricing
+          ? {
+              channel_price_token: recomputedPricing.channelPriceToken,
+              channel_pricing_version: recomputedPricing.channelPricingVersion,
+              pricing_channel_id: state.selectedSalesChannelId,
+            }
+          : {}),
         discount: nextDiscount,
         notes: nextNotes,
       };
@@ -479,6 +630,66 @@ export const usePosStore = create<PosState>((set, get) => ({
 
     const settings = get().catalogSettings;
     const orderType: PosOrderType = extras?.orderType ?? 'takeaway';
+    const isOnlineNow = useNetworkStore.getState().isOnline;
+    const activeChannelId = extras?.salesChannelId !== undefined ? extras.salesChannelId : get().selectedSalesChannelId;
+    const activeChannel = activeChannelId
+      ? get().salesChannels.find((ch) => ch.id === activeChannelId) ?? null
+      : null;
+
+    if (activeChannelId) {
+      const requestedContract = requestedSalesChannelPricingContract();
+      if (!requestedContract || !activeChannel || !get().salesChannelsEnabled) {
+        return { ok: false, message: 'قناة البيع المحددة غير متاحة أو تتطلب عقد تسعير غير مدعوم.' };
+      }
+      if (!get().salesChannelCollectionModes.includes('restaurant_collects')) {
+        return { ok: false, message: 'وضع التحصيل المباشر غير متاح لقناة البيع هذه.' };
+      }
+      if (activeChannel.requires_external_reference && !extras?.externalOrderReference?.trim()) {
+        return { ok: false, message: 'رقم الطلب الخارجي مطلوب لقناة البيع المحددة.' };
+      }
+      for (const line of cart) {
+        const token = line.channel_price_token;
+        const claims = channelTokenClaims(token);
+        if (
+          !token ||
+          line.pricing_channel_id !== activeChannel.id ||
+          line.channel_pricing_version == null ||
+          claims?.contract !== requestedContract ||
+          isSignedChannelTokenExpired(token)
+        ) {
+          return {
+            ok: false,
+            message: `انتهت صلاحية عرض سعر قناة البيع للصنف «${line.product_name}» أو لم يُجهّز. حدّث الكتالوج وأعد المحاولة.`,
+          };
+        }
+      }
+      const versions = new Set(cart.map((l) => l.channel_pricing_version));
+      if (versions.size !== 1) {
+        return { ok: false, message: 'نسخ تسعير قناة البيع غير متطابقة في السلة. حدّث الكتالوج وأعد المحاولة.' };
+      }
+    }
+
+    const stockIssue = findFirstCartStockIssue(cart, get().products);
+    if (stockIssue) {
+      return {
+        ok: false,
+        message: `${stockIssue.productName}: ${branchStockInsufficientMessage(stockIssue.available, stockIssue.requested)}`,
+      };
+    }
+
+    const offlineRecipeWarning = !isOnlineNow
+      ? findRecipeIngredientIssue(
+          cart,
+          get().products,
+          get().recipeIngredientBalances,
+          get().recipeIngredientProducts,
+        )
+      : null;
+
+    const platformManagedDelivery =
+      Boolean(activeChannel) && orderType === 'delivery' && activeChannel?.delivery_responsibility !== 'restaurant';
+    const effectiveInputDeliveryFee = platformManagedDelivery ? 0 : Math.max(0, extras?.deliveryFee ?? 0);
+
     const allowDiscount = posAllowsDiscount(settings);
     const allowCoupon = posAllowsCoupon(settings);
     const safeManualDiscount = allowDiscount ? Math.max(0, Number(manualDiscount) || 0) : 0;
@@ -496,13 +707,36 @@ export const usePosStore = create<PosState>((set, get) => ({
       couponDiscount: couponDisc,
       loyaltyDiscount: loyaltyDiscountInput,
       orderType,
-      deliveryFee: extras?.deliveryFee ?? 0,
+      deliveryFee: effectiveInputDeliveryFee,
     });
 
-    const layawayFinalTotal =
+    const manualCapPercent = normalizeMaxPosManualDiscountPercent(settings.max_pos_manual_discount_percent);
+    if (
+      combinedManualDiscountExceedsCap({
+        eligibleBase: checkout.lineGross,
+        capPercent: manualCapPercent,
+        lineManualDiscount: allowDiscount ? checkout.lineDiscount : 0,
+        invoiceManualDiscount: safeManualDiscount,
+      })
+    ) {
+      const maxAllowed = maxManualDiscountAmount(checkout.lineGross, manualCapPercent) ?? 0;
+      return {
+        ok: false,
+        message: `يتجاوز الخصم اليدوي الحد الأقصى المسموح به للفرع (${manualCapPercent ?? 0}% = ${maxAllowed.toFixed(2)}).`,
+      };
+    }
+
+    const layawayPricing =
       paymentType === 'layaway' && extras?.layawayTerms
-        ? Math.round(extras.layawayTerms.base_total * (1 + extras.layawayTerms.markup_percent / 100) * 100) / 100
-        : checkout.total;
+        ? computeLayawayPricing({
+            baseTotal: checkout.afterDiscount + checkout.tax,
+            markupPercent: extras.layawayTerms.markup_percent,
+            deliveryFee: checkout.deliveryFee,
+            loyaltyDiscount: checkout.loyaltyDiscount,
+            serviceCharge: checkout.serviceCharge,
+          })
+        : null;
+    const layawayFinalTotal = layawayPricing ? layawayPricing.total : checkout.total;
     const saleTotal = paymentType === 'layaway' ? layawayFinalTotal : checkout.total;
     const salePaid =
       paymentType === 'layaway' && extras?.layawayTerms
@@ -511,7 +745,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           ? paid
           : Math.min(paid, checkout.total);
 
-    if (!useNetworkStore.getState().isOnline && (loyaltyPoints > 0 || extras?.giftCard)) {
+    if (!isOnlineNow && (loyaltyPoints > 0 || extras?.giftCard)) {
       return {
         ok: false,
         message: loyaltyPoints > 0
@@ -519,7 +753,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           : 'الدفع ببطاقة الهدايا يحتاج اتصالاً بالخادم للتحقق من الرصيد.',
       };
     }
-    if (!useNetworkStore.getState().isOnline && extras?.diningTableId) {
+    if (!isOnlineNow && extras?.diningTableId) {
       return { ok: false, message: 'طلب الطاولة يحتاج اتصالاً بالخادم لحفظ حالة الطاولة ومنع تكرار الطلب.' };
     }
     if (paymentType === 'layaway') {
@@ -529,16 +763,27 @@ export const usePosStore = create<PosState>((set, get) => ({
       if (!extras?.layawayTerms) {
         return { ok: false, message: 'أكمل شروط التقسيط قبل إتمام البيع' };
       }
-      if (!useNetworkStore.getState().isOnline) {
+      if (!isOnlineNow) {
         return { ok: false, message: 'بيع التقسيط يحتاج اتصالاً بالخادم' };
       }
     }
-    if (orderType === 'delivery') {
-      if (!get().selectedCustomer?.id) {
-        return { ok: false, message: 'التوصيل يتطلب اختيار عميل' };
+    if (orderType === 'delivery' && !platformManagedDelivery) {
+      const hasCustomerIdentity =
+        Boolean(get().selectedCustomer?.id) || Boolean(extras?.customerSnapshot?.phone?.trim());
+      if (!hasCustomerIdentity) {
+        return { ok: false, message: 'التوصيل يتطلب اختيار عميل أو إدخال بيانات العميل' };
       }
       if (!extras?.deliveryAddress?.trim()) {
         return { ok: false, message: 'عنوان التوصيل مطلوب' };
+      }
+      if (!get().deliveryZonesKnown) {
+        return {
+          ok: false,
+          message: 'تعذر التحقق من مناطق التوصيل لهذا الفرع. حدّث كتالوج نقطة البيع قبل إتمام التوصيل.',
+        };
+      }
+      if (get().deliveryZones.length > 0 && !extras?.deliveryZoneId) {
+        return { ok: false, message: 'يجب اختيار منطقة التوصيل لهذا الفرع' };
       }
     }
 
@@ -580,13 +825,26 @@ export const usePosStore = create<PosState>((set, get) => ({
       register_session_id: registerSessionId,
       warehouse_id: warehouseId,
       customer_id: get().selectedCustomer?.id ?? null,
+      ...(extras?.customerSnapshot ? { customer_snapshot: extras.customerSnapshot } : {}),
+      ...(orderType === 'delivery' ? { customer_address_id: extras?.customerAddressId ?? null } : {}),
+      ...(activeChannel
+        ? {
+            sales_channel_id: activeChannel.id,
+            sales_channel_pricing_version: cart[0]?.channel_pricing_version ?? null,
+            sales_channel_collection_mode: 'restaurant_collects',
+            external_order_reference: extras?.externalOrderReference?.trim() || null,
+          }
+        : {}),
       items: cart.map((line) => ({
         product_id: line.product_id,
         quantity: line.quantity,
         unit_price: lineUnitPriceWithOptions(line),
-        discount: line.discount,
+        discount: allowDiscount ? line.discount : 0,
         unit_id: line.unit_id ?? null,
         variant_id: line.variant_id ?? null,
+        ...(activeChannel && line.channel_price_token
+          ? { channel_price_token: line.channel_price_token }
+          : {}),
         ...(line.notes?.trim() ? { notes: line.notes.trim() } : {}),
         selected_options: line.selected_options?.map((so) => ({
           product_option_group_id: so.product_option_group_id,
@@ -609,6 +867,9 @@ export const usePosStore = create<PosState>((set, get) => ({
       loyalty_points_redeemed: loyaltyPoints > 0 ? loyaltyPoints : undefined,
       loyalty_discount: checkout.loyaltyDiscount > 0 ? checkout.loyaltyDiscount : undefined,
       delivery_fee: checkout.deliveryFee,
+      ...(orderType === 'delivery' && extras?.deliveryFeeOverrideReason?.trim()
+        ? { delivery_fee_override_reason: extras.deliveryFeeOverrideReason.trim() }
+        : {}),
       delivery_address: orderType === 'delivery' ? extras?.deliveryAddress : undefined,
       delivery_phone: orderType === 'delivery' ? extras?.deliveryPhone : undefined,
       delivery_zone_id: orderType === 'delivery' ? (extras?.deliveryZoneId ?? null) : null,
@@ -639,7 +900,10 @@ export const usePosStore = create<PosState>((set, get) => ({
             });
             return line ? [line] : null;
           })(),
-      layaway_terms: effectivePaymentType === 'layaway' ? (extras?.layawayTerms ?? null) : null,
+      layaway_terms:
+        effectivePaymentType === 'layaway' && extras?.layawayTerms && layawayPricing
+          ? { ...extras.layawayTerms, base_total: layawayPricing.base_total }
+          : null,
     };
     if (!useNetworkStore.getState().isOnline) {
       if (loyaltyPoints > 0) {
@@ -671,7 +935,10 @@ export const usePosStore = create<PosState>((set, get) => ({
         });
         await get().refreshPendingOrders();
         get().clearCart();
-        return { ok: false, queued: true, message: OFFLINE_SAVE_MESSAGE };
+        const warningSuffix = offlineRecipeWarning
+          ? ` (تنبيه مخزون وصفة: ${offlineRecipeWarning.ingredientName} متاح ${offlineRecipeWarning.available} ومطلوب ${offlineRecipeWarning.required})`
+          : '';
+        return { ok: false, queued: true, message: `${OFFLINE_SAVE_MESSAGE}${warningSuffix}` };
       } catch (err) {
         return { ok: false, message: err instanceof Error ? err.message : 'تعذر حفظ الطلب محلياً' };
       }
@@ -877,7 +1144,14 @@ export const usePosStore = create<PosState>((set, get) => ({
       coupons: [],
       promotions: [],
       deliveryZones: [],
+      deliveryZonesKnown: false,
       financialAccounts: [],
+      salesChannels: [],
+      salesChannelsEnabled: false,
+      salesChannelCollectionModes: ['restaurant_collects'],
+      selectedSalesChannelId: null,
+      recipeIngredientBalances: {},
+      recipeIngredientProducts: {},
       cart: [],
       selectedCustomer: null,
       loading: false,

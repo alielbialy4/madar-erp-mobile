@@ -1,13 +1,14 @@
 import { posAPI } from '@/api/pos';
 import type { Coupon, Customer } from '@/types/api';
 import type { CartLine } from '@/store/posStore';
-import { cartTotals } from '@/store/posStore';
+import { usePosStore } from '@/store/posStore';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { normalizeApiError } from '@/utils/errors';
 import { extractArray, extractData } from '@/utils/data';
 import { lineUnitPriceWithOptions } from '@/utils/cartPricing';
+import { computePosCheckoutTotals, type PosOrderType } from '@/utils/posTotals';
 import {
   deleteLocalHeldCart,
   getLocalHeldCarts,
@@ -34,6 +35,7 @@ export type HoldCartSaveInput = {
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
   paidAdvance?: number;
+  orderType?: PosOrderType;
 };
 
 function buildCartItemsPayload(cart: CartLine[]) {
@@ -95,17 +97,32 @@ export async function listHeldCarts(): Promise<HeldCartListItem[]> {
 }
 
 export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: boolean; message: string }> {
+  if (input.orderType && input.orderType !== 'takeaway') {
+    return { ok: false, message: 'تعليق السلة متاح لطلبات التيك أواي فقط' };
+  }
   if (input.cart.length === 0) {
     return { ok: false, message: 'السلة فارغة' };
   }
   const branchId = useBranchStore.getState().activeBranch?.id;
   if (!branchId) return { ok: false, message: 'يجب اختيار فرع' };
 
-  const amount = cartTotals(input.cart);
-  const manual = Math.min(Math.max(input.manualDiscount, 0), amount.total);
-  const couponDisc = input.appliedCoupon?.discount ?? 0;
-  const invoiceDiscount = manual + couponDisc;
-  const total = Math.max(0, amount.total - manual - couponDisc);
+  const posState = usePosStore.getState();
+  const checkout = computePosCheckoutTotals({
+    lines: input.cart,
+    products: posState.products,
+    promotions: posState.promotions,
+    settings: posState.catalogSettings,
+    branchId,
+    manualDiscount: Math.max(0, input.manualDiscount || 0),
+    couponDiscount: input.appliedCoupon?.discount ?? 0,
+    orderType: 'takeaway',
+  });
+  const manual = checkout.manualDiscount;
+  const couponDisc = checkout.couponDiscount;
+  const promotionDisc = checkout.promotionDiscount;
+  const invoiceDiscount = checkout.invoiceDiscount;
+  const tax = checkout.tax;
+  const total = checkout.total;
   const user = useAuthStore.getState().user;
   const name =
     input.name?.trim() ||
@@ -119,11 +136,11 @@ export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: bool
         notes: input.notes ?? null,
         cart_items: buildCartItemsPayload(input.cart),
         customer_id: input.customer?.id ?? null,
-        subtotal: amount.subtotal,
-        tax: 0,
+        subtotal: checkout.gross,
+        tax,
         discount: invoiceDiscount,
         cart_discount: manual,
-        promotion_discount: 0,
+        promotion_discount: promotionDisc,
         coupon_id: input.appliedCoupon?.coupon.id ?? null,
         coupon_discount: couponDisc,
         coupon_snapshot: input.appliedCoupon?.coupon ?? null,
@@ -145,8 +162,8 @@ export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: bool
     customer_id: input.customer?.id ?? null,
     customer_name: input.customer?.name ?? null,
     cart_lines: input.cart,
-    subtotal: amount.subtotal,
-    tax: 0,
+    subtotal: checkout.gross,
+    tax,
     discount: invoiceDiscount,
     cart_discount: manual,
     coupon_id: input.appliedCoupon?.coupon.id ?? null,
@@ -210,7 +227,14 @@ export async function restoreHeldCart(item: HeldCartListItem): Promise<RestoredH
 
   const meta = (cartData.hold_meta ?? {}) as Record<string, unknown>;
   const manualDisc =
-    meta.cart_discount != null ? Number(meta.cart_discount) : Number(cartData.discount) || 0;
+    meta.cart_discount != null
+      ? Math.max(0, Number(meta.cart_discount) || 0)
+      : Math.max(
+          0,
+          (Number(cartData.discount) || 0) -
+            (Number(cartData.promotion_discount ?? meta.promotion_discount) || 0) -
+            (Number(cartData.coupon_discount ?? meta.coupon_discount) || 0),
+        );
   const heldCoupon =
     meta.coupon_snapshot && meta.coupon_discount
       ? {

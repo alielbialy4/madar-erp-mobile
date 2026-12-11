@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { orderingAPI, type StaffOrderingRequest } from '@/api/ordering';
@@ -59,10 +59,12 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
   const [rejectReason, setRejectReason] = useState('');
   const [sessionRequiredMsg, setSessionRequiredMsg] = useState<string | null>(null);
   const [staleIncreaseTotal, setStaleIncreaseTotal] = useState<number | null>(null);
+  const [driverRequiredSaleId, setDriverRequiredSaleId] = useState<number | null>(null);
   const [priceDecreaseConfirm, setPriceDecreaseConfirm] = useState<{
     row: StaffOrderingRequest;
     freshTotal: number;
   } | null>(null);
+  const listGenerationRef = useRef(0);
 
   const statusLabel = (st?: string | null) => {
     switch (st) {
@@ -102,6 +104,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
 
   const load = useCallback(
     async (opts?: { refresh?: boolean; silent?: boolean; cursor?: string | null }) => {
+      const gen = opts?.cursor ? listGenerationRef.current : (listGenerationRef.current += 1);
       if (opts?.cursor) setLoadingMore(true);
       else if (opts?.refresh) setRefreshing(true);
       else if (!opts?.silent) setLoading(true);
@@ -112,6 +115,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
           ...(channelFilter !== 'all' ? { channel: channelFilter } : {}),
           ...(opts?.cursor ? { cursor: opts.cursor } : {}),
         });
+        if (gen !== listGenerationRef.current) return;
         setRows((prev) => {
           if (opts?.cursor) return [...prev, ...page.data];
           if (opts?.silent) {
@@ -136,11 +140,15 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
           return page.data.find((r) => r.id === prev.id) ?? prev;
         });
       } catch (err) {
-        if (!opts?.silent) setError(normalizeApiError(err).message);
+        if (gen === listGenerationRef.current && !opts?.silent) {
+          setError(normalizeApiError(err).message);
+        }
       } finally {
-        if (!opts?.silent) setLoading(false);
-        setRefreshing(false);
-        setLoadingMore(false);
+        if (gen === listGenerationRef.current) {
+          if (!opts?.silent) setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
       }
     },
     [statusFilter, channelFilter],
@@ -166,12 +174,20 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
   const runSimpleAction = async (fn: () => Promise<StaffOrderingRequest>, successMsg: string) => {
     if (!canManage) return;
     setBusy(true);
+    setDriverRequiredSaleId(null);
     try {
       const updated = await fn();
       updateRowState(updated);
       toast.success(tx(successMsg));
-    } catch (err) {
-      toast.error(normalizeApiError(err).message);
+    } catch (err: any) {
+      const code = err?.response?.data?.code ?? err?.response?.data?.error_code;
+      if (code === 'delivery_driver_required') {
+        const msg = tx('يلزم تعيين سائق توصيل للطلب أولاً قبل تحويله إلى خرج للتوصيل.');
+        setDriverRequiredSaleId(selected?.sale_id ?? null);
+        toast.error(msg);
+      } else {
+        toast.error(normalizeApiError(err).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -338,6 +354,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                 onPress={() => {
                   setStaleIncreaseTotal(null);
                   setSessionRequiredMsg(null);
+                  setDriverRequiredSaleId(null);
                   setSelected(row);
                 }}
                 showDivider={idx < rows.length - 1}
@@ -380,6 +397,29 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
               {selected.sale_id ? <AppBadge label={`${tx('فاتورة')} #${selected.sale_id}`} tone="success" /> : null}
             </View>
 
+            {selected.table_was_occupied_at_submit ? (
+              <AppBanner
+                tone="warning"
+                message={tx('تنبيه: كانت الطاولة مشغولة بطلب نشط وقت إرسال العميل لهذا الطلب — تحقق من الدمج في الصالة.')}
+              />
+            ) : null}
+            {driverRequiredSaleId != null || selected.accept_error === 'delivery_driver_required' ? (
+              <MadarSurface style={{ gap: spacing.xs, borderColor: c.warning, borderWidth: 1 }}>
+                <Text style={{ ...textStart, color: c.warning, fontFamily: fonts.bold }}>
+                  {tx('يلزم تعيين سائق توصيل من شاشة التوصيل قبل إخراج الطلب للتوصيل.')}
+                </Text>
+                <AppButton
+                  title={tx('فتح إدارة التوصيل لتعيين سائق')}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    setSelected(null);
+                    setDriverRequiredSaleId(null);
+                    navigation.navigate('Delivery');
+                  }}
+                />
+              </MadarSurface>
+            ) : null}
             {selected.awaiting_pos_settle ? (
               <AppBanner tone="warning" message={tx('بانتظار تسوية الدفع في نقطة البيع.')} />
             ) : null}
@@ -578,35 +618,41 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                       {tx('تحديث حالة التنفيذ')}
                     </Text>
                     <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-                      <AppButton
-                        title={tx('قيد التحضير')}
-                        variant="secondary"
-                        disabled={busy}
-                        onPress={() =>
-                          void runSimpleAction(() => orderingAPI.markPreparing(selected.id), 'تم التحديث إلى قيد التحضير')
-                        }
-                      />
-                      <AppButton
-                        title={tx('جاهز')}
-                        variant="secondary"
-                        disabled={busy}
-                        onPress={() =>
-                          void runSimpleAction(() => orderingAPI.markReady(selected.id), 'تم التحديث إلى جاهز')
-                        }
-                      />
+                      {!selected.fulfillment_status ? (
+                        <AppButton
+                          title={tx('قيد التحضير')}
+                          variant="secondary"
+                          disabled={busy}
+                          onPress={() =>
+                            void runSimpleAction(() => orderingAPI.markPreparing(selected.id), 'تم التحديث إلى قيد التحضير')
+                          }
+                        />
+                      ) : null}
+                      {(!selected.fulfillment_status || selected.fulfillment_status === 'preparing') ? (
+                        <AppButton
+                          title={tx('جاهز')}
+                          variant="secondary"
+                          disabled={busy}
+                          onPress={() =>
+                            void runSimpleAction(() => orderingAPI.markReady(selected.id), 'تم التحديث إلى جاهز')
+                          }
+                        />
+                      ) : null}
                       {selected.channel === 'delivery' ? (
                         <>
-                          <AppButton
-                            title={tx('خرج للتوصيل')}
-                            variant="outline"
-                            disabled={busy}
-                            onPress={() =>
-                              void runSimpleAction(
-                                () => orderingAPI.markOutForDelivery(selected.id),
-                                'تم تحديث حالة التوصيل',
-                              )
-                            }
-                          />
+                          {selected.fulfillment_status === 'ready' ? (
+                            <AppButton
+                              title={tx('خرج للتوصيل')}
+                              variant="outline"
+                              disabled={busy}
+                              onPress={() =>
+                                void runSimpleAction(
+                                  () => orderingAPI.markOutForDelivery(selected.id),
+                                  'تم تحديث حالة التوصيل',
+                                )
+                              }
+                            />
+                          ) : null}
                           <AppButton
                             title={tx('مزامنة التوصيل')}
                             variant="ghost"
@@ -616,7 +662,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                             }
                           />
                         </>
-                      ) : selected.channel === 'pickup' ? (
+                      ) : selected.channel === 'pickup' && selected.fulfillment_status === 'ready' ? (
                         <AppButton
                           title={tx('تم الاستلام')}
                           variant="outline"

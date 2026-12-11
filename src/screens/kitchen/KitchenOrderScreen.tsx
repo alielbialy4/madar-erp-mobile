@@ -5,9 +5,10 @@ import { kitchenStationsAPI } from '@/api/kitchenStations';
 import { AppButton, AppInput, AppListItem, AppSelect, AppText as Text } from '@/components/ui';
 import { FormSection, SwitchRow } from '@/components/forms';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
-import { ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
+import { usePermissions } from '@/hooks/usePermissions';
 import type { KitchenOrder } from '@/types/api';
 import { extractArray } from '@/utils/data';
 import { dateText, numberText } from '@/utils/format';
@@ -82,6 +83,8 @@ function KitchenOrderInner({
 }) {
   const c = useColors();
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManageKitchen = can(['manage_kitchen', 'access_admin_routes']);
   const [message, setMessage] = useState<string | null>(null);
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<Record<string, unknown> | null>(null);
@@ -276,7 +279,10 @@ function KitchenOrderInner({
           const isTerminalOrder = orderKitchenStatus === 'served' || orderKitchenStatus === 'cancelled';
           return (
           <>
-            <MadarSection title={isTerminalOrder ? 'الأصناف' : 'الأصناف (اضغط لتحديث الحالة أو إعادة التوجيه)'}>
+            {!canManageKitchen ? (
+              <AppBanner tone="info" message="وضع القراءة فقط — تعديل حالة الأصناف أو إعادة توجيه المحطة يتطلب صلاحية إدارة المطبخ." />
+            ) : null}
+            <MadarSection title={isTerminalOrder || !canManageKitchen ? 'الأصناف' : 'الأصناف (اضغط لتحديث الحالة أو إعادة التوجيه)'}>
               <MadarSurface padded={false}>
                 {(order.items ?? []).map((item: Record<string, unknown>, index: number) => {
                   const st = String(item.kitchen_status ?? 'pending');
@@ -287,9 +293,11 @@ function KitchenOrderInner({
                       subtitle={formatItemDetails(item)}
                       meta={STATUS_LABELS[st] ?? st}
                       onPress={
-                        isTerminalOrder
-                          ? () => toast.show('تم تقديم الطلب بالفعل ولا يمكن تعديل حالة أصنافه.', 'info')
-                          : () => openItemSheet(item)
+                        !canManageKitchen
+                          ? undefined
+                          : isTerminalOrder
+                            ? () => toast.show('تم تقديم الطلب بالفعل ولا يمكن تعديل حالة أصنافه.', 'info')
+                            : () => openItemSheet(item)
                       }
                     />
                   );
@@ -307,10 +315,14 @@ function KitchenOrderInner({
                   <QuickActionBar
                     actions={[
                       { id: 'ticket', label: 'معاينة تذكرة', icon: 'receipt', onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
-                      { id: 'reprint', label: 'إعادة طباعة', icon: 'print', onPress: () => void handleReprint() },
-                      { id: 'preparing', label: 'قيد التحضير', icon: 'timer' as const, onPress: () => setPendingStatus('preparing') },
-                      { id: 'ready', label: 'جاهز', icon: 'check-circle' as const, onPress: () => setPendingStatus('ready'), tone: 'accent' as const },
-                      { id: 'served', label: 'تم التقديم', icon: 'restaurant' as const, onPress: () => setPendingStatus('served') },
+                      ...(canManageKitchen
+                        ? [
+                            { id: 'reprint', label: 'إعادة طباعة', icon: 'print' as const, onPress: () => void handleReprint() },
+                            { id: 'preparing', label: 'قيد التحضير', icon: 'timer' as const, onPress: () => setPendingStatus('preparing') },
+                            { id: 'ready', label: 'جاهز', icon: 'check-circle' as const, onPress: () => setPendingStatus('ready'), tone: 'accent' as const },
+                            { id: 'served', label: 'تم التقديم', icon: 'restaurant' as const, onPress: () => setPendingStatus('served') },
+                          ]
+                        : []),
                     ]}
                   />
                 )}

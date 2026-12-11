@@ -8,10 +8,14 @@ export type CartLine = {
   discount: number;
   unit_id?: number | null;
   unit_name?: string | null;
+  unit_factor?: number | null;
   variant_id?: string | null;
   variant_name?: string | null;
   notes?: string;
   selected_options?: CartLineSelectedOption[];
+  channel_price_token?: string | null;
+  channel_pricing_version?: number | null;
+  pricing_channel_id?: string | null;
 };
 
 function selectedOptionsSignature(opts?: CartLineSelectedOption[]): string {

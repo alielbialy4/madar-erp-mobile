@@ -208,3 +208,159 @@ export function computePosCheckoutTotals(params: {
     serviceChargeLabel: String(params.settings.service_charge_label ?? 'رسوم الخدمة'),
   };
 }
+
+/** Mirrors Web `computeLayawayPricing` & Backend `PosSaleService` layaway total:
+ * markup applies ONLY to `baseTotal` (`afterDiscount + tax`), then `+ serviceCharge + deliveryFee - loyaltyDiscount`.
+ */
+export function computeLayawayPricing(input: {
+  baseTotal: number;
+  markupPercent?: number;
+  deliveryFee?: number;
+  loyaltyDiscount?: number;
+  serviceCharge?: number;
+}): { base_total: number; total: number } {
+  const baseMinor = Math.max(0, Math.round((Number(input.baseTotal) || 0) * 100));
+  const markupPercent = Math.max(0, Number(input.markupPercent) || 0);
+  const deliveryMinor = Math.max(0, Math.round((Number(input.deliveryFee) || 0) * 100));
+  const loyaltyMinor = Math.max(0, Math.round((Number(input.loyaltyDiscount) || 0) * 100));
+  const serviceMinor = Math.max(0, Math.round((Number(input.serviceCharge) || 0) * 100));
+  const markedUpMinor = Math.round(baseMinor * (1 + markupPercent / 100));
+  const totalMinor = Math.max(0, markedUpMinor + serviceMinor + deliveryMinor - loyaltyMinor);
+  return {
+    base_total: Math.round(baseMinor) / 100,
+    total: Math.round(totalMinor) / 100,
+  };
+}
+
+export function catalogTracksInventory(p: {
+  inventory_mode?: string | null;
+  track_inventory?: boolean | null;
+}): boolean {
+  if (p.inventory_mode) return p.inventory_mode === 'stock_product';
+  return p.track_inventory !== false;
+}
+
+export function getPosSellableQuantity(p: {
+  branch_available_quantity?: number | null;
+  available_quantity?: number | null;
+}): number {
+  if (p.branch_available_quantity != null) return Number(p.branch_available_quantity) || 0;
+  if (p.available_quantity != null) return Number(p.available_quantity) || 0;
+  return 0;
+}
+
+export function cartLineBaseQuantity(
+  line: Pick<CartLine, 'quantity' | 'unit_id' | 'unit_factor'>,
+  product?: Product | null,
+): number {
+  let factor = 1;
+  if (line.unit_factor != null && Number.isFinite(Number(line.unit_factor)) && Number(line.unit_factor) > 0) {
+    factor = Number(line.unit_factor);
+  } else if (line.unit_id != null && product?.units?.length) {
+    const u = product.units.find((x) => Number(x.id) === Number(line.unit_id));
+    const n = Number(u?.factor_to_base);
+    if (Number.isFinite(n) && n > 0) factor = n;
+  }
+  const q = Math.max(0, Number(line.quantity) || 0);
+  return Math.max(0, Math.floor(q * factor));
+}
+
+export type CartStockIssue = {
+  product: Product;
+  productId: number;
+  productName: string;
+  available: number;
+  requested: number;
+};
+
+export function findFirstCartStockIssue(
+  lines: CartLine[],
+  products: Product[],
+): CartStockIssue | null {
+  for (const product of products) {
+    if (!catalogTracksInventory(product)) continue;
+    let requested = 0;
+    for (const l of lines) {
+      if (Number(l.product_id) !== Number(product.id)) continue;
+      requested += cartLineBaseQuantity(l, product);
+    }
+    const available = getPosSellableQuantity(product);
+    if (requested > available) {
+      return {
+        product,
+        productId: product.id,
+        productName: product.name,
+        available,
+        requested,
+      };
+    }
+  }
+  return null;
+}
+
+export function branchStockInsufficientMessage(available: number, requested: number): string {
+  return `الكمية المتاحة في مخزن الفرع (${available}) أقل من المطلوب (${requested})`;
+}
+
+export type RecipeIngredientIssue = {
+  product: Product;
+  productName: string;
+  ingredientName: string;
+  available: number;
+  required: number;
+};
+
+export function findRecipeIngredientIssue(
+  lines: CartLine[],
+  products: Product[],
+  balances?: Record<string, number> | null,
+  ingredientProducts?: Record<string, { id?: number; name?: string; units?: Product['units'] }> | null,
+): RecipeIngredientIssue | null {
+  if (!balances || Object.keys(balances).length === 0) return null;
+  const productById = new Map(products.map((p) => [Number(p.id), p]));
+  const ingInfo = ingredientProducts ?? {};
+  const requiredByIngredient = new Map<number, number>();
+  let firstRecipeProduct: Product | null = null;
+
+  for (const line of lines) {
+    const product = productById.get(Number(line.product_id));
+    if (!product || product.inventory_mode !== 'recipe_product') continue;
+    const recipes = product.recipes;
+    if (!recipes?.length) continue;
+    if (!firstRecipeProduct) firstRecipeProduct = product;
+    const saleBaseQty = cartLineBaseQuantity(line, product);
+    for (const recipe of recipes) {
+      if (recipe.is_active === false) continue;
+      if (recipe.modifier_option_id) continue;
+      if (recipe.variant_id && line.variant_id !== recipe.variant_id) continue;
+      const recipeQty = Number(recipe.quantity);
+      if (!Number.isFinite(recipeQty) || recipeQty <= 0) continue;
+      const ipInfo = ingInfo[String(recipe.ingredient_product_id)];
+      const unit = ipInfo?.units?.find((u) => Number(u.id) === Number(recipe.unit_id));
+      const factor = unit?.factor_to_base ? Number(unit.factor_to_base) || 1 : 1;
+      const waste = Number(recipe.waste_percentage ?? 0) / 100;
+      const requiredBase = saleBaseQty * recipeQty * (1 + waste) * factor;
+      requiredByIngredient.set(
+        recipe.ingredient_product_id,
+        (requiredByIngredient.get(recipe.ingredient_product_id) ?? 0) + requiredBase,
+      );
+    }
+  }
+
+  let issue: RecipeIngredientIssue | null = null;
+  requiredByIngredient.forEach((required, ingredientId) => {
+    if (issue) return;
+    const available = Number(balances[String(ingredientId)] ?? 0);
+    if (required > available) {
+      const ipInfo = ingInfo[String(ingredientId)];
+      issue = {
+        product: firstRecipeProduct ?? products[0]!,
+        productName: firstRecipeProduct?.name ?? '',
+        ingredientName: ipInfo?.name ?? `مكوّن #${ingredientId}`,
+        available,
+        required: Math.ceil(required),
+      };
+    }
+  });
+  return issue;
+}

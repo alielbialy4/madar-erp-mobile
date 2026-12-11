@@ -113,10 +113,23 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
   }, [branchParam]);
 
   useEffect(() => {
-    if (tab === 'health') {
+    if (tab !== 'health') return;
+    void loadHealth();
+    const timer = setInterval(() => {
       void loadHealth();
-    }
+    }, 15000);
+    return () => clearInterval(timer);
   }, [loadHealth, tab]);
+
+  const handleAlertAction = (kind?: string | null) => {
+    if (kind === 'retry_failed') {
+      void handleBulkRetry();
+    } else if (kind === 'requeue_stuck') {
+      void handleRequeueStuck();
+    } else if (kind === 'open_station_settings') {
+      navigation.navigate('KitchenStationsList');
+    }
+  };
 
   const retryJob = async () => {
     if (!retryId) return;
@@ -295,11 +308,30 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
                 <MadarSection title="التنبيهات">
                   <View style={{ gap: spacing.xs }}>
                     {health.alerts.map((alert) => (
-                      <AppBanner
-                        key={alert.id}
-                        tone={alert.severity === 'high' ? 'danger' : 'warning'}
-                        message={`${alert.title}: ${alert.message}`}
-                      />
+                      <View key={alert.id} style={{ gap: spacing.xs }}>
+                        <AppBanner
+                          tone={alert.severity === 'high' ? 'danger' : 'warning'}
+                          message={`${alert.title}: ${alert.message}`}
+                        />
+                        {alert.action?.kind ? (
+                          <View style={{ ...flexRow }}>
+                            <AppButton
+                              title={
+                                alert.action.label ||
+                                (alert.action.kind === 'retry_failed'
+                                  ? 'إعادة محاولة الفاشلة'
+                                  : alert.action.kind === 'requeue_stuck'
+                                    ? 'إعادة جدولة العالقة'
+                                    : 'فتح إعدادات المحطات')
+                              }
+                              size="sm"
+                              variant="outline"
+                              loading={bulkBusy}
+                              onPress={() => handleAlertAction(alert.action?.kind)}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
                     ))}
                   </View>
                 </MadarSection>

@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Pressable, ScrollView, Share, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Print from 'expo-print';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { categoriesAPI } from '@/api/categories';
 import { diningAPI } from '@/api/dining';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { orderingAPI, type OrderingQrToken, type OrderingSettings } from '@/api/ordering';
-import { FormScreenLayout } from '@/components/layout';
+import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
 import {
   AppBadge,
   AppButton,
@@ -27,25 +28,57 @@ import {
 } from '@/components/feedback';
 import { TENANT_THEME_PRESETS } from '@/constants/colors';
 import { useColors } from '@/hooks/useColors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { useTu } from '@/i18n/useTu';
+import { env } from '@/config/env';
 import { extractArray } from '@/utils/data';
+import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import type { Category, DiningTable, PickedImage } from '@/types/api';
 import type { BranchManageRow } from '@/types/branches';
 
+function resolveOrderingPublicOrigin(serverOrigin?: string | null): string {
+  const configured =
+    serverOrigin?.trim() ||
+    process.env.EXPO_PUBLIC_ORDERING_PUBLIC_ORIGIN?.trim() ||
+    process.env.EXPO_PUBLIC_WEB_ORIGIN?.trim() ||
+    '';
+  if (configured) return configured.replace(/\/+$/, '');
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  const apiBase = String(env.apiUrl || '').replace(/\/?api\/?$/i, '').replace(/\/+$/, '');
+  return apiBase || 'https://app.madar-pos.com';
+}
+
+function buildFullOrderingUrl(pathOrToken: string | null | undefined, origin: string): string | null {
+  if (!pathOrToken) return null;
+  const trimmed = pathOrToken.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const rel = trimmed.startsWith('/') ? trimmed : `/order/${trimmed}`;
+  return `${origin}${rel}`;
+}
+
 export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const tx = useTu();
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManageOrdering = can(['manage_ordering', 'access_admin_routes']);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
 
   const [branches, setBranches] = useState<BranchManageRow[]>([]);
   const [workspaceBranchId, setWorkspaceBranchId] = useState<string>(activeBranch?.id ?? '');
   const [scope, setScope] = useState<'branch' | 'tenant'>(viewMode === 'global' ? 'tenant' : 'branch');
+  const [serverPublicOrigin, setServerPublicOrigin] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewData, setPreviewData] = useState<Record<string, unknown> | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -133,6 +166,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
       ]);
       applySettings(data);
       setFeatureEnabled(meta?.feature_enabled !== false);
+      setServerPublicOrigin(meta?.public_origin ?? null);
       setTokens(qrRows);
       const tblData = (tblRes as { data?: { tables?: DiningTable[] } })?.data?.tables ?? [];
       setTables(Array.isArray(tblData) ? tblData : []);
@@ -194,7 +228,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
   };
 
   const handleSave = async () => {
-    if (saving || !workspaceBranchId) return;
+    if (!canManageOrdering || saving || !workspaceBranchId) return;
     setSaving(true);
     try {
       if (pickedLogo) {
@@ -239,7 +273,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
   };
 
   const handleIssueToken = async () => {
-    if (!workspaceBranchId || tokenBusy) return;
+    if (!canManageOrdering || !workspaceBranchId || tokenBusy) return;
     if (tokenChannel === 'dine_in' && !selectedTableId) {
       toast.error(tx('اختر الطاولة أولاً'));
       return;
@@ -307,9 +341,41 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
     return tx('طاولة');
   };
 
-  const issuedShareText =
-    latestIssued?.ordering_path ||
-    (latestIssued?.plain_token ? `/order/${latestIssued.plain_token}` : null);
+  const publicOrigin = useMemo(() => resolveOrderingPublicOrigin(serverPublicOrigin), [serverPublicOrigin]);
+  const issuedShareText = useMemo(
+    () =>
+      buildFullOrderingUrl(
+        latestIssued?.ordering_path || (latestIssued?.plain_token ? `/order/${latestIssued.plain_token}` : null),
+        publicOrigin,
+      ),
+    [latestIssued, publicOrigin],
+  );
+
+  const handleOpenPreview = async () => {
+    if (!workspaceBranchId || previewBusy) return;
+    setPreviewBusy(true);
+    setPreviewOpen(true);
+    try {
+      const data = await orderingAPI.previewMenu(workspaceBranchId);
+      setPreviewData(data);
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+      setPreviewOpen(false);
+    } finally {
+      setPreviewBusy(false);
+    }
+  };
+
+  const handlePrintQrCard = async (url: string, label?: string | null) => {
+    const brandTitle = displayNameAr.trim() || displayNameEn.trim() || 'قائمة الطلب الذاتي';
+    const sub = label?.trim() || tx('امسح الرمز أو افتح الرابط للطلب المباشر');
+    const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><style>body{font-family:sans-serif;text-align:center;padding:32px;direction:rtl}.card{border:2px solid #111;border-radius:16px;padding:24px;max-width:420px;margin:0 auto}h1{margin:0 0 8px}p{color:#444}.url{direction:ltr;word-break:break-all;font-family:monospace;background:#f4f4f5;padding:12px;border-radius:8px;margin-top:16px}</style></head><body><div class="card"><h1>${brandTitle}</h1><p>${sub}</p><div class="url">${url}</div></div></body></html>`;
+    try {
+      await Print.printAsync({ html });
+    } catch {
+      await Share.share({ message: url }).catch(() => {});
+    }
+  };
 
   return (
     <FormScreenLayout
@@ -318,8 +384,11 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
       saveLabel={tx('حفظ الإعدادات')}
       onSave={() => void handleSave()}
       saveLoading={saving}
-      saveDisabled={!workspaceBranchId || loading}
+      saveDisabled={!canManageOrdering || !workspaceBranchId || loading}
     >
+      {!canManageOrdering ? (
+        <AppBanner tone="info" message={tx('عرض للقراءة فقط — تعديل إعدادات الطلب الذاتي وإصدار رموز QR يتطلب صلاحية إدارة الطلب الذاتي.')} />
+      ) : null}
       {!featureEnabled ? (
         <AppBanner tone="warning" message={tx('ميزة الطلب الذاتي QR غير مفعلة في خطة المنشأة الحالية.')} />
       ) : null}
@@ -332,16 +401,21 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
             onChange={setWorkspaceBranchId}
             options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
           />
-          {viewMode === 'global' ? (
-            <AppSegmentedControl
-              value={scope}
-              onChange={(v) => setScope(v as 'branch' | 'tenant')}
-              options={[
-                { value: 'branch', label: tx('الفرع المختار') },
-                { value: 'tenant', label: tx('افتراضي المنشأة') },
-              ]}
-            />
-          ) : null}
+          <AppSegmentedControl
+            value={scope}
+            onChange={(v) => setScope(v as 'branch' | 'tenant')}
+            options={[
+              { value: 'branch', label: tx('الفرع المختار') },
+              { value: 'tenant', label: tx('افتراضي المنشأة') },
+            ]}
+          />
+          <AppButton
+            title={tx('معاينة القائمة الحية')}
+            variant="outline"
+            size="sm"
+            loading={previewBusy}
+            onPress={() => void handleOpenPreview()}
+          />
         </FormSection>
       ) : null}
 
@@ -523,6 +597,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
               <AppButton
                 title={tx('إصدار رمز QR')}
                 loading={tokenBusy}
+                disabled={!canManageOrdering}
                 onPress={() => void handleIssueToken()}
               />
 
@@ -534,12 +609,20 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                   <Text translate={false} style={{ ...textLtr, color: c.text }}>
                     {issuedShareText}
                   </Text>
-                  <AppButton
-                    title={tx('مشاركة الرابط')}
-                    size="sm"
-                    variant="outline"
-                    onPress={() => void Share.share({ message: issuedShareText })}
-                  />
+                  <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                    <AppButton
+                      title={tx('مشاركة الرابط')}
+                      size="sm"
+                      variant="outline"
+                      onPress={() => void Share.share({ message: issuedShareText })}
+                    />
+                    <AppButton
+                      title={tx('طباعة بطاقة الطاولة / QR')}
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => void handlePrintQrCard(issuedShareText, latestIssued?.label)}
+                    />
+                  </View>
                 </MadarSurface>
               ) : null}
             </MadarSurface>
@@ -559,15 +642,30 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                       badgeTone={tok.status === 'active' ? 'success' : 'danger'}
                       showDivider={false}
                     />
-                    {tok.status === 'active' ? (
+                    {tok.status === 'active' && canManageOrdering ? (
                       <View
                         style={{
                           ...flexRow,
+                          flexWrap: 'wrap',
                           gap: spacing.xs,
                           paddingHorizontal: spacing.md,
                           paddingBottom: spacing.sm,
                         }}
                       >
+                        {tok.ordering_path || tok.plain_token ? (
+                          <AppButton
+                            title={tx('طباعة / مشاركة')}
+                            variant="secondary"
+                            size="sm"
+                            onPress={() => {
+                              const full = buildFullOrderingUrl(
+                                tok.ordering_path || `/order/${tok.plain_token}`,
+                                publicOrigin,
+                              );
+                              if (full) void handlePrintQrCard(full, tok.label);
+                            }}
+                          />
+                        ) : null}
                         <AppButton
                           title={tx('تجديد')}
                           variant="outline"
@@ -602,6 +700,55 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
         onConfirm={() => void confirmRevoke()}
         onCancel={() => setRevokeTarget(null)}
       />
+
+      <AppBottomSheet
+        visible={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title={tx('معاينة القائمة العامة')}
+        size="wide"
+      >
+        {previewBusy ? (
+          <AppLoadingState />
+        ) : previewData ? (
+          <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+            <Text style={{ ...textStart, fontWeight: '800', color: c.text }}>
+              {String(
+                (previewData.restaurant as { display_name_ar?: string } | undefined)?.display_name_ar ??
+                  displayNameAr ??
+                  tx('القائمة العامة'),
+              )}
+            </Text>
+            {Array.isArray(previewData.categories) && previewData.categories.length > 0 ? (
+              (previewData.categories as Record<string, unknown>[]).map((cat, cIdx) => {
+                const prods = Array.isArray(cat.products) ? (cat.products as Record<string, unknown>[]) : [];
+                return (
+                  <MadarSection key={String(cat.id ?? cIdx)} title={String(cat.name ?? 'قسم')}>
+                    <MadarSurface padded={false}>
+                      {prods.length === 0 ? (
+                        <Text style={{ ...textStart, padding: spacing.md, color: c.textMuted }}>
+                          {tx('لا توجد أصناف معروضة في هذا القسم')}
+                        </Text>
+                      ) : (
+                        prods.map((p, pIdx) => (
+                          <DenseRow
+                            key={String(p.id ?? pIdx)}
+                            primary={String(p.name ?? 'صنف')}
+                            secondary={p.description ? String(p.description) : undefined}
+                            trailing={<AppBadge label={money(p.price ?? p.selling_price ?? 0)} tone="info" />}
+                            showDivider={pIdx < prods.length - 1}
+                          />
+                        ))
+                      )}
+                    </MadarSurface>
+                  </MadarSection>
+                );
+              })
+            ) : (
+              <Text style={{ ...textStart, color: c.textMuted }}>{tx('لا توجد أقسام متاحة للمعاينة حالياً.')}</Text>
+            )}
+          </ScrollView>
+        ) : null}
+      </AppBottomSheet>
     </FormScreenLayout>
   );
 }

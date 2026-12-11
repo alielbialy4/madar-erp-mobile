@@ -6,7 +6,7 @@ import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { PosOrderTypeSegment, PosSheetSection, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { PosCustomerPickerTrigger } from './PosCustomerPickerTrigger';
 import { customersAPI } from '@/api/customers';
-import type { Customer, CustomerAddress } from '@/types/api';
+import type { Customer, CustomerAddress, SaleCustomerSnapshot } from '@/types/api';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { money } from '@/utils/format';
@@ -49,7 +49,9 @@ type Props = {
   onSelectCustomer: (customer: Customer | null) => void;
   onCustomerCreated: (customer: Customer) => void;
   needsDelivery: boolean;
-  deliveryZones: { id: string; name: string; delivery_fee: number | string }[];
+  deliveryZones: { id: string; name: string; delivery_fee: number | string; branch_id?: string | null }[];
+  deliveryZonesKnown?: boolean;
+  platformManagedDelivery?: boolean;
   deliveryZoneId: string;
   onDeliveryZoneChange: (id: string) => void;
   deliveryAddress: string;
@@ -57,6 +59,14 @@ type Props = {
   deliveryPhone: string;
   onDeliveryPhoneChange: (v: string) => void;
   deliveryFee: number;
+  customerAddressId?: string | null;
+  onCustomerAddressIdChange?: (id: string | null) => void;
+  offlineCustomerSnapshot?: SaleCustomerSnapshot | null;
+  onOfflineCustomerSnapshotChange?: (snapshot: SaleCustomerSnapshot | null) => void;
+  manualDeliveryFee?: string;
+  onManualDeliveryFeeChange?: (v: string) => void;
+  deliveryFeeOverrideReason?: string;
+  onDeliveryFeeOverrideReasonChange?: (v: string) => void;
   deliveryCollectionMethod?: 'cashier' | 'driver';
   onDeliveryCollectionMethodChange?: (v: 'cashier' | 'driver') => void;
   customerOnly?: boolean;
@@ -86,6 +96,8 @@ export function PosPaymentDeliverySection({
   onCustomerCreated,
   needsDelivery,
   deliveryZones,
+  deliveryZonesKnown = true,
+  platformManagedDelivery = false,
   deliveryZoneId,
   onDeliveryZoneChange,
   deliveryAddress,
@@ -93,6 +105,14 @@ export function PosPaymentDeliverySection({
   deliveryPhone,
   onDeliveryPhoneChange,
   deliveryFee,
+  customerAddressId: _customerAddressId = null,
+  onCustomerAddressIdChange,
+  offlineCustomerSnapshot = null,
+  onOfflineCustomerSnapshotChange,
+  manualDeliveryFee = '',
+  onManualDeliveryFeeChange,
+  deliveryFeeOverrideReason = '',
+  onDeliveryFeeOverrideReasonChange,
   deliveryCollectionMethod = 'cashier',
   onDeliveryCollectionMethodChange,
   customerOnly = false,
@@ -115,7 +135,23 @@ export function PosPaymentDeliverySection({
   const [newZoneId, setNewZoneId] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [showAddAddress, setShowAddAddress] = useState(false);
+  const [addrLabel, setAddrLabel] = useState('');
+  const [addrLine, setAddrLine] = useState('');
+  const [addrZoneId, setAddrZoneId] = useState('');
+  const [addingAddress, setAddingAddress] = useState(false);
   const lookupDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const filterAddressesForBranch = useCallback(
+    (list: CustomerAddress[]) => {
+      if (!branchId) return list;
+      return list.filter((addr) => {
+        const zBranch = (addr.delivery_zone as { branch_id?: string | null } | null | undefined)?.branch_id;
+        return !zBranch || String(zBranch) === String(branchId);
+      });
+    },
+    [branchId],
+  );
 
   const savedAddressOptions = useMemo(
     () => [
@@ -131,8 +167,38 @@ export function PosPaymentDeliverySection({
   const runLookup = useCallback(
     async (phone: string) => {
       const trimmed = phone.trim();
-      if (!trimmed || !isOnline) {
+      if (!trimmed) {
         setLookupData(null);
+        return;
+      }
+      if (!isOnline) {
+        const lower = trimmed.toLowerCase();
+        const matched = customers
+          .filter(
+            (cust) =>
+              String(cust.phone ?? cust.primary_phone ?? '').toLowerCase().includes(lower) ||
+              String(cust.name ?? '').toLowerCase().includes(lower),
+          )
+          .slice(0, 10)
+          .map((cust) => ({
+            id: cust.id,
+            name: cust.name,
+            phone: String(cust.phone ?? cust.primary_phone ?? ''),
+            addresses: cust.addresses,
+            latest_delivery_address: cust.default_address
+              ? {
+                  address_text: addressLine(cust.default_address),
+                  delivery_zone_id: cust.default_address.delivery_zone_id ?? null,
+                  customer_address_id: cust.default_address.id ?? null,
+                }
+              : null,
+          }));
+        setLookupData({
+          exists: matched.length > 0,
+          exact_match: matched.some((m) => m.phone === trimmed),
+          customers: matched,
+          duplicate_phone_warning: null,
+        });
         return;
       }
       setLookupLoading(true);
@@ -146,11 +212,11 @@ export function PosPaymentDeliverySection({
         setLookupLoading(false);
       }
     },
-    [isOnline],
+    [customers, isOnline],
   );
 
   useEffect(() => {
-    if (!active || !needsDelivery || !isOnline) {
+    if (!active || !needsDelivery) {
       if (lookupDebounceRef.current) clearTimeout(lookupDebounceRef.current);
       return;
     }
@@ -160,16 +226,29 @@ export function PosPaymentDeliverySection({
       return;
     }
     if (lookupDebounceRef.current) clearTimeout(lookupDebounceRef.current);
-    lookupDebounceRef.current = setTimeout(() => void runLookup(q), 400);
+    lookupDebounceRef.current = setTimeout(() => void runLookup(q), 350);
     return () => {
       if (lookupDebounceRef.current) clearTimeout(lookupDebounceRef.current);
     };
-  }, [active, needsDelivery, isOnline, lookupPhone, runLookup]);
+  }, [active, needsDelivery, lookupPhone, runLookup]);
 
   useEffect(() => {
-    if (!active || !needsDelivery || !selectedCustomer?.id || !isOnline) {
+    if (!active || !needsDelivery || !selectedCustomer?.id) {
       setSavedAddresses([]);
       setSavedAddressId(MANUAL_ADDRESS);
+      return;
+    }
+    if (!isOnline) {
+      const cachedList = filterAddressesForBranch(selectedCustomer.addresses ?? []);
+      setSavedAddresses(cachedList);
+      const def = cachedList.find((a) => a.is_default) ?? cachedList[0];
+      if (def) {
+        setSavedAddressId(String(def.id));
+        onCustomerAddressIdChange?.(String(def.id));
+        if (!deliveryAddress.trim()) onDeliveryAddressChange(addressLine(def));
+        const zId = def.delivery_zone_id ?? def.delivery_zone?.id;
+        if (zId && !deliveryZoneId) onDeliveryZoneChange(String(zId));
+      }
       return;
     }
     let cancelled = false;
@@ -178,8 +257,17 @@ export function PosPaymentDeliverySection({
       .getAddresses(selectedCustomer.id)
       .then((res) => {
         if (cancelled) return;
-        const list = extractData<CustomerAddress[]>(res as never) ?? [];
-        setSavedAddresses(Array.isArray(list) ? list : []);
+        const rawList = extractData<CustomerAddress[]>(res as never) ?? [];
+        const list = filterAddressesForBranch(Array.isArray(rawList) ? rawList : []);
+        setSavedAddresses(list);
+        const def = list.find((a) => a.is_default) ?? list[0];
+        if (def && !deliveryAddress.trim()) {
+          setSavedAddressId(String(def.id));
+          onCustomerAddressIdChange?.(String(def.id));
+          onDeliveryAddressChange(addressLine(def));
+          const zId = def.delivery_zone_id ?? def.delivery_zone?.id;
+          if (zId) onDeliveryZoneChange(String(zId));
+        }
       })
       .catch(() => {
         if (!cancelled) setSavedAddresses([]);
@@ -190,7 +278,7 @@ export function PosPaymentDeliverySection({
     return () => {
       cancelled = true;
     };
-  }, [active, needsDelivery, selectedCustomer?.id, isOnline]);
+  }, [active, needsDelivery, selectedCustomer?.id, isOnline, filterAddressesForBranch]);
 
   useEffect(() => {
     if (!needsDelivery || !selectedCustomer?.phone) return;
@@ -205,15 +293,55 @@ export function PosPaymentDeliverySection({
       name: row.name,
       phone: row.phone,
     };
+    onOfflineCustomerSnapshotChange?.(null);
     onSelectCustomer(customer);
     setLookupPhone(row.phone);
     onDeliveryPhoneChange(row.phone);
     setShowNewCustomer(false);
     if (row.latest_delivery_address?.address_text) {
       onDeliveryAddressChange(row.latest_delivery_address.address_text);
+      onCustomerAddressIdChange?.(
+        row.latest_delivery_address.customer_address_id
+          ? String(row.latest_delivery_address.customer_address_id)
+          : null,
+      );
       if (row.latest_delivery_address.delivery_zone_id) {
         onDeliveryZoneChange(String(row.latest_delivery_address.delivery_zone_id));
       }
+    }
+  };
+
+  const handleAddCustomerAddress = async () => {
+    if (!selectedCustomer?.id || !isOnline) return;
+    if (!addrLine.trim()) {
+      setCreateError('أدخل نص العنوان المحفوظ');
+      return;
+    }
+    setAddingAddress(true);
+    setCreateError(null);
+    try {
+      const res = await customersAPI.addAddress(selectedCustomer.id, {
+        label: addrLabel.trim() || undefined,
+        address_line_1: addrLine.trim(),
+        delivery_zone_id: addrZoneId || undefined,
+        ...(addrZoneId ? { zone_id: addrZoneId } : {}),
+      } as Partial<CustomerAddress>);
+      const created = extractData<CustomerAddress>(res as never);
+      if (created?.id) {
+        setSavedAddresses((prev) => [created, ...prev]);
+        setSavedAddressId(String(created.id));
+        onCustomerAddressIdChange?.(String(created.id));
+      }
+      onDeliveryAddressChange(addrLine.trim());
+      if (addrZoneId) onDeliveryZoneChange(addrZoneId);
+      setShowAddAddress(false);
+      setAddrLabel('');
+      setAddrLine('');
+      setAddrZoneId('');
+    } catch (err) {
+      setCreateError(normalizeApiError(err).message);
+    } finally {
+      setAddingAddress(false);
     }
   };
 
@@ -222,6 +350,25 @@ export function PosPaymentDeliverySection({
     const phone = newPhone.trim();
     if (!name || !phone) {
       setCreateError('الاسم والهاتف مطلوبان');
+      return;
+    }
+    if (!isOnline) {
+      onSelectCustomer(null);
+      onCustomerAddressIdChange?.(null);
+      onOfflineCustomerSnapshotChange?.({
+        name,
+        phone,
+        address: newAddress.trim() || deliveryAddress.trim() || null,
+        delivery_zone_id: newZoneId || deliveryZoneId || null,
+      });
+      onDeliveryPhoneChange(phone);
+      if (newAddress.trim()) onDeliveryAddressChange(newAddress.trim());
+      if (newZoneId) onDeliveryZoneChange(newZoneId);
+      setShowNewCustomer(false);
+      setNewName('');
+      setNewPhone('');
+      setNewAddress('');
+      setNewZoneId('');
       return;
     }
     setCreating(true);
@@ -235,15 +382,23 @@ export function PosPaymentDeliverySection({
       if (newAddress.trim()) {
         payload.address = {
           address_line_1: newAddress.trim(),
+          zone_id: newZoneId || undefined,
           delivery_zone_id: newZoneId || undefined,
         };
       }
       const response = await customersAPI.quickCreateForPos(payload);
-      const data = extractData<Customer | { customer?: Customer }>(response as never);
+      const data = extractData<Customer | { customer?: Customer; address?: CustomerAddress }>(response as never);
       const customer = data && typeof data === 'object' && 'customer' in data ? data.customer : (data as Customer);
+      const createdAddrId =
+        (data && typeof data === 'object' && 'address' in data && data.address?.id) ||
+        customer?.default_address?.id ||
+        customer?.addresses?.[0]?.id ||
+        null;
       if (!customer?.id) throw new Error('تعذر إنشاء العميل');
+      onOfflineCustomerSnapshotChange?.(null);
       onCustomerCreated(customer);
       onSelectCustomer(customer);
+      onCustomerAddressIdChange?.(createdAddrId ? String(createdAddrId) : null);
       onDeliveryPhoneChange(phone);
       if (newAddress.trim()) onDeliveryAddressChange(newAddress.trim());
       if (newZoneId) onDeliveryZoneChange(newZoneId);
@@ -276,8 +431,24 @@ export function PosPaymentDeliverySection({
       }}
     >
       {!isOnline ? (
-        <Text style={s.errorText}>التوصيل مع البحث عن العميل يحتاج اتصالاً بالخادم.</Text>
-      ) : (
+        <Text style={{ ...textStart, fontSize: typography.tiny, color: c.warning, fontFamily: fonts.bold }}>
+          وضع بدون اتصال: يبحث الهاتف محلياً في عملاء الكتالوج المخزّن أو يُحفظ العميل الجديد مع الطلب للمزامنة لاحقاً.
+        </Text>
+      ) : null}
+      {offlineCustomerSnapshot ? (
+        <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ ...textStart, fontSize: typography.small, color: c.success, fontFamily: fonts.bold }}>
+            عميل أوفلاين: {offlineCustomerSnapshot.name} ({offlineCustomerSnapshot.phone})
+          </Text>
+          <AppButton
+            title="إزالة"
+            size="sm"
+            variant="ghost"
+            onPress={() => onOfflineCustomerSnapshotChange?.(null)}
+          />
+        </View>
+      ) : null}
+      {(
         <View style={{ gap: spacing.sm }}>
           <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
             <MaterialIcons name="search" size={18} color={c.primary} />
@@ -439,16 +610,24 @@ export function PosPaymentDeliverySection({
         </View>
       )}
 
-      {selectedCustomer && isOnline && savedAddresses.length > 0 ? (
+      {selectedCustomer && savedAddresses.length > 0 ? (
         <AppSelect
           label="عنوان محفوظ"
           value={savedAddressId}
           options={savedAddressOptions}
           onChange={(v) => {
             setSavedAddressId(v);
-            if (v === MANUAL_ADDRESS) return;
+            if (v === MANUAL_ADDRESS) {
+              onCustomerAddressIdChange?.(null);
+              return;
+            }
             const row = savedAddresses.find((a) => String(a.id) === v);
-            if (row) onDeliveryAddressChange(addressLine(row));
+            if (row) {
+              onCustomerAddressIdChange?.(String(row.id));
+              onDeliveryAddressChange(addressLine(row));
+              const zId = row.delivery_zone_id ?? row.delivery_zone?.id;
+              if (zId) onDeliveryZoneChange(String(zId));
+            }
           }}
         />
       ) : addressesLoading ? (
@@ -458,10 +637,61 @@ export function PosPaymentDeliverySection({
         </View>
       ) : null}
 
-      {deliveryZones.length > 0 ? (
+      {selectedCustomer && isOnline ? (
+        !showAddAddress ? (
+          <AppButton
+            title="+ حفظ عنوان جديد للعميل"
+            size="sm"
+            variant="outline"
+            onPress={() => {
+              setAddrLine(deliveryAddress);
+              setAddrZoneId(deliveryZoneId);
+              setShowAddAddress(true);
+            }}
+          />
+        ) : (
+          <View
+            style={{
+              gap: spacing.xs,
+              padding: spacing.sm,
+              borderWidth: 1,
+              borderColor: c.borderSubtle,
+              borderRadius: radius.xl,
+              backgroundColor: c.surface,
+            }}
+          >
+            <AppInput label="تسمية العنوان (اختياري)" value={addrLabel} onChangeText={setAddrLabel} placeholder="المنزل / العمل" />
+            <AppInput label="العنوان *" value={addrLine} onChangeText={setAddrLine} placeholder="العنوان التفصيلي" />
+            {deliveryZones.length > 0 ? (
+              <AppSelect
+                label="منطقة التوصيل"
+                value={addrZoneId}
+                options={[{ value: '', label: 'بدون منطقة' }, ...deliveryZones.map((z) => ({ value: String(z.id), label: z.name }))]}
+                onChange={setAddrZoneId}
+              />
+            ) : null}
+            <View style={{ ...flexRow, gap: spacing.xs }}>
+              <AppButton title="حفظ العنوان" size="sm" loading={addingAddress} onPress={() => void handleAddCustomerAddress()} />
+              <AppButton title="إلغاء" size="sm" variant="ghost" onPress={() => setShowAddAddress(false)} />
+            </View>
+          </View>
+        )
+      ) : null}
+
+      {platformManagedDelivery ? (
+        <Text style={{ ...textStart, fontSize: typography.tiny, color: c.info, fontFamily: fonts.bold }}>
+          التوصيل مدار عبر منصة قناة البيع (رسوم التوصيل على الفاتورة = 0.00).
+        </Text>
+      ) : !deliveryZonesKnown ? (
+        <View style={s.warningBanner}>
+          <Text style={s.warningText}>
+            تعذر التحقق من مناطق التوصيل لهذا الفرع. حدّث الكتالوج قبل إتمام طلب التوصيل.
+          </Text>
+        </View>
+      ) : deliveryZones.length > 0 ? (
         <View style={{ gap: spacing.xs }}>
           <Text style={{ ...textStart, fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textCaption }}>
-            منطقة التوصيل
+            منطقة التوصيل *
           </Text>
           {deliveryZones.map((zone) => {
             const selected = deliveryZoneId === String(zone.id);
@@ -491,6 +721,9 @@ export function PosPaymentDeliverySection({
               </Pressable>
             );
           })}
+          {!deliveryZoneId ? (
+            <Text style={s.errorText}>يجب اختيار منطقة التوصيل لإتمام الطلب.</Text>
+          ) : null}
         </View>
       ) : (
         <Text style={{ fontSize: typography.tiny, color: c.textMuted }}>لا توجد مناطق توصيل نشطة في الكاتالوج.</Text>
@@ -501,6 +734,7 @@ export function PosPaymentDeliverySection({
         value={deliveryAddress}
         onChangeText={(v) => {
           setSavedAddressId(MANUAL_ADDRESS);
+          onCustomerAddressIdChange?.(null);
           onDeliveryAddressChange(v);
         }}
         placeholder="العنوان الكامل"
@@ -512,6 +746,30 @@ export function PosPaymentDeliverySection({
         placeholder="01xxxxxxxxx"
         keyboardType="phone-pad"
       />
+
+      {!platformManagedDelivery && onManualDeliveryFeeChange ? (
+        <InputRow>
+          <InputCol>
+            <AppInput
+              label="تعديل رسوم التوصيل (اختياري)"
+              value={manualDeliveryFee}
+              onChangeText={onManualDeliveryFeeChange}
+              placeholder={String(deliveryFee)}
+              keyboardType="decimal-pad"
+            />
+          </InputCol>
+          {manualDeliveryFee.trim() !== '' && onDeliveryFeeOverrideReasonChange ? (
+            <InputCol flex={2}>
+              <AppInput
+                label="سبب تعديل الرسوم"
+                value={deliveryFeeOverrideReason}
+                onChangeText={onDeliveryFeeOverrideReasonChange}
+                placeholder="مثال: عرض توصيل مجاني"
+              />
+            </InputCol>
+          ) : null}
+        </InputRow>
+      ) : null}
 
       {deliveryFee > 0 ? (
         <Text style={{ ...textStart, fontSize: typography.small, color: c.primary, fontFamily: fonts.bold }}>
@@ -581,7 +839,7 @@ export function PosPaymentDeliverySection({
         </View>
       ) : null}
 
-      {!selectedCustomer ? (
+      {!selectedCustomer && !offlineCustomerSnapshot ? (
         <View style={s.warningBanner}>
           <MaterialIcons name="info-outline" size={18} color={c.warning} />
           <Text style={s.warningText}>اختر عميلاً أو أضف عميلاً جديداً قبل إتمام التوصيل.</Text>

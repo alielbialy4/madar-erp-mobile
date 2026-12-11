@@ -16,10 +16,28 @@ export type RefundPreview = {
 };
 
 export const posAPI = {
-  pullCatalog: (branchId?: string | null, params?: { products_page?: number; products_per_page?: number; customers_limit?: number; price_defining_options_version?: number }) => (
-    get<PosCatalog>('/sync/pos-data', { ...(branchId ? { branch_id: branchId } : {}), products_per_page: 300, customers_limit: 500, ...params, price_defining_options_version: 1 })
-  ),
-  pushOfflineOrders: (orders: (LegacyPendingOfflineOrder & { sale_date: string })[], branchId?: string | null) => (
+  pullCatalog: (
+    branchId?: string | null,
+    params?: {
+      products_page?: number;
+      products_per_page?: number;
+      customers_limit?: number;
+      price_defining_options_version?: number;
+      pricing_contract?: import('@/types/api').SalesChannelPricingContract;
+    },
+  ) =>
+    get<PosCatalog>('/sync/pos-data', {
+      ...(branchId ? { branch_id: branchId } : {}),
+      products_per_page: 300,
+      customers_limit: 500,
+      ...params,
+      price_defining_options_version: 1,
+    }),
+  pushOfflineOrders: (
+    orders: (LegacyPendingOfflineOrder & { sale_date: string })[],
+    branchId?: string | null,
+    extraHeaders?: Record<string, string>,
+  ) =>
     post<
       {
         client_uuid: string;
@@ -31,8 +49,14 @@ export const posAPI = {
         code?: string;
         allowed_actions?: string[];
       }[]
-    >('/sync/offline-orders', { orders }, branchId ? { 'X-Branch-Id': branchId } : undefined)
-  ),
+    >(
+      '/sync/offline-orders',
+      { orders },
+      {
+        ...(branchId ? { 'X-Branch-Id': branchId } : {}),
+        ...(extraHeaders ?? {}),
+      },
+    ),
   createSale: (data: SalePayload) => post<Sale>('/pos/sales', data),
   getSales: (params?: Record<string, unknown>) => get<Sale[]>('/pos/sales', params),
   soldItems: (params?: Record<string, unknown>) => get<Record<string, unknown>[]>('/pos/sales/sold-items', params),

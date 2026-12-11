@@ -13,19 +13,20 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { money, numberText } from '@/utils/format';
 import { resolveMediaUrl } from '@/utils/media';
-import { priceDefiningOptionUnitPrice, unitSellingPrice } from '@/utils/posUnitPrice';
-import { unitPriceWithOptions } from '@/utils/cartPricing';
+import { unitSellingPrice } from '@/utils/posUnitPrice';
+import { buildCatalogLinePricing } from '@/utils/cartPricing';
 
 type Props = {
   visible: boolean;
   product: Product | null;
   variant?: { id: string; name?: string | null } | null;
   unitId?: number | null;
+  salesChannelId?: string | null;
   onClose: () => void;
   onConfirm: (options: CartLineSelectedOption[]) => void;
 };
 
-export function ModifierPickerSheet({ visible, product, variant, unitId, onClose, onConfirm }: Props) {
+export function ModifierPickerSheet({ visible, product, variant, unitId, salesChannelId, onClose, onConfirm }: Props) {
   const c = useColors();
   const s = usePosSheetStyles();
   const [selected, setSelected] = useState<Record<number, number[]>>({});
@@ -33,15 +34,18 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, onClose
 
   const activeGroups = useMemo(() => {
     if (!product?.option_groups) return [];
-    return product.option_groups.filter((g) => g.options && g.options.length > 0);
+    return [...product.option_groups]
+      .filter((g) => g.is_active !== false && g.options && g.options.some((o) => o.is_active !== false))
+      .map((g) => ({
+        ...g,
+        options: [...(g.options ?? [])]
+          .filter((o) => o.is_active !== false)
+          .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+      }))
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   }, [product]);
 
   const thumb = product?.image ? resolveMediaUrl(product.image) : null;
-
-  const optionPriceForSelection = (price: number, definesBasePrice: boolean) => {
-    if (!product || !definesBasePrice) return price;
-    return priceDefiningOptionUnitPrice(product, price, unitId);
-  };
 
   const selectedOptionGroups = useMemo<CartLineSelectedOption[]>(() => {
     if (!product) return [];
@@ -53,27 +57,31 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, onClose
         pricing_type: group.pricing_type,
         price_behavior: group.price_behavior ?? 'additive',
         group_price: group.group_price ? Number(group.group_price) : undefined,
-        options: (selected[group.id] ?? []).map((optionId) => {
+        options: (selected[group.id] ?? []).map((optionId, idx) => {
           const option = group.options!.find((candidate) => candidate.id === optionId)!;
-          const rawPrice = Number(option.price ?? 0);
-          const optionPrice = group.price_behavior === 'defines_base_price'
-            ? priceDefiningOptionUnitPrice(product, rawPrice, unitId)
-            : rawPrice;
+          const rawPrice = Number(option.price ?? 0) || 0;
           return {
             product_option_id: option.id,
             name: option.name,
-            option_price: optionPrice,
-            applied_price: group.price_behavior === 'defines_base_price' || group.pricing_type === 'group_price' ? 0 : optionPrice,
+            option_price: rawPrice,
+            applied_price:
+              group.price_behavior === 'defines_base_price' || group.pricing_type === 'free'
+                ? 0
+                : group.pricing_type === 'group_price'
+                  ? idx === 0
+                    ? Number(group.group_price ?? 0) || 0
+                    : 0
+                  : rawPrice,
           };
         }),
       }));
-  }, [activeGroups, product, selected, unitId]);
+  }, [activeGroups, product, selected]);
 
   const hasRequiredPriceSelection = !activeGroups.some(
     (group) => group.price_behavior === 'defines_base_price' && group.is_required && !selected[group.id]?.length,
   );
   const previewUnitPrice = product
-    ? unitPriceWithOptions(unitSellingPrice(product, variant?.id, unitId), selectedOptionGroups)
+    ? buildCatalogLinePricing(product, variant?.id, unitId, selectedOptionGroups, salesChannelId).fullUnitPrice
     : 0;
 
   useEffect(() => {
@@ -104,11 +112,20 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, onClose
   const validate = (): string[] => {
     const msgs: string[] = [];
     for (const group of activeGroups) {
-      if (group.is_required && (!selected[group.id] || selected[group.id].length === 0)) {
+      const count = selected[group.id]?.length ?? 0;
+      if (group.is_required && count === 0) {
         msgs.push(`«${group.title}» مطلوب — اختر خياراً واحداً على الأقل`);
+        continue;
       }
-      if (group.selection_type === 'single' && (selected[group.id]?.length ?? 0) > 1) {
+      if (count === 0) continue;
+      if (group.selection_type === 'single' && count > 1) {
         msgs.push(`«${group.title}» — اختيار واحد فقط`);
+      }
+      if (group.min_selections != null && count < group.min_selections) {
+        msgs.push(`«${group.title}» — اختر ${group.min_selections} على الأقل`);
+      }
+      if (group.max_selections != null && count > group.max_selections) {
+        msgs.push(`«${group.title}» — الحد الأقصى ${group.max_selections}`);
       }
     }
     return msgs;
@@ -224,19 +241,25 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, onClose
                   <View style={[flexRow, { flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm }]}>
                     {group.options!.map((opt) => {
                       const isSelected = groupSelection.includes(opt.id);
-                      const priceDelta = optionPriceForSelection(
-                        Number(opt.price ?? 0),
-                        group.price_behavior === 'defines_base_price',
-                      );
+                      const rawOptionPrice = Number(opt.price ?? 0) || 0;
                       const choiceUnitPrice = group.price_behavior === 'defines_base_price' && product
-                        ? unitPriceWithOptions(unitSellingPrice(product, variant?.id, unitId), [{
-                            product_option_group_id: group.id,
-                            group_title: group.title,
-                            pricing_type: group.pricing_type,
-                            price_behavior: 'defines_base_price',
-                            options: [{ product_option_id: opt.id, name: opt.name, option_price: priceDelta, applied_price: 0 }],
-                          }])
-                        : priceDelta;
+                        ? buildCatalogLinePricing(
+                            product,
+                            variant?.id,
+                            unitId,
+                            [
+                              {
+                                product_option_group_id: group.id,
+                                group_title: group.title,
+                                pricing_type: group.pricing_type,
+                                price_behavior: 'defines_base_price',
+                                options: [{ product_option_id: opt.id, name: opt.name, option_price: rawOptionPrice, applied_price: 0 }],
+                              },
+                            ],
+                            salesChannelId,
+                          ).baseUnitPrice
+                        : rawOptionPrice;
+                      const priceDelta = rawOptionPrice;
                       return (
                         <Pressable
                           key={opt.id}

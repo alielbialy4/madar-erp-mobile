@@ -10,7 +10,7 @@ import { AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/compo
 import { useBranchStore } from '@/store/branchStore';
 import { usePermissions } from '@/hooks/usePermissions';
 import { extractArray, extractData } from '@/utils/data';
-import { asText, dateText, money, numberText } from '@/utils/format';
+import { asText, dateText, money, normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
@@ -190,26 +190,42 @@ export function DeliveryFinanceSettlementsScreen({ navigation }: { navigation: a
         {rows.map((row, i) => {
           const diff = Number(row.difference ?? 0);
           const hasDiff = Boolean(row.has_difference) || Math.abs(diff) > 0.009;
-          const dest = asText(row.deposit_destination_name ?? row.vault_name, 'درج / خزنة');
-          const delayHours = Number(row.settlement_delay_hours ?? row.settlement_delay ?? 0);
+          const destType = String(row.deposit_destination_type ?? '');
+          const destTypeLabel =
+            destType === 'register_drawer' ? 'درج كاشير' : destType === 'vault' ? 'خزنة' : 'درج / خزنة';
+          const dest = asText(row.deposit_destination_name ?? row.vault_name, destTypeLabel);
+          const rawDelay = row.settlement_delay;
+          const delayHours = Number(
+            row.settlement_delay_hours ??
+              (rawDelay && typeof rawDelay === 'object' ? (rawDelay as { avg_hours?: unknown }).avg_hours : rawDelay) ??
+              0,
+          );
           return (
             <FinancialRow
               key={String(row.id ?? i)}
               primary={`${asText(row.driver_name, 'مندوب')} · ${asText(row.settlement_code, `#${asText(row.id)}`)}`}
-              secondary={`${dest} · ${numberText(Number(row.deliveries_count ?? 0))} طلب`}
+              secondary={`${destTypeLabel}: ${dest} · ${numberText(Number(row.deliveries_count ?? 0))} طلب`}
               meta={[
                 dateText(asText(row.settled_at ?? row.created_at, '')),
                 delayHours > 0 ? `تأخير ${numberText(Math.round(delayHours))} س` : null,
                 hasDiff ? `فرق ${money(diff)}` : 'مطابق',
               ].filter(Boolean).join(' · ')}
               amount={Number(row.amount_received ?? row.total_collected ?? 0)}
-              currency="ج.م"
+              currency={normalizeCurrencyLabel((row.currency as string | null | undefined) ?? undefined)}
               amountTone="positive"
               status={
-                <AppBadge
-                  label={hasDiff ? `فرق ${money(diff)}` : 'مطابق'}
-                  tone={hasDiff ? 'warning' : 'success'}
-                />
+                <View style={{ ...flexRow, gap: spacing.xs }}>
+                  {destType ? (
+                    <AppBadge
+                      label={destTypeLabel}
+                      tone={destType === 'register_drawer' ? 'info' : 'neutral'}
+                    />
+                  ) : null}
+                  <AppBadge
+                    label={hasDiff ? `فرق ${money(diff)}` : 'مطابق'}
+                    tone={hasDiff ? 'warning' : 'success'}
+                  />
+                </View>
               }
               onPress={
                 row.driver_id

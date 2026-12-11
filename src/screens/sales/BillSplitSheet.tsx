@@ -4,7 +4,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { billSplitAPI } from '@/api/billSplit';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppChip, AppDecimalValueInput, AppInput, AppSectionHeader } from '@/components/ui';
+import { AppButton, AppChip, AppDecimalValueInput, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -27,6 +27,7 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
   const [mode, setMode] = useState<SplitMode>('equal');
   const [ways, setWays] = useState('2');
   const [amounts, setAmounts] = useState<number[]>([0, 0]);
+  const [amountPaymentTypes, setAmountPaymentTypes] = useState<string[]>(['cash', 'cash']);
   const [groupCount, setGroupCount] = useState(2);
   const [itemAssignment, setItemAssignment] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(false);
@@ -43,8 +44,10 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
     if (saleTotal > 0) {
       const half = Number((saleTotal / 2).toFixed(2));
       setAmounts([half, Number((saleTotal - half).toFixed(2))]);
+      setAmountPaymentTypes(['cash', 'cash']);
     } else {
       setAmounts([0, 0]);
+      setAmountPaymentTypes(['cash', 'cash']);
     }
     setGroupCount(2);
     const nextMap: Record<number, number> = {};
@@ -101,8 +104,13 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
     }
 
     if (mode === 'amount') {
-      const validAmounts = amounts.filter((a) => Number.isFinite(a) && a > 0);
-      if (validAmounts.length < 2) {
+      const validRows = amounts
+        .map((amount, idx) => ({
+          amount,
+          payment_type: amountPaymentTypes[idx] || 'cash',
+        }))
+        .filter((r) => Number.isFinite(r.amount) && r.amount > 0);
+      if (validRows.length < 2) {
         setError('أدخل مبلغين موجبين على الأقل لتقسيم الفاتورة');
         return;
       }
@@ -114,7 +122,10 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
       try {
         const response = await billSplitAPI.split(saleId, {
           type: 'amount',
-          amounts: validAmounts.map((amount) => ({ amount: Number(amount.toFixed(2)) })),
+          amounts: validRows.map((row) => ({
+            amount: Number(row.amount.toFixed(2)),
+            payment_type: row.payment_type,
+          })),
         });
         if (response.status === 'success') {
           onSuccess(response.message || 'تم تقسيم الفاتورة بالمبالغ بنجاح');
@@ -190,24 +201,45 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
               الإجمالي المطلوب: {money(saleTotal)} · مجموع الأجزاء الحالي: {money(amountSum)}
             </Text>
             {amounts.map((val, idx) => (
-              <View key={`split-amt-${idx}`} style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <AppDecimalValueInput
-                    label={`الجزء #${numberText(idx + 1)}`}
-                    value={val}
-                    onChangeValue={(next) =>
-                      setAmounts((prev) => prev.map((v, i) => (i === idx ? (next ?? 0) : v)))
-                    }
-                  />
+              <View key={`split-amt-${idx}`} style={{ gap: spacing.xs }}>
+                <View style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <AppDecimalValueInput
+                      label={`الجزء #${numberText(idx + 1)}`}
+                      value={val}
+                      onChangeValue={(next) =>
+                        setAmounts((prev) => prev.map((v, i) => (i === idx ? (next ?? 0) : v)))
+                      }
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <AppSelect
+                      label="طريقة الدفع المتوقعة"
+                      value={amountPaymentTypes[idx] ?? 'cash'}
+                      onChange={(method) =>
+                        setAmountPaymentTypes((prev) => prev.map((m, i) => (i === idx ? method : m)))
+                      }
+                      options={[
+                        { label: 'نقدي', value: 'cash' },
+                        { label: 'بطاقة', value: 'card' },
+                        { label: 'InstaPay', value: 'instapay' },
+                        { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+                        { label: 'تحويل بنكي', value: 'bank_transfer' },
+                      ]}
+                    />
+                  </View>
+                  {amounts.length > 2 ? (
+                    <AppButton
+                      title="حذف"
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => {
+                        setAmounts((prev) => prev.filter((_, i) => i !== idx));
+                        setAmountPaymentTypes((prev) => prev.filter((_, i) => i !== idx));
+                      }}
+                    />
+                  ) : null}
                 </View>
-                {amounts.length > 2 ? (
-                  <AppButton
-                    title="حذف"
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => setAmounts((prev) => prev.filter((_, i) => i !== idx))}
-                  />
-                ) : null}
               </View>
             ))}
             <AppButton
@@ -217,6 +249,7 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
               onPress={() => {
                 const diff = Math.max(0, Number((saleTotal - amountSum).toFixed(2)));
                 setAmounts((prev) => [...prev, diff]);
+                setAmountPaymentTypes((prev) => [...prev, 'cash']);
               }}
             />
           </View>

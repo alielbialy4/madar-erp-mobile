@@ -167,10 +167,12 @@ export type Product = {
     id: string;
     name?: string;
     sku?: string | null;
+    barcode?: string | null;
     attributes?: Record<string, string | number | null> | null;
     additional_price?: number | string | null;
   }[];
   recipes?: ProductRecipe[];
+  sales_channel_pricing?: Record<string, ProductSalesChannelPrice>;
   recipe_costing?: {
     recipe_cost?: number;
     sale_price?: number;
@@ -321,6 +323,32 @@ export type CustomerAddress = {
   last_used_at?: string | null;
 };
 
+export type SalesChannelPricingContract =
+  | 'sales_channel_price_v1'
+  | 'sales_channel_price_v2'
+  | 'sales_channel_price_v3';
+
+export type ProductSalesChannelPrice = {
+  price: number | string;
+  token?: string | null;
+  contract?: SalesChannelPricingContract | string | null;
+  pricing_version?: number | null;
+  exact_price?: number | string | null;
+  markup_percent?: number | string | null;
+  rounding_increment?: number | string | null;
+  rounding_mode?: 'nearest' | 'up' | 'down' | string | null;
+};
+
+export type PosCatalogSalesChannel = {
+  id: string;
+  name: string;
+  code?: string | null;
+  requires_external_reference?: boolean;
+  delivery_responsibility?: 'restaurant' | 'platform' | string | null;
+  pricing_contract?: SalesChannelPricingContract | string | null;
+  is_active?: boolean;
+};
+
 export type SaleItemPayload = {
   product_id: number;
   quantity: number;
@@ -328,8 +356,16 @@ export type SaleItemPayload = {
   discount?: number;
   unit_id?: number | null;
   variant_id?: string | null;
+  channel_price_token?: string | null;
   notes?: string;
   selected_options?: { product_option_group_id: number; option_ids: number[] }[];
+};
+
+export type SaleCustomerSnapshot = {
+  name: string;
+  phone: string;
+  address?: string | null;
+  delivery_zone_id?: string | null;
 };
 
 export type SalePayload = {
@@ -342,6 +378,12 @@ export type SalePayload = {
   pos_register_id?: string | null;
   register_session_id?: string | null;
   customer_id?: number | null;
+  customer_snapshot?: SaleCustomerSnapshot | null;
+  customer_address_id?: string | null;
+  sales_channel_id?: string | null;
+  sales_channel_pricing_version?: number | null;
+  sales_channel_collection_mode?: 'restaurant_collects' | 'platform_collects' | string | null;
+  external_order_reference?: string | null;
   items: SaleItemPayload[];
   subtotal: number;
   tax?: number;
@@ -355,6 +397,7 @@ export type SalePayload = {
   order_type?: 'dine_in' | 'takeaway' | 'delivery';
   dining_table_id?: string | null;
   delivery_fee?: number;
+  delivery_fee_override_reason?: string;
   delivery_address?: string;
   delivery_phone?: string;
   coupon_id?: string | null;
@@ -429,6 +472,13 @@ export type PosCatalog = {
   warehouses?: Warehouse[];
   settings?: Record<string, unknown>;
   open_shift?: ActiveShift | null;
+  sales_channels?: {
+    enabled?: boolean;
+    channels?: PosCatalogSalesChannel[];
+    collection_modes?: string[];
+  } | null;
+  recipe_ingredient_balances?: Record<string, number>;
+  recipe_ingredient_products?: Record<string, { id?: number; name?: string; units?: ProductUnit[] }>;
 };
 
 export type CatalogPromotion = {

@@ -27,6 +27,7 @@ type Props = {
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
   cartTotal: number;
+  orderType?: 'dine_in' | 'takeaway' | 'delivery';
   onRestore: (data: {
     lines: CartLine[];
     customer: Customer | null;
@@ -44,6 +45,7 @@ export function HoldCartsSheet({
   manualDiscount,
   appliedCoupon,
   cartTotal,
+  orderType = 'takeaway',
   onRestore,
 }: Props) {
   const c = useColors();
@@ -74,7 +76,13 @@ export function HoldCartsSheet({
     }
   }, [visible, refresh, initialMode]);
 
+  const canHoldCurrentCart = cart.length > 0 && orderType === 'takeaway';
+
   const handleSave = async () => {
+    if (orderType !== 'takeaway') {
+      setMessage('تعليق السلة متاح لطلبات التيك أواي فقط.');
+      return;
+    }
     setSaving(true);
     setMessage(null);
     const res = await saveHeldCart({
@@ -84,6 +92,7 @@ export function HoldCartsSheet({
       manualDiscount,
       appliedCoupon,
       paidAdvance: paidAdvance === '' ? 0 : Number(paidAdvance) || 0,
+      orderType,
     });
     setSaving(false);
     setMessage(res.message);
@@ -153,15 +162,20 @@ export function HoldCartsSheet({
                 placeholder="0"
               />
               {customer ? <Text style={textStart}>العميل: {customer.name}</Text> : null}
-              <AppButton title="حفظ" onPress={() => void handleSave()} loading={saving} disabled={cart.length === 0} />
+              <AppButton title="حفظ" onPress={() => void handleSave()} loading={saving} disabled={!canHoldCurrentCart} />
               <AppButton title="رجوع للقائمة" variant="outline" onPress={() => setMode('list')} />
             </>
           ) : (
             <>
+              {orderType !== 'takeaway' ? (
+                <Text style={{ ...textStart, color: c.textMuted }}>
+                  تعليق السلة الحالية متاح لطلبات التيك أواي فقط (بدون طاولة أو توصيل).
+                </Text>
+              ) : null}
               <AppButton
                 title="حفظ السلة الحالية"
                 onPress={() => setMode('save')}
-                disabled={cart.length === 0}
+                disabled={!canHoldCurrentCart}
               />
               {loading && items.length === 0 ? (
                 <Text style={textStart}>جاري التحميل...</Text>

@@ -12,8 +12,8 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import { money, numberText } from '@/utils/format';
-import { computeOptionsPrice } from '@/utils/cartPricing';
-import { unitSellingPrice } from '@/utils/posUnitPrice';
+import { buildCatalogLinePricing, lineUnitPriceWithOptions } from '@/utils/cartPricing';
+import type { CartLineSelectedOption } from '@/types/api';
 
 type Props = {
   visible: boolean;
@@ -21,6 +21,8 @@ type Props = {
   lineKey: string | null;
   product: Product | null;
   allowManualDiscount: boolean;
+  salesChannelId?: string | null;
+  maxLineManualDiscount?: number | null;
   onClose: () => void;
   onSave: (
     lineKey: string,
@@ -29,6 +31,7 @@ type Props = {
       unitId?: number | null;
       unitName?: string | null;
       unitPrice?: number;
+      selectedOptions?: CartLineSelectedOption[];
       discount?: number;
       notes?: string;
     },
@@ -41,6 +44,8 @@ export function CartLineEditorSheet({
   lineKey,
   product,
   allowManualDiscount,
+  salesChannelId,
+  maxLineManualDiscount = null,
   onClose,
   onSave,
 }: Props) {
@@ -66,20 +71,17 @@ export function CartLineEditorSheet({
     [units, unitId],
   );
 
-  const previewBasePrice = useMemo(() => {
-    if (!line) return 0;
-    if (!product || unitId === line.unit_id) return line.unit_price;
-    return unitSellingPrice(product, line.variant_id, unitId);
-  }, [line, product, unitId]);
+  const previewPricing = useMemo(() => {
+    if (!line) return null;
+    if (!product || unitId === line.unit_id) return null;
+    return buildCatalogLinePricing(product, line.variant_id, unitId, line.selected_options, salesChannelId);
+  }, [line, product, salesChannelId, unitId]);
 
-  const optionsAddon = useMemo(
-    () => computeOptionsPrice(line?.selected_options),
-    [line?.selected_options],
-  );
-  const effectiveUnitTotal = useMemo(
-    () => Math.round((previewBasePrice + optionsAddon) * 100) / 100,
-    [previewBasePrice, optionsAddon],
-  );
+  const effectiveUnitTotal = useMemo(() => {
+    if (!line) return 0;
+    if (previewPricing) return previewPricing.fullUnitPrice;
+    return lineUnitPriceWithOptions(line);
+  }, [line, previewPricing]);
   const parsedQuantity = useMemo(() => {
     const val = parseInt(quantityInput, 10);
     if (!Number.isFinite(val) || val < 1) return line?.quantity ?? 1;
@@ -90,11 +92,18 @@ export function CartLineEditorSheet({
     () => (line ? Math.max(0, effectiveUnitTotal * parsedQuantity) : 0),
     [effectiveUnitTotal, line, parsedQuantity],
   );
+  const maxAllowedDiscount = useMemo(
+    () =>
+      maxLineManualDiscount != null
+        ? Math.min(grossBeforeDiscount, Math.max(0, maxLineManualDiscount))
+        : grossBeforeDiscount,
+    [grossBeforeDiscount, maxLineManualDiscount],
+  );
   const parsedDiscount = useMemo(() => {
     const val = parseFloat(discountInput);
     if (!Number.isFinite(val) || val < 0) return 0;
-    return Math.min(val, grossBeforeDiscount);
-  }, [discountInput, grossBeforeDiscount]);
+    return Math.min(val, maxAllowedDiscount);
+  }, [discountInput, maxAllowedDiscount]);
 
   const localStyles = useMemo(
     () =>
@@ -172,7 +181,16 @@ export function CartLineEditorSheet({
           }
         : {}),
       ...(product && unitId !== line.unit_id
-        ? { unitPrice: unitSellingPrice(product, line.variant_id, selectedUnitMeta?.id ?? unitId) }
+        ? (() => {
+            const p = buildCatalogLinePricing(
+              product,
+              line.variant_id,
+              selectedUnitMeta?.id ?? unitId,
+              line.selected_options,
+              salesChannelId,
+            );
+            return { unitPrice: p.lineUnitPrice, selectedOptions: p.selectedOptions };
+          })()
         : {}),
       notes,
       ...(allowManualDiscount ? { discount: parsedDiscount } : {}),
@@ -203,7 +221,9 @@ export function CartLineEditorSheet({
             <View style={localStyles.unitGrid}>
               {units.map((u) => {
                 const active = Number(selectedUnitMeta?.id) === Number(u.id);
-                const price = product ? unitSellingPrice(product, line.variant_id, u.id) : 0;
+                const price = product
+                  ? buildCatalogLinePricing(product, line.variant_id, u.id, line.selected_options, salesChannelId).fullUnitPrice
+                  : 0;
                 return (
                   <Pressable
                     key={String(u.id)}
@@ -247,7 +267,7 @@ export function CartLineEditorSheet({
         {allowManualDiscount ? (
           <PosSheetSection label="خصم على الصنف">
             <AppInput
-              label={`خصم مبلغ (الحد الأقصى ${money(grossBeforeDiscount)})`}
+              label={`خصم مبلغ (الحد الأقصى ${money(maxAllowedDiscount)})`}
               keyboardType="decimal-pad"
               value={discountInput}
               onChangeText={setDiscountInput}

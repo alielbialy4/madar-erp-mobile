@@ -31,7 +31,8 @@ export const waiterAPI = {
     table_id: string;
     items: WaiterOrderItem[];
     price_defining_options_version?: number;
-    customer_id?: number;
+    customer_id?: number | null;
+    notes?: string;
     order_type: 'dine_in' | 'takeaway' | 'delivery';
   }) => post('/waiter/orders', data),
   addToOrder: (orderId: number, items: WaiterOrderItem[], priceDefiningOptionsVersion = 1) => post(`/waiter/orders/${orderId}/items`, { items, price_defining_options_version: priceDefiningOptionsVersion }),
@@ -43,6 +44,7 @@ export const waiterAPI = {
       paid: number;
       cash_tendered?: number;
       service_charge?: number;
+      customer_id?: number | null;
       pos_register_id?: string | null;
       register_session_id?: string | null;
       payment_lines?: import('@/types/api').SalePaymentLine[] | null;

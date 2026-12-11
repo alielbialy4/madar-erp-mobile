@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppSectionHeader } from '@/components/ui';
+import { AppButton, AppInput, AppSectionHeader } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppLoadingState } from '@/components/feedback';
 import { PosCatalogPanel } from '@/components/pos/PosCatalogPanel';
@@ -37,6 +37,8 @@ type Props = {
   onUpdateQty: (lineKey: string, delta: number) => void;
   onRemoveLine: (lineKey: string) => void;
   onLineNotesChange: (lineKey: string, notes: string) => void;
+  orderNotes?: string;
+  onOrderNotesChange?: (notes: string) => void;
   onClose: () => void;
   onSubmit: () => void;
 };
@@ -59,6 +61,8 @@ export function WaiterOrderPickerSheet({
   onUpdateQty,
   onRemoveLine,
   onLineNotesChange,
+  orderNotes = '',
+  onOrderNotesChange,
   onClose,
   onSubmit,
 }: Props) {
@@ -281,7 +285,7 @@ export function WaiterOrderPickerSheet({
               </View>
             )
           ) : (
-            <View style={{ flex: 1, minHeight: 280 }}>
+            <View style={{ flex: 1, minHeight: 280, gap: spacing.sm }}>
               <WaiterCartPanel
                 lines={cart}
                 products={products}
@@ -289,6 +293,15 @@ export function WaiterOrderPickerSheet({
                 onRemoveLine={onRemoveLine}
                 onLineNotesChange={onLineNotesChange}
               />
+              {mode === 'create' && onOrderNotesChange ? (
+                <AppInput
+                  label="ملاحظات الطلب (اختياري)"
+                  value={orderNotes}
+                  onChangeText={onOrderNotesChange}
+                  placeholder="ملاحظة عامة للطاولة أو المطبخ"
+                  maxLength={255}
+                />
+              ) : null}
             </View>
           )}
 

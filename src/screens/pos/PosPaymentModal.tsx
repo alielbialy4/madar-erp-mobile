@@ -12,7 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
-import type { Customer, FinancialAccount, PosCheckoutPaymentType } from '@/types/api';
+import type { Customer, FinancialAccount, PosCatalogSalesChannel, PosCheckoutPaymentType, SaleCustomerSnapshot } from '@/types/api';
+import { computeLayawayPricing } from '@/utils/posTotals';
 import { PosPaymentDeliverySection } from './PosPaymentDeliverySection';
 import type { SplitLine } from './SplitPaymentSheet';
 import {
@@ -134,7 +135,8 @@ type Props = {
   onLayawayFirstDueDateChange: (v: string) => void;
   needsDelivery: boolean;
   onNeedsDeliveryChange: (v: boolean) => void;
-  deliveryZones: { id: string; name: string; delivery_fee: number | string }[];
+  deliveryZones: { id: string; name: string; delivery_fee: number | string; branch_id?: string | null }[];
+  deliveryZonesKnown?: boolean;
   deliveryZoneId: string;
   onDeliveryZoneChange: (v: string) => void;
   deliveryAddress: string;
@@ -142,8 +144,24 @@ type Props = {
   deliveryPhone: string;
   onDeliveryPhoneChange: (v: string) => void;
   deliveryFee: number;
+  customerAddressId?: string | null;
+  onCustomerAddressIdChange?: (id: string | null) => void;
+  offlineCustomerSnapshot?: SaleCustomerSnapshot | null;
+  onOfflineCustomerSnapshotChange?: (snapshot: SaleCustomerSnapshot | null) => void;
+  manualDeliveryFee?: string;
+  onManualDeliveryFeeChange?: (v: string) => void;
+  deliveryFeeOverrideReason?: string;
+  onDeliveryFeeOverrideReasonChange?: (v: string) => void;
   deliveryCollectionMethod?: 'cashier' | 'driver';
   onDeliveryCollectionMethodChange?: (v: 'cashier' | 'driver') => void;
+  salesChannelsEnabled?: boolean;
+  salesChannels?: PosCatalogSalesChannel[];
+  selectedSalesChannelId?: string | null;
+  onSelectedSalesChannelChange?: (id: string | null) => void;
+  externalOrderReference?: string;
+  onExternalOrderReferenceChange?: (v: string) => void;
+  manualDiscountCapPercent?: number | null;
+  maxInvoiceManualDiscount?: number | null;
 };
 
 export function PosPaymentModal({
@@ -225,6 +243,7 @@ export function PosPaymentModal({
   needsDelivery,
   onNeedsDeliveryChange,
   deliveryZones,
+  deliveryZonesKnown = true,
   deliveryZoneId,
   onDeliveryZoneChange,
   deliveryAddress,
@@ -232,8 +251,24 @@ export function PosPaymentModal({
   deliveryPhone,
   onDeliveryPhoneChange,
   deliveryFee,
+  customerAddressId = null,
+  onCustomerAddressIdChange,
+  offlineCustomerSnapshot = null,
+  onOfflineCustomerSnapshotChange,
+  manualDeliveryFee = '',
+  onManualDeliveryFeeChange,
+  deliveryFeeOverrideReason = '',
+  onDeliveryFeeOverrideReasonChange,
   deliveryCollectionMethod = 'cashier',
   onDeliveryCollectionMethodChange,
+  salesChannelsEnabled = false,
+  salesChannels = [],
+  selectedSalesChannelId = null,
+  onSelectedSalesChannelChange,
+  externalOrderReference = '',
+  onExternalOrderReferenceChange,
+  manualDiscountCapPercent = null,
+  maxInvoiceManualDiscount = null,
 }: Props) {
   const c = useColors();
   const s = usePosSheetStyles();
@@ -261,6 +296,13 @@ export function PosPaymentModal({
     [financialAccounts, cashTarget],
   );
   const accountsEmpty = financialAccounts.length === 0;
+  const isDriverCod = needsDelivery && deliveryCollectionMethod === 'driver';
+  const selectedChannel = useMemo(
+    () => (selectedSalesChannelId ? salesChannels.find((ch) => ch.id === selectedSalesChannelId) ?? null : null),
+    [salesChannels, selectedSalesChannelId],
+  );
+  const platformManagedDelivery = Boolean(selectedChannel) && needsDelivery && selectedChannel?.delivery_responsibility !== 'restaurant';
+
   const paymentAvailability = useMemo(() => selectMobilePaymentMethods({
     branchId,
     branchSettings,
@@ -272,12 +314,13 @@ export function PosPaymentModal({
     walletBalance,
     amountDue,
     online: isOnline,
-  }), [branchId, branchSettings, financialAccounts, cashTarget, hasOpenShift, hasActiveRegisterSession, selectedCustomer, walletBalance, amountDue, isOnline]);
+    driverCod: isDriverCod,
+    settlingPendingTakeaway: Boolean(settlingPendingTakeawayLabel),
+    canUsePosGiftCard: false,
+  }), [branchId, branchSettings, financialAccounts, cashTarget, hasOpenShift, hasActiveRegisterSession, selectedCustomer, walletBalance, amountDue, isOnline, isDriverCod, settlingPendingTakeawayLabel]);
   const orderScrollRef = useRef<ScrollView>(null);
   const combinedScrollRef = useRef<ScrollView>(null);
   const deliveryScrollY = useRef(0);
-
-  const isDriverCod = needsDelivery && deliveryCollectionMethod === 'driver';
 
   useEffect(() => {
     if (!visible || isDriverCod || !paymentType || paymentAvailability.availableMethods.includes(paymentType)) return;
@@ -417,8 +460,15 @@ export function PosPaymentModal({
 
   const layawayFinalTotal = useMemo(() => {
     const markup = parseFloat(layawayMarkupPercent) || 0;
-    return Math.round(amountDue * (1 + markup / 100) * 100) / 100;
-  }, [amountDue, layawayMarkupPercent]);
+    const baseTotal = Math.max(0, Math.round((subtotal - discount + tax) * 100) / 100);
+    return computeLayawayPricing({
+      baseTotal,
+      markupPercent: markup,
+      deliveryFee: deliveryFeeSummary,
+      loyaltyDiscount,
+      serviceCharge,
+    }).total;
+  }, [subtotal, discount, tax, deliveryFeeSummary, loyaltyDiscount, serviceCharge, layawayMarkupPercent]);
 
   const layawayDownPayment = Number(paid) || 0;
   const layawayRemaining = Math.max(0, layawayFinalTotal - layawayDownPayment);
@@ -441,11 +491,21 @@ export function PosPaymentModal({
     paymentType === 'cash' && paid.trim() !== '' && (Number(paid) || 0) + 0.01 < cashDue;
   const electronicMismatch =
     isElectronicMethod && paid.trim() !== '' && Math.abs((Number(paid) || 0) - cashDue) > 0.02;
+  const hasDeliveryCustomer = hasCustomer || Boolean(offlineCustomerSnapshot?.phone?.trim());
+  const deliveryZoneMissing =
+    needsDelivery &&
+    !platformManagedDelivery &&
+    (!deliveryZonesKnown || (deliveryZones.length > 0 && !deliveryZoneId));
   const deliveryFieldsMissing =
     needsDelivery &&
-    (!hasCustomer ||
+    !platformManagedDelivery &&
+    (!hasDeliveryCustomer ||
       !deliveryAddress.trim() ||
-      !(deliveryPhone.trim() || selectedCustomer?.phone));
+      !(deliveryPhone.trim() || selectedCustomer?.phone || offlineCustomerSnapshot?.phone) ||
+      deliveryZoneMissing);
+  const salesChannelRefMissing = Boolean(
+    selectedChannel?.requires_external_reference && !externalOrderReference.trim(),
+  );
 
   const loyaltyCapTotal = amountDue + loyaltyDiscount;
   const loyaltyError =
@@ -458,8 +518,9 @@ export function PosPaymentModal({
           : null;
 
   const confirmDisabled = isDriverCod
-    ? Boolean(loyaltyError) || deliveryFieldsMissing
+    ? Boolean(loyaltyError) || deliveryFieldsMissing || salesChannelRefMissing
     : Boolean(loyaltyError) ||
+      salesChannelRefMissing ||
       !paymentType || !paymentAvailability.availableMethods.includes(paymentType) ||
       cashUnderpaid ||
       electronicMismatch ||
@@ -850,6 +911,8 @@ export function PosPaymentModal({
         onCustomerCreated={onCustomerCreated}
         needsDelivery={needsDelivery}
         deliveryZones={deliveryZones}
+        deliveryZonesKnown={deliveryZonesKnown}
+        platformManagedDelivery={platformManagedDelivery}
         deliveryZoneId={deliveryZoneId}
         onDeliveryZoneChange={onDeliveryZoneChange}
         deliveryAddress={deliveryAddress}
@@ -857,6 +920,14 @@ export function PosPaymentModal({
         deliveryPhone={deliveryPhone}
         onDeliveryPhoneChange={onDeliveryPhoneChange}
         deliveryFee={deliveryFee}
+        customerAddressId={customerAddressId}
+        onCustomerAddressIdChange={onCustomerAddressIdChange}
+        offlineCustomerSnapshot={offlineCustomerSnapshot}
+        onOfflineCustomerSnapshotChange={onOfflineCustomerSnapshotChange}
+        manualDeliveryFee={manualDeliveryFee}
+        onManualDeliveryFeeChange={onManualDeliveryFeeChange}
+        deliveryFeeOverrideReason={deliveryFeeOverrideReason}
+        onDeliveryFeeOverrideReasonChange={onDeliveryFeeOverrideReasonChange}
         deliveryCollectionMethod={deliveryCollectionMethod}
         onDeliveryCollectionMethodChange={onDeliveryCollectionMethodChange}
         customerOnly={!!selectedTableName}
@@ -871,6 +942,32 @@ export function PosPaymentModal({
         {selectedTableName ? (
           <PosSheetSection label="الطاولة">
             <Text style={local.msg}>صالة — {selectedTableName}</Text>
+          </PosSheetSection>
+        ) : null}
+
+        {salesChannelsEnabled && salesChannels.length > 0 && onSelectedSalesChannelChange ? (
+          <PosSheetSection label="قناة البيع">
+            <AppSelect
+              label="القناة"
+              value={selectedSalesChannelId ?? ''}
+              onChange={(v) => onSelectedSalesChannelChange(v || null)}
+              options={[
+                { label: 'بيع مباشر (الفرع)', value: '' },
+                ...salesChannels.map((ch) => ({ label: ch.name, value: ch.id })),
+              ]}
+            />
+            {selectedChannel ? (
+              <AppInput
+                label={selectedChannel.requires_external_reference ? 'رقم الطلب الخارجي *' : 'رقم الطلب الخارجي (اختياري)'}
+                value={externalOrderReference}
+                onChangeText={(v) => onExternalOrderReferenceChange?.(v)}
+                placeholder="مثال: TLB-994021"
+                maxLength={120}
+              />
+            ) : null}
+            {salesChannelRefMissing ? (
+              <Text style={s.errorText}>رقم الطلب الخارجي مطلوب لهذه القناة.</Text>
+            ) : null}
           </PosSheetSection>
         ) : null}
 
@@ -1083,26 +1180,33 @@ export function PosPaymentModal({
         {allowManualDiscount || allowCoupons ? (
           <PosSheetSection label="خصومات وكوبونات">
             {allowManualDiscount ? (
-              <InputRow>
-                <InputCol>
-                  <AppInput
-                    label="خصم %"
-                    keyboardType="decimal-pad"
-                    value={manualDiscountPercent}
-                    onChangeText={onManualDiscountPercentChange}
-                    placeholder="0"
-                  />
-                </InputCol>
-                <InputCol>
-                  <AppInput
-                    label="خصم مبلغ"
-                    keyboardType="decimal-pad"
-                    value={manualDiscount}
-                    onChangeText={onManualDiscountChange}
-                    placeholder="0.00"
-                  />
-                </InputCol>
-              </InputRow>
+              <>
+                <InputRow>
+                  <InputCol>
+                    <AppInput
+                      label="خصم %"
+                      keyboardType="decimal-pad"
+                      value={manualDiscountPercent}
+                      onChangeText={onManualDiscountPercentChange}
+                      placeholder="0"
+                    />
+                  </InputCol>
+                  <InputCol>
+                    <AppInput
+                      label="خصم مبلغ"
+                      keyboardType="decimal-pad"
+                      value={manualDiscount}
+                      onChangeText={onManualDiscountChange}
+                      placeholder="0.00"
+                    />
+                  </InputCol>
+                </InputRow>
+                {manualDiscountCapPercent != null ? (
+                  <Text style={local.hint}>
+                    سقف الخصم اليدوي للفرع: {manualDiscountCapPercent}%{maxInvoiceManualDiscount != null ? ` (المتاح للفاتورة: ${money(maxInvoiceManualDiscount)})` : ''}
+                  </Text>
+                ) : null}
+              </>
             ) : null}
             {allowCoupons ? (
               !appliedCoupon ? (

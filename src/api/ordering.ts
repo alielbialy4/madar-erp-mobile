@@ -162,12 +162,17 @@ export const orderingAPI = {
     return (await apiClient.post(`/ordering/requests/${id}/sync-delivery`)).data.data as StaffOrderingRequest;
   },
 
-  async getSettings(branchId?: string | null): Promise<{ data: OrderingSettings; meta: { feature_enabled?: boolean; branch_id?: string | null } }> {
+  async getSettings(branchId?: string | null): Promise<{ data: OrderingSettings; meta: { feature_enabled?: boolean; branch_id?: string | null; public_origin?: string | null } }> {
     const res = await apiClient.get('/ordering/settings', branchHeader(branchId));
     return {
       data: (res.data?.data ?? {}) as OrderingSettings,
-      meta: (res.data?.meta ?? {}) as { feature_enabled?: boolean; branch_id?: string | null },
+      meta: (res.data?.meta ?? {}) as { feature_enabled?: boolean; branch_id?: string | null; public_origin?: string | null },
     };
+  },
+
+  async previewMenu(branchId?: string | null): Promise<Record<string, unknown>> {
+    const res = await apiClient.get('/ordering/settings/preview-menu', branchHeader(branchId));
+    return (res.data?.data ?? res.data ?? {}) as Record<string, unknown>;
   },
 
   async updateSettings(

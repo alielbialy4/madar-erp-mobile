@@ -34,9 +34,15 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { cartTotals, usePosStore } from '@/store/posStore';
-import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SalePayload, LayawayTerms } from '@/types/api';
+import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SaleCustomerSnapshot, SalePayload, LayawayTerms } from '@/types/api';
 import type { ReceiptPrintPayload } from '@/types/printing';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
+import {
+  normalizeMaxPosManualDiscountPercent,
+  remainingInvoiceManualDiscount,
+} from '@/utils/posManualDiscountCap';
+import { resolveProductScanMatch } from '@/utils/posBarcodeScan';
+import { storageDelete, storageGet, storageSet } from '@/services/storage';
 import { money } from '@/utils/format';
 import { createUuid } from '@/utils/uuid';
 import { ModifierPickerSheet } from './ModifierPickerSheet';
@@ -143,7 +149,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const coupons = usePosStore((state) => state.coupons);
   const promotions = usePosStore((state) => state.promotions);
   const deliveryZones = usePosStore((state) => state.deliveryZones);
+  const deliveryZonesKnown = usePosStore((state) => state.deliveryZonesKnown);
   const financialAccounts = usePosStore((state) => state.financialAccounts);
+  const salesChannels = usePosStore((state) => state.salesChannels);
+  const salesChannelsEnabled = usePosStore((state) => state.salesChannelsEnabled);
+  const selectedSalesChannelId = usePosStore((state) => state.selectedSalesChannelId);
+  const setSelectedSalesChannelId = usePosStore((state) => state.setSelectedSalesChannelId);
   const catalogSettings = usePosStore((state) => state.catalogSettings);
   const loadCatalog = usePosStore((state) => state.loadCatalog);
   const addProduct = usePosStore((state) => state.addProduct);
@@ -184,6 +195,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [deliveryZoneId, setDeliveryZoneId] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryPhone, setDeliveryPhone] = useState('');
+  const [customerAddressId, setCustomerAddressId] = useState<string | null>(null);
+  const [offlineCustomerSnapshot, setOfflineCustomerSnapshot] = useState<SaleCustomerSnapshot | null>(null);
+  const [manualDeliveryFee, setManualDeliveryFee] = useState('');
+  const [deliveryFeeOverrideReason, setDeliveryFeeOverrideReason] = useState('');
+  const [externalOrderReference, setExternalOrderReference] = useState('');
   const [deliveryCollectionMethod, setDeliveryCollectionMethod] = useState<'cashier' | 'driver'>('cashier');
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
   const [posNotice, setPosNotice] = useState<string | null>(null);
@@ -242,6 +258,38 @@ export function POSScreen({ navigation }: { navigation: any }) {
     void getLocallyOccupiedTables().then(setLocallyOccupiedIds).catch(() => {});
   }, [tablesOpen]);
 
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
+  const pendingTakeawayStorageKey = useMemo(
+    () =>
+      activeBranch?.id && user?.id
+        ? `madar.pos.pending_takeaway_working.${tenantSlug ?? 'default'}.${activeBranch.id}.${user.id}`
+        : null,
+    [activeBranch?.id, tenantSlug, user?.id],
+  );
+
+  useEffect(() => {
+    if (!pendingTakeawayStorageKey) return;
+    let cancelled = false;
+    void storageGet<PendingTakeawaySale>(pendingTakeawayStorageKey)
+      .then((saved) => {
+        if (cancelled || !saved?.id) return;
+        setActivePendingTakeaway((curr) => curr ?? saved);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingTakeawayStorageKey]);
+
+  useEffect(() => {
+    if (!pendingTakeawayStorageKey) return;
+    if (activePendingTakeaway?.id) {
+      void storageSet(pendingTakeawayStorageKey, activePendingTakeaway).catch(() => {});
+    } else {
+      void storageDelete(pendingTakeawayStorageKey).catch(() => {});
+    }
+  }, [activePendingTakeaway, pendingTakeawayStorageKey]);
+
   const clearCartContext = useCallback(() => {
     clearCart();
     setManualDiscount('');
@@ -250,6 +298,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setCouponCode('');
     setCouponMessage(null);
     setActivePendingTakeaway(null);
+    setCustomerAddressId(null);
+    setOfflineCustomerSnapshot(null);
+    setManualDeliveryFee('');
+    setDeliveryFeeOverrideReason('');
+    setExternalOrderReference('');
   }, [clearCart, setAppliedCoupon]);
 
   const restoreCartContext = useCallback(
@@ -292,11 +345,28 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const orderType: PosOrderType = selectedTable ? 'dine_in' : needsDelivery ? 'delivery' : 'takeaway';
   const allowManualDiscount = posAllowsDiscount(catalogSettings);
   const allowCoupons = posAllowsCoupon(catalogSettings);
+  const selectedSalesChannel = useMemo(
+    () => (selectedSalesChannelId ? salesChannels.find((ch) => ch.id === selectedSalesChannelId) ?? null : null),
+    [salesChannels, selectedSalesChannelId],
+  );
+  const platformManagedDelivery =
+    Boolean(selectedSalesChannel) &&
+    orderType === 'delivery' &&
+    selectedSalesChannel?.delivery_responsibility !== 'restaurant';
+  const manualDiscountCapPercent = useMemo(
+    () => normalizeMaxPosManualDiscountPercent(catalogSettings.max_pos_manual_discount_percent),
+    [catalogSettings.max_pos_manual_discount_percent],
+  );
   const deliveryFee = useMemo(() => {
-    if (selectedTable || !needsDelivery || !deliveryZoneId) return 0;
+    if (selectedTable || !needsDelivery || platformManagedDelivery) return 0;
+    if (manualDeliveryFee.trim() !== '') {
+      const parsed = Number(manualDeliveryFee);
+      if (Number.isFinite(parsed) && parsed >= 0) return Math.round(parsed * 100) / 100;
+    }
+    if (!deliveryZoneId) return 0;
     const zone = deliveryZones.find((z) => String(z.id) === deliveryZoneId);
     return zone ? Number(zone.delivery_fee ?? 0) || 0 : 0;
-  }, [selectedTable, needsDelivery, deliveryZoneId, deliveryZones]);
+  }, [selectedTable, needsDelivery, platformManagedDelivery, manualDeliveryFee, deliveryZoneId, deliveryZones]);
   const maxManualDiscountable = useMemo(() => {
     if (!allowManualDiscount) return 0;
     const preview = computePosCheckoutTotals({
@@ -311,7 +381,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
       orderType,
       deliveryFee,
     });
-    return Math.max(0, preview.gross - preview.promotionDiscount - preview.couponDiscount);
+    const subtotalLimit = Math.max(0, preview.gross - preview.promotionDiscount - preview.couponDiscount);
+    const capRemaining = remainingInvoiceManualDiscount({
+      eligibleBase: preview.lineGross,
+      capPercent: manualDiscountCapPercent,
+      lineManualDiscount: preview.lineDiscount,
+    });
+    return capRemaining != null ? Math.min(subtotalLimit, capRemaining) : subtotalLimit;
   }, [
     allowManualDiscount,
     cart,
@@ -322,6 +398,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     appliedCoupon,
     orderType,
     deliveryFee,
+    manualDiscountCapPercent,
   ]);
 
   const handleManualDiscountPercentChange = useCallback(
@@ -953,72 +1030,31 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setPosNotice(tx('أدخل الباركود أو امسحه في خانة البحث للإضافة المباشرة.'));
         return;
       }
-      const lower = code.toLowerCase();
-      const findByBarcode = (list: Product[]) => {
-        let foundProduct: Product | undefined;
-        let foundUnitId: number | null = null;
-        let foundUnitName: string | null = null;
-        for (const product of list) {
-          if (String(product.barcode ?? '').trim().toLowerCase() === lower) {
-            foundProduct = product;
-            break;
-          }
-          if (
-            (product.barcodes ?? []).some((b) => {
-              const val = b && typeof b === 'object' ? (b as { barcode?: unknown }).barcode : b;
-              return String(val ?? '').trim().toLowerCase() === lower;
-            })
-          ) {
-            foundProduct = product;
-            break;
-          }
-          const matchedUnit = (product.units ?? []).find(
-            (u) => String(u.barcode ?? '').trim().toLowerCase() === lower,
-          );
-          if (matchedUnit) {
-            foundProduct = product;
-            foundUnitId = matchedUnit.id;
-            foundUnitName = matchedUnit.name;
-            break;
-          }
-          const matchedVariant = (product.variants ?? []).find(
-            (v) =>
-              String((v as { barcode?: unknown }).barcode ?? '').trim().toLowerCase() === lower ||
-              String(v.sku ?? '').trim().toLowerCase() === lower,
-          );
-          if (matchedVariant) {
-            foundProduct = product;
-            break;
-          }
-        }
-        return { foundProduct, foundUnitId, foundUnitName };
-      };
 
-      let {
-        foundProduct: matchedProduct,
-        foundUnitId: matchedUnitId,
-        foundUnitName: matchedUnitName,
-      } = findByBarcode(products);
-
-      if (!matchedProduct && isOnline) {
+      let resolution = resolveProductScanMatch(products, code);
+      if (resolution.status === 'not_found' && isOnline) {
         try {
           await loadCatalog();
-          const refreshed = findByBarcode(usePosStore.getState().products);
-          matchedProduct = refreshed.foundProduct;
-          matchedUnitId = refreshed.foundUnitId;
-          matchedUnitName = refreshed.foundUnitName;
+          resolution = resolveProductScanMatch(usePosStore.getState().products, code);
         } catch {
           /* ignore online refresh error */
         }
       }
 
-      if (!matchedProduct) {
+      if (resolution.status === 'ambiguous') {
+        toast.show(tx('يوجد أكثر من منتج أو وحدة بنفس الباركود — ابحث بالاسم للاختيار الدقيق.'), 'warning');
+        return;
+      }
+      if (resolution.status === 'not_found') {
         toast.show(tx('لم يتم العثور على منتج مطابق لهذا الباركود.'), 'warning');
         return;
       }
 
+      const { product: matchedProduct, unitId: matchedUnitId, unitName: matchedUnitName, variant: matchedVariant } =
+        resolution;
       setQuery('');
-      if (productHasVariants(matchedProduct)) {
+
+      if (productHasVariants(matchedProduct) && !matchedVariant) {
         setVariantUnitId(matchedUnitId);
         setVariantProduct(matchedProduct);
         setVariantOpen(true);
@@ -1027,14 +1063,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
       if (productHasOptions(matchedProduct)) {
         setModifierUnitId(matchedUnitId);
         setModifierProduct(matchedProduct);
-        setModifierVariant(null);
+        setModifierVariant(matchedVariant);
         setModifierOpen(true);
         return;
       }
-      addProduct(matchedProduct, undefined, undefined, matchedUnitId);
+      addProduct(matchedProduct, undefined, matchedVariant, matchedUnitId);
+      const suffixParts = [matchedVariant?.name, matchedUnitName].filter(Boolean);
       setPosNotice(
-        matchedUnitName
-          ? `تمت إضافة: ${matchedProduct.name} (${matchedUnitName})`
+        suffixParts.length > 0
+          ? `تمت إضافة: ${matchedProduct.name} (${suffixParts.join(' · ')})`
           : `تمت إضافة: ${matchedProduct.name}`,
       );
     },
@@ -1163,13 +1200,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (!Number.isFinite(termMonths) || termMonths < 1) return null;
     if (!layawayFirstDueDate.trim()) return null;
     return {
-      base_total: checkoutTotals.totalBeforeLoyalty,
+      base_total: Math.round((checkoutTotals.afterDiscount + checkoutTotals.tax) * 100) / 100,
       markup_percent: parseFloat(layawayMarkupPercent) || 0,
       term_months: termMonths,
       down_payment_amount: Number(paid) || 0,
       first_due_date: layawayFirstDueDate.trim(),
     };
-  }, [paymentType, layawayTermMonths, layawayMarkupPercent, layawayFirstDueDate, paid, checkoutTotals.totalBeforeLoyalty]);
+  }, [paymentType, layawayTermMonths, layawayMarkupPercent, layawayFirstDueDate, paid, checkoutTotals.afterDiscount, checkoutTotals.tax]);
 
   const validateGiftCard = async () => {
     if (!isOnline) {
@@ -1286,8 +1323,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
         return;
       }
     }
-    if (needsDelivery) {
-      if (!selectedCustomer) {
+    if (needsDelivery && !platformManagedDelivery) {
+      if (!selectedCustomer && !offlineCustomerSnapshot?.phone?.trim()) {
         setCheckoutMessage(tx('يجب اختيار عميل قبل التوصيل.'));
         return;
       }
@@ -1296,9 +1333,19 @@ export function POSScreen({ navigation }: { navigation: any }) {
         return;
       }
       const deliveryPhoneReady =
-        deliveryPhone.trim() || (selectedCustomer.phone ? String(selectedCustomer.phone).trim() : '');
+        deliveryPhone.trim() ||
+        (selectedCustomer?.phone ? String(selectedCustomer.phone).trim() : '') ||
+        (offlineCustomerSnapshot?.phone ? offlineCustomerSnapshot.phone.trim() : '');
       if (!deliveryPhoneReady) {
         setCheckoutMessage(tx('أدخل هاتف التوصيل.'));
+        return;
+      }
+      if (!deliveryZonesKnown) {
+        setCheckoutMessage(tx('تعذر التحقق من مناطق التوصيل لهذا الفرع. حدّث الكتالوج أولاً.'));
+        return;
+      }
+      if (deliveryZones.length > 0 && !deliveryZoneId) {
+        setCheckoutMessage(tx('اختر منطقة التوصيل أولاً.'));
         return;
       }
     }
@@ -1379,10 +1426,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
         deliveryFee: needsDelivery ? deliveryFee : 0,
         deliveryAddress: needsDelivery ? deliveryAddress.trim() : undefined,
         deliveryPhone: needsDelivery
-          ? (deliveryPhone.trim() || (selectedCustomer?.phone ? String(selectedCustomer.phone).trim() : undefined))
+          ? (deliveryPhone.trim() ||
+              (selectedCustomer?.phone ? String(selectedCustomer.phone).trim() : undefined) ||
+              offlineCustomerSnapshot?.phone?.trim())
           : undefined,
         deliveryZoneId: needsDelivery ? deliveryZoneId || null : null,
+        customerAddressId: needsDelivery ? customerAddressId : null,
+        customerSnapshot: !selectedCustomer && offlineCustomerSnapshot ? offlineCustomerSnapshot : null,
+        deliveryFeeOverrideReason:
+          needsDelivery && manualDeliveryFee.trim() !== '' ? deliveryFeeOverrideReason.trim() || null : null,
         deliveryCollectionMethod: needsDelivery ? deliveryCollectionMethod : undefined,
+        salesChannelId: selectedSalesChannelId,
+        externalOrderReference: selectedSalesChannelId ? externalOrderReference.trim() || null : null,
         diningTableId: selectedTable?.id ?? null,
         tableName: selectedTable?.name ?? null,
         shiftId: shift?.id ?? null,
@@ -1446,6 +1501,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setDeliveryZoneId('');
       setDeliveryAddress('');
       setDeliveryPhone('');
+      setCustomerAddressId(null);
+      setOfflineCustomerSnapshot(null);
+      setManualDeliveryFee('');
+      setDeliveryFeeOverrideReason('');
+      setExternalOrderReference('');
       setSplitLines([]);
       setLoyaltyPointsInput('');
       setGiftCardCode('');
@@ -2208,10 +2268,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
             setDeliveryZoneId('');
             setDeliveryAddress('');
             setDeliveryPhone('');
+            setCustomerAddressId(null);
+            setOfflineCustomerSnapshot(null);
+            setManualDeliveryFee('');
+            setDeliveryFeeOverrideReason('');
             setDeliveryCollectionMethod('cashier');
           }
         }}
         deliveryZones={deliveryZones}
+        deliveryZonesKnown={deliveryZonesKnown}
         deliveryZoneId={deliveryZoneId}
         onDeliveryZoneChange={setDeliveryZoneId}
         deliveryAddress={deliveryAddress}
@@ -2219,6 +2284,14 @@ export function POSScreen({ navigation }: { navigation: any }) {
         deliveryPhone={deliveryPhone}
         onDeliveryPhoneChange={setDeliveryPhone}
         deliveryFee={deliveryFee}
+        customerAddressId={customerAddressId}
+        onCustomerAddressIdChange={setCustomerAddressId}
+        offlineCustomerSnapshot={offlineCustomerSnapshot}
+        onOfflineCustomerSnapshotChange={setOfflineCustomerSnapshot}
+        manualDeliveryFee={manualDeliveryFee}
+        onManualDeliveryFeeChange={setManualDeliveryFee}
+        deliveryFeeOverrideReason={deliveryFeeOverrideReason}
+        onDeliveryFeeOverrideReasonChange={setDeliveryFeeOverrideReason}
         deliveryCollectionMethod={deliveryCollectionMethod}
         onDeliveryCollectionMethodChange={(mode) => {
           setDeliveryCollectionMethod(mode);
@@ -2228,6 +2301,14 @@ export function POSScreen({ navigation }: { navigation: any }) {
             setPaymentType('cash');
           }
         }}
+        salesChannelsEnabled={salesChannelsEnabled}
+        salesChannels={salesChannels}
+        selectedSalesChannelId={selectedSalesChannelId}
+        onSelectedSalesChannelChange={setSelectedSalesChannelId}
+        externalOrderReference={externalOrderReference}
+        onExternalOrderReferenceChange={setExternalOrderReference}
+        manualDiscountCapPercent={manualDiscountCapPercent}
+        maxInvoiceManualDiscount={maxManualDiscountable}
       />
 
       <ModifierPickerSheet
@@ -2235,6 +2316,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         product={modifierProduct}
         variant={modifierVariant}
         unitId={modifierUnitId}
+        salesChannelId={selectedSalesChannelId}
         onClose={() => {
           setModifierOpen(false);
           setModifierProduct(null);
@@ -2254,6 +2336,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
             : null
         }
         allowManualDiscount={allowManualDiscount}
+        salesChannelId={selectedSalesChannelId}
+        maxLineManualDiscount={
+          editingLine && manualDiscountCapPercent != null
+            ? remainingInvoiceManualDiscount({
+                eligibleBase: checkoutTotals.lineGross,
+                capPercent: manualDiscountCapPercent,
+                lineManualDiscount:
+                  Math.max(0, checkoutTotals.lineDiscount - (editingLine.line.discount || 0)) +
+                  manualDiscountAmount,
+              })
+            : null
+        }
         onClose={() => setEditingLine(null)}
         onSave={updateLineDetails}
       />
@@ -2412,6 +2506,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           manualDiscount={manualDiscountAmount}
           appliedCoupon={appliedCoupon}
           cartTotal={effectiveTotal}
+          orderType={orderType}
           onClose={() => setHoldCartsOpen(false)}
           onRestore={(data) => {
             restoreCartContext({

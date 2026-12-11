@@ -2,29 +2,46 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppListItem } from '@/components/ui';
+import { AppBadge, AppButton, AppInput, AppListItem } from '@/components/ui';
 import { AttentionBand, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { flexRow, textStart } from '@/constants/layout';
-import { ConfirmDialog } from '@/components/feedback';
-import { syncAll } from '@/services/sync/syncService';
+import { AppBanner } from '@/components/feedback';
+import { AppBottomSheet } from '@/components/layout';
+import { FailedPosOrdersSheet } from '@/components/layout/header/FailedPosOrdersSheet';
+import { syncAPI } from '@/api/sync';
+import { syncAll } from '@/services/sync/syncEngine';
 import { countByStatus, getPendingOrders, removePendingOrders, retryFailedOrders } from '@/services/offline/posOrders';
 import type { OfflinePosOrderRecord } from '@/types/offline';
+import { useAuthStore } from '@/store/authStore';
 import { usePrintStore } from '@/store/printStore';
 import { usePosStore } from '@/store/posStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { useColors } from '@/hooks/useColors';
+import { hasPermission } from '@/utils/permissions';
+import { shouldRetryOfflineConflict } from '@/utils/offlineSyncConflictPolicy';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { dateText, money, numberText } from '@/utils/format';
 
 export function SyncStatusScreen() {
   const c = useColors();
+  const user = useAuthStore((s) => s.user);
+  const canSuperviseRecovery = useMemo(
+    () =>
+      Boolean(
+        user?.is_super_admin ||
+          hasPermission(user, ['resolve_offline_financial_conflict', 'manage_shifts', 'access_admin_routes']),
+      ),
+    [user],
+  );
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [failedCount, setFailedCount] = useState(0);
   const [clearConfirm, setClearConfirm] = useState(false);
   const [clearOrderId, setClearOrderId] = useState<string | null>(null);
+  const [dismissReason, setDismissReason] = useState('');
+  const [recoverySheetOpen, setRecoverySheetOpen] = useState(false);
   const [orders, setOrders] = useState<OfflinePosOrderRecord[]>([]);
   const [clearing, setClearing] = useState(false);
   const isOnline = useNetworkStore((s) => s.isOnline);
@@ -67,7 +84,7 @@ export function SyncStatusScreen() {
     setSyncing(true);
     setResult(null);
     try {
-      const res = await syncAll();
+      const res = await syncAll({ clearAuthQuarantine: true });
       setResult(`تم مزامنة ${numberText(res.pushed)} طلب بنجاح.${res.errors.length > 0 ? ` أخطاء: ${res.errors.join(' | ')}` : ''}`);
       await refreshPendingOrders();
       await loadPending();
@@ -79,14 +96,31 @@ export function SyncStatusScreen() {
   };
 
   const handleClearFailed = async () => {
+    if (!canSuperviseRecovery || dismissReason.trim().length < 3) return;
     setClearing(true);
     try {
-      const orders = await getPendingOrders();
-      const failedIds = new Set(orders.filter((o) => o.status === 'failed').map((o) => o.client_uuid));
+      const currentOrders = await getPendingOrders();
+      const failedList = currentOrders.filter((o) => o.status === 'failed');
+      const failedIds = new Set(failedList.map((o) => o.client_order_id));
+      if (isOnline && failedList.length > 0) {
+        try {
+          await syncAPI.logDismissedFailedSync(
+            {
+              client_uuids: failedList.map((o) => o.client_uuid),
+              action: 'supervised_bulk_dismiss',
+              reason: dismissReason.trim(),
+            },
+            failedList[0]?.branch_id,
+          );
+        } catch {
+          /* best-effort audit */
+        }
+      }
       await removePendingOrders(failedIds);
       await refreshPendingOrders();
       await loadPending();
-      setResult(failedIds.size > 0 ? `تم حذف ${numberText(failedIds.size)} طلب فاشل` : 'لا توجد طلبات فاشلة للحذف');
+      setDismissReason('');
+      setResult(failedIds.size > 0 ? `تم استبعاد ${numberText(failedIds.size)} طلب متعارض مع توثيق السبب` : 'لا توجد طلبات فاشلة للحذف');
     } finally {
       setClearing(false);
       setClearConfirm(false);
@@ -94,13 +128,34 @@ export function SyncStatusScreen() {
   };
 
   const handleClearOneFailed = async () => {
-    if (!clearOrderId) return;
+    if (!clearOrderId || !canSuperviseRecovery || dismissReason.trim().length < 3) return;
     setClearing(true);
     try {
+      const target = orders.find((o) => o.client_order_id === clearOrderId);
+      if (isOnline && target) {
+        try {
+          await syncAPI.cancelOfflineOrder(target.client_uuid, dismissReason.trim(), target.branch_id);
+        } catch {
+          /* optional */
+        }
+        try {
+          await syncAPI.logDismissedFailedSync(
+            {
+              client_uuids: [target.client_uuid],
+              action: 'supervised_dismiss',
+              reason: dismissReason.trim(),
+            },
+            target.branch_id,
+          );
+        } catch {
+          /* best-effort audit */
+        }
+      }
       await removePendingOrders(new Set([clearOrderId]));
       await refreshPendingOrders();
       await loadPending();
-      setResult('تم حذف الطلب الفاشل بعد التأكيد');
+      setDismissReason('');
+      setResult('تم استبعاد الطلب المتعارض وتوثيق السبب في سجل التدقيق');
     } finally {
       setClearing(false);
       setClearOrderId(null);
@@ -191,8 +246,25 @@ export function SyncStatusScreen() {
           {result ? <Text style={styles.resultText}>{result}</Text> : null}
           <View style={styles.actions}>
             <AppButton title="مزامنة الآن" onPress={handleSync} loading={syncing} disabled={!isOnline} />
-            <AppButton title="إعادة محاولة الفاشلة" variant="outline" onPress={handleRetryFailed} loading={syncing} disabled={!isOnline || failedCount === 0} />
-            <AppButton title="حذف الطلبات الفاشلة" variant="danger" onPress={() => setClearConfirm(true)} disabled={failedCount === 0} />
+            {failedCount > 0 ? (
+              <AppButton
+                title="مراجعة واستعادة الطلبات المتعارضة"
+                variant="secondary"
+                onPress={() => setRecoverySheetOpen(true)}
+              />
+            ) : null}
+            <AppButton title="إعادة محاولة المسموح بها" variant="outline" onPress={handleRetryFailed} loading={syncing} disabled={!isOnline || failedCount === 0} />
+            {canSuperviseRecovery ? (
+              <AppButton
+                title="استبعاد الطلبات الفاشلة (بإشراف)"
+                variant="danger"
+                onPress={() => {
+                  setDismissReason('');
+                  setClearConfirm(true);
+                }}
+                disabled={failedCount === 0}
+              />
+            ) : null}
           </View>
         </MadarSurface>
       </MadarSection>
@@ -217,43 +289,104 @@ export function SyncStatusScreen() {
                 </Text>
                 <View style={styles.failedActions}>
                   <AppButton
-                    title="إعادة المحاولة"
-                    variant="secondary"
+                    title="فحص واستعادة"
+                    variant="primary"
                     size="sm"
-                    onPress={() => void handleRetryOne(order)}
+                    onPress={() => setRecoverySheetOpen(true)}
                     disabled={!isOnline || syncing}
                   />
-                  <AppButton
-                    title="حذف هذا الطلب"
-                    variant="danger"
-                    size="sm"
-                    onPress={() => setClearOrderId(order.client_order_id)}
-                    disabled={syncing || clearing}
-                  />
+                  {shouldRetryOfflineConflict(order.conflict_code, order.allowed_actions) ? (
+                    <AppButton
+                      title="إعادة المحاولة"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => void handleRetryOne(order)}
+                      disabled={!isOnline || syncing}
+                    />
+                  ) : null}
+                  {canSuperviseRecovery ? (
+                    <AppButton
+                      title="استبعاد بإشراف"
+                      variant="danger"
+                      size="sm"
+                      onPress={() => {
+                        setDismissReason('');
+                        setClearOrderId(order.client_order_id);
+                      }}
+                      disabled={syncing || clearing}
+                    />
+                  ) : null}
                 </View>
               </View>
             ))}
           </MadarSurface>
         </MadarSection>
       ) : null}
-      <ConfirmDialog
+      <FailedPosOrdersSheet
+        visible={recoverySheetOpen}
+        onClose={() => setRecoverySheetOpen(false)}
+        onChanged={() => void loadPending()}
+      />
+      <AppBottomSheet
         visible={clearConfirm}
-        title="حذف الطلبات الفاشلة"
-        message="سيتم حذف جميع الطلبات الفاشلة نهائياً. هل أنت متأكد؟"
-        confirmLabel="حذف"
-        onConfirm={handleClearFailed}
-        onCancel={() => setClearConfirm(false)}
-        loading={clearing}
-      />
-      <ConfirmDialog
+        onClose={() => !clearing && setClearConfirm(false)}
+        title="استبعاد إشرافي للطلبات الفاشلة"
+        size="form"
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppBanner
+            tone="danger"
+            message="يُسجّل استبعاد الطلبات المتعارضة في سجل التدقيق المالي ويتطلب سبباً موثقاً."
+          />
+          <AppInput
+            label="سبب الاستبعاد *"
+            value={dismissReason}
+            onChangeText={setDismissReason}
+            placeholder="أدخل سبب الاستبعاد (3 أحرف على الأقل)"
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إلغاء" variant="outline" style={{ flex: 1 }} onPress={() => setClearConfirm(false)} disabled={clearing} />
+            <AppButton
+              title="تأكيد الاستبعاد"
+              variant="danger"
+              style={{ flex: 1 }}
+              loading={clearing}
+              disabled={dismissReason.trim().length < 3}
+              onPress={() => void handleClearFailed()}
+            />
+          </View>
+        </View>
+      </AppBottomSheet>
+      <AppBottomSheet
         visible={clearOrderId !== null}
-        title="حذف طلب فاشل"
-        message="سيتم حذف هذا الطلب المحلي الفاشل نهائياً. استخدم هذا فقط بعد معالجة سبب الرفض أو إعادة إدخال البيع يدوياً."
-        confirmLabel="حذف"
-        onConfirm={handleClearOneFailed}
-        onCancel={() => setClearOrderId(null)}
-        loading={clearing}
-      />
+        onClose={() => !clearing && setClearOrderId(null)}
+        title="استبعاد إشرافي لطلب متعارض"
+        size="form"
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppBanner
+            tone="danger"
+            message="استخدم الاستبعاد فقط بعد معالجة سبب الرفض أو قيد البيع يدوياً."
+          />
+          <AppInput
+            label="سبب الاستبعاد *"
+            value={dismissReason}
+            onChangeText={setDismissReason}
+            placeholder="أدخل سبب الاستبعاد (3 أحرف على الأقل)"
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إلغاء" variant="outline" style={{ flex: 1 }} onPress={() => setClearOrderId(null)} disabled={clearing} />
+            <AppButton
+              title="تأكيد الاستبعاد"
+              variant="danger"
+              style={{ flex: 1 }}
+              loading={clearing}
+              disabled={dismissReason.trim().length < 3}
+              onPress={() => void handleClearOneFailed()}
+            />
+          </View>
+        </View>
+      </AppBottomSheet>
     </AppScreen>
   );
 }

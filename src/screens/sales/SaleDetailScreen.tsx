@@ -15,7 +15,7 @@ import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSess
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { Sale } from '@/types/api';
-import { calendarDateText, dateText, money, numberText } from '@/utils/format';
+import { calendarDateText, dateText, money, normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
 import { extractArray, extractData } from '@/utils/data';
@@ -487,6 +487,22 @@ export function SaleDetail({
           { label: 'الفرع', value: (item) => (item as { branch?: { name?: string } }).branch?.name ?? '—' },
           { label: 'الكاشير', value: (item) => (item as { user?: { name?: string } }).user?.name ?? '—' },
           { label: 'طريقة الدفع', value: (item) => paymentTypeLabel(item.payment_type) },
+          {
+            label: 'قناة البيع',
+            value: (item) =>
+              String(
+                (item as { sales_channel?: { name?: string | null }; sales_channel_name?: string | null }).sales_channel
+                  ?.name ??
+                  (item as { sales_channel_name?: string | null }).sales_channel_name ??
+                  'بيع مباشر',
+              ),
+          },
+          {
+            label: 'رقم الطلب الخارجي',
+            value: (item) =>
+              String((item as { external_order_reference?: string | null }).external_order_reference || '—'),
+            ltr: true,
+          },
           { label: 'الحالة', value: (item) => saleStatusLabel(item.status) },
           { label: 'الإجمالي', value: (item) => money(item.total ?? 0) },
           { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
@@ -519,7 +535,7 @@ export function SaleDetail({
               statusLabel={saleStatusLabel(sale.status)}
               statusTone={saleStatusBadgeTone(sale.status)}
               amount={sale.total ?? 0}
-              currency="ج.م"
+              currency={normalizeCurrencyLabel((sale as { currency?: string | null }).currency)}
             />
             {sale.refund_blocked_by_driver_cash === true ? (
               <AppBanner tone="warning" message="الاسترداد متوقف مؤقتاً حتى تسوية عهدة النقد لدى مندوب التوصيل." />

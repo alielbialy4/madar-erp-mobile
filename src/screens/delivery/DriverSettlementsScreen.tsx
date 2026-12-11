@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Share, View } from 'react-native';
+import * as Print from 'expo-print';
 import {
   driverSettlementsAPI,
   type DriverSettlementDepositContext,
@@ -47,7 +48,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   const branches = useBranchStore((s) => s.branches);
   const isGlobalView = viewMode === 'global' || !activeBranch?.id;
   const branchId = activeBranch?.id ?? null;
-  const [ctxBranchId, setCtxBranchId] = useState<string>(branchId ?? (branches[0]?.id ? String(branches[0].id) : ''));
+  const [ctxBranchId, setCtxBranchId] = useState<string>(branchId ?? '');
   const effectiveCreateBranchId = branchId ?? (ctxBranchId || null);
   const resolvedCreateBranch =
     activeBranch ?? branches.find((b) => String(b.id) === String(effectiveCreateBranchId)) ?? null;
@@ -67,8 +68,8 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     if (branchId) setCtxBranchId(branchId);
-    else if (!ctxBranchId && branches[0]?.id) setCtxBranchId(String(branches[0].id));
-  }, [branchId, branches, ctxBranchId]);
+    else setCtxBranchId('');
+  }, [branchId]);
 
   useEffect(() => {
     if (!effectiveCreateBranchId) {
@@ -156,6 +157,8 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   const [loadingUnsettled, setLoadingUnsettled] = useState(false);
   const [queueReloadSeq, setQueueReloadSeq] = useState(0);
   const [queueSearch, setQueueSearch] = useState('');
+  const [unsettledFromDate, setUnsettledFromDate] = useState('');
+  const [unsettledToDate, setUnsettledToDate] = useState('');
   const [varianceConfirmOpen, setVarianceConfirmOpen] = useState(false);
   const [drawerSessionId, setDrawerSessionId] = useState('');
   const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
@@ -206,10 +209,31 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     }
   }, []);
 
+  const printOrShareSettlementReceipt = async (row: Record<string, unknown>) => {
+    const driverName = asText((row.driver as Record<string, unknown>)?.name ?? row.driver_name, `مندوب #${asText(row.driver_id)}`);
+    const code = asText(row.settlement_code, `#${asText(row.id)}`);
+    const received = money(row.amount_received ?? 0);
+    const diff = Number(row.difference ?? 0);
+    const destType = String(row.deposit_destination_type ?? '');
+    const destLabel = destType === 'register_drawer' ? 'درج كاشير' : destType === 'vault' ? 'خزنة' : 'درج / خزنة';
+    const destName = asText(row.deposit_destination_name ?? (row.vault as Record<string, unknown>)?.name, destLabel);
+    const settledAt = dateText(asText(row.settled_at ?? row.created_at, new Date().toISOString()));
+    const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><style>body{font-family:sans-serif;padding:16px;direction:rtl}h2{margin:0 0 8px}.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #ccc}</style></head><body><h2>إيصال تسوية مندوب (${code})</h2><div class="row"><span>المندوب</span><strong>${driverName}</strong></div><div class="row"><span>التاريخ</span><span>${settledAt}</span></div><div class="row"><span>المبلغ المستلم</span><strong>${received}</strong></div><div class="row"><span>الفرق</span><span>${money(diff)}</span></div><div class="row"><span>وجهة الإيداع</span><span>${destLabel} — ${destName}</span></div></body></html>`;
+    try {
+      await Print.printAsync({ html });
+    } catch {
+      await Share.share({
+        message: `إيصال تسوية مندوب ${code}\nالمندوب: ${driverName}\nالتاريخ: ${settledAt}\nالمبلغ المستلم: ${received}\nوجهة الإيداع: ${destLabel} (${destName})`,
+      }).catch(() => {});
+    }
+  };
+
   const openCreate = async () => {
     setCreateOpen(true);
     setFormError(null);
     setQueueSearch('');
+    setUnsettledFromDate('');
+    setUnsettledToDate('');
     setVarianceConfirmOpen(false);
     setDriverId('');
     setRows([]);
@@ -222,7 +246,12 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     setDrawerBlocked(false);
     setLoadingUnsettled(false);
     idempotencyRef.current.current = null;
-    await loadQueueForBranch(effectiveCreateBranchId);
+    if (effectiveCreateBranchId) {
+      await loadQueueForBranch(effectiveCreateBranchId);
+    } else {
+      setQueueDrivers([]);
+      setDepositContext(null);
+    }
   };
 
   useEffect(() => {
@@ -232,6 +261,8 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
       .unsettled({
         driver_id: driverId,
         ...(effectiveCreateBranchId ? { branch_id: effectiveCreateBranchId } : {}),
+        ...(unsettledFromDate ? { date_from: unsettledFromDate } : {}),
+        ...(unsettledToDate ? { date_to: unsettledToDate } : {}),
       })
       .then((res) => {
         if (cancelled) return;
@@ -274,7 +305,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     return () => {
       cancelled = true;
     };
-  }, [createOpen, driverId, effectiveCreateBranchId, queueReloadSeq]);
+  }, [createOpen, driverId, effectiveCreateBranchId, queueReloadSeq, unsettledFromDate, unsettledToDate]);
 
   const applySelectedIds = (nextIds: string[]) => {
     setSelectedIds(nextIds);
@@ -290,6 +321,10 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   };
 
   const submit = async (confirmedVariance = false) => {
+    if (!effectiveCreateBranchId) {
+      setFormError('يجب اختيار فرع محدد قبل تسجيل تسوية المندوب.');
+      return;
+    }
     const moneyContext = buildDriverSettlementMoneyContext({
       shiftMode,
       depositTarget,
@@ -405,28 +440,59 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
         emptyCtaLabel={canManage ? 'تسوية جديدة' : undefined}
         onEmptyCta={canManage ? () => void openCreate() : undefined}
         keyExtractor={(row, index) => String(row.id ?? index)}
-        renderItem={({ item }) => (
-          <AppListItem
-            title={`مندوب ${asText((item.driver as Record<string, unknown>)?.name, String(item.driver_id ?? ''))}`}
-            subtitle={dateText(asText(item.created_at ?? item.settled_at, ''))}
-            meta={money(item.amount_received ?? 0)}
-            badge={<AppBadge label={`${asText(item.deliveries_count, '0')} طلب`} tone="neutral" />}
-          />
-        )}
+        renderItem={({ item }) => {
+          const destType = String(item.deposit_destination_type ?? '');
+          const destBadgeLabel =
+            destType === 'register_drawer' ? 'درج كاشير' : destType === 'vault' ? 'خزنة' : null;
+          return (
+            <AppListItem
+              title={`مندوب ${asText((item.driver as Record<string, unknown>)?.name, String(item.driver_id ?? ''))}`}
+              subtitle={[
+                dateText(asText(item.created_at ?? item.settled_at, '')),
+                asText(item.deposit_destination_name ?? (item.vault as Record<string, unknown>)?.name, ''),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              meta={money(item.amount_received ?? 0)}
+              badge={
+                <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'center' }}>
+                  {destBadgeLabel ? (
+                    <AppBadge label={destBadgeLabel} tone={destType === 'register_drawer' ? 'info' : 'neutral'} />
+                  ) : null}
+                  <AppBadge label={`${asText(item.deliveries_count, '0')} طلب`} tone="neutral" />
+                  <AppButton
+                    title="طباعة"
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => void printOrShareSettlementReceipt(item)}
+                  />
+                </View>
+              }
+            />
+          );
+        }}
       />
 
       <AppBottomSheet visible={createOpen} onClose={() => !busy && setCreateOpen(false)} title="تسوية مندوب">
         <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
           {isGlobalView && branches.length > 0 ? (
-            <AppSelect
-              label="الفرع *"
-              value={ctxBranchId}
-              options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
-              onChange={(val) => {
-                setCtxBranchId(val);
-                void loadQueueForBranch(val || null);
-              }}
-            />
+            <>
+              <AppSelect
+                label="الفرع *"
+                value={ctxBranchId}
+                options={[
+                  { label: 'اختر الفرع لتنفيذ التسوية...', value: '' },
+                  ...branches.map((b) => ({ label: b.name, value: String(b.id) })),
+                ]}
+                onChange={(val) => {
+                  setCtxBranchId(val);
+                  if (val) void loadQueueForBranch(val);
+                }}
+              />
+              {!effectiveCreateBranchId ? (
+                <AppBanner tone="warning" message="اختر الفرع أولاً لعرض طابور المندوبين وجهات الإيداع." />
+              ) : null}
+            </>
           ) : null}
           {queueDrivers.length > 3 ? (
             <AppInput
@@ -450,6 +516,20 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
               setDriverId(value);
             }}
           />
+
+          {driverId ? (
+            <AppDateRangePicker
+              title="فترة الطلبات غير المسوّاة (اختياري)"
+              fromDate={unsettledFromDate}
+              toDate={unsettledToDate}
+              onChangeFrom={setUnsettledFromDate}
+              onChangeTo={setUnsettledToDate}
+              onApplyRange={(from, to) => {
+                setUnsettledFromDate(from);
+                setUnsettledToDate(to);
+              }}
+            />
+          ) : null}
 
           <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={textStart}>الطلبات غير المسوّاة {loadingUnsettled ? '(جاري التحميل…)' : ''}</Text>
@@ -486,12 +566,22 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
             ) : null}
           </View>
 
-          <AppInput
-            label={`المبلغ المستلم (مستحق ${money(dueTotal)})`}
-            value={amountReceived}
-            onChangeText={setAmountReceived}
-            keyboardType="decimal-pad"
-          />
+          <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}>
+              <AppInput
+                label={`المبلغ المستلم (مستحق ${money(dueTotal)})`}
+                value={amountReceived}
+                onChangeText={setAmountReceived}
+                keyboardType="decimal-pad"
+              />
+            </View>
+            <AppButton
+              title="مطابقة المستحق"
+              size="sm"
+              variant="outline"
+              onPress={() => setAmountReceived(String(Number(dueTotal.toFixed(2))))}
+            />
+          </View>
 
           <View style={{ gap: spacing.xs }}>
             <Text style={{ ...textStart, fontWeight: '700' }}>وجهة الإيداع</Text>

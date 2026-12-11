@@ -85,12 +85,23 @@ export async function getPendingOrders(): Promise<OfflinePosOrderRecord[]> {
   );
 }
 
-/** Orders eligible for push: pending, failed (retry), and stuck syncing from a prior crash. */
+/**
+ * Orders eligible for background auto-push: ONLY `pending`, crash-recovered `syncing`,
+ * or server conflicts that explicitly advertise `retry_unchanged` in `allowed_actions`.
+ * Plain `failed` orders without an explicit server `retry_unchanged` permission must NOT
+ * be re-selected automatically every 60 seconds (stopping infinite retry storms).
+ */
 export async function getOrdersForSync(): Promise<OfflinePosOrderRecord[]> {
   const orders = await getPendingOrders();
-  return orders.filter((o) =>
-    o.status === 'pending' || o.status === 'syncing' ||
-    (o.status === 'failed' && shouldRetryOfflineConflict(o.conflict_code, o.allowed_actions)),
+  return orders.filter(
+    (o) =>
+      o.status === 'pending' ||
+      o.status === 'syncing' ||
+      (o.status === 'failed' &&
+        Boolean(o.conflict_code) &&
+        o.conflict_code !== 'POS_AUTH_REQUIRED' &&
+        o.conflict_code !== 'DELIVERY_ZONE_REQUIRED' &&
+        shouldRetryOfflineConflict(o.conflict_code, o.allowed_actions)),
   );
 }
 

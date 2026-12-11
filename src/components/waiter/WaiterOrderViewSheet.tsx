@@ -161,7 +161,47 @@ export function WaiterOrderViewSheet({
         )}
       </ScrollView>
 
-      <View style={[styles.summary, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
+      <View style={[styles.summary, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted, gap: 6 }]}>
+        {Number(order.subtotal ?? 0) > 0 && Number(order.subtotal ?? 0) !== Number(order.total ?? 0) ? (
+          <View style={styles.summaryRow}>
+            <Text style={{ color: c.textMuted, fontSize: typography.small }}>المجموع الفرعي</Text>
+            <Text style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
+              {money(order.subtotal)}
+            </Text>
+          </View>
+        ) : null}
+        {Number(order.promotion_discount ?? 0) > 0 ? (
+          <View style={styles.summaryRow}>
+            <Text style={{ color: c.success, fontSize: typography.small }}>خصم العروض</Text>
+            <Text style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
+              -{money(order.promotion_discount)}
+            </Text>
+          </View>
+        ) : null}
+        {Number(order.discount ?? 0) - Number(order.promotion_discount ?? 0) > 0.009 ? (
+          <View style={styles.summaryRow}>
+            <Text style={{ color: c.success, fontSize: typography.small }}>الخصم</Text>
+            <Text style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
+              -{money(Math.max(0, Number(order.discount ?? 0) - Number(order.promotion_discount ?? 0)))}
+            </Text>
+          </View>
+        ) : null}
+        {Number(order.tax ?? 0) > 0 ? (
+          <View style={styles.summaryRow}>
+            <Text style={{ color: c.textMuted, fontSize: typography.small }}>الضريبة</Text>
+            <Text style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
+              {money(order.tax)}
+            </Text>
+          </View>
+        ) : null}
+        {Number(order.service_charge ?? 0) > 0 ? (
+          <View style={styles.summaryRow}>
+            <Text style={{ color: c.textMuted, fontSize: typography.small }}>رسوم الخدمة</Text>
+            <Text style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
+              {money(order.service_charge)}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.summaryRow}>
           <Text style={{ color: c.textMuted, fontFamily: fonts.medium }}>الإجمالي</Text>
           <Text style={[styles.summaryTotal, { color: c.text }]}>{money(order.total ?? 0)}</Text>

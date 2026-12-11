@@ -9,6 +9,7 @@ import { TopProductsChart } from './TopProductsChart';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useLocaleStore } from '@/store/localeStore';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
@@ -65,6 +66,8 @@ export function GlobalDashboardView({
   onRetry,
 }: Props) {
   const c = useColors();
+  const { hasFeature } = usePermissions();
+  const inventoryEnabled = hasFeature('inventory');
   const language = useLocaleStore((s) => s.language);
   const copy =
     language === 'en'
@@ -183,7 +186,7 @@ export function GlobalDashboardView({
   );
 
   const attentionItems = [
-    lowStock.length > 0
+    inventoryEnabled && lowStock.length > 0
       ? {
           id: 'low-stock',
           title: `${numberText(lowStock.length)} ${copy.lowStockTitle}`,

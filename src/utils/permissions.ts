@@ -40,9 +40,20 @@ export function canAccessBranchOperationalDashboard(user: User | null | undefine
   );
 }
 
+export type DashboardBranchMode = 'operations' | 'cashier' | 'shortcuts';
+
+export function getDashboardBranchMode(
+  canAccessBranchOperational: boolean,
+  isCashier: boolean,
+): DashboardBranchMode {
+  if (canAccessBranchOperational) return 'operations';
+  return isCashier ? 'cashier' : 'shortcuts';
+}
+
 export function hasFeature(user: User | null | undefined, feature?: string): boolean {
   if (!feature) return true;
   if (!user) return false;
+  if (feature === 'intelligence') return true;
   // Tenant owners have unrestricted RBAC permissions (Backend User::isSuperAdmin() === true),
   // but remain bound by the tenant's SaaS subscription plan (EnsureTenantFeatureEnabled).
   const normalizedRoles = (user.roles ?? []).map((r) => r.toLowerCase().trim());

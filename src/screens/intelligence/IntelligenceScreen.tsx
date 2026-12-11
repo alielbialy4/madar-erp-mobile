@@ -162,8 +162,14 @@ function resolveAttentionCopy(
   obs: IntelligenceInsight,
   t: (key: string, opts?: Record<string, unknown>) => string,
 ): { title: string; body: string; ctaLabel: string; ctaKind: 'refunds' | 'discounts' | 'reconciliation' | 'channels' | 'sales' } {
-  const params = (obs.params ?? {}) as Record<string, unknown>;
-  if (obs.key === 'channel_decline') {
+  const rawParams = (obs.params ?? {}) as Record<string, unknown>;
+  const registerLabel = rawParams.register_label ?? rawParams.register;
+  const params: Record<string, unknown> = {
+    ...rawParams,
+    ...(registerLabel != null ? { register: registerLabel, register_label: registerLabel } : {}),
+  };
+  const keyLower = String(obs.key ?? '').toLowerCase();
+  if (keyLower === 'channel_decline') {
     const mode = String(params.service_mode ?? 'DINE_IN').toUpperCase();
     const title = t(`intelligence.attention.channel_decline.${mode}.title`, {
       defaultValue: t('intelligence.attention.generic.title', { defaultValue: 'تراجع في قناة البيع يحتاج مراجعة' }),
@@ -182,7 +188,7 @@ function resolveAttentionCopy(
       ctaKind: 'channels',
     };
   }
-  if (obs.key === 'refund_high') {
+  if (keyLower === 'refund_high' || keyLower === 'refund_rate_high') {
     const hasRates = params.baseline_rate != null && params.current_rate != null;
     const title = t('intelligence.attention.refund_high.title', {
       defaultValue: 'ارتفاع في قيمة المرتجعات',
@@ -197,7 +203,7 @@ function resolveAttentionCopy(
       ctaKind: 'refunds',
     };
   }
-  if (obs.key === 'discount_high') {
+  if (keyLower === 'discount_high' || keyLower === 'discount_rate_high') {
     const title = t('intelligence.attention.discount_high.title', {
       defaultValue: 'الخصومات أعلى من المعتاد',
     });
@@ -212,11 +218,11 @@ function resolveAttentionCopy(
       ctaKind: 'discounts',
     };
   }
-  if (obs.key === 'cash_variance') {
+  if (keyLower === 'cash_variance') {
     const title = t('intelligence.attention.cash_variance.title', {
       defaultValue: 'فرق نقدي يحتاج مراجعة',
     });
-    const body = params.register
+    const body = registerLabel
       ? t('intelligence.attention.cash_variance.body', { ...params, defaultValue: '' })
       : t('intelligence.attention.cash_variance.bodyNoRegister', { ...params, defaultValue: '' });
     return {
@@ -226,7 +232,7 @@ function resolveAttentionCopy(
       ctaKind: 'reconciliation',
     };
   }
-  if (obs.key === 'pace_behind') {
+  if (keyLower === 'pace_behind') {
     const title = t('intelligence.attention.pace_behind.title', {
       defaultValue: 'وتيرة المبيعات اليوم أقل من المعتاد',
     });
@@ -242,12 +248,17 @@ function resolveAttentionCopy(
     };
   }
   return {
-    title: t(`intelligence.attention.${obs.key}.title`, {
-      defaultValue: t('intelligence.attention.generic.title', { defaultValue: 'مؤشر يحتاج مراجعة' }),
+    title: t(`intelligence.attention.${keyLower}.title`, {
+      defaultValue: t(`intelligence.attention.${obs.key}.title`, {
+        defaultValue: t('intelligence.attention.generic.title', { defaultValue: 'مؤشر يحتاج مراجعة' }),
+      }),
     }),
-    body: t(`intelligence.attention.${obs.key}.body`, {
+    body: t(`intelligence.attention.${keyLower}.body`, {
       ...params,
-      defaultValue: t('intelligence.attention.generic.body', { defaultValue: 'يوجد مؤشر تشغيلي يستحق المراجعة.' }),
+      defaultValue: t(`intelligence.attention.${obs.key}.body`, {
+        ...params,
+        defaultValue: t('intelligence.attention.generic.body', { defaultValue: 'يوجد مؤشر تشغيلي يستحق المراجعة.' }),
+      }),
     }),
     ctaLabel: t('intelligence.attention.cta.details', { defaultValue: 'عرض التفاصيل' }),
     ctaKind: 'sales',
@@ -704,11 +715,20 @@ export function IntelligenceScreen({
   const topSelling = data?.sections?.product_movement?.payload?.top_selling ?? [];
   const risingProducts = data?.sections?.product_movement?.payload?.rising ?? [];
   const decliningProducts = data?.sections?.product_movement?.payload?.declining ?? [];
+  const categoryMovements =
+    data?.sections?.product_movement?.payload?.menu_performance?.categories ??
+    data?.sections?.product_movement?.payload?.categories ??
+    [];
+  const comparativeFindings =
+    data?.sections?.comparative_findings?.payload?.items ?? data?.comparative_findings ?? [];
+  const orderValueBuckets = data?.sections?.order_value_intelligence?.payload?.buckets ?? [];
+  const refundsDiscountsPayload = data?.sections?.refunds_discounts?.payload ?? null;
   const pairOpportunities = data?.sections?.basket_opportunity?.payload?.items ?? [];
   const hourlyActivity = data?.sections?.hourly_order_activity?.payload?.hours ?? [];
   const peakHourInfo = data?.sections?.hourly_order_activity?.payload?.peak_hour ?? null;
   const dataHealthState = data?.sections?.data_health?.state ?? null;
   const dataHealthPayload = data?.sections?.data_health?.payload ?? null;
+  const dataHealthCategories = Array.isArray(dataHealthPayload?.categories) ? dataHealthPayload.categories : [];
   const financialUnavailable = data?.sections?.financial_core?.state === 'DATA_UNAVAILABLE';
   const recommendations = useMemo(
     () =>
@@ -1028,7 +1048,9 @@ export function IntelligenceScreen({
                       </Text>
                     </View>
                   </View>
-                  {period === 'TODAY' ? (
+                  {period === 'TODAY' ||
+                  drivers?.reason === 'today_equivalent_cutoff_not_certified' ||
+                  drivers?.reason === 'partial_current_period_cutoff_not_certified' ? (
                     <View style={[flexRow, { justifyContent: 'flex-end' }]}>
                       <AppButton
                         title={t('intelligence.hero.viewLastCompleted', {
@@ -1084,6 +1106,46 @@ export function IntelligenceScreen({
                       <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
                         {`${t('reports.common.comparison.compareRangeLabel', { defaultValue: 'فترة المقارنة' })}: ${drivers.comparison_periods.previous_from} → ${drivers.comparison_periods.previous_to}`}
                       </Text>
+                    ) : null}
+                    {comparativeFindings.length > 0 ? (
+                      <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+                        {comparativeFindings.slice(0, 5).map((finding, idx) => {
+                          const titleText =
+                            finding.title ??
+                            finding.label ??
+                            t(`intelligence.findings.${String(finding.key ?? '').toLowerCase()}`, {
+                              ...(finding.params ?? {}),
+                              defaultValue: String(finding.key ?? `#${idx + 1}`),
+                            });
+                          const pctLabel = formatSignedPct(finding.percent_delta);
+                          return (
+                            <DenseRow
+                              key={`cf-${finding.id ?? finding.key ?? idx}`}
+                              primary={titleText}
+                              secondary={
+                                finding.share_pct != null
+                                  ? `${t('reports.metrics.share', { defaultValue: 'الحصة' })}: ${Number(finding.share_pct).toFixed(1)}%`
+                                  : undefined
+                              }
+                              status={
+                                pctLabel ? (
+                                  <AppBadge
+                                    label={pctLabel}
+                                    tone={(finding.percent_delta ?? 0) >= 0 ? 'success' : 'danger'}
+                                  />
+                                ) : undefined
+                              }
+                              trailing={
+                                finding.impact != null ? (
+                                  <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
+                                    {money(finding.impact)}
+                                  </Text>
+                                ) : undefined
+                              }
+                            />
+                          );
+                        })}
+                      </View>
                     ) : null}
                   </MadarSurface>
                 ) : null}
@@ -1391,6 +1453,79 @@ export function IntelligenceScreen({
                   </MadarSurface>
                 ) : null}
 
+                {Array.isArray(drivers?.service_mode_contributions) && drivers!.service_mode_contributions!.length > 0 ? (
+                  <MadarSurface style={{ gap: spacing.sm }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
+                      {t('intelligence.salesChange.channelContributions', { defaultValue: 'مساهمة أنماط الخدمة في تغيّر المبيعات' })}
+                    </Text>
+                    {drivers!.service_mode_contributions!.map((item) => (
+                      <DenseRow
+                        key={item.service_mode}
+                        primary={t(`intelligence.orderValue.mode.${item.service_mode}`, { defaultValue: item.service_mode })}
+                        secondary={
+                          item.contribution_pct != null ? `${Number(item.contribution_pct).toFixed(1)}%` : undefined
+                        }
+                        trailing={
+                          <Text numeric style={{ fontFamily: fonts.bold, color: (item.change ?? 0) >= 0 ? c.success : c.danger }}>
+                            {item.change != null ? `${item.change > 0 ? '+' : ''}${money(item.change)}` : '—'}
+                          </Text>
+                        }
+                      />
+                    ))}
+                  </MadarSurface>
+                ) : null}
+
+                {orderValueBuckets.length > 0 ? (
+                  <MadarSurface style={{ gap: spacing.sm }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
+                      {t('intelligence.orderValue.title', { defaultValue: 'توزيع شرائح قيمة الفاتورة' })}
+                    </Text>
+                    {orderValueBuckets.map((b, idx) => (
+                      <DenseRow
+                        key={`ov-${b.bucket ?? b.label ?? idx}`}
+                        primary={String(b.label ?? b.bucket ?? `#${idx + 1}`)}
+                        secondary={
+                          b.orders != null
+                            ? `${b.orders} ${t('intelligence.hero.orders')}${b.share_pct != null ? ` · ${Number(b.share_pct).toFixed(1)}%` : ''}`
+                            : undefined
+                        }
+                        trailing={
+                          <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
+                            {b.net_sales != null ? money(b.net_sales) : '—'}
+                          </Text>
+                        }
+                      />
+                    ))}
+                  </MadarSurface>
+                ) : null}
+
+                {refundsDiscountsPayload &&
+                (refundsDiscountsPayload.refund_rate_pct != null ||
+                  refundsDiscountsPayload.discount_rate_pct != null ||
+                  (refundsDiscountsPayload.by_branch?.length ?? 0) > 0) ? (
+                  <MadarSurface style={{ gap: spacing.sm }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
+                      {t('intelligence.refundsDiscounts.title', { defaultValue: 'تحليل المرتجعات والخصومات' })}
+                    </Text>
+                    <View style={[flexRow, { gap: spacing.sm, flexWrap: 'wrap' }]}>
+                      {refundsDiscountsPayload.refund_rate_pct != null ? (
+                        <MetricBlock
+                          label={t('reports.refunds.refundRate', { defaultValue: 'معدل المرتجعات' })}
+                          value={`${Number(refundsDiscountsPayload.refund_rate_pct).toFixed(1)}%`}
+                          style={{ flex: 1, minWidth: 140 }}
+                        />
+                      ) : null}
+                      {refundsDiscountsPayload.discount_rate_pct != null ? (
+                        <MetricBlock
+                          label={t('intelligence.refundsDiscounts.discountRate', { defaultValue: 'معدل الخصومات' })}
+                          value={`${Number(refundsDiscountsPayload.discount_rate_pct).toFixed(1)}%`}
+                          style={{ flex: 1, minWidth: 140 }}
+                        />
+                      ) : null}
+                    </View>
+                  </MadarSurface>
+                ) : null}
+
                 <MadarSurface style={{ gap: spacing.sm }}>
                   <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
                     {t('intelligence.dailySales.title', { defaultValue: 'اتجاه المبيعات اليومي' })}
@@ -1521,7 +1656,9 @@ export function IntelligenceScreen({
                     channelModes.map((mode) => {
                       const sales = mode.metrics?.CHANNEL_SALES?.value;
                       const orders = mode.metrics?.CHANNEL_ORDERS?.value;
+                      const avgTicket = mode.metrics?.CHANNEL_AVERAGE_TICKET?.value;
                       const share = mode.metrics?.CHANNEL_SHARE?.value;
+                      const pctDelta = formatSignedPct(mode.metrics?.CHANNEL_SALES?.comparison?.percent_delta);
                       return (
                         <DenseRow
                           key={mode.service_mode}
@@ -1532,8 +1669,16 @@ export function IntelligenceScreen({
                           })}
                           secondary={
                             orders != null
-                              ? `${orders} ${t('intelligence.hero.orders')}${share != null ? ` · ${Number(share).toFixed(1)}%` : ''}`
+                              ? `${orders} ${t('intelligence.hero.orders')}${share != null ? ` · ${Number(share).toFixed(1)}%` : ''}${avgTicket != null ? ` · ${money(avgTicket)}` : ''}`
                               : undefined
+                          }
+                          status={
+                            pctDelta ? (
+                              <AppBadge
+                                label={pctDelta}
+                                tone={(mode.metrics?.CHANNEL_SALES?.comparison?.percent_delta ?? 0) >= 0 ? 'success' : 'danger'}
+                              />
+                            ) : undefined
                           }
                           trailing={
                             <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
@@ -1574,6 +1719,37 @@ export function IntelligenceScreen({
                     ))
                   )}
                 </MadarSurface>
+
+                {categoryMovements.length > 0 ? (
+                  <MadarSurface style={{ gap: spacing.sm }}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
+                      {t('intelligence.product.categoryMovement', { defaultValue: 'حركة التصنيفات' })}
+                    </Text>
+                    {categoryMovements.map((cat, idx) => {
+                      const pct = formatSignedPct(cat.percent_delta);
+                      return (
+                        <DenseRow
+                          key={`cat-mov-${cat.category_id ?? idx}`}
+                          primary={cat.category_name || cat.name || `#${idx + 1}`}
+                          secondary={cat.quantity != null ? `${cat.quantity} ×` : undefined}
+                          status={
+                            pct ? (
+                              <AppBadge
+                                label={pct}
+                                tone={(cat.percent_delta ?? 0) >= 0 ? 'success' : 'danger'}
+                              />
+                            ) : undefined
+                          }
+                          trailing={
+                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
+                              {cat.net_sales != null ? money(cat.net_sales) : '—'}
+                            </Text>
+                          }
+                        />
+                      );
+                    })}
+                  </MadarSurface>
+                ) : null}
 
                 {risingProducts.length > 0 || decliningProducts.length > 0 ? (
                   <View
@@ -1714,6 +1890,31 @@ export function IntelligenceScreen({
                       <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
                         {`${t('intelligence.scope.selectBranches')}: ${data.coverage.effective_branch_count ?? 1} / ${data.coverage.authorized_branch_count ?? 1}`}
                       </Text>
+                    ) : null}
+                    {dataHealthCategories.length > 0 ? (
+                      <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+                        {dataHealthCategories.map((cat) => (
+                          <DenseRow
+                            key={cat.key}
+                            primary={t(`intelligence.dataHealth.categories.${cat.key}`, {
+                              defaultValue: cat.key.replace(/_/g, ' '),
+                            })}
+                            secondary={
+                              cat.explanation_key
+                                ? t(`intelligence.dataHealth.${cat.explanation_key}`, {
+                                    defaultValue: cat.explanation_key,
+                                  })
+                                : undefined
+                            }
+                            status={
+                              <AppBadge
+                                label={String(cat.state ?? 'READY')}
+                                tone={cat.state === 'READY' || cat.state === 'HEALTHY' ? 'success' : 'warning'}
+                              />
+                            }
+                          />
+                        ))}
+                      </View>
                     ) : null}
                   </MadarSurface>
                 ) : null}

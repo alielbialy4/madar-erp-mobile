@@ -10,8 +10,11 @@ import {
 } from '@/api/commissions';
 import { ListScreenLayout } from '@/components/layout';
 import { AppButton, AppSegmentedControl } from '@/components/ui';
+import { DashboardBarChart } from '@/components/dashboard/DashboardBarChart';
+import { DashboardDonutChart } from '@/components/dashboard/DashboardDonutChart';
 import { EntityRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useTu } from '@/i18n/useTu';
 import { extractData } from '@/utils/data';
@@ -33,6 +36,7 @@ function shiftMonth(month: string, delta: number): string {
 
 export function CommissionsScreen({ route, navigation }: { route?: { params?: { initialTab?: 'my' | 'team' } }; navigation: any }) {
   const tx = useTu();
+  const c = useColors();
   const { can, hasFeature } = usePermissions();
   const canViewTeam = can('view_reports') && hasFeature('reports');
 
@@ -128,6 +132,20 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
             <MetricBlock label={tx('النسبة')} value={`${numberText(myMonthly?.commission_rate ?? 0)}%`} level="C" style={{ flex: 1 }} />
           </View>
 
+          {myHistory.length > 0 ? (
+            <DashboardBarChart
+              title={tx('اتجاه العمولة اليومي (آخر 30 يوم)')}
+              hint={tx('توزيع العمولات اليومية المكتسبة')}
+              data={[...myHistory]
+                .slice(0, 14)
+                .reverse()
+                .map((row) => ({
+                  label: String(row.date ?? '').slice(5) || String(row.date ?? '—'),
+                  value: Number(row.daily_commission ?? 0),
+                }))}
+            />
+          ) : null}
+
           <MadarSection title={tx('السجل اليومي')}>
             {myHistory.length === 0 ? (
               <AppEmptyState title={tx('لا يوجد سجل عمولات يومي')} />
@@ -176,6 +194,18 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
             </View>
           ) : null}
 
+          {teamTodayRows.length > 0 ? (
+            <DashboardDonutChart
+              title={tx('توزيع حصص عمولات اليوم')}
+              hint={tx('نسبة مساهمة كل موظف في عمولات اليوم')}
+              data={teamTodayRows.map((row, index) => ({
+                label: row.employee_name ?? `#${index + 1}`,
+                value: Number(row.today_commission ?? row.commission_amount ?? 0),
+                color: [c.chartPrimary, c.success, c.warning, c.info, c.refund][index % 5],
+              }))}
+            />
+          ) : null}
+
           <MadarSection title={tx('عمولات اليوم للموظفين')}>
             {teamTodayRows.length === 0 ? (
               <AppEmptyState title={tx('لم تُسجل عمولات لليوم')} />
@@ -193,6 +223,17 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
               </MadarSurface>
             )}
           </MadarSection>
+
+          {teamMonthlyRows.length > 0 ? (
+            <DashboardBarChart
+              title={`${tx('مقارنة عمولات الموظفين')} (${month})`}
+              hint={tx('إجمالي عمولات الشهر حسب الموظف')}
+              data={teamMonthlyRows.map((row, index) => ({
+                label: row.employee_name ?? `#${index + 1}`,
+                value: Number(row.commission_amount ?? 0),
+              }))}
+            />
+          ) : null}
 
           <MadarSection title={`${tx('عمولات الشهر')} (${month})`}>
             {teamMonthlyRows.length === 0 ? (

@@ -43,6 +43,7 @@ export function DashboardShortcutsHub({ navigation }: Props) {
   const language = useLocaleStore((s) => s.language);
   const { can, hasFeature } = usePermissions();
   const [query, setQuery] = useState('');
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
   const groups = useMemo(
     () =>
@@ -68,6 +69,7 @@ export function DashboardShortcutsHub({ navigation }: Props) {
         <View style={[styles.topRow, { borderBottomColor: c.borderSubtle }]}>
           <View style={styles.titleBlock}>
             <Text style={[styles.title, { color: c.text }]}>{tx('dashboard.shortcuts.title')}</Text>
+            <Text style={[styles.subtitle, { color: c.textMuted }]}>{tx('dashboard.shortcuts.description')}</Text>
           </View>
           <View style={styles.searchWrap}>
             <AppSearchField compact value={query} onChangeText={setQuery} />
@@ -78,18 +80,36 @@ export function DashboardShortcutsHub({ navigation }: Props) {
           {filtered.length === 0 ? (
             <Text style={[styles.noResults, { color: c.textMuted }]}>{tx('لا توجد نتائج مطابقة.')}</Text>
           ) : (
-            filtered.map((group) => (
+            filtered.map((group, groupIndex) => {
+              const isSearching = query.trim().length > 0;
+              const isExpanded = isSearching || (expandedGroups[group.id] ?? groupIndex === 0);
+              return (
               <View key={group.id} style={styles.group}>
-                <View style={styles.groupHeader}>
+                <Pressable
+                  onPress={() =>
+                    setExpandedGroups((prev) => ({
+                      ...prev,
+                      [group.id]: !(prev[group.id] ?? groupIndex === 0),
+                    }))
+                  }
+                  accessibilityRole="button"
+                  style={styles.groupHeader}
+                >
                   <Text style={[styles.groupTitle, { color: c.textMuted }]}>{group.title}</Text>
                   <View style={[styles.groupCount, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
                     <Text translate={false} style={[styles.groupCountText, { color: c.textMuted }]}>
                       {group.items.length}
                     </Text>
                   </View>
-                </View>
+                  <MaterialIcons
+                    name={isExpanded ? 'expand-less' : 'expand-more'}
+                    size={18}
+                    color={c.textCaption}
+                    style={{ marginStart: 'auto' }}
+                  />
+                </Pressable>
 
-                <View style={styles.grid}>
+                {isExpanded ? <View style={styles.grid}>
                   {group.items.map((item) => {
                     const iconName = resolveSidebarIcon(item.icon);
                     return (
@@ -128,9 +148,10 @@ export function DashboardShortcutsHub({ navigation }: Props) {
                       </Pressable>
                     );
                   })}
-                </View>
+                </View> : null}
               </View>
-            ))
+            );
+            })
           )}
         </View>
       </View>
@@ -158,12 +179,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   titleBlock: {
-    flexShrink: 0,
+    flexShrink: 1,
+    gap: 2,
   },
   title: {
     ...textStart,
     fontSize: typography.cardTitle,
     fontFamily: fonts.bold,
+  },
+  subtitle: {
+    ...textStart,
+    fontSize: typography.caption,
+    fontFamily: fonts.regular,
   },
   searchWrap: {
     flex: 1,

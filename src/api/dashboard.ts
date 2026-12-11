@@ -8,6 +8,7 @@ export type DashboardHomeParams = {
 };
 
 export type DashboardHomeData = {
+  definitions_url?: string | null;
   meta?: {
     from_date?: string;
     to_date?: string;
@@ -38,12 +39,13 @@ export type DashboardHomeData = {
     };
     comparison?: { previous?: Record<string, number | string | null> | null } | null;
     daily?: Array<{ date: string; net_revenue?: number | string | null; orders?: number | null }>;
-    hourly?: Array<{ hour: number; label?: string | null; revenue?: number | string | null; net_revenue?: number | string | null; orders?: number | null }>;
+    hourly?: Array<{ hour: number; label?: string | null; revenue?: number | string | null; refunds?: number | string | null; net_revenue?: number | string | null; orders?: number | null }>;
     payment_breakdown?: Array<{ payment_type: string; amount?: number | string | null; count?: number | null; pct?: number | null }>;
     top_products?: Array<{ product_id?: string; product_name?: string; revenue?: number | string | null; quantity?: number | string | null }>;
     top_categories?: Array<{ category_id?: string | null; category_name?: string; revenue?: number | string | null; quantity?: number | string | null }>;
   };
   operational?: {
+    branch_count?: number | null;
     branch_performance?: Array<{ branch_id?: string; branch_name?: string; orders_count?: number; gross_revenue?: number | string; net_revenue?: number | string; total_refunds?: number | string; avg_order_value?: number | string; gross_profit?: number | string; contribution_pct?: number }>;
     open_shifts?: Array<{ id: string; branch_name?: string; cashier_name?: string; opened_at?: string; shift_no?: number }>;
     low_stock_products?: Array<{ id: string; name: string; stock_quantity?: number | string; min_stock_alert?: number | string; out_of_stock?: boolean }>;

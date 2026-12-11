@@ -12,6 +12,7 @@ import { DashboardDiningPanel } from './DashboardDiningPanel';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useLocaleStore } from '@/store/localeStore';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
@@ -70,6 +71,8 @@ export function BranchDashboardView({
   onRetry,
 }: Props) {
   const c = useColors();
+  const { hasFeature } = usePermissions();
+  const inventoryEnabled = hasFeature('inventory');
   const language = useLocaleStore((s) => s.language);
   const copy =
     language === 'en'
@@ -215,7 +218,7 @@ export function BranchDashboardView({
           onPress: navigateShifts,
         }
       : null,
-    lowStock.length > 0
+    inventoryEnabled && lowStock.length > 0
       ? {
           id: 'low-stock',
           title: `${numberText(lowStock.length)} ${copy.lowStockAlert}`,
@@ -335,34 +338,36 @@ export function BranchDashboardView({
                 emptyMessage="لا توجد مبيعات حديثة."
               />
             </View>
-            <View style={isTablet ? ds.dataGridCell : undefined}>
-              <DashboardDataTable
-                title="مخزون منخفض"
-                hint="منتجات تحت حد التنبيه"
-                badge={`${lowStock.length}`}
-                badgeTone="warning"
-                columns={[
-                  { key: 'name', label: 'المنتج', flex: 1.2 },
-                  { key: 'qty', label: 'الكمية', align: 'center', width: 80 },
-                  { key: 'threshold', label: 'الحد', align: 'center', width: 80 },
-                  { key: 'status', label: 'الحالة', align: 'center', width: 88 },
-                ]}
-                rows={
-                  lowStock.length > 0
-                    ? lowStock.map((p) => {
-                        const qty = Number(p.stock_quantity ?? 0);
-                        return {
-                          name: String(p.name ?? '—'),
-                          qty: numberText(qty),
-                          threshold: numberText(p.min_stock_alert ?? 0),
-                          status: <StockStatusBadge quantity={qty} />,
-                        };
-                      })
-                    : [{ name: '—', qty: '—', threshold: '—', status: 'لا تنبيهات' }]
-                }
-                emptyMessage="لا توجد منتجات منخفضة."
-              />
-            </View>
+            {inventoryEnabled ? (
+              <View style={isTablet ? ds.dataGridCell : undefined}>
+                <DashboardDataTable
+                  title="مخزون منخفض"
+                  hint="منتجات تحت حد التنبيه"
+                  badge={`${lowStock.length}`}
+                  badgeTone="warning"
+                  columns={[
+                    { key: 'name', label: 'المنتج', flex: 1.2 },
+                    { key: 'qty', label: 'الكمية', align: 'center', width: 80 },
+                    { key: 'threshold', label: 'الحد', align: 'center', width: 80 },
+                    { key: 'status', label: 'الحالة', align: 'center', width: 88 },
+                  ]}
+                  rows={
+                    lowStock.length > 0
+                      ? lowStock.map((p) => {
+                          const qty = Number(p.stock_quantity ?? 0);
+                          return {
+                            name: String(p.name ?? '—'),
+                            qty: numberText(qty),
+                            threshold: numberText(p.min_stock_alert ?? 0),
+                            status: <StockStatusBadge quantity={qty} outOfStock={Boolean(p.out_of_stock)} />,
+                          };
+                        })
+                      : [{ name: '—', qty: '—', threshold: '—', status: 'لا تنبيهات' }]
+                  }
+                  emptyMessage="لا توجد منتجات منخفضة."
+                />
+              </View>
+            ) : null}
           </View>
         </>
       ) : null}

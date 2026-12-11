@@ -175,9 +175,10 @@ export function DashboardDataTable({
   );
 }
 
-export function StockStatusBadge({ quantity }: { quantity: number }) {
-  const label = quantity <= 0 ? 'نفد' : 'منخفض';
-  const tone = quantity <= 0 ? 'danger' : 'warning';
+export function StockStatusBadge({ quantity, outOfStock }: { quantity: number; outOfStock?: boolean }) {
+  const isOut = outOfStock ?? quantity <= 0;
+  const label = isOut ? 'نفد' : 'منخفض';
+  const tone = isOut ? 'danger' : 'warning';
   return <AppBadge label={label} tone={tone} />;
 }
 

@@ -255,11 +255,11 @@ export function IntelligenceTargetsScreen({
     }
   };
 
-  const formatAmt = (val: string | number | null | undefined) => {
+  const formatAmt = (val: string | number | null | undefined, currency?: string | null) => {
     if (val == null) return '—';
     const num = Number(val);
     if (!Number.isFinite(num)) return '—';
-    return money(num);
+    return money(num, currency ?? performance?.target?.currency ?? performance?.actual?.currency);
   };
 
   const errorTitle =
@@ -515,7 +515,7 @@ export function IntelligenceTargetsScreen({
                 >
                   <MetricBlock
                     label={t('intelligence.targets.actual')}
-                    value={formatAmt(performance.actual.amount)}
+                    value={formatAmt(performance.actual.amount, performance.actual.currency)}
                   />
                   <Text style={{ fontSize: typography.caption, color: c.textMuted, marginTop: 4, ...textStart }}>
                     {performance.actual.state === 'PERIOD_NOT_STARTED'
@@ -541,7 +541,7 @@ export function IntelligenceTargetsScreen({
                     label={t('intelligence.targets.usual')}
                     value={
                       performance.usual_baseline.available
-                        ? formatAmt(performance.usual_baseline.amount)
+                        ? formatAmt(performance.usual_baseline.amount, performance.usual_baseline.currency)
                         : t('intelligence.targets.unavailable')
                     }
                   />
@@ -567,7 +567,7 @@ export function IntelligenceTargetsScreen({
                     label={t('intelligence.targets.target')}
                     value={
                       performance.target
-                        ? formatAmt(performance.target.amount)
+                        ? formatAmt(performance.target.amount, performance.target.currency)
                         : t('intelligence.targets.notConfigured')
                     }
                   />
@@ -778,7 +778,7 @@ export function IntelligenceTargetsScreen({
                 scopedTargets.map((target) => (
                   <DenseRow
                     key={target.id}
-                    primary={formatAmt(target.target_value)}
+                    primary={formatAmt(target.target_value, target.currency)}
                     secondary={`${t(`intelligence.targets.periods.${target.period_type.toLowerCase()}`)} · ${target.period_start} → ${target.period_end}`}
                     trailing={
                       <View style={[flexRow, { alignItems: 'center', gap: spacing.xs }]}>
@@ -829,11 +829,11 @@ export function IntelligenceTargetsScreen({
             history.map((rev) => (
               <DenseRow
                 key={rev.id}
-                primary={formatAmt(rev.new_value)}
+                primary={formatAmt(rev.new_value, historyTarget?.currency)}
                 secondary={`${
                   rev.previous_value
                     ? t('intelligence.targets.changedFrom', {
-                        amount: formatAmt(rev.previous_value),
+                        amount: formatAmt(rev.previous_value, historyTarget?.currency),
                       })
                     : t('intelligence.targets.initialValue')
                 }${rev.reason ? ` — ${rev.reason}` : ''}`}

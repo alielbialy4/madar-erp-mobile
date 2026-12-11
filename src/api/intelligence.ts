@@ -104,12 +104,35 @@ export type SalesChangeValues = {
   percentage_state?: string | null;
 };
 
+export type ComparativeFinding = {
+  id?: string;
+  key?: string;
+  title?: string;
+  label?: string;
+  category?: string;
+  impact?: number | null;
+  percent_delta?: number | null;
+  share_pct?: number | null;
+  direction?: string;
+  params?: Record<string, unknown>;
+  evidence?: Record<string, unknown> | null;
+};
+
+export type DataHealthCategory = {
+  key: string;
+  state?: string;
+  explanation_key?: string;
+  next_step_key?: string;
+  facts?: Array<Record<string, unknown>>;
+};
+
 export type IntelligenceOverviewData = {
   period?: { preset?: string; from?: string; to?: string; timezone?: string };
   scope?: { type?: string; branch_count?: number; is_global?: boolean };
   coverage?: { authorized_branch_count?: number; effective_branch_count?: number; state?: string };
   states?: Record<string, string | undefined>;
   insights?: IntelligenceInsight[];
+  comparative_findings?: ComparativeFinding[];
   sections?: {
     financial_core?: {
       state?: string;
@@ -151,6 +174,22 @@ export type IntelligenceOverviewData = {
           average_ticket_effect?: number | null;
           reconciliation?: { state?: string } | null;
         } | null;
+        service_mode_contributions?: Array<{
+          service_mode: string;
+          current?: number | null;
+          previous?: number | null;
+          change?: number | null;
+          contribution_pct?: number | null;
+        }> | null;
+        branch_contributions?: Array<{
+          branch_id: string;
+          branch_name?: string;
+          name?: string;
+          current?: number | null;
+          previous?: number | null;
+          change?: number | null;
+          contribution_pct?: number | null;
+        }> | null;
       } | null;
     };
     sales_pace?: {
@@ -194,9 +233,32 @@ export type IntelligenceOverviewData = {
     product_movement?: {
       state?: string;
       payload?: {
-        top_selling?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
+        top_selling?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; orders_containing?: number | null; percent_delta?: number | null }>;
         rising?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
         declining?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
+        categories?: Array<{ category_id?: string | number; name?: string; category_name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
+        menu_performance?: {
+          categories?: Array<{ category_id?: string | number; name?: string; category_name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
+          products?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; orders_containing?: number | null; rank?: number | null; rank_delta?: number | null; percent_delta?: number | null }>;
+        } | null;
+      } | null;
+    };
+    comparative_findings?: {
+      state?: string;
+      payload?: { items?: ComparativeFinding[] } | null;
+    };
+    order_value_intelligence?: {
+      state?: string;
+      payload?: {
+        buckets?: Array<{ label?: string; bucket?: string; orders?: number; net_sales?: number | null; share_pct?: number | null }>;
+      } | null;
+    };
+    refunds_discounts?: {
+      state?: string;
+      payload?: {
+        refund_rate_pct?: number | null;
+        discount_rate_pct?: number | null;
+        by_branch?: Array<{ branch_id?: string; branch_name?: string; refund_amount?: number | null; discount_amount?: number | null }>;
       } | null;
     };
     basket_opportunity?: {
@@ -231,7 +293,10 @@ export type IntelligenceOverviewData = {
     };
     data_health?: {
       state?: string;
-      payload?: Record<string, unknown> | null;
+      payload?: {
+        categories?: DataHealthCategory[];
+        [key: string]: unknown;
+      } | null;
     };
   };
 };

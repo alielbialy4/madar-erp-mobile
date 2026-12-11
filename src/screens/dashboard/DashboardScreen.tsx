@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { AppScreen } from '@/components/layout';
+import { DashboardHero } from '@/components/dashboard/DashboardHero';
+import { DashboardScopePill } from '@/components/dashboard/DashboardScopePill';
 import { DashboardShortcutsHub } from '@/components/dashboard/DashboardShortcutsHub';
 import { BranchDashboardView, type BranchOperationalPayload } from '@/components/dashboard/BranchDashboardView';
 import { GlobalDashboardView, type GlobalAnalyticsPayload } from '@/components/dashboard/GlobalDashboardView';
@@ -10,9 +12,10 @@ import { dashboardAPI, type DashboardHomeData } from '@/api/dashboard';
 import { useBranchStore } from '@/store/branchStore';
 import { useAuthStore } from '@/store/authStore';
 import { useLocaleStore } from '@/store/localeStore';
+import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { canAccessBranchOperationalDashboard } from '@/utils/permissions';
+import { canAccessBranchOperationalDashboard, getDashboardBranchMode, hasRole } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
 import { useTu } from '@/i18n/useTu';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -26,6 +29,7 @@ type Props = {
 
 export function DashboardScreen({ navigation }: Props) {
   const tx = useTu();
+  const c = useColors();
   const isFocused = useIsFocused();
   const user = useAuthStore((s) => s.user);
   const language = useLocaleStore((s) => s.language);
@@ -34,6 +38,8 @@ export function DashboardScreen({ navigation }: Props) {
   const branchContextReady = useBranchStore((s) => s.contextReady);
   const isGlobalView = viewMode === 'global';
   const canAccessBranch = canAccessBranchOperationalDashboard(user);
+  const isCashier = hasRole(user, ['cashier']);
+  const branchMode = getDashboardBranchMode(canAccessBranch, isCashier);
 
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [globalData, setGlobalData] = useState<GlobalAnalyticsPayload | null>(null);
@@ -91,29 +97,35 @@ export function DashboardScreen({ navigation }: Props) {
         : { from_date: dateRange.from, to_date: dateRange.to, include_comparison: true };
       try {
         if (isGlobalView) {
-          const [res, homeRes] = await Promise.allSettled([
-            dashboardAPI.getGlobalAnalytics(),
-            dashboardAPI.getHome(rangeParams),
-          ]);
-          if (!isCurrent()) return;
-          if (res.status === 'fulfilled') setGlobalData((extractData<GlobalAnalyticsPayload>(res.value) ?? {}) as GlobalAnalyticsPayload);
-          else setGlobalData(null);
-          if (homeRes.status === 'fulfilled') setHomeData(extractData<DashboardHomeData>(homeRes.value) ?? null);
-          else setHomeData(null);
-          setBranchData(null);
-          if (res.status === 'rejected' && homeRes.status === 'rejected') throw res.reason;
-        } else if (canAccessBranch && activeBranch?.id) {
-          const [res, homeRes] = await Promise.allSettled([
-            dashboardAPI.getBranchOperational({ branch_id: activeBranch.id }),
-            dashboardAPI.getHome({ ...rangeParams, branch_id: activeBranch.id }),
-          ]);
-          if (!isCurrent()) return;
-          if (res.status === 'fulfilled') setBranchData((extractData<BranchOperationalPayload>(res.value) ?? {}) as BranchOperationalPayload);
-          else setBranchData(null);
-          if (homeRes.status === 'fulfilled') setHomeData(extractData<DashboardHomeData>(homeRes.value) ?? null);
-          else setHomeData(null);
-          setGlobalData(null);
-          if (res.status === 'rejected' && homeRes.status === 'rejected') throw res.reason;
+          try {
+            const homeRes = await dashboardAPI.getHome(rangeParams);
+            if (!isCurrent()) return;
+            setHomeData(extractData<DashboardHomeData>(homeRes) ?? null);
+            setGlobalData(null);
+            setBranchData(null);
+          } catch (homeErr) {
+            const res = await dashboardAPI.getGlobalAnalytics();
+            if (!isCurrent()) return;
+            setGlobalData((extractData<GlobalAnalyticsPayload>(res) ?? {}) as GlobalAnalyticsPayload);
+            setHomeData(null);
+            setBranchData(null);
+            if (!res) throw homeErr;
+          }
+        } else if (branchMode === 'operations' && activeBranch?.id) {
+          try {
+            const homeRes = await dashboardAPI.getHome({ ...rangeParams, branch_id: activeBranch.id });
+            if (!isCurrent()) return;
+            setHomeData(extractData<DashboardHomeData>(homeRes) ?? null);
+            setBranchData(null);
+            setGlobalData(null);
+          } catch (homeErr) {
+            const res = await dashboardAPI.getBranchOperational({ branch_id: activeBranch.id });
+            if (!isCurrent()) return;
+            setBranchData((extractData<BranchOperationalPayload>(res) ?? {}) as BranchOperationalPayload);
+            setHomeData(null);
+            setGlobalData(null);
+            if (!res) throw homeErr;
+          }
         } else {
           setGlobalData(null);
           setBranchData(null);
@@ -129,7 +141,7 @@ export function DashboardScreen({ navigation }: Props) {
         }
       }
     },
-    [isGlobalView, canAccessBranch, activeBranch, allTime, dateRange],
+    [isGlobalView, branchMode, activeBranch, allTime, dateRange],
   );
 
   useEffect(() => {
@@ -163,9 +175,11 @@ export function DashboardScreen({ navigation }: Props) {
 
   const pageSubtitle = isGlobalView
     ? tx('مركز العمليات — إيرادات، مبيعات، ومقارنة الفروع.')
-    : canAccessBranch
+    : branchMode === 'operations'
       ? tx('تشغيل الفرع — مؤشرات اليوم، الوردية، والتنبيهات.')
-      : tx('ورديتك ومبيعاتك في هذا الفرع.');
+      : branchMode === 'cashier'
+        ? tx('ورديتك ومبيعاتك في هذا الفرع.')
+        : tx('اختصارات العمل السريعة حسب صلاحياتك وسياق الفرع.');
 
   return (
     <AppScreen
@@ -193,8 +207,24 @@ export function DashboardScreen({ navigation }: Props) {
           navigation={navigation}
           onRetry={() => void refreshNow()}
         />
-      ) : !canAccessBranch ? (
+      ) : branchMode === 'cashier' ? (
         <CashierDashboardView shell={shell} navigation={navigation} />
+      ) : branchMode === 'shortcuts' ? (
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+          <DashboardHero
+            eyebrow={activeBranch?.name ?? tx('مساحة العمل')}
+            title={user?.name ? `${tx('مرحباً')}، ${user.name}` : pageTitle}
+            subtitle={pageSubtitle}
+            scopeBadges={
+              activeBranch?.name ? (
+                <DashboardScopePill variant="hero" label={activeBranch.name} dotColor={c.accent} />
+              ) : undefined
+            }
+            lastUpdatedLabel={shell.lastUpdatedLabel}
+            isLoading={false}
+            onRefresh={shell.onRefresh}
+          />
+        </View>
       ) : (
         <BranchDashboardView
           data={branchData}

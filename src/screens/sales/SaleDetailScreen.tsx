@@ -7,8 +7,8 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { salesAPI } from '@/api/sales';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
-import { AppButton, AppInput, AppListItem, AppSelect } from '@/components/ui';
-import { DocumentHeader, MadarSection, MadarSurface, FinancialRow, QuickActionBar } from '@/components/madar';
+import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { DenseRow, DocumentHeader, MadarSection, MadarSurface, FinancialRow, QuickActionBar } from '@/components/madar';
 import { AppBanner, ConfirmDialog, AppErrorState, useToast } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
@@ -710,11 +710,12 @@ export function SaleDetail({
                   const desc = String(event.description ?? event.message ?? event.reason ?? '');
                   const sub = [actorName ? `بواسطة ${actorName}` : null, desc || null].filter(Boolean).join(' · ');
                   return (
-                    <AppListItem
+                    <DenseRow
                       key={String(event.id ?? index)}
-                      title={timelineEventTitle(event)}
-                      subtitle={sub}
+                      primary={timelineEventTitle(event)}
+                      secondary={sub || undefined}
                       meta={dateText(String(event.at ?? event.created_at ?? event.occurred_at ?? ''))}
+                      showDivider={index < timeline.length - 1}
                     />
                   );
                 })}

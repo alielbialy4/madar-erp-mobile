@@ -1,6 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent, type View as RNView } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -319,7 +319,7 @@ export function TablePosCard({
                 onPressIn={(e) => canTransfer && onStartDrag('transfer', tableId, displayName, e)}
                 accessibilityLabel="سحب للنقل"
               >
-                <MaterialIcons name="swap-horiz" size={compact ? 16 : 18} color={c.text} />
+                <AppIcon name="swap-horiz" size={compact ? 16 : 18} color={c.text} />
               </Pressable>
             ) : null}
             {showMerge ? (
@@ -329,13 +329,13 @@ export function TablePosCard({
                 onPressIn={(e) => canMerge && onStartDrag('merge', tableId, displayName, e)}
                 accessibilityLabel="سحب للدمج"
               >
-                <MaterialIcons name="link" size={compact ? 16 : 18} color={c.text} />
+                <AppIcon name="link" size={compact ? 16 : 18} color={c.text} />
               </Pressable>
             ) : null}
           </View>
           {showRelease ? (
             <Pressable onPress={onRelease} style={[s.handleBtn, s.releaseBtn]} accessibilityLabel="فك الدمج">
-              <MaterialIcons name="close" size={compact ? 16 : 18} color={c.danger} />
+              <AppIcon name="close" size={compact ? 16 : 18} color={c.danger} />
             </Pressable>
           ) : highlighted ? (
             <View
@@ -348,7 +348,7 @@ export function TablePosCard({
                 justifyContent: 'center',
               }}
             >
-              <MaterialIcons name="check" size={14} color={c.primaryForeground} />
+              <AppIcon name="check" size={13} color={c.primaryForeground} weight="bold" />
             </View>
           ) : (
             <View style={{ width: compact ? 28 : 32 }} />
@@ -363,7 +363,7 @@ export function TablePosCard({
             </View>
             {hasGroup ? (
               <View style={s.mergeBadge}>
-                <MaterialIcons name="link" size={10} color={c.primary} />
+                <AppIcon name="link" size={10} color={c.primary} />
                 <Text style={s.mergeText}>دمج</Text>
               </View>
             ) : null}
@@ -374,7 +374,7 @@ export function TablePosCard({
           </Text>
 
           <View style={s.capacityPill}>
-            <MaterialIcons name="people-outline" size={12} color={c.textMuted} />
+            <AppIcon name="people-outline" size={12} color={c.textMuted} />
             <Text style={s.capacityText}>{numberText(displayCapacity)} مقعد</Text>
           </View>
 
@@ -390,7 +390,7 @@ export function TablePosCard({
                     <Text style={s.orderMeta}>
                       {numberText(orderPreview.itemCount)} ص
                     </Text>
-                    <Text style={s.orderTotal}>{money(orderPreview.total)}</Text>
+                    <Text numeric style={s.orderTotal}>{money(orderPreview.total)}</Text>
                   </View>
                   {orderPreview.customerName ? (
                     <Text style={s.customerLine} numberOfLines={1}>

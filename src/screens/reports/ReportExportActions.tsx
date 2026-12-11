@@ -77,8 +77,9 @@ export function ReportExportActions({ definition, filters }: Props) {
       {formats.includes('xlsx') ? (
         <AppButton
           title="Excel"
-          variant="outline"
+          variant="secondary"
           size="sm"
+          leftIcon="download"
           loading={exporting}
           disabled={exporting}
           onPress={() => void runExport('xlsx')}
@@ -87,8 +88,9 @@ export function ReportExportActions({ definition, filters }: Props) {
       {formats.includes('csv') ? (
         <AppButton
           title="CSV"
-          variant="outline"
+          variant="secondary"
           size="sm"
+          leftIcon="download"
           loading={exporting}
           disabled={exporting}
           onPress={() => void runExport('csv')}
@@ -97,8 +99,9 @@ export function ReportExportActions({ definition, filters }: Props) {
       {formats.includes('pdf') ? (
         <AppButton
           title="PDF"
-          variant="outline"
+          variant="secondary"
           size="sm"
+          leftIcon="download"
           loading={exporting}
           disabled={exporting}
           onPress={() => void runExport('pdf')}

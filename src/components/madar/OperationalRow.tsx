@@ -31,7 +31,7 @@ export function OperationalRow({
       {...rest}
       height={rowHeight.operational}
       meta={meta ?? elapsed}
-      status={statusLabel ? <AppBadge label={statusLabel} tone={statusTone} /> : undefined}
+      status={statusLabel ? <AppBadge label={statusLabel} tone={statusTone} dot /> : undefined}
       trailing={
         amount != null ? (
           <View>

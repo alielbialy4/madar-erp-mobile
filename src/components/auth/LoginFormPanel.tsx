@@ -2,17 +2,19 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { Control, FieldErrors } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppButton, AppInput, AppPasswordInput } from '@/components/ui';
+import { AppButton, AppIcon, AppIconButton, AppInput, AppPasswordInput } from '@/components/ui';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { authCopy } from '@/constants/authCopy';
+import { elevation } from '@/constants/elevation';
 import { flexRow, textStart, appTextAlignStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, shadows, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 import { responsive } from '@/constants/responsive';
+import { useThemeStore } from '@/store/themeStore';
+import { useLocaleStore } from '@/store/localeStore';
 
 export type LoginFormValues = {
   tenant_slug?: string;
@@ -42,6 +44,10 @@ export function LoginFormPanel({
   onFieldFocus,
 }: Props) {
   const c = useColors();
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
+  const language = useLocaleStore((s) => s.language);
+  const setLanguage = useLocaleStore((s) => s.setLanguage);
   const { width, height } = useWindowDimensions();
   const isTablet = width >= responsive.tabletMinSplit;
   const compact = keyboardOpen && !isTablet;
@@ -112,12 +118,19 @@ export function LoginFormPanel({
         card: {
           borderWidth: 1,
           borderColor: c.borderSubtle,
-          borderRadius: radius.xxl,
+          borderRadius: radius.feature,
           backgroundColor: c.surface,
           paddingHorizontal: spacing.xl,
           paddingVertical: spacing.xl,
           gap: spacing.lg,
-          ...shadows.card,
+          ...elevation(c, 'md'),
+        },
+        topToolsRow: {
+          ...flexRow,
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: spacing.xs + 2,
+          marginBottom: spacing.md,
         },
         fieldBlock: {
           gap: spacing.xs,
@@ -218,6 +231,23 @@ export function LoginFormPanel({
   return (
     <View style={styles.root}>
       <View style={styles.inner}>
+        <View style={styles.topToolsRow}>
+          <AppButton
+            title={language === 'ar' ? 'EN' : language === 'en' ? 'FR' : 'عربي'}
+            variant="secondary"
+            size="sm"
+            onPress={() => {
+              const next = language === 'ar' ? 'en' : language === 'en' ? 'fr' : 'ar';
+              void setLanguage(next);
+            }}
+          />
+          <AppIconButton
+            icon={theme === 'dark' ? 'light-mode' : 'dark-mode'}
+            variant="secondary"
+            accessibilityLabel="Theme"
+            onPress={toggleTheme}
+          />
+        </View>
         {isTablet ? (
           <View style={[styles.brand, { alignItems: 'flex-start' }]}>
             <View style={styles.logoMark}>
@@ -326,7 +356,7 @@ export function LoginFormPanel({
           </View>
 
           <View style={styles.secureRow}>
-            <MaterialIcons name="verified-user" size={14} color={c.textCaption} />
+            <AppIcon name="verified-user" size={15} color={c.accent} weight="duotone" />
             <Text style={styles.secureText}>{authCopy.tenantHint}</Text>
           </View>
         </View>

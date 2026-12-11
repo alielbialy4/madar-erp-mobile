@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   Platform,
   Pressable,
@@ -416,7 +416,7 @@ export function PosPaymentModal({
     const base: {
       key: string;
       label: string;
-      icon?: keyof typeof MaterialIcons.glyphMap;
+      icon?: string;
       brandTile?: { backgroundColor: string; textColor: string; title: string };
     }[] = [
       { key: 'cash', label: 'نقدي', icon: 'payments' },
@@ -1119,7 +1119,7 @@ export function PosPaymentModal({
                         </Text>
                         {splitLines.length > 2 ? (
                           <Pressable onPress={() => removeSplitLine(index)} hitSlop={8}>
-                            <MaterialIcons name="delete-outline" size={22} color={c.danger} />
+                            <AppIcon name="delete-outline" size={20} color={c.danger} />
                           </Pressable>
                         ) : null}
                       </View>
@@ -1269,7 +1269,7 @@ export function PosPaymentModal({
       headerContent={(
         <View style={modalStyles.headerBar}>
           <View style={modalStyles.headerIcon}>
-            <MaterialIcons name="payments" size={22} color={c.primary} />
+            <AppIcon name="payments" size={22} color={c.accent} weight="duotone" />
           </View>
           <View style={modalStyles.headerText}>
             <Text style={modalStyles.headerTitle} numberOfLines={1}>
@@ -1287,7 +1287,7 @@ export function PosPaymentModal({
             accessibilityRole="button"
             accessibilityLabel="إغلاق"
           >
-            <MaterialIcons name="close" size={22} color={c.text} />
+            <AppIcon name="close" size={20} color={c.text} />
           </Pressable>
         </View>
       )}
@@ -1313,7 +1313,7 @@ export function PosPaymentModal({
             <View style={modalStyles.footerRow}>
               <AppButton
                 title="إغلاق"
-                variant="outline"
+                variant="secondary"
                 onPress={onClose}
                 style={modalStyles.closeFooterBtn}
                 size="lg"

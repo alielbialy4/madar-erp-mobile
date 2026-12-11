@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppBottomSheet, AppScreen, ReportScreenLayout } from '@/components/layout';
 import { AppButton, AppDateRangePicker, AppIconButton, AppInput } from '@/components/ui';
 import { SwitchRow } from '@/components/forms/FormSection';
-import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
+import { AppBanner, AppEmptyState, AppErrorState, AppSkeletonReport, useToast } from '@/components/feedback';
 import { reportsAPI } from '@/api/reports';
 import { defaultReportFilters, useReport } from '@/hooks/useReport';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -135,9 +135,9 @@ function BaseReportScreenContent({
       ) : null}
       <AppButton
         title="تصفية"
-        variant="outline"
+        variant="secondary"
         size="sm"
-        icon={<MaterialIcons name="tune" size={16} color={c.text} />}
+        icon={<AppIcon name="tune" size={16} color={c.text} />}
         onPress={() => setFilterOpen(true)}
       />
       <AppIconButton icon="refresh" variant="default" accessibilityLabel="تحديث" onPress={() => void refresh()} />
@@ -221,6 +221,7 @@ function BaseReportScreenContent({
                 onChangeTo={(to_date) => setFilters((prev) => ({ ...prev, to_date }))}
                 onApplyRange={(from_date, to_date) => setFilters((prev) => ({ ...prev, from_date, to_date }))}
                 clearable
+                hideTitle
               />
             </View>
           ) : null}
@@ -231,7 +232,7 @@ function BaseReportScreenContent({
       }
       exportActions={<ReportExportActions definition={definition} filters={filters} />}
     >
-      {loading && !payload ? <AppLoadingState /> : null}
+      {loading && !payload ? <AppSkeletonReport /> : null}
       {missingRequiredFilter && !payload ? (
         <View style={{ gap: spacing.md, alignItems: 'center' }}>
           <AppEmptyState
@@ -258,7 +259,7 @@ function BaseReportScreenContent({
                   : 'اختيار التصنيف'
             }
             variant="primary"
-            icon={<MaterialIcons name="tune" size={16} color={c.onPrimary} />}
+            icon={<AppIcon name="tune" size={16} color={c.onPrimary} />}
             onPress={() => setFilterOpen(true)}
           />
         </View>

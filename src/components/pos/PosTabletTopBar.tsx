@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, rtlDirection, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -43,7 +43,7 @@ type Props = {
 type MenuAction = {
   key: string;
   label: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   onPress?: () => void;
 };
 
@@ -54,12 +54,10 @@ function QuickAction({
   accent,
 }: {
   label: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   onPress?: () => void;
   accent?: boolean;
 }) {
-  const { width } = useWindowDimensions();
-  const compactBranch = width < 1380;
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
   return (
@@ -69,7 +67,7 @@ function QuickAction({
       accessibilityRole="button"
     >
       <View style={[styles.quickActionIcon, accent && styles.quickActionIconAccent]}>
-        <MaterialIcons name={icon} size={16} color={accent ? c.accent : c.text} />
+        <AppIcon name={icon} size={15} color={accent ? c.accent : c.text} weight={accent ? 'duotone' : 'regular'} />
       </View>
       <Text style={[styles.quickActionLabel, accent && styles.quickActionLabelAccent]} numberOfLines={1}>
         {label}
@@ -117,7 +115,7 @@ export function PosTabletTopBar({
     const items: {
       key: string;
       label: string;
-      icon: keyof typeof MaterialIcons.glyphMap;
+      icon: string;
       onPress?: () => void;
       accent?: boolean;
     }[] = [];
@@ -159,7 +157,7 @@ export function PosTabletTopBar({
     <>
       <View style={[styles.bar, rtlDirection]}>
         <Pressable onPress={onExitPos} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel="خروج من نقطة البيع">
-          <MaterialIcons name={backArrowIcon()} size={20} color={c.danger} />
+          <AppIcon name={backArrowIcon()} size={20} color={c.danger} />
         </Pressable>
 
         <View style={styles.branchSlot}>
@@ -223,12 +221,12 @@ export function PosTabletTopBar({
 
         {menuActions.length > 0 ? (
           <Pressable onPress={() => setMenuOpen(true)} style={styles.menuBtn} accessibilityLabel="إجراءات إضافية">
-            <MaterialIcons name="more-vert" size={22} color={c.text} />
+            <AppIcon name="more-vert" size={20} color={c.text} weight="bold" />
           </Pressable>
         ) : null}
       </View>
 
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+      <Modal visible={menuOpen} transparent animationType="none" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
           <View style={[styles.menuSheet, rtlDirection]}>
             <Text style={styles.menuTitle}>إجراءات إضافية</Text>
@@ -241,7 +239,7 @@ export function PosTabletTopBar({
                   action.onPress?.();
                 }}
               >
-                <MaterialIcons name={action.icon} size={20} color={c.text} />
+                <AppIcon name={action.icon} size={20} color={c.accent} weight="duotone" />
                 <Text style={styles.menuRowLabel}>{action.label}</Text>
               </Pressable>
             ))}
@@ -353,7 +351,7 @@ function createStyles(c: AppColors) {
     },
     menuBackdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.35)',
+      backgroundColor: c.overlay,
       justifyContent: 'flex-start',
       alignItems: 'flex-end',
       paddingTop: 64,

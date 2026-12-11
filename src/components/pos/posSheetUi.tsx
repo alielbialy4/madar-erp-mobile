@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import type { AppColors } from '@/constants/colors';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textLtr, textStart, appWritingDirection, appTextAlignStart } from '@/constants/layout';
@@ -130,7 +130,7 @@ function createPosSheetStyles(c: AppColors) {
     paymentCardActive: {
       borderWidth: 1.5,
       borderColor: c.accent,
-      backgroundColor: c.surface,
+      backgroundColor: c.selectedSurface,
     },
     paymentCardTop: { ...flexRow, width: '100%', alignItems: 'center', justifyContent: 'space-between' },
     paymentCardLabel: {
@@ -222,7 +222,7 @@ export function PosTotalHero({ label, amount, hint }: { label: string; amount: s
         <Text style={s.totalHeroLabel}>{label}</Text>
         {hint ? <Text style={s.totalHeroHint}>{hint}</Text> : null}
       </View>
-      <Text style={s.totalHeroValue}>{amount}</Text>
+      <Text numeric style={s.totalHeroValue}>{amount}</Text>
     </View>
   );
 }
@@ -238,7 +238,7 @@ export function PosPaymentMethodGrid({
   options: {
     key: PaymentKey;
     label: string;
-    icon?: React.ComponentProps<typeof MaterialIcons>['name'];
+    icon?: string;
     brandTile?: { backgroundColor: string; textColor: string; title: string };
   }[];
   onChange: (key: PaymentKey) => void;
@@ -255,7 +255,7 @@ export function PosPaymentMethodGrid({
         {options.map((opt, index) => {
           const active = value === opt.key;
           const cardBasis = compact ? (index < 2 ? '47%' : '30%') : '30%';
-          const fallbackIcons: Record<string, React.ComponentProps<typeof MaterialIcons>['name']> = {
+          const fallbackIcons: Record<string, string> = {
             electronic_wallet: 'account-balance-wallet',
             instapay: 'bolt',
           };
@@ -267,8 +267,8 @@ export function PosPaymentMethodGrid({
               style={[s.paymentCard, { flexBasis: cardBasis }, active && s.paymentCardActive]}
             >
               <View style={s.paymentCardTop}>
-                <MaterialIcons name={icon} size={20} color={active ? c.accent : c.textMuted} />
-                {active ? <MaterialIcons name="check-circle" size={17} color={c.accent} /> : null}
+                <AppIcon name={icon} size={20} color={active ? c.accent : c.textMuted} weight={active ? 'duotone' : 'regular'} />
+                {active ? <AppIcon name="check-circle" size={17} color={c.accent} weight="fill" /> : null}
               </View>
               <Text style={[s.paymentCardLabel, active && s.paymentCardLabelActive]} numberOfLines={2}>
                 {opt.label}
@@ -319,10 +319,11 @@ export function PosOrderTypeSegment({
                 gap: spacing.xs,
               }}
             >
-              <MaterialIcons
+              <AppIcon
                 name={seg.icon}
                 size={20}
                 color={active ? c.primary : c.textMuted}
+                weight={active ? 'duotone' : 'regular'}
               />
               <Text
                 style={{
@@ -368,7 +369,7 @@ export function PosCollapsibleSection({
           {!open && summary ? (
             <Text style={{ fontSize: typography.small, fontFamily: fonts.bold, color: c.primary }}>{summary}</Text>
           ) : null}
-          <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={22} color={c.textCaption} />
+          <AppIcon name={open ? 'expand-less' : 'expand-more'} size={20} color={c.textCaption} />
         </View>
       </Pressable>
       {open ? <View style={s.sectionCard}>{children}</View> : null}

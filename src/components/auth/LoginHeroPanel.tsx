@@ -1,8 +1,8 @@
 import { designColors } from '@/constants/colors';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { authCopy } from '@/constants/authCopy';
@@ -140,7 +140,7 @@ export function LoginHeroPanel({ compact = false }: Props) {
               {HIGHLIGHTS.map((item) => (
                 <View key={item.icon} style={styles.highlightRow}>
                   <View style={styles.highlightIcon}>
-                    <MaterialIcons name={item.icon} size={17} color={designColors.cobaltDarkMode} />
+                    <AppIcon name={item.icon} size={17} color={designColors.cobaltDarkMode} weight="duotone" />
                   </View>
                   <Text style={styles.highlightText}>{item.text}</Text>
                 </View>
@@ -148,7 +148,7 @@ export function LoginHeroPanel({ compact = false }: Props) {
             </View>
             <View style={styles.divider} />
             <View style={styles.secureRow}>
-              <MaterialIcons name="verified-user" size={16} color={designColors.cobaltDarkMode} />
+              <AppIcon name="verified-user" size={16} color={designColors.cobaltDarkMode} weight="fill" />
               <Text style={styles.secureNote}>{authCopy.heroSecureNote}</Text>
             </View>
           </>

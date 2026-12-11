@@ -244,7 +244,7 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
               onPress={() => setFiltersOpen(true)}
             />
             {activeFilterCount > 0 ? (
-              <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+              <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
             ) : null}
           </View>
         ),
@@ -313,7 +313,7 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
             }}
           />
           <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
             <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
           </View>
         </View>

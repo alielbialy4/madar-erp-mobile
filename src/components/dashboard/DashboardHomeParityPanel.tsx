@@ -1,9 +1,8 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { AppBadge, AppButton, AppChip, AppText } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppIcon, AppText } from '@/components/ui';
 import { AppDateRangePicker } from '@/components/ui/AppDateRangePicker';
 import { AppInlineAlert } from '@/components/feedback';
 import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
@@ -208,7 +207,7 @@ export function DashboardHomeParityPanel({
     value: string;
     hint?: string;
     tone: 'neutral' | 'positive' | 'negative' | 'warning' | 'info';
-    icon: keyof typeof MaterialIcons.glyphMap;
+    icon: string;
   }[] = [
     {
       label: t('dashboard.home.refunds'),
@@ -311,10 +310,15 @@ export function DashboardHomeParityPanel({
 
   return (
     <View style={styles.root}>
-      {/* Web-Matched Unified Filter Bar */}
+      {/* MADAR SIGNATURE Compact Command & Period Bar */}
       <MadarSurface style={styles.filterBarCard}>
         <View style={[styles.filterBarRow, isTablet && styles.filterBarRowTablet]}>
-          <View style={styles.presetRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.presetRow}
+            style={styles.presetScroll}
+          >
             <AppChip
               label={t('ui.dateRange.presets.today', { defaultValue: 'اليوم' })}
               active={activePreset === 'today'}
@@ -342,10 +346,11 @@ export function DashboardHomeParityPanel({
                 if (!allTime) onToggleAllTime();
               }}
             />
-          </View>
+          </ScrollView>
 
           <View style={[styles.rangePickerSlot, isTablet && styles.rangePickerSlotTablet]}>
             <AppDateRangePicker
+              hideTitle
               fromDate={dateRange.from}
               toDate={dateRange.to}
               onChangeFrom={onChangeFrom}
@@ -363,8 +368,9 @@ export function DashboardHomeParityPanel({
 
       {kpis ? (
         <>
-          {/* Web Signature Deep Navy Executive Revenue Hero */}
-          <View style={[styles.revenueHero, { backgroundColor: c.sidebar }, elevation(c, 'md')]}>
+          {/* MADAR SIGNATURE Deep Navy Executive Revenue Hero */}
+          <View style={[styles.revenueHero, { backgroundColor: c.surfaceSignature, borderColor: c.surfaceSignatureBorder }, elevation(c, 'md')]}>
+            <View style={[styles.heroAccentBar, { backgroundColor: c.navDot }]} />
             <View style={[styles.revenueHeroTop, isTablet && styles.revenueHeroTopTablet]}>
               <View style={styles.revenueHeroMain}>
                 <View style={styles.revenueLabelRow}>
@@ -384,10 +390,11 @@ export function DashboardHomeParityPanel({
                         },
                       ]}
                     >
-                      <MaterialIcons
+                      <AppIcon
                         name={revenueDelta >= 0 ? 'trending-up' : 'trending-down'}
                         size={13}
                         color={c.sidebarForeground}
+                        weight="bold"
                       />
                       <AppText translate={false} style={[styles.heroDeltaText, { color: c.sidebarForeground }]}>
                         {`${revenueDelta > 0 ? '+' : ''}${numberText(Number(revenueDelta.toFixed(1)))}%`}
@@ -773,14 +780,14 @@ export function DashboardHomeParityPanel({
                     <AppButton
                       title={t('dashboard.home.openPos')}
                       size="sm"
-                      icon={<MaterialIcons name="point-of-sale" size={16} color={c.primaryForeground} />}
+                      icon={<AppIcon name="point-of-sale" size={16} color={c.primaryForeground} weight="fill" />}
                       onPress={() => navigation.navigate('POSTab')}
                     />
                   ) : null}
                   {reportsEnabled ? (
                     <AppButton
                       title={t('dashboard.home.viewPayments')}
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onPress={() =>
                         navigation.navigate('MoreTab', {
@@ -800,7 +807,7 @@ export function DashboardHomeParityPanel({
                   {inventoryEnabled ? (
                     <AppButton
                       title={t('dashboard.home.viewInventory')}
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onPress={() => navigation.navigate('MoreTab', { screen: 'Inventory' })}
                     />
@@ -809,7 +816,7 @@ export function DashboardHomeParityPanel({
                     <>
                       <AppButton
                         title={t('dashboard.home.viewExpenses')}
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         onPress={() =>
                           navigation.navigate('MoreTab', {
@@ -827,7 +834,7 @@ export function DashboardHomeParityPanel({
                       />
                       <AppButton
                         title={t('dashboard.home.viewDelivery')}
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         onPress={() =>
                           navigation.navigate('MoreTab', {
@@ -860,10 +867,10 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   filterBarCard: {
-    padding: spacing.md,
+    padding: spacing.sm + 2,
   },
   filterBarRow: {
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   filterBarRowTablet: {
     ...flexRow,
@@ -871,28 +878,39 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'nowrap',
   },
+  presetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   presetRow: {
     ...flexRow,
-    flexWrap: 'wrap',
-    gap: spacing.xs,
+    flexWrap: 'nowrap',
+    gap: spacing.xs + 2,
     alignItems: 'center',
-    flex: 1,
-    minWidth: 0,
   },
   rangePickerSlot: {
     width: '100%',
   },
   rangePickerSlotTablet: {
     width: 'auto',
-    minWidth: 232,
-    maxWidth: 276,
+    minWidth: 248,
+    maxWidth: 296,
     flexShrink: 0,
   },
   revenueHero: {
-    borderRadius: radius.card,
+    borderRadius: radius.feature,
     padding: spacing.xl,
     borderWidth: 1,
     borderColor: SIDEBAR_BORDER,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroAccentBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
   },
   revenueHeroTop: {
     gap: spacing.lg,

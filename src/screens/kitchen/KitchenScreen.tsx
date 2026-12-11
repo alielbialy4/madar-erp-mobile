@@ -4,7 +4,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { kitchenAPI } from '@/api/kitchen';
 import { kitchenStationsAPI } from '@/api/kitchenStations';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBanner, useToast } from '@/components/feedback';
+import { AppBanner, AppSkeletonKitchenTickets, useToast } from '@/components/feedback';
 import { AppButton, AppChip, AppSelect } from '@/components/ui';
 import { OperationalRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
@@ -225,6 +225,9 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
       {!canManageKitchen ? (
         <AppBanner tone="info" message="وضع القراءة فقط — تحديث حالات التحضير يتطلب صلاحية إدارة المطبخ." />
       ) : null}
+      {loading && items.length === 0 ? (
+        <AppSkeletonKitchenTickets count={4} />
+      ) : (
       <ResourceList
         data={items}
         loading={loading}
@@ -248,7 +251,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
           const extraNote = item.kitchen_notes || item.notes ? ` · ملاحظة: ${item.kitchen_notes || item.notes}` : '';
           return (
             <OperationalRow
-              primary={item.invoice_number || `طلب #${item.id}`}
+              primary={item.invoice_number || `طلب رقم ${item.id}`}
               secondary={`${dateText(item.created_at)} · ${ORDER_TYPE_AR[String(item.order_type ?? '')] ?? (item.order_type ?? '—')}${tableName ? ` · ${tableName}` : ''}`}
               meta={itemsPreview ? `${itemsPreview}${extraNote}` : `${numberText(item.items?.length ?? 0)} صنف`}
               elapsed={item.is_overdue ? `متأخر ${numberText(item.wait_time ?? 0)} د` : `${numberText(item.wait_time ?? 0)} د`}
@@ -267,6 +270,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
           );
         }}
       />
+      )}
     </ListScreenLayout>
   );
 }

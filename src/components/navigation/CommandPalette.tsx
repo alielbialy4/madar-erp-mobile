@@ -82,7 +82,7 @@ export function CommandPalette({ visible, onClose, entries, onSelect }: Props) {
   const filtered = useMemo(() => filterNavCatalog(entries, query), [entries, query]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <RtlModalRoot
         style={StyleSheet.flatten([
           styles.overlay,

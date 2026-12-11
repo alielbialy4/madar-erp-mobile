@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppButton } from '@/components/ui';
 import { FinancialValue } from '@/components/madar';
@@ -88,7 +88,7 @@ function PosCartIconBtn({
   accessibilityLabel,
   size = 'md',
 }: {
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   onPress: () => void;
   disabled?: boolean;
   tone?: 'default' | 'danger' | 'accent';
@@ -97,9 +97,9 @@ function PosCartIconBtn({
 }) {
   const c = useColors();
   const dim = size === 'lg' ? 44 : 40;
-  const iconSize = size === 'lg' ? 22 : 20;
-  const bg = c.surface;
-  const border = tone === 'danger' ? c.danger : tone === 'accent' ? c.accent : c.border;
+  const iconSize = size === 'lg' ? 20 : 18;
+  const bg = tone === 'danger' ? c.softDanger : tone === 'accent' ? c.selectedSurface : c.surfaceMuted;
+  const border = tone === 'danger' ? c.softDangerBorder : tone === 'accent' ? c.softPrimaryBorder : c.borderSubtle;
   const iconColor = tone === 'danger' ? c.danger : tone === 'accent' ? c.accent : c.text;
 
   return (
@@ -110,8 +110,8 @@ function PosCartIconBtn({
         {
           width: dim,
           height: dim,
-          borderRadius: radius.md,
-          borderWidth: StyleSheet.hairlineWidth,
+          borderRadius: radius.control,
+          borderWidth: 1,
           borderColor: border,
           backgroundColor: bg,
           alignItems: 'center',
@@ -122,7 +122,7 @@ function PosCartIconBtn({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <MaterialIcons name={icon} size={iconSize} color={iconColor} />
+      <AppIcon name={icon} size={iconSize} color={iconColor} weight={tone !== 'default' ? 'duotone' : 'regular'} />
     </Pressable>
   );
 }
@@ -204,7 +204,7 @@ export function PosOrderPanelInner({
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View style={styles.headerIconWrap}>
-            <MaterialIcons name="receipt-long" size={22} color={c.primary} />
+            <AppIcon name="receipt-long" size={20} color={c.accent} weight="duotone" />
           </View>
           <View style={styles.headerTitleBlock}>
             <Text style={styles.headerTitle}>الطلب الحالي</Text>
@@ -213,13 +213,13 @@ export function PosOrderPanelInner({
             </Text>
           </View>
           <View style={styles.itemCountPill}>
-            <MaterialIcons name="shopping-cart" size={16} color={c.primary} />
-            <Text style={styles.itemCountText}>{numberText(itemCount)}</Text>
+            <AppIcon name="shopping-cart" size={16} color={c.accent} weight="duotone" />
+            <Text numeric style={styles.itemCountText}>{numberText(itemCount)}</Text>
           </View>
         </View>
         {selectedCustomerName ? (
           <View style={styles.customerChip}>
-            <MaterialIcons name="person" size={16} color={c.textMuted} />
+            <AppIcon name="person" size={16} color={c.accent} weight="duotone" />
             <Text style={styles.customerName} numberOfLines={1}>
               {selectedCustomerName}
             </Text>
@@ -236,7 +236,7 @@ export function PosOrderPanelInner({
 
       {shiftError ? (
         <View style={styles.alertDanger}>
-          <MaterialIcons name="error-outline" size={16} color={c.danger} />
+          <AppIcon name="error-outline" size={16} color={c.danger} weight="fill" />
           <Text style={styles.alertDangerText}>{shiftError}</Text>
         </View>
       ) : null}
@@ -279,7 +279,7 @@ export function PosOrderPanelInner({
           {onPreviewLastReceipt ? (
             <AppButton
               title="معاينة الإيصال الأخير"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onPress={onPreviewLastReceipt}
             />
@@ -309,19 +309,19 @@ export function PosOrderPanelInner({
                       {item.discount > 0 ? ` · خصم -${money(item.discount)}` : ''}
                     </Text>
                     {onEditLine ? (
-                      <MaterialIcons name="tune" size={15} color={c.textCaption} />
+                      <AppIcon name="tune" size={15} color={c.textCaption} />
                     ) : null}
                   </Pressable>
                   <View style={styles.qtyGroup}>
                     <Pressable onPress={() => onUpdateQty(key, -1)} style={styles.qtyBtn} hitSlop={4}>
-                      <MaterialIcons name="remove" size={16} color={c.textMuted} />
+                      <AppIcon name="remove" size={15} color={c.textMuted} weight="bold" />
                     </Pressable>
-                    <Text style={styles.qtyValue}>{numberText(item.quantity)}</Text>
+                    <Text numeric style={styles.qtyValue}>{numberText(item.quantity)}</Text>
                     <Pressable onPress={() => onUpdateQty(key, 1)} style={styles.qtyBtn} hitSlop={4}>
-                      <MaterialIcons name="add" size={16} color={c.accent} />
+                      <AppIcon name="add" size={15} color={c.accent} weight="bold" />
                     </Pressable>
                   </View>
-                  <Text style={styles.lineTotal}>{money(lineTotal)}</Text>
+                  <Text numeric style={styles.lineTotal}>{money(lineTotal)}</Text>
                   <Pressable
                     onPress={() => onRemoveLine(key)}
                     style={styles.removeBtn}
@@ -329,7 +329,7 @@ export function PosOrderPanelInner({
                     accessibilityRole="button"
                     accessibilityLabel="حذف من السلة"
                   >
-                    <MaterialIcons name="delete-outline" size={18} color={c.danger} />
+                    <AppIcon name="delete-outline" size={17} color={c.danger} />
                   </Pressable>
                 </View>
               </View>
@@ -342,14 +342,14 @@ export function PosOrderPanelInner({
         <View style={styles.totalsSection}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>المجموع الفرعي</Text>
-            <Text style={styles.summaryValue}>{money(subtotal)}</Text>
+            <Text numeric style={styles.summaryValue}>{money(subtotal)}</Text>
           </View>
           {taxLabel ? (() => {
             const fee = splitFeeLabel(taxLabel);
             return (
               <View style={styles.summaryRow}>
                 <Text style={styles.feeLabel}>{fee.name}</Text>
-                <Text style={styles.feeValue}>{fee.value}</Text>
+                <Text numeric style={styles.feeValue}>{fee.value}</Text>
               </View>
             );
           })() : null}
@@ -358,7 +358,7 @@ export function PosOrderPanelInner({
             return (
               <View style={styles.summaryRow}>
                 <Text style={styles.feeLabel}>{fee.name}</Text>
-                <Text style={styles.feeValue}>{fee.value}</Text>
+                <Text numeric style={styles.feeValue}>{fee.value}</Text>
               </View>
             );
           })() : null}
@@ -367,20 +367,20 @@ export function PosOrderPanelInner({
             return (
               <View style={styles.summaryRow}>
                 <Text style={styles.feeLabel}>{fee.name}</Text>
-                <Text style={styles.feeValue}>{fee.value}</Text>
+                <Text numeric style={styles.feeValue}>{fee.value}</Text>
               </View>
             );
           })() : null}
           {splitPaid != null ? (
             <View style={styles.summaryRow}>
               <Text style={styles.feeLabel}>المدفوع</Text>
-              <Text style={styles.feeValue}>{money(splitPaid)}</Text>
+              <Text numeric style={styles.feeValue}>{money(splitPaid)}</Text>
             </View>
           ) : null}
           {splitRemaining != null ? (
             <View style={styles.summaryRow}>
               <Text style={styles.feeLabel}>المتبقي</Text>
-              <Text style={styles.feeValue}>{money(splitRemaining)}</Text>
+              <Text numeric style={styles.feeValue}>{money(splitRemaining)}</Text>
             </View>
           ) : null}
           <View style={styles.totalHighlight}>

@@ -3,9 +3,10 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
+import { AppButton, AppSectionHeader } from '@/components/ui';
+import { EntityRow } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppEmptyState, AppErrorState, AppLoadingState, useAppDialog, useToast } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppSkeletonPosCatalog, useAppDialog, useToast } from '@/components/feedback';
 import { notifyPostCheckoutPrint } from '@/services/pos/notifyPostCheckoutPrint';
 import {
   PosCatalogPanel,
@@ -2116,8 +2117,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
               <AppEmptyState title="اختر فرعاً أولاً" message="نقطة البيع تحتاج فرعاً نشطاً." />
             </View>
           ) : loading && products.length === 0 ? (
-            <View style={styles.centered}>
-              <AppLoadingState variant="skeleton" skeletonRows={6} />
+            <View style={{ flex: 1 }}>
+              <AppSkeletonPosCatalog columns={2} count={6} />
             </View>
           ) : error && products.length === 0 ? (
             <View style={styles.centered}>
@@ -2530,10 +2531,10 @@ function PosCustomerList({ customers, onSelect, onClear }: { customers: Customer
     <View style={{ gap: spacing.sm }}>
       {visibleCustomers.length > 0 ? (
         visibleCustomers.map((item) => (
-          <AppListItem
+          <EntityRow
             key={String(item.id)}
-            title={item.name}
-            subtitle={item.phone ?? undefined}
+            primary={item.name}
+            secondary={item.phone ?? undefined}
             meta={item.wallet_balance != null ? `${tx('محفظة:')} ${money(item.wallet_balance)}` : undefined}
             onPress={() => onSelect(item)}
           />
@@ -2541,7 +2542,7 @@ function PosCustomerList({ customers, onSelect, onClear }: { customers: Customer
       ) : (
         <AppEmptyState title="لا يوجد عملاء في الكاش" />
       )}
-      <AppButton title="بيع بدون عميل" variant="outline" onPress={onClear} size="sm" fullWidth />
+      <AppButton title="بيع بدون عميل" variant="secondary" onPress={onClear} size="sm" fullWidth />
     </View>
   );
 }

@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { kitchenAPI } from '@/api/kitchen';
 import { kitchenStationsAPI } from '@/api/kitchenStations';
-import { AppButton, AppInput, AppListItem, AppSelect, AppText as Text } from '@/components/ui';
+import { AppBadge, AppButton, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { FormSection, SwitchRow } from '@/components/forms';
-import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { DenseRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
@@ -286,12 +286,14 @@ function KitchenOrderInner({
               <MadarSurface padded={false}>
                 {(order.items ?? []).map((item: Record<string, unknown>, index: number) => {
                   const st = String(item.kitchen_status ?? 'pending');
+                  const tone = st === 'ready' || st === 'served' ? 'success' : st === 'preparing' ? 'info' : 'warning';
                   return (
-                    <AppListItem
+                    <DenseRow
                       key={String(item.id ?? index)}
-                      title={String((item.product as Record<string, unknown>)?.name ?? 'صنف')}
-                      subtitle={formatItemDetails(item)}
-                      meta={STATUS_LABELS[st] ?? st}
+                      primary={String((item.product as Record<string, unknown>)?.name ?? 'صنف')}
+                      secondary={formatItemDetails(item)}
+                      status={<AppBadge label={STATUS_LABELS[st] ?? st} tone={tone} dot />}
+                      showDivider={index < (order.items?.length ?? 0) - 1}
                       onPress={
                         !canManageKitchen
                           ? undefined
@@ -348,7 +350,7 @@ function KitchenOrderInner({
                     key={st}
                     title={STATUS_LABELS[st]}
                     size="sm"
-                    variant={selectedItem.kitchen_status === st ? 'primary' : 'outline'}
+                    variant={selectedItem.kitchen_status === st ? 'primary' : 'secondary'}
                     loading={busy}
                     onPress={() => void updateItemStatus(st)}
                   />

@@ -50,7 +50,7 @@ export function DocumentHeader({
             </AppText>
           ) : null}
         </View>
-        {statusLabel ? <AppBadge label={statusLabel} tone={statusTone} /> : null}
+        {statusLabel ? <AppBadge label={statusLabel} tone={statusTone} dot /> : null}
       </View>
       {amount != null ? (
         <FinancialValue amount={amount} currency={currency} level="large" align="start" />

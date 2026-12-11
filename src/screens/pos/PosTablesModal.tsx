@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   Platform,
@@ -11,10 +10,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppSelect } from '@/components/ui/AppSelect';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppBanner, AppEmptyState } from '@/components/feedback';
+import { AppBanner, AppEmptyState, AppSkeletonPosCatalog } from '@/components/feedback';
 import { TablePosCard, type MergedTableSource } from '@/components/pos/TablePosCard';
 import { diningAPI } from '@/api/dining';
 import { useTableCardDragDrop } from '@/hooks/useTableCardDragDrop';
@@ -610,10 +609,10 @@ export function PosTablesModal({
         <View style={s.headerCard}>
           <View style={s.headerTop}>
             <Pressable onPress={onClose} style={s.backBtn} accessibilityLabel="رجوع">
-              <MaterialIcons name={backArrowIcon()} size={22} color={c.text} />
+              <AppIcon name={backArrowIcon()} size={20} color={c.text} />
             </Pressable>
             <View style={s.headerIcon}>
-              <MaterialIcons name="table-restaurant" size={22} color={c.primary} />
+              <AppIcon name="table-restaurant" size={22} color={c.accent} weight="duotone" />
             </View>
             <View style={s.headerText}>
               <Text style={s.headerTitle}>الطاولات</Text>
@@ -662,9 +661,8 @@ export function PosTablesModal({
         </ScrollView>
 
         {isLoading && tables.length === 0 ? (
-          <View style={s.loadingBox}>
-            <ActivityIndicator size="large" color={c.primary} />
-            <Text style={s.loadingText}>جاري تحميل الطاولات...</Text>
+          <View style={{ flex: 1 }}>
+            <AppSkeletonPosCatalog columns={3} count={9} />
           </View>
         ) : null}
 
@@ -717,7 +715,7 @@ export function PosTablesModal({
                   },
                 ]}
               >
-                <MaterialIcons
+                <AppIcon
                   name={session.mode === 'transfer' ? 'swap-horiz' : 'link'}
                   size={18}
                   color={c.primary}

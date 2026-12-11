@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { PosFlexGrid, posGridColumns } from '@/components/pos/PosFlexGrid';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBadge, AppButton, AppSearchField } from '@/components/ui';
@@ -86,7 +86,7 @@ const ProductTile = React.memo(function ProductTile({
       </Text>
       <View style={styles.productFooter}>
         <View style={styles.productValue}>
-          <Text style={styles.productPrice} numberOfLines={1} translate={false}>
+          <Text numeric style={styles.productPrice} numberOfLines={1} translate={false}>
             {displayPrice}
           </Text>
           <Text style={styles.productQty} numberOfLines={1}>
@@ -94,10 +94,11 @@ const ProductTile = React.memo(function ProductTile({
           </Text>
         </View>
         <View style={[styles.addMark, inCart > 0 && styles.addMarkActive]}>
-          <MaterialIcons
+          <AppIcon
             name={inCart > 0 ? 'add-shopping-cart' : 'add'}
-            size={18}
-            color={inCart > 0 ? colors.accent : colors.text}
+            size={17}
+            color={inCart > 0 ? colors.onPrimary : colors.text}
+            weight={inCart > 0 ? 'fill' : 'bold'}
           />
         </View>
       </View>
@@ -132,7 +133,7 @@ const CategoryTile = React.memo(function CategoryTile({
         <Image source={{ uri: thumb }} style={styles.categoryThumb} contentFit="cover" recyclingKey={thumb} />
       ) : (
         <View style={styles.categoryThumbPlaceholder}>
-          <MaterialIcons name={all ? 'apps' : 'category'} size={22} color={colors.textMuted} />
+          <AppIcon name={all ? 'apps' : 'category'} size={22} color={colors.accent} weight="duotone" />
         </View>
       )}
       <View style={styles.categoryBody}>
@@ -141,7 +142,7 @@ const CategoryTile = React.memo(function CategoryTile({
         </Text>
         <Text style={styles.categoryCount}>{numberText(count)} منتج</Text>
       </View>
-      <MaterialIcons name={chevronForwardIcon()} size={18} color={colors.textCaption} />
+      <AppIcon name={chevronForwardIcon()} size={16} color={colors.textCaption} />
     </Pressable>
   );
 });
@@ -244,10 +245,11 @@ function PosCatalogPanelInner({
         accessibilityRole="button"
         accessibilityLabel="قراءة باركود"
       >
-        <MaterialIcons
+        <AppIcon
           name="qr-code-scanner"
-          size={22}
-          color={query.trim().length > 0 ? c.primary : c.textMuted}
+          size={21}
+          color={query.trim().length > 0 ? c.accent : c.textMuted}
+          weight={query.trim().length > 0 ? 'duotone' : 'regular'}
         />
       </Pressable>
     </View>
@@ -262,7 +264,7 @@ function PosCatalogPanelInner({
         <Text style={styles.sectionMeta}>{numberText(count)} عنصر</Text>
       </View>
       {showExitCategory ? (
-        <AppButton title="التصنيفات" variant="outline" size="sm" onPress={onExitCategory} />
+        <AppButton title="التصنيفات" variant="secondary" size="sm" onPress={onExitCategory} />
       ) : null}
     </View>
   );
@@ -404,14 +406,14 @@ function createStyles(c: AppColors, tablet: boolean) {
       minHeight: 36,
       justifyContent: 'center',
       paddingHorizontal: spacing.md,
-      borderRadius: radius.control,
+      borderRadius: radius.pill,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
     },
-    chipActive: { backgroundColor: c.surface, borderColor: c.accent, borderWidth: 1.5 },
+    chipActive: { backgroundColor: c.primary, borderColor: c.primary, borderWidth: 1 },
     chipText: { color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.small, writingDirection: appWritingDirection },
-    chipTextActive: { color: c.accent, fontFamily: fonts.bold, fontWeight: '700' },
+    chipTextActive: { color: c.primaryForeground, fontFamily: fonts.bold, fontWeight: '700' },
     categoryTile: {
       ...flexRow,
       minHeight: tablet ? 94 : 88,
@@ -434,15 +436,15 @@ function createStyles(c: AppColors, tablet: boolean) {
       gap: spacing.sm,
       padding: spacing.md,
       borderRadius: radius.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
       backgroundColor: c.surface,
       overflow: 'hidden',
     },
     productTileSelected: {
       borderColor: c.accent,
       borderWidth: 1.5,
-      backgroundColor: c.surface,
+      backgroundColor: c.selectedSurface,
     },
     productTop: { ...flexRow, alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
     productThumb: { width: 48, height: 48, borderRadius: radius.input },
@@ -454,8 +456,8 @@ function createStyles(c: AppColors, tablet: boolean) {
     productValue: { flex: 1, minWidth: 0, gap: 2 },
     productPrice: { ...textLtr, color: c.text, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: typography.body },
     productQty: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.micro },
-    addMark: { width: 32, height: 32, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
-    addMarkActive: { backgroundColor: c.surface, borderColor: c.accent },
+    addMark: { width: 34, height: 34, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceMuted, borderWidth: 1, borderColor: c.borderSubtle },
+    addMarkActive: { backgroundColor: c.accent, borderColor: c.accent },
     pressed: { opacity: 0.78 },
   });
 }

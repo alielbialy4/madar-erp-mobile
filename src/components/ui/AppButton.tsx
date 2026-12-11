@@ -1,6 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -35,6 +36,8 @@ type Props = {
   fullWidth?: boolean;
   icon?: React.ReactNode;
   trailingIcon?: React.ReactNode;
+  leftIcon?: string;
+  rightIcon?: string;
   accessibilityLabel?: string;
   /** Allow rapid consecutive taps (e.g. POS quantity incrementers); defaults to false to guard financial mutations */
   allowRapidPress?: boolean;
@@ -58,6 +61,8 @@ export function AppButton({
   fullWidth,
   icon,
   trailingIcon,
+  leftIcon,
+  rightIcon,
   accessibilityLabel,
   allowRapidPress = false,
 }: Props) {
@@ -222,11 +227,11 @@ export function AppButton({
         ]}
       >
         <View style={[styles.contentRow, loading && styles.contentHidden]}>
-          {icon}
+          {icon ?? (leftIcon ? <AppIcon name={leftIcon} size={size === 'sm' ? 15 : 17} color={foregroundColor} /> : null)}
           <AppText style={[styles.label, { color: foregroundColor, fontSize: titleSize }]} numberOfLines={1}>
             {title}
           </AppText>
-          {trailingIcon}
+          {trailingIcon ?? (rightIcon ? <AppIcon name={rightIcon} size={size === 'sm' ? 15 : 17} color={foregroundColor} /> : null)}
         </View>
         {loading ? (
           <View style={styles.loaderOverlay} pointerEvents="none">

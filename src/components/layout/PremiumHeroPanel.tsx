@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { contentAreaRtl, flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -57,7 +57,7 @@ export function PremiumHeroPanel({ eyebrow, title, subtitle, badges, rail, compa
               flexShrink: 0,
             })}
           >
-            <MaterialIcons name={backArrowIcon()} size={18} color={c.text} />
+            <AppIcon name={backArrowIcon()} size={18} color={c.text} />
           </Pressable>
         ) : null}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -72,8 +72,12 @@ export function PremiumHeroPanel({ eyebrow, title, subtitle, badges, rail, compa
           {subtitle}
         </AppText>
       ) : null}
-      {badges ? <View style={styles.badgesRow}>{badges}</View> : null}
-      {!splitRail && rail ? <View style={styles.rail}>{rail}</View> : null}
+      {badges || (!splitRail && rail) ? (
+        <View style={styles.badgesAndRailRow}>
+          {badges ? <View style={styles.badgesRow}>{badges}</View> : null}
+          {!splitRail && rail ? <View style={styles.inlineRail}>{rail}</View> : null}
+        </View>
+      ) : null}
     </View>
   );
 
@@ -160,17 +164,23 @@ function createStyles(c: AppColors, opts: StyleOpts) {
       color: c.textMuted,
       lineHeight: dense ? 18 : 20,
     },
-    badgesRow: {
+    badgesAndRailRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       gap: spacing.sm,
-      paddingVertical: spacing.xs,
+      paddingTop: spacing.xxs,
+    },
+    badgesRow: {
+      gap: spacing.xs + 2,
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
     },
-    rail: {
-      width: '100%',
-      gap: spacing.sm,
-      paddingTop: dense ? spacing.xs : spacing.sm,
+    inlineRail: {
+      flexShrink: 0,
+      marginStart: 'auto',
     },
   });
 }

@@ -6,6 +6,7 @@ import { useColors } from '@/hooks/useColors';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { elevation } from '@/constants/elevation';
 import { motion } from '@/constants/motion';
+import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { haptics } from '@/utils/haptics';
 
@@ -115,7 +116,17 @@ export function AppCard({
       </View>
     ) : null;
 
+  const innerContent = isSelectable ? (
+    <View style={styles.selectableRow}>
+      <View style={styles.selectableContent}>{children}</View>
+      {selectionIndicator}
+    </View>
+  ) : (
+    children
+  );
+
   if (onPress) {
+    const a11yExtra = isSelectable ? ({ 'aria-checked': selected } as Record<string, unknown>) : {};
     return (
       <Animated.View style={animatedStyle}>
         <Pressable
@@ -125,14 +136,14 @@ export function AppCard({
           accessibilityRole={isSelectable ? 'checkbox' : 'button'}
           accessibilityLabel={accessibilityLabel}
           accessibilityState={isSelectable ? { checked: selected, selected } : undefined}
+          {...a11yExtra}
           style={({ pressed }) => [
             ...cardStyle,
             pressed && !isSignature && { backgroundColor: isSelectable && selected ? c.selectedSurface : c.pressedSurface },
             style,
           ]}
         >
-          {selectionIndicator}
-          {children}
+          {innerContent}
         </Pressable>
       </Animated.View>
     );
@@ -140,23 +151,31 @@ export function AppCard({
 
   return (
     <View style={[...cardStyle, style]}>
-      {selectionIndicator}
-      {children}
+      {innerContent}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  selectableRow: {
+    ...flexRow,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm + 2,
+  },
+  selectableContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
   selectBadge: {
-    position: 'absolute',
-    top: spacing.md,
-    end: spacing.md,
     width: 22,
     height: 22,
     borderRadius: radius.pill,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 2,
+    flexShrink: 0,
+    marginTop: 1,
   },
 });

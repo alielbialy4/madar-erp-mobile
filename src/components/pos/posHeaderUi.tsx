@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -35,7 +35,7 @@ export function PosBranchMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
         borderColor: c.border,
       }}
     >
-      <MaterialIcons name="storefront" size={icon} color={c.text} />
+      <AppIcon name="storefront" size={icon} color={c.text} />
     </View>
   );
 }
@@ -59,10 +59,11 @@ export function PosShiftChip({ active, label }: { active: boolean; label: string
   const styles = useMemo(() => createChipStyles(c), [c]);
   return (
     <View style={[styles.chip, active ? styles.chipShiftOpen : styles.chipShiftClosed]}>
-      <MaterialIcons
+      <AppIcon
         name={active ? 'check-circle' : 'schedule'}
         size={14}
         color={active ? c.success : c.warning}
+        weight="fill"
       />
       <Text style={[styles.chipText, active ? styles.chipTextShiftOpen : styles.chipTextShiftClosed]} numberOfLines={1}>
         {label}
@@ -85,10 +86,10 @@ function createChipStyles(c: AppColors) {
       maxWidth: 140,
     },
     chipCompact: { paddingHorizontal: 7, paddingVertical: 4 },
-    chipOnline: { borderColor: c.success },
-    chipOffline: { borderColor: c.danger },
-    chipShiftOpen: { borderColor: c.success },
-    chipShiftClosed: { borderColor: c.warning },
+    chipOnline: { borderColor: c.softSuccessBorder, backgroundColor: c.softSuccess },
+    chipOffline: { borderColor: c.softDangerBorder, backgroundColor: c.softDanger },
+    chipShiftOpen: { borderColor: c.softSuccessBorder, backgroundColor: c.softSuccess },
+    chipShiftClosed: { borderColor: c.softWarningBorder, backgroundColor: c.softWarning },
     dot: { width: 6, height: 6, borderRadius: 3 },
     chipText: { fontSize: typography.tiny, fontFamily: fonts.bold, fontWeight: '700' },
     chipTextOnline: { color: c.success },

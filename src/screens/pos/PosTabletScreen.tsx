@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppSkeletonPosCatalog } from '@/components/feedback';
 import { PosCatalogPanel, PosOrderPanel, PosTabletSplit, PosTabletTopBar } from '@/components/pos';
 import { OfflinePrintIndicators } from '@/components/printing/OfflinePrintIndicators';
 import { useColors } from '@/hooks/useColors';
@@ -195,8 +195,8 @@ export function PosTabletScreenInner({
           <AppEmptyState title="اختر فرعاً أولاً" message="نقطة البيع تحتاج فرعاً نشطاً." />
         </View>
       ) : loading && products.length === 0 ? (
-        <View style={styles.centered}>
-          <AppLoadingState variant="skeleton" skeletonRows={6} />
+        <View style={{ flex: 1 }}>
+          <AppSkeletonPosCatalog columns={4} count={12} />
         </View>
       ) : error && products.length === 0 ? (
         <View style={styles.centered}>

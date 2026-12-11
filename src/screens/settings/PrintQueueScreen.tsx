@@ -2,9 +2,9 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppScreen } from '@/components/layout';
-import { AppButton, AppListItem, AppSectionHeader, AppBadge, AppText as Text } from '@/components/ui';
-import { MadarSurface } from '@/components/madar';
-import { AppInlineAlert, useAppDialog, useToast } from '@/components/feedback';
+import { AppButton, AppSectionHeader, AppBadge, AppText as Text } from '@/components/ui';
+import { DenseRow, MadarSurface } from '@/components/madar';
+import { AppEmptyState, AppInlineAlert, useAppDialog, useToast } from '@/components/feedback';
 import { getPrintJobs, getLegacyPrintJobSummaries, claimLegacyPrintJobs, retryPrintJob, cancelPrintJob, recoverStalePrintJobs, type LegacyPrintJobSummary } from '@/services/printing/printQueue';
 import { printEngine } from '@/services/printing/printEngine';
 import { classifyPrinterTestError } from '@/services/printing/printerTestError';
@@ -135,27 +135,28 @@ export function PrintQueueScreen() {
 
   return (
     <AppScreen title={t('printerManagement.queue')}>
-      <AppButton title={t('printQueue.refresh')} variant="outline" onPress={() => void load()} fullWidth />
-      {jobs.length === 0 ? <MadarSurface><AppListItem title={t('printQueue.empty')} /></MadarSurface> : null}
+      <AppButton title={t('printQueue.refresh')} variant="secondary" leftIcon="refresh" onPress={() => void load()} fullWidth />
+      {jobs.length === 0 ? <MadarSurface><AppEmptyState title={t('printQueue.empty')} kind="no-records" /></MadarSurface> : null}
       {canRecoverLegacy && reviewedLegacyScope !== legacyReviewScope ? (
-        <AppButton title={t('printQueue.legacy.review')} variant="outline" onPress={() => void reviewLegacyJobs()} />
+        <AppButton title={t('printQueue.legacy.review')} variant="secondary" onPress={() => void reviewLegacyJobs()} />
       ) : null}
       {canRecoverLegacy && reviewedLegacyScope === legacyReviewScope && legacyJobs.length ? (
         <MadarSurface>
           <AppSectionHeader title={t('printQueue.legacy.title')} />
           <Text>{t('printQueue.legacy.body')}</Text>
           {!activeBranch ? <AppInlineAlert tone="warning" message={t('printQueue.legacy.branchRequired')} /> : null}
-          {legacyJobs.map((job) => (
-            <AppListItem
+          {legacyJobs.map((job, idx) => (
+            <DenseRow
               key={job.id}
-              title={`${t(`printQueue.type.${job.type}`)} · ${t(`printQueue.status.${job.status}`)}`}
-              subtitle={Number.isNaN(Date.parse(job.created_at)) ? job.created_at : new Date(job.created_at).toLocaleString()}
+              primary={`${t(`printQueue.type.${job.type}`)} · ${t(`printQueue.status.${job.status}`)}`}
+              secondary={Number.isNaN(Date.parse(job.created_at)) ? job.created_at : new Date(job.created_at).toLocaleString()}
               onPress={() => setSelectedLegacyJobs((current) => {
                 const next = new Set(current);
                 if (next.has(job.id)) next.delete(job.id); else next.add(job.id);
                 return next;
               })}
-              badge={<AppBadge label={selectedLegacyJobs.has(job.id) ? t('printQueue.legacy.selected') : t('printQueue.legacy.quarantined')} tone={selectedLegacyJobs.has(job.id) ? 'info' : 'warning'} />}
+              status={<AppBadge label={selectedLegacyJobs.has(job.id) ? t('printQueue.legacy.selected') : t('printQueue.legacy.quarantined')} tone={selectedLegacyJobs.has(job.id) ? 'info' : 'warning'} dot />}
+              showDivider={idx < legacyJobs.length - 1}
             />
           ))}
           <AppButton title={t('printQueue.legacy.recover')} variant="secondary" onPress={() => void recoverLegacyJobs()} disabled={!activeBranch || selectedLegacyJobs.size === 0} />
@@ -167,7 +168,7 @@ export function PrintQueueScreen() {
         return (
           <MadarSurface key={status}>
             <AppSectionHeader title={t(`printQueue.status.${status}`)} />
-            {rows.map((job) => {
+            {rows.map((job, idx) => {
               const branchName = job.branch_id
                 ? branches.find((branch) => String(branch.id) === String(job.branch_id))?.name ?? job.branch_id
                 : t('printQueue.sharedBranch');
@@ -176,19 +177,20 @@ export function PrintQueueScreen() {
               const detail = errorKey ? t(errorKey) : createdAt;
               return (
                 <View key={job.id} style={{ gap: spacing.xs, paddingBottom: spacing.sm }}>
-                <AppListItem
-                  title={`${t(`printQueue.type.${job.type}`)} · ${job.local_order_id ?? job.server_sale_id ?? job.id.slice(0, 8)}`}
-                  subtitle={`${printerNames[job.printer_profile_id] || t('printQueue.unknownPrinter')} · ${branchName} · ${detail}`}
-                  badge={<AppBadge label={t(`printQueue.status.${job.status}`)} tone={job.status === 'failed' ? 'danger' : job.status === 'printed' ? 'success' : 'info'} />}
+                <DenseRow
+                  primary={`${t(`printQueue.type.${job.type}`)} · ${job.local_order_id ?? job.server_sale_id ?? job.id.slice(0, 8)}`}
+                  secondary={`${printerNames[job.printer_profile_id] || t('printQueue.unknownPrinter')} · ${branchName} · ${detail}`}
+                  status={<AppBadge label={t(`printQueue.status.${job.status}`)} tone={job.status === 'failed' ? 'danger' : job.status === 'printed' ? 'success' : 'info'} dot />}
+                  showDivider={idx < rows.length - 1}
                 />
                 {job.status === 'failed' ? <AppInlineAlert tone="warning" message={t('printQueue.retryBody')} /> : null}
                 {job.status === 'failed' ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                    <AppButton title={t('printQueue.retryConfirm')} variant="outline" onPress={() => void retry(job)} loading={busyId === job.id} />
-                    <AppButton title={t('printQueue.cancel')} variant="ghost" onPress={() => void cancel(job.id)} loading={busyId === job.id} />
+                    <AppButton title={t('printQueue.retryConfirm')} variant="secondary" size="sm" leftIcon="refresh" onPress={() => void retry(job)} loading={busyId === job.id} />
+                    <AppButton title={t('printQueue.cancel')} variant="dangerGhost" size="sm" onPress={() => void cancel(job.id)} loading={busyId === job.id} />
                   </View>
                 ) : job.status === 'pending' ? (
-                  <AppButton title={t('printQueue.cancel')} variant="ghost" onPress={() => void cancel(job.id)} loading={busyId === job.id} />
+                  <AppButton title={t('printQueue.cancel')} variant="dangerGhost" size="sm" onPress={() => void cancel(job.id)} loading={busyId === job.id} />
                 ) : null}
                 {job.status === 'printing' ? <Text>{t('printQueue.status.printing')}</Text> : null}
               </View>

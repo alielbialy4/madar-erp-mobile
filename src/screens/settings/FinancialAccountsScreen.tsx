@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { financialAccountsAPI, type SimplePaymentAccountPayload } from '@/api/financialAccounts';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
@@ -101,8 +101,8 @@ function FinancialAccountRow({
         pressed && styles.rowPressed,
       ]}
     >
-      <View style={styles.accountMark}>
-        <MaterialIcons name="account-balance-wallet" size={20} color={active ? c.textMuted : c.textCaption} />
+      <View style={[styles.accountMark, active && styles.accountMarkActive]}>
+        <AppIcon name="account-balance-wallet" size={19} color={active ? c.accent : c.textCaption} weight={active ? 'duotone' : 'regular'} />
       </View>
 
       <View style={styles.body}>
@@ -111,6 +111,7 @@ function FinancialAccountRow({
           <AppBadge
             label={!active ? 'متوقف' : account.is_default ? 'افتراضي' : 'نشط'}
             tone={!active ? 'danger' : account.is_default ? 'info' : 'success'}
+            dot
           />
         </View>
         <AppText style={styles.identity} numberOfLines={1}>
@@ -121,7 +122,7 @@ function FinancialAccountRow({
         </AppText>
         {(account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true ? (
           <View style={styles.warningRow}>
-            <MaterialIcons name="warning-amber" size={14} color={c.warning} />
+            <AppIcon name="warning-amber" size={14} color={c.warning} weight="fill" />
             <AppText style={styles.warning}>يحتاج مراجعة مطابقة</AppText>
           </View>
         ) : null}
@@ -135,7 +136,7 @@ function FinancialAccountRow({
           tone={hasBalance ? 'default' : 'muted'}
         />
         <AppText style={styles.balanceLabel}>الرصيد الحالي</AppText>
-        <MaterialIcons name={chevronForwardIcon()} size={18} color={c.textCaption} />
+        <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} />
       </View>
     </Pressable>
   );
@@ -389,7 +390,7 @@ export function FinancialAccountsScreen({
                 <AppText style={{ ...textStart, color: c.textCaption, fontSize: typography.micro }}>
                   {group.label} ({group.count})
                 </AppText>
-                <AppText style={{ ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.caption }}>
+                <AppText numeric style={{ ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.caption }}>
                   {money(group.total)}
                 </AppText>
               </View>
@@ -423,7 +424,7 @@ export function FinancialAccountsScreen({
             {(activeTab !== 'all' || statusFilter !== 'all' || query) ? (
               <AppButton
                 title="مسح الفلاتر"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onPress={() => {
                   setActiveTab('all');
@@ -656,16 +657,24 @@ function createStyles(c: ReturnType<typeof useColors>) {
       backgroundColor: c.surface,
     },
     rowSelected: {
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.selectedSurface,
       borderStartWidth: 3,
       borderStartColor: c.accent,
     },
     rowPressed: { backgroundColor: c.surfaceMuted },
     accountMark: {
-      width: 28,
-      height: 28,
+      width: 38,
+      height: 38,
+      borderRadius: radius.control,
+      backgroundColor: c.surfaceMuted,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    accountMarkActive: {
+      backgroundColor: c.selectedSurface,
+      borderColor: c.softPrimaryBorder,
     },
     body: { flex: 1, minWidth: 0, gap: 2 },
     titleRow: { ...flexRow, alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
@@ -681,16 +690,16 @@ function createStyles(c: ReturnType<typeof useColors>) {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs + 2,
       borderRadius: radius.pill,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
       backgroundColor: c.surface,
     },
     tabChipActive: {
-      backgroundColor: c.accentSoft,
-      borderColor: c.accent,
+      backgroundColor: c.primary,
+      borderColor: c.primary,
     },
     tabText: { color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.caption },
-    tabTextActive: { color: c.accent, fontFamily: fonts.bold, fontWeight: '700' },
+    tabTextActive: { color: c.primaryForeground, fontFamily: fonts.bold, fontWeight: '700' },
     filterRow: { ...flexRow, alignItems: 'flex-end', gap: spacing.sm },
     heroActions: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
     branchChipWrap: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },

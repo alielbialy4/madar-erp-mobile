@@ -35,10 +35,10 @@ export function DashboardSection({
 
   return (
     <MadarSection title={title} action={action} style={ds.sectionBlock}>
-      {hint || icon ? (
+      {hint ? (
         <View style={styles.metaRow}>
           {icon ? <AppIcon name={icon as IconName} size={16} color={c.textMuted} weight="regular" /> : null}
-          {hint ? <Text style={[ds.sectionHint, { flex: 1 }]}>{hint}</Text> : null}
+          <Text style={[ds.sectionHint, { flex: 1 }]}>{hint}</Text>
         </View>
       ) : null}
       {children}

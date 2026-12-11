@@ -9,10 +9,10 @@ import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { shiftsAPI } from '@/api/shifts';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState, AppSkeletonDetailHero } from '@/components/feedback';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
-import { AppBadge, AppButton, AppInput, AppListItem, AppSelect } from '@/components/ui';
-import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
+import { AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
+import { DenseRow, DocumentHeader, FinancialRow, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { useBranchStore } from '@/store/branchStore';
 import { usePosStore } from '@/store/posStore';
 import { useColors } from '@/hooks/useColors';
@@ -390,7 +390,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
 
   return (
     <AppScreen title={tableName} onBack={navigation.goBack} refreshing={loading} onRefresh={load}>
-      {loading ? <AppLoadingState /> : null}
+      {loading ? <AppSkeletonDetailHero /> : null}
       {error ? <AppErrorState message={error} onRetry={load} /> : null}
       {!loading && !error && !order ? (
         <AppEmptyState
@@ -425,11 +425,13 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
                 <AppEmptyState title="لا توجد أصناف" />
               ) : (
                 order.items.map((item: any, index: number) => (
-                  <AppListItem
+                  <FinancialRow
                     key={String(item.id ?? index)}
-                    title={String(item.product?.name ?? item.product_name ?? 'صنف')}
-                    subtitle={`الكمية: ${numberText(item.quantity)}`}
-                    meta={money(item.subtotal ?? 0)}
+                    primary={String(item.product?.name ?? item.product_name ?? 'صنف')}
+                    secondary={`الكمية: ${numberText(item.quantity)}`}
+                    amount={Number(item.subtotal ?? 0)}
+                    currency="ج.م"
+                    showDivider={index < (order.items?.length ?? 0) - 1}
                   />
                 ))
               )}
@@ -440,19 +442,22 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
             <MadarSection title="الفواتير الفرعية المقسّمة">
               <MadarSurface padded={false}>
                 {childSplits.length === 0 ? (
-                  <AppListItem
-                    title="هذه الفاتورة مقسّمة"
-                    subtitle="انتقل إلى قائمة المبيعات أو تفاصيل الفاتورة الأصلية لتحصيل كل جزء على حدة."
+                  <DenseRow
+                    primary="هذه الفاتورة مقسّمة"
+                    secondary="انتقل إلى قائمة المبيعات أو تفاصيل الفاتورة الأصلية لتحصيل كل جزء على حدة."
                     onPress={() => order.id && navigation.navigate('SaleDetail', { id: Number(order.id) })}
+                    showDivider={false}
                   />
                 ) : (
                   childSplits.map((child, idx) => (
-                    <AppListItem
+                    <FinancialRow
                       key={String(child.id ?? idx)}
-                      title={String(child.invoice_number || `جزء #${child.id}`)}
-                      subtitle={`الحالة: ${String(child.status ?? 'pending')} · المدفوع: ${money(child.paid ?? 0)}`}
-                      meta={money(child.total ?? 0)}
+                      primary={String(child.invoice_number || `جزء رقم ${child.id}`)}
+                      secondary={`الحالة: ${String(child.status ?? 'pending')} · المدفوع: ${money(child.paid ?? 0)}`}
+                      amount={Number(child.total ?? 0)}
+                      currency="ج.م"
                       onPress={() => navigation.navigate('SaleDetail', { id: Number(child.id) })}
+                      showDivider={idx < childSplits.length - 1}
                     />
                   ))
                 )}
@@ -524,13 +529,14 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
             keyExtractor={(item) => String(item.id)}
             style={{ flex: 1, minHeight: 0 }}
             renderItem={({ item }) => (
-              <AppListItem
-                title={item.name || `طاولة ${item.number ?? item.id}`}
-                subtitle={`السعة: ${item.capacity ?? '—'}`}
-                badge={
+              <DenseRow
+                primary={item.name || `طاولة ${item.number ?? item.id}`}
+                secondary={`السعة: ${item.capacity ?? '—'}`}
+                status={
                   <AppBadge
                     label={item.status === 'available' ? 'فارغة' : item.status === 'occupied' ? 'مزدحمة' : String(item.status ?? '—')}
                     tone={item.status === 'available' ? 'success' : item.status === 'occupied' ? 'warning' : 'default'}
+                    dot
                   />
                 }
                 onPress={() => requestConfirm(item)}
@@ -616,7 +622,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
           {message ? <Text style={styles.messageText}>{message}</Text> : null}
           <View style={[flexRow, { gap: spacing.sm }]}>
             <View style={{ flex: 1 }}>
-              <AppButton title="إلغاء" variant="outline" onPress={() => setSettleConfirm(false)} disabled={actionLoading} fullWidth />
+              <AppButton title="إلغاء" variant="secondary" onPress={() => setSettleConfirm(false)} disabled={actionLoading} fullWidth />
             </View>
             <View style={{ flex: 2 }}>
               <AppButton title="تأكيد التسوية" onPress={() => void settle()} loading={actionLoading} fullWidth />

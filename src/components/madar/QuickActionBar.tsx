@@ -33,6 +33,14 @@ export function QuickActionBar({ actions }: Props) {
           action.tone === 'danger' ? c.danger
             : action.tone === 'accent' ? c.accent
               : c.text;
+        const bg =
+          action.tone === 'danger' ? c.softDanger
+            : action.tone === 'accent' ? c.selectedSurface
+              : c.surface;
+        const border =
+          action.tone === 'danger' ? c.softDangerBorder
+            : action.tone === 'accent' ? c.softPrimaryBorder
+              : c.borderSubtle;
         return (
           <Pressable
             key={action.id}
@@ -42,13 +50,13 @@ export function QuickActionBar({ actions }: Props) {
             style={({ pressed }) => [
               styles.btn,
               {
-                backgroundColor: c.surface,
-                borderColor: c.border,
-                opacity: pressed ? 0.8 : 1,
+                backgroundColor: bg,
+                borderColor: border,
+                opacity: pressed ? 0.85 : 1,
               },
             ]}
           >
-            {action.icon ? <AppIcon name={action.icon} size={16} color={color} /> : null}
+            {action.icon ? <AppIcon name={action.icon} size={17} color={color} weight="duotone" /> : null}
             <AppText style={[textStyle('controlLabel'), { color }]}>{action.label}</AppText>
           </Pressable>
         );

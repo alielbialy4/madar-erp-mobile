@@ -103,7 +103,7 @@ export function ConfirmDialog({
   }, [busy, handleCancel, showCancel, visible]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={handleCancel}>
       <RtlModalRoot style={styles.overlayRoot}>
         <Pressable
           style={[styles.backdrop, { backgroundColor: c.overlay }]}

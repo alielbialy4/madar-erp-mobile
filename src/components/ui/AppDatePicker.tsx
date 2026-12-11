@@ -205,7 +205,7 @@ export function AppDatePicker({
 
       {error ? <AppText style={[styles.errorText, { color: c.danger }]}>{error}</AppText> : null}
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)}>
         <RtlModalRoot style={StyleSheet.flatten([styles.modalRoot, isCompact ? styles.modalRootBottom : styles.modalRootCenter])}>
           <Pressable style={[styles.backdrop, { backgroundColor: c.overlay }]} onPress={() => setOpen(false)} />
           <View

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { FormScreenLayout } from '@/components/layout';
@@ -14,7 +14,7 @@ import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { AppText as UiText } from '@/components/ui/AppText';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
-import { useToast } from '@/components/feedback';
+import { AppSkeletonFormSection, useToast } from '@/components/feedback';
 
 type Nav = NativeStackNavigationProp<ProductsStackParamList, 'ProductForm'>;
 type Route = RouteProp<ProductsStackParamList, 'ProductForm'>;
@@ -112,8 +112,9 @@ export function ProductFormScreen({ navigation, route }: { navigation: Nav; rout
       scrollRef={scrollRef}
     >
       {form.loading ? (
-        <View style={{ padding: spacing.xxl, alignItems: 'center' }}>
-          <ActivityIndicator color={c.accent} />
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.md }}>
+          <AppSkeletonFormSection />
+          <AppSkeletonFormSection />
         </View>
       ) : (
         <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl, paddingTop: spacing.sm }}>

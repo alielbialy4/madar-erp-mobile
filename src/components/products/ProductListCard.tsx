@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import { Text } from '@/components/ui/AppText';
 import {
-  Image,
   Pressable,
   StyleSheet,
   View,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Image } from 'expo-image';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppBadge } from '@/components/ui';
 import { EntityRow } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
@@ -67,7 +67,7 @@ export function ProductListCard({
         primary={product.name}
         secondary={`${product.category?.name ?? 'بدون تصنيف'} · متاح ${numberText(qty)}`}
         imageUri={thumb}
-        fallback={<MaterialIcons name="inventory-2" size={18} color={c.textCaption} />}
+        fallback={<AppIcon name="inventory-2" size={18} color={c.accent} weight="duotone" />}
         amount={prices.display}
         currency="ج.م"
         badgeLabel={badge.label}
@@ -87,19 +87,19 @@ export function ProductListCard({
           style={({ pressed }) => [extra.gridPressable, pressed && { opacity: 0.92 }]}
         >
           {thumb ? (
-            <Image source={{ uri: thumb }} style={extra.gridThumb} resizeMode="cover" />
+            <Image source={{ uri: thumb }} style={extra.gridThumb} contentFit="cover" cachePolicy="memory-disk" />
           ) : (
             <View style={extra.gridThumbPlaceholder}>
-              <MaterialIcons name="inventory-2" size={32} color={c.textCaption} />
+              <AppIcon name="inventory-2" size={30} color={c.accent} weight="duotone" />
             </View>
           )}
           <Text style={extra.gridTitle} numberOfLines={2}>
             {product.name}
           </Text>
-          <Text style={extra.gridPrice}>{money(prices.display)}</Text>
+          <Text numeric style={extra.gridPrice}>{money(prices.display)}</Text>
           <View style={extra.gridFooter}>
-            <AppBadge label={badge.label} tone={badgeTone} />
-            <Text style={extra.gridQty}>{numberText(qty)}</Text>
+            <AppBadge label={badge.label} tone={badgeTone} dot />
+            <Text numeric style={extra.gridQty}>{numberText(qty)}</Text>
           </View>
         </Pressable>
       </View>
@@ -123,11 +123,12 @@ export function ProductListCard({
             <Image
               source={{ uri: thumb }}
               style={styles.thumb}
-              resizeMode="cover"
+              contentFit="cover"
+              cachePolicy="memory-disk"
             />
           ) : (
             <View style={styles.thumbPlaceholder}>
-              <MaterialIcons name="inventory-2" size={28} color={c.textCaption} />
+              <AppIcon name="inventory-2" size={26} color={c.accent} weight="duotone" />
             </View>
           )}
           <View style={styles.cardBody}>
@@ -135,17 +136,17 @@ export function ProductListCard({
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {product.name}
               </Text>
-              <AppBadge label={badge.label} tone={badgeTone} />
+              <AppBadge label={badge.label} tone={badgeTone} dot />
             </View>
             <Text style={styles.cardDesc} numberOfLines={1}>
               {product.category?.name ?? 'بدون تصنيف'}
             </Text>
             <View style={extra.priceRow}>
-              <Text style={extra.priceMain}>
+              <Text numeric style={extra.priceMain}>
                 {money(prices.display)}
               </Text>
               {prices.compare != null ? (
-                <Text style={extra.priceCompare}>{money(prices.compare)}</Text>
+                <Text numeric style={extra.priceCompare}>{money(prices.compare)}</Text>
               ) : null}
             </View>
             <Text style={styles.cardMeta}>
@@ -153,7 +154,7 @@ export function ProductListCard({
             </Text>
           </View>
           <View style={styles.cardChevron}>
-            <MaterialIcons name={chevronForwardIcon()} size={22} color={c.textCaption} />
+            <AppIcon name={chevronForwardIcon()} size={18} color={c.textCaption} />
           </View>
         </View>
       </Pressable>
@@ -162,13 +163,13 @@ export function ProductListCard({
         <View style={styles.cardActions}>
           {onInsights ? (
             <Pressable onPress={onInsights} style={styles.actionBtn}>
-              <MaterialIcons name="insights" size={18} color={c.textMuted} />
+              <AppIcon name="insights" size={18} color={c.textMuted} />
               <Text style={styles.actionText}>تحليلات</Text>
             </Pressable>
           ) : null}
           {canManage && onEdit ? (
             <Pressable onPress={onEdit} style={[styles.actionBtn, styles.actionBtnPrimary]}>
-              <MaterialIcons name="edit" size={18} color={c.accent} />
+              <AppIcon name="edit" size={18} color={c.accent} />
               <Text style={[styles.actionText, styles.actionTextPrimary]}>تعديل</Text>
             </Pressable>
           ) : null}

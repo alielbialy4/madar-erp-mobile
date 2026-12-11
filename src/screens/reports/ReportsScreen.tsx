@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppScreen, ModuleHeader } from '@/components/layout';
 import { AppBadge, AppSearchField, AppText } from '@/components/ui';
 import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
@@ -164,7 +164,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
       key: string;
       title: string;
       subtitle: string;
-      icon: keyof typeof MaterialIcons.glyphMap;
+      icon: string;
       onPress: () => void;
       visible: boolean;
     }[] = [
@@ -235,7 +235,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
     return (
       <AppScreen title={copy.title} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}>
         <View style={styles.empty}>
-          <MaterialIcons name="lock-outline" size={28} color={c.textCaption} />
+          <AppIcon name="lock-outline" size={28} color={c.textCaption} weight="duotone" />
           <AppText style={styles.emptyTitle}>ميزة التقارير غير مفعّلة في الباقة الحالية</AppText>
           <AppText style={styles.emptyText}>راجع إعدادات الباقة أو تواصل مع مسؤول الحساب لتفعيل التقارير.</AppText>
         </View>
@@ -283,7 +283,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
                       pressed && { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
                     ]}
                   >
-                    <MaterialIcons name="history" size={14} color={c.accent} />
+                    <AppIcon name="history" size={14} color={c.accent} />
                     <AppText style={styles.recentLabel} numberOfLines={1}>
                       {item.title}
                     </AppText>
@@ -327,7 +327,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
                     secondary={item.description}
                     height={rowHeight.entity}
                     showDivider={index < groupItems.length - 1}
-                    leading={<RowIcon name={item.icon as keyof typeof MaterialIcons.glyphMap} />}
+                    leading={<RowIcon name={item.icon} />}
                     onPress={() => openReport(item.id)}
                   />
                 ))}
@@ -337,7 +337,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
 
           {!items.length && !specializedTracks.length ? (
             <View style={styles.empty}>
-              <MaterialIcons name="search-off" size={28} color={c.textCaption} />
+              <AppIcon name="search-off" size={28} color={c.textCaption} weight="duotone" />
               <AppText style={styles.emptyTitle}>لا توجد تقارير مطابقة</AppText>
               <AppText style={styles.emptyText}>غيّر عبارة البحث أو راجع صلاحية عرض التقارير.</AppText>
             </View>
@@ -348,7 +348,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
   );
 }
 
-function RowIcon({ name }: { name: keyof typeof MaterialIcons.glyphMap }) {
+function RowIcon({ name }: { name: string }) {
   const c = useColors();
   return (
     <View
@@ -358,12 +358,12 @@ function RowIcon({ name }: { name: keyof typeof MaterialIcons.glyphMap }) {
         borderRadius: radius.button,
         borderWidth: 1,
         borderColor: c.softPrimaryBorder,
-        backgroundColor: c.softPrimary,
+        backgroundColor: c.selectedSurface,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <MaterialIcons name={name} size={18} color={c.accent} />
+      <AppIcon name={name} size={18} color={c.accent} weight="duotone" />
     </View>
   );
 }

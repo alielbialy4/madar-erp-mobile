@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { elevation } from '@/constants/elevation';
 import { flexRow } from '@/constants/layout';
@@ -8,7 +8,7 @@ import { controlHeight, spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 
-type IconName = keyof typeof MaterialIcons.glyphMap;
+type IconName = string;
 
 type Props = {
   label: string;
@@ -31,7 +31,7 @@ export function HeroActionChip({ label, icon, variant = 'secondary', fill, onPre
       accessibilityLabel={label}
     >
       {icon ? (
-        <MaterialIcons name={icon} size={17} color={isPrimary ? c.primaryForeground : c.textMuted} />
+        <AppIcon name={icon} size={17} color={isPrimary ? c.primaryForeground : c.accent} weight={isPrimary ? 'bold' : 'duotone'} />
       ) : null}
       <AppText style={styles.label} numberOfLines={1}>
         {label}

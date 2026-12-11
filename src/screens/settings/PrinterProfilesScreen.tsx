@@ -2,10 +2,10 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ListScreenLayout } from '@/components/layout';
-import { AppButton, AppChip, AppListItem, AppSectionHeader, AppText as Text } from '@/components/ui';
+import { AppButton, AppChip, AppIcon, AppSectionHeader, AppText as Text } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppInlineAlert, useAppDialog, useToast } from '@/components/feedback';
-import { MadarSurface } from '@/components/madar';
+import { AppInlineAlert, AppSkeletonList, useAppDialog, useToast } from '@/components/feedback';
+import { DenseRow, MadarSurface } from '@/components/madar';
 import {
   claimLegacyPrinterProfiles,
   deletePrinterProfile,
@@ -209,11 +209,11 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
     >
       {branchMismatch ? <AppInlineAlert tone="warning" message={t('printerManagement.branchMismatch')} /> : null}
       {canRecoverLegacy && reviewedLegacyScope !== legacyReviewScope ? (
-        <AppButton title={t('printerManagement.legacy.review')} variant="outline" onPress={() => void reviewLegacy()} />
+        <AppButton title={t('printerManagement.legacy.review')} variant="secondary" onPress={() => void reviewLegacy()} />
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        <AppButton title={t('printerManagement.queue')} variant="secondary" onPress={() => navigation.navigate('PrintQueue')} />
-        <AppButton title={t('printerManagement.troubleshooting')} variant="outline" onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })} />
+        <AppButton title={t('printerManagement.queue')} variant="secondary" leftIcon="list" onPress={() => navigation.navigate('PrintQueue')} />
+        <AppButton title={t('printerManagement.troubleshooting')} variant="secondary" leftIcon="tune" onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })} />
       </View>
 
       {profiles.length === 0 && !loading ? (
@@ -234,24 +234,29 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
               : 'unverified';
         const isDefault = defaultId === profile.id;
         return (
-          <MadarSurface key={profile.id}>
-            <AppListItem
-              title={profile.name}
-              subtitle={`${t(`printerSetup.role.${profile.role}`)} · ${t(`printerSetup.connection.${profile.connection_type}`)} · ${t(`printerSetup.paper.${profile.paper_width}`)} · ${t(profile.branch_id ? 'printerManagement.scope.branch' : 'printerManagement.scope.shared')}`}
-              badge={<AppBadge label={t(`printerManagement.status.${profile.enabled ? 'enabled' : 'disabled'}`)} tone={profile.enabled ? 'info' : 'warning'} />}
+          <MadarSurface key={profile.id} padded={false}>
+            <DenseRow
+              primary={profile.name}
+              secondary={`${t(`printerSetup.role.${profile.role}`)} · ${t(`printerSetup.connection.${profile.connection_type}`)} · ${t(`printerSetup.paper.${profile.paper_width}`)} · ${t(profile.branch_id ? 'printerManagement.scope.branch' : 'printerManagement.scope.shared')}`}
+              leading={
+                <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: c.selectedSurface, alignItems: 'center', justifyContent: 'center' }}>
+                  <AppIcon name="print" size={18} color={c.accent} weight="duotone" />
+                </View>
+              }
+              status={<AppBadge label={t(`printerManagement.status.${profile.enabled ? 'enabled' : 'disabled'}`)} tone={profile.enabled ? 'info' : 'warning'} dot />}
               onPress={canManage ? () => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId }) : undefined}
             />
-            <View style={{ gap: spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
+            <View style={{ gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md }}>
               <Text style={{ color: c.textMuted }}>{t(`printerManagement.status.${statusKey}`)}</Text>
               {lastSuccess.profileId === profile.id && lastSuccess.at ? (
                 <Text style={{ color: c.textMuted }}>{t('printerManagement.status.lastSuccess', { date: new Date(lastSuccess.at).toLocaleString() })}</Text>
               ) : null}
-              {isDefault ? <AppBadge label={t('printerManagement.status.default')} tone="success" /> : null}
+              {isDefault ? <AppBadge label={t('printerManagement.status.default')} tone="success" dot /> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                {canManage ? <AppButton title={t('printerManagement.test')} variant="outline" onPress={() => void testPrinter(profile)} loading={testingId === profile.id} /> : null}
-                {canManage ? <AppButton title={t('printerManagement.edit')} variant="ghost" onPress={() => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId })} /> : null}
-                {canManage ? <AppButton title={t(profile.enabled ? 'printerManagement.disable' : 'printerManagement.enable')} variant="ghost" onPress={() => void toggleEnabled(profile)} /> : null}
-                {canManage ? <AppButton title="حذف" variant="danger" size="sm" onPress={() => void removeProfile(profile)} /> : null}
+                {canManage ? <AppButton title={t('printerManagement.test')} variant="secondary" size="sm" leftIcon="print" onPress={() => void testPrinter(profile)} loading={testingId === profile.id} /> : null}
+                {canManage ? <AppButton title={t('printerManagement.edit')} variant="secondary" size="sm" leftIcon="edit" onPress={() => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId })} /> : null}
+                {canManage ? <AppButton title={t(profile.enabled ? 'printerManagement.disable' : 'printerManagement.enable')} variant="ghost" size="sm" onPress={() => void toggleEnabled(profile)} /> : null}
+                {canManage ? <AppButton title="حذف" variant="dangerGhost" size="sm" onPress={() => void removeProfile(profile)} /> : null}
               </View>
             </View>
           </MadarSurface>
@@ -278,7 +283,7 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
         </MadarSurface>
       ) : null}
 
-      {profiles.length === 0 && loading ? <Text style={{ color: c.textMuted }}>{t('printerSetup.loading')}</Text> : null}
+      {profiles.length === 0 && loading ? <AppSkeletonList rows={3} /> : null}
     </ListScreenLayout>
   );
 }

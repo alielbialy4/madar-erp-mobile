@@ -279,7 +279,7 @@ export function AppDateRangePicker({
         ) : null}
       </View>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)}>
         <RtlModalRoot style={StyleSheet.flatten([styles.modalRoot, isTabletModal ? styles.modalCenter : styles.modalBottom])}>
           <Pressable style={[styles.backdrop, { backgroundColor: c.overlay }]} onPress={() => setOpen(false)} />
           <View

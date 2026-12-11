@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppBadge, AppSectionHeader, AppText } from '@/components/ui';
+import { chevronForwardIcon } from '@/utils/rtl';
 import type { ReportRowField, ReportRowSection } from '@/reports/types';
 import { formatRowField, pickRowTitle, REPORT_FALLBACK } from '@/utils/reportNormalizers';
 import { money, numberText, dateText, asText } from '@/utils/format';
@@ -56,8 +57,19 @@ function ReportDataRow({
       <View style={styles.identity}>
         <AppText style={styles.title} numberOfLines={2}>{title}</AppText>
         <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
-          {meta ? <AppText style={styles.meta} numberOfLines={1}>{meta}</AppText> : null}
-          {onPress ? <MaterialIcons name="chevron-left" size={18} color={c.textMuted} /> : null}
+          {meta ? (
+            <AppText
+              numeric
+              style={[
+                styles.meta,
+                (meta.startsWith('-') || meta.startsWith('−')) && { color: c.danger },
+              ]}
+              numberOfLines={1}
+            >
+              {meta}
+            </AppText>
+          ) : null}
+          {onPress ? <AppIcon name={chevronForwardIcon()} size={16} color={c.textMuted} /> : null}
         </View>
       </View>
       <View style={styles.fieldGrid}>
@@ -67,15 +79,22 @@ function ReportDataRow({
             return (
               <View key={field.key} style={styles.field}>
                 <AppText style={styles.label}>{field.label}</AppText>
-                <AppBadge label={value} tone="info" />
+                <AppBadge label={value} tone="info" dot />
               </View>
             );
           }
+          const isNumeric = field.format === 'money' || field.format === 'number';
+          const isNegative = isNumeric && (value.startsWith('-') || value.startsWith('−'));
           return (
             <View key={field.key} style={styles.field}>
               <AppText style={styles.label} numberOfLines={1}>{field.label}</AppText>
               <AppText
-                style={[styles.value, field.format === 'money' || field.format === 'number' ? textLtr : textStart]}
+                numeric={isNumeric}
+                style={[
+                  styles.value,
+                  isNumeric ? textLtr : textStart,
+                  isNegative && { color: c.danger },
+                ]}
                 numberOfLines={2}
               >
                 {value}

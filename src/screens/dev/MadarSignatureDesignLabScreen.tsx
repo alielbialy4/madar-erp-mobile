@@ -777,7 +777,7 @@ export function MadarSignatureDesignLabScreen({ navigation }: { navigation: { go
                 {/* Kitchen KDS Ticket Card */}
                 <AppCard style={{ flex: 1 }}>
                   <View style={{ gap: spacing.sm }}>
-                    <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>
+                    <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' }}>
                       <AppText numeric style={{ fontFamily: fonts.bold, fontSize: typography.cardTitle, color: c.text }}>
                         KDS • 1084
                       </AppText>
@@ -889,7 +889,7 @@ const styles = StyleSheet.create({
   },
   controlCol: {
     flex: 1,
-    minWidth: 190,
+    minWidth: 236,
     gap: spacing.xs,
   },
   controlCaption: {

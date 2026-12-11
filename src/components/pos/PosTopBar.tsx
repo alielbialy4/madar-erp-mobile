@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, rtlDirection, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -80,7 +80,7 @@ export function PosTopBar({
   const splitStatusRow = width < 520;
 
   const menuActions = useMemo(() => {
-    const items: { key: string; label: string; icon: keyof typeof MaterialIcons.glyphMap; onPress?: () => void }[] = [];
+    const items: { key: string; label: string; icon: string; onPress?: () => void }[] = [];
     if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
     if (onOpenDrawer) {
       items.push({
@@ -138,7 +138,7 @@ export function PosTopBar({
       <View style={styles.mainRow}>
         {onExit ? (
           <Pressable onPress={onExit} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel={L('خروج', 'Exit', 'Quitter')}>
-            <MaterialIcons name={backArrowIcon()} size={20} color={c.text} />
+            <AppIcon name={backArrowIcon()} size={20} color={c.text} />
           </Pressable>
         ) : null}
 
@@ -188,7 +188,7 @@ export function PosTopBar({
 
         {menuActions.length > 0 ? (
           <Pressable onPress={() => setMenuOpen(true)} style={styles.menuBtn} accessibilityLabel="إجراءات الوردية">
-            <MaterialIcons name="more-vert" size={22} color={c.text} />
+            <AppIcon name="more-vert" size={20} color={c.text} weight="bold" />
           </Pressable>
         ) : null}
       </View>
@@ -217,7 +217,7 @@ export function PosTopBar({
             onPress={() => onMobileTabChange('catalog')}
             style={[styles.segmentItem, mobileTab === 'catalog' && styles.segmentItemActive]}
           >
-            <MaterialIcons name="grid-view" size={18} color={mobileTab === 'catalog' ? c.primary : c.textMuted} />
+            <AppIcon name="grid-view" size={18} color={mobileTab === 'catalog' ? c.primary : c.textMuted} weight={mobileTab === 'catalog' ? 'fill' : 'regular'} />
             <Text style={[styles.segmentLabel, mobileTab === 'catalog' && styles.segmentLabelActive]}>الكتالوج</Text>
           </Pressable>
 
@@ -226,11 +226,11 @@ export function PosTopBar({
             style={[styles.segmentItem, mobileTab === 'cart' && styles.segmentItemActive]}
           >
             <Animated.View style={[styles.cartTabInner, { transform: [{ scale: cartScale }] }]}>
-              <MaterialIcons name="shopping-cart" size={18} color={mobileTab === 'cart' ? c.primary : c.textMuted} />
+              <AppIcon name="shopping-cart" size={18} color={mobileTab === 'cart' ? c.primary : c.textMuted} weight={mobileTab === 'cart' ? 'fill' : 'regular'} />
               <Text style={[styles.segmentLabel, mobileTab === 'cart' && styles.segmentLabelActive]}>السلة</Text>
               {cartCount > 0 ? (
                 <View style={styles.cartBadge}>
-                  <Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
+                  <Text numeric style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
                 </View>
               ) : null}
             </Animated.View>
@@ -238,7 +238,7 @@ export function PosTopBar({
         </View>
       ) : null}
 
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+      <Modal visible={menuOpen} transparent animationType="none" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
           <View style={[styles.menuSheet, rtlDirection]}>
             <Text style={styles.menuTitle}>إجراءات الوردية</Text>
@@ -251,7 +251,7 @@ export function PosTopBar({
                   action.onPress?.();
                 }}
               >
-                <MaterialIcons name={action.icon} size={20} color={c.text} />
+                <AppIcon name={action.icon} size={20} color={c.accent} weight="duotone" />
                 <Text style={styles.menuRowLabel}>{action.label}</Text>
               </Pressable>
             ))}
@@ -356,7 +356,7 @@ function createStyles(c: AppColors) {
     },
     menuBackdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.35)',
+      backgroundColor: c.overlay,
       justifyContent: 'flex-start',
       alignItems: 'flex-end',
       paddingTop: 64,

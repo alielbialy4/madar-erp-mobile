@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, SignatureCard } from '@/components/ui';
 import { AppErrorState } from '@/components/feedback';
-import { AttentionBand, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
+import { AttentionBand, FinancialValue, MadarSection, MetricBlock, QuickActionBar } from '@/components/madar';
 import { OpenShiftSheet } from '@/components/shifts/OpenShiftSheet';
 import { CloseShiftSheet } from '@/components/shifts/CloseShiftSheet';
 import { DashboardHero } from './DashboardHero';
@@ -340,24 +340,42 @@ export function CashierDashboardView({ shell, navigation }: Props) {
 
       {visibleShift ? (
         <MadarSection title="وردية نشطة">
-          <MadarSurface style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
-              <AppBadge label={`وردية #${visibleShift.shift_no ?? '—'}`} tone="info" />
-              <AppBadge label={activeBranch?.name ?? 'الفرع'} tone="neutral" />
+          <SignatureCard
+            eyebrow={activeBranch?.name ?? 'الفرع النشط'}
+            title={`وردية نشطة • ${visibleShift.shift_no ?? '—'}`}
+            subtitle={
+              `${visibleShift.vault?.name ?? 'خزينة'}${
+                visibleShift.opened_at
+                  ? ` · افتتحت ${new Date(visibleShift.opened_at).toLocaleString('ar-EG-u-nu-latn')}`
+                  : ''
+              }`
+            }
+            headerRight={<AppBadge label="مفتوحة" tone="success" solid />}
+          >
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, alignItems: 'flex-end', marginTop: spacing.xs }}>
+              <View style={{ gap: 2 }}>
+                <Text style={{ color: c.surfaceSignatureMuted, fontSize: 12 }}>رصيد الافتتاح</Text>
+                <FinancialValue
+                  amount={numFromApi(visibleShift.starting_cash)}
+                  currency="ج.م"
+                  level="hero"
+                  align="start"
+                  style={{ marginTop: 2 }}
+                />
+              </View>
+              {visibleShift.expected_cash != null ? (
+                <View style={{ gap: 2 }}>
+                  <Text style={{ color: c.surfaceSignatureMuted, fontSize: 12 }}>النقد المتوقع بالدرج</Text>
+                  <FinancialValue
+                    amount={numFromApi(visibleShift.expected_cash)}
+                    currency="ج.م"
+                    level="large"
+                    align="start"
+                  />
+                </View>
+              ) : null}
             </View>
-            <Text style={ds.sectionHint}>
-              {visibleShift.vault?.name ?? 'خزينة'}
-              {visibleShift.opened_at
-                ? ` · افتتحت ${new Date(visibleShift.opened_at).toLocaleString('ar-EG-u-nu-latn')}`
-                : ''}
-            </Text>
-            <MetricBlock
-              label="رصيد الافتتاح"
-              value={money(numFromApi(visibleShift.starting_cash))}
-              level="B"
-              tone="info"
-            />
-          </MadarSurface>
+          </SignatureCard>
         </MadarSection>
       ) : null}
 

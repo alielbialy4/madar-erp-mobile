@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -40,8 +40,11 @@ export function HeroRefreshFooter({
           accessibilityRole="button"
           accessibilityLabel={refreshLabel}
         >
-          {isLoading ? <ActivityIndicator size="small" color={c.textMuted} /> : null}
-          <MaterialIcons name="refresh" size={16} color={c.textMuted} />
+          {isLoading ? (
+            <ActivityIndicator size="small" color={c.textMuted} />
+          ) : (
+            <AppIcon name="refresh" size={15} color={c.textMuted} />
+          )}
           <AppText style={styles.refreshLabel}>{refreshLabel}</AppText>
         </Pressable>
       ) : null}
@@ -73,11 +76,11 @@ function createStyles(c: ReturnType<typeof useColors>) {
     },
     refreshBtn: {
       gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radius.md,
+      paddingHorizontal: spacing.sm + 2,
+      minHeight: 34,
+      borderRadius: radius.control,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.border,
       alignItems: 'center',
     },

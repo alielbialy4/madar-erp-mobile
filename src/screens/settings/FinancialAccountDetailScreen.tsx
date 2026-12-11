@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { financialAccountsAPI, type CardSettlement, type FinancialAccountTransactionPage } from '@/api/financialAccounts';
 import type { FinancialAccount, FinancialAccountTransaction } from '@/types/api';
@@ -16,7 +16,7 @@ import {
   AppSwitch,
   AppText,
 } from '@/components/ui';
-import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppErrorState, AppLoadingState, AppSkeletonDetailHero, AppSkeletonList, ConfirmDialog, useToast } from '@/components/feedback';
 import { FinancialRow, DocumentHeader, QuickActionBar } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -50,7 +50,7 @@ function CapabilityCell({ label, enabled }: { label: string; enabled?: boolean }
   const c = useColors();
   return (
     <View style={{ ...flexRow, flex: 1, minWidth: '30%', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs }}>
-      <MaterialIcons name={enabled ? 'check-circle' : 'remove-circle-outline'} size={16} color={enabled ? c.success : c.textCaption} />
+      <AppIcon name={enabled ? 'check-circle' : 'remove-circle-outline'} size={16} color={enabled ? c.success : c.textCaption} weight={enabled ? 'fill' : 'regular'} />
       <AppText style={{ ...textStart, color: enabled ? c.text : c.textCaption, fontSize: typography.caption, fontFamily: fonts.medium }}>
         {label}
       </AppText>
@@ -524,7 +524,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
   if (loading && !account) {
     return (
       <AppScreen title="الحساب المالي" onBack={navigation.goBack} noHeader={embedded} safeEdges={embedded ? [] : undefined}>
-        <AppLoadingState />
+        <AppSkeletonDetailHero />
       </AppScreen>
     );
   }
@@ -576,7 +576,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                 <AppText style={{ ...textLtr, color: c.warning, fontFamily: fonts.bold }}>{identifier}</AppText>
               ) : null}
               {hasPermission(user, ['view_sensitive_account_identifiers', 'manage_treasuries', 'access_admin_routes']) && account.masked_identifier && !identifier ? (
-                <AppButton title="كشف المعرف بإذن" variant="outline" size="sm" onPress={() => void reveal()} />
+                <AppButton title="كشف المعرف بإذن" variant="secondary" size="sm" onPress={() => void reveal()} />
               ) : null}
             </View>
 
@@ -614,7 +614,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                 {canManage && isGlobal ? (
                   <View style={{ ...flexRow, gap: spacing.sm }}>
                     <AppButton title="تفعيل الحساب" onPress={() => setStatusConfirmOpen(true)} style={{ flex: 1 }} />
-                    <AppButton title="تعديل الإعدادات" variant="outline" onPress={openEdit} style={{ flex: 1 }} />
+                    <AppButton title="تعديل الإعدادات" variant="secondary" onPress={openEdit} style={{ flex: 1 }} />
                   </View>
                 ) : null}
               </View>
@@ -641,8 +641,8 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                 <CapabilityCell label="تسوية يدوية" enabled={account.allow_manual_adjustments} />
               </View>
               {(account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true ? (
-                <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.warning, backgroundColor: c.surface }}>
-                  <MaterialIcons name="warning-amber" size={18} color={c.warning} />
+                <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.surface, borderWidth: 1, borderColor: c.softWarningBorder, backgroundColor: c.softWarning }}>
+                  <AppIcon name="warning-amber" size={18} color={c.warning} weight="fill" />
                   <AppText style={{ ...textStart, flex: 1, color: c.warning, fontFamily: fonts.bold, fontSize: typography.caption }}>راجع حالة المطابقة قبل تنفيذ حركة جديدة.</AppText>
                 </View>
               ) : null}
@@ -673,7 +673,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                             <AppButton
                               title="عكس التسوية"
                               size="sm"
-                              variant="outline"
+                              variant="secondary"
                               onPress={() => {
                                 setReverseSettlementId(cs.id);
                                 setReverseSettlementReason('');
@@ -689,7 +689,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
             ) : null}
 
             {transactionsError ? <AppErrorState message={transactionsError} onRetry={() => void loadTransactions()} /> : null}
-            {transactionsLoading && transactions.length === 0 ? <AppLoadingState variant="skeleton" skeletonRows={4} /> : null}
+            {transactionsLoading && transactions.length === 0 ? <AppSkeletonList rows={4} /> : null}
             <View style={{ gap: spacing.sm }}>
               <AppSectionHeader title={`دفتر الحركة (${transactions.length})`} />
               {!transactionsLoading && transactions.length === 0 ? <AppText style={{ ...textStart, color: c.textMuted }}>لا توجد حركات في نطاق الفرع الحالي.</AppText> : null}

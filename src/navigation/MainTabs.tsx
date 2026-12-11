@@ -45,7 +45,7 @@ export function MainTabs() {
    * - Expanded (>= 1080): 256px Persistent Deep Navy Sidebar
    */
   const usesSideNav = width >= 768;
-  const canExpandSidebarInline = width >= 1080;
+  const canExpandSidebarInline = width >= 960;
 
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);

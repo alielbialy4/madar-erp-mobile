@@ -22,7 +22,7 @@ export function HeroStatPill({ label, value, tone = 'default', compact }: Props)
 
   return (
     <View style={styles.pill}>
-      <AppText style={styles.value}>{value}</AppText>
+      <AppText numeric style={styles.value}>{value}</AppText>
       <AppText style={styles.label}>{label}</AppText>
     </View>
   );

@@ -33,7 +33,7 @@ export function PersistentTabletSidebar({
   const { width } = useWindowDimensions();
   const { i18n } = useTranslation();
 
-  if (width < 1080) return null;
+  if (width < 960) return null;
 
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const collapseLabel = lang.startsWith('fr')

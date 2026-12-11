@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { diningAPI } from '@/api/dining';
 import { DiningTableFormSheet } from '@/components/dining/DiningTableFormSheet';
@@ -16,7 +16,7 @@ import {
   AppText as Text,
 } from '@/components/ui';
 import { MadarSection, MadarSurface } from '@/components/madar';
-import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppSkeletonPosCatalog } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
@@ -207,7 +207,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
         },
         chipActive: {
           borderColor: c.primary,
-          backgroundColor: c.softPrimary,
+          backgroundColor: c.primary,
         },
         dot: { width: 8, height: 8, borderRadius: 4 },
         chipText: { fontSize: typography.caption, fontFamily: fonts.bold, color: c.text },
@@ -273,7 +273,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
         {Boolean(searchQuery.trim() || statusFilter !== 'all' || hallActiveFilter !== 'all') ? (
           <AppButton
             title="مسح الفلاتر"
-            variant="outline"
+            variant="secondary"
             onPress={() => {
               setSearchQuery('');
               setStatusFilter('all');
@@ -335,7 +335,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                     {item.dot ? (
                       <View style={[styles.dot, { backgroundColor: tableStatusColor(c, item.dot) }]} />
                     ) : null}
-                    <Text style={[styles.chipText, active && { color: c.primary }]}>{item.label}</Text>
+                    <Text style={[styles.chipText, active && { color: c.primaryForeground }]}>{item.label}</Text>
                   </Pressable>
                 );
               })}
@@ -355,14 +355,14 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                     onPress={() => setHallActiveFilter(item.key)}
                     style={[styles.chip, active && styles.chipActive]}
                   >
-                    <Text style={[styles.chipText, active && { color: c.primary }]}>{item.label}</Text>
+                    <Text style={[styles.chipText, active && { color: c.primaryForeground }]}>{item.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
           </MadarSurface>
 
-          {loading ? <AppLoadingState /> : null}
+          {loading ? <AppSkeletonPosCatalog columns={3} count={6} /> : null}
           {error ? <AppErrorState message={error} onRetry={load} /> : null}
 
           {!loading && !error ? (
@@ -384,8 +384,8 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                           style={styles.hallActionBtn}
                           accessibilityRole="button"
                         >
-                          <MaterialIcons name="add" size={14} color={c.primary} />
-                          <Text style={{ fontSize: typography.tiny, fontFamily: fonts.bold, color: c.primary }}>طاولة</Text>
+                          <AppIcon name="add" size={14} color={c.accent} weight="bold" />
+                          <Text style={{ fontSize: typography.tiny, fontFamily: fonts.bold, color: c.accent }}>طاولة</Text>
                         </Pressable>
                         <Pressable
                           onPress={() =>
@@ -397,7 +397,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                           style={styles.hallActionBtn}
                           accessibilityRole="button"
                         >
-                          <MaterialIcons name="edit" size={14} color={c.textMuted} />
+                          <AppIcon name="edit" size={14} color={c.textMuted} />
                           <Text style={{ fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textMuted }}>تعديل</Text>
                         </Pressable>
                       </View>
@@ -444,17 +444,17 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                                 accessibilityRole="button"
                                 accessibilityLabel={`إعدادات ${table.name}`}
                               >
-                                <MaterialIcons name="more-horiz" size={18} color={c.textCaption} />
+                                <AppIcon name="more-horiz" size={18} color={c.textCaption} weight="bold" />
                               </Pressable>
                             ) : null}
                           </View>
-                          <AppBadge label={tableStatusLabel(table.status)} tone={tableStatusTone(table.status)} />
+                          <AppBadge label={tableStatusLabel(table.status)} tone={tableStatusTone(table.status)} dot />
                           <Text style={{ fontSize: 11, color: c.textMuted }}>
-                            {table.capacity ?? '—'} أشخاص{table.number ? ` · #${table.number}` : ''}
+                            {table.capacity ?? '—'} أشخاص{table.number ? ` · رقم ${table.number}` : ''}
                           </Text>
                           {table.current_order ? (
-                            <Text style={{ fontSize: 11, color: c.primary, fontFamily: fonts.bold }}>
-                              طلب #{table.current_order.id}
+                            <Text style={{ fontSize: 11, color: c.accent, fontFamily: fonts.bold }}>
+                              طلب رقم {table.current_order.id}
                             </Text>
                           ) : null}
                         </Pressable>

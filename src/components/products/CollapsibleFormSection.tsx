@@ -1,7 +1,6 @@
 import React, { forwardRef, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import type { ComponentProps } from 'react';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -10,7 +9,7 @@ import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import type { ProductFormSectionKey } from './ProductFormContext';
 
-type IconName = ComponentProps<typeof MaterialIcons>['name'];
+type IconName = string;
 
 type Props = {
   title: string;
@@ -54,7 +53,7 @@ export const CollapsibleFormSection = forwardRef<View, Props>(function Collapsib
     <View ref={ref} style={styles.card}>
       <Pressable onPress={toggle} style={styles.header} accessibilityRole="button" accessibilityState={{ expanded }}>
         <View style={styles.iconWrap}>
-          <MaterialIcons name={icon} size={22} color={hasError ? c.danger : c.accent} />
+          <AppIcon name={icon} size={22} color={hasError ? c.danger : c.accent} weight="duotone" />
         </View>
         <View style={styles.headerText}>
           <Text style={[styles.title, hasError && { color: c.danger }]}>{title}</Text>
@@ -65,7 +64,7 @@ export const CollapsibleFormSection = forwardRef<View, Props>(function Collapsib
             <Text style={styles.badgeText}>{badge}</Text>
           </View>
         ) : null}
-        <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={24} color={c.textMuted} />
+        <AppIcon name={expanded ? 'expand-less' : 'expand-more'} size={20} color={c.textMuted} />
       </Pressable>
       {expanded ? <View style={styles.body}>{children}</View> : null}
     </View>
@@ -75,10 +74,10 @@ export const CollapsibleFormSection = forwardRef<View, Props>(function Collapsib
 function createStyles(c: ReturnType<typeof useColors>, hasError?: boolean) {
   return StyleSheet.create({
     card: {
-      borderRadius: radius.xxl,
+      borderRadius: radius.card,
       backgroundColor: c.surface,
       borderWidth: 1,
-      borderColor: hasError ? c.danger + '60' : c.borderSubtle,
+      borderColor: hasError ? c.softDangerBorder : c.borderSubtle,
       overflow: 'hidden',
     },
     header: {
@@ -88,12 +87,12 @@ function createStyles(c: ReturnType<typeof useColors>, hasError?: boolean) {
       padding: spacing.md,
     },
     iconWrap: {
-      width: 44,
-      height: 44,
-      borderRadius: radius.lg,
+      width: 42,
+      height: 42,
+      borderRadius: radius.control,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: hasError ? c.danger + '12' : c.softPrimary,
+      backgroundColor: hasError ? c.softDanger : c.selectedSurface,
     },
     headerText: { flex: 1, gap: 2 },
     title: {

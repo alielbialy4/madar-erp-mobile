@@ -4,7 +4,7 @@ import type { ApiEnvelope } from '@/types/api';
 import { AppScreen } from './AppScreen';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppText } from '@/components/ui/AppText';
-import { AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppErrorState, AppSkeletonDetailHero } from '@/components/feedback';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useColors } from '@/hooks/useColors';
 import { elevation } from '@/constants/elevation';
@@ -61,7 +61,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
 
   const body = (
     <>
-      {loading && !data ? <AppLoadingState /> : null}
+      {loading && !data ? <AppSkeletonDetailHero /> : null}
       {error && !data ? <AppErrorState message={error} onRetry={refresh} /> : null}
       {data ? (
         <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 980 : undefined }]}>
@@ -84,7 +84,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
                 </AppText>
               </View>
               {heroAmount?.(data) ? (
-                <AppText style={[styles.primaryValue, { color: c.text }]}>{heroAmount(data)}</AppText>
+                <AppText numeric style={[styles.primaryValue, { color: c.text }]}>{heroAmount(data)}</AppText>
               ) : null}
             </View>
             {actionContent ? (
@@ -117,7 +117,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
                     ]}
                   >
                     <AppText style={[styles.fieldLabel, { color: c.textMuted }]}>{field.label}</AppText>
-                    <AppText style={[styles.fieldValue, { color: c.text }, field.ltr ? textLtr : undefined]}>
+                    <AppText numeric={field.ltr} style={[styles.fieldValue, { color: c.text }, field.ltr ? textLtr : undefined]}>
                       {asText(field.value(data))}
                     </AppText>
                   </View>

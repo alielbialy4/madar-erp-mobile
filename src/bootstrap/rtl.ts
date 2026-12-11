@@ -42,6 +42,11 @@ const initialWebRtl = isRtlLanguage(initialWebLanguage);
 
 if (Platform.OS === 'web') {
   applyWebDocumentDirection(initialWebLanguage, initialWebRtl);
+  if (typeof window !== 'undefined' && window.visualViewport) {
+    window.addEventListener('resize', () => {
+      window.visualViewport?.dispatchEvent(new Event('resize'));
+    });
+  }
 }
 
 /**

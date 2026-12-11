@@ -37,7 +37,9 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
   const isTablet = width >= 900;
   const activeBranch = useBranchStore((s) => s.activeBranch);
 
-  const id = route.params.id;
+  const id = Number(
+    route.params?.id ?? (route.params as { productId?: number | string } | undefined)?.productId ?? 0,
+  );
   const [range, setRange] = useState(() => buildRangePreset(DEFAULT_RANGE_DAYS));
   const [movementsPage, setMovementsPage] = useState(1);
   const [payload, setPayload] = useState<ProductInsightsPayload | null>(null);

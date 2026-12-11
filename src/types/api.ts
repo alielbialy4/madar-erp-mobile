@@ -163,7 +163,13 @@ export type Product = {
   promotional_start_date?: string | null;
   promotional_end_date?: string | null;
   option_groups?: ProductOptionGroup[];
-  variants?: { id: string; name?: string; sku?: string | null; additional_price?: number | string | null }[];
+  variants?: {
+    id: string;
+    name?: string;
+    sku?: string | null;
+    attributes?: Record<string, string | number | null> | null;
+    additional_price?: number | string | null;
+  }[];
   recipes?: ProductRecipe[];
   recipe_costing?: {
     recipe_cost?: number;

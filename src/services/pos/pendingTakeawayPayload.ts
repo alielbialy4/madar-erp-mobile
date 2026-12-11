@@ -1,5 +1,6 @@
 import type { PendingTakeawayDraftPayload, PendingTakeawaySale } from '@/api/pendingTakeaway';
 import { cartLineKey, type CartLine } from '@/utils/cartLine';
+import { lineUnitPriceWithOptions } from '@/utils/cartPricing';
 
 function parseOptInFlag(value: unknown): boolean {
   if (value === true || value === 1 || value === '1') return true;
@@ -55,7 +56,7 @@ export function buildPendingTakeawayDraft(params: {
       product_id: line.product_id,
       quantity: line.quantity,
       unit_id: line.unit_id ?? null,
-      unit_price: line.unit_price,
+      unit_price: lineUnitPriceWithOptions(line),
       discount: line.discount || 0,
       variant_id: line.variant_id ?? null,
       client_cart_line_id: cartLineKey(line),

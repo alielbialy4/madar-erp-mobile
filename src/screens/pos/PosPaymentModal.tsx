@@ -1177,7 +1177,12 @@ export function PosPaymentModal({
                 : 'اختر طريقة الدفع ثم أكّد العملية'}
             </Text>
           </View>
-          <Pressable onPress={onClose} style={modalStyles.closeBtn} accessibilityLabel="إغلاق">
+          <Pressable
+            onPress={onClose}
+            style={modalStyles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="إغلاق"
+          >
             <MaterialIcons name="close" size={22} color={c.text} />
           </Pressable>
         </View>

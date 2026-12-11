@@ -64,6 +64,7 @@ import {
   setActiveRegisterSessionId,
 } from '@/services/storage/registerSessionContext';
 import { posRegistersAPI } from '@/api/posRegisters';
+import { loadPosCatalog } from '@/services/offline/catalogCache';
 import { defaultPaymentAccount, resolvePosCashTarget } from '@/utils/paymentAccounts';
 import { usePosDiningTable } from '@/hooks/usePosDiningTable';
 import { diningAPI } from '@/api/dining';
@@ -407,6 +408,31 @@ export function POSScreen({ navigation }: { navigation: any }) {
   );
 
   const effectiveTotal = checkoutTotals.total;
+  const prevEffectiveTotalRef = useRef(effectiveTotal);
+
+  useEffect(() => {
+    const prevTotal = prevEffectiveTotalRef.current;
+    prevEffectiveTotalRef.current = effectiveTotal;
+    if (appliedGiftCard) {
+      const clampedAmount = Math.min(appliedGiftCard.balance, effectiveTotal);
+      if (Math.abs(clampedAmount - appliedGiftCard.amount) > 0.005) {
+        setAppliedGiftCard((prev) => (prev ? { ...prev, amount: clampedAmount } : null));
+      }
+      if (paymentType === 'gift_card') {
+        const remainder = Math.max(0, Math.round((effectiveTotal - clampedAmount) * 100) / 100);
+        setPaid(remainder > 0.01 ? String(remainder) : '0');
+        return;
+      }
+    }
+    if (!checkoutOpen) return;
+    if (paymentType === 'credit' || paymentType === 'layaway' || paymentType === 'split') return;
+    if (Math.abs(prevTotal - effectiveTotal) > 0.005) {
+      const currentPaid = Number(paid);
+      if (paymentType !== 'cash' || !Number.isFinite(currentPaid) || Math.abs(currentPaid - prevTotal) <= 0.01) {
+        setPaid(String(effectiveTotal));
+      }
+    }
+  }, [appliedGiftCard, checkoutOpen, effectiveTotal, paid, paymentType]);
 
   useEffect(() => {
     selectedTableIdRef.current = selectedTable?.id ?? null;
@@ -671,9 +697,32 @@ export function POSScreen({ navigation }: { navigation: any }) {
     void loadCatalog();
   }, [activeBranch?.id, loadCatalog]);
 
+  const resolveOfflineFallbackShift = useCallback(async (branchId: string): Promise<ActiveShift | null> => {
+    try {
+      const cached = await loadPosCatalog();
+      if (cached?.catalog?.open_shift && (!cached.branch_id || cached.branch_id === branchId)) {
+        return cached.catalog.open_shift;
+      }
+    } catch {
+      /* ignore cache read failure */
+    }
+    const cachedShiftId = usePosStore.getState().openShiftId;
+    if (cachedShiftId) {
+      return { id: cachedShiftId, branch_id: branchId, status: 'open' } as ActiveShift;
+    }
+    return null;
+  }, []);
+
   const refreshShift = useCallback(async () => {
     if (!activeBranch?.id) {
       setShift(null);
+      setShiftLoading(false);
+      return;
+    }
+    if (!useNetworkStore.getState().isOnline) {
+      const fallback = await resolveOfflineFallbackShift(activeBranch.id);
+      setShift((prev) => (prev && (!prev.branch_id || String(prev.branch_id) === String(activeBranch.id)) ? prev : fallback));
+      setShiftError(null);
       setShiftLoading(false);
       return;
     }
@@ -683,12 +732,27 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setShift((response.data as ActiveShift | null) ?? null);
       setShiftError(null);
     } catch (err) {
-      setShift(null);
-      setShiftError(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      const isTransientOrOffline =
+        !useNetworkStore.getState().isOnline ||
+        !normalized.status ||
+        normalized.status >= 500;
+      if (isTransientOrOffline) {
+        const fallback = await resolveOfflineFallbackShift(activeBranch.id);
+        setShift((prev) => {
+          const retained = prev && (!prev.branch_id || String(prev.branch_id) === String(activeBranch.id)) ? prev : fallback;
+          if (!retained) setShiftError(normalized.message);
+          else setShiftError(null);
+          return retained;
+        });
+      } else {
+        setShift(null);
+        setShiftError(normalized.message);
+      }
     } finally {
       setShiftLoading(false);
     }
-  }, [activeBranch]);
+  }, [activeBranch, resolveOfflineFallbackShift]);
 
   useEffect(() => {
     let mounted = true;
@@ -746,7 +810,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
       const matchesCategory =
         browsingCategoryId === 'all' || String(product.category_id ?? product.category?.id ?? '') === browsingCategoryId;
       const unitBarcodes = (product.units ?? []).map((u) => u.barcode ?? '').join(' ');
-      const haystack = `${product.name} ${product.barcode ?? ''} ${(product.barcodes ?? []).join(' ')} ${unitBarcodes}`.toLowerCase();
+      const extraBarcodes = (product.barcodes ?? [])
+        .map((b) => (b && typeof b === 'object' ? String((b as { barcode?: unknown }).barcode ?? '') : String(b ?? '')))
+        .join(' ');
+      const variantBarcodes = (product.variants ?? [])
+        .map((v) => `${(v as { barcode?: string | null }).barcode ?? ''} ${v.sku ?? ''}`)
+        .join(' ');
+      const haystack = `${product.name} ${product.barcode ?? ''} ${extraBarcodes} ${unitBarcodes} ${variantBarcodes}`.toLowerCase();
       return matchesCategory && (!q || haystack.includes(q));
     });
   }, [categoryId, debouncedQuery, products, showCategoryCards]);
@@ -800,15 +870,21 @@ export function POSScreen({ navigation }: { navigation: any }) {
         try {
           const detail = await posRegistersAPI.getSession(sess, activeBranch?.id ?? undefined);
           const sessionOpen = detail?.status === 'open';
+          const sessionBranchId = (detail as { branch_id?: string | null } | null)?.branch_id;
+          const branchMatches =
+            !sessionBranchId || !activeBranch?.id || String(sessionBranchId) === String(activeBranch.id);
           const cashierMatches =
             !detail?.cashier?.id || !user?.id || Number(detail.cashier.id) === Number(user.id);
-          if (!sessionOpen || !cashierMatches) {
+          if (!sessionOpen || !cashierMatches || !branchMatches) {
             await setActiveRegisterSessionId(null);
             sess = null;
           }
-        } catch {
-          await setActiveRegisterSessionId(null);
-          sess = null;
+        } catch (err) {
+          const status = normalizeApiError(err).status;
+          if (status && status >= 400 && status < 500 && status !== 429) {
+            await setActiveRegisterSessionId(null);
+            sess = null;
+          }
         }
       }
       if (cancelled) return;
@@ -871,34 +947,68 @@ export function POSScreen({ navigation }: { navigation: any }) {
   );
 
   const handleBarcodeSubmit = useCallback(
-    (rawCode: string) => {
+    async (rawCode: string) => {
       const code = rawCode.trim();
       if (!code) {
         setPosNotice(tx('أدخل الباركود أو امسحه في خانة البحث للإضافة المباشرة.'));
         return;
       }
       const lower = code.toLowerCase();
-      let matchedProduct: Product | undefined;
-      let matchedUnitId: number | null = null;
-      let matchedUnitName: string | null = null;
+      const findByBarcode = (list: Product[]) => {
+        let foundProduct: Product | undefined;
+        let foundUnitId: number | null = null;
+        let foundUnitName: string | null = null;
+        for (const product of list) {
+          if (String(product.barcode ?? '').trim().toLowerCase() === lower) {
+            foundProduct = product;
+            break;
+          }
+          if (
+            (product.barcodes ?? []).some((b) => {
+              const val = b && typeof b === 'object' ? (b as { barcode?: unknown }).barcode : b;
+              return String(val ?? '').trim().toLowerCase() === lower;
+            })
+          ) {
+            foundProduct = product;
+            break;
+          }
+          const matchedUnit = (product.units ?? []).find(
+            (u) => String(u.barcode ?? '').trim().toLowerCase() === lower,
+          );
+          if (matchedUnit) {
+            foundProduct = product;
+            foundUnitId = matchedUnit.id;
+            foundUnitName = matchedUnit.name;
+            break;
+          }
+          const matchedVariant = (product.variants ?? []).find(
+            (v) =>
+              String((v as { barcode?: unknown }).barcode ?? '').trim().toLowerCase() === lower ||
+              String(v.sku ?? '').trim().toLowerCase() === lower,
+          );
+          if (matchedVariant) {
+            foundProduct = product;
+            break;
+          }
+        }
+        return { foundProduct, foundUnitId, foundUnitName };
+      };
 
-      for (const product of products) {
-        if (String(product.barcode ?? '').trim().toLowerCase() === lower) {
-          matchedProduct = product;
-          break;
-        }
-        if ((product.barcodes ?? []).some((b) => String(b).trim().toLowerCase() === lower)) {
-          matchedProduct = product;
-          break;
-        }
-        const matchedUnit = (product.units ?? []).find(
-          (u) => String(u.barcode ?? '').trim().toLowerCase() === lower,
-        );
-        if (matchedUnit) {
-          matchedProduct = product;
-          matchedUnitId = matchedUnit.id;
-          matchedUnitName = matchedUnit.name;
-          break;
+      let {
+        foundProduct: matchedProduct,
+        foundUnitId: matchedUnitId,
+        foundUnitName: matchedUnitName,
+      } = findByBarcode(products);
+
+      if (!matchedProduct && isOnline) {
+        try {
+          await loadCatalog();
+          const refreshed = findByBarcode(usePosStore.getState().products);
+          matchedProduct = refreshed.foundProduct;
+          matchedUnitId = refreshed.foundUnitId;
+          matchedUnitName = refreshed.foundUnitName;
+        } catch {
+          /* ignore online refresh error */
         }
       }
 
@@ -928,7 +1038,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           : `تمت إضافة: ${matchedProduct.name}`,
       );
     },
-    [products, addProduct, toast, tx],
+    [products, addProduct, isOnline, loadCatalog, toast, tx],
   );
 
   const handleVariantSelect = (variant: ProductVariantSelection) => {
@@ -1861,6 +1971,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
           onOpenTables={openTables}
           onOpenPendingTakeaways={handleOpenPendingTakeaways}
           pendingTakeawaysCount={pendingTakeaways.length}
+          onCloseRegisterSession={
+            registerMode === 'multi_register' && registerSessionReady
+              ? () => setCloseRegisterOpen(true)
+              : undefined
+          }
           {...shiftToolbarProps}
           {...(POS_HOLD_CARTS_ENABLED
             ? {

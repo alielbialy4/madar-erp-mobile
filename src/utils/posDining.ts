@@ -1,6 +1,7 @@
 import type { TableOrderDraftPayload } from '@/api/dining';
 import type { CartLineSelectedOption, SalePayload } from '@/types/api';
 import { cartLineKey, type CartLine } from '@/utils/cartLine';
+import { lineUnitPriceWithOptions } from '@/utils/cartPricing';
 
 export type PosDiningTableSelection = {
   id: string;
@@ -125,7 +126,7 @@ export function saleItemsFromCart(cart: CartLine[]): SalePayload['items'] {
   return cart.map((line) => ({
     product_id: line.product_id,
     quantity: line.quantity,
-    unit_price: line.unit_price,
+    unit_price: lineUnitPriceWithOptions(line),
     discount: line.discount,
     unit_id: line.unit_id ?? null,
     variant_id: line.variant_id ?? null,
@@ -163,7 +164,7 @@ export function buildTableOrderDraftPayload(input: BuildTableDraftInput): TableO
       product_id: line.product_id,
       quantity: line.quantity,
       unit_id: line.unit_id ?? null,
-      unit_price: line.unit_price,
+      unit_price: lineUnitPriceWithOptions(line),
       discount: allowDiscount ? line.discount || 0 : 0,
       variant_id: line.variant_id ?? null,
       notes: line.notes?.trim() ? line.notes.trim() : undefined,

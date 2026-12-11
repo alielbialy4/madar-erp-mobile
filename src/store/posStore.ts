@@ -79,6 +79,7 @@ type PosState = {
   updateLineDetails: (
     lineKey: string,
     updates: {
+      quantity?: number;
       unitId?: number | null;
       unitName?: string | null;
       unitPrice?: number;
@@ -278,7 +279,7 @@ function applyCatalogToState(catalog: import('@/types/api').PosCatalog, lastSync
 export function cartTotals(lines: CartLine[]) {
   const subtotal = lines.reduce((sum, line) => sum + cartLineGross(line), 0);
   const discount = lines.reduce((sum, line) => sum + (line.discount || 0), 0);
-  return { subtotal, discount, total: Math.max(0, subtotal - discount) };
+  return { subtotal, discount, total: Math.max(0, subtotal) };
 }
 
 export const usePosStore = create<PosState>((set, get) => ({
@@ -431,8 +432,14 @@ export const usePosStore = create<PosState>((set, get) => ({
           ? Math.max(0, Math.round(updates.discount * 100) / 100)
           : current.discount;
 
+      const nextQuantity =
+        updates.quantity !== undefined && Number.isFinite(updates.quantity)
+          ? Math.max(1, Math.floor(updates.quantity))
+          : current.quantity;
+
       const updatedLine: CartLine = {
         ...current,
+        quantity: nextQuantity,
         unit_id: nextUnitId ?? null,
         unit_name: nextUnitName ?? null,
         unit_price: nextUnitPrice,

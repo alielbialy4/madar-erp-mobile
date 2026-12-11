@@ -102,6 +102,7 @@ const PARITY_FALLBACKS: Record<string, ParityFallback> = {};
 export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined> = {
   '/': { kind: 'tab', tab: 'DashboardTab' },
   '/profile': { kind: 'more', screen: 'Profile' },
+  '/sync-status': { kind: 'more', screen: 'SyncStatus' },
   '/pos': { kind: 'tab', tab: 'POSTab' },
   '/products': { kind: 'products', screen: 'ProductsHome' },
   '/raw-materials': { kind: 'products', screen: 'ProductsHome', params: { scope: 'raw_materials' } },

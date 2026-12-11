@@ -202,7 +202,7 @@ function StockCountBody({
     const nextErrors: Record<string, string> = {};
     const seen = new Set<string>();
     for (const line of lines) {
-      const parsed = parseStockCountQuantity(line.counted_quantity);
+      const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
       if (!parsed.ok) nextErrors[line.key] = parsed.error;
       if (seen.has(line.key)) nextErrors[line.key] = 'يوجد سطر مكرر لنفس المنتج والمتغير والدفعة.';
       seen.add(line.key);
@@ -222,7 +222,7 @@ function StockCountBody({
     try {
       const payload = lines.map((line) => ({
         product_id: line.product_id,
-        counted_quantity: parseStockCountQuantity(line.counted_quantity).value,
+        counted_quantity: parseStockCountQuantity(line.counted_quantity, { allowDecimal: true }).value,
         variant_id: line.variant_id,
         batch_id: line.batch_id,
       }));
@@ -245,7 +245,7 @@ function StockCountBody({
     let positive = 0;
     let negative = 0;
     for (const line of lines) {
-      const parsed = parseStockCountQuantity(line.counted_quantity);
+      const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
       if (!parsed.ok) continue;
       const difference = parsed.value - line.system_quantity;
       if (difference === 0) unchanged += 1;
@@ -257,7 +257,7 @@ function StockCountBody({
 
   const changedLines = useMemo(
     () => lines.filter((line) => {
-      const parsed = parseStockCountQuantity(line.counted_quantity);
+      const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
       return !parsed.ok || parsed.value !== line.system_quantity;
     }),
     [lines],
@@ -333,8 +333,8 @@ function StockCountBody({
             </View>
             {canOperateDocuments ? <InventoryProductSearch onSelect={addProduct} /> : null}
             {lines.map((line, index) => {
-              const parsed = parseStockCountQuantity(line.counted_quantity);
-              const difference = parsed.ok ? parsed.value - line.system_quantity : null;
+              const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
+              const difference = parsed.ok ? Math.round((parsed.value - line.system_quantity) * 10000) / 10000 : null;
               const persisted = persistedLineKeys.has(line.key);
               return (
                 <View key={`${line.key}-${index}`} style={styles.line}>
@@ -420,9 +420,9 @@ function StockCountBody({
               <AppBanner tone="info" message="كل الكميات مطابقة للأرصدة الدفترية؛ لن تنشأ فروقات كمية." />
             ) : null}
             {(changedOnlyReview ? changedLines : lines).map((line) => {
-              const parsed = parseStockCountQuantity(line.counted_quantity);
+              const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
               const counted = parsed.ok ? parsed.value : 0;
-              const difference = counted - line.system_quantity;
+              const difference = Math.round((counted - line.system_quantity) * 10000) / 10000;
               return (
                 <AppListItem
                   key={line.key}

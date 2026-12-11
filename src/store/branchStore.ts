@@ -209,8 +209,33 @@ export const useBranchStore = create<BranchState>((set, get) => ({
         if (completeBranchContextTransition(getBranchGeneration())) set({ contextReady: true });
       }
     } catch (error) {
+      const normalized = normalizeApiError(error);
+      let offlineFallbackBranch: Branch | null = null;
+      const isNetworkOrServerOutage = !normalized.status || normalized.status >= 500;
+      if (isNetworkOrServerOutage && get().viewMode === 'branch') {
+        try {
+          const stored = await readInitialBranchContext();
+          const candidate =
+            stored.branch && (!preferredBranchId || stored.branch.id === preferredBranchId)
+              ? stored.branch
+              : null;
+          if (candidate?.id) {
+            const { hasCachedCatalog } = await import('@/services/offline/catalogCache');
+            if (await hasCachedCatalog(candidate.id)) {
+              offlineFallbackBranch = candidate;
+            }
+          }
+        } catch {
+          offlineFallbackBranch = null;
+        }
+      }
       if (isCurrentBranchOperation(operation, sessionGeneration) && request === branchLoadEpoch) {
-        set({ loading: false, contextReady: false, contextError: normalizeApiError(error).message });
+        set({
+          ...(offlineFallbackBranch ? { activeBranch: offlineFallbackBranch, branches: [offlineFallbackBranch] } : {}),
+          loading: false,
+          contextReady: false,
+          contextError: normalized.message,
+        });
       }
     }
   },

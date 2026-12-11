@@ -50,6 +50,19 @@ export function MainTabs() {
   const viewMode = useBranchStore((s) => s.viewMode);
   const language = useLocaleStore((s) => s.language);
   const isSuperAdmin = Boolean(user?.is_super_admin);
+  const canAccessProductsTab = useMemo(
+    () =>
+      Boolean(
+        isSuperAdmin ||
+          hasPermission(user, [
+            'manage_products',
+            'manage_categories',
+            'manage_inventory',
+            'access_admin_routes',
+          ]),
+      ),
+    [isSuperAdmin, user],
+  );
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [tabletSidebarCollapsed, setTabletSidebarCollapsed] = useState(false);
@@ -244,7 +257,9 @@ export function MainTabs() {
         >
           <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ tabBarLabel: 'الرئيسية' }} />
           <Tab.Screen name="POSTab" component={POSStack} options={{ tabBarLabel: 'نقطة البيع' }} />
-          <Tab.Screen name="ProductsTab" component={ProductsStack} options={{ tabBarLabel: 'المنتجات' }} />
+          {canAccessProductsTab ? (
+            <Tab.Screen name="ProductsTab" component={ProductsStack} options={{ tabBarLabel: 'المنتجات' }} />
+          ) : null}
           <Tab.Screen name="SalesTab" component={SalesStack} options={{ tabBarLabel: 'المبيعات' }} />
           <Tab.Screen
             name="MoreTab"

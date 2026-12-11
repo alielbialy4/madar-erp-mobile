@@ -25,6 +25,7 @@ type Props = {
   onSave: (
     lineKey: string,
     updates: {
+      quantity?: number;
       unitId?: number | null;
       unitName?: string | null;
       unitPrice?: number;
@@ -45,12 +46,14 @@ export function CartLineEditorSheet({
 }: Props) {
   const c = useColors();
   const s = usePosSheetStyles();
+  const [quantityInput, setQuantityInput] = useState('1');
   const [unitId, setUnitId] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [discountInput, setDiscountInput] = useState('');
 
   useEffect(() => {
     if (!visible || !line) return;
+    setQuantityInput(String(line.quantity));
     setUnitId(line.unit_id ?? null);
     setNotes(line.notes ?? '');
     setDiscountInput(line.discount > 0 ? String(line.discount) : '');
@@ -77,9 +80,15 @@ export function CartLineEditorSheet({
     () => Math.round((previewBasePrice + optionsAddon) * 100) / 100,
     [previewBasePrice, optionsAddon],
   );
+  const parsedQuantity = useMemo(() => {
+    const val = parseInt(quantityInput, 10);
+    if (!Number.isFinite(val) || val < 1) return line?.quantity ?? 1;
+    return val;
+  }, [line?.quantity, quantityInput]);
+
   const grossBeforeDiscount = useMemo(
-    () => (line ? Math.max(0, effectiveUnitTotal * line.quantity) : 0),
-    [effectiveUnitTotal, line],
+    () => (line ? Math.max(0, effectiveUnitTotal * parsedQuantity) : 0),
+    [effectiveUnitTotal, line, parsedQuantity],
   );
   const parsedDiscount = useMemo(() => {
     const val = parseFloat(discountInput);
@@ -155,6 +164,7 @@ export function CartLineEditorSheet({
 
   const handleConfirm = () => {
     onSave(lineKey, {
+      quantity: parsedQuantity,
       ...(units.length > 0
         ? {
             unitId: selectedUnitMeta?.id ?? unitId,
@@ -175,8 +185,18 @@ export function CartLineEditorSheet({
       <View style={s.root}>
         <PosSheetHeader
           title={line.product_name}
-          subtitle={`${numberText(line.quantity)} × ${money(effectiveUnitTotal)}${line.variant_name ? ` · ${line.variant_name}` : ''}`}
+          subtitle={`${numberText(parsedQuantity)} × ${money(effectiveUnitTotal)}${line.variant_name ? ` · ${line.variant_name}` : ''}`}
         />
+
+        <PosSheetSection label="الكمية">
+          <AppInput
+            label="الكمية"
+            keyboardType="number-pad"
+            value={quantityInput}
+            onChangeText={(v) => setQuantityInput(v.replace(/\D/g, ''))}
+            placeholder="1"
+          />
+        </PosSheetSection>
 
         {units.length > 1 ? (
           <PosSheetSection label="وحدة البيع">

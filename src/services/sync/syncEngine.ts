@@ -203,6 +203,15 @@ export async function syncPendingPosOrders(): Promise<SyncResult> {
 
 export async function syncAll(): Promise<SyncResult> {
   if (syncing) return { pushed: 0, errors: [], skipped: true };
+  if (getAuthToken() && !useBranchStore.getState().contextReady) {
+    try {
+      await useBranchStore
+        .getState()
+        .loadBranches(useBranchStore.getState().activeBranch?.id ?? null);
+    } catch {
+      /* apiClient remains fail-closed if branch verification still cannot reach server */
+    }
+  }
   const guard = canSync();
   if (!guard.ok) return { pushed: 0, errors: guard.reason ? [guard.reason] : [], skipped: true };
 

@@ -142,6 +142,7 @@ assert.deepEqual({
   manualDiscount: goldenCheckout.manualDiscount,
   couponDiscount: goldenCheckout.couponDiscount,
   afterDiscount: goldenCheckout.afterDiscount,
+  invoiceDiscount: goldenCheckout.invoiceDiscount,
   tax: goldenCheckout.tax,
   serviceCharge: goldenCheckout.serviceCharge,
   total: goldenCheckout.total,
@@ -152,10 +153,23 @@ assert.deepEqual({
   manualDiscount: 40,
   couponDiscount: 54,
   afterDiscount: 486,
+  invoiceDiscount: 94,
   tax: 68.04,
   serviceCharge: 48.6,
   total: 602.64,
 });
+
+const lineDiscountWithVatCheckout = computePosCheckoutTotals({
+  lines: [{ product_id: 1, product_name: 'Discounted item', quantity: 2, unit_price: 100, discount: 50 }],
+  products: [{ id: 1, name: 'Discounted item' } as Product],
+  settings: { tax_enabled: true, tax_rate: 14 },
+  branchId: '1',
+  orderType: 'takeaway',
+});
+assert.equal(lineDiscountWithVatCheckout.gross, 150);
+assert.equal(lineDiscountWithVatCheckout.invoiceDiscount, 0);
+assert.equal(lineDiscountWithVatCheckout.tax, 21);
+assert.equal(lineDiscountWithVatCheckout.total, 171);
 
 const goldenLoyaltyDeliveryCheckout = computePosCheckoutTotals({
   lines: [

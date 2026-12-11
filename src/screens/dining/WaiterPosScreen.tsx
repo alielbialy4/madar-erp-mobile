@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { flexRow } from '@/constants/layout';
-import { waiterAPI } from '@/api/waiter';
+import { waiterAPI, type WaiterPaymentType } from '@/api/waiter';
+import { financialAccountsAPI } from '@/api/financialAccounts';
 import { kitchenPrintJobsAPI } from '@/api/kitchenPrintJobs';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
@@ -18,8 +19,13 @@ import { normalizeApiError } from '@/utils/errors';
 import { waiterLinesToApiItems } from '@/utils/waiterCartApi';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
+import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { usePosStore } from '@/store/posStore';
+import { hasPermission } from '@/utils/permissions';
+import { availablePaymentAccounts, buildCanonicalPaymentLine, defaultPaymentAccount } from '@/utils/paymentAccounts';
 import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
+import type { FinancialAccount } from '@/types/api';
 
 function tableDisplayName(table: WaiterTableRow): string {
   const linked = table.linked_table_sources ?? [];
@@ -30,11 +36,18 @@ function tableDisplayName(table: WaiterTableRow): string {
 export function WaiterPosScreen({ navigation }: { navigation: any }) {
   const isFocused = useIsFocused();
   const c = useColors();
+  const user = useAuthStore((s) => s.user);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
   const catalogProducts = usePosStore((s) => s.products);
+  const catalogAccounts = usePosStore((s) => s.financialAccounts);
+  const catalogSettings = usePosStore((s) => s.catalogSettings);
+  const loadCatalog = usePosStore((s) => s.loadCatalog);
   const [tables, setTables] = useState<WaiterTableRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
+  const [hasActiveRegisterSession, setHasActiveRegisterSession] = useState(false);
 
   const [selected, setSelected] = useState<WaiterTableRow | null>(null);
   const [sheetMode, setSheetMode] = useState<'create' | 'add' | 'view' | null>(null);
@@ -50,8 +63,55 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false);
   const [settleConfirm, setSettleConfirm] = useState(false);
   const [settlePaid, setSettlePaid] = useState('');
-  const [settlePaymentType, setSettlePaymentType] = useState<'cash' | 'card' | 'credit'>('cash');
+  const [settlePaymentType, setSettlePaymentType] = useState<WaiterPaymentType>('cash');
+  const [settleAccountId, setSettleAccountId] = useState('');
+  const [settleReference, setSettleReference] = useState('');
   const toast = useToast();
+
+  const canReprintKitchen = useMemo(
+    () => hasPermission(user, ['manage_kitchen', 'access_admin_routes']),
+    [user],
+  );
+  const registerMode = String(
+    (activeBranch?.settings as Record<string, unknown> | undefined)?.register_mode ??
+      (catalogSettings as Record<string, unknown> | undefined)?.register_mode ??
+      'legacy_shared_drawer',
+  );
+  const canOpenOrUsePosSession = useMemo(
+    () => hasPermission(user, ['open_register_session', 'access_admin_routes']),
+    [user],
+  );
+  const multiRegisterBlockedForWaiter =
+    registerMode === 'multi_register' && !hasActiveRegisterSession && !canOpenOrUsePosSession;
+
+  const effectiveAccounts = accounts.length > 0 ? accounts : catalogAccounts;
+  const nonCashAccountMethods = new Set(['card', 'instapay', 'electronic_wallet', 'bank_transfer']);
+  const eligibleSettleAccounts = useMemo(
+    () =>
+      nonCashAccountMethods.has(settlePaymentType)
+        ? availablePaymentAccounts(effectiveAccounts, settlePaymentType)
+        : [],
+    [effectiveAccounts, settlePaymentType],
+  );
+
+  useEffect(() => {
+    if (!isFocused) return;
+    if (catalogProducts.length === 0 || catalogAccounts.length === 0) {
+      void loadCatalog();
+    }
+    void registerMoneyContextFields()
+      .then((ctx) => setHasActiveRegisterSession(Boolean(ctx.register_session_id)))
+      .catch(() => setHasActiveRegisterSession(false));
+    if (activeBranch?.id) {
+      void financialAccountsAPI
+        .available({ branch_id: activeBranch.id, capability: 'sales' })
+        .then((res) => {
+          const list = extractArray<FinancialAccount>(res);
+          if (list.length > 0) setAccounts(list);
+        })
+        .catch(() => {});
+    }
+  }, [activeBranch?.id, catalogAccounts.length, catalogProducts.length, isFocused, loadCatalog]);
 
   const pickerOpen = sheetMode === 'create' || sheetMode === 'add';
 
@@ -140,7 +200,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         items: waiterLinesToApiItems(cart, catalogProducts),
       });
       const saleId = Number((res.data as Record<string, unknown>)?.id);
-      if (Number.isFinite(saleId) && saleId > 0) {
+      if (canReprintKitchen && Number.isFinite(saleId) && saleId > 0) {
         try {
           await kitchenPrintJobsAPI.reprintOrder(saleId);
         } catch {
@@ -167,11 +227,17 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
       clearCart();
       setSheetMode('view');
       const res = await waiterAPI.showOrder(selected.current_order.id);
-      setActiveOrder((res.data as Record<string, unknown>) ?? null);
-      try {
-        await kitchenPrintJobsAPI.reprintOrder(selected.current_order.id);
-      } catch {
-        // optional
+      const updatedOrder = (res.data as Record<string, unknown>) ?? null;
+      setActiveOrder(updatedOrder);
+      if (updatedOrder?.total != null) {
+        setSettlePaid(String(updatedOrder.total));
+      }
+      if (canReprintKitchen) {
+        try {
+          await kitchenPrintJobsAPI.reprintOrder(selected.current_order.id);
+        } catch {
+          // optional
+        }
       }
       await loadTables();
     } catch (err) {
@@ -215,20 +281,53 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const openSettleSheet = () => {
+    const orderTotal = Number(activeOrder?.total ?? selected?.current_order?.total ?? 0);
+    setSettlePaymentType('cash');
+    setSettlePaid(String(orderTotal));
+    setSettleAccountId('');
+    setSettleReference('');
+    setSettleConfirm(true);
+  };
+
   const settle = async () => {
     const orderId = Number(activeOrder?.id ?? selected?.current_order?.id);
     if (!orderId) return;
+    const isNonCashAccount = nonCashAccountMethods.has(settlePaymentType);
+    const resolvedAccountId =
+      settleAccountId || defaultPaymentAccount(effectiveAccounts, settlePaymentType)?.id || '';
+    if (isNonCashAccount && !resolvedAccountId) {
+      toast.error('اختر حساب التحصيل لطريقة الدفع غير النقدية.');
+      return;
+    }
+    if (
+      (settlePaymentType === 'card' || settlePaymentType === 'instapay' || settlePaymentType === 'bank_transfer') &&
+      !settleReference.trim()
+    ) {
+      toast.error('أدخل رقم مرجع العملية قبل تأكيد التحصيل.');
+      return;
+    }
     setBusy(true);
     try {
       const orderTotal = Number(activeOrder?.total ?? 0);
       const rawPaid = Number(settlePaid || 0);
       const effectivePaid = settlePaymentType === 'credit' ? rawPaid : Math.min(rawPaid, orderTotal);
       const registerContext = await registerMoneyContextFields();
+      const paymentLine = isNonCashAccount
+        ? buildCanonicalPaymentLine({
+            accounts: effectiveAccounts,
+            paymentMethod: settlePaymentType,
+            accountId: resolvedAccountId,
+            amount: effectivePaid,
+            reference: settleReference.trim() || null,
+          })
+        : null;
       await waiterAPI.settleOrder(orderId, {
         price_defining_options_version: 1,
         payment_type: settlePaymentType,
         paid: effectivePaid,
         ...(settlePaymentType === 'cash' ? { cash_tendered: Math.max(effectivePaid, rawPaid) } : {}),
+        ...(paymentLine ? { payment_lines: [paymentLine] } : {}),
         ...(activeOrder?.service_charge != null ? { service_charge: Number(activeOrder.service_charge) } : {}),
         ...registerContext,
       });
@@ -291,7 +390,16 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
               tableName={tableDisplayName(selected)}
               order={activeOrder}
               busy={busy}
-              canSettle={!['completed', 'cancelled'].includes(String(activeOrder.status ?? ''))}
+              canSettle={
+                !['completed', 'cancelled'].includes(String(activeOrder.status ?? '')) &&
+                !multiRegisterBlockedForWaiter
+              }
+              settleBlockedReason={
+                multiRegisterBlockedForWaiter
+                  ? 'التحصيل يتم عبر الكاشير في وضع تعدد الصناديق.'
+                  : null
+              }
+              canSendKitchen={canReprintKitchen}
               canMarkServed={String(activeOrder.kitchen_status ?? activeOrder.status ?? '') === 'ready'}
               onClose={closeView}
               onStartAdd={() => {
@@ -300,7 +408,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
               }}
               onSendKitchen={() => void sendKitchen()}
               onMarkServed={() => void markServed()}
-              onSettle={() => setSettleConfirm(true)}
+              onSettle={openSettleSheet}
               onOpenTableOrder={() => {
                 const target = selected;
                 closeView();
@@ -324,17 +432,49 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
             label="طريقة الدفع"
             value={settlePaymentType}
             onChange={(v) => {
-              const method = (v as 'cash' | 'card' | 'credit') || 'cash';
+              const method = ((v as WaiterPaymentType) || 'cash');
               setSettlePaymentType(method);
               if (method === 'credit') setSettlePaid('0');
               else setSettlePaid(String(activeOrder?.total ?? 0));
+              if (nonCashAccountMethods.has(method)) {
+                setSettleAccountId(defaultPaymentAccount(effectiveAccounts, method)?.id ?? '');
+              } else {
+                setSettleAccountId('');
+                setSettleReference('');
+              }
             }}
             options={[
               { label: 'نقدي', value: 'cash' },
               { label: 'بطاقة', value: 'card' },
+              { label: 'InstaPay', value: 'instapay' },
+              { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+              { label: 'تحويل بنكي', value: 'bank_transfer' },
               { label: 'آجل', value: 'credit' },
             ]}
           />
+          {nonCashAccountMethods.has(settlePaymentType) ? (
+            <>
+              <AppSelect
+                label="حساب التحصيل *"
+                value={settleAccountId || defaultPaymentAccount(effectiveAccounts, settlePaymentType)?.id || ''}
+                onChange={setSettleAccountId}
+                options={eligibleSettleAccounts.map((acc) => ({
+                  label: acc.name,
+                  value: String(acc.id),
+                }))}
+              />
+              <AppInput
+                label={
+                  settlePaymentType === 'card' || settlePaymentType === 'instapay' || settlePaymentType === 'bank_transfer'
+                    ? 'رقم المرجع *'
+                    : 'رقم المرجع'
+                }
+                value={settleReference}
+                onChangeText={setSettleReference}
+                placeholder="مثال: REF-1001"
+              />
+            </>
+          ) : null}
           <AppInput
             label="المبلغ المدفوع"
             keyboardType="decimal-pad"

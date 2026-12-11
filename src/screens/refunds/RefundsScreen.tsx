@@ -77,8 +77,21 @@ export function RefundsScreen({
   const c = useColors();
   const toast = useToast();
   const { can } = usePermissions();
-  const branchId = useBranchStore((s) => s.activeBranch?.id);
+  const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const branches = useBranchStore((s) => s.branches);
+  const isGlobalView = viewMode === 'global' || !activeBranchId;
+  const [globalBranchId, setGlobalBranchId] = useState<string>(
+    activeBranchId ? String(activeBranchId) : branches[0]?.id ? String(branches[0].id) : '',
+  );
+  const branchId = activeBranchId ?? (globalBranchId || undefined);
   const canVoid = can(['void_receipt', 'access_admin_routes']);
+
+  useEffect(() => {
+    if (!activeBranchId && !globalBranchId && branches[0]?.id) {
+      setGlobalBranchId(String(branches[0].id));
+    }
+  }, [activeBranchId, branches, globalBranchId]);
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -193,6 +206,7 @@ export function RefundsScreen({
   const params = useMemo(() => {
     const [sort_by, sort_dir] = sortChoice.split(':');
     return {
+      ...(isGlobalView && branchId ? { branch_id: branchId } : {}),
       ...(debounced ? { search: debounced } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(fromDate ? { from_date: fromDate } : {}),
@@ -206,7 +220,7 @@ export function RefundsScreen({
       sort_dir,
       per_page: 20,
     };
-  }, [customerId, debounced, fromDate, productId, saleIdFilter, shiftId, sortChoice, statusFilter, toDate, userId]);
+  }, [branchId, customerId, debounced, fromDate, isGlobalView, productId, saleIdFilter, shiftId, sortChoice, statusFilter, toDate, userId]);
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<RefundRecord>(
     refundsAPI.getAll,
@@ -267,7 +281,7 @@ export function RefundsScreen({
     if (!cancelTarget?.id) return;
     setCancelling(true);
     try {
-      await refundsAPI.cancel(Number(cancelTarget.id));
+      await refundsAPI.cancel(Number(cancelTarget.id), branchId ?? null);
       toast.success('تم إلغاء المرتجع بنجاح');
       setCancelTarget(null);
       setSelectedRefund(null);
@@ -299,6 +313,16 @@ export function RefundsScreen({
       refreshing={refreshing}
       filters={
         <View style={styles.rowGap}>
+          {isGlobalView && branches.length > 0 ? (
+            <View style={{ minWidth: 180 }}>
+              <AppSelect
+                label="الفرع"
+                value={globalBranchId}
+                options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
+                onChange={(v) => setGlobalBranchId(v || (branches[0]?.id ? String(branches[0].id) : ''))}
+              />
+            </View>
+          ) : null}
           <AppButton
             title={activeFilters > 0 ? `الفلاتر (${numberText(activeFilters)})` : 'الفلاتر'}
             size="sm"

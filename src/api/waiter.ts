@@ -15,7 +15,14 @@ export type WaiterOrderItem = {
   }[];
 };
 
-export type WaiterPaymentType = 'cash' | 'card' | 'credit' | 'layaway';
+export type WaiterPaymentType =
+  | 'cash'
+  | 'card'
+  | 'instapay'
+  | 'electronic_wallet'
+  | 'bank_transfer'
+  | 'credit'
+  | 'layaway';
 
 export const waiterAPI = {
   getTables: () => get<Record<string, unknown>[]>('/waiter/tables'),

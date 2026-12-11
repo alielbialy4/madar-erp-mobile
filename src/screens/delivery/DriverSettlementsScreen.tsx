@@ -154,6 +154,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [loadingUnsettled, setLoadingUnsettled] = useState(false);
+  const [queueReloadSeq, setQueueReloadSeq] = useState(0);
   const [queueSearch, setQueueSearch] = useState('');
   const [varianceConfirmOpen, setVarianceConfirmOpen] = useState(false);
   const [drawerSessionId, setDrawerSessionId] = useState('');
@@ -190,7 +191,9 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
       if (drivers[0]?.driver_id) {
         setLoadingUnsettled(true);
         setDriverId(String(drivers[0].driver_id));
+        setQueueReloadSeq((n) => n + 1);
       } else {
+        setLoadingUnsettled(false);
         setDriverId('');
         setRows([]);
         setSelectedIds([]);
@@ -271,7 +274,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     return () => {
       cancelled = true;
     };
-  }, [createOpen, driverId, effectiveCreateBranchId]);
+  }, [createOpen, driverId, effectiveCreateBranchId, queueReloadSeq]);
 
   const applySelectedIds = (nextIds: string[]) => {
     setSelectedIds(nextIds);

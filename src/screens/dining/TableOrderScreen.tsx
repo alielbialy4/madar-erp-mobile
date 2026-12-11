@@ -3,20 +3,25 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { diningAPI } from '@/api/dining';
+import { financialAccountsAPI } from '@/api/financialAccounts';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
-import { AppBadge, AppListItem } from '@/components/ui';
+import { AppBadge, AppButton, AppInput, AppListItem, AppSelect } from '@/components/ui';
 import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { extractArray } from '@/utils/data';
 import { money, numberText } from '@/utils/format';
+import { availablePaymentAccounts, buildCanonicalPaymentLine, defaultPaymentAccount } from '@/utils/paymentAccounts';
 import { removeTableCartEntry } from '@/services/pos/tableCarts';
 import { markTableLocallyAvailable, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
 import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
 import { normalizeApiError } from '@/utils/errors';
+import type { FinancialAccount, SalePayload } from '@/types/api';
 
 type TableItem = {
   id: string;
@@ -43,6 +48,9 @@ export function TableOrderScreen({ route, navigation }: { route: any; navigation
 function TableOrder({ tableId, tableName, navigation }: { tableId: string; tableName: string; navigation: any }) {
   const c = useColors();
   const activeBranch = useBranchStore((state) => state.activeBranch);
+  const catalogAccounts = usePosStore((state) => state.financialAccounts);
+  const loadCatalog = usePosStore((state) => state.loadCatalog);
+  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [order, setOrder] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,9 +63,37 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [settleConfirm, setSettleConfirm] = useState(false);
+  const [settlePaymentType, setSettlePaymentType] = useState<SalePayload['payment_type']>('cash');
+  const [settleAccountId, setSettleAccountId] = useState('');
+  const [settleReference, setSettleReference] = useState('');
   const [releaseConfirm, setReleaseConfirm] = useState(false);
   const [printConfirm, setPrintConfirm] = useState(false);
   const [printBlocked, setPrintBlocked] = useState<string | null>(null);
+
+  const effectiveAccounts = accounts.length > 0 ? accounts : catalogAccounts;
+  const nonCashAccountMethods = new Set(['card', 'instapay', 'electronic_wallet', 'bank_transfer']);
+  const eligibleSettleAccounts = useMemo(
+    () =>
+      nonCashAccountMethods.has(settlePaymentType)
+        ? availablePaymentAccounts(effectiveAccounts, settlePaymentType)
+        : [],
+    [effectiveAccounts, settlePaymentType],
+  );
+
+  useEffect(() => {
+    if (catalogAccounts.length === 0) {
+      void loadCatalog();
+    }
+    if (activeBranch?.id) {
+      void financialAccountsAPI
+        .available({ branch_id: activeBranch.id, capability: 'sales' })
+        .then((res) => {
+          const list = extractArray<FinancialAccount>(res);
+          if (list.length > 0) setAccounts(list);
+        })
+        .catch(() => {});
+    }
+  }, [activeBranch?.id, catalogAccounts.length, loadCatalog]);
 
   const styles = useMemo(() => StyleSheet.create({
     summaryText: {
@@ -194,15 +230,39 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
 
   const settle = async () => {
     setMessage(null);
+    const isNonCashAccount = nonCashAccountMethods.has(settlePaymentType);
+    const resolvedAccountId =
+      settleAccountId || defaultPaymentAccount(effectiveAccounts, settlePaymentType)?.id || '';
+    if (isNonCashAccount && !resolvedAccountId) {
+      setMessage('اختر حساب التحصيل لطريقة الدفع غير النقدية.');
+      return;
+    }
+    if (
+      (settlePaymentType === 'card' || settlePaymentType === 'instapay' || settlePaymentType === 'bank_transfer') &&
+      !settleReference.trim()
+    ) {
+      setMessage('أدخل رقم مرجع العملية قبل تأكيد التسوية.');
+      return;
+    }
     setActionLoading(true);
     try {
       const total = Number(order?.total ?? order?.grand_total ?? 0);
       const registerContext = await registerMoneyContextFields();
+      const paymentLine = isNonCashAccount
+        ? buildCanonicalPaymentLine({
+            accounts: effectiveAccounts,
+            paymentMethod: settlePaymentType,
+            accountId: resolvedAccountId,
+            amount: total,
+            reference: settleReference.trim() || null,
+          })
+        : null;
       const response = await diningAPI.settleOrder(tableId, {
         price_defining_options_version: 1,
-        payment_type: 'cash',
+        payment_type: settlePaymentType,
         paid: total,
-        cash_tendered: total,
+        ...(settlePaymentType === 'cash' ? { cash_tendered: total } : {}),
+        ...(paymentLine ? { payment_lines: [paymentLine] } : {}),
         service_charge: Number(order?.service_charge ?? 0),
         discount: Number(order?.discount ?? 0),
         promotion_discount: Number(order?.promotion_discount ?? 0),
@@ -213,12 +273,12 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
       await removeTableCartEntry(tableId);
       await markTableLocallyAvailable(tableId);
       setMessage(response.message || 'تمت تسوية الطاولة');
+      setSettleConfirm(false);
       await load();
     } catch (err) {
       setMessage(normalizeApiError(err).message);
     } finally {
       setActionLoading(false);
-      setSettleConfirm(false);
     }
   };
 
@@ -324,7 +384,18 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
                 actions={[
                   { id: 'waiter', label: 'إضافة أصناف', icon: 'add', onPress: () => navigation.navigate('WaiterPos'), tone: 'accent' },
                   { id: 'print', label: 'طباعة مبدئية', icon: 'print', onPress: () => setPrintConfirm(true) },
-                  { id: 'settle', label: 'تسوية نقدية', icon: 'account-balance-wallet', onPress: () => setSettleConfirm(true), tone: 'accent' },
+                  {
+                    id: 'settle',
+                    label: 'تسوية الطاولة',
+                    icon: 'account-balance-wallet',
+                    onPress: () => {
+                      setSettlePaymentType('cash');
+                      setSettleAccountId('');
+                      setSettleReference('');
+                      setSettleConfirm(true);
+                    },
+                    tone: 'accent',
+                  },
                   { id: 'transfer', label: 'نقل', icon: 'swap-horiz', onPress: () => openTablePicker('transfer') },
                   { id: 'merge', label: 'دمج', icon: 'merge-type', onPress: () => openTablePicker('merge') },
                   { id: 'release', label: 'إخلاء', icon: 'logout', onPress: () => setReleaseConfirm(true), tone: 'danger' },
@@ -390,15 +461,65 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         loading={actionLoading}
       />
 
-      <ConfirmDialog
-        visible={settleConfirm}
-        title="تأكيد التسوية النقدية"
-        message={`سيتم تسوية الطاولة بمبلغ ${money(order?.total ?? 0)}. هل أنت متأكد؟`}
-        confirmLabel="تسوية"
-        onConfirm={settle}
-        onCancel={() => setSettleConfirm(false)}
-        loading={actionLoading}
-      />
+      <AppBottomSheet visible={settleConfirm} onClose={() => !actionLoading && setSettleConfirm(false)} size="form">
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <Text style={styles.sheetTitle}>تسوية طلب الطاولة</Text>
+          <Text style={styles.summaryText}>المبلغ المستحق: {money(order?.total ?? 0)}</Text>
+          <AppSelect
+            label="طريقة الدفع"
+            value={settlePaymentType}
+            onChange={(v) => {
+              const method = ((v as SalePayload['payment_type']) || 'cash');
+              setSettlePaymentType(method);
+              if (nonCashAccountMethods.has(method)) {
+                setSettleAccountId(defaultPaymentAccount(effectiveAccounts, method)?.id ?? '');
+              } else {
+                setSettleAccountId('');
+                setSettleReference('');
+              }
+            }}
+            options={[
+              { label: 'نقدي', value: 'cash' },
+              { label: 'بطاقة', value: 'card' },
+              { label: 'InstaPay', value: 'instapay' },
+              { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+              { label: 'تحويل بنكي', value: 'bank_transfer' },
+            ]}
+          />
+          {nonCashAccountMethods.has(settlePaymentType) ? (
+            <>
+              <AppSelect
+                label="حساب التحصيل *"
+                value={settleAccountId || defaultPaymentAccount(effectiveAccounts, settlePaymentType)?.id || ''}
+                onChange={setSettleAccountId}
+                options={eligibleSettleAccounts.map((acc) => ({
+                  label: acc.name,
+                  value: String(acc.id),
+                }))}
+              />
+              <AppInput
+                label={
+                  settlePaymentType === 'card' || settlePaymentType === 'instapay' || settlePaymentType === 'bank_transfer'
+                    ? 'رقم المرجع *'
+                    : 'رقم المرجع'
+                }
+                value={settleReference}
+                onChangeText={setSettleReference}
+                placeholder="مثال: REF-1001"
+              />
+            </>
+          ) : null}
+          {message ? <Text style={styles.messageText}>{message}</Text> : null}
+          <View style={[flexRow, { gap: spacing.sm }]}>
+            <View style={{ flex: 1 }}>
+              <AppButton title="إلغاء" variant="outline" onPress={() => setSettleConfirm(false)} disabled={actionLoading} fullWidth />
+            </View>
+            <View style={{ flex: 2 }}>
+              <AppButton title="تأكيد التسوية" onPress={() => void settle()} loading={actionLoading} fullWidth />
+            </View>
+          </View>
+        </View>
+      </AppBottomSheet>
 
       <ConfirmDialog
         visible={printConfirm}

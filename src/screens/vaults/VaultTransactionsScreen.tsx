@@ -29,8 +29,11 @@ type VaultTransactionRow = Record<string, unknown> & {
   created_at?: string | null;
   transaction_date?: string | null;
   vault_name?: string | null;
+  financial_account_name?: string | null;
   branch_name?: string | null;
   vault?: { name?: string | null } | null;
+  financial_account?: { name?: string | null } | null;
+  financialAccount?: { name?: string | null } | null;
 };
 
 const TYPE_OPTIONS = [
@@ -188,7 +191,13 @@ export function VaultTransactionsScreen({ navigation, route }: { navigation: any
           emptyTitle="لا توجد حركات خزنة"
           keyExtractor={(item, index) => `${asText(item.id, 'tx')}-${index}`}
           renderItem={({ item }) => {
-            const vaultName = item.vault_name ?? item.vault?.name ?? 'خزنة غير محددة';
+            const vaultName =
+              item.financial_account_name ??
+              item.financial_account?.name ??
+              item.financialAccount?.name ??
+              item.vault_name ??
+              item.vault?.name ??
+              'حساب مالي';
             const refLabel = formatVaultReference(item);
             const tLabel = vaultTypeLabel(item.type);
             const directionTone =

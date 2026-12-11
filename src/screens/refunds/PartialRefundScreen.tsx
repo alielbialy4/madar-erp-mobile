@@ -332,9 +332,14 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
   const items = (sale.items ?? []) as Record<string, any>[];
   const paymentTypeLower = String(sale?.payment_type ?? '').toLowerCase();
   const requiresCashPayout = (sale as Sale & { refund_requires_cash_payout?: boolean }).refund_requires_cash_payout === true;
+  const availableRefundSources = refundSources.filter((source) => source.is_available !== false);
+  const selectedRefundSource = availableRefundSources.find((source) => source.id === refundAccountId);
   const usesDrawerSession =
     (refundMethod === 'cash' && cashRefundSource === 'drawer') ||
-    (refundMethod === 'original_account' && !isElectronicSale && (paymentTypeLower === 'cash' || requiresCashPayout));
+    (refundMethod === 'original_account' &&
+      !isElectronicSale &&
+      (paymentTypeLower === 'cash' || paymentTypeLower === 'wallet' || requiresCashPayout)) ||
+    (refundMethod === 'alternative_account' && selectedRefundSource?.account_type === 'cash_drawer');
 
   const getLine = (itemId: number): RefundLine => lines[itemId] ?? { saleItemId: itemId, quantity: 0, restock: true };
 
@@ -384,9 +389,6 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
         { label: 'من درج الوردية', value: 'drawer' },
         { label: 'من الخزنة', value: 'vault' },
       ];
-
-  const availableRefundSources = refundSources.filter((source) => source.is_available !== false);
-  const selectedRefundSource = availableRefundSources.find((source) => source.id === refundAccountId);
 
   const openSubmitConfirm = () => {
     if ((refundMethod === 'alternative_account' || (refundMethod === 'cash' && cashRefundSource === 'vault')) && !refundAccountId) {
@@ -454,6 +456,10 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
       clientUuidRef.current = null;
       setConfirmOpen(false);
       setDrawerElectronicConfirmOpen(false);
+      setLines({});
+      setRefundPreview(null);
+      setRefundPreviewSignature('');
+      setPreviewError('');
       await reload();
       if (saleBranchId) {
         const refundId = Number((response as any)?.data?.id ?? 0) || undefined;

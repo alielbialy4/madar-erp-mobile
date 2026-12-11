@@ -53,7 +53,7 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
   const canCollect = can(['delivery_collect', 'manage_deliveries', 'access_admin_routes']);
   const canWaivePartial = can(['delivery_cod_partial_waiver', 'access_admin_routes']);
 
-  const [drivers, setDrivers] = useState<{ label: string; value: string }[]>([]);
+  const [drivers, setDrivers] = useState<{ label: string; value: string; branchId: string }[]>([]);
   const [driverId, setDriverId] = useState<string | null>(null);
   const [driversLoading, setDriversLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,7 +90,13 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
       .then((response) => {
         if (!active) return;
         const list = extractArray<Record<string, unknown>>(response);
-        setDrivers(list.map((driver) => ({ label: asText(driver.name, 'سائق'), value: String(driver.id) })));
+        setDrivers(
+          list.map((driver) => ({
+            label: asText(driver.name, 'سائق'),
+            value: String(driver.id),
+            branchId: driver.branch_id ? String(driver.branch_id) : '',
+          })),
+        );
       })
       .catch(() => {
         if (active) setDrivers([]);
@@ -243,6 +249,11 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
     >
       {(doc, { refresh }) => {
         const status = String(doc.status ?? '');
+        const orderBranchId = String(doc.branch_id ?? nested(doc.sale, 'branch_id') ?? '');
+        const branchScopedDrivers = drivers.filter(
+          (d) => !orderBranchId || !d.branchId || d.branchId === orderBranchId,
+        );
+        const canShowAssignDriver = status === 'pending' || (status === 'assigned' && !doc.driver_id);
         const nextStatuses = (DELIVERY_NEXT_STATUS[status] ?? []).filter((item) => item.value !== 'assigned');
         const expectedCollect = Number(
           doc.amount_to_collect ?? (String(doc.collection_method ?? '') === 'driver' ? nested(doc.sale, 'total') : 0) ?? 0,
@@ -296,18 +307,18 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
               ) : null}
             </View>
 
-            {status === 'pending' ? (
-              <FormSection title="تعيين مندوب" subtitle="التعيين ينقل الطلب إلى حالة جاهز للاستلام" icon="person-add-alt-1">
+            {canShowAssignDriver ? (
+              <FormSection title="تعيين مندوب" subtitle="التعيين ينقل الطلب إلى حالة خرج للتوصيل" icon="person-add-alt-1">
                 {canManageDeliveries && canManageDrivers ? (
                   <>
                     <AppSelect
                       label="المندوب المتاح"
                       value={driverId}
-                      options={driversLoading ? [{ label: 'جاري تحميل المندوبين...', value: '' }] : drivers}
+                      options={driversLoading ? [{ label: 'جاري تحميل المندوبين...', value: '' }] : branchScopedDrivers}
                       onChange={setDriverId}
                     />
-                    {drivers.length === 0 && !driversLoading ? (
-                      <Text style={styles.hint}>لا يوجد مندوبون متاحون في هذا النطاق.</Text>
+                    {branchScopedDrivers.length === 0 && !driversLoading ? (
+                      <Text style={styles.hint}>لا يوجد مندوبون متاحون لهذا الفرع.</Text>
                     ) : null}
                     <AppButton title="تعيين المندوب" onPress={() => setAssignConfirm(true)} disabled={!driverId || busy} />
                   </>

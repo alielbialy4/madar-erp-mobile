@@ -1,0 +1,1340 @@
+{
+    "captured_at": "2026-12-11T06:53:09+03:00",
+    "tenant_slug": "mobile-phase02-qa-20261208",
+    "counts": {
+        "sales_total": 43,
+        "sales_finalized": 41,
+        "sales_max_id": 47,
+        "offline_order_syncs": 35,
+        "refunds": 5,
+        "refunds_max_id": 5,
+        "purchases": 8,
+        "purchases_max_id": 11,
+        "purchase_returns": 2,
+        "purchase_returns_max_id": 2,
+        "stock_transfers": 4,
+        "stock_adjustments": 3,
+        "stock_counts": 2,
+        "production_orders": 2,
+        "expenses": 3,
+        "expenses_max_id": 4,
+        "supplier_payments": 2,
+        "driver_settlements": 2,
+        "wallet_transactions": 2,
+        "loyalty_transactions": 12,
+        "vault_transactions": 66,
+        "inventory_movements": 198,
+        "shifts_total": 7,
+        "shifts_closed": 5,
+        "register_sessions_total": 3,
+        "register_sessions_closed": 1
+    },
+    "products": {
+        "1": {
+            "id": 1,
+            "name": "QA Simple Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "20.0000",
+            "avg_cost": "47.3303",
+            "total_base_quantity": "1100.0000"
+        },
+        "2": {
+            "id": 2,
+            "name": "QA Tax Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "48.0000",
+            "avg_cost": "49.1111",
+            "total_base_quantity": "1100.0000"
+        },
+        "3": {
+            "id": 3,
+            "name": "QA Discount Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "200.0000",
+            "cost_price": "100.0000",
+            "avg_cost": "100.0000",
+            "total_base_quantity": "1100.0000"
+        },
+        "4": {
+            "id": 4,
+            "name": "QA Low Stock Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "50.0000",
+            "avg_cost": "50.0000",
+            "total_base_quantity": "2.0000"
+        },
+        "5": {
+            "id": 5,
+            "name": "QA Global Stock Trap Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "50.0000",
+            "avg_cost": "50.0000",
+            "total_base_quantity": "31.0000"
+        },
+        "6": {
+            "id": 6,
+            "name": "QA KDS Screen Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "50.0000",
+            "avg_cost": "50.0000",
+            "total_base_quantity": "1100.0000"
+        },
+        "7": {
+            "id": 7,
+            "name": "QA Kitchen Printer Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "50.0000",
+            "avg_cost": "50.0000",
+            "total_base_quantity": "50.0000"
+        },
+        "8": {
+            "id": 8,
+            "name": "برجر",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "60.0000",
+            "cost_price": "30.0000",
+            "avg_cost": "30.0000",
+            "total_base_quantity": "1100.0000"
+        },
+        "9": {
+            "id": 9,
+            "name": "بطاطس مقلية",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "65.0000",
+            "cost_price": "32.5000",
+            "avg_cost": "32.5000",
+            "total_base_quantity": "1100.0000"
+        },
+        "10": {
+            "id": 10,
+            "name": "كولا",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "25.0000",
+            "cost_price": "12.5000",
+            "avg_cost": "12.5000",
+            "total_base_quantity": "1100.0000"
+        },
+        "11": {
+            "id": 11,
+            "name": "QA No Kitchen Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "50.0000",
+            "avg_cost": "50.0000",
+            "total_base_quantity": "50.0000"
+        },
+        "12": {
+            "id": 12,
+            "name": "QA Installment Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "1000.0000",
+            "cost_price": "500.0000",
+            "avg_cost": "500.0000",
+            "total_base_quantity": "20.0000"
+        },
+        "13": {
+            "id": 13,
+            "name": "QA Purchase Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "150.0000",
+            "cost_price": "75.0000",
+            "avg_cost": "75.0000",
+            "total_base_quantity": "1100.0000"
+        },
+        "14": {
+            "id": 14,
+            "name": "QA Batch Expiry Product",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "100.0000",
+            "cost_price": "50.0000",
+            "avg_cost": "50.0000",
+            "total_base_quantity": "15.0000"
+        },
+        "22": {
+            "id": 22,
+            "name": "لحم بقري طازج QA",
+            "product_role": "raw_material",
+            "track_inventory": true,
+            "selling_price": "0.0000",
+            "cost_price": "315.0000",
+            "avg_cost": "311.7143",
+            "total_base_quantity": "660.0000"
+        },
+        "23": {
+            "id": 23,
+            "name": "خبز برجر طازج QA",
+            "product_role": "raw_material",
+            "track_inventory": true,
+            "selling_price": "0.0000",
+            "cost_price": "3.9000",
+            "avg_cost": "3.0596",
+            "total_base_quantity": "2000.0000"
+        },
+        "24": {
+            "id": 24,
+            "name": "برجر مدار سيجنتشر QA",
+            "product_role": "sellable_product",
+            "track_inventory": false,
+            "selling_price": "165.0000",
+            "cost_price": "75.0000",
+            "avg_cost": "0.0000",
+            "total_base_quantity": "0.0000"
+        },
+        "25": {
+            "id": 25,
+            "name": "عصير مانجو فريش QA",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "55.0000",
+            "cost_price": "22.0000",
+            "avg_cost": "13.7272",
+            "total_base_quantity": "1100.0000"
+        },
+        "26": {
+            "id": 26,
+            "name": "بيتزا نابولي مشترك QA",
+            "product_role": "sellable_product",
+            "track_inventory": false,
+            "selling_price": "145.0000",
+            "cost_price": "55.0000",
+            "avg_cost": "0.0000",
+            "total_base_quantity": "0.0000"
+        },
+        "27": {
+            "id": 27,
+            "name": "برجر مشوي نصف مصنّع QA",
+            "product_role": "semi_finished",
+            "track_inventory": true,
+            "selling_price": "0.0000",
+            "cost_price": "62.3400",
+            "avg_cost": "62.3429",
+            "total_base_quantity": "400.0000"
+        },
+        "28": {
+            "id": 28,
+            "name": "بيتزا مارجريتا متغيرات QA",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "110.0000",
+            "cost_price": "50.0000",
+            "avg_cost": "50.0000",
+            "total_base_quantity": "600.0000"
+        },
+        "29": {
+            "id": 29,
+            "name": "مشويات مشكلة بالوزن QA",
+            "product_role": "sellable_product",
+            "track_inventory": true,
+            "selling_price": "400.0000",
+            "cost_price": "220.0000",
+            "avg_cost": "220.0000",
+            "total_base_quantity": "1100.0000"
+        }
+    },
+    "warehouses": {
+        "01a252e4-327b-7251-a7a7-192cd01778fc": {
+            "id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "code": "WH-001",
+            "name": "المخزن الرئيسي",
+            "total_quantity": "2550.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187": {
+            "id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "code": "WH-QA-POS-BACKUP",
+            "name": "QA POS Backup Warehouse",
+            "total_quantity": "1360.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781": {
+            "id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "code": "WH-QA-POS-MAIN",
+            "name": "QA POS Main Warehouse",
+            "total_quantity": "5638.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac": {
+            "id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "code": "WH-QA-SEC-COLD",
+            "name": "مخزن التبريد الثانوي QA",
+            "total_quantity": "1330.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874": {
+            "id": "01a256a3-4371-710a-929b-1c3334059874",
+            "code": "WH-QA-SEC-MAIN",
+            "name": "QA Secondary Main Warehouse",
+            "total_quantity": "3950.0000"
+        }
+    },
+    "inventory_balances": {
+        "01a252e4-327b-7251-a7a7-192cd01778fc|1|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 1,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|2|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 2,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|3|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 3,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|6|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 6,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|8|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 8,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|9|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 9,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|10|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 10,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|13|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 13,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|22|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 22,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|23|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 23,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|25|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 25,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|27|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 27,
+            "variant_id": null,
+            "quantity": "50.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|28|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 28,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a252e4-327b-7251-a7a7-192cd01778fc|29|base": {
+            "warehouse_id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "product_id": 29,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|1|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 1,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|2|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 2,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|3|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 3,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|4|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 4,
+            "variant_id": null,
+            "quantity": "2.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|5|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 5,
+            "variant_id": null,
+            "quantity": "1.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|6|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 6,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|7|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 7,
+            "variant_id": null,
+            "quantity": "50.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|8|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 8,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|9|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 9,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|10|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 10,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|11|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 11,
+            "variant_id": null,
+            "quantity": "50.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|12|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 12,
+            "variant_id": null,
+            "quantity": "20.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|13|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 13,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|14|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 14,
+            "variant_id": null,
+            "quantity": "15.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|22|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 22,
+            "variant_id": null,
+            "quantity": "250.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|23|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 23,
+            "variant_id": null,
+            "quantity": "800.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|25|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 25,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|27|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 27,
+            "variant_id": null,
+            "quantity": "140.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|28|01a2633a-0300-77ba-a321-5ad36492574e": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 28,
+            "variant_id": "01a2633a-0300-77ba-a321-5ad36492574e",
+            "quantity": "100.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|28|01a2633a-0302-7051-a949-fdb077747051": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 28,
+            "variant_id": "01a2633a-0302-7051-a949-fdb077747051",
+            "quantity": "100.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|28|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 28,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|28|01a2633a-0301-7651-a7e9-6d7400991aa3": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 28,
+            "variant_id": "01a2633a-0301-7651-a7e9-6d7400991aa3",
+            "quantity": "100.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781|29|base": {
+            "warehouse_id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "product_id": 29,
+            "variant_id": null,
+            "quantity": "400.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|1|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 1,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|2|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 2,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|3|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 3,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|5|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 5,
+            "variant_id": null,
+            "quantity": "30.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|6|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 6,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|8|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 8,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|9|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 9,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|10|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 10,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|13|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 13,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|22|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 22,
+            "variant_id": null,
+            "quantity": "80.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|23|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 23,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|25|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 25,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|27|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 27,
+            "variant_id": null,
+            "quantity": "50.0000"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187|29|base": {
+            "warehouse_id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "product_id": 29,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|1|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 1,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|2|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 2,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|3|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 3,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|5|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 5,
+            "variant_id": null,
+            "quantity": "0.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|6|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 6,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|8|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 8,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|9|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 9,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|10|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 10,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|13|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 13,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|22|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 22,
+            "variant_id": null,
+            "quantity": "150.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|23|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 23,
+            "variant_id": null,
+            "quantity": "500.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|25|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 25,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|27|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 27,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|28|01a2633a-0302-7051-a949-fdb077747051": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 28,
+            "variant_id": "01a2633a-0302-7051-a949-fdb077747051",
+            "quantity": "80.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|28|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 28,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|28|01a2633a-0300-77ba-a321-5ad36492574e": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 28,
+            "variant_id": "01a2633a-0300-77ba-a321-5ad36492574e",
+            "quantity": "80.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|28|01a2633a-0301-7651-a7e9-6d7400991aa3": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 28,
+            "variant_id": "01a2633a-0301-7651-a7e9-6d7400991aa3",
+            "quantity": "80.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874|29|base": {
+            "warehouse_id": "01a256a3-4371-710a-929b-1c3334059874",
+            "product_id": 29,
+            "variant_id": null,
+            "quantity": "300.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|1|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 1,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|2|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 2,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|3|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 3,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|6|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 6,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|8|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 8,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|9|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 9,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|10|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 10,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|13|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 13,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|22|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 22,
+            "variant_id": null,
+            "quantity": "80.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|23|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 23,
+            "variant_id": null,
+            "quantity": "200.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|25|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 25,
+            "variant_id": null,
+            "quantity": "100.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|27|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 27,
+            "variant_id": null,
+            "quantity": "50.0000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac|29|base": {
+            "warehouse_id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "product_id": 29,
+            "variant_id": null,
+            "quantity": "100.0000"
+        }
+    },
+    "financial_accounts": {
+        "01a26202-a3a5-7e7e-a42e-72ccd3a5e185": {
+            "id": "01a26202-a3a5-7e7e-a42e-72ccd3a5e185",
+            "name": "QA Card Terminal Visa",
+            "account_type": "clearing",
+            "payment_method": "card",
+            "current_balance": "1192.7900",
+            "ledger_calculated_balance": "1192.7900",
+            "raw_inflows": "1192.7900",
+            "raw_outflows": "0.0000",
+            "raw_net": "1192.7900"
+        },
+        "01a256a3-4781-71fb-880e-bded3ff9a735": {
+            "id": "01a256a3-4781-71fb-880e-bded3ff9a735",
+            "name": "QA Drawer R1",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "2281.0400",
+            "ledger_calculated_balance": "2281.0400",
+            "raw_inflows": "2971.7600",
+            "raw_outflows": "690.7200",
+            "raw_net": "2281.0400"
+        },
+        "01a256a3-47a3-79f3-bcfd-f686a16209ae": {
+            "id": "01a256a3-47a3-79f3-bcfd-f686a16209ae",
+            "name": "QA Drawer R2",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "0.0000",
+            "ledger_calculated_balance": "0.0000",
+            "raw_inflows": "0.0000",
+            "raw_outflows": "0.0000",
+            "raw_net": "0.0000"
+        },
+        "01a26203-7761-7bfb-9ee1-465c5e6124d8": {
+            "id": "01a26203-7761-7bfb-9ee1-465c5e6124d8",
+            "name": "QA Electronic Wallet",
+            "account_type": "electronic_wallet",
+            "payment_method": "electronic_wallet",
+            "current_balance": "1290.0000",
+            "ledger_calculated_balance": "1290.0000",
+            "raw_inflows": "1290.0000",
+            "raw_outflows": "0.0000",
+            "raw_net": "1290.0000"
+        },
+        "01a26203-4a62-7800-9850-31d94e10a974": {
+            "id": "01a26203-4a62-7800-9850-31d94e10a974",
+            "name": "QA InstaPay Account",
+            "account_type": "instapay",
+            "payment_method": "instapay",
+            "current_balance": "13430.1900",
+            "ledger_calculated_balance": "13430.1900",
+            "raw_inflows": "15705.4600",
+            "raw_outflows": "2275.2700",
+            "raw_net": "13430.1900"
+        },
+        "01a256a3-4382-7b74-afea-e17c5653a18c": {
+            "id": "01a256a3-4382-7b74-afea-e17c5653a18c",
+            "name": "QA POS Card Vault",
+            "account_type": "cash",
+            "payment_method": "cash",
+            "current_balance": "0.0000",
+            "ledger_calculated_balance": "0.0000",
+            "raw_inflows": "0.0000",
+            "raw_outflows": "0.0000",
+            "raw_net": "0.0000"
+        },
+        "01a256a3-437f-75ce-908b-552717aa4700": {
+            "id": "01a256a3-437f-75ce-908b-552717aa4700",
+            "name": "QA POS Main Vault",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "13651.1800",
+            "ledger_calculated_balance": "13651.1800",
+            "raw_inflows": "31091.1800",
+            "raw_outflows": "17440.0000",
+            "raw_net": "13651.1800"
+        },
+        "01a256a3-4384-711e-abce-9ce076bd0ee2": {
+            "id": "01a256a3-4384-711e-abce-9ce076bd0ee2",
+            "name": "QA Secondary Main Vault",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "1655.0000",
+            "ledger_calculated_balance": "1655.0000",
+            "raw_inflows": "1705.0000",
+            "raw_outflows": "50.0000",
+            "raw_net": "1655.0000"
+        },
+        "01a252e4-327e-7760-baf8-ecfd12d1ecd9": {
+            "id": "01a252e4-327e-7760-baf8-ecfd12d1ecd9",
+            "name": "صندوق نقطة البيع الرئيسي",
+            "account_type": "cash",
+            "payment_method": "cash",
+            "current_balance": "0.0000",
+            "ledger_calculated_balance": "0.0000",
+            "raw_inflows": "0.0000",
+            "raw_outflows": "0.0000",
+            "raw_net": "0.0000"
+        }
+    },
+    "vaults": {
+        "01a252e4-327e-7760-baf8-ecfd12d1ecd9": {
+            "id": "01a252e4-327e-7760-baf8-ecfd12d1ecd9",
+            "code": "VLT-001",
+            "name": "صندوق نقطة البيع الرئيسي",
+            "financial_account_id": "01a252e4-327e-7760-baf8-ecfd12d1ecd9",
+            "cached_balance": "0.0000"
+        },
+        "01a256a3-437f-75ce-908b-552717aa4700": {
+            "id": "01a256a3-437f-75ce-908b-552717aa4700",
+            "code": "VLT-QA-POS-CASH",
+            "name": "QA POS Main Vault",
+            "financial_account_id": "01a256a3-437f-75ce-908b-552717aa4700",
+            "cached_balance": "13651.1800"
+        },
+        "01a256a3-4382-7b74-afea-e17c5653a18c": {
+            "id": "01a256a3-4382-7b74-afea-e17c5653a18c",
+            "code": "VLT-QA-POS-CARD",
+            "name": "QA POS Card Vault",
+            "financial_account_id": "01a256a3-4382-7b74-afea-e17c5653a18c",
+            "cached_balance": "0.0000"
+        },
+        "01a256a3-4384-711e-abce-9ce076bd0ee2": {
+            "id": "01a256a3-4384-711e-abce-9ce076bd0ee2",
+            "code": "VLT-QA-SEC-CASH",
+            "name": "QA Secondary Main Vault",
+            "financial_account_id": "01a256a3-4384-711e-abce-9ce076bd0ee2",
+            "cached_balance": "1655.0000"
+        }
+    },
+    "register_sessions": {
+        "01a256a3-47a0-7a28-832e-5cd80c47ed9d": {
+            "id": "01a256a3-47a0-7a28-832e-5cd80c47ed9d",
+            "branch_id": "01a256a3-44fb-7d3f-b15d-62c84d63be85",
+            "pos_register_id": "01a256a3-478d-7eed-b1a5-07c8f3cb7e7f",
+            "cashier_user_id": 3,
+            "status": "closed",
+            "opening_cash": "0.0000",
+            "drawer_in": "385.0000",
+            "drawer_out": "15.0000",
+            "expected_cash_snapshot": "185.0000",
+            "closing_counted_cash": "185.0000",
+            "variance": "0.0000"
+        },
+        "01a256a3-47a9-7031-bb69-c66af9a6f34f": {
+            "id": "01a256a3-47a9-7031-bb69-c66af9a6f34f",
+            "branch_id": "01a256a3-44fb-7d3f-b15d-62c84d63be85",
+            "pos_register_id": "01a256a3-47a7-70bc-9e2a-90edbe36affc",
+            "cashier_user_id": 4,
+            "status": "open",
+            "opening_cash": "0.0000",
+            "drawer_in": "0.0000",
+            "drawer_out": "0.0000",
+            "expected_cash_snapshot": null,
+            "closing_counted_cash": null,
+            "variance": null
+        },
+        "01a2627a-e808-739d-b593-6a2ba44d711c": {
+            "id": "01a2627a-e808-739d-b593-6a2ba44d711c",
+            "branch_id": "01a256a3-44fb-7d3f-b15d-62c84d63be85",
+            "pos_register_id": "01a256a3-478d-7eed-b1a5-07c8f3cb7e7f",
+            "cashier_user_id": 9,
+            "status": "open",
+            "opening_cash": "1000.0000",
+            "drawer_in": "3771.7600",
+            "drawer_out": "675.7200",
+            "expected_cash_snapshot": null,
+            "closing_counted_cash": null,
+            "variance": null
+        }
+    },
+    "customers": {
+        "1": {
+            "id": 1,
+            "name": "QA Customer",
+            "debt": "0.0000",
+            "wallet_balance": "0.0000",
+            "points_balance": 0
+        },
+        "3": {
+            "id": 3,
+            "name": "عميل مشترك ويب QA",
+            "debt": "250.0000",
+            "wallet_balance": "333.3100",
+            "points_balance": 101
+        },
+        "4": {
+            "id": 4,
+            "name": "عميل كاشير سريع QA",
+            "debt": "160.0000",
+            "wallet_balance": "0.0000",
+            "points_balance": 30
+        }
+    },
+    "suppliers": {
+        "1": {
+            "id": 1,
+            "name": "QA Supplier",
+            "opening_balance": "0.0000",
+            "current_balance": "40.0000",
+            "unpaid_purchases_remaining": "40.0000"
+        },
+        "3": {
+            "id": 3,
+            "name": "مورد اللحوم المشترك QA",
+            "opening_balance": "0.0000",
+            "current_balance": "960.0000",
+            "unpaid_purchases_remaining": "1580.0000"
+        },
+        "4": {
+            "id": 4,
+            "name": "مورد المشروبات والتغليف QA",
+            "opening_balance": "0.0000",
+            "current_balance": "2745.0000",
+            "unpaid_purchases_remaining": "3745.0000"
+        }
+    },
+    "drivers": [],
+    "gift_cards": {
+        "1": {
+            "id": 1,
+            "code": "QA-GIFT-500",
+            "initial_balance": "500.0000",
+            "current_balance": "330.7100",
+            "status": "partially_used"
+        },
+        "2": {
+            "id": 2,
+            "code": "QA-GIFT-2000",
+            "initial_balance": "2000.0000",
+            "current_balance": "2000.0000",
+            "status": "active"
+        },
+        "3": {
+            "id": 3,
+            "code": "QA-GIFT-1000",
+            "initial_balance": "1000.0000",
+            "current_balance": "1000.0000",
+            "status": "active"
+        }
+    },
+    "uuid_cursors": {
+        "vault_transaction_ids": [
+            "01a25ddb-946b-7af9-a947-30d4a836ecf3",
+            "01a25de0-411c-7697-aee1-79ecae9bdf0e",
+            "01a25f04-f765-7789-9ec1-a276a6e63464",
+            "01a2621f-4fef-70e1-aa64-8a0cbe30f628",
+            "01a2621f-9632-7f37-bfcc-98a5be04f0b7",
+            "01a26221-9b19-78c0-9734-c50b5162b689",
+            "01a26222-8351-7841-b235-f0668b282b78",
+            "01a26223-639f-7374-82d9-7d6212e0f830",
+            "01a26224-410f-73ef-b60b-3385ea6d391b",
+            "01a26225-ece8-7a28-bd7f-59525a426ba1",
+            "01a26228-2ef8-7072-93e1-0eb21881724f",
+            "01a26253-2a9c-7a3d-a553-a3ff64bb1223",
+            "01a26253-b964-78fd-b139-b67998da511a",
+            "01a26254-ead1-7851-8d82-8e5398f2e2bf",
+            "01a26255-1a51-796c-94eb-116b70af15b9",
+            "01a26255-517c-7e2d-8f84-090f58bee224",
+            "01a26255-daaa-7466-9f4e-ea3fb034809b",
+            "01a26256-3cae-71ef-baef-e310b44bb332",
+            "01a26256-8032-7618-8aae-bb2cf89182b4",
+            "01a26256-b8c4-73b2-91c3-5f9b37b35509",
+            "01a26256-f04a-7e51-bc2d-bd7a45d75395",
+            "01a26257-5530-7404-bc37-b6d811992e80",
+            "01a26260-1e05-7c3d-a5af-54d2b87356d5",
+            "01a26260-c4ff-7a00-8dd2-a85997e1600c",
+            "01a26261-08a3-76d4-8b27-cbfee51ca52a",
+            "01a26261-8043-70a3-8012-ab925260b995",
+            "01a26262-144f-75db-a189-9c90d8b185f8",
+            "01a26262-1458-7512-ae4e-fd40eaaed711",
+            "01a26262-bede-71e3-a4bf-5976c93a53e2",
+            "01a26263-fb77-7526-a9fd-fd6f690654a7",
+            "01a26264-418b-77a5-b949-fc11b1337c1f",
+            "01a26264-8c0e-79a9-a7aa-063830e025ac",
+            "01a26269-42ac-7153-a075-a219efe40637",
+            "01a26269-d0f5-723d-9df8-e3952de41455",
+            "01a2626b-0b6c-715c-91e0-c96bb0e72136",
+            "01a2626b-a15e-7672-bec3-4790e8562933",
+            "01a2626b-a165-70c0-bac9-49cbfcf31c3a",
+            "01a2627b-a1f2-7c9b-901e-eda5836a2405",
+            "01a2629b-668a-751e-bf5c-cf50b9a1be30",
+            "01a2629f-5410-7989-99cf-568fc832e699",
+            "01a2629f-d714-7c28-aa65-8e563b3a3f17",
+            "01a262a0-9358-7e7a-9de3-d2686c69760b",
+            "01a262a1-241d-7d9d-bd71-34f3a27a97d7",
+            "01a262a1-f786-7b1a-b09b-7c763112bc76",
+            "01a262a2-c7b8-7035-bc26-a5e322d66a83",
+            "01a262a3-5579-7a51-a7da-f77b1a6e2fbb",
+            "01a262b5-f9cc-7231-93ac-65311af9fcc1",
+            "01a262b6-adbd-76b0-b47f-20241c3345e9",
+            "01a262b7-7aa6-7e8b-a272-61f30ba7ebf8",
+            "01a262b8-58be-7da9-a835-77eacc8b5426",
+            "01a262ba-8d52-7645-a6ee-27f4cc8b0dbf",
+            "01a262bb-a5ad-7e10-8482-d1457ce6122b",
+            "01a262bd-daf8-7bf7-a4bd-abf100d4c8e6",
+            "01a262be-5ab1-7039-9607-6a4ef92bb55a",
+            "01a262be-5ab6-7acc-af54-dbfd2e2d476a",
+            "01a262be-cf43-7c2d-be43-3d5dafd8390a",
+            "01a262bf-fc88-785e-8e54-3f71ca212570",
+            "01a262c0-d61b-7a7e-8952-cdd9f278a2f4",
+            "01a262c1-14c4-77b6-99c8-41a27ea34f66",
+            "01a262c4-484d-7d0e-90df-ca2d931302a0",
+            "01a262c7-a64a-7dca-b792-e9ccd77860f3",
+            "01a262cc-7c2a-7d43-9505-7119dad6c536",
+            "01a262e2-620a-7e83-976f-ad9007d37b47",
+            "01a262e3-3fdf-7ac8-a6c4-3b187163995e",
+            "01a262e3-d431-7b6c-b46c-0796f469255a",
+            "01a262e4-8b7e-7302-a109-5e21e18279c5"
+        ],
+        "inventory_movement_ids": [
+            "01a256a3-4616-7a8f-b534-ff121d02bf3f",
+            "01a256a3-4629-7153-85f8-668d33efc602",
+            "01a256a3-462c-7b89-8114-ef863c81d1b0",
+            "01a256a3-4630-772b-bc36-a142bc67d2f5",
+            "01a256a3-4634-752f-8ac9-d68fba2df153",
+            "01a256a3-4637-7fa1-a5ad-8ebdb4b782c9",
+            "01a256a3-463b-7f2f-a4f8-6f2f443c9d0a",
+            "01a256a3-4640-77ba-bc85-c0f3a09e2227",
+            "01a256a3-4644-7978-90b0-10fd47f9b775",
+            "01a256a3-4648-7d85-b1fb-6d3f67626494",
+            "01a256a3-464d-75b6-8856-7f6446bca844",
+            "01a256a3-4651-7d43-9766-b8907a067ff1",
+            "01a256a3-4655-7c10-861a-756b42241231",
+            "01a256a3-4659-7f4b-8720-6c15ab5cc5ba",
+            "01a256a3-465e-7251-b7df-524c3dffbb9b",
+            "01a256a3-466f-7210-853e-219581f3a74e",
+            "01a25dc9-9d52-7737-a917-14c05312f109",
+            "01a25dca-55f2-72bc-8ab8-f569ab6b1f1d",
+            "01a25dce-5d3e-7d58-aa18-1d8ba818cc1a",
+            "01a25dce-c629-7a7a-b6e1-48fb77d5f7c4",
+            "01a25ddb-9451-7a7e-a770-71fef55299ee",
+            "01a25de0-410c-7810-9d76-2ea520135eaf",
+            "01a25f02-f64c-7c9b-9edc-20e45ccd7238",
+            "01a25f0c-69ae-7866-9316-72f28ee9ac68",
+            "01a26221-9aff-70d9-b1b8-089b146e3bfb",
+            "01a26221-9b04-7ce1-8c6c-592472a44916",
+            "01a26222-833c-752f-8431-482e5dd9903b",
+            "01a26222-8343-78d4-9c8d-da83e0b80b43",
+            "01a26223-120b-7c6a-a9b2-c10c453819c8",
+            "01a26223-1210-79ae-a43b-d07ce01cb3ba",
+            "01a26223-638f-714b-adf5-ff372528bbb6",
+            "01a26225-18a6-7799-876b-586ab724bdae",
+            "01a26226-b3dd-71e3-bc7c-aa7d4e400345",
+            "01a26227-667b-74e9-ba67-03cf3719a4fd",
+            "01a26228-2ee6-7b06-93f2-b9925e443357",
+            "01a2622a-99fc-7cf5-8d04-3d97fc88312c",
+            "01a2622b-2294-7dce-893f-a5ff97868a6f",
+            "01a2622b-930f-70b4-bc4e-af8ac0a27fae",
+            "01a2622d-b003-7266-8f84-7ebf238ff451",
+            "01a2622d-b007-71b2-a7da-5fbc25dc2ce2",
+            "01a2622e-6d7b-714f-9570-6ebc94d1b3bc",
+            "01a2622e-6d7e-7e83-b08e-562b3b3abaa7",
+            "01a2622e-6d81-7758-bc64-3daa0b27d98a",
+            "01a2622e-6d83-79a5-85f3-67c5c5fa53bf",
+            "01a26236-aeff-7f9d-bbf5-7b0e8833cfa3",
+            "01a26236-af08-737c-b3cf-41aa86b9df60",
+            "01a26248-8fa4-76ac-a454-3d536baf8104",
+            "01a26248-8fa6-7fa9-9751-a65330a2e069",
+            "01a26253-2a87-77e3-bbaf-f77ab5e714fe",
+            "01a26253-b957-7374-88be-58240a2b8689",
+            "01a26255-1a43-73a1-86d3-f7774b432ffc",
+            "01a26255-516a-7c8f-a1ee-3cd631996eca",
+            "01a26256-3c9d-7bc6-b75a-c76bbb3afea2",
+            "01a26256-b8b5-7631-af6b-ee5f76a81fe3",
+            "01a26256-f03f-7b43-ad4e-994027bcb80c",
+            "01a26257-5520-750e-b939-e6470cdfe2f7",
+            "01a26260-1df2-766e-9bc7-f608b23e5279",
+            "01a26260-c4f5-7a20-b071-ce1cca3c5d65",
+            "01a26261-0898-73ae-be4e-0048e24aefc7",
+            "01a26261-8038-7ec8-829a-646d533f8da4",
+            "01a26262-1439-7beb-886a-02932cb600e2",
+            "01a26262-4ed4-7be7-a579-8c48dc1b2afb",
+            "01a26262-bec4-7a10-aaf5-f412f50ee3b7",
+            "01a26263-fb67-7631-acfe-e1b2e95dc713",
+            "01a26264-4181-71ce-b3c7-5b9e45461fbe",
+            "01a26264-8c03-7b99-b8f5-cecd661cd7f9",
+            "01a26267-dfcf-7133-87db-d406f8b1a2a0",
+            "01a26267-dfd1-7c45-bad0-d6386b82beab",
+            "01a26267-dfd3-7f7c-80ff-e61a130027b0",
+            "01a26267-dfd6-7445-b8a0-2871ba5b60d9",
+            "01a26267-dfd8-79e3-9997-d4f419ed7350",
+            "01a26267-dfdb-7989-8c41-e34ba3ca17df",
+            "01a26268-504d-76c0-b048-a5f7f9dd74b2",
+            "01a26268-5050-726e-840e-a3eafa229f27",
+            "01a26268-5052-74b0-af3e-1d69b3b6a0f5",
+            "01a26268-5054-7cfd-bcb0-beb477a03100",
+            "01a26269-4298-77e7-bee7-7e2f6958f42b",
+            "01a26269-429b-7220-ae18-c41a6d1d4674",
+            "01a26269-d0dd-750a-9123-dedc21da3b47",
+            "01a2626b-0b55-7eb4-9ffb-f2c4105f5f16",
+            "01a2626b-0b59-7051-aeef-f424a14b2f46",
+            "01a2626b-0b5d-7487-9ad6-c570d158421c",
+            "01a2626b-0b61-7f33-9bd8-3fde2b1736b6",
+            "01a2626b-a14d-7785-8c4e-6a04827cccb4",
+            "01a2626b-a151-74c8-bbe1-22d22eae0703",
+            "01a2627b-a1e0-7efd-aca1-6c0494794419",
+            "01a2627b-a1e3-7d85-93d6-b5630487a328",
+            "01a26295-f63b-7224-ba9d-f4198eb2e82a",
+            "01a26295-f63e-70c4-9a7a-76761e69696d",
+            "01a26296-c9ac-71d2-bac1-25d830c460a0",
+            "01a26296-c9b0-7781-bb5f-f25f3fca5b48",
+            "01a2629b-6677-7f3b-9718-08698156994f",
+            "01a2629f-d708-7ab0-8651-849f34f54f58",
+            "01a262a0-934c-76d0-a1b3-5da34d43e9ca",
+            "01a262a0-934e-73ba-9d0a-d3382b230549",
+            "01a262a1-2415-7726-99b5-35b82401a167",
+            "01a262a1-f779-71a5-a598-ecceb07d3827",
+            "01a262a1-f77a-7c7e-8971-06c232d9aa03",
+            "01a262a2-c7a9-7fa1-8819-8a3e4dfd77e9",
+            "01a262a3-556e-7e9f-b772-d1912c3f215f",
+            "01a262b5-f9b1-7404-8e4b-90a3e27d63d3",
+            "01a262b5-f9b9-7ff3-b746-88c1fb0a8c63",
+            "01a262b6-adaf-788f-ab52-24bd02ba5291",
+            "01a262b6-adb3-7b37-bc94-676ff1143a1c",
+            "01a262b7-7a98-7e20-95e3-7204be0facb3",
+            "01a262b7-7a9d-7000-ac5f-b74f59ff2658",
+            "01a262b8-04e0-7b85-900e-d8ad6924f21c",
+            "01a262b8-04e5-78f5-9fb2-98ad836303a6",
+            "01a262b8-58ad-71e3-a37e-ae7b3689bbf1",
+            "01a262ba-8d3b-7cd9-a94d-964b71b1930a",
+            "01a262ba-8d40-7220-b4c1-2e802f15e8bc",
+            "01a262ba-8d44-791a-ab92-16649924735c",
+            "01a262ba-8d46-79be-8145-3479228e78f8",
+            "01a262ba-8d4a-72d4-8776-8d2a92ca4bf5",
+            "01a262c6-0f04-76d4-afc6-5a63d54ca50e",
+            "01a262c6-6f92-7c49-8a81-8789578e8ed8",
+            "01a262e2-61f9-74e1-87f3-08a8ae87fffe",
+            "01a262e2-61fc-70e5-8856-3d57a520eb8f",
+            "01a262e3-d422-7d74-9d3a-3e40bfe44f93",
+            "01a262e3-d427-77a9-a811-e2b406e637e1",
+            "01a262e4-8b69-7487-8a56-af149730c887",
+            "01a262e4-8b6c-756c-a0fd-cba2b995694e",
+            "01a262e4-8b70-7e08-b839-a083d9672d4e",
+            "01a262e4-8b75-7102-899d-6e52ff5fa655",
+            "01a2633a-0315-7f3b-8174-c4fc58b0122a",
+            "01a2633a-031a-71d2-9cf0-26888c5e7eaf",
+            "01a2633a-031b-7f91-acf5-396410484955",
+            "01a2633a-031e-7cb0-85c0-ab631fa94569",
+            "01a2633a-0320-7a31-9dfd-1a18c1d613cd",
+            "01a2633a-0322-7d12-b365-f734d302060c",
+            "01a2633a-0325-748b-aab8-f4a18339c58c",
+            "01a2633a-0328-723d-8764-8901bd048b06",
+            "01a2633a-032a-7ae9-bd3b-4a7c7ddddb5d",
+            "01a2633a-032c-7964-99ea-ca1d19610794",
+            "01a2633a-032f-75e3-9d36-f23edf8c7024",
+            "01a2633a-0331-76d9-930a-f23d86c5dd56",
+            "01a2633a-0333-735c-9540-4a37cfac0f0a",
+            "01a2633a-0335-7316-8d80-cce61a2e1583",
+            "01a2633a-0337-79b2-ad97-60a91bdabe7d",
+            "01a2633a-0339-77db-843e-be7805a0e6ba",
+            "01a2633a-033b-747e-b32d-d089e7ed78d0",
+            "01a2633a-033d-72c0-8aad-05b897de14ae",
+            "01a2633a-033f-7d1a-aad8-3896a04e6a42",
+            "01a2633a-0341-7cb8-8db3-f6d276d61d1f",
+            "01a2633a-0343-7e87-97ee-66acabd0bfdf",
+            "01a2633a-0345-7a7e-acd6-9ec92d45554d",
+            "01a2633a-0347-769f-83ea-475b6654bbb2",
+            "01a2633a-0348-7fa9-8d19-0c40a8588399",
+            "01a2633a-034b-71ca-a336-ef2b1fa0d24a",
+            "01a2633a-034d-78ed-a1b9-ab84ce220e9b",
+            "01a2633a-034f-78bc-bd26-4ad7050228f8",
+            "01a2633a-0351-7649-b474-fdd3cdca9c1d",
+            "01a2633a-0353-7008-b6d5-b52b1d6eede8",
+            "01a2633a-0354-7ea3-bcb4-00df9530ac94",
+            "01a2633a-0356-7a8b-8f92-fc26f7cc57d0",
+            "01a2633a-0358-721c-b508-d5f5b266e69e",
+            "01a2633a-0359-788b-af06-8fda52d9ff08",
+            "01a2633a-035a-7edd-a8f1-ec2ac8509cf8",
+            "01a2633a-035c-7791-a6fd-f6e25ca3e47d",
+            "01a2633a-035e-7302-87c7-2811408647a7",
+            "01a2633a-035f-7f4f-ab56-cdaa50b82c9e",
+            "01a2633a-0361-7649-9d0d-36e1beea37c8",
+            "01a2633a-0362-7937-bfd7-7bd8624431cd",
+            "01a2633a-0364-73c6-8193-507f4054239b",
+            "01a2633a-0365-7fdb-92bd-d2eeadf38d88",
+            "01a2633a-0367-7b68-833a-66681059fce7",
+            "01a2633a-0369-70f9-b1e7-616746b89379",
+            "01a2633a-036a-7a6a-ab25-89cf0c0dc3c6",
+            "01a2633a-036b-7e24-9073-75ea2a8b0448",
+            "01a2633a-036d-7333-a25a-c345be0f1b49",
+            "01a2633a-036e-7595-a380-80434616ce02",
+            "01a2633a-036f-7f89-9b97-4a74474d5064",
+            "01a2633a-0371-72c0-a894-5ccfc907d6a9",
+            "01a2633a-0372-7fce-bfd0-3228fcac2fb8",
+            "01a2633a-0374-76b4-a8af-98eb945bfbc6",
+            "01a2633a-0375-7897-8a80-340faf9b8454",
+            "01a2633a-0377-7181-acb4-a393ce2b7d79",
+            "01a2633a-0378-7960-a8ba-33baf6956184",
+            "01a2633a-0379-7e1c-bdb4-6ee8d5803bb2",
+            "01a2633a-037c-73c6-8591-0c183ecc3788",
+            "01a2633a-037d-7e56-876b-0e6c030f3e29",
+            "01a2633a-037f-7208-8295-6f5734c8d2f7",
+            "01a2633a-0380-7564-af3d-928ac95d85e5",
+            "01a2633a-0382-732f-89d4-f4f6176b28a9",
+            "01a2633a-0383-7d53-bf8d-6266c6f62b3a",
+            "01a2633a-0385-7999-92be-92b9dc5c6653",
+            "01a2633a-0386-7dca-9d8b-f76061787355",
+            "01a2633a-0388-77a1-b977-fc01e69d55e2",
+            "01a2633a-0389-7af1-b2b1-f05606e179ad",
+            "01a2633a-038a-7fb2-a5a3-e32809d56369",
+            "01a2633a-038c-7543-9b90-0e2d1c88f875",
+            "01a2633a-038d-7a18-ae35-58a977b64278",
+            "01a2633a-0390-752f-9f50-72c0e11891cb",
+            "01a2633a-0391-7960-a13e-f1b19cf88a13",
+            "01a2633a-0393-7a9f-8a88-4275de38bd08",
+            "01a2633a-0395-714b-9ff7-ce779f55e906",
+            "01a2633a-0396-72a7-b2d8-663f114a0e58",
+            "01a2633a-0397-768b-8c75-9dd7a36273e8"
+        ],
+        "stock_transfer_ids": [
+            "01a2622d-682f-732b-814f-938994498073",
+            "01a2622e-3005-78f1-b743-963299d507db",
+            "01a26267-d9ad-76c0-8a67-a6ad2b2a18b7",
+            "01a26268-4a34-7d4f-8ff3-bba450bfd373"
+        ],
+        "stock_adjustment_ids": [
+            "01a2622a-68a0-7ac0-af47-2b3e55b04795",
+            "01a2622a-f255-7902-a87d-48682f935cf7",
+            "01a2622b-61ce-7c6a-b84d-35627625e972"
+        ],
+        "stock_count_ids": [
+            "01a2622f-2b59-7d81-a8a5-a89ff43b1111",
+            "01a26231-5940-76a7-acac-5be06491e03f"
+        ],
+        "production_order_ids": [
+            "01a25dc1-422a-77c6-b418-bbbf422dee0c",
+            "01a26236-70a7-76f5-8f39-d52aa5d0abb8"
+        ],
+        "supplier_payment_ids": [
+            "01a26224-4107-7dd2-bd70-91febcb3ebc9",
+            "01a26225-ece4-787a-bbfa-9d6f2920667c"
+        ],
+        "driver_settlement_ids": [
+            "01a2629f-5407-7456-8ec0-7b0ace179638",
+            "01a262bb-a5a8-7431-98c9-acc5c7488cba"
+        ],
+        "shift_ids": [
+            "01a256a3-4766-72a3-ae94-092f92f70a93",
+            "01a26257-88f1-7fef-b3fa-2903cd42fcc6",
+            "01a2624f-0a6d-791e-8347-b938de2f24c4",
+            "01a26254-7efc-7e6a-9c86-a1043ffb81ce",
+            "01a26255-a7a3-7ee9-93d3-edcf6e65f7ee",
+            "01a26256-9e8a-7768-9c24-0b8f1803efe4",
+            "01a26257-3ae3-7a49-8ee5-8300b0e3378b"
+        ],
+        "closed_shift_ids": [
+            "01a2624f-0a6d-791e-8347-b938de2f24c4",
+            "01a26254-7efc-7e6a-9c86-a1043ffb81ce",
+            "01a26255-a7a3-7ee9-93d3-edcf6e65f7ee",
+            "01a26256-9e8a-7768-9c24-0b8f1803efe4",
+            "01a26257-3ae3-7a49-8ee5-8300b0e3378b"
+        ],
+        "register_session_ids": [
+            "01a256a3-47a0-7a28-832e-5cd80c47ed9d",
+            "01a256a3-47a9-7031-bb69-c66af9a6f34f",
+            "01a2627a-e808-739d-b593-6a2ba44d711c"
+        ]
+    }
+}

@@ -25,7 +25,7 @@ export type ProductsStackParamList = {
   ProductForm: { id?: number; mode?: 'product' | 'raw_material' };
   ProductFormRecipe: undefined;
   ProductFormModifiers: undefined;
-  ProductInsights: { id: number; name?: string };
+  ProductInsights: { id?: number; productId?: number; name?: string };
   Categories: undefined;
   CategoryDetail: { id: number; name?: string };
   CategoryForm: { id?: number };
@@ -175,6 +175,7 @@ export type MoreStackParamList = {
   Intelligence: undefined;
   IntelligenceTargets: undefined;
   BarcodePrintInfo: { productId?: number } | undefined;
+  ProductInsights: { id?: number; productId?: number; name?: string };
   Reports: undefined;
   ReportViewer: { reportId: ReportId; initialFilters?: Record<string, string | number | boolean | undefined> };
   RawMaterialsReport: undefined;

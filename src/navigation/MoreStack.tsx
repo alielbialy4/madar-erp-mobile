@@ -138,6 +138,7 @@ import { PrintQueueScreen } from '@/screens/settings/PrintQueueScreen';
 import { KitchenRoutingScreen } from '@/screens/settings/KitchenRoutingScreen';
 import { KitchenRoutingFormScreen } from '@/screens/settings/KitchenRoutingFormScreen';
 import { BarcodePrintInfoScreen } from '@/screens/products/BarcodePrintInfoScreen';
+import { ProductInsightsScreen } from '@/screens/products/ProductInsightsScreen';
 import type { MoreStackParamList } from '@/types/navigation';
 import { rtlStackScreenOptions } from './rtlScreenOptions';
 import { GuardedParityModuleScreen, guardMoreScreen } from './moreStackGuards';
@@ -270,6 +271,7 @@ export function MoreStack() {
       <Stack.Screen name="Intelligence" component={IntelligenceScreen} />
       <Stack.Screen name="IntelligenceTargets" component={IntelligenceTargetsScreen} />
       <Stack.Screen name="BarcodePrintInfo" component={guardMoreScreen('BarcodePrintInfo', BarcodePrintInfoScreen)} />
+      <Stack.Screen name="ProductInsights" component={ProductInsightsScreen as never} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
       <Stack.Screen name="ReportViewer" component={ReportViewerScreen} />
       <Stack.Screen name="RawMaterialsReport" component={RawMaterialsReportScreen} />

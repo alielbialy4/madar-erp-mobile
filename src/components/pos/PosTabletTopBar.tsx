@@ -33,6 +33,7 @@ type Props = {
   onOpenTables?: () => void;
   onShiftSummary?: () => void;
   onCloseShift?: () => void;
+  onCloseRegisterSession?: () => void;
   onOpenDrawer?: () => void;
   openDrawerBusy?: boolean;
   onOpenPendingTakeaways?: () => void;
@@ -89,6 +90,7 @@ export function PosTabletTopBar({
   onOpenTables,
   onShiftSummary,
   onCloseShift,
+  onCloseRegisterSession,
   onOpenDrawer,
   openDrawerBusy = false,
   onOpenPendingTakeaways,
@@ -128,6 +130,9 @@ export function PosTabletTopBar({
         onPress: openDrawerBusy ? undefined : onOpenDrawer,
       });
     }
+    if (onCloseRegisterSession) {
+      items.push({ key: 'close-register', label: 'إغلاق الصندوق', icon: 'point-of-sale', onPress: onCloseRegisterSession });
+    }
     if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
     if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, accent: true });
     if (onOpenPendingTakeaways) {
@@ -146,7 +151,7 @@ export function PosTabletTopBar({
       items.push({ key: 'hold-save', label: 'حفظ', icon: 'pause-circle-outline', onPress: onSaveHoldCart });
     }
     return items;
-  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onOpenHoldCarts, onSaveHoldCart]);
+  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseRegisterSession, onCloseShift, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onOpenHoldCarts, onSaveHoldCart]);
 
   if (immersive) return null;
 

@@ -25,6 +25,12 @@ type Props = {
 
 function variantLabel(variant: ProductVariant): string {
   if (variant.name?.trim()) return variant.name.trim();
+  if (variant.attributes && typeof variant.attributes === 'object') {
+    const attrValues = Object.entries(variant.attributes)
+      .filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '')
+      .map(([key, val]) => `${key}: ${String(val).trim()}`);
+    if (attrValues.length > 0) return attrValues.join(' · ');
+  }
   if (variant.sku?.trim()) return variant.sku.trim();
   return String(variant.id).slice(0, 8);
 }
@@ -73,6 +79,22 @@ export function VariantPickerSheet({ visible, product, onClose, onSelect }: Prop
                 {variant.sku ? (
                   <Text style={{ ...textStart, fontSize: typography.tiny, color: c.textMuted }}>
                     SKU: {variant.sku}
+                  </Text>
+                ) : null}
+                {typeof (variant as { available_quantity?: unknown }).available_quantity === 'number' ? (
+                  <Text
+                    style={{
+                      ...textStart,
+                      fontSize: typography.tiny,
+                      color:
+                        ((variant as { available_quantity?: number }).available_quantity ?? 0) > 0
+                          ? c.success
+                          : c.danger,
+                    }}
+                  >
+                    {((variant as { available_quantity?: number }).available_quantity ?? 0) > 0
+                      ? `متاح: ${(variant as { available_quantity?: number }).available_quantity}`
+                      : 'غير متوفر في مخزن الفرع'}
                   </Text>
                 ) : null}
               </View>

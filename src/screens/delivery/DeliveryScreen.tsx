@@ -81,15 +81,20 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
   const debounced = useDebouncedValue(query);
 
   useEffect(() => {
+    const scopeBranchId = !isGlobalView && activeBranch?.id ? String(activeBranch.id) : branchFilterId;
     void driversAPI.getActive({ per_page: 100 }).then((res) => {
-      const list = extractArray<Record<string, unknown>>(res);
+      const list = extractArray<Record<string, unknown>>(res).filter(
+        (d) => !scopeBranchId || !d.branch_id || String(d.branch_id) === scopeBranchId,
+      );
       setDrivers([{ label: 'كل المندوبين', value: '' }, ...list.map((d) => ({ label: String(d.name), value: String(d.id) }))]);
     }).catch(() => {});
     void deliveryZonesAPI.getAll({ per_page: 100 }).then((res) => {
-      const list = extractArray<Record<string, unknown>>(res);
+      const list = extractArray<Record<string, unknown>>(res).filter(
+        (z) => !scopeBranchId || !z.branch_id || String(z.branch_id) === scopeBranchId,
+      );
       setZones([{ label: 'كل المناطق', value: '' }, ...list.map((z) => ({ label: String(z.name), value: String(z.id) }))]);
     }).catch(() => {});
-  }, []);
+  }, [activeBranch?.id, branchFilterId, isGlobalView]);
 
   const commonFilterParams = useMemo(
     () => ({

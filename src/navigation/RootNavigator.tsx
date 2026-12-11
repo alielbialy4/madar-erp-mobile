@@ -12,8 +12,18 @@ import { MainTabs } from './MainTabs';
 
 registerAutoSyncCallback(async () => {
   const token = useAuthStore.getState().token;
+  if (!token) return;
+  if (!useBranchStore.getState().contextReady) {
+    try {
+      await useBranchStore
+        .getState()
+        .loadBranches(useBranchStore.getState().activeBranch?.id ?? null);
+    } catch {
+      /* branch verification retry is best-effort; syncAll checks activeBranch & apiClient fence */
+    }
+  }
   const branch = useBranchStore.getState().activeBranch;
-  if (!token || !branch?.id) return;
+  if (!branch?.id || !useBranchStore.getState().contextReady) return;
   try {
     await syncAll();
   } catch (err) {

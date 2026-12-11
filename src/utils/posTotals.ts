@@ -1,7 +1,7 @@
 import type { CartLine } from '@/store/posStore';
 import type { PosCatalog, Product } from '@/types/api';
 import type { ServiceChargeApplyTo } from '@/utils/branchSettings';
-import { cartLineGross } from '@/utils/cartPricing';
+import { cartLineGross, lineUnitPriceWithOptions } from '@/utils/cartPricing';
 import { evaluateLocalCartPromotions, type CatalogPromotion } from '@/services/pos/localPromotionEngine';
 
 export type PosOrderType = 'dine_in' | 'takeaway' | 'delivery';
@@ -151,7 +151,7 @@ export function computePosCheckoutTotals(params: {
   deliveryFee?: number;
 }): PosCheckoutTotals {
   const lineGross = params.lines.reduce(
-    (sum, line) => sum + Math.max(0, (Number(line.unit_price) || 0) * (Number(line.quantity) || 0)),
+    (sum, line) => sum + Math.max(0, lineUnitPriceWithOptions(line) * (Number(line.quantity) || 0)),
     0,
   );
   const gross = lineNetSubtotal(params.lines);
@@ -187,7 +187,7 @@ export function computePosCheckoutTotals(params: {
 
   const totalBeforeLoyalty = Math.round((afterDiscount + tax + serviceCharge + deliveryFee) * 100) / 100;
   const total = Math.max(0, Math.round((totalBeforeLoyalty - loyaltyDiscount) * 100) / 100);
-  const invoiceDiscount = Math.round((lineDiscount + manualDiscount + promotionDiscount + couponDiscount) * 100) / 100;
+  const invoiceDiscount = Math.round((manualDiscount + promotionDiscount + couponDiscount) * 100) / 100;
 
   return {
     lineGross,

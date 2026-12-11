@@ -218,10 +218,10 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   const filteredWarehouses = useMemo(
     () =>
       warehouses.filter((w) => {
-        if (w.is_active === false) return false;
+        if (w.is_active === false || w.status === 'inactive') return false;
         if (!effectiveBranchId) return true;
         const wBranchId = w.branch_id ?? (w.branch as { id?: string } | undefined)?.id;
-        return !wBranchId || String(wBranchId) === String(effectiveBranchId);
+        return Boolean(wBranchId) && String(wBranchId) === String(effectiveBranchId);
       }),
     [effectiveBranchId, warehouses],
   );

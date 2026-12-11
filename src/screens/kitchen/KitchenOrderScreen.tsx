@@ -93,13 +93,17 @@ function KitchenOrderInner({
   const [allowReadyOverride, setAllowReadyOverride] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [cachedFinalOrder, setCachedFinalOrder] = useState<(KitchenOrder & Record<string, unknown>) | undefined>(
+    initialOrder,
+  );
 
   const loader = useCallback(async () => {
-    const initialStatus = String(initialOrder?.kitchen_status ?? initialOrder?.status ?? '');
-    if (initialOrder && (initialStatus === 'served' || initialStatus === 'cancelled')) {
+    const snapshot = cachedFinalOrder ?? initialOrder;
+    const initialStatus = String(snapshot?.kitchen_status ?? snapshot?.status ?? '');
+    if (snapshot && (initialStatus === 'served' || initialStatus === 'cancelled')) {
       return {
         status: 'success' as const,
-        data: initialOrder,
+        data: snapshot,
       };
     }
     try {
@@ -107,10 +111,10 @@ function KitchenOrderInner({
     } catch (err) {
       const normalized = normalizeApiError(err);
       if (normalized.status === 422) {
-        if (initialOrder) {
+        if (snapshot) {
           return {
             status: 'success' as const,
-            data: initialOrder,
+            data: snapshot,
           };
         }
         const servedList = await kitchenAPI.getOrders({ status: 'served', per_page: 100 });
@@ -126,7 +130,7 @@ function KitchenOrderInner({
       }
       throw err;
     }
-  }, [id, initialOrder]);
+  }, [cachedFinalOrder, id, initialOrder]);
 
   useEffect(() => {
     void kitchenStationsAPI
@@ -145,6 +149,16 @@ function KitchenOrderInner({
     setBusy(true);
     try {
       const response = await kitchenAPI.updateStatus(id, status);
+      if (status === 'served' || status === 'cancelled') {
+        const updatedData = (response.data as (KitchenOrder & Record<string, unknown>) | undefined) ?? undefined;
+        setCachedFinalOrder((prev) =>
+          updatedData
+            ? { ...(prev ?? initialOrder ?? {}), ...updatedData, kitchen_status: status }
+            : prev
+              ? { ...prev, kitchen_status: status }
+              : ({ id, kitchen_status: status, status } as KitchenOrder & Record<string, unknown>),
+        );
+      }
       const msg = response.message || 'تم تحديث الحالة';
       setMessage(msg);
       toast.success(msg);

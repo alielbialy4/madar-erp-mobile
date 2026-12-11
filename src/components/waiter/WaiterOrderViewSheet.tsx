@@ -44,6 +44,8 @@ type Props = {
   order: Record<string, unknown>;
   busy: boolean;
   canSettle: boolean;
+  settleBlockedReason?: string | null;
+  canSendKitchen?: boolean;
   canMarkServed?: boolean;
   onClose: () => void;
   onStartAdd: () => void;
@@ -58,6 +60,8 @@ export function WaiterOrderViewSheet({
   order,
   busy,
   canSettle,
+  settleBlockedReason,
+  canSendKitchen = true,
   canMarkServed = false,
   onClose,
   onStartAdd,
@@ -173,19 +177,25 @@ export function WaiterOrderViewSheet({
             disabled={busy}
             style={styles.halfBtn}
           />
-          <AppButton
-            title="إرسال للمطبخ"
-            variant="secondary"
-            onPress={onSendKitchen}
-            loading={busy}
-            style={styles.halfBtn}
-          />
+          {canSendKitchen ? (
+            <AppButton
+              title="إرسال للمطبخ"
+              variant="secondary"
+              onPress={onSendKitchen}
+              loading={busy}
+              style={styles.halfBtn}
+            />
+          ) : null}
         </View>
         {canMarkServed && onMarkServed ? (
           <AppButton title="تأكيد التقديم" variant="outline" onPress={onMarkServed} loading={busy} fullWidth />
         ) : null}
         {canSettle ? (
           <AppButton title="تحصيل" onPress={onSettle} loading={busy} fullWidth />
+        ) : settleBlockedReason ? (
+          <Text style={{ color: c.textMuted, fontSize: typography.small, textAlign: 'center' }}>
+            {settleBlockedReason}
+          </Text>
         ) : null}
         <AppButton title="تسوية من شاشة الطاولة" variant="ghost" onPress={onOpenTableOrder} fullWidth />
       </View>

@@ -21,6 +21,13 @@ type Nav = NativeStackNavigationProp<MoreStackParamList, 'ProductionOrderCreate'
 export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const branches = useBranchStore((s) => s.branches);
+  const isGlobalView = viewMode === 'global' || !activeBranch?.id;
+  const [ctxBranchId, setCtxBranchId] = useState<string>(
+    activeBranch?.id ? String(activeBranch.id) : branches[0]?.id ? String(branches[0].id) : '',
+  );
+  const effectiveBranchId = activeBranch?.id ? String(activeBranch.id) : ctxBranchId || null;
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -79,9 +86,37 @@ export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav })
     [products, productId],
   );
 
+  const branchOptions = useMemo(
+    () =>
+      branches
+        .filter((b) => (b as { is_active?: boolean }).is_active !== false)
+        .map((b) => ({ value: String(b.id), label: String(b.name ?? b.id) })),
+    [branches],
+  );
+
+  const filteredWarehouses = useMemo(() => {
+    const activeWhs = warehouses.filter((w) => (w as { status?: string }).status !== 'inactive');
+    if (!effectiveBranchId) return activeWhs;
+    const branchWhs = activeWhs.filter((w) => {
+      const wBranchId = w.branch?.id ?? (w as Warehouse & { branch_id?: string | null }).branch_id;
+      return Boolean(wBranchId) && String(wBranchId) === effectiveBranchId;
+    });
+    return branchWhs.length > 0 ? branchWhs : activeWhs;
+  }, [effectiveBranchId, warehouses]);
+
+  useEffect(() => {
+    if (filteredWarehouses.length === 0) return;
+    if (!warehouseId || !filteredWarehouses.some((w) => String(w.id) === String(warehouseId))) {
+      setWarehouseId(String(filteredWarehouses[0].id));
+    }
+    if (!targetWarehouseId || !filteredWarehouses.some((w) => String(w.id) === String(targetWarehouseId))) {
+      setTargetWarehouseId(String(filteredWarehouses[0].id));
+    }
+  }, [filteredWarehouses, targetWarehouseId, warehouseId]);
+
   const warehouseOptions = useMemo(
-    () => warehouses.map((w) => ({ value: String(w.id), label: w.name })),
-    [warehouses],
+    () => filteredWarehouses.map((w) => ({ value: String(w.id), label: w.name })),
+    [filteredWarehouses],
   );
 
   const productOptions = useMemo(
@@ -126,7 +161,7 @@ export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav })
       const sourceWhBranchId =
         sourceWh?.branch?.id ??
         (sourceWh as (Warehouse & { branch_id?: string | null }) | undefined)?.branch_id ??
-        activeBranch?.id ??
+        effectiveBranchId ??
         null;
       const res = await productionOrdersAPI.create({
         warehouse_id: warehouseId,
@@ -186,6 +221,14 @@ export function ProductionOrderCreateScreen({ navigation }: { navigation: Nav })
         <FormError message={formError} />
 
         <FormSection title="بيانات الإنتاج والمخازن" subtitle="يُشترط وجود وصفة تصنيع (BOM) نشطة للمنتج المختار." icon="precision-manufacturing">
+          {isGlobalView && branchOptions.length > 0 ? (
+            <AppSelect
+              label="الفرع *"
+              value={ctxBranchId || null}
+              options={branchOptions}
+              onChange={(val) => setCtxBranchId(val ? String(val) : '')}
+            />
+          ) : null}
           <AppSelect
             label="المنتج المصنّع"
             value={productId || null}

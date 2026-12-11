@@ -673,6 +673,12 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
         perm: ['manage_users', 'manage_branches', 'manage_settings', 'access_admin_routes'],
       },
       {
+        id: 'nav-sync-status',
+        label: 'nav.reports.offlineSync',
+        icon: 'ri-refresh-line',
+        link: '/sync-status',
+      },
+      {
         id: 'nav-sales-channels',
         label: 'nav.salesChannels',
         icon: 'ri-store-2-line',

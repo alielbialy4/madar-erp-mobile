@@ -67,6 +67,7 @@ type Props = {
   onSaveHoldCart?: () => void;
   onShiftSummary?: () => void;
   onCloseShift?: () => void;
+  onCloseRegisterSession?: () => void;
   onOpenDrawer?: () => void;
   openDrawerBusy?: boolean;
   posNotice: string | null;
@@ -109,6 +110,7 @@ export function PosTabletScreenInner({
   onSaveHoldCart,
   onShiftSummary,
   onCloseShift,
+  onCloseRegisterSession,
   onOpenDrawer,
   openDrawerBusy,
   posNotice,
@@ -163,6 +165,7 @@ export function PosTabletScreenInner({
         onSaveHoldCart={onSaveHoldCart}
         onShiftSummary={onShiftSummary}
         onCloseShift={onCloseShift}
+        onCloseRegisterSession={onCloseRegisterSession}
         onOpenDrawer={onOpenDrawer}
         openDrawerBusy={openDrawerBusy}
       />

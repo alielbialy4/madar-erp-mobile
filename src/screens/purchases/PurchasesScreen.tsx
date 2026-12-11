@@ -214,6 +214,8 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
             return (
               <Pressable
                 key={pill.key || 'all'}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 onPress={() => setPaymentStatus(pill.key)}
                 style={[styles.pill, active && styles.pillActive]}
               >
@@ -222,6 +224,8 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
             );
           })}
           <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: activeAdvancedCount > 0 }}
             onPress={() => setFilterOpen(true)}
             style={[styles.pill, activeAdvancedCount > 0 && styles.pillActive]}
           >

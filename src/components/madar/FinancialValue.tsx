@@ -131,43 +131,45 @@ export function FinancialValue({
         style,
       ]}
     >
-      <View style={styles.numberGroup}>
-        {signPrefix && !isUnavailable ? (
-          <AppText numeric translate={false} style={[basePreset, compactValueStyle, { color }]}>
-            {signPrefix}
+      <View style={styles.valuePair}>
+        <View style={styles.numberGroup}>
+          {signPrefix && !isUnavailable ? (
+            <AppText numeric translate={false} style={[basePreset, compactValueStyle, { color }]}>
+              {signPrefix}
+            </AppText>
+          ) : null}
+          <AppText
+            numeric
+            translate={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.68}
+            style={[basePreset, compactValueStyle, { color, flexShrink: 1 }]}
+          >
+            {display}
+          </AppText>
+        </View>
+        {normalizedCurrency ? (
+          <AppText
+            numeric
+            translate={false}
+            style={{
+              ...textLtr,
+              color: inverse
+                ? c.surfaceSignatureMuted
+                : autoTone === 'muted'
+                  ? c.textCaption
+                  : c.textMuted,
+              fontSize: currencySize,
+              fontFamily: fonts.medium,
+              fontWeight: '600',
+              flexShrink: 0,
+            }}
+          >
+            {normalizedCurrency}
           </AppText>
         ) : null}
-        <AppText
-          numeric
-          translate={false}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.68}
-          style={[basePreset, compactValueStyle, { color, flexShrink: 1 }]}
-        >
-          {display}
-        </AppText>
       </View>
-      {normalizedCurrency ? (
-        <AppText
-          numeric
-          translate={false}
-          style={{
-            ...textLtr,
-            color: inverse
-              ? c.surfaceSignatureMuted
-              : autoTone === 'muted'
-                ? c.textCaption
-                : c.textMuted,
-            fontSize: currencySize,
-            fontFamily: fonts.medium,
-            fontWeight: '600',
-            flexShrink: 0,
-          }}
-        >
-          {normalizedCurrency}
-        </AppText>
-      ) : null}
     </View>
   );
 }
@@ -177,8 +179,15 @@ const styles = StyleSheet.create({
     ...flexRow,
     alignItems: 'baseline',
     justifyContent: 'flex-end',
+    flexShrink: 1,
+  },
+  valuePair: {
+    flexDirection: 'row',
+    writingDirection: 'ltr',
+    alignItems: 'baseline',
     gap: spacing.xs + 2,
     flexShrink: 1,
+    minWidth: 0,
   },
   numberGroup: {
     ...flexRow,

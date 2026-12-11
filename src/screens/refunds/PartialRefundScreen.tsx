@@ -524,7 +524,13 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
       heroAmount={money(totalRefund)}
       footer={
         <AppButton
-          title={hasItems ? `مراجعة رد ${money(totalRefund)}` : 'اختر أصنافًا للاسترداد'}
+          title={
+            !hasItems
+              ? 'اختر أصنافًا للاسترداد'
+              : usesDrawerSession && drawerBlocked
+                ? 'افتح جلسة درج أو اختر حسابًا بديلًا'
+                : `مراجعة رد ${money(totalRefund)}`
+          }
           variant="danger"
           onPress={openSubmitConfirm}
           disabled={!hasItems || submitting || previewLoading || !currentRefundPreview || Boolean(previewError) || (usesDrawerSession && drawerBlocked)}
@@ -533,6 +539,10 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
         />
       }
     >
+      {submitNotice ? (
+        <AppBanner message={submitNotice.message} tone={submitNotice.tone} onDismiss={() => setSubmitNotice(null)} />
+      ) : null}
+
       <MadarSection title="الأثر المالي المتوقع">
         <MetricBlock
           label="مبلغ الاسترداد من معاينة الخادم"
@@ -664,7 +674,17 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
           subtitle="اختر أين يُرحَّل الاسترداد"
           icon="account-balance-wallet"
         >
-          <AppInput label="السبب" value={reason} onChangeText={setReason} placeholder="سبب الاسترداد (اختياري)" />
+          <AppInput
+            label="السبب"
+            value={reason}
+            onChangeText={setReason}
+            required={refundMethod === 'alternative_account'}
+            placeholder={
+              refundMethod === 'alternative_account'
+                ? 'سبب استخدام الحساب البديل (مطلوب)'
+                : 'سبب الاسترداد (اختياري)'
+            }
+          />
           <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} placeholder="ملاحظات إضافية (اختياري)" multiline numberOfLines={3} />
           <AppSelect
             label="طريقة الاسترداد"
@@ -673,6 +693,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
             onChange={(v) => {
               const next = v as typeof refundMethod;
               setRefundMethod(next);
+              setSubmitNotice(null);
               if (next !== 'alternative_account') setRefundAccountId('');
             }}
           />
@@ -685,18 +706,26 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
             />
           ) : null}
           {usesDrawerSession ? (
-            <RegisterDrawerSessionPicker
-              visible
-              required
-              saleId={saleId}
-              branchId={saleBranchId || null}
-              value={payoutSessionId}
-              onChange={(id, session) => {
-                setPayoutSessionId(id);
-                setPayoutSession(session);
-              }}
-              onAvailabilityChange={({ requiredBlocked }) => setDrawerBlocked(requiredBlocked)}
-            />
+            <>
+              <RegisterDrawerSessionPicker
+                visible
+                required
+                saleId={saleId}
+                branchId={saleBranchId || null}
+                value={payoutSessionId}
+                onChange={(id, session) => {
+                  setPayoutSessionId(id);
+                  setPayoutSession(session);
+                }}
+                onAvailabilityChange={({ requiredBlocked }) => setDrawerBlocked(requiredBlocked)}
+              />
+              {drawerBlocked ? (
+                <AppBanner
+                  tone="warning"
+                  message="لا توجد جلسة درج مفتوحة حاليًا لرد النقد؛ افتح جلسة درج أولاً أو اختر «حساب بديل»."
+                />
+              ) : null}
+            </>
           ) : null}
           {refundMethod === 'alternative_account' || (refundMethod === 'cash' && cashRefundSource === 'vault') ? (
             <AppSelect

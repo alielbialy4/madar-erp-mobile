@@ -214,6 +214,7 @@ export function AppButton({
         accessibilityRole="button"
         accessibilityLabel={tu(accessibilityLabel ?? title)}
         accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
+        disabled={isDisabled}
         hitSlop={size === 'sm' ? 5 : 0}
         onPress={isDisabled ? undefined : handlePress}
         onPressIn={handlePressIn}

@@ -115,7 +115,7 @@ function PremiumToastPill({
     () =>
       Gesture.Pan()
         .onUpdate((e) => {
-          if (isTablet ? e.translationY > 0 : e.translationY < 0) {
+          if (e.translationY > 0) {
             dragY.value = e.translationY;
           }
         })
@@ -145,21 +145,18 @@ function PremiumToastPill({
           from={
             reducedMotion
               ? { opacity: 1, translateY: 0, scale: 1 }
-              : { opacity: 0, translateY: isTablet ? 16 : -16, scale: 0.94 }
+              : { opacity: 0, translateY: 16, scale: 0.94 }
           }
           animate={{ opacity: 1, translateY: 0, scale: 1 }}
           exit={
             reducedMotion
               ? { opacity: 0 }
-              : { opacity: 0, translateY: isTablet ? 18 : -20, scale: 0.96 }
+              : { opacity: 0, translateY: 18, scale: 0.96 }
           }
           transition={reducedMotion ? { type: 'timing', duration: 0 } : { type: 'spring', ...motion.spring.snappy }}
           style={{
-            marginTop: isTablet
-              ? spacing.xs
-              : (stackIndex === 0 ? insets.top + HEADER_CHROME.rowHeight + spacing.sm : spacing.sm) +
-                stackIndex * TOAST_STACK_OFFSET,
-            marginBottom: isTablet ? spacing.xs : 0,
+            marginTop: spacing.xs,
+            marginBottom: spacing.xs,
             marginHorizontal: spacing.lg,
             maxWidth: isTablet ? 420 : undefined,
             width: isTablet ? '100%' : undefined,
@@ -277,7 +274,7 @@ export function AppToastProvider({ children }: { children: React.ReactNode }) {
           styles.overlay,
           isTablet
             ? { bottom: Math.max(insets.bottom, spacing.xl) }
-            : { top: 0 },
+            : { bottom: Math.max(insets.bottom, spacing.md) + 74 },
         ]}
       >
         {items.map((item, index) => (

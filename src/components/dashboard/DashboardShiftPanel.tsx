@@ -5,7 +5,7 @@ import { AppButton } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 import { MadarSection, MetricBlock } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
-import { money } from '@/utils/format';
+import { dateText, money } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 import { createDashboardStyles } from './dashboardStyles';
 
@@ -23,6 +23,13 @@ export function DashboardShiftPanel({ shift, onOpenShift, onManageShifts }: Prop
   const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
   const c = useColors();
   const ds = useMemo(() => createDashboardStyles(c), [c]);
+  const hasStartingCash = shift != null && shift.starting_cash != null;
+  const shiftCode =
+    shift?.shift_no != null
+      ? `#${String(shift.shift_no)}`
+      : shift?.id
+        ? `#${String(shift.id).slice(0, 6).toUpperCase()}`
+        : L('نشطة', 'Active', 'Actif');
 
   return (
     <MadarSection
@@ -36,11 +43,16 @@ export function DashboardShiftPanel({ shift, onOpenShift, onManageShifts }: Prop
       {shift ? (
         <View style={{ gap: spacing.md }}>
           <MetricBlock
-            label={L('رصيد البداية', 'Opening Cash', 'Fond de caisse initial')}
-            value={money(shift.starting_cash ?? 0)}
+            label={
+              hasStartingCash
+                ? L('رصيد البداية', 'Opening Cash', 'Fond de caisse initial')
+                : L('الوردية المفتوحة', 'Active Shift', 'Service actif')
+            }
+            value={hasStartingCash ? money(shift.starting_cash) : shiftCode}
             hint={[
-              shift.cashier_name ? `${L('كاشير', 'Cashier', 'Caissier')} ${String(shift.cashier_name)}` : null,
+              shift.cashier_name ? `${L('كاشير', 'Cashier', 'Caissier')}: ${String(shift.cashier_name)}` : null,
               shift.vault_name ? String(shift.vault_name) : null,
+              shift.branch_name ? String(shift.branch_name) : null,
             ]
               .filter(Boolean)
               .join(' · ') || undefined}
@@ -49,11 +61,13 @@ export function DashboardShiftPanel({ shift, onOpenShift, onManageShifts }: Prop
           />
           <Text style={ds.sectionHint}>
             {shift.opened_at
-              ? `${L('افتتحت', 'Opened', 'Ouvert')} ${String(shift.opened_at)}`
+              ? `${L('افتتحت', 'Opened', 'Ouvert')}: ${dateText(String(shift.opened_at))}`
               : L('وقت الفتح غير متاح', 'Open time unavailable', 'Heure d’ouverture indisponible')}
           </Text>
           {onManageShifts ? (
-            <AppButton title={L('إدارة الورديات', 'Manage shifts', 'Gérer les services')} variant="outline" size="sm" onPress={onManageShifts} />
+            <View style={{ alignSelf: 'flex-start' }}>
+              <AppButton title={L('إدارة الورديات', 'Manage shifts', 'Gérer les services')} variant="secondary" size="sm" onPress={onManageShifts} />
+            </View>
           ) : null}
         </View>
       ) : (

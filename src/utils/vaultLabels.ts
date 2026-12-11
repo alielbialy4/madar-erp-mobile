@@ -42,6 +42,7 @@ const VAULT_TYPE_FALLBACK_AR: Record<string, string> = {
   customer_collection: 'تحصيل من عميل',
   customer_wallet_deposit: 'شحن محفظة عميل',
   customer_wallet_withdrawal: 'خصم محفظة عميل',
+  cash_movement: 'حركة نقدية',
 };
 
 const REFERENCE_CLASS_TO_TYPE: Record<string, string> = {
@@ -59,6 +60,7 @@ const REFERENCE_CLASS_TO_TYPE: Record<string, string> = {
   Payment: 'payment_in',
   LayawayPayment: 'payment_in',
   Shift: 'shift_close_settlement',
+  CashMovement: 'cash_movement',
 };
 
 const PAYMENT_METHOD_AR: Record<string, string> = {

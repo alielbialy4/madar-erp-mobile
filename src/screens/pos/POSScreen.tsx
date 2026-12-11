@@ -865,12 +865,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (cartItemCount > prevCartCount.current) {
       setCartPulse(true);
       const t = setTimeout(() => setCartPulse(false), 400);
-      if (!isTablet) setMobileTab('cart');
       prevCartCount.current = cartItemCount;
       return () => clearTimeout(t);
     }
     prevCartCount.current = cartItemCount;
-  }, [cartItemCount, isTablet]);
+  }, [cartItemCount]);
 
   const refreshCatalog = useCallback(async () => {
     setCatalogRefreshing(true);

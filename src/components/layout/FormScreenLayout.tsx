@@ -129,7 +129,7 @@ export function FormScreenLayout({
         <ScrollView
           ref={scrollRef}
           style={styles.scrollViewport}
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: showFooter ? spacing.md : tabInset + spacing.md }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: showFooter ? spacing.xxxl : tabInset + spacing.md }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}

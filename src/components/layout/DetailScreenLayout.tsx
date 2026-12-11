@@ -6,6 +6,7 @@ import { AppBadge } from '@/components/ui/AppBadge';
 import { AppText } from '@/components/ui/AppText';
 import { AppErrorState, AppSkeletonDetailHero } from '@/components/feedback';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { useColors } from '@/hooks/useColors';
 import { elevation } from '@/constants/elevation';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -55,6 +56,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
   const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
+  const tabInset = useTabBarBottomInset(spacing.xxl);
   const { data, loading, error, refresh, refreshing } = useAsyncResource<T>(loader);
   const allSections = sections ?? (fields ? [{ title: 'البيانات', fields }] : []);
   const actionContent = data ? actions?.(data, refresh) : null;
@@ -141,7 +143,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
       refreshing={refreshing}
       noHeader={embedded}
       safeEdges={embedded ? [] : undefined}
-      contentStyle={embedded ? { padding: spacing.md, paddingTop: spacing.sm } : undefined}
+      contentStyle={embedded ? { padding: spacing.md, paddingTop: spacing.sm } : { paddingBottom: tabInset }}
     >
       {body}
     </AppScreen>

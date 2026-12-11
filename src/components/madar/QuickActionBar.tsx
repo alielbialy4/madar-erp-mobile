@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
@@ -27,7 +27,7 @@ export function QuickActionBar({ actions }: Props) {
   if (!actions.length) return null;
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <View style={styles.row}>
       {actions.map((action) => {
         const color =
           action.tone === 'danger' ? c.danger
@@ -61,13 +61,14 @@ export function QuickActionBar({ actions }: Props) {
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
     ...flexRow,
+    flexWrap: 'wrap',
     gap: spacing.sm,
     paddingVertical: spacing.xs,
   },
@@ -78,6 +79,6 @@ const styles = StyleSheet.create({
     minHeight: controlHeight.chip + 12,
     paddingHorizontal: spacing.md,
     borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
 });

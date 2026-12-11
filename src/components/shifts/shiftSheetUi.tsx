@@ -83,7 +83,7 @@ export function ShiftInfoTile({ label, value }: { label: string; value: string }
       <AppText style={styles.infoLabel} numberOfLines={1}>
         {label}
       </AppText>
-      <AppText style={styles.infoValue} numberOfLines={1}>
+      <AppText style={styles.infoValue} numberOfLines={2}>
         {value}
       </AppText>
     </View>
@@ -185,8 +185,9 @@ function createKpiStyles(c: AppColors) {
 function createInfoStyles(c: AppColors) {
   return StyleSheet.create({
     infoTile: {
-      flex: 1,
-      minWidth: 120,
+      flexGrow: 1,
+      flexBasis: '45%',
+      minWidth: 160,
       backgroundColor: c.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.border,

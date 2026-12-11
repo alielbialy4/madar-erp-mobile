@@ -102,6 +102,7 @@ export const phosphorIconMap: Record<string, string> = {
   shield: 'ShieldCheck',
   'verified-user': 'ShieldCheck',
   'fact-check': 'SealCheck',
+  'help-outline': 'Question',
   moon: 'Moon',
   sun: 'Sun',
   bell: 'Bell',

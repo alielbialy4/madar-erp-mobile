@@ -172,10 +172,14 @@ export function BranchDashboardView({
 
   const branch = d.branch ?? {};
   const shift = d.current_shift;
+  const firstHomeOpenShift = homeData?.operational?.open_shifts?.[0]
+    ? (homeData.operational.open_shifts[0] as unknown as Record<string, unknown>)
+    : null;
+  const effectiveShift = shift ?? firstHomeOpenShift;
   const openShiftsFromHome =
     (homeData?.operational?.open_shifts?.length ?? 0) ||
     Number(homeData?.operational?.alerts?.open_shifts ?? 0);
-  const hasOpenShift = Boolean(shift) || openShiftsFromHome > 0;
+  const hasOpenShift = Boolean(effectiveShift) || openShiftsFromHome > 0;
   const activeBranchMeta = activeBranch as { code?: string | null; is_active?: boolean; status?: string } | null;
   const resolvedBranchName = branch.name ?? activeBranch?.name;
   const resolvedBranchCode = branch.code ?? activeBranchMeta?.code ?? undefined;
@@ -283,7 +287,7 @@ export function BranchDashboardView({
       {/* Active Shift & Dining Hall Operational Panels */}
       <View style={isTablet ? styles.opsGridTablet : styles.opsStack}>
         <View style={isTablet ? styles.opsCell : undefined}>
-          <DashboardShiftPanel shift={shift} onOpenShift={navigateShifts} onManageShifts={navigateShifts} />
+          <DashboardShiftPanel shift={effectiveShift} onOpenShift={navigateShifts} onManageShifts={navigateShifts} />
         </View>
         <View style={isTablet ? styles.opsCell : undefined}>
           <DashboardDiningPanel dining={dining as { active_tables?: number; total_tables?: number }} />

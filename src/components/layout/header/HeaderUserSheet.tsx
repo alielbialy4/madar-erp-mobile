@@ -59,7 +59,7 @@ function Row({
 }
 
 export function HeaderUserSheet({ visible, onClose, onNavigate }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const c = useColors();
   const dialog = useAppDialog();
   const toast = useToast();
@@ -68,7 +68,16 @@ export function HeaderUserSheet({ visible, onClose, onNavigate }: Props) {
   const [checkingUpdates, setCheckingUpdates] = useState(false);
 
   const name = user?.name?.trim() || t('header.defaultUser');
-  const role = user?.roles?.[0] ?? '';
+  const rawRole = user?.roles?.[0] ?? '';
+  const roleKeyExact = `labels.roles.${rawRole}`;
+  const roleKeyLower = `labels.roles.${rawRole.toLowerCase().replace(/[\s-]+/g, '_')}`;
+  const role = rawRole
+    ? i18n.exists(roleKeyExact)
+      ? t(roleKeyExact)
+      : i18n.exists(roleKeyLower)
+        ? t(roleKeyLower)
+        : rawRole
+    : '';
   const showTenantSettings = Boolean(
     user?.is_super_admin || hasPermission(user, 'manage_settings'),
   );
@@ -94,9 +103,16 @@ export function HeaderUserSheet({ visible, onClose, onNavigate }: Props) {
   };
 
   const handleLogout = async () => {
+    const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+    const logoutPrompt =
+      lang === 'fr'
+        ? 'Voulez-vous vraiment vous déconnecter de cette session ?'
+        : lang === 'en'
+          ? 'Are you sure you want to sign out of this session?'
+          : 'هل أنت متأكد من تسجيل الخروج من هذا الحساب؟';
     const ok = await dialog.confirm({
       title: t('header.logout'),
-      message: t('header.logout'),
+      message: logoutPrompt,
       confirmLabel: t('header.logout'),
       cancelLabel: t('header.cancel'),
       destructive: true,

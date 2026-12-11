@@ -130,7 +130,7 @@ export function ListScreenLayout({
 
         <View style={styles.content}>{children}</View>
       </View>
-      {fab && !tablet ? (
+      {fab && !tablet && !hero?.actions ? (
         <AppFAB onPress={fab.onPress} icon={fab.icon} accessibilityLabel={fab.label ?? 'إضافة'} />
       ) : null}
     </AppScreen>

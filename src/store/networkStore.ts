@@ -12,6 +12,7 @@ type NetworkState = {
 let unsubscribe: NetInfoSubscription | null = null;
 let webCleanup: (() => void) | null = null;
 let syncCallback: (() => Promise<void>) | null = null;
+let subscriberCount = 0;
 
 function isWebNavigatorOnline(): boolean {
   if (Platform.OS !== 'web') return true;
@@ -41,7 +42,21 @@ export const useNetworkStore = create<NetworkState>((set, get) => {
     isInternetReachable: null,
     lastOnlineAt: null,
     start: () => {
-      if (unsubscribe || webCleanup) return () => undefined;
+      subscriberCount += 1;
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        subscriberCount = Math.max(0, subscriberCount - 1);
+        if (subscriberCount === 0) {
+          unsubscribe?.();
+          unsubscribe = null;
+          webCleanup?.();
+          webCleanup = null;
+        }
+      };
+
+      if (unsubscribe || webCleanup) return release;
 
       unsubscribe = NetInfo.addEventListener((state) => {
         const browserOnline = isWebNavigatorOnline();
@@ -72,12 +87,7 @@ export const useNetworkStore = create<NetworkState>((set, get) => {
         applyConnectivity(nowOnline, reachable, false);
       });
 
-      return () => {
-        unsubscribe?.();
-        unsubscribe = null;
-        webCleanup?.();
-        webCleanup = null;
-      };
+      return release;
     },
   };
 });

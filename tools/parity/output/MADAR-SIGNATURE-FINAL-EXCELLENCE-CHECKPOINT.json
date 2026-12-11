@@ -1,0 +1,234 @@
+{
+  "campaign": "MADAR SIGNATURE — FINAL PRODUCT EXCELLENCE, ZERO-KNOWN-DEFECT POLISH & RELEASE CANDIDATE PREPARATION",
+  "startedAt": "2026-12-11T17:10:00+02:00",
+  "updatedAt": "2026-12-11T19:05:00+02:00",
+  "repositories": {
+    "mobileMainWorktree": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
+    "mobileBaselineSha": "eb1bfa048dcf75d458c119063dce20c054a54333",
+    "mobileLatestSha": "eb1bfa048dcf75d458c119063dce20c054a54333",
+    "webReferenceSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+    "backendReferenceSha": "f41ad616f22d990bd3a7cf1a0ba95943bd52ddc5"
+  },
+  "inventory": {
+    "totalScreenFiles": 193,
+    "totalSharedComponentFiles": 218,
+    "orphanComponentFiles": 0,
+    "passAScreensInspected": 41
+  },
+  "passes": {
+    "passA_visualExcellence": "COMPLETED",
+    "passB_interactionExcellence": "IN_PROGRESS",
+    "passC_regressionAndFreezeReadiness": "PENDING"
+  },
+  "defects": [
+    {
+      "id": "EXC-01",
+      "severity": "P2",
+      "source": "STATIC_AUDIT_PERF_OFFLINE",
+      "area": "Network Subscription & Reconnect Reliability",
+      "summary": "Reference-counted networkStore.start() and removed duplicate RootNavigator startNetwork() invocation.",
+      "files": ["src/store/networkStore.ts", "src/navigation/RootNavigator.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "EXC-02",
+      "severity": "P2",
+      "source": "STATIC_AUDIT_FIRST_IMPRESSION",
+      "area": "First Impression, Boot Theme & Splash Config",
+      "summary": "Configured automatic userInterfaceStyle + #0A0E21 splash in app.json, theme-aware boot views in App.tsx & RootNavigator.tsx, and localized session verification message & LoginFormPanel theme accessibilityLabel.",
+      "files": ["app.json", "App.tsx", "src/navigation/RootNavigator.tsx", "src/components/auth/LoginFormPanel.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "EXC-03",
+      "severity": "P2",
+      "source": "STATIC_AUDIT_LIBRARIES",
+      "area": "Unused Dependencies & Runtime Icon Bundle Bloat",
+      "summary": "Removed unused @react-native-community/datetimepicker and react-native-gifted-charts from package.json/app.json and switched 6 constants/utils files to import type MaterialIcons.",
+      "files": ["package.json", "package-lock.json", "app.json", "src/constants/alertChrome.ts", "src/constants/toastTheme.ts", "src/constants/dialogTheme.ts", "src/constants/sidebarIcons.ts", "src/utils/rtl.ts", "src/utils/paymentLabels.ts"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "EXC-04",
+      "severity": "P2",
+      "source": "STATIC_AUDIT_OVERLAYS_BUTTONS",
+      "area": "Modal Escape Semantics",
+      "summary": "Added Web Escape dismissal listeners to Sidebar.tsx, PosTablesModal.tsx, PosTopBar.tsx, and PosTabletTopBar.tsx.",
+      "files": ["src/components/layout/Sidebar.tsx", "src/screens/pos/PosTablesModal.tsx", "src/components/pos/PosTopBar.tsx", "src/components/pos/PosTabletTopBar.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-01",
+      "severity": "P0",
+      "source": "PASS_A_BROWSER",
+      "area": "EN/FR Localization Closure",
+      "summary": "Localized LoginHeroPanel bullets, POS cart/toolbar/pay/sync copy, Dining, Employees, Purchases, ReportsOverview allPeriods, 64 ROUTE_TITLES, BrandLogo alt, FR 'Fermer le service', and tu.ts affix/composite resolution.",
+      "files": ["src/i18n/tu.ts", "src/i18n/locales/ar.json", "src/i18n/locales/en.json", "src/i18n/locales/fr.json", "src/components/auth/LoginHeroPanel.tsx", "src/components/pos/PosOrderPanel.tsx", "src/components/pos/PosCatalogPanel.tsx", "src/components/pos/PosTabletTopBar.tsx", "src/navigation/routeTitles.ts", "src/components/brand/BrandLogo.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-02",
+      "severity": "P0",
+      "source": "PASS_A_BROWSER",
+      "area": "CreatePurchase Sticky Footer Overlap",
+      "summary": "Added overflow: 'hidden' on FormScreenLayout scroll={false} containers so internal FlatList scrolls strictly above footerDocked without overlapping bottom Tax/Discount inputs.",
+      "files": ["src/components/layout/FormScreenLayout.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-03",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "320x740 Extreme Narrow Phone Layout",
+      "summary": "Switched PosFlexGrid to 1 column at <360px so Arabic product/category names never break mid-word, and compacted AppDateRangePicker trigger summary on narrow screens.",
+      "files": ["src/components/pos/PosFlexGrid.tsx", "src/components/ui/AppDateRangePicker.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-04",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "Dark Mode Disabled Solid Button Contrast",
+      "summary": "Replaced whole-button opacity fading with semantic disabledBg/disabledFg tokens achieving >4.9:1 WCAG 2.2 AA contrast in Dark and Light modes.",
+      "files": ["src/constants/colors.ts", "src/components/ui/AppButton.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-05",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "PUA Icon Glyph Leak (\\ue415)",
+      "summary": "Mapped picture-as-pdf, grid-on, and touch-app in iconMap.ts to Phosphor vector icons.",
+      "files": ["src/constants/iconMap.ts"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-06",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "Sidebar Footer Language Button Overlap",
+      "summary": "Replaced translate icon with clean globe icon and widened language footer button flex/gap so AR/EN/FR never overlaps the icon.",
+      "files": ["src/components/layout/SidebarPanel.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-07",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "Dining Reservations Primary CTA",
+      "summary": "Promoted '+ حجز جديد' to solid primary CTA with toast guidance when a branch has zero tables.",
+      "files": ["src/components/dining/TableReservationsPanel.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-08",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "Solid Primary Buttons & Redundant Multi-CTA Empty States",
+      "summary": "Promoted Budgets '+ موازنة جديدة' and FinancialAccounts global-create CTA to solid primary, and deduplicated stacked CTAs in SupplierPayments and DriverSettlements.",
+      "files": ["src/screens/settings/BudgetsScreen.tsx", "src/screens/settings/FinancialAccountsScreen.tsx", "src/screens/suppliers/SupplierPaymentsScreen.tsx", "src/screens/delivery/DriverSettlementsScreen.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-09",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "Floating-Point Stock Quantities & Unlabeled Card Stock",
+      "summary": "Cleaned 4-decimal float drift in numberText (333.9999 -> 334, 106.7999 -> 106.8) and labeled ProductListCard grid stock counts and raw material costs.",
+      "files": ["src/utils/format.ts", "src/components/products/ProductListCard.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-10",
+      "severity": "P1",
+      "source": "PASS_A_BROWSER",
+      "area": "Raw UUIDs Exposed in Lists",
+      "summary": "Shortened 36-char UUIDs in formatVaultReference and inventoryDocumentReference to clean uppercase short codes.",
+      "files": ["src/utils/vaultLabels.ts", "src/utils/inventoryLabels.ts"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-11",
+      "severity": "P2",
+      "source": "PASS_A_BROWSER",
+      "area": "POS Default Catalog View, Active Tables State & Cart Row Density",
+      "summary": "Defaulted POS to direct product grid + category toggle, tied Tables top-bar highlight to selectedTableId, and upgraded cart rows to spacious 2-line hierarchy.",
+      "files": ["src/screens/pos/POSScreen.tsx", "src/screens/pos/PosTabletScreen.tsx", "src/components/pos/PosCatalogPanel.tsx", "src/components/pos/PosOrderPanel.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-12",
+      "severity": "P2",
+      "source": "PASS_A_BROWSER",
+      "area": "RTL Input Icons, Live Language Direction Reload & Directional Arrows",
+      "summary": "Fixed Web RTL prefix/suffix icon positioning in AppInput & AppPasswordInput, fixed localeStore Web reloadApp(), made rtl.ts directional icons live-language-aware, hid duplicate tablet Login brand mark, and mirrored ProductionOrders flow arrow.",
+      "files": ["src/components/ui/AppInput.tsx", "src/components/ui/AppPasswordInput.tsx", "src/store/localeStore.ts", "src/utils/rtl.ts", "src/components/auth/LoginFormPanel.tsx", "src/screens/inventory/ProductionOrdersScreen.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-13",
+      "severity": "P2",
+      "source": "PASS_A_BROWSER",
+      "area": "Cross-Module Header, Filter Bar, Stretched Buttons & Invoice ID Wrap",
+      "summary": "Unified filter labels ('تصفية') and titles ('الموازنات', 'الموردون', 'تسويات السائقين'), compacted Dining/DriverSettlements/PrinterProfiles/SyncStatus/FinancialAccounts toolbars, fixed AttendanceToday empty state & duplicate Refresh, and allowed 2-line primary codes in DenseRow.",
+      "files": ["src/screens/dining/DiningScreen.tsx", "src/screens/purchases/PurchasesScreen.tsx", "src/screens/settings/BudgetsScreen.tsx", "src/screens/delivery/DriverSettlementsScreen.tsx", "src/screens/settings/PrinterProfilesScreen.tsx", "src/screens/settings/SyncStatusScreen.tsx", "src/screens/employees/AttendanceTodayScreen.tsx", "src/components/madar/DenseRow.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-14",
+      "severity": "P2",
+      "source": "PASS_A_BROWSER",
+      "area": "Dashboard Shift Status Contradiction & Date/Hint Truncation",
+      "summary": "Reconciled BranchDashboardView header badges & alerts with homeData.operational.open_shifts and activeBranch.is_active, compacted same-year date ranges in AppDateRangePicker, and allowed 2-line hints in MetricBlock.",
+      "files": ["src/components/dashboard/BranchDashboardView.tsx", "src/components/ui/AppDateRangePicker.tsx", "src/components/madar/MetricBlock.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-15",
+      "severity": "P2",
+      "source": "PASS_A_BROWSER",
+      "area": "Arabic Counter Order & EN/FR POS Pluralization",
+      "summary": "Fixed HeroRefreshFooter writingDirection from 'ltr' to appWritingDirection and pluralized POS product count in EN/FR.",
+      "files": ["src/components/layout/HeroRefreshFooter.tsx", "src/components/pos/PosCatalogPanel.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-16",
+      "severity": "P3",
+      "source": "PASS_A_BROWSER",
+      "area": "Logout Confirmation Dialog Copy",
+      "summary": "Replaced duplicated 'تسجيل الخروج' body text in SidebarPanel logout confirmation with descriptive localized prompt.",
+      "files": ["src/components/layout/SidebarPanel.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-17",
+      "severity": "P3",
+      "source": "PASS_A_BROWSER",
+      "area": "FR 'Arabe' Capitalization & Dark Login Logo Border",
+      "summary": "Capitalized 'Arabe' in fr.json and added subtle border on LoginFormPanel logoMark.",
+      "files": ["src/i18n/locales/fr.json", "src/components/auth/LoginFormPanel.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-18",
+      "severity": "P3",
+      "source": "PASS_A_BROWSER",
+      "area": "Dark Mode Boot & Splash Polish",
+      "summary": "Added explicit dark-themed boot surface in App.tsx & RootNavigator.tsx and #0A0E21 splash config in app.json.",
+      "files": ["app.json", "App.tsx", "src/navigation/RootNavigator.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    },
+    {
+      "id": "PA-19",
+      "severity": "P3",
+      "source": "PASS_A_BROWSER",
+      "area": "Typography & Summary Strip Polish",
+      "summary": "Capitalized POS 'Total' in EN, ensured hamza on 'أيام نشطة', and added cancelled count to ProductionOrders summary strip.",
+      "files": ["src/components/pos/PosOrderPanel.tsx", "src/i18n/locales/ar.json", "src/screens/inventory/ProductionOrdersScreen.tsx"],
+      "disposition": "FIXED_PENDING_REEXERCISE"
+    }
+  ],
+  "remainingBlockers": [],
+  "exactNextTask": "Commit Pass A batch on main, then execute Pass B live browser interaction, multi-role, and busy-restaurant workflow audit."
+}

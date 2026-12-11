@@ -80,6 +80,8 @@ export function LoginFormPanel({
           height: compact ? 52 : 64,
           borderRadius: radius.xxl,
           backgroundColor: c.darkNavy,
+          borderWidth: 1,
+          borderColor: c.border,
           alignItems: 'center',
           justifyContent: 'center',
           ...shadows.md,
@@ -244,25 +246,17 @@ export function LoginFormPanel({
           <AppIconButton
             icon={theme === 'dark' ? 'light-mode' : 'dark-mode'}
             variant="secondary"
-            accessibilityLabel="Theme"
+            accessibilityLabel={
+              language === 'fr'
+                ? 'Changer de thème'
+                : language === 'en'
+                  ? 'Toggle theme'
+                  : 'تبديل المظهر'
+            }
             onPress={toggleTheme}
           />
         </View>
-        {isTablet ? (
-          <View style={[styles.brand, { alignItems: 'flex-start' }]}>
-            <View style={styles.logoMark}>
-              <BrandLogo height={28} inverted />
-            </View>
-            <Text style={styles.tabletBrandName}>{authCopy.brandName}</Text>
-            <Text style={styles.tabletBrandContext} translate={false}>
-              {language === 'fr'
-                ? 'Plateforme d’opérations et de gestion'
-                : language === 'en'
-                  ? 'Operations & Management Platform'
-                  : 'منصة التشغيل والإدارة'}
-            </Text>
-          </View>
-        ) : (
+        {!isTablet ? (
           <View style={styles.brand}>
             <View style={styles.logoMark}>
               <BrandLogo height={compact ? 24 : 28} inverted />
@@ -276,7 +270,7 @@ export function LoginFormPanel({
                   : 'منصة التشغيل والإدارة'}
             </Text>
           </View>
-        )}
+        ) : null}
 
         <View style={isTablet ? styles.tabletHeader : styles.header}>
           <Text style={isTablet ? styles.tabletHeading : styles.heading}>{authCopy.loginHeading}</Text>

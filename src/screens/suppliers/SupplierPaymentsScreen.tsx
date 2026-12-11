@@ -394,8 +394,8 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       headerRight={
         <View style={{ ...flexRow, gap: spacing.xs }}>
           <AppButton
-            title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
-            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
+            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
             size="sm"
             onPress={() => setFilterOpen(true)}
           />
@@ -421,16 +421,12 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
         ))}
       </View>
 
-      <MadarSection title="إجراء مالي">
-        <MadarSurface>
-          <Text style={styles.meta}>
-            إنشاء دفعة عامة من هذه الشاشة يسجل السند على الحساب المالي المختار مع حماية تلقائية من تكرار الترحيل. التسوية المختلطة وتخصيص الرصيد الدائن تتم من ملف المورد أو الفاتورة.
-          </Text>
-          {canPay ? (
-            <AppButton title="إنشاء دفعة مورد" onPress={openCreate} style={{ marginTop: spacing.sm }} />
-          ) : null}
-        </MadarSurface>
-      </MadarSection>
+      <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.xs }}>
+        <AppBanner
+          tone="info"
+          message="إنشاء دفعة عامة يسجل السند على الحساب المالي المختار مع حماية تلقائية من تكرار الترحيل. التسوية المختلطة وتخصيص الرصيد الدائن تتم من ملف المورد أو الفاتورة."
+        />
+      </View>
 
       <ResourceList
         data={items}

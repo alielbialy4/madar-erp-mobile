@@ -133,6 +133,7 @@ export function PosFlexGrid<T>({
 export function posGridColumns(containerWidth: number, tablet: boolean): number {
   if (!tablet) {
     if (containerWidth >= 600) return 3;
+    if (containerWidth < 360) return 1;
     return 2;
   }
   if (containerWidth >= 1120) return 5;

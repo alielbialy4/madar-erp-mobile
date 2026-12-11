@@ -28,7 +28,7 @@ const ROUTE_TITLES: Record<string, string> = {
   Refunds: 'مرتجعات المبيعات',
   SalesByProduct: 'مبيعات حسب المنتج',
   Layaway: 'البيع الآجل',
-  Dining: 'الصالات والطاولات',
+  Dining: 'القاعات والطاولات',
   DiningTableOrder: 'طلب الطاولة',
   WaiterPos: 'وضع النادل',
   DiningHallForm: 'بيانات الصالة',
@@ -84,8 +84,8 @@ const ROUTE_TITLES: Record<string, string> = {
   ExpenseDetail: 'تفاصيل المصروف',
   ExpenseCategories: 'تصنيفات المصروفات',
   RecurringExpenses: 'المصروفات الدورية',
-  Budgets: 'الميزانيات',
-  BudgetForm: 'بيانات الميزانية',
+  Budgets: 'الموازنات',
+  BudgetForm: 'بيانات الموازنة',
   Coupons: 'الكوبونات',
   CouponForm: 'بيانات الكوبون',
   Delivery: 'طلبات التوصيل',
@@ -177,7 +177,7 @@ export function formatDocumentTitle(options: Record<string, unknown> | undefined
   const routeName = route?.name && route.name !== 'undefined' ? route.name : '';
   const resolvedRouteName = routeName === 'MoreTab' && nestedScreen ? nestedScreen : routeName;
 
-  let label = optTitle || paramTitle;
+  let label = (optTitle || paramTitle) ? tu(optTitle || paramTitle) : '';
   if (!label && resolvedRouteName === 'ProductsHome' && route?.params?.scope === 'raw_materials') {
     label = tu('المواد الخام');
   }
@@ -185,7 +185,7 @@ export function formatDocumentTitle(options: Record<string, unknown> | undefined
     label = tu(ROUTE_TITLES[resolvedRouteName]);
   }
   if (!label) {
-    label = tabLabel || (resolvedRouteName && resolvedRouteName !== 'MoreTab' ? resolvedRouteName : '');
+    label = tabLabel ? tu(tabLabel) : (resolvedRouteName && resolvedRouteName !== 'MoreTab' ? resolvedRouteName : '');
   }
   return label ? `${label} · MADAR ERP` : 'MADAR ERP';
 }

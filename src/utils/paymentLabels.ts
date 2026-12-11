@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { AppBadge } from '@/components/ui/AppBadge';
 import { i18n } from '@/i18n';
 

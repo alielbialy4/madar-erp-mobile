@@ -1,4 +1,4 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 /** Maps web sidebar `icon` strings to Material Icons (see `front/design-system/layouts/sidebar.tsx`). */
 export const webSidebarIconMap: Record<string, keyof typeof MaterialIcons.glyphMap> = {

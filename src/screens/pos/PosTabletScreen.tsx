@@ -156,6 +156,7 @@ export function PosTabletScreenInner({
         hasShift={hasShift}
         cashierName={cashierName}
         lastSyncedLabel={lastSyncedLabel}
+        tablesActive={Boolean(cartPanelProps.selectedTableId)}
         onExitPos={onExitPos}
         onCashMovement={onCashMovement}
         onOpenTables={onOpenTables}

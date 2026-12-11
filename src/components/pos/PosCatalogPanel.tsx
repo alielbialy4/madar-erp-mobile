@@ -38,12 +38,14 @@ const ProductTile = React.memo(function ProductTile({
   inCart,
   styles,
   colors,
+  lang,
   onPress,
 }: {
   product: Product;
   inCart: number;
   styles: CatalogStyles;
   colors: AppColors;
+  lang: string;
   onPress: (product: Product) => void;
 }) {
   const mode = product.inventory_mode ?? (product.track_inventory === false ? 'non_stock' : 'stock_product');
@@ -51,20 +53,42 @@ const ProductTile = React.memo(function ProductTile({
   const low = qty !== null && qty <= Number(product.min_stock_alert ?? 0);
   const hasOptions = Boolean(product.option_groups?.some((group) => group.options?.length));
   const priceRange = priceDefiningRange(product);
+  const fromWord = lang === 'fr' ? 'À partir de' : lang === 'en' ? 'From' : 'من';
   const displayPrice = priceRange
     ? priceRange.min === priceRange.max
       ? money(priceRange.min)
-      : `من ${money(priceRange.min)}`
+      : `${fromWord} ${money(priceRange.min)}`
     : money(unitSellingPrice(product));
   const recipe = mode === 'recipe_product';
   const thumb = resolveMediaUrl(product.image);
+  const inCartBadge =
+    lang === 'fr'
+      ? `×${numberText(inCart)} panier`
+      : lang === 'en'
+        ? `×${numberText(inCart)} in cart`
+        : `×${numberText(inCart)} في السلة`;
+  const lowBadge = lang === 'fr' ? 'Stock faible' : lang === 'en' ? 'Low stock' : 'مخزون منخفض';
+  const recipeBadge = lang === 'fr' ? 'Recette' : lang === 'en' ? 'Recipe' : 'وصفة';
+  const optionsBadge = lang === 'fr' ? 'Options' : lang === 'en' ? 'Options' : 'خيارات';
+  const qtyText =
+    qty == null
+      ? lang === 'fr'
+        ? 'Hors stock'
+        : lang === 'en'
+          ? 'Non-stock'
+          : 'غير مخزني'
+      : lang === 'fr'
+        ? `${numberText(qty)} dispo`
+        : lang === 'en'
+          ? `${numberText(qty)} avail.`
+          : `${numberText(qty)} متاح`;
 
   return (
     <Pressable
       onPress={() => onPress(product)}
       style={({ pressed }) => [styles.productTile, inCart > 0 && styles.productTileSelected, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}، ${displayPrice}${inCart ? `، ${numberText(inCart)} في السلة` : ''}`}
+      accessibilityLabel={`${product.name}, ${displayPrice}${inCart ? `, ${inCartBadge}` : ''}`}
     >
       <View style={styles.productTop}>
         {thumb ? (
@@ -75,10 +99,10 @@ const ProductTile = React.memo(function ProductTile({
           </View>
         )}
         <View style={styles.productState}>
-          {inCart > 0 ? <AppBadge label={`×${numberText(inCart)} في السلة`} tone="info" /> : null}
-          {low ? <AppBadge label="مخزون منخفض" tone="warning" /> : null}
-          {!low && recipe ? <AppBadge label="وصفة" tone="warning" /> : null}
-          {!low && !recipe && hasOptions ? <AppBadge label="خيارات" tone="neutral" /> : null}
+          {inCart > 0 ? <AppBadge label={inCartBadge} tone="info" /> : null}
+          {low ? <AppBadge label={lowBadge} tone="warning" /> : null}
+          {!low && recipe ? <AppBadge label={recipeBadge} tone="warning" /> : null}
+          {!low && !recipe && hasOptions ? <AppBadge label={optionsBadge} tone="neutral" /> : null}
         </View>
       </View>
       <Text style={styles.productName} numberOfLines={2} translate={false}>
@@ -89,8 +113,8 @@ const ProductTile = React.memo(function ProductTile({
           <Text numeric style={styles.productPrice} numberOfLines={1} translate={false}>
             {displayPrice}
           </Text>
-          <Text style={styles.productQty} numberOfLines={1}>
-            {qty == null ? 'غير مخزني' : `${numberText(qty)} متاح`}
+          <Text translate={false} style={styles.productQty} numberOfLines={1}>
+            {qtyText}
           </Text>
         </View>
         <View style={[styles.addMark, inCart > 0 && styles.addMarkActive]}>
@@ -112,6 +136,7 @@ const CategoryTile = React.memo(function CategoryTile({
   thumb,
   styles,
   colors,
+  lang,
   onPress,
 }: {
   item: CategoryItem;
@@ -119,15 +144,22 @@ const CategoryTile = React.memo(function CategoryTile({
   thumb: string | null;
   styles: CatalogStyles;
   colors: AppColors;
+  lang: string;
   onPress: () => void;
 }) {
   const all = item.id === 'all';
+  const countLabel =
+    lang === 'fr'
+      ? `${numberText(count)} ${count === 1 ? 'produit' : 'produits'}`
+      : lang === 'en'
+        ? `${numberText(count)} ${count === 1 ? 'product' : 'products'}`
+        : `${numberText(count)} منتج`;
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.categoryTile, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}، ${numberText(count)} منتج`}
+      accessibilityLabel={`${item.name}, ${countLabel}`}
     >
       {thumb ? (
         <Image source={{ uri: thumb }} style={styles.categoryThumb} contentFit="cover" recyclingKey={thumb} />
@@ -140,7 +172,7 @@ const CategoryTile = React.memo(function CategoryTile({
         <Text style={styles.categoryName} numberOfLines={2} translate={false}>
           {item.name}
         </Text>
-        <Text style={styles.categoryCount}>{numberText(count)} منتج</Text>
+        <Text translate={false} style={styles.categoryCount}>{countLabel}</Text>
       </View>
       <AppIcon name={chevronForwardIcon()} size={16} color={colors.textCaption} />
     </Pressable>
@@ -177,6 +209,7 @@ function PosCatalogPanelInner({
   categoryId,
   onCategoryChange,
   showCategoryCards,
+  onShowCategoryCards,
   onShowAllProducts,
   onSelectCategory,
   products,
@@ -222,6 +255,20 @@ function PosCatalogPanelInner({
     ? searchResultsLabel
     : activeCategoryName ?? (categoryId === 'all' ? allProductsLabel : productsLabel);
 
+  const searchPlaceholder =
+    lang === 'fr'
+      ? 'Rechercher par nom ou code-barres...'
+      : lang === 'en'
+        ? 'Search by product name or barcode...'
+        : 'بحث باسم المنتج أو الباركود...';
+  const categoriesLabel = lang === 'fr' ? 'Catégories' : lang === 'en' ? 'Categories' : 'التصنيفات';
+  const countItemsText = (count: number) =>
+    lang === 'fr'
+      ? `${numberText(count)} ${count === 1 ? 'article' : 'articles'}`
+      : lang === 'en'
+        ? `${numberText(count)} ${count === 1 ? 'item' : 'items'}`
+        : `${numberText(count)} عنصر`;
+
   const searchHeader = (
     <View style={styles.searchRow}>
       <View style={styles.searchSlot}>
@@ -231,7 +278,7 @@ function PosCatalogPanelInner({
           onSubmitEditing={() => {
             if (query.trim() && onSubmitBarcode) onSubmitBarcode(query);
           }}
-          placeholder="بحث باسم المنتج أو الباركود..."
+          placeholder={searchPlaceholder}
           compact
         />
       </View>
@@ -243,7 +290,7 @@ function PosCatalogPanelInner({
           pressed && styles.pressed,
         ]}
         accessibilityRole="button"
-        accessibilityLabel="قراءة باركود"
+        accessibilityLabel={lang === 'fr' ? 'Scanner code-barres' : lang === 'en' ? 'Scan barcode' : 'قراءة باركود'}
       >
         <AppIcon
           name="qr-code-scanner"
@@ -261,10 +308,12 @@ function PosCatalogPanelInner({
         <Text style={styles.sectionTitle} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.sectionMeta}>{numberText(count)} عنصر</Text>
+        <Text translate={false} style={styles.sectionMeta}>{countItemsText(count)}</Text>
       </View>
       {showExitCategory ? (
-        <AppButton title="التصنيفات" variant="secondary" size="sm" onPress={onExitCategory} />
+        <AppButton title={categoriesLabel} variant="secondary" size="sm" onPress={onExitCategory} />
+      ) : !showCategoryRoot && categories.length > 0 ? (
+        <AppButton title={categoriesLabel} variant="secondary" size="sm" leftIcon="grid-view" onPress={onShowCategoryCards} />
       ) : null}
     </View>
   );
@@ -272,7 +321,7 @@ function PosCatalogPanelInner({
   const categoryHeader = (
     <View style={styles.headerBlock}>
       {searchHeader}
-      {sectionHeading('التصنيفات', categoryCards.length)}
+      {sectionHeading(categoriesLabel, categoryCards.length)}
     </View>
   );
 
@@ -313,11 +362,12 @@ function PosCatalogPanelInner({
           thumb={thumb}
           styles={styles}
           colors={c}
+          lang={lang}
           onPress={() => (all ? onShowAllProducts() : onSelectCategory(item.id))}
         />
       );
     },
-    [c, categoryThumbnails, onSelectCategory, onShowAllProducts, productCounts, products.length, styles],
+    [c, categoryThumbnails, lang, onSelectCategory, onShowAllProducts, productCounts, products.length, styles],
   );
 
   const renderProduct = useCallback(
@@ -327,10 +377,11 @@ function PosCatalogPanelInner({
         inCart={productQuantities[item.id] ?? 0}
         styles={styles}
         colors={c}
+        lang={lang}
         onPress={onProductPress}
       />
     ),
-    [c, onProductPress, productQuantities, styles],
+    [c, lang, onProductPress, productQuantities, styles],
   );
 
   const handlePanelLayout = useCallback(

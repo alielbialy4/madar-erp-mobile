@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
-import { flexRow, textStart } from '@/constants/layout';
+import { appWritingDirection, flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
@@ -77,7 +77,7 @@ function createStyles(c: ReturnType<typeof useColors>) {
       fontSize: 11,
       fontFamily: fonts.medium,
       color: c.textCaption,
-      writingDirection: 'ltr',
+      writingDirection: appWritingDirection,
     },
     refreshBtn: {
       gap: spacing.xs,

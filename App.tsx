@@ -92,16 +92,18 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
+  const bootColors = useMemo(() => getColors(theme, primaryHex), [primaryHex, theme]);
+
   if (!localeReady) {
     return (
-      <View style={[styles.root, styles.boot]}>
-        <ActivityIndicator />
+      <View style={[styles.root, styles.boot, { backgroundColor: bootColors.background }]}>
+        <ActivityIndicator color={bootColors.primary} />
       </View>
     );
   }
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: bootColors.background }]}>
       <I18nextProvider i18n={i18n}>
         <RtlProvider>
           <FontProvider>
@@ -109,7 +111,13 @@ export default function App() {
               <AppToastProvider>
                 <AppDialogProvider>
                   <PrintCaptureHost />
-                  <React.Suspense fallback={<View style={[styles.root, styles.boot]}><ActivityIndicator /></View>}>
+                  <React.Suspense
+                    fallback={
+                      <View style={[styles.root, styles.boot, { backgroundColor: bootColors.background }]}>
+                        <ActivityIndicator color={bootColors.primary} />
+                      </View>
+                    }
+                  >
                     <NavigationContainer
                       ref={navigationRef}
                       direction={isRtl ? 'rtl' : 'ltr'}

@@ -34,6 +34,6 @@ export function inventoryDocumentReference(
   const id = String(row.id ?? '').trim();
   if (!id) return fallback;
 
-  const compactId = id.includes('-') ? id.slice(0, 8) : id;
-  return `${fallback} #${compactId}`;
+  const compactId = id.includes('-') ? id.slice(0, 6).toUpperCase() : id;
+  return `${fallback} · ${compactId}`;
 }

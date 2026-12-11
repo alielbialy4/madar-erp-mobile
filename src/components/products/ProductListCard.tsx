@@ -103,10 +103,18 @@ export function ProductListCard({
           <Text style={extra.gridTitle} numberOfLines={2}>
             {product.name}
           </Text>
-          <Text numeric style={extra.gridPrice}>{money(prices.display)}</Text>
+          <Text numeric style={extra.gridPrice}>
+            {product.product_role === 'raw_material' &&
+            Number(prices.display) === 0 &&
+            Number(product.cost_price ?? product.avg_cost ?? 0) > 0
+              ? money(product.cost_price ?? product.avg_cost)
+              : money(prices.display)}
+          </Text>
           <View style={extra.gridFooter}>
             <AppBadge label={badge.label} tone={badgeTone} dot />
-            <Text numeric style={extra.gridQty}>{numberText(qty)}</Text>
+            <Text translate={false} style={extra.gridQty}>
+              {`${availLabel}: ${numberText(qty)}`}
+            </Text>
           </View>
         </Pressable>
       </View>

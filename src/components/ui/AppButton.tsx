@@ -106,10 +106,15 @@ export function AppButton({
     onPress();
   }, [allowRapidPress, isDisabled, onPress, variant]);
 
-  const backgroundColor = isDisabled
-    ? variant === 'ghost'
-      ? 'transparent'
-      : variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'success'
+  const isSolidVariant =
+    variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'success';
+
+  const backgroundColor =
+    disabled && !loading
+      ? variant === 'ghost'
+        ? 'transparent'
+        : c.disabledBg
+      : loading && isSolidVariant
         ? variant === 'danger'
           ? c.danger
           : variant === 'success'
@@ -117,22 +122,21 @@ export function AppButton({
             : variant === 'accent'
               ? c.accent
               : c.primary
-        : c.disabledBg
-    : variant === 'primary'
-      ? c.primary
-      : variant === 'accent'
-        ? c.accent
-        : variant === 'danger'
-          ? c.danger
-          : variant === 'success'
-            ? c.success
-            : variant === 'secondary'
-              ? c.actionSecondaryBg
-              : variant === 'outline'
-                ? c.surfaceElevated
-                : variant === 'dangerGhost'
-                  ? c.softDanger
-                  : 'transparent';
+        : variant === 'primary'
+          ? c.primary
+          : variant === 'accent'
+            ? c.accent
+            : variant === 'danger'
+              ? c.danger
+              : variant === 'success'
+                ? c.success
+                : variant === 'secondary'
+                  ? c.actionSecondaryBg
+                  : variant === 'outline'
+                    ? c.surfaceElevated
+                    : variant === 'dangerGhost'
+                      ? c.softDanger
+                      : 'transparent';
 
   const pressedBackgroundColor =
     variant === 'primary'
@@ -148,12 +152,12 @@ export function AppButton({
               : backgroundColor;
 
   const foregroundColor =
-    variant === 'primary'
-      ? c.primaryForeground
-      : variant === 'accent' || variant === 'danger' || variant === 'success'
-        ? c.onPrimary
-        : isDisabled
-          ? c.disabledFg
+    disabled && !loading
+      ? c.disabledFg
+      : variant === 'primary'
+        ? c.primaryForeground
+        : variant === 'accent' || variant === 'danger' || variant === 'success'
+          ? c.onPrimary
           : variant === 'secondary'
             ? c.actionSecondaryFg
             : variant === 'dangerGhost'
@@ -163,11 +167,13 @@ export function AppButton({
                 : c.text;
 
   const borderColor =
-    variant === 'outline'
-      ? c.borderStrong
-      : variant === 'dangerGhost'
-        ? c.softDangerBorder
-        : 'transparent';
+    disabled && !loading && variant !== 'ghost'
+      ? c.borderSubtle
+      : variant === 'outline'
+        ? c.borderStrong
+        : variant === 'dangerGhost'
+          ? c.softDangerBorder
+          : 'transparent';
 
   const hasShadow =
     !isDisabled &&
@@ -221,7 +227,7 @@ export function AppButton({
             backgroundColor: pressed && !isDisabled ? pressedBackgroundColor : backgroundColor,
             borderColor,
             borderWidth: borderColor === 'transparent' ? 0 : 1,
-            opacity: disabled && !loading ? 0.56 : pressed && !isDisabled ? 0.94 : 1,
+            opacity: pressed && !isDisabled ? 0.94 : 1,
           },
           fullWidth && styles.fullWidth,
           style,

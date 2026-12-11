@@ -309,7 +309,7 @@ export function SidebarPanel({
             onPress={() => handleNavigate({ kind: 'more', screen: 'Settings' })}
           />
           <FooterIcon
-            icon="translate"
+            icon="globe"
             badge={langCode.toUpperCase()}
             fg={fg}
             accessibilityLabel={`${copy.langSwitch} (${nextLanguage.toUpperCase()})`}
@@ -329,10 +329,16 @@ export function SidebarPanel({
             danger
             accessibilityLabel={t('header.logout')}
             onPress={() => {
+              const confirmMsg =
+                langCode === 'fr'
+                  ? 'Voulez-vous vraiment vous déconnecter de votre session ?'
+                  : langCode === 'en'
+                    ? 'Are you sure you want to sign out of your account?'
+                    : 'هل أنت متأكد من تسجيل الخروج من حسابك؟';
               void dialog
                 .confirm({
                   title: t('header.logout'),
-                  message: t('header.logout'),
+                  message: confirmMsg,
                   confirmLabel: t('header.logout'),
                   cancelLabel: t('header.cancel'),
                   destructive: true,
@@ -371,6 +377,7 @@ function FooterIcon({
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.footerBtn,
+        badge ? styles.footerBtnWide : null,
         {
           backgroundColor: pressed
             ? danger
@@ -383,10 +390,10 @@ function FooterIcon({
         },
       ]}
     >
-      <View style={{ ...flexRow, alignItems: 'center', gap: 3 }}>
-        <AppIcon name={icon} size={16} color={fg} />
+      <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+        <AppIcon name={icon} size={15} color={fg} />
         {badge ? (
-          <Text translate={false} style={{ color: fg, fontSize: 10, fontFamily: fonts.bold }}>
+          <Text translate={false} style={{ color: fg, fontSize: 10.5, lineHeight: 14, fontFamily: fonts.bold }}>
             {badge}
           </Text>
         ) : null}
@@ -558,5 +565,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+  },
+  footerBtnWide: {
+    flex: 1.5,
+    paddingHorizontal: spacing.xs + 2,
   },
 });

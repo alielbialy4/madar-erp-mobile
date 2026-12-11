@@ -1,8 +1,15 @@
 import { APP_IS_RTL } from '@/bootstrap/rtl';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { i18n } from '@/i18n';
+import { isRtlLanguage, normalizeAppLanguage } from '@/i18n/locale';
 
 /** App direction follows locale hydrate/reload — use APP_IS_RTL, not live I18nManager flips mid-session. */
 export const isRtl = APP_IS_RTL;
+
+function liveIsRtl(): boolean {
+  const active = i18n.resolvedLanguage ?? i18n.language;
+  return active ? isRtlLanguage(normalizeAppLanguage(active)) : APP_IS_RTL;
+}
 
 /** Off-screen X inside drawerShellLtr — positive slides panel past the right edge. */
 export function drawerClosedTranslateX(width: number): number {
@@ -14,15 +21,15 @@ export function drawerOpenTranslateX(): number {
 }
 
 export function chevronForwardIcon(): keyof typeof MaterialIcons.glyphMap {
-  return isRtl ? 'chevron-left' : 'chevron-right';
+  return liveIsRtl() ? 'chevron-left' : 'chevron-right';
 }
 
 export function chevronBackwardIcon(): keyof typeof MaterialIcons.glyphMap {
-  return isRtl ? 'chevron-right' : 'chevron-left';
+  return liveIsRtl() ? 'chevron-right' : 'chevron-left';
 }
 
 export function backArrowIcon(): keyof typeof MaterialIcons.glyphMap {
-  return isRtl ? 'arrow-forward' : 'arrow-back';
+  return liveIsRtl() ? 'arrow-forward' : 'arrow-back';
 }
 
 export {

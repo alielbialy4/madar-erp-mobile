@@ -63,7 +63,7 @@ export function DenseRow({
     >
       {leading}
       <View style={styles.body}>
-        <AppText style={[textStyle('rowPrimary'), { color: c.text }]} numberOfLines={1}>
+        <AppText style={[textStyle('rowPrimary'), { color: c.text }]} numberOfLines={2}>
           {primary}
         </AppText>
         {inlineStatus || secondary ? (

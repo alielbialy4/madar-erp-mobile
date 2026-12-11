@@ -395,21 +395,32 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
 
   return (
     <AppScreen
-      title="تسويات المندوبين"
+      title="تسويات السائقين"
       subtitle="تحصيل COD وإيداع الدرج/الخزنة"
       onBack={navigation.goBack}
       scroll={false}
       headerRight={
-        <AppButton
-          title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
-          variant="secondary"
-          leftIcon="tune"
-          size="sm"
-          onPress={() => setFilterOpen(true)}
-        />
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+          <AppButton
+            title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
+            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+            leftIcon="tune"
+            size="sm"
+            onPress={() => setFilterOpen(true)}
+          />
+          <AppButton
+            title="ماليات التوصيل"
+            variant="secondary"
+            size="sm"
+            onPress={() => navigation.navigate('DeliveryFinanceDashboard')}
+          />
+          {canManage ? (
+            <AppButton title="+ تسوية جديدة" size="sm" onPress={() => void openCreate()} />
+          ) : null}
+        </View>
       }
     >
-      <View style={{ padding: spacing.lg, gap: spacing.md }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
         <AttentionBand
           title="سلامة مالية"
           items={[
@@ -421,14 +432,6 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
             },
           ]}
         />
-        <MadarSurface style={{ gap: spacing.sm }}>
-          {canManage ? <AppButton title="تسوية مندوب جديدة" onPress={() => void openCreate()} /> : null}
-          <AppButton
-            title="لوحة مالية التوصيل"
-            variant="secondary"
-            onPress={() => navigation.navigate('DeliveryFinanceDashboard')}
-          />
-        </MadarSurface>
       </View>
       <ResourceList
         data={items}

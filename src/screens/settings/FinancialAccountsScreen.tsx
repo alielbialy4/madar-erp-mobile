@@ -427,7 +427,7 @@ export function FinancialAccountsScreen({
             })}
           </View>
           <View style={styles.filterRow}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: tablet ? 0 : 1, minWidth: tablet ? 220 : undefined }}>
               <AppSelect
                 label="الحالة"
                 value={statusFilter}
@@ -473,7 +473,7 @@ export function FinancialAccountsScreen({
               <AppButton
                 title="العرض العام لإنشاء حساب"
                 size="sm"
-                variant="secondary"
+                variant="primary"
                 onPress={() => openCreate('payment')}
               />
             </View>

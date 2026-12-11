@@ -226,7 +226,7 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
             style={[styles.pill, activeAdvancedCount > 0 && styles.pillActive]}
           >
             <Text style={[styles.pillText, activeAdvancedCount > 0 && styles.pillTextActive]}>
-              {activeAdvancedCount > 0 ? `تصفية متقدمة (${activeAdvancedCount})` : 'تصفية متقدمة'}
+              {activeAdvancedCount > 0 ? `تصفية (${activeAdvancedCount})` : 'تصفية'}
             </Text>
           </Pressable>
         </ScrollView>
@@ -244,7 +244,7 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
         actions: (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
             <HeroActionChip label="شراء جديد" icon="add" variant="primary" onPress={() => navigation.navigate('CreatePurchase')} />
-            <HeroActionChip label="الموردين" icon="local-shipping" onPress={() => navigation.navigate('Suppliers')} />
+            <HeroActionChip label="الموردون" icon="local-shipping" onPress={() => navigation.navigate('Suppliers')} />
             <HeroActionChip label="دفعات الموردين" icon="payments" onPress={() => navigation.navigate('SupplierPayments')} />
             <HeroActionChip label="مرتجعات الشراء" icon="undo" onPress={() => navigation.navigate('PurchaseReturnsList')} />
           </View>

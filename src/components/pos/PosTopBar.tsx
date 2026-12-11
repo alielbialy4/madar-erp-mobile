@@ -108,6 +108,19 @@ export function PosTopBar({
   }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onCloseRegisterSession, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onCashMovement]);
 
   useEffect(() => {
+    if (!menuOpen || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [menuOpen]);
+
+  useEffect(() => {
     if (!cartPulse) return;
     Animated.sequence([
       Animated.spring(cartScale, { toValue: 1.12, friction: 4, tension: 200, useNativeDriver: true }),

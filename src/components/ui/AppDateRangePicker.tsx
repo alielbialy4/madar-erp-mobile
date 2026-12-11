@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
@@ -197,18 +197,36 @@ export function AppDateRangePicker({
     return presets.find((p) => p.from === normalized.from && p.to === normalized.to)?.label ?? null;
   }, [allTime, copy.allTime, normalized.from, normalized.to, presets]);
 
+  const formatDayMonthOnly = useCallback(
+    (ymd: string) => {
+      const parsed = parsePlainYmd(ymd);
+      if (!parsed) return formatCalendarDateLabel(ymd, language);
+      const locale = language === 'fr' ? 'fr-FR' : language === 'en' ? 'en-US' : 'ar-EG-u-nu-latn';
+      const d = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day, 12, 0, 0));
+      return new Intl.DateTimeFormat(locale, {
+        timeZone: 'UTC',
+        month: 'short',
+        day: 'numeric',
+      }).format(d);
+    },
+    [language],
+  );
+
   const summaryText = useMemo(() => {
     if (allTime) return copy.allTime;
     if (normalized.from && normalized.to) {
       if (normalized.from === normalized.to) {
         return formatCalendarDateLabel(normalized.from, language);
       }
+      if (normalized.from.slice(0, 4) === normalized.to.slice(0, 4)) {
+        return `${formatDayMonthOnly(normalized.from)} — ${formatCalendarDateLabel(normalized.to, language)}`;
+      }
       return `${formatCalendarDateLabel(normalized.from, language)} — ${formatCalendarDateLabel(normalized.to, language)}`;
     }
     if (normalized.from) return `${resolvedFromLabel}: ${formatCalendarDateLabel(normalized.from, language)}`;
     if (normalized.to) return `${resolvedToLabel}: ${formatCalendarDateLabel(normalized.to, language)}`;
     return '';
-  }, [allTime, copy.allTime, language, normalized.from, normalized.to, resolvedFromLabel, resolvedToLabel]);
+  }, [allTime, copy.allTime, formatDayMonthOnly, language, normalized.from, normalized.to, resolvedFromLabel, resolvedToLabel]);
 
   const hasValue = !allTime && Boolean(normalized.from || normalized.to);
 
@@ -254,7 +272,7 @@ export function AppDateRangePicker({
           >
             {summaryText || placeholder || copy.placeholder}
           </AppText>
-          {activePreset ? (
+          {activePreset && width >= 400 ? (
             <View style={[styles.presetTag, { backgroundColor: c.selectedSurface, borderColor: c.selectedBorder }]}>
               <AppText style={[styles.presetTagText, { color: c.accent }]}>{activePreset}</AppText>
             </View>

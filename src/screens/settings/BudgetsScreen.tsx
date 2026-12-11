@@ -187,6 +187,7 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
           <HeroActionChip
             label="موازنة جديدة"
             icon="add"
+            variant="primary"
             onPress={() => navigation.navigate('BudgetForm', {})}
           />
         ) : undefined,
@@ -194,13 +195,13 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
       filters={
         <View style={{ ...flexRow, gap: spacing.xs }}>
           <AppButton
-            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+            title={activeFilterCount > 0 ? `تصفية (${numberText(activeFilterCount)})` : 'تصفية'}
             size="sm"
-            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
             onPress={() => setFiltersOpen(true)}
           />
           {activeFilterCount > 0 ? (
-            <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+            <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
           ) : null}
         </View>
       }

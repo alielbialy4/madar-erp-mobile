@@ -50,8 +50,10 @@ export function money(value: unknown, currency?: string): string {
 export function numberText(value: unknown): string {
   const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
   if (!Number.isFinite(numberValue)) return '0';
-  // maxFractionDigits without minimum strips trailing zeros (44.0000 → 44).
-  return numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 4 });
+  // Clean 4-decimal IEEE-754 / DB drift (e.g. 333.9999 → 334, 106.7999 → 106.8) while preserving 3-decimal weights (0.125).
+  const cleaned = Math.round(numberValue * 1000) / 1000;
+  const normalized = Object.is(cleaned, -0) ? 0 : cleaned;
+  return normalized.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 3 });
 }
 
 function activeDateLocale(): string {

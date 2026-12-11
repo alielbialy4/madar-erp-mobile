@@ -203,6 +203,7 @@ const styles = StyleSheet.create({
   formFrameFill: {
     flex: 1,
     minHeight: 0,
+    overflow: 'hidden',
   },
   contextCard: {
     ...flexRow,
@@ -219,7 +220,7 @@ const styles = StyleSheet.create({
   contextAmount: { ...textLtr, fontFamily: fonts.extraBold, fontSize: typography.metric, lineHeight: 32 },
   contextActions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
   sections: { gap: spacing.lg },
-  sectionsFill: { flex: 1, minHeight: 0 },
+  sectionsFill: { flex: 1, minHeight: 0, overflow: 'hidden' },
   footerShell: {
     position: 'absolute',
     start: 0,

@@ -106,14 +106,25 @@ export function vaultReferenceTypeLabel(referenceType?: string | null): string {
   return basename || 'سجل مرتبط';
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function compactReferenceId(rawId: unknown): string {
+  const s = String(rawId ?? '').trim();
+  if (!s) return '';
+  if (UUID_RE.test(s)) return s.slice(0, 8).toUpperCase();
+  return s;
+}
+
 export function formatVaultReference(item: Record<string, unknown> | null | undefined): string {
   if (!item) return 'بدون مرجع';
   if (typeof item.reference_no === 'string' && item.reference_no.trim()) {
-    return item.reference_no.trim();
+    const trimmedRef = item.reference_no.trim();
+    return UUID_RE.test(trimmedRef) ? `#${trimmedRef.slice(0, 8).toUpperCase()}` : trimmedRef;
   }
   const ref = item.reference;
   if (typeof ref === 'string' && ref.trim()) {
-    return ref.trim();
+    const trimmedRef = ref.trim();
+    return UUID_RE.test(trimmedRef) ? `#${trimmedRef.slice(0, 8).toUpperCase()}` : trimmedRef;
   }
   if (ref && typeof ref === 'object') {
     const refObj = ref as Record<string, unknown>;
@@ -125,21 +136,22 @@ export function formatVaultReference(item: Record<string, unknown> | null | unde
       refObj.label ??
       refObj.name;
     const typeText = vaultReferenceTypeLabel(String(refObj.type ?? item.reference_type ?? ''));
-    const idText = refObj.id ?? item.reference_id;
+    const idText = compactReferenceId(refObj.id ?? item.reference_id);
     if (typeof label === 'string' && label.trim()) {
-      return typeText ? `${typeText} · ${label.trim()}` : label.trim();
+      const cleanLabel = UUID_RE.test(label.trim()) ? `#${label.trim().slice(0, 8).toUpperCase()}` : label.trim();
+      return typeText ? `${typeText} · ${cleanLabel}` : cleanLabel;
     }
-    if (typeText && idText != null && String(idText) !== '') {
-      return `${typeText} #${String(idText)}`;
+    if (typeText && idText) {
+      return `${typeText} · #${idText}`;
     }
     if (typeText) return typeText;
   }
   const refType = vaultReferenceTypeLabel(
     typeof item.reference_type === 'string' ? item.reference_type : null,
   );
-  const refId = item.reference_id;
-  if (refType && refId != null && String(refId) !== '') {
-    return `${refType} #${String(refId)}`;
+  const refId = compactReferenceId(item.reference_id);
+  if (refType && refId) {
+    return `${refType} · #${refId}`;
   }
   if (refType) return refType;
   return 'بدون مرجع';

@@ -174,7 +174,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string>('all');
-  const [showCategoryCards, setShowCategoryCards] = useState(true);
+  const [showCategoryCards, setShowCategoryCards] = useState(false);
   const [mobileTab, setMobileTab] = useState<'catalog' | 'cart'>('catalog');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);

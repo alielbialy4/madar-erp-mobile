@@ -50,8 +50,8 @@ export function SyncStatusScreen() {
 
   const styles = useMemo(() => StyleSheet.create({
     statText: { color: c.text, fontSize: typography.body, fontWeight: '800', ...textStart },
-    resultText: { color: c.info, fontSize: typography.small, ...textStart, fontWeight: '700' },
-    actions: { gap: spacing.md },
+    resultText: { color: c.info, fontSize: typography.small, ...textStart, fontWeight: '700', marginBottom: spacing.sm },
+    actions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
     failedCard: { gap: spacing.sm, marginTop: spacing.sm, borderWidth: 1, borderColor: c.borderSubtle, borderRadius: 12, padding: spacing.md },
     failedTitle: { color: c.text, fontSize: typography.small, fontWeight: '800', ...textStart },
     failedMeta: { color: c.textMuted, fontSize: typography.tiny, ...textStart },

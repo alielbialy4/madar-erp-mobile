@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppButton } from '@/components/ui';
@@ -172,6 +173,9 @@ export function PosOrderPanelInner({
   const c = useColors();
   const styles = useMemo(() => createStyles(c, isTablet), [c, isTablet]);
   const dialog = useAppDialog();
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
 
   const isPendingTakeawayActive = Boolean(activePendingTakeawayRef);
   const isDineIn = Boolean(selectedTableId);
@@ -187,10 +191,10 @@ export function PosOrderPanelInner({
     if (cart.length === 0) return;
     void dialog
       .confirm({
-        title: 'مسح السلة',
-        message: 'هل تريد مسح جميع الأصناف من السلة؟',
-        confirmLabel: 'مسح',
-        cancelLabel: 'إلغاء',
+        title: L('مسح السلة', 'Clear cart', 'Vider le panier'),
+        message: L('هل تريد مسح جميع الأصناف من السلة؟', 'Remove all items from the current cart?', 'Voulez-vous retirer tous les articles du panier ?'),
+        confirmLabel: L('مسح', 'Clear', 'Vider'),
+        cancelLabel: L('إلغاء', 'Cancel', 'Annuler'),
         tone: 'danger',
         icon: 'delete-outline',
       })
@@ -198,6 +202,15 @@ export function PosOrderPanelInner({
         if (ok) onClearCart();
       });
   };
+
+  const cartSubtitle =
+    itemCount > 0
+      ? lang === 'fr'
+        ? `${numberText(itemCount)} ${itemCount === 1 ? 'article dans le panier' : 'articles dans le panier'}`
+        : lang === 'en'
+          ? `${numberText(itemCount)} ${itemCount === 1 ? 'item in cart' : 'items in cart'}`
+          : `${numberText(itemCount)} صنف في السلة`
+      : L('لا توجد أصناف في السلة بعد', 'No items in cart yet', 'Aucun article dans le panier');
 
   return (
     <View style={[styles.panel, rtlDirection]}>
@@ -207,9 +220,9 @@ export function PosOrderPanelInner({
             <AppIcon name="receipt-long" size={20} color={c.accent} weight="duotone" />
           </View>
           <View style={styles.headerTitleBlock}>
-            <Text style={styles.headerTitle}>الطلب الحالي</Text>
-            <Text style={styles.headerSubtitle}>
-              {itemCount > 0 ? `${numberText(itemCount)} صنف في السلة` : 'لا توجد أصناف بعد'}
+            <Text translate={false} style={styles.headerTitle}>{L('الطلب الحالي', 'Current Order', 'Commande actuelle')}</Text>
+            <Text translate={false} style={styles.headerSubtitle}>
+              {cartSubtitle}
             </Text>
           </View>
           <View style={styles.itemCountPill}>
@@ -273,12 +286,16 @@ export function PosOrderPanelInner({
       {cart.length === 0 ? (
         <View style={[styles.emptyWrap, { gap: spacing.md }]}>
           <AppEmptyState
-            title="السلة فارغة"
-            message={isTablet ? 'اختر منتجات من الكتالوج على اليمين.' : 'اختر منتجات من الكتالوج.'}
+            title={L('السلة فارغة', 'Cart is empty', 'Le panier est vide')}
+            message={L(
+              'اختر الأصناف من كتالوج المنتجات لإضافتها إلى الطلب.',
+              'Tap products in the catalog to add them to this order.',
+              'Touchez les produits du catalogue pour les ajouter à la commande.',
+            )}
           />
           {onPreviewLastReceipt ? (
             <AppButton
-              title="معاينة الإيصال الأخير"
+              title={L('معاينة الإيصال الأخير', 'Preview last receipt', 'Aperçu du dernier reçu')}
               variant="secondary"
               size="sm"
               onPress={onPreviewLastReceipt}
@@ -294,24 +311,44 @@ export function PosOrderPanelInner({
           renderItem={({ item }) => {
             const key = cartLineKey(item);
             const lineTotal = cartLineGross(item);
+            const subParts: string[] = [];
+            if (item.unit_name) {
+              const u = item.unit_name.trim().toLowerCase() === 'piece' ? L('قطعة', 'Piece', 'Pièce') : item.unit_name;
+              subParts.push(u);
+            }
+            if (item.variant_name) subParts.push(item.variant_name);
+            for (const opt of item.selected_options ?? []) {
+              subParts.push(`${opt.group_title}: ${opt.options.map((o) => o.name).join(', ')}`);
+            }
+            if (item.notes?.trim()) subParts.push(`${L('ملاحظة', 'Note', 'Note')}: ${item.notes.trim()}`);
+            if (item.discount > 0) subParts.push(`${L('خصم', 'Disc.', 'Remise')} -${money(item.discount)}`);
             return (
               <View style={styles.line}>
-                <View style={styles.lineRow}>
+                <View style={styles.lineTopRow}>
                   <Pressable
                     onPress={onEditLine ? () => onEditLine(key, item) : undefined}
                     disabled={!onEditLine}
-                    style={[styles.lineLeading, { ...flexRow, alignItems: 'center', gap: spacing.xs }]}
+                    style={[styles.lineLeading, { ...flexRow, alignItems: 'flex-start', gap: spacing.xs }]}
                     accessibilityRole={onEditLine ? 'button' : undefined}
-                    accessibilityLabel={onEditLine ? `تعديل ${item.product_name}` : undefined}
+                    accessibilityLabel={onEditLine ? `${L('تعديل', 'Edit', 'Modifier')} ${item.product_name}` : undefined}
                   >
-                    <Text style={[styles.lineSummary, { flex: 1 }]} numberOfLines={2} ellipsizeMode="tail">
-                      {formatCartLineSummary(item)}
-                      {item.discount > 0 ? ` · خصم -${money(item.discount)}` : ''}
-                    </Text>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text translate={false} style={[styles.lineSummary, { fontFamily: fonts.bold }]} numberOfLines={2}>
+                        {item.product_name}
+                      </Text>
+                      {subParts.length > 0 ? (
+                        <Text translate={false} style={[styles.lineMetaSub, { color: c.textMuted }]} numberOfLines={2}>
+                          {subParts.join(' · ')}
+                        </Text>
+                      ) : null}
+                    </View>
                     {onEditLine ? (
-                      <AppIcon name="tune" size={15} color={c.textCaption} />
+                      <AppIcon name="tune" size={14} color={c.textCaption} />
                     ) : null}
                   </Pressable>
+                  <Text numeric translate={false} style={styles.lineTotal}>{money(lineTotal)}</Text>
+                </View>
+                <View style={styles.lineControlsRow}>
                   <View style={styles.qtyGroup}>
                     <Pressable onPress={() => onUpdateQty(key, -1)} style={styles.qtyBtn} hitSlop={4}>
                       <AppIcon name="remove" size={15} color={c.textMuted} weight="bold" />
@@ -321,13 +358,12 @@ export function PosOrderPanelInner({
                       <AppIcon name="add" size={15} color={c.accent} weight="bold" />
                     </Pressable>
                   </View>
-                  <Text numeric style={styles.lineTotal}>{money(lineTotal)}</Text>
                   <Pressable
                     onPress={() => onRemoveLine(key)}
                     style={styles.removeBtn}
                     hitSlop={4}
                     accessibilityRole="button"
-                    accessibilityLabel="حذف من السلة"
+                    accessibilityLabel={L('حذف من السلة', 'Remove from cart', 'Retirer du panier')}
                   >
                     <AppIcon name="delete-outline" size={17} color={c.danger} />
                   </Pressable>
@@ -341,7 +377,7 @@ export function PosOrderPanelInner({
       <View style={styles.footer}>
         <View style={styles.totalsSection}>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>المجموع الفرعي</Text>
+            <Text translate={false} style={styles.summaryLabel}>{L('المجموع الفرعي', 'Subtotal', 'Sous-total')}</Text>
             <Text numeric style={styles.summaryValue}>{money(subtotal)}</Text>
           </View>
           {taxLabel ? (() => {
@@ -384,7 +420,7 @@ export function PosOrderPanelInner({
             </View>
           ) : null}
           <View style={styles.totalHighlight}>
-            <Text style={styles.totalLabel}>الإجمالي</Text>
+            <Text translate={false} style={styles.totalLabel}>{L('الإجمالي', 'Total', 'Total')}</Text>
             <FinancialValue amount={effectiveTotal} currency="ج.م" level="large" />
           </View>
         </View>
@@ -459,7 +495,11 @@ export function PosOrderPanelInner({
             ) : null}
           </View>
           <AppButton
-            title={`${isPendingTakeawayActive ? 'تحصيل الطلب المعلق' : 'الدفع'} — ${money(effectiveTotal)}`}
+            title={`${
+              isPendingTakeawayActive
+                ? L('تحصيل الطلب المعلق', 'Collect pending order', 'Encaisser la commande')
+                : L('الدفع', 'Pay', 'Payer')
+            } — ${money(effectiveTotal)}`}
             disabled={cart.length === 0 || !hasShift || pendingTakeawayBusy}
             loading={pendingTakeawayBusy}
             onPress={onCheckout}
@@ -574,7 +614,24 @@ function createStyles(c: AppColors, isTablet: boolean) {
     line: {
       borderBottomWidth: 1,
       borderBottomColor: c.borderSubtle,
-      paddingVertical: isTablet ? spacing.sm : spacing.xs,
+      paddingVertical: spacing.sm,
+      gap: spacing.xs + 2,
+    },
+    lineTopRow: {
+      ...flexRow,
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    lineControlsRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    lineMetaSub: {
+      ...textStart,
+      fontSize: typography.micro,
+      fontFamily: fonts.regular,
     },
     lineRow: {
       ...flexRow,

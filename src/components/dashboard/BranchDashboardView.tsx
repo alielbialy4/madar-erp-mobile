@@ -14,6 +14,7 @@ import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useLocaleStore } from '@/store/localeStore';
+import { useBranchStore } from '@/store/branchStore';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -73,6 +74,7 @@ export function BranchDashboardView({
   const c = useColors();
   const { hasFeature } = usePermissions();
   const inventoryEnabled = hasFeature('inventory');
+  const activeBranch = useBranchStore((s) => s.activeBranch);
   const language = useLocaleStore((s) => s.language);
   const copy =
     language === 'en'
@@ -170,6 +172,16 @@ export function BranchDashboardView({
 
   const branch = d.branch ?? {};
   const shift = d.current_shift;
+  const openShiftsFromHome =
+    (homeData?.operational?.open_shifts?.length ?? 0) ||
+    Number(homeData?.operational?.alerts?.open_shifts ?? 0);
+  const hasOpenShift = Boolean(shift) || openShiftsFromHome > 0;
+  const activeBranchMeta = activeBranch as { code?: string | null; is_active?: boolean; status?: string } | null;
+  const resolvedBranchName = branch.name ?? activeBranch?.name;
+  const resolvedBranchCode = branch.code ?? activeBranchMeta?.code ?? undefined;
+  const isBranchActive = branch.status
+    ? branch.status === 'active'
+    : activeBranchMeta?.is_active !== false && activeBranchMeta?.status !== 'inactive';
   const kpis = d.kpis ?? {};
   const dining = d.dining ?? {};
   const lowStock = d.low_stock ?? [];
@@ -185,22 +197,22 @@ export function BranchDashboardView({
 
   const scopeBadges = (
     <>
-      {branch.name ? (
+      {resolvedBranchName ? (
         <DashboardScopePill
           variant="hero"
-          label={`${branch.name}${branch.code ? ` · ${branch.code}` : ''}`}
+          label={`${resolvedBranchName}${resolvedBranchCode ? ` · ${resolvedBranchCode}` : ''}`}
           dotColor={c.accent}
         />
       ) : null}
       <DashboardScopePill
         variant="hero"
-        label={branch.status === 'active' ? copy.activeBranch : copy.inactiveBranch}
-        dotColor={branch.status === 'active' ? c.success : c.danger}
+        label={isBranchActive ? copy.activeBranch : copy.inactiveBranch}
+        dotColor={isBranchActive ? c.success : c.danger}
       />
       <DashboardScopePill
         variant="hero"
-        label={shift ? copy.openShift : copy.noShift}
-        dotColor={shift ? c.success : c.warning}
+        label={hasOpenShift ? copy.openShift : copy.noShift}
+        dotColor={hasOpenShift ? c.success : c.warning}
       />
     </>
   );
@@ -209,7 +221,7 @@ export function BranchDashboardView({
   const navigateProducts = () => navigation.navigate('ProductsTab');
 
   const attentionItems = [
-    !shift
+    !hasOpenShift
       ? {
           id: 'no-shift',
           title: copy.noShift,

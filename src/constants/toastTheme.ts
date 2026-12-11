@@ -1,6 +1,6 @@
 import { designColors } from '@/constants/colors';
 import type { ComponentProps } from 'react';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { AppColors } from '@/constants/colors';
 import {
   HERO_CHIP_BG_SUBTLE,

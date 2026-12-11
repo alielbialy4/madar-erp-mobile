@@ -208,19 +208,23 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
       hero={{ eyebrow: activeBranch?.name ?? '', title: t('printerManagement.title'), stats: [{ label: t('printerManagement.title'), value: profiles.length }], compact: true }}
     >
       {branchMismatch ? <AppInlineAlert tone="warning" message={t('printerManagement.branchMismatch')} /> : null}
-      {canRecoverLegacy && reviewedLegacyScope !== legacyReviewScope ? (
-        <AppButton title={t('printerManagement.legacy.review')} variant="secondary" onPress={() => void reviewLegacy()} />
-      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        <AppButton title={t('printerManagement.queue')} variant="secondary" leftIcon="list" onPress={() => navigation.navigate('PrintQueue')} />
-        <AppButton title={t('printerManagement.troubleshooting')} variant="secondary" leftIcon="tune" onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })} />
+        {canRecoverLegacy && reviewedLegacyScope !== legacyReviewScope ? (
+          <AppButton title={t('printerManagement.legacy.review')} variant="secondary" size="sm" onPress={() => void reviewLegacy()} />
+        ) : null}
+        <AppButton title={t('printerManagement.queue')} variant="secondary" size="sm" leftIcon="list" onPress={() => navigation.navigate('PrintQueue')} />
+        <AppButton title={t('printerManagement.troubleshooting')} variant="secondary" size="sm" leftIcon="tune" onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })} />
       </View>
 
       {profiles.length === 0 && !loading ? (
-        <MadarSurface>
+        <MadarSurface style={{ gap: spacing.md }}>
           <AppSectionHeader title={t('printerManagement.emptyTitle')} />
           <Text style={{ color: c.textMuted }}>{t('printerManagement.emptyBody')}</Text>
-          {canManage ? <AppButton title={t('printerManagement.add')} onPress={() => navigation.navigate('PrinterProfileForm', { branchId })} /> : null}
+          {canManage ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <AppButton title={t('printerManagement.add')} onPress={() => navigation.navigate('PrinterProfileForm', { branchId })} />
+            </View>
+          ) : null}
         </MadarSurface>
       ) : null}
 

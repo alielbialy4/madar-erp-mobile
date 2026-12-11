@@ -4,9 +4,11 @@ import { screenRtl } from '@/constants/layout';
 import { AppLoadingState } from '@/components/feedback';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
-import { useNetworkStore, registerAutoSyncCallback } from '@/store/networkStore';
+import { registerAutoSyncCallback } from '@/store/networkStore';
 import { syncAll, startSyncInterval } from '@/services/sync/syncService';
 import { usePrintStore } from '@/store/printStore';
+import { useColors } from '@/hooks/useColors';
+import { useTu } from '@/i18n/useTu';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
 
@@ -34,24 +36,23 @@ registerAutoSyncCallback(async () => {
 });
 
 export function RootNavigator() {
+  const c = useColors();
+  const tx = useTu();
   const bootstrapping = useAuthStore((state) => state.bootstrapping);
   const token = useAuthStore((state) => state.token);
-  const startNetwork = useNetworkStore((state) => state.start);
 
   useEffect(() => {
-    const stop = startNetwork();
     const stopSyncInterval = startSyncInterval(60_000);
     void usePrintStore.getState().refresh();
     return () => {
-      stop();
       stopSyncInterval();
     };
-  }, [startNetwork]);
+  }, []);
 
   if (bootstrapping) {
     return (
-      <View style={[{ flex: 1, justifyContent: 'center' }, screenRtl]}>
-        <AppLoadingState message="جاري التحقق من الجلسة..." />
+      <View style={[{ flex: 1, justifyContent: 'center', backgroundColor: c.background }, screenRtl]}>
+        <AppLoadingState message={tx('جاري التحقق من الجلسة...')} />
       </View>
     );
   }

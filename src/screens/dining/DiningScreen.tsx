@@ -247,6 +247,31 @@ export function DiningScreen({ navigation }: { navigation: any }) {
       subtitle="إدارة القاعات والطاولات والحجوزات"
       refreshing={loading}
       onRefresh={load}
+      headerRight={
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+          <AppButton title="وضع النادل" size="sm" onPress={() => navigation.navigate('WaiterPos')} />
+          {canManage && effectiveBranchId ? (
+            <AppButton
+              title="+ قاعة جديدة"
+              size="sm"
+              variant="secondary"
+              onPress={() => navigation.navigate('DiningHallForm', { branchId: effectiveBranchId })}
+            />
+          ) : null}
+          {Boolean(searchQuery.trim() || statusFilter !== 'all' || hallActiveFilter !== 'all') ? (
+            <AppButton
+              title="مسح الفلاتر"
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                setSearchQuery('');
+                setStatusFilter('all');
+                setHallActiveFilter('all');
+              }}
+            />
+          ) : null}
+        </View>
+      }
     >
       {viewMode === 'global' && branches.length > 0 ? (
         <View style={{ marginBottom: spacing.md }}>
@@ -260,28 +285,6 @@ export function DiningScreen({ navigation }: { navigation: any }) {
       ) : null}
 
       {!effectiveBranchId ? <AppEmptyState title="اختر فرعاً أولاً" /> : null}
-
-      <View style={styles.actionsRow}>
-        <AppButton title="وضع النادل" onPress={() => navigation.navigate('WaiterPos')} />
-        {canManage && effectiveBranchId ? (
-          <AppButton
-            title="+ قاعة جديدة"
-            variant="secondary"
-            onPress={() => navigation.navigate('DiningHallForm', { branchId: effectiveBranchId })}
-          />
-        ) : null}
-        {Boolean(searchQuery.trim() || statusFilter !== 'all' || hallActiveFilter !== 'all') ? (
-          <AppButton
-            title="مسح الفلاتر"
-            variant="secondary"
-            onPress={() => {
-              setSearchQuery('');
-              setStatusFilter('all');
-              setHallActiveFilter('all');
-            }}
-          />
-        ) : null}
-      </View>
 
       {effectiveBranchId ? (
         <View style={{ marginBottom: spacing.md }}>

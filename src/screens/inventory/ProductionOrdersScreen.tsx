@@ -27,6 +27,8 @@ import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
+import { useLocaleStore } from '@/store/localeStore';
+import { isRtlLanguage } from '@/i18n/locale';
 import { chevronForwardIcon } from '@/utils/rtl';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -49,6 +51,8 @@ function statusMeta(status: ProductionOrderStatus): { label: string; tone: 'succ
 export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const c = useColors();
   const toast = useToast();
+  const language = useLocaleStore((s) => s.language);
+  const flowArrow = isRtlLanguage(language) ? '←' : '→';
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -137,10 +141,14 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
     const total = summary?.total ?? rows.length;
     const draft = summary?.draft ?? rows.filter((r) => r.status === 'draft').length;
     const posted = summary?.posted ?? rows.filter((r) => r.status === 'posted').length;
+    const cancelled =
+      (summary as { cancelled?: number } | null)?.cancelled ??
+      rows.filter((r) => r.status === 'cancelled').length;
     return [
       { label: 'الكل', value: total },
       { label: 'مسودة', value: draft, tone: 'warning' as const },
       { label: 'مرحّل', value: posted, tone: 'success' as const },
+      { label: 'ملغى', value: cancelled, tone: 'danger' as const },
     ];
   }, [summary, rows]);
 
@@ -279,7 +287,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
                         {` · ${money(item.total_cost)}`}
                       </Text>
                       <Text style={styles.subLine} numberOfLines={1}>
-                        {`${item.warehouse?.name ?? '—'} → ${item.target_warehouse?.name ?? item.warehouse?.name ?? '—'}`}
+                        {`${item.warehouse?.name ?? '—'} ${flowArrow} ${item.target_warehouse?.name ?? item.warehouse?.name ?? '—'}`}
                         {item.created_at ? ` · ${dateText(item.created_at)}` : ''}
                       </Text>
                     </View>

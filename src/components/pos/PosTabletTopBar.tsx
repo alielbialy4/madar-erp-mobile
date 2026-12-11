@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, rtlDirection, textStart } from '@/constants/layout';
@@ -26,6 +27,7 @@ type Props = {
   hasShift?: boolean;
   cashierName?: string | null;
   lastSyncedLabel?: string | null;
+  tablesActive?: boolean;
   onExitPos: () => void;
   onSaveHoldCart?: () => void;
   onOpenHoldCarts?: () => void;
@@ -81,6 +83,7 @@ export function PosTabletTopBar({
   hasShift = false,
   cashierName,
   lastSyncedLabel,
+  tablesActive = false,
   onExitPos,
   onSaveHoldCart,
   onOpenHoldCarts,
@@ -103,13 +106,31 @@ export function PosTabletTopBar({
   const { navigate } = useNavShell();
   const immersive = useImmersiveStore((s) => s.enabled);
 
-  const metaParts = [cashierName, lastSyncedLabel ? `آخر مزامنة ${lastSyncedLabel}` : null].filter(Boolean);
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
+  const metaParts = [
+    cashierName,
+    lastSyncedLabel ? `${L('آخر مزامنة', 'Last sync', 'Dernière synchro')} ${lastSyncedLabel}` : null,
+  ].filter(Boolean);
+
+  useEffect(() => {
+    if (!menuOpen || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [menuOpen]);
 
   const menuActions = useMemo(() => {
     const items: MenuAction[] = [];
-    if (onCashMovement) items.push({ key: 'cash', label: 'حركة نقدية', icon: 'payments', onPress: onCashMovement });
+    if (onCashMovement) items.push({ key: 'cash', label: L('حركة نقدية', 'Cash movement', 'Mouvement espèces'), icon: 'payments', onPress: onCashMovement });
     return items;
-  }, [onCashMovement]);
+  }, [lang, onCashMovement]);
 
   const toolbarActions = useMemo(() => {
     const items: {
@@ -119,37 +140,37 @@ export function PosTabletTopBar({
       onPress?: () => void;
       accent?: boolean;
     }[] = [];
-    if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
+    if (onShiftSummary) items.push({ key: 'summary', label: L('ملخص الوردية', 'Shift summary', 'Résumé du service'), icon: 'summarize', onPress: onShiftSummary });
     if (onOpenDrawer) {
       items.push({
         key: 'drawer',
-        label: 'فتح الدرج',
+        label: L('فتح الدرج', 'Open drawer', 'Ouvrir tiroir'),
         icon: 'account-balance-wallet',
         onPress: openDrawerBusy ? undefined : onOpenDrawer,
       });
     }
     if (onCloseRegisterSession) {
-      items.push({ key: 'close-register', label: 'إغلاق الصندوق', icon: 'point-of-sale', onPress: onCloseRegisterSession });
+      items.push({ key: 'close-register', label: L('إغلاق الصندوق', 'Close register', 'Fermer la caisse'), icon: 'point-of-sale', onPress: onCloseRegisterSession });
     }
-    if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
-    if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, accent: true });
+    if (onCloseShift) items.push({ key: 'close', label: L('إغلاق الوردية', 'Close shift', 'Fermer le service'), icon: 'logout', onPress: onCloseShift });
+    if (onOpenTables) items.push({ key: 'tables', label: L('الطاولات', 'Tables', 'Tables'), icon: 'table-restaurant', onPress: onOpenTables, accent: tablesActive });
     if (onOpenPendingTakeaways) {
       items.push({
         key: 'pending-takeaways',
-        label: pendingTakeawaysCount > 0 ? `تيك أواي (${pendingTakeawaysCount})` : 'تيك أواي',
+        label: pendingTakeawaysCount > 0 ? `${L('تيك أواي', 'Takeaway', 'À emporter')} (${pendingTakeawaysCount})` : L('تيك أواي', 'Takeaway', 'À emporter'),
         icon: 'schedule',
         onPress: onOpenPendingTakeaways,
         accent: pendingTakeawaysCount > 0,
       });
     }
     if (onOpenHoldCarts && POS_HOLD_CARTS_ENABLED) {
-      items.push({ key: 'hold-list', label: 'السلات', icon: 'inventory-2', onPress: onOpenHoldCarts });
+      items.push({ key: 'hold-list', label: L('السلات', 'Held carts', 'Paniers'), icon: 'inventory-2', onPress: onOpenHoldCarts });
     }
     if (onSaveHoldCart && POS_HOLD_CARTS_ENABLED) {
-      items.push({ key: 'hold-save', label: 'حفظ', icon: 'pause-circle-outline', onPress: onSaveHoldCart });
+      items.push({ key: 'hold-save', label: L('حفظ', 'Hold', 'Mettre en attente'), icon: 'pause-circle-outline', onPress: onSaveHoldCart });
     }
     return items;
-  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseRegisterSession, onCloseShift, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onOpenHoldCarts, onSaveHoldCart]);
+  }, [lang, onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseRegisterSession, onCloseShift, onOpenTables, tablesActive, onOpenPendingTakeaways, pendingTakeawaysCount, onOpenHoldCarts, onSaveHoldCart]);
 
   if (immersive) return null;
 

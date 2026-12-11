@@ -2,6 +2,7 @@ import { designColors } from '@/constants/colors';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -18,12 +19,13 @@ type Props = {
 };
 
 const HIGHLIGHTS = [
-  { icon: 'point-of-sale' as const, text: 'نقطة بيع سريعة ومتزامنة مع الوردية والطاولات والمطبخ' },
-  { icon: 'account-balance-wallet' as const, text: 'رقابة مالية دقيقة على الخزائن والحسابات والمصروفات' },
-  { icon: 'inventory-2' as const, text: 'إدارة مخزون ووصفات وتصنيع ومشتريات متعددة الفروع' },
+  { icon: 'point-of-sale' as const, key: 'auth.highlightPos', fallback: 'نقطة بيع سريعة ومتزامنة مع الوردية والطاولات والمطبخ' },
+  { icon: 'account-balance-wallet' as const, key: 'auth.highlightFinance', fallback: 'رقابة مالية دقيقة على الخزائن والحسابات والمصروفات' },
+  { icon: 'inventory-2' as const, key: 'auth.highlightInventory', fallback: 'إدارة مخزون ووصفات وتصنيع ومشتريات متعددة الفروع' },
 ];
 
 export function LoginHeroPanel({ compact = false }: Props) {
+  const { t } = useTranslation();
   const styles = useMemo(
     () =>
       StyleSheet.create({
@@ -142,7 +144,9 @@ export function LoginHeroPanel({ compact = false }: Props) {
                   <View style={styles.highlightIcon}>
                     <AppIcon name={item.icon} size={17} color={designColors.cobaltDarkMode} weight="duotone" />
                   </View>
-                  <Text style={styles.highlightText}>{item.text}</Text>
+                  <Text style={styles.highlightText} translate={false}>
+                    {t(item.key, { defaultValue: item.fallback })}
+                  </Text>
                 </View>
               ))}
             </View>

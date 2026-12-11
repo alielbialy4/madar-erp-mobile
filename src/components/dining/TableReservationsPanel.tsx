@@ -132,6 +132,10 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
   }, [modalOpen, customers.length]);
 
   const openCreate = () => {
+    if (allTables.length === 0) {
+      toast.error('أضف طاولة واحدة على الأقل قبل إنشاء الحجز');
+      return;
+    }
     setEditing(null);
     setFormError(null);
     setFormTableId(allTables[0]?.value ?? '');
@@ -252,9 +256,9 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
   return (
     <View>
       <View style={styles.toolbar}>
-        <Text style={styles.title}>حجوزات الطاولات ({reservations.length})</Text>
+        <Text style={styles.title}>{`حجوزات الطاولات (${reservations.length})`}</Text>
         {canManage ? (
-          <AppButton title="+ حجز جديد" size="sm" onPress={openCreate} disabled={allTables.length === 0} />
+          <AppButton title="+ حجز جديد" variant="primary" size="sm" onPress={openCreate} />
         ) : null}
       </View>
 

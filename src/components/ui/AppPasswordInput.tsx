@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, TextInputProps, View } from 'react-native';
+import { I18nManager, Platform, Pressable, StyleSheet, TextInputProps, View } from 'react-native';
 import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
-import { flexRow, inputTextAlign, textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -10,6 +10,9 @@ import { fonts } from '@/constants/fonts';
 import { AppText } from './AppText';
 import { AppTextInput } from './AppTextInput';
 import { AppIcon } from './AppIcon';
+import { useTu } from '@/i18n/useTu';
+import { useLocaleStore } from '@/store/localeStore';
+import { isRtlLanguage } from '@/i18n/locale';
 
 type Props = Omit<TextInputProps, 'secureTextEntry'> & {
   label?: string;
@@ -25,14 +28,19 @@ export function AppPasswordInput({
   prefixIcon,
   style,
   textAlign,
+  placeholder,
   onFocus,
   onBlur,
   ...props
 }: Props) {
   const c = useColors();
+  const tx = useTu();
   const { i18n } = useTranslation();
+  const language = useLocaleStore((s) => s.language);
+  const rtl = Platform.OS === 'web' ? isRtlLanguage(language) : I18nManager.isRTL;
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
+  const resolvedPlaceholder = typeof placeholder === 'string' ? tx(placeholder) : placeholder;
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const toggleLabel = lang.startsWith('fr')
     ? visible
@@ -45,6 +53,28 @@ export function AppPasswordInput({
       : visible
         ? 'إخفاء كلمة المرور'
         : 'إظهار كلمة المرور';
+
+  const startPad = prefixIcon ? spacing.xxl + spacing.md + 2 : spacing.md + 2;
+  const endPad = spacing.huge + spacing.sm;
+  const directionalPadding =
+    Platform.OS === 'web'
+      ? rtl
+        ? { paddingRight: startPad, paddingLeft: endPad }
+        : { paddingLeft: startPad, paddingRight: endPad }
+      : { paddingStart: startPad, paddingEnd: endPad };
+  const prefixPos =
+    Platform.OS === 'web'
+      ? rtl
+        ? { right: spacing.md + 2 }
+        : { left: spacing.md + 2 }
+      : { start: spacing.md + 2 };
+  const eyePos =
+    Platform.OS === 'web'
+      ? rtl
+        ? { left: spacing.xs + 2 }
+        : { right: spacing.xs + 2 }
+      : { end: spacing.xs + 2 };
+  const resolvedAlign = textAlign ?? (rtl ? 'right' : 'left');
 
   return (
     <View style={{ gap: 6 }}>
@@ -72,14 +102,15 @@ export function AppPasswordInput({
           {prefixIcon ? (
             <View
               pointerEvents="none"
-              style={{ position: 'absolute', start: spacing.md + 2, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}
+              style={[{ position: 'absolute', top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }, prefixPos]}
             >
               <AppIcon name={String(prefixIcon)} size={18} color={error ? c.danger : focused ? c.accent : c.textCaption} />
             </View>
           ) : null}
           <AppTextInput
+            placeholder={resolvedPlaceholder}
             placeholderTextColor={c.placeholder}
-            textAlign={textAlign ?? inputTextAlign}
+            textAlign={resolvedAlign}
             secureTextEntry={!visible}
             onFocus={(e) => {
               setFocused(true);
@@ -95,15 +126,14 @@ export function AppPasswordInput({
                 borderWidth: focused || Boolean(error) ? 1.5 : 1,
                 borderColor: error ? c.danger : focused ? c.focusRing : c.border,
                 borderRadius: radius.input,
-                paddingHorizontal: spacing.md + 2,
                 paddingVertical: spacing.sm + 2,
-                paddingStart: prefixIcon ? spacing.xxl + spacing.md + 2 : spacing.md + 2,
-                paddingEnd: spacing.huge + spacing.sm,
+                ...directionalPadding,
                 color: c.text,
                 backgroundColor: props.editable === false ? c.surfaceSecondary : c.surface,
                 fontSize: typography.body,
                 fontFamily: fonts.medium,
-                ...textStart,
+                writingDirection: rtl ? 'rtl' : 'ltr',
+                textAlign: resolvedAlign,
               },
               props.editable === false && { opacity: 0.76 },
               style,
@@ -115,7 +145,7 @@ export function AppPasswordInput({
             accessibilityLabel={toggleLabel}
             onPress={() => setVisible((v) => !v)}
             hitSlop={8}
-            style={styles.eyeButton}
+            style={[styles.eyeButton, eyePos]}
           >
             <AppIcon
               name={visible ? 'eyeOff' : 'eye'}
@@ -146,7 +176,6 @@ const styles = StyleSheet.create({
   },
   eyeButton: {
     position: 'absolute',
-    end: spacing.xs + 2,
     top: 0,
     bottom: 0,
     width: 40,

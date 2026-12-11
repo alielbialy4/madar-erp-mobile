@@ -104,9 +104,10 @@ function resolveKey(input: string): string | null {
 
 /**
  * Translate a UI string like the web: prefer i18n keys; also resolve
- * hardcoded Arabic that already exists in the shared locale dictionary.
+ * hardcoded Arabic that already exists in the shared locale dictionary,
+ * including common affixes ("+ ...", "... (N)", "N ...", "... · ...").
  */
-export function tu(input: string, options?: Record<string, unknown>): string {
+function translateAtom(input: string, options?: Record<string, unknown>): string {
   const key = resolveKey(input);
   if (!key) return input;
   const leadingWs = input.match(/^\s+/)?.[0] ?? '';
@@ -125,6 +126,76 @@ export function tu(input: string, options?: Record<string, unknown>): string {
     }
   }
   return wrap(out);
+}
+
+function translateSingleSegment(segment: string, options?: Record<string, unknown>): string {
+  const direct = translateAtom(segment, options);
+  if (activeLang() === 'ar' || !hasArabic(direct)) return direct;
+
+  const trimmed = segment.trim();
+  if (!trimmed) return segment;
+
+  // "+ قاعة جديدة" -> "+ New hall"
+  const plusMatch = trimmed.match(/^\+\s+(.+)$/);
+  if (plusMatch) {
+    const inner = translateSingleSegment(plusMatch[1]!, options);
+    if (inner !== plusMatch[1]) return `+ ${inner}`;
+  }
+
+  // "الطاولة *" -> "Table *"
+  const starMatch = trimmed.match(/^(.+?)\s*\*$/);
+  if (starMatch) {
+    const inner = translateSingleSegment(starMatch[1]!, options);
+    if (inner !== starMatch[1]) return `${inner} *`;
+  }
+
+  // "الكل (0)" or "تصفية متقدمة (2)" -> "All (0)"
+  const parenCount = trimmed.match(/^(.+?)\s*\((\d+)\)$/);
+  if (parenCount) {
+    const inner = translateSingleSegment(parenCount[1]!, options);
+    if (inner !== parenCount[1]) return `${inner} (${parenCount[2]})`;
+  }
+
+  // "7 فواتير ظاهرة" or "21 منتج في القائمة" -> "7 visible invoices"
+  const leadCount = trimmed.match(/^([\d.,]+)\s+(.+)$/);
+  if (leadCount) {
+    const inner = translateSingleSegment(leadCount[2]!, options);
+    if (inner !== leadCount[2]) return `${leadCount[1]} ${inner}`;
+  }
+
+  // "الأدوار: مدير" -> "Roles: Manager"
+  const colonMatch = trimmed.match(/^([^:：]+)[:：]\s*(.+)$/);
+  if (colonMatch) {
+    const lhs = translateAtom(colonMatch[1]!.trim(), options);
+    const rhs = translateSingleSegment(colonMatch[2]!.trim(), options);
+    if (lhs !== colonMatch[1]!.trim() || rhs !== colonMatch[2]!.trim()) {
+      return `${lhs}: ${rhs}`;
+    }
+  }
+
+  return direct;
+}
+
+export function tu(input: string, options?: Record<string, unknown>): string {
+  if (!input) return input;
+  const direct = translateSingleSegment(input, options);
+  if (activeLang() === 'ar' || !hasArabic(direct)) return direct;
+
+  if (input.includes(' · ')) {
+    const parts = input.split(' · ').map((part) => translateSingleSegment(part, options));
+    if (parts.some((p, i) => p !== input.split(' · ')[i])) {
+      return parts.join(' · ');
+    }
+  }
+
+  if (input.includes(' • ')) {
+    const parts = input.split(' • ').map((part) => translateSingleSegment(part, options));
+    if (parts.some((p, i) => p !== input.split(' • ')[i])) {
+      return parts.join(' • ');
+    }
+  }
+
+  return direct;
 }
 
 /** Drop cached reverse index after locale packs hot-reload in dev. */

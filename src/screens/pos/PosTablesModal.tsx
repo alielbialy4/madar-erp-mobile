@@ -398,6 +398,19 @@ export function PosTablesModal({
   }, [branchId, visible]);
 
   useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [visible, onClose]);
+
+  useEffect(() => {
     if (!visible) return;
     void getTableCartsRecord().then((map) => {
       const safe: TableCartsRecord = {};

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { hrAPI, type AttendanceStatus, type HrEmployee } from '@/api/hr';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppEmptyState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton, AppDatePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
@@ -13,6 +13,7 @@ import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { todayLocalDateString } from '@/utils/dateLocal';
 import { hasPermission } from '@/utils/permissions';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
 const STATUSES: AttendanceStatus[] = ['present', 'absent', 'late', 'half_day', 'leave', 'holiday'];
@@ -185,8 +186,7 @@ export function AttendanceTodayScreen({ navigation }: { navigation?: any }) {
           ) : null}
           <AppDatePicker label="التاريخ" value={date} onChange={(v) => setDate(v || todayLocalDateString())} clearable={false} required />
           <View style={styles.actionsRow}>
-            <AppButton title="اليوم" size="sm" variant="outline" onPress={() => setDate(todayLocalDateString())} />
-            <AppButton title="تحديث" size="sm" variant="outline" onPress={() => void load()} loading={loading} />
+            <AppButton title="اليوم" size="sm" variant="secondary" onPress={() => setDate(todayLocalDateString())} />
           </View>
         </>
       }
@@ -241,7 +241,7 @@ export function AttendanceTodayScreen({ navigation }: { navigation?: any }) {
           </MadarSection>
         ))}
         {!loading && rows.length === 0 ? (
-          <Text style={styles.empty}>لا يوجد عاملون مؤهلون لتسجيل الحضور في هذا الفرع.</Text>
+          <AppEmptyState title="لا يوجد عاملون مؤهلون لتسجيل الحضور في هذا الفرع" />
         ) : null}
       </ScrollView>
 
@@ -259,8 +259,7 @@ export function AttendanceTodayScreen({ navigation }: { navigation?: any }) {
 }
 
 const styles = StyleSheet.create({
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  actionsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
+  badgeRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
+  actionsRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
   rowBody: { gap: spacing.sm },
-  empty: { textAlign: 'center', paddingVertical: spacing.lg },
 });

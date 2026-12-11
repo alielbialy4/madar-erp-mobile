@@ -152,6 +152,24 @@ function hasMetricValue(metric?: { value?: number | null; state?: string } | nul
   return metric?.value != null && metric.state !== 'DATA_UNAVAILABLE' && Number.isFinite(Number(metric.value));
 }
 
+const DATA_HEALTH_STATE_AR: Record<string, string> = {
+  READY: 'جاهزة',
+  HEALTHY: 'سليمة',
+  PARTIAL: 'جزئية',
+  NEEDS_DATA: 'تحتاج بيانات',
+  DATA_UNAVAILABLE: 'غير متاحة',
+  UNKNOWN: 'غير محددة',
+};
+
+const DATA_HEALTH_CATEGORY_AR: Record<string, string> = {
+  sales_data: 'بيانات المبيعات',
+  historical_comparisons: 'المقارنات التاريخية',
+  product_cost_coverage: 'تغطية تكلفة المنتجات',
+  channel_coverage: 'تغطية قنوات البيع',
+  inventory_coverage: 'تغطية المخزون',
+  register_reconciliation: 'مطابقة الأدراج النقدية',
+};
+
 function formatSignedPct(pct?: number | null): string | null {
   if (pct == null || !Number.isFinite(pct)) return null;
   const sign = pct > 0 ? '+' : '';
@@ -712,11 +730,26 @@ export function IntelligenceScreen({
     [data?.sections?.channel_intelligence?.payload?.modes],
   );
   const branchRows = data?.sections?.branch_depth?.payload?.branches ?? [];
-  const topSelling = data?.sections?.product_movement?.payload?.top_selling ?? [];
-  const risingProducts = data?.sections?.product_movement?.payload?.rising ?? [];
-  const decliningProducts = data?.sections?.product_movement?.payload?.declining ?? [];
+  const menuPerformance = data?.sections?.product_movement?.payload?.menu_performance;
+  const topSelling =
+    (menuPerformance?.top_selling?.length ? menuPerformance.top_selling : null) ??
+    data?.sections?.product_movement?.payload?.top_selling ??
+    [];
+  const risingProducts =
+    (menuPerformance?.rising?.length ? menuPerformance.rising : null) ??
+    data?.sections?.product_movement?.payload?.rising ??
+    [];
+  const decliningProducts =
+    (menuPerformance?.declining?.length ? menuPerformance.declining : null) ??
+    data?.sections?.product_movement?.payload?.declining ??
+    [];
+  const categoryMovementMerged = [
+    ...(menuPerformance?.category_movement?.rising ?? []),
+    ...(menuPerformance?.category_movement?.declining ?? []),
+  ];
   const categoryMovements =
-    data?.sections?.product_movement?.payload?.menu_performance?.categories ??
+    (categoryMovementMerged.length ? categoryMovementMerged : null) ??
+    menuPerformance?.categories ??
     data?.sections?.product_movement?.payload?.categories ??
     [];
   const comparativeFindings =
@@ -1705,18 +1738,37 @@ export function IntelligenceScreen({
                       {t('intelligence.product.empty')}
                     </Text>
                   ) : (
-                    topSelling.map((p, idx) => (
-                      <DenseRow
-                        key={`${p.product_id ?? idx}`}
-                        primary={p.name || `#${p.product_id ?? idx + 1}`}
-                        secondary={p.quantity != null ? `${p.quantity} ×` : undefined}
-                        trailing={
-                          <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                            {p.net_sales != null ? money(p.net_sales) : '—'}
-                          </Text>
-                        }
-                      />
-                    ))
+                    topSelling.map((p, idx) => {
+                      const qty = p.quantity ?? p.current_quantity;
+                      const pct = formatSignedPct(p.percent_delta ?? p.quantity_change_percent);
+                      const secondaryParts: string[] = [];
+                      if (qty != null) secondaryParts.push(`${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t('intelligence.menuPerformance.units', { defaultValue: 'وحدة' })}`);
+                      if (p.orders_containing != null) secondaryParts.push(`${p.orders_containing} ${t('intelligence.hero.orders')}`);
+                      return (
+                        <DenseRow
+                          key={`top-${p.product_id ?? idx}-${idx}`}
+                          primary={p.name || `#${p.product_id ?? idx + 1}`}
+                          secondary={secondaryParts.length ? secondaryParts.join(' · ') : undefined}
+                          status={
+                            pct ? (
+                              <AppBadge
+                                label={pct}
+                                tone={((p.percent_delta ?? p.quantity_change_percent ?? 0) >= 0) ? 'success' : 'danger'}
+                              />
+                            ) : undefined
+                          }
+                          trailing={
+                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
+                              {p.net_sales != null
+                                ? money(p.net_sales)
+                                : qty != null
+                                  ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                                  : '—'}
+                            </Text>
+                          }
+                        />
+                      );
+                    })
                   )}
                 </MadarSurface>
 
@@ -1726,23 +1778,33 @@ export function IntelligenceScreen({
                       {t('intelligence.product.categoryMovement', { defaultValue: 'حركة التصنيفات' })}
                     </Text>
                     {categoryMovements.map((cat, idx) => {
-                      const pct = formatSignedPct(cat.percent_delta);
+                      const rawPct = cat.quantity_change_percent ?? cat.percent_delta;
+                      const pct = formatSignedPct(rawPct);
+                      const qty = cat.current_quantity ?? cat.quantity;
                       return (
                         <DenseRow
-                          key={`cat-mov-${cat.category_id ?? idx}`}
+                          key={`cat-mov-${cat.category_id ?? idx}-${idx}`}
                           primary={cat.category_name || cat.name || `#${idx + 1}`}
-                          secondary={cat.quantity != null ? `${cat.quantity} ×` : undefined}
+                          secondary={
+                            qty != null
+                              ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t('intelligence.menuPerformance.units', { defaultValue: 'وحدة' })}`
+                              : undefined
+                          }
                           status={
                             pct ? (
                               <AppBadge
                                 label={pct}
-                                tone={(cat.percent_delta ?? 0) >= 0 ? 'success' : 'danger'}
+                                tone={(rawPct ?? 0) >= 0 ? 'success' : 'danger'}
                               />
                             ) : undefined
                           }
                           trailing={
                             <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                              {cat.net_sales != null ? money(cat.net_sales) : '—'}
+                              {cat.net_sales != null
+                                ? money(cat.net_sales)
+                                : qty != null
+                                  ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                                  : '—'}
                             </Text>
                           }
                         />
@@ -1765,22 +1827,31 @@ export function IntelligenceScreen({
                       {risingProducts.length === 0 ? (
                         <Text style={{ fontSize: typography.caption, color: c.textMuted }}>—</Text>
                       ) : (
-                        risingProducts.map((p, idx) => (
-                          <DenseRow
-                            key={`rise-${p.product_id ?? idx}`}
-                            primary={p.name || `#${idx + 1}`}
-                            status={
-                              formatSignedPct(p.percent_delta) ? (
-                                <AppBadge label={formatSignedPct(p.percent_delta)!} tone="success" />
-                              ) : undefined
-                            }
-                            trailing={
-                              <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                                {p.net_sales != null ? money(p.net_sales) : '—'}
-                              </Text>
-                            }
-                          />
-                        ))
+                        risingProducts.map((p, idx) => {
+                          const qty = p.current_quantity ?? p.quantity;
+                          const pct = formatSignedPct(p.quantity_change_percent ?? p.percent_delta);
+                          return (
+                            <DenseRow
+                              key={`rise-${p.product_id ?? idx}-${idx}`}
+                              primary={p.name || `#${idx + 1}`}
+                              secondary={
+                                p.orders_containing != null
+                                  ? `${p.orders_containing} ${t('intelligence.hero.orders')}`
+                                  : undefined
+                              }
+                              status={pct ? <AppBadge label={pct} tone="success" /> : undefined}
+                              trailing={
+                                <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
+                                  {p.net_sales != null
+                                    ? money(p.net_sales)
+                                    : qty != null
+                                      ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                                      : '—'}
+                                </Text>
+                              }
+                            />
+                          );
+                        })
                       )}
                     </MadarSurface>
 
@@ -1791,22 +1862,31 @@ export function IntelligenceScreen({
                       {decliningProducts.length === 0 ? (
                         <Text style={{ fontSize: typography.caption, color: c.textMuted }}>—</Text>
                       ) : (
-                        decliningProducts.map((p, idx) => (
-                          <DenseRow
-                            key={`dec-${p.product_id ?? idx}`}
-                            primary={p.name || `#${idx + 1}`}
-                            status={
-                              formatSignedPct(p.percent_delta) ? (
-                                <AppBadge label={formatSignedPct(p.percent_delta)!} tone="danger" />
-                              ) : undefined
-                            }
-                            trailing={
-                              <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                                {p.net_sales != null ? money(p.net_sales) : '—'}
-                              </Text>
-                            }
-                          />
-                        ))
+                        decliningProducts.map((p, idx) => {
+                          const qty = p.current_quantity ?? p.quantity;
+                          const pct = formatSignedPct(p.quantity_change_percent ?? p.percent_delta);
+                          return (
+                            <DenseRow
+                              key={`dec-${p.product_id ?? idx}-${idx}`}
+                              primary={p.name || `#${idx + 1}`}
+                              secondary={
+                                p.orders_containing != null
+                                  ? `${p.orders_containing} ${t('intelligence.hero.orders')}`
+                                  : undefined
+                              }
+                              status={pct ? <AppBadge label={pct} tone="danger" /> : undefined}
+                              trailing={
+                                <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
+                                  {p.net_sales != null
+                                    ? money(p.net_sales)
+                                    : qty != null
+                                      ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                                      : '—'}
+                                </Text>
+                              }
+                            />
+                          );
+                        })
                       )}
                     </MadarSurface>
                   </View>
@@ -1879,11 +1959,17 @@ export function IntelligenceScreen({
                       </Text>
                       <AppBadge
                         label={
-                          dataHealthState === 'READY' || dataHealthState === 'HEALTHY'
-                            ? t('intelligence.attention.stableBadge', { defaultValue: 'سليمة' })
-                            : String(dataHealthState ?? 'معتمدة')
+                          dataHealthState
+                            ? t(`intelligence.dataHealth.state.${dataHealthState}`, {
+                                defaultValue: DATA_HEALTH_STATE_AR[String(dataHealthState)] ?? String(dataHealthState),
+                              })
+                            : t('intelligence.attention.stableBadge', { defaultValue: 'سليمة' })
                         }
-                        tone={dataHealthState === 'DATA_UNAVAILABLE' ? 'warning' : 'success'}
+                        tone={
+                          dataHealthState === 'READY' || dataHealthState === 'HEALTHY' || !dataHealthState
+                            ? 'success'
+                            : 'warning'
+                        }
                       />
                     </View>
                     {data?.coverage ? (
@@ -1893,27 +1979,41 @@ export function IntelligenceScreen({
                     ) : null}
                     {dataHealthCategories.length > 0 ? (
                       <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
-                        {dataHealthCategories.map((cat) => (
-                          <DenseRow
-                            key={cat.key}
-                            primary={t(`intelligence.dataHealth.categories.${cat.key}`, {
-                              defaultValue: cat.key.replace(/_/g, ' '),
-                            })}
-                            secondary={
-                              cat.explanation_key
-                                ? t(`intelligence.dataHealth.${cat.explanation_key}`, {
-                                    defaultValue: cat.explanation_key,
-                                  })
-                                : undefined
-                            }
-                            status={
-                              <AppBadge
-                                label={String(cat.state ?? 'READY')}
-                                tone={cat.state === 'READY' || cat.state === 'HEALTHY' ? 'success' : 'warning'}
-                              />
-                            }
-                          />
-                        ))}
+                        {dataHealthCategories.map((cat, idx) => {
+                          const catState = String(cat.state ?? 'READY');
+                          const explanation = cat.explanation_key
+                            ? t(cat.explanation_key, {
+                                defaultValue: t(`intelligence.dataHealth.${cat.explanation_key}`, {
+                                  defaultValue: '',
+                                }),
+                              })
+                            : '';
+                          const nextStep = cat.next_step_key
+                            ? t(cat.next_step_key, {
+                                defaultValue: t(`intelligence.dataHealth.${cat.next_step_key}`, {
+                                  defaultValue: '',
+                                }),
+                              })
+                            : '';
+                          const secondaryText = [explanation, nextStep].filter(Boolean).join(' · ') || undefined;
+                          return (
+                            <DenseRow
+                              key={`${cat.key}-${idx}`}
+                              primary={t(`intelligence.dataHealth.category.${cat.key}`, {
+                                defaultValue: DATA_HEALTH_CATEGORY_AR[cat.key] ?? cat.key.replace(/_/g, ' '),
+                              })}
+                              secondary={secondaryText}
+                              status={
+                                <AppBadge
+                                  label={t(`intelligence.dataHealth.state.${catState}`, {
+                                    defaultValue: DATA_HEALTH_STATE_AR[catState] ?? catState,
+                                  })}
+                                  tone={catState === 'READY' || catState === 'HEALTHY' ? 'success' : 'warning'}
+                                />
+                              }
+                            />
+                          );
+                        })}
                       </View>
                     ) : null}
                   </MadarSurface>

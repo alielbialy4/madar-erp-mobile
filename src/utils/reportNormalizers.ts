@@ -403,6 +403,38 @@ const REPORT_CODE_LABELS_AR: Record<string, string> = {
   PHYSICAL_REGISTER_PLAN_REQUIRED: 'يتطلب إعداد أجهزة الكاشير الفعلية',
   DEVICE_VERSION_OPERATOR_CONFIRMATION_REQUIRED: 'يتطلب تأكيد تحديث إصدار الأجهزة',
   DEVICE_LOCAL_OFFLINE_CONFIRMATION_REQUIRED: 'يتطلب تأكيد مزامنة الأجهزة المحلية',
+  ACTIVE_REGISTERS_REQUIRED: 'لا توجد نقاط بيع نشطة مهيأة للفرع',
+  REGISTER_CONFIGURATION_INCOMPLETE: 'يتطلب استكمال إعداد نقاط البيع',
+  READY: 'جاهز',
+  OK: 'سليم',
+  LINKED: 'مربوط',
+  UNLINKED: 'غير مربوط',
+  MISSING: 'غير مربوط',
+  NOT_CONFIGURED: 'غير مهيأ',
+  CONFIRMED: 'مؤكد',
+  UNCONFIRMED: 'يتطلب تأكيد',
+  UNKNOWN: 'غير محدد',
+  feature_enabled: 'ميزة تعدد الأجهزة غير مفعّلة',
+  migrations_current: 'يتطلب تطبيق ترقيات قاعدة البيانات',
+  no_open_shift: 'توجد وردية مفتوحة حالياً',
+  no_open_sessions: 'توجد جلسات درج مفتوحة',
+  active_registers: 'يجب تعريف نقطة بيع نشطة واحدة على الأقل',
+  unique_drawers: 'يوجد درج نقدي مشترك بين أكثر من نقطة بيع',
+  session_owned_offline_failed: 'توجد طلبات أوفلاين فاشلة مرتبطة بجلسة',
+  session_owned_offline_pending: 'توجد طلبات أوفلاين معلّقة مرتبطة بجلسة',
+  permissions_ready: 'يتطلب منح صلاحيات فتح الجلسات للكاشير',
+  frontend_version: 'يتطلب تحديث إصدار واجهة الويب',
+  mobile_version: 'يتطلب تحديث إصدار تطبيق الجوال',
+  attribution_audit_clean: 'توجد حركات تاريخية غير مسندة لجلسة',
+  reconciliation_reviews_clear: 'توجد مراجعات تسوية مفتوحة',
+  legacy_vault_financial_account_ready: 'خزينة الفرع مربوطة وجاهزة',
+  legacy_vault_financial_account_missing: 'خزينة الفرع غير مربوطة بحساب مالي',
+  legacy_vault_financial_account_invalid: 'ربط خزينة الفرع بالحساب المالي غير صالح',
+  legacy_vault_financial_account_ledger_mismatch: 'فرق رصيد بين خزينة الفرع ودفتر الحساب المالي',
+  legacy_vault_link_conflict: 'تعارض في ربط خزينة الفرع بالحساب المالي',
+  legacy_vault_balance_review_required: 'يتطلب مراجعة رصيد خزينة الفرع',
+  legacy_vault_empty_link_repair: 'يتطلب إصلاح ربط خزينة الفرع',
+  legacy_vault_compatibility_required: 'يتطلب توافق خزينة الفرع مع الحساب المالي',
 };
 
 export function displayLoyaltyDescription(raw: unknown): string {
@@ -452,7 +484,7 @@ function formatReportHourSlot(raw: unknown): string | null {
   return `${pad(num)} – ${pad((num + 1) % 24)}`;
 }
 
-function translateReportCode(raw: unknown, fallback: string): string {
+export function translateReportCode(raw: unknown, fallback: string): string {
   if (raw === null || raw === undefined || raw === '') return tu(fallback);
   if (typeof raw === 'object') {
     const obj = raw as Record<string, unknown>;
@@ -527,7 +559,14 @@ export function formatRowField(
       row.amount;
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'count') {
-    raw = row.sale_count ?? row.refund_count ?? row.employees_paid ?? row.orders_count ?? row.orders;
+    raw =
+      row.payment_count ??
+      row.expense_count ??
+      row.sale_count ??
+      row.refund_count ??
+      row.employees_paid ??
+      row.orders_count ??
+      row.orders;
   }
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'orders_count' || field.key === 'orders')) {
     raw = row.orders ?? row.orders_count ?? row.sale_count ?? row.count;
@@ -554,6 +593,23 @@ export function formatRowField(
   }
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'remaining_balance' || field.key === 'remaining_amount' || field.key === 'remaining')) {
     raw = row.remaining ?? row.remaining_amount ?? row.current_balance ?? row.balance;
+  }
+  const isOpenShiftRow =
+    ('opened_at' in row || 'starting_cash' in row || 'opening_cash' in row) &&
+    !row.closed_at &&
+    row.status !== 'closed';
+  if (
+    isOpenShiftRow &&
+    (field.key === 'actual_cash' ||
+      field.key === 'discrepancy' ||
+      field.key === 'total_shortage' ||
+      field.key === 'total_overage' ||
+      field.key === 'closed_at')
+  ) {
+    return '—';
+  }
+  if (isOpenShiftRow && field.key === 'expected_cash' && (raw === undefined || raw === null || raw === '')) {
+    return '—';
   }
   if (field.key === 'discrepancy') {
     if (

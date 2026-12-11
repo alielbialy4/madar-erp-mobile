@@ -6,7 +6,13 @@ import type { ReportDefinition, ReportFilters } from '@/reports/types';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateToLocalDateString } from '@/utils/dateLocal';
-import { metricValue, normalizeMetrics, reportPagination, reportSummary } from '@/utils/reportNormalizers';
+import {
+  metricValue,
+  normalizeMetrics,
+  reportPagination,
+  reportSummary,
+  translateReportCode,
+} from '@/utils/reportNormalizers';
 
 export function buildReportQueryParams(
   definition: ReportDefinition,
@@ -376,13 +382,13 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
         ? data
         : undefined;
     return normalizeMetrics({
-      health: first?.health ?? summary.health ?? '—',
-      risk: first?.risk ?? summary.risk ?? '—',
-      mode: first?.mode ?? summary.mode ?? '—',
+      ...summary,
+      health: translateReportCode(first?.health ?? summary.health, '—'),
+      risk: translateReportCode(first?.risk ?? summary.risk, '—'),
+      mode: translateReportCode(first?.mode ?? summary.mode, '—'),
       registers: first?.registers ?? summary.registers ?? 0,
       open_sessions: first?.open_sessions ?? summary.open_sessions ?? 0,
       pending_server_offline: first?.pending_server_offline ?? summary.pending_server_offline ?? 0,
-      ...summary,
     });
   }
   if (definition.id === 'low-stock') {

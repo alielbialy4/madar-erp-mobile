@@ -179,6 +179,64 @@ function resolveInitialTab(raw?: string): FinancialReportTabKey {
   return LEGACY_SLUG_TO_TAB[raw] ?? 'overview';
 }
 
+const FALLBACK_COLUMN_LABELS_AR: Record<string, string> = {
+  net_operating_result: 'صافي النتيجة التشغيلية',
+  cogs: 'تكلفة البضاعة المباعة',
+  cogs_computed_raw: 'تكلفة البضاعة المحسوبة (خام)',
+  gross_profit: 'مجمل الربح',
+  gross_margin_pct: 'نسبة مجمل الربح %',
+  operating_expenses_paid: 'المصروفات التشغيلية المدفوعة',
+  payroll_expense_paid: 'مصروفات الرواتب المدفوعة',
+  profitability_status: 'حالة احتساب الربحية',
+  cogs_status: 'حالة تكلفة البضاعة',
+  opening_book1_differs_from_physical_float: 'اختلاف الرصيد الدفتري الافتتاحي عن العهدة الفعلية',
+  book1_adjustment_deferred: 'تأجيل تسوية الدفتر المالي (FIN-1)',
+  global_liquidity_change_excluding_internal_transfers: 'صافي تغيّر السيولة (بدون التحويلات الداخلية)',
+  accounting_limitation: 'ملاحظة محاسبية',
+  sales_revenue_net_of_refunds: 'صافي إيراد المبيعات بعد المرتجعات',
+  sales_gross: 'إجمالي المبيعات',
+  gross_sales: 'إجمالي المبيعات',
+  refunds: 'المرتجعات',
+  refunds_total: 'إجمالي المرتجعات',
+  net_sales: 'صافي المبيعات',
+  period_activity_net_sales: 'صافي مبيعات نشاط الفترة',
+  tax_excluded: 'الضريبة المستبعدة',
+  cogs_missing_lines: 'أسطر مبيعات بدون تكلفة',
+  cogs_note: 'ملاحظة تكلفة البضاعة',
+  card_processing_fees: 'رسوم تحصيل البطاقات',
+  loan_interest: 'فوائد القروض والتمويل',
+  excluded: 'بنود مستبعدة من قائمة الدخل التشغيلية',
+  purchases_total: 'إجمالي المشتريات',
+  purchases_paid: 'المدفوع للمشتريات',
+  purchases_outstanding: 'المتبقي للموردين',
+};
+
+const FALLBACK_VALUE_LABELS_AR: Record<string, string> = {
+  available: 'متاح',
+  unavailable: 'غير متاح',
+  unverified: 'غير متحقق',
+  returned: 'مرتجع',
+  partially_returned: 'مرتجع جزئياً',
+  normal: 'طبيعي',
+  deferred: 'مؤجل للمراجعة',
+  applied: 'مطبّق',
+  posted: 'مرحّل',
+  completed: 'مكتمل',
+  pending: 'قيد الانتظار',
+  open: 'مفتوحة',
+  closed: 'مغلقة',
+  active: 'نشط',
+  inactive: 'غير نشط',
+  reconciled: 'تمت المطابقة',
+  cache_mismatch: 'اختلاف في الرصيد المخزن مؤقتاً',
+  capital_contribution: 'مساهمات رأس المال',
+  owner_drawing: 'مسحوبات الملاك',
+  loan_principal: 'أصل القروض',
+  internal_transfers: 'التحويلات الداخلية',
+  opening_balances: 'الأرصدة الافتتاحية',
+  delivery_collection: 'تحصيلات التوصيل',
+};
+
 function humanize(value: string): string {
   return value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -320,13 +378,15 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
 
   const unavailableLabel = t('reports.metrics.unavailable', { defaultValue: 'غير متاح' });
 
+  const isArabic = (i18n.language || 'ar').startsWith('ar');
+
   const displayValue = useCallback(
     (value: unknown, column?: string): string => {
       if (column && UNAVAILABLE_METRIC_KEYS.has(column) && isMetricUnavailable(value)) {
         return unavailableLabel;
       }
       if (value == null || value === '') return '—';
-      if (typeof value === 'boolean') return value ? '✓' : '—';
+      if (typeof value === 'boolean') return value ? (isArabic ? 'نعم' : '✓') : (isArabic ? 'لا' : '—');
       if (typeof value === 'object') return JSON.stringify(value);
       const text = String(value);
       if (/^-?\d+(\.\d+)?$/.test(text)) {
@@ -335,14 +395,23 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
           return parsed.toLocaleString(i18n.language || 'ar', { maximumFractionDigits: 4 });
         }
       }
+      if (isArabic) {
+        const normalized = text.trim().toLowerCase();
+        if (FALLBACK_VALUE_LABELS_AR[normalized]) {
+          return FALLBACK_VALUE_LABELS_AR[normalized];
+        }
+      }
       return text;
     },
-    [i18n.language, unavailableLabel],
+    [i18n.language, isArabic, unavailableLabel],
   );
 
   const colLabel = useCallback(
-    (col: string) => t(`financialReports.columns.${col}`, { defaultValue: humanize(col) }),
-    [t],
+    (col: string) =>
+      t(`financialReports.columns.${col}`, {
+        defaultValue: (isArabic && FALLBACK_COLUMN_LABELS_AR[col]) || humanize(col),
+      }),
+    [isArabic, t],
   );
 
   const displayRowValue = useCallback(
@@ -352,7 +421,9 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
         return t(`financialReports.sections.${value}`, { defaultValue: humanize(value) });
       }
       if (column === 'metric' && typeof value === 'string') {
-        return t(`financialReports.columns.${value}`, { defaultValue: humanize(value) });
+        return t(`financialReports.columns.${value}`, {
+          defaultValue: (isArabic && FALLBACK_COLUMN_LABELS_AR[value]) || humanize(value),
+        });
       }
       if ((column === 'payment_method' || column === 'group') && typeof value === 'string') {
         return t(`financialReports.paymentMethods.${value}`, {
@@ -384,7 +455,10 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
         return t(`reports.cashDrawer.direction.${value}`, { defaultValue: String(value) });
       }
       if ((column === 'status' || column === 'reconciliation_status') && typeof value === 'string') {
-        return t(`financialReports.status.${value}`, { defaultValue: humanize(value) });
+        const norm = value.trim().toLowerCase();
+        return t(`financialReports.status.${value}`, {
+          defaultValue: (isArabic && FALLBACK_VALUE_LABELS_AR[norm]) || humanize(value),
+        });
       }
       if (column === 'value' && row.metric === 'source' && value === 'sales + refunds documents') {
         return t('financialReports.sources.salesAndRefundDocuments', { defaultValue: String(value) });
@@ -415,7 +489,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       }
       return displayValue(value, column === 'value' && typeof row.metric === 'string' ? row.metric : column);
     },
-    [active, displayValue, t],
+    [active, displayValue, isArabic, t],
   );
 
   const rows = useMemo<Record<string, unknown>[]>(() => {
@@ -450,7 +524,17 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       if (typeof payload === 'object' && !Array.isArray(payload)) {
         return Object.entries(payload as Record<string, unknown>).map(([key, val]) => ({
           metric: key,
-          value: Array.isArray(val) ? val.join(', ') : typeof val === 'object' && val !== null ? JSON.stringify(val) : val,
+          value: Array.isArray(val)
+            ? val
+                .map((item) =>
+                  isArabic && typeof item === 'string' && FALLBACK_VALUE_LABELS_AR[item.trim().toLowerCase()]
+                    ? FALLBACK_VALUE_LABELS_AR[item.trim().toLowerCase()]
+                    : String(item),
+                )
+                .join('، ')
+            : typeof val === 'object' && val !== null
+              ? JSON.stringify(val)
+              : val,
         }));
       }
       return [];
@@ -489,7 +573,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       return [];
     }
     return [];
-  }, [active, payload]);
+  }, [active, isArabic, payload]);
 
   const columns = useMemo(
     () =>
@@ -535,7 +619,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       return Object.entries(payload.summary as Record<string, unknown>);
     }
     return [];
-  }, [active, payload]);
+  }, [active, isArabic, payload]);
 
   const limitationBanner = useMemo<string | null>(() => {
     if (!payload) return null;
@@ -761,13 +845,13 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
 
                   return (
                     <View
-                      key={String(
+                      key={`${String(
                         row.id ??
                           row.account_id ??
                           row.transfer_group_id ??
                           (row.section ? `${String(row.section)}:${String(row.metric ?? rowIndex)}` : row.metric) ??
-                          rowIndex,
-                      )}
+                          'row',
+                      )}-${rowIndex}`}
                       style={[styles.rowCard, rowIndex === rows.length - 1 && { borderBottomWidth: 0 }]}
                     >
                       <View style={styles.rowHeader}>

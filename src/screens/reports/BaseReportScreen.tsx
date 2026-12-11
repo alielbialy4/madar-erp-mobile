@@ -187,6 +187,13 @@ function BaseReportScreenContent({
     });
   }, [definition.clientFilter, definition.sections, filters.search, filters.status, payload]);
 
+  const missingRequiredFilter =
+    (definition.requiredFilter === 'branch' && !filters.branch_id) ||
+    (definition.requiredFilter === 'product' && !filters.product_id) ||
+    (definition.requiredFilter === 'category' && !filters.category_id)
+      ? definition.requiredFilter
+      : null;
+
   const hasRows = sectionsContent.some((s) => s.rows.length > 0);
 
   if (!allowed) {
@@ -225,7 +232,39 @@ function BaseReportScreenContent({
       exportActions={<ReportExportActions definition={definition} filters={filters} />}
     >
       {loading && !payload ? <AppLoadingState /> : null}
-      {error && !payload ? <AppErrorState message={error} onRetry={() => void refresh()} /> : null}
+      {missingRequiredFilter && !payload ? (
+        <View style={{ gap: spacing.md, alignItems: 'center' }}>
+          <AppEmptyState
+            title={
+              missingRequiredFilter === 'branch'
+                ? 'اختر فرعاً محدداً لعرض التقرير'
+                : missingRequiredFilter === 'product'
+                  ? 'اختر منتجاً لعرض التقرير'
+                  : 'اختر تصنيفاً لعرض التقرير'
+            }
+            message={
+              error ??
+              (missingRequiredFilter === 'branch'
+                ? 'هذا التقرير يعمل على مستوى الفرع. افتح التصفية لاختيار الفرع المطلوب.'
+                : 'افتح التصفية لاختيار المحدد المطلوب لعرض البيانات.')
+            }
+          />
+          <AppButton
+            title={
+              missingRequiredFilter === 'branch'
+                ? 'اختيار الفرع'
+                : missingRequiredFilter === 'product'
+                  ? 'اختيار المنتج'
+                  : 'اختيار التصنيف'
+            }
+            variant="primary"
+            icon={<MaterialIcons name="tune" size={16} color={c.onPrimary} />}
+            onPress={() => setFilterOpen(true)}
+          />
+        </View>
+      ) : error && !payload ? (
+        <AppErrorState message={error} onRetry={() => void refresh()} />
+      ) : null}
       {payload ? (
         missingBudget ? (
           <View style={{ gap: spacing.md }}>

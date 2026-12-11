@@ -1,6 +1,6 @@
 import type { ReportDefinition, ReportGroupId, ReportHubItem, ReportId } from './types';
 import { extractData } from '@/utils/data';
-import { reportRows, reportSummary } from '@/utils/reportNormalizers';
+import { reportRows, reportSummary, translateReportCode } from '@/utils/reportNormalizers';
 
 const productReturnFields = [
   { key: 'product_name', label: 'المنتج', format: 'text' as const, primary: true },
@@ -1633,8 +1633,10 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_payment_method']),
         fields: [
           { key: 'payment_method', label: 'طريقة الدفع', format: 'badge', primary: true },
-          { key: 'count', label: 'العدد', format: 'number' },
+          { key: 'payment_count', label: 'عدد الدفعات', format: 'number' },
+          { key: 'expense_count', label: 'عدد السندات', format: 'number' },
           { key: 'total', label: 'المبلغ', format: 'money' },
+          { key: 'share_pct', label: 'الحصة %', format: 'percent' },
         ],
       },
       {
@@ -1642,9 +1644,12 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         title: 'حسب حساب الدفع',
         extractRows: (p) => reportRows(p, ['by_payment_source']),
         fields: [
-          { key: 'account_name', label: 'الحساب المالي', format: 'text', primary: true },
-          { key: 'count', label: 'العدد', format: 'number' },
+          { key: 'source_name', label: 'الحساب المالي', format: 'text', primary: true },
+          { key: 'payment_method', label: 'طريقة الدفع', format: 'badge' },
+          { key: 'payment_count', label: 'عدد الدفعات', format: 'number' },
+          { key: 'expense_count', label: 'عدد السندات', format: 'number' },
           { key: 'total', label: 'المبلغ', format: 'money' },
+          { key: 'share_pct', label: 'الحصة %', format: 'percent' },
         ],
       },
       {
@@ -1653,8 +1658,10 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_branch']),
         fields: [
           { key: 'branch_name', label: 'الفرع', format: 'text', primary: true },
-          { key: 'count', label: 'العدد', format: 'number' },
+          { key: 'payment_count', label: 'عدد الدفعات', format: 'number' },
+          { key: 'expense_count', label: 'عدد السندات', format: 'number' },
           { key: 'total', label: 'المبلغ', format: 'money' },
+          { key: 'share_pct', label: 'الحصة %', format: 'percent' },
         ],
       },
       {
@@ -2902,10 +2909,16 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
             const vaultFa = row.vault_fa as Record<string, unknown> | null | undefined;
             const blockers = Array.isArray(row.operator_blockers)
               ? row.operator_blockers
-                  .map((b) => BLOCKER_LABELS_AR[String(b)] ?? String(b))
+                  .map((b) => {
+                    const key = String(b);
+                    if (key.startsWith('register_drawer_')) {
+                      return `مشكلة ربط درج نقطة البيع (${key.replace('register_drawer_', '')})`;
+                    }
+                    return BLOCKER_LABELS_AR[key] ?? translateReportCode(key, key);
+                  })
                   .join('، ') || 'لا يوجد'
               : row.operator_blockers
-                ? String(row.operator_blockers)
+                ? translateReportCode(row.operator_blockers, String(row.operator_blockers))
                 : 'لا يوجد';
             const reconciliationText = !rec
               ? 'غير مطبق'
@@ -2924,10 +2937,13 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
               branch_name: row.branch_name ?? '—',
               reconciliation_summary: reconciliationText,
               attribution_summary: attributionText,
-              vault_fa_status: vaultFa ? String(vaultFa.code ?? vaultFa.state ?? (vaultFa.ok ? 'جاهز' : 'مراجعة')) : '—',
+              vault_fa_status: vaultFa
+                ? translateReportCode(vaultFa.code ?? vaultFa.state ?? (vaultFa.ok ? 'جاهز' : 'مراجعة'), '—')
+                : '—',
               blockers_summary: blockers,
               device_local_label:
-                BLOCKER_LABELS_AR[String(row.device_local_status ?? '')] ?? String(row.device_local_status ?? '—'),
+                BLOCKER_LABELS_AR[String(row.device_local_status ?? '')] ??
+                translateReportCode(row.device_local_status, '—'),
             };
           });
         },
@@ -2937,7 +2953,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
           { key: 'branch_name', label: 'الفرع', format: 'text', primary: true },
           { key: 'health', label: 'الصحة', format: 'badge' },
           { key: 'risk', label: 'المخاطر', format: 'badge' },
-          { key: 'mode', label: 'الوضع', format: 'text' },
+          { key: 'mode', label: 'الوضع', format: 'badge' },
           { key: 'registers', label: 'الأجهزة', format: 'number' },
           { key: 'open_sessions', label: 'الجلسات المفتوحة', format: 'number' },
           { key: 'open_reconciliation_reviews', label: 'مراجعات تسوية مفتوحة', format: 'number' },

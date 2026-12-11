@@ -57,6 +57,48 @@ const RAW_ROLE_LABELS_AR: Record<string, string> = {
   product: 'منتج',
 };
 
+const UNIT_LABELS_AR: Record<string, string> = {
+  piece: 'قطعة',
+  pieces: 'قطعة',
+  pcs: 'قطعة',
+  pc: 'قطعة',
+  unit: 'وحدة',
+  kg: 'كجم',
+  kilogram: 'كجم',
+  kilograms: 'كجم',
+  g: 'جم',
+  gm: 'جم',
+  gram: 'جم',
+  grams: 'جم',
+  l: 'لتر',
+  liter: 'لتر',
+  litre: 'لتر',
+  liters: 'لتر',
+  ml: 'مل',
+  milliliter: 'مل',
+  box: 'صندوق',
+  pack: 'عبوة',
+  packet: 'عبوة',
+  bottle: 'زجاجة',
+  can: 'علبة',
+  bag: 'كيس',
+  portion: 'حصة',
+  serving: 'حصة',
+};
+
+function localizeUnitRow(item: unknown): Record<string, unknown> {
+  const row = (item ?? {}) as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...row };
+  for (const key of ['unit', 'base_unit', 'unit_name'] as const) {
+    if (typeof next[key] === 'string') {
+      const trimmed = (next[key] as string).trim();
+      const mapped = UNIT_LABELS_AR[trimmed] ?? UNIT_LABELS_AR[trimmed.toLowerCase()];
+      if (mapped) next[key] = mapped;
+    }
+  }
+  return next;
+}
+
 export function normalizeRawMaterialsReport(payload: unknown, tab: string, previous?: TabbedReportData | null): TabbedReportData {
   const root = unwrapPayload(payload);
   const rawByRole = Array.isArray(root.by_role) ? root.by_role : (previous?.by_role ?? []);
@@ -69,6 +111,7 @@ export function normalizeRawMaterialsReport(payload: unknown, tab: string, previ
       stock_value: row.stock_value ?? row.total_value ?? 0,
     };
   });
+  const rawRows = Array.isArray(root.rows) ? root.rows : (previous?.rows ?? []);
   return {
     meta: {
       tab: root.meta && typeof root.meta === 'object' ? (root.meta as Record<string, unknown>).tab ?? tab : tab,
@@ -80,7 +123,7 @@ export function normalizeRawMaterialsReport(payload: unknown, tab: string, previ
     by_role: byRole,
     by_supplier: Array.isArray(root.by_supplier) ? root.by_supplier : (previous?.by_supplier ?? []),
     daily: Array.isArray(root.daily) ? root.daily : (previous?.daily ?? []),
-    rows: Array.isArray(root.rows) ? root.rows : (previous?.rows ?? []),
+    rows: rawRows.map(localizeUnitRow),
     pagination: normalizePagination(root, previous?.pagination),
   };
 }
@@ -88,6 +131,18 @@ export function normalizeRawMaterialsReport(payload: unknown, tab: string, previ
 export function normalizeRecipesReport(payload: unknown, tab: string, previous?: TabbedReportData | null): TabbedReportData {
   const root = unwrapPayload(payload);
   const meta = (root.meta ?? {}) as Record<string, unknown>;
+  const rawDaily = Array.isArray(root.daily) ? root.daily : (previous?.daily ?? []);
+  const daily = rawDaily.map((item) => {
+    const row = (item ?? {}) as Record<string, unknown>;
+    const resolvedCost = row.total_cost ?? row.cost ?? row.consumed_cost ?? 0;
+    return {
+      ...row,
+      total_cost: resolvedCost,
+      cost: row.cost ?? resolvedCost,
+    };
+  });
+  const rawRows = Array.isArray(root.rows) ? root.rows : (previous?.rows ?? []);
+  const rawByIngredient = Array.isArray(root.by_ingredient) ? root.by_ingredient : (previous?.by_ingredient ?? []);
   return {
     meta: {
       tab: meta.tab ?? tab,
@@ -99,9 +154,9 @@ export function normalizeRecipesReport(payload: unknown, tab: string, previous?:
     summary: (root.summary as Record<string, unknown>) ?? previous?.summary ?? {},
     comparison: normalizeComparison(root, previous),
     by_product: Array.isArray(root.by_product) ? root.by_product : (previous?.by_product ?? []),
-    by_ingredient: Array.isArray(root.by_ingredient) ? root.by_ingredient : (previous?.by_ingredient ?? []),
-    daily: Array.isArray(root.daily) ? root.daily : (previous?.daily ?? []),
-    rows: Array.isArray(root.rows) ? root.rows : (previous?.rows ?? []),
+    by_ingredient: rawByIngredient.map(localizeUnitRow),
+    daily,
+    rows: rawRows.map(localizeUnitRow),
     pagination: normalizePagination(root, previous?.pagination),
   };
 }

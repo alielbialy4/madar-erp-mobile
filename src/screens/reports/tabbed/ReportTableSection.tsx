@@ -64,7 +64,7 @@ export function ReportTableSection({
       {rows.map((row, index) => {
         const seq = (page - 1) * perPage + index + 1;
         return (
-          <MadarSurface key={String(row.id ?? row.product_id ?? `${page}-${index}`)} style={{ gap: spacing.sm }}>
+          <MadarSurface key={`${String(row.id ?? row.product_id ?? 'row')}-${page}-${index}`} style={{ gap: spacing.sm }}>
             <View style={{ ...flexRow, justifyContent: 'space-between' }}>
               <AppText style={{ color: c.textMuted, ...textLtr }}>#{seq}</AppText>
             </View>

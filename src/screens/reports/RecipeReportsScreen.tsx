@@ -85,7 +85,7 @@ export function RecipeReportsScreen({ navigation, route }: Props) {
           title: 'التكلفة اليومية',
           dataKey: 'daily' as const,
           labelKey: 'date',
-          valueKey: 'cost',
+          valueKey: 'total_cost',
           valueFormat: 'money' as const,
         },
       ];

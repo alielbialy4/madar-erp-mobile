@@ -233,13 +233,130 @@ export type IntelligenceOverviewData = {
     product_movement?: {
       state?: string;
       payload?: {
-        top_selling?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; orders_containing?: number | null; percent_delta?: number | null }>;
-        rising?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
-        declining?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
-        categories?: Array<{ category_id?: string | number; name?: string; category_name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
+        top_selling?: Array<{
+          product_id?: string | number;
+          name?: string;
+          net_sales?: number | null;
+          quantity?: number | null;
+          current_quantity?: number | null;
+          previous_quantity?: number | null;
+          quantity_change?: number | null;
+          quantity_change_percent?: number | null;
+          orders_containing?: number | null;
+          percent_delta?: number | null;
+        }>;
+        rising?: Array<{
+          product_id?: string | number;
+          name?: string;
+          net_sales?: number | null;
+          quantity?: number | null;
+          current_quantity?: number | null;
+          previous_quantity?: number | null;
+          quantity_change?: number | null;
+          quantity_change_percent?: number | null;
+          orders_containing?: number | null;
+          percent_delta?: number | null;
+        }>;
+        declining?: Array<{
+          product_id?: string | number;
+          name?: string;
+          net_sales?: number | null;
+          quantity?: number | null;
+          current_quantity?: number | null;
+          previous_quantity?: number | null;
+          quantity_change?: number | null;
+          quantity_change_percent?: number | null;
+          orders_containing?: number | null;
+          percent_delta?: number | null;
+        }>;
+        categories?: Array<{
+          category_id?: string | number;
+          name?: string;
+          category_name?: string;
+          net_sales?: number | null;
+          quantity?: number | null;
+          current_quantity?: number | null;
+          previous_quantity?: number | null;
+          quantity_change_percent?: number | null;
+          percent_delta?: number | null;
+        }>;
         menu_performance?: {
-          categories?: Array<{ category_id?: string | number; name?: string; category_name?: string; net_sales?: number | null; quantity?: number | null; percent_delta?: number | null }>;
-          products?: Array<{ product_id?: string | number; name?: string; net_sales?: number | null; quantity?: number | null; orders_containing?: number | null; rank?: number | null; rank_delta?: number | null; percent_delta?: number | null }>;
+          top_selling?: Array<{
+            product_id?: string | number;
+            name?: string;
+            net_sales?: number | null;
+            quantity?: number | null;
+            current_quantity?: number | null;
+            orders_containing?: number | null;
+            percent_delta?: number | null;
+            quantity_change_percent?: number | null;
+          }>;
+          rising?: Array<{
+            product_id?: string | number;
+            name?: string;
+            net_sales?: number | null;
+            quantity?: number | null;
+            current_quantity?: number | null;
+            previous_quantity?: number | null;
+            quantity_change?: number | null;
+            quantity_change_percent?: number | null;
+            orders_containing?: number | null;
+            percent_delta?: number | null;
+          }>;
+          declining?: Array<{
+            product_id?: string | number;
+            name?: string;
+            net_sales?: number | null;
+            quantity?: number | null;
+            current_quantity?: number | null;
+            previous_quantity?: number | null;
+            quantity_change?: number | null;
+            quantity_change_percent?: number | null;
+            orders_containing?: number | null;
+            percent_delta?: number | null;
+          }>;
+          category_movement?: {
+            rising?: Array<{
+              category_id?: string | number;
+              name?: string;
+              category_name?: string;
+              net_sales?: number | null;
+              quantity?: number | null;
+              current_quantity?: number | null;
+              quantity_change_percent?: number | null;
+              percent_delta?: number | null;
+            }>;
+            declining?: Array<{
+              category_id?: string | number;
+              name?: string;
+              category_name?: string;
+              net_sales?: number | null;
+              quantity?: number | null;
+              current_quantity?: number | null;
+              quantity_change_percent?: number | null;
+              percent_delta?: number | null;
+            }>;
+          } | null;
+          categories?: Array<{
+            category_id?: string | number;
+            name?: string;
+            category_name?: string;
+            net_sales?: number | null;
+            quantity?: number | null;
+            current_quantity?: number | null;
+            quantity_change_percent?: number | null;
+            percent_delta?: number | null;
+          }>;
+          products?: Array<{
+            product_id?: string | number;
+            name?: string;
+            net_sales?: number | null;
+            quantity?: number | null;
+            orders_containing?: number | null;
+            rank?: number | null;
+            rank_delta?: number | null;
+            percent_delta?: number | null;
+          }>;
         } | null;
       } | null;
     };

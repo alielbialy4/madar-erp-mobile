@@ -110,7 +110,7 @@ export function ReportListCards({ section, rows, onNavigate }: Props) {
           const target = section.drillDown ? section.drillDown(row) : null;
           return (
             <ReportDataRow
-              key={`${section.id}-${String(row.id ?? row.product_id ?? index)}`}
+              key={`${section.id}-${String(row.id ?? row.product_id ?? 'row')}-${index}`}
               row={row}
               fields={section.fields}
               titleKey={section.titleKey}

@@ -82,7 +82,9 @@ export function FinancialValue({
         numeric
         translate={false}
         numberOfLines={1}
-        style={[textStyle(LEVEL_PRESET[level]), { color }]}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        style={[textStyle(LEVEL_PRESET[level]), { color, flexShrink: 1 }]}
       >
         {display}
       </AppText>

@@ -650,9 +650,10 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
   }
 
   const hasData = comprehensive != null;
-  const periodLabel = filters.all_time
-    ? t('reports.common.allPeriods', { defaultValue: 'كل الفترات' })
-    : `${filters.from_date} → ${filters.to_date}`;
+  const periodLabel =
+    filters.all_time || (!filters.from_date && !filters.to_date)
+      ? t('reports.common.allPeriods', { defaultValue: 'كل الفترات' })
+      : `${filters.from_date} → ${filters.to_date}`;
 
   const headerRight = (
     <View style={styles.headerActions}>
@@ -757,28 +758,28 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
             <MetricBlock
               label={t('reports.metrics.netRevenue')}
               value={money(heroMetrics.netRevenue)}
-              level="B"
+              level="C"
               tone="positive"
               style={styles.heroCell}
             />
             <MetricBlock
               label={t('reports.metrics.netProfit')}
               value={heroMetrics.netProfit === null ? unavailableLabel : money(heroMetrics.netProfit)}
-              level="B"
+              level="C"
               tone={heroMetrics.netProfit !== null && heroMetrics.netProfit < 0 ? 'negative' : 'positive'}
               style={styles.heroCell}
             />
             <MetricBlock
               label={t('reports.metrics.salesCount')}
               value={numberText(heroMetrics.orders)}
-              level="B"
+              level="C"
               tone="info"
               style={styles.heroCell}
             />
             <MetricBlock
               label={t('reports.metrics.profitMargin')}
               value={heroMetrics.margin === null ? unavailableLabel : `${heroMetrics.margin.toFixed(1)}%`}
-              level="B"
+              level="C"
               tone="info"
               style={styles.heroCell}
             />
@@ -881,8 +882,10 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
 
           {comprehensive?.period ? (
             <AppText translate={false} style={styles.periodFooter}>
-              {t('reports.overview.period')}: {String(comprehensive.period.from_date ?? '')} —{' '}
-              {String(comprehensive.period.to_date ?? '')}
+              {t('reports.overview.period')}:{' '}
+              {comprehensive.period.from_date || comprehensive.period.to_date
+                ? `${String(comprehensive.period.from_date ?? '')} — ${String(comprehensive.period.to_date ?? '')}`
+                : t('reports.common.allPeriods', { defaultValue: 'كل الفترات' })}
               {comprehensive.branch_id ? '' : ` · ${t('reports.overview.allBranches')}`}
             </AppText>
           ) : null}
@@ -1000,7 +1003,7 @@ function createStyles(c: AppColors, tablet: boolean) {
     heroCell: {
       flexBasis: (tablet ? '23.5%' : '47.5%') as `${number}%`,
       flexGrow: 1,
-      minWidth: tablet ? 170 : 140,
+      minWidth: tablet ? 200 : 145,
     },
     pmRow: {
       ...flexRow,

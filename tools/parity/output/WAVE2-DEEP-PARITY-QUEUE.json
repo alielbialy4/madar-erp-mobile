@@ -1,0 +1,113 @@
+{
+  "campaign": "MADAR Mobile Wave 2 — Exhaustive Missing Feature Recovery, Historical Web Change Analysis, Report-by-Report Reconstruction & Deep Business Logic Parity",
+  "updated_at": "2026-12-11T11:22:00Z",
+  "baseline_shas": {
+    "web_front": "a710c765c6252c25ce8a96b86f6d0f839552294d",
+    "backend_madar_back": "f41ad616f22d990bd3a7cf1a0ba95943bd52ddc5",
+    "mobile_start": "6de5f6868cf72ac6f8a838b10750b629f70f66f0"
+  },
+  "batches": [
+    {
+      "id": "Batch A",
+      "title": "Historical Web and Backend change discovery across all 4 domain clusters",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "Batch B",
+      "title": "Core report engine, Executive Overview (16 endpoints), 20-tab Financial Accounts, Saved & Legacy 10-tab reports",
+      "status": "BROWSER EXERCISED",
+      "commit": "d89bc272"
+    },
+    {
+      "id": "Batch C",
+      "title": "Sales, Revenue, Returns, Marketing, Financial & Accounting modular reports",
+      "status": "BROWSER EXERCISED",
+      "commit": "d89bc272"
+    },
+    {
+      "id": "Batch D",
+      "title": "Inventory, 4-tab Raw Materials, 6-tab Recipe Costing, Manufacturing, Purchasing & Supplier reports",
+      "status": "BROWSER EXERCISED",
+      "commit": "d89bc272"
+    },
+    {
+      "id": "Batch E",
+      "title": "Restaurant, Dining, Delivery, Register, Shift & Multi-Register Rollout reports",
+      "status": "BROWSER EXERCISED",
+      "commit": "d89bc272"
+    },
+    {
+      "id": "Batch F",
+      "title": "Dashboard (/dashboard/home + 3 branch modes), Editorial Intelligence (5 workspaces), Sales Targets & Commissions",
+      "status": "BROWSER EXERCISED",
+      "commit": "a5474591"
+    },
+    {
+      "id": "Batch G",
+      "title": "Financial architecture, Card Settlements, card-clearing POS routing, drawer session isolation & FIN-1 shift close",
+      "status": "BROWSER EXERCISED",
+      "commit": "068f20b4"
+    },
+    {
+      "id": "Batch H",
+      "title": "POS pricing (defines_base_price, manual discount cap, Sales Channels V1, layaway), supervised Offline recovery, Delivery V2, Dining/Waiter, Ordering V1 & KDS",
+      "status": "BROWSER EXERCISED",
+      "commit": "d584f678"
+    },
+    {
+      "id": "Batch I",
+      "title": "Catalog (sellable semi_finished preservation, JSON PUT option_groups clear, brand, EAN-13), Inventory & Posted Purchase editing + timeline",
+      "status": "BROWSER EXERCISED",
+      "commit": "6c38a3a3"
+    },
+    {
+      "id": "Batch J",
+      "title": "HR Employees vs System Users (/mcp/users) split, 7-category Payroll adjustments & payment reversal, Marketing, Settings, ViewModeGuard & RBAC",
+      "status": "BROWSER EXERCISED",
+      "commit": "6c38a3a3"
+    },
+    {
+      "id": "Batch K",
+      "title": "Cross-cutting API client boolean/blob/FormData/JSON contract alignment & operational ledgers",
+      "status": "BROWSER EXERCISED",
+      "commit": "6c38a3a3"
+    },
+    {
+      "id": "Batch L",
+      "title": "Side-by-side Web vs Mobile browser verification (Passes L-1 & L-2), 3-way bcmath MySQL reconciliation & final polish closure",
+      "status": "BROWSER EXERCISED",
+      "browser_passes": [
+        "ff750b45-568e-4a82-a90b-03ed50c8f51f (Pass L-1: Reports, Dashboard, Intelligence & Saved Reports side-by-side)",
+        "d4479255-d12d-4eec-924d-579cec32b999 (Pass L-2: Re-verified 8 Pass L-1 polish fixes + Cross-Client Purchase/Product/HR/Finance/Settings/ViewMode workflows)"
+      ]
+    }
+  ],
+  "independent_reconciliation_2026": {
+    "tenant": "mobile-phase02-qa-20261208",
+    "finalized_issued_sales_count": 316,
+    "finalized_gross_tax_inclusive": "61064.97",
+    "finalized_net_recognized_ex_tax": "51856.55",
+    "finalized_net_tax_after_refunds": "5336.61",
+    "completed_sales_only_count": 286,
+    "completed_sales_only_total": "45269.99",
+    "completed_refunds_count": 30,
+    "completed_refunds_total": "3871.81",
+    "purchases_count": 28,
+    "purchases_total": "32529.10",
+    "purchase_returns_count": 12,
+    "purchase_returns_total": "3310.50",
+    "paid_expenses_cash_basis": "2635.00",
+    "active_financial_accounts_balance": "78666.52",
+    "inventory_positive_on_hand_valuation": "997218.54",
+    "recipe_consumption_cost": "3299.18",
+    "driver_settlements_count": 17,
+    "driver_settlements_received_total": "1893.28",
+    "open_shifts": 3,
+    "closed_shifts": 21
+  },
+  "remaining_limitations": [
+    "Physical ESC/POS, Bluetooth, TCP, and AirPrint hardware printing certification remains deferred to physical Android/iOS device testing (native printing engines preserved intact).",
+    "Native Android/iOS OS-level document picker / share sheet acceptance and full CI / automated certification suites remain deferred per Rapid Development Mode rules.",
+    "Intentionally dormant platform flags preserved disabled: Offline V2 issuance, historical service-charge recovery flags, Sales Channel V2/V3 rollout flags, and plan-disabled intelligence_targets on tenants without that plan feature."
+  ]
+}

@@ -10,6 +10,7 @@ import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useBranchStore } from '@/store/branchStore';
 import { useLocaleStore } from '@/store/localeStore';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
@@ -68,6 +69,7 @@ export function GlobalDashboardView({
   const c = useColors();
   const { hasFeature } = usePermissions();
   const inventoryEnabled = hasFeature('inventory');
+  const storeBranches = useBranchStore((s) => s.branches);
   const language = useLocaleStore((s) => s.language);
   const copy =
     language === 'en'
@@ -174,12 +176,20 @@ export function GlobalDashboardView({
   const monthExpenses = Number(overview.month_expenses ?? 0);
   const hasHomeParity = Boolean(homeData?.sales?.kpis);
 
+  const activeBranchesCount = Number(
+    homeData?.operational?.branch_count ??
+      homeData?.operational?.branch_performance?.length ??
+      overview.branches_count ??
+      storeBranches.filter((b) => (b as { is_active?: boolean }).is_active !== false).length ??
+      0,
+  );
+
   const scopeBadges = (
     <>
       <DashboardScopePill variant="hero" label={copy.globalScope} dotColor={c.info} />
       <DashboardScopePill
         variant="hero"
-        label={`${numberText(overview.branches_count ?? 0)} ${copy.activeBranches}`}
+        label={`${numberText(activeBranchesCount)} ${copy.activeBranches}`}
         dotColor={c.accent}
       />
     </>

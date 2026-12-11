@@ -38,7 +38,7 @@ const PAYMENT_OPTIONS = [
   { label: 'إنستا باي', value: 'instapay' },
   { label: 'آجل / حساب عميل', value: 'credit' },
   { label: 'مقسم', value: 'split' },
-  { label: 'تقسيط (Layaway)', value: 'layaway' },
+  { label: 'تقسيط', value: 'layaway' },
   { label: 'بوابة دفع', value: 'payment_gateway' },
 ];
 

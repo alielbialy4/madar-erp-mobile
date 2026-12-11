@@ -164,7 +164,7 @@ export function PosTopBar({
           showLabels={false}
           showSeparators={false}
           include={
-            splitStatusRow
+            width < 1100
               ? {
                   search: false,
                   sync: false,

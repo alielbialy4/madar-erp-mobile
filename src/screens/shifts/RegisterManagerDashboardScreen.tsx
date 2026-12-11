@@ -48,9 +48,10 @@ export function RegisterManagerDashboardScreen({
   route,
 }: {
   navigation: any;
-  route?: { params?: { shiftId?: string } };
+  route?: { params?: { shiftId?: string; branchId?: string } };
 }) {
   const routeShiftId = route?.params?.shiftId ?? '';
+  const routeBranchId = route?.params?.branchId ?? '';
   const user = useAuthStore((state) => state.user);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const viewMode = useBranchStore((state) => state.viewMode);
@@ -93,22 +94,34 @@ export function RegisterManagerDashboardScreen({
     }
   }, [activeBranch?.id, canView, routeShiftId, viewMode]);
 
+  const selectedShiftRow = useMemo(
+    () => availableShifts.find((s) => s.id === selectedShiftId) ?? null,
+    [availableShifts, selectedShiftId],
+  );
+  const selectedShiftBranchId =
+    selectedShiftRow?.branch_id ??
+    (selectedShiftRow?.branch as { id?: string } | undefined)?.id ??
+    (routeBranchId || activeBranch?.id || undefined);
+
   const loadDashboard = useCallback(async () => {
     if (!canView || !selectedShiftId) {
       setData(null);
       return;
     }
+    if (!selectedShiftBranchId) {
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      setData(await posRegistersAPI.getManagerDashboard(selectedShiftId));
+      setData(await posRegistersAPI.getManagerDashboard(selectedShiftId, selectedShiftBranchId));
     } catch (err) {
       setError(normalizeApiError(err).message);
       setData(null);
     } finally {
       setLoading(false);
     }
-  }, [canView, selectedShiftId]);
+  }, [canView, selectedShiftBranchId, selectedShiftId]);
 
   useEffect(() => {
     void loadShiftsAndPick();
@@ -125,11 +138,6 @@ export function RegisterManagerDashboardScreen({
         label: `${s.branch?.name ?? '—'} · #${s.shift_no ?? '—'} · ${s.user?.name ?? '—'} · ${dateText(s.opened_at)}`,
       })),
     [availableShifts],
-  );
-
-  const selectedShiftRow = useMemo(
-    () => availableShifts.find((s) => s.id === selectedShiftId) ?? null,
-    [availableShifts, selectedShiftId],
   );
 
   if (!canView) {
@@ -259,7 +267,11 @@ export function RegisterManagerDashboardScreen({
                       }
                       onPress={
                         r.current_session
-                          ? () => navigation.navigate('RegisterSessionDetail', { id: r.current_session!.uuid })
+                          ? () =>
+                              navigation.navigate('RegisterSessionDetail', {
+                                id: r.current_session!.uuid,
+                                branchId: selectedShiftBranchId,
+                              })
                           : undefined
                       }
                     />
@@ -315,7 +327,12 @@ export function RegisterManagerDashboardScreen({
                             )}
                           </View>
                         }
-                        onPress={() => navigation.navigate('RegisterSessionDetail', { id: s.uuid })}
+                        onPress={() =>
+                          navigation.navigate('RegisterSessionDetail', {
+                            id: s.uuid,
+                            branchId: selectedShiftBranchId,
+                          })
+                        }
                       />
                     );
                   })}

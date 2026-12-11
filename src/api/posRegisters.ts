@@ -253,8 +253,11 @@ export const posRegistersAPI = {
     (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/unpair`, undefined, branchConfig(branchId))).data.data,
   readiness: async (branchId?: string) =>
     (await apiClient.get<One<Record<string, unknown>>>('/multi-register/readiness', branchConfig(branchId))).data.data,
-  openSession: async (id: string, payload: { opening_cash: string; idempotency_key?: string; print_sequence_start?: number }) =>
-    (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload)).data.data,
+  openSession: async (
+    id: string,
+    payload: { opening_cash: string; idempotency_key?: string; print_sequence_start?: number },
+    branchId?: string,
+  ) => (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload, branchConfig(branchId))).data.data,
   closeSession: async (
     sessionId: string,
     payload: {
@@ -263,19 +266,21 @@ export const posRegistersAPI = {
       has_local_pending_cash?: boolean
       idempotency_key?: string
     },
-  ) => (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/close`, payload)).data.data,
+    branchId?: string,
+  ) => (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/close`, payload, branchConfig(branchId))).data.data,
   forceCloseSession: async (
     sessionId: string,
     payload: { closing_counted_cash: string; reason: string; idempotency_key?: string },
+    branchId?: string,
   ) =>
-    (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/force-close`, payload)).data
+    (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/force-close`, payload, branchConfig(branchId))).data
       .data,
-  getSession: async (sessionId: string) =>
-    (await apiClient.get<One<MobileRegisterSession>>(`/register-sessions/${sessionId}`)).data.data,
-  getShiftSessionSummary: async (shiftId: string) =>
-    (await apiClient.get(`/shifts/${shiftId}/register-sessions/summary`)).data.data,
-  getManagerDashboard: async (shiftId: string) =>
-    (await apiClient.get<One<RegisterManagerDashboard>>(`/shifts/${shiftId}/register-manager-dashboard`)).data.data,
+  getSession: async (sessionId: string, branchId?: string) =>
+    (await apiClient.get<One<MobileRegisterSession>>(`/register-sessions/${sessionId}`, branchConfig(branchId))).data.data,
+  getShiftSessionSummary: async (shiftId: string, branchId?: string) =>
+    (await apiClient.get(`/shifts/${shiftId}/register-sessions/summary`, branchConfig(branchId))).data.data,
+  getManagerDashboard: async (shiftId: string, branchId?: string) =>
+    (await apiClient.get<One<RegisterManagerDashboard>>(`/shifts/${shiftId}/register-manager-dashboard`, branchConfig(branchId))).data.data,
   listReconciliationAdjustments: async (status: 'open' | 'all' | 'resolved' = 'open', params?: { shift_id?: string }) =>
     (await apiClient.get<One<{ items: RegisterReconciliationAdjustment[]; open_count: number }>>(
       '/register-reconciliation-adjustments',

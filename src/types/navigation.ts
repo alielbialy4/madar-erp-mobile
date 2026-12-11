@@ -111,9 +111,9 @@ export type MoreStackParamList = {
   VaultTransactions: undefined;
   VaultTransactionDetail: { id: string };
    ShiftManagement: undefined;
-   RegisterManagerDashboard: undefined;
+   RegisterManagerDashboard: { shiftId?: string; branchId?: string } | undefined;
    RegisterReconciliation: undefined;
-   RegisterSessionDetail: { id: string };
+   RegisterSessionDetail: { id: string; branchId?: string };
   Expenses: undefined;
   ExpenseCreate: undefined;
   ExpenseDetail: { id: number; embedded?: boolean };

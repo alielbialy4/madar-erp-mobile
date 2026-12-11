@@ -201,16 +201,28 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
     vaultsAPI
       .list({ active_only: true })
       .then((res) => {
-        const list = extractArray<Record<string, unknown>>(res);
+        const shiftVaultStr = shift.vault_id ? String(shift.vault_id) : '';
+        const list = extractArray<Record<string, unknown>>(res).filter(
+          (v) => String(v.id ?? '') !== shiftVaultStr,
+        );
         setVaults(list);
-        const preferred = shift.vault_id ? String(shift.vault_id) : null;
+        if (list.length === 0) {
+          setDepositVaultId(null);
+          setDepositFollowsActual(false);
+          setDepositAmount('0');
+          return;
+        }
         setDepositVaultId((prev) => {
           if (prev && list.some((v) => String(v.id) === prev)) return prev;
-          if (preferred && list.some((v) => String(v.id) === preferred)) return preferred;
           return list[0]?.id ? String(list[0].id) : null;
         });
       })
-      .catch(() => setVaults([]));
+      .catch(() => {
+        setVaults([]);
+        setDepositVaultId(null);
+        setDepositFollowsActual(false);
+        setDepositAmount('0');
+      });
   }, [visible, shift?.drawer_ledger_enabled, shift?.vault_id]);
 
   const closeTotals = summary?.totals;
@@ -486,43 +498,55 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
               value={actualCash}
               onChangeText={(v) => {
                 setActualCash(v);
-                if (shift?.drawer_ledger_enabled && depositFollowsActual) {
+                if (shift?.drawer_ledger_enabled && depositFollowsActual && vaults.length > 0 && depositVaultId) {
                   setDepositAmount(v);
                 }
               }}
               placeholder="0.00"
             />
             {shift?.drawer_ledger_enabled ? (
-              <>
-                <AppText style={{ ...textStart, fontWeight: '700', marginTop: spacing.sm }}>
-                  إيداع النقد المعدود إلى الخزنة
+              vaults.length > 0 ? (
+                <>
+                  <AppText style={{ ...textStart, fontWeight: '700', marginTop: spacing.sm }}>
+                    إيداع النقد المعدود إلى الخزنة
+                  </AppText>
+                  <AppText style={{ ...textStart, opacity: 0.75, fontSize: 12 }}>
+                    إغلاق الوردية يتم بإيداع فقط (نمط Till) — اترك المبلغ 0 لإبقاء النقد في خزنة الوردية الحالية.
+                  </AppText>
+                  <AppInput
+                    label="مبلغ الإيداع إلى الخزنة"
+                    keyboardType="decimal-pad"
+                    value={depositAmount}
+                    onChangeText={(v) => {
+                      setDepositFollowsActual(false);
+                      setDepositAmount(v);
+                    }}
+                    placeholder="0.00"
+                  />
+                  <AppSelect
+                    label="خزنة الإيداع"
+                    value={depositVaultId}
+                    onChange={(nextVaultId) => {
+                      setDepositVaultId(nextVaultId);
+                      if (!nextVaultId) {
+                        setDepositFollowsActual(false);
+                        setDepositAmount('0');
+                      }
+                    }}
+                    options={[
+                      { value: '', label: 'بدون تحويل — إبقاء الرصيد في خزنة الوردية' },
+                      ...vaults.map((v) => ({
+                        value: String(v.id),
+                        label: String(v.name ?? v.id),
+                      })),
+                    ]}
+                  />
+                </>
+              ) : (
+                <AppText style={{ ...textStart, opacity: 0.75, fontSize: 12, marginTop: spacing.xs }}>
+                  لا توجد خزنة وجهة منفصلة في هذا الفرع؛ سيبقى الرصيد النقدي في خزنة الوردية الحالية.
                 </AppText>
-                <AppText style={{ ...textStart, opacity: 0.75, fontSize: 12 }}>
-                  إغلاق الوردية يتم بإيداع فقط (نمط Till) — السحب من الخزنة غير متاح عند الإغلاق.
-                </AppText>
-                <AppInput
-                  label="مبلغ الإيداع إلى الخزنة"
-                  keyboardType="decimal-pad"
-                  value={depositAmount}
-                  onChangeText={(v) => {
-                    setDepositFollowsActual(false);
-                    setDepositAmount(v);
-                  }}
-                  placeholder="0.00"
-                />
-                <AppSelect
-                  label="خزنة الإيداع"
-                  value={depositVaultId}
-                  onChange={setDepositVaultId}
-                  options={[
-                    { value: '', label: 'اختر خزنة الإيداع' },
-                    ...vaults.map((v) => ({
-                      value: String(v.id),
-                      label: String(v.name ?? v.id),
-                    })),
-                  ]}
-                />
-              </>
+              )
             ) : null}
             <AppInput
               label={needsCloseReasonUi ? 'ملاحظات (مطلوبة)' : 'ملاحظات'}

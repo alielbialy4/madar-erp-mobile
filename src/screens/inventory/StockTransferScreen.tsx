@@ -44,6 +44,7 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
+  const contextReady = useBranchStore((s) => s.contextReady);
   const branches = useBranchStore((s) => s.branches);
   const switchBranch = useBranchStore((s) => s.switchBranch);
   const isGlobalView = viewMode === 'global';
@@ -128,8 +129,9 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
   }, []);
 
   useEffect(() => {
+    if (!contextReady) return;
     void loadWarehouses();
-  }, [loadWarehouses, viewMode, activeBranchId]);
+  }, [loadWarehouses, viewMode, activeBranchId, contextReady]);
 
   const addProduct = (product: { id: number; name?: string }) => {
     const key = stockCountLineKey(product.id, null, null);

@@ -229,11 +229,25 @@ function schedulePostCheckoutPrint(
 }
 
 function resolveDefaultWarehouseId(catalog: import('@/types/api').PosCatalog): string | null {
-  const settings = catalog.settings as Record<string, unknown> | undefined;
-  if (settings?.default_warehouse_id != null && String(settings.default_warehouse_id).trim() !== '') {
-    return String(settings.default_warehouse_id);
+  const warehouseList = Array.isArray(catalog.warehouses) ? catalog.warehouses : [];
+  const activeBranchWarehouseId = (useBranchStore.getState().activeBranch as { warehouse_id?: string | null } | null)?.warehouse_id;
+  if (
+    activeBranchWarehouseId &&
+    String(activeBranchWarehouseId).trim() !== '' &&
+    (warehouseList.length === 0 || warehouseList.some((w) => String(w.id) === String(activeBranchWarehouseId)))
+  ) {
+    return String(activeBranchWarehouseId);
   }
-  const first = catalog.warehouses?.[0]?.id;
+  const settings = catalog.settings as Record<string, unknown> | undefined;
+  const candidate =
+    settings?.default_warehouse_id != null ? String(settings.default_warehouse_id).trim() : '';
+  if (
+    candidate !== '' &&
+    (warehouseList.length === 0 || warehouseList.some((w) => String(w.id) === candidate))
+  ) {
+    return candidate;
+  }
+  const first = warehouseList[0]?.id;
   return first != null ? String(first) : null;
 }
 
@@ -523,11 +537,23 @@ export const usePosStore = create<PosState>((set, get) => ({
     const clientUuid = extras?.clientUuid ?? createUuid();
     const shiftId = extras?.shiftId ?? get().openShiftId;
     const warehouseId = extras?.warehouseId ?? get().defaultWarehouseId;
+    const activeBranchObj = useBranchStore.getState().activeBranch;
+    const effectiveRegisterMode = String(
+      (activeBranchObj?.settings as Record<string, unknown> | undefined)?.register_mode ??
+        (settings as Record<string, unknown> | null | undefined)?.register_mode ??
+        'legacy_shared_drawer',
+    );
     const { getSelectedPosRegisterId, getActiveRegisterSessionId } = await import(
       '@/services/storage/registerSessionContext'
     );
-    const posRegisterId = extras?.posRegisterId ?? (await getSelectedPosRegisterId());
-    const registerSessionId = extras?.registerSessionId ?? (await getActiveRegisterSessionId());
+    const posRegisterId =
+      effectiveRegisterMode === 'multi_register'
+        ? extras?.posRegisterId ?? (await getSelectedPosRegisterId())
+        : null;
+    const registerSessionId =
+      effectiveRegisterMode === 'multi_register'
+        ? extras?.registerSessionId ?? (await getActiveRegisterSessionId())
+        : null;
 
     const cashTendered =
       paymentType === 'cash'

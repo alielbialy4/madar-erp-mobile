@@ -201,7 +201,19 @@ export function PosTabletTopBar({
           compact
           showLabels={false}
           showSeparators={false}
-          include={{ search: false, sync: false, notifications: true }}
+          include={
+            width < 1240
+              ? {
+                  search: false,
+                  sync: false,
+                  fullscreen: false,
+                  language: false,
+                  theme: false,
+                  user: false,
+                  notifications: true,
+                }
+              : { search: false, sync: false, notifications: true }
+          }
         />
 
         {menuActions.length > 0 ? (

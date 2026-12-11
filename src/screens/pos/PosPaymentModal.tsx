@@ -423,6 +423,14 @@ export function PosPaymentModal({
   );
   const requiresAccount = ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType);
   const isElectronicMethod = ['card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType);
+
+  useEffect(() => {
+    if (!visible || !isElectronicMethod) return;
+    const normalizedDue = Math.max(0, Math.round(cashDue * 100) / 100);
+    if (Math.abs((Number(paid) || 0) - normalizedDue) > 0.009 || paid.trim() === '') {
+      onPaidChange(String(normalizedDue));
+    }
+  }, [visible, isElectronicMethod, cashDue, paid, onPaidChange]);
   const cashUnderpaid =
     paymentType === 'cash' && paid.trim() !== '' && (Number(paid) || 0) + 0.01 < cashDue;
   const electronicMismatch =

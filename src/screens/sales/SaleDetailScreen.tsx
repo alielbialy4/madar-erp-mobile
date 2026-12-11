@@ -21,7 +21,9 @@ import { extractArray, extractData } from '@/utils/data';
 import { saleTimelineEvents } from '@/utils/saleTimeline';
 import { paymentTypeLabel } from '@/utils/paymentLabels';
 import { saleStatusBadgeTone, saleStatusLabel } from '@/utils/saleStatus';
-import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
+import { loadSaleReceiptPreviewPayload, printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
+import { PosReceiptPreviewSheet } from '@/screens/pos/PosReceiptPreviewSheet';
+import type { ReceiptPrintPayload } from '@/types/printing';
 import { registerMoneyContextFields, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { useBranchStore } from '@/store/branchStore';
 import { spacing } from '@/constants/spacing';
@@ -139,6 +141,8 @@ export function SaleDetail({
   const [settling, setSettling] = useState(false);
 
   const [splitOpen, setSplitOpen] = useState(false);
+  const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
+  const [receiptPreviewPayload, setReceiptPreviewPayload] = useState<ReceiptPrintPayload | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [timeline, setTimeline] = useState<Record<string, unknown>[]>([]);
@@ -167,16 +171,42 @@ export function SaleDetail({
     return () => { mounted = false; };
   }, [id]);
 
+  const openReceiptPreview = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await loadSaleReceiptPreviewPayload(id, { isReprint: true });
+      if (!res.ok) {
+        setMessage(res.message);
+        return;
+      }
+      setReceiptPreviewPayload(res.payload);
+      setReceiptPreviewOpen(true);
+    } catch (err) {
+      setMessage(normalizeApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const printReceipt = async () => {
-    if (!branchId) {
-      setMessage('يجب اختيار فرع قبل الطباعة');
+    const effectiveBranch =
+      branchId ||
+      String((currentSaleRef.current as { branch_id?: string | null } | null)?.branch_id ?? '') ||
+      String((currentSaleRef.current as { branch?: { id?: string | null } } | null)?.branch?.id ?? '');
+    if (!effectiveBranch) {
+      await openReceiptPreview();
       return;
     }
     setBusy(true);
     setMessage(null);
     try {
-      const result = await printSaleReceiptLocal(id, branchId, { isReprint: true });
-      setMessage(result.ok ? result.message : result.message);
+      const result = await printSaleReceiptLocal(id, effectiveBranch, { isReprint: true });
+      setMessage(result.message);
+      if (!result.ok && result.payload) {
+        setReceiptPreviewPayload(result.payload);
+        setReceiptPreviewOpen(true);
+      }
     } catch (err) {
       setMessage(normalizeApiError(err).message);
     } finally {
@@ -347,6 +377,7 @@ export function SaleDetail({
           { label: 'الحالة', value: (item) => saleStatusLabel(item.status) },
           { label: 'الإجمالي', value: (item) => money(item.total ?? 0) },
           { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
+          { label: 'ملاحظات', value: (item) => String((item as { notes?: string | null }).notes || '—') },
         ]}
       >
         {(sale, actions) => {
@@ -382,6 +413,7 @@ export function SaleDetail({
             ) : null}
             <QuickActionBar
               actions={[
+                { id: 'preview', label: 'معاينة الإيصال', icon: 'receipt', onPress: () => void openReceiptPreview() },
                 { id: 'print', label: 'طباعة', icon: 'printer', onPress: () => void printReceipt() },
                 ...(canCollectPayment
                   ? [{
@@ -435,16 +467,45 @@ export function SaleDetail({
                 {(sale.items ?? []).length === 0 ? (
                   <Text style={{ ...textStart, padding: 16 }}>لا توجد أصناف</Text>
                 ) : (
-                  sale.items?.map((item, index) => (
-                    <FinancialRow
-                      key={String(item.id ?? index)}
-                      primary={String((item.product as any)?.name ?? item.product_name ?? 'صنف')}
-                      secondary={`الكمية: ${numberText(item.quantity)} · السعر: ${money(item.unit_price)}`}
-                      amount={Number(item.subtotal ?? Number(item.quantity ?? 0) * Number(item.unit_price ?? 0))}
-                      currency="ج.م"
-                      showDivider={index < (sale.items?.length ?? 0) - 1}
-                    />
-                  ))
+                  sale.items?.map((item, index) => {
+                    const rec = item as Record<string, unknown>;
+                    const unitObj = rec.unit as { name?: string | null } | undefined;
+                    const unitName = String(rec.unit_name ?? unitObj?.name ?? '').trim();
+                    const variantObj = rec.variant as { name?: string | null; sku?: string | null } | undefined;
+                    const variantName = String(rec.variant_name ?? variantObj?.name ?? variantObj?.sku ?? '').trim();
+                    const rawOptions = Array.isArray(rec.selected_options)
+                      ? rec.selected_options
+                      : Array.isArray(rec.options)
+                        ? rec.options
+                        : Array.isArray(rec.modifiers)
+                          ? rec.modifiers
+                          : [];
+                    const optionLabels = (rawOptions as Record<string, unknown>[])
+                      .map((opt) => {
+                        const name = String(opt.option_name ?? opt.name ?? opt.title ?? '').trim();
+                        const price = Number(opt.price_delta ?? opt.price ?? opt.unit_price ?? 0);
+                        if (!name) return null;
+                        return price > 0 ? `${name} (+${money(price)})` : name;
+                      })
+                      .filter(Boolean);
+                    const itemNote = String(rec.notes ?? rec.note ?? '').trim();
+                    const secondaryParts = [
+                      `الكمية: ${numberText(item.quantity)}${unitName ? ` ${unitName}` : ''} · السعر: ${money(item.unit_price)}`,
+                      variantName ? `المتغير: ${variantName}` : null,
+                      optionLabels.length > 0 ? `الإضافات: ${optionLabels.join('، ')}` : null,
+                      itemNote ? `ملاحظة: ${itemNote}` : null,
+                    ].filter(Boolean);
+                    return (
+                      <FinancialRow
+                        key={String(item.id ?? index)}
+                        primary={String((item.product as any)?.name ?? item.product_name ?? 'صنف')}
+                        secondary={secondaryParts.join('\n')}
+                        amount={Number(item.subtotal ?? Number(item.quantity ?? 0) * Number(item.unit_price ?? 0))}
+                        currency="ج.م"
+                        showDivider={index < (sale.items?.length ?? 0) - 1}
+                      />
+                    );
+                  })
                 )}
               </MadarSurface>
             </MadarSection>
@@ -635,6 +696,12 @@ export function SaleDetail({
         onConfirm={refund}
         onCancel={() => setConfirmOpen(false)}
         loading={busy}
+      />
+
+      <PosReceiptPreviewSheet
+        visible={receiptPreviewOpen}
+        receipt={receiptPreviewPayload}
+        onClose={() => setReceiptPreviewOpen(false)}
       />
     </>
   );

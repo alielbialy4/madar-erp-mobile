@@ -234,7 +234,7 @@ export const lightColors: AppColors = {
 
   shadow: 'rgba(15, 23, 42, 0.06)',
   shadowMd: 'rgba(15, 23, 42, 0.14)',
-  overlay: 'rgba(15, 23, 42, 0.52)',
+  overlay: 'rgba(15, 23, 42, 0.64)',
 
   posShellBg: '#F8FAFC',
   tabBarActive: '#0F172A',

@@ -91,7 +91,7 @@ const MANUAL_MORE_POLICIES: Partial<Record<keyof MoreStackParamList, ViewMode[]>
   KitchenStationForm: ['branch'],
   KitchenPrintJobs: ['branch'],
   BarcodePrintInfo: ['branch'],
-  ProductionOrderCreate: ['branch'],
+  ProductionOrderCreate: ['global', 'branch'],
   ProductionOrderDetail: ['global', 'branch'],
 };
 

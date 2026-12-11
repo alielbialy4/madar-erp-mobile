@@ -44,15 +44,15 @@ const SERVICE_APPLY_OPTS: SelectOption[] = [
 ];
 
 const PAYMENT_METHODS_LIST = [
-  { key: 'cash', label: 'نقدي (Cash)', accountGated: true },
-  { key: 'card', label: 'بطاقة بنكية (Card)', accountGated: true },
+  { key: 'cash', label: 'نقدي', accountGated: true },
+  { key: 'card', label: 'بطاقة بنكية', accountGated: true },
   { key: 'electronic_wallet', label: 'محفظة إلكترونية', accountGated: true },
-  { key: 'instapay', label: 'إنستا باي (InstaPay)', accountGated: true },
+  { key: 'instapay', label: 'إنستا باي', accountGated: true },
   { key: 'bank_transfer', label: 'تحويل بنكي', accountGated: true },
   { key: 'payment_gateway', label: 'بوابة دفع إلكتروني', accountGated: true },
   { key: 'wallet', label: 'رصيد محفظة العميل', accountGated: false },
   { key: 'credit', label: 'آجل (على حساب العميل)', accountGated: false },
-  { key: 'layaway', label: 'تقسيط (Layaway)', accountGated: false },
+  { key: 'layaway', label: 'تقسيط', accountGated: false },
 ] as const;
 
 export function BranchPosSettingsScreen({ navigation, route }: Props) {

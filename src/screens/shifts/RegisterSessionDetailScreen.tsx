@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { posRegistersAPI, type MobileRegisterSession } from '@/api/posRegisters';
-import { ListScreenLayout } from '@/components/layout';
-import { AppBanner } from '@/components/feedback';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
+import { AppBanner, useToast } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppText as Text } from '@/components/ui';
+import { AppButton, AppInput, AppText as Text } from '@/components/ui';
 import { DenseRow, MadarSection } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
+import { setActiveRegisterSessionId, getActiveRegisterSessionId } from '@/services/storage/registerSessionContext';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money, numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
@@ -74,6 +76,7 @@ function timelineLabel(type: string): string {
     drawer_cash_sale: 'تحصيل مبيعات نقدي',
     drawer_cash_refund: 'رد مرتجع نقدي',
     drawer_expense: 'صرف مصروف من الدرج',
+    drawer_expense_from_drawer: 'صرف مصروف من الدرج',
     drawer_debt_collection: 'تحصيل مديونية عميل',
     drawer_layaway_payment: 'تحصيل دفعة تقسيط',
     drawer_wallet_deposit: 'شحن محفظة عميل نقداً',
@@ -82,6 +85,8 @@ function timelineLabel(type: string): string {
     drawer_cash_drop: 'توريد نقدي للخزنة',
     drawer_cash_in: 'حركة نقدية واردة',
     drawer_cash_out: 'حركة نقدية صادرة',
+    drawer_cash_movement_in: 'حركة نقدية واردة',
+    drawer_cash_movement_out: 'حركة نقدية صادرة',
     late_adjustment: 'تسوية مزامنة متأخرة',
   };
   return labels[type] ?? type;
@@ -114,32 +119,80 @@ export function RegisterSessionDetailScreen({
   route,
   navigation,
 }: {
-  route: { params: { id: string } };
+  route: { params: { id: string; branchId?: string } };
   navigation: any;
 }) {
+  const toast = useToast();
   const user = useAuthStore((state) => state.user);
+  const activeBranchId = useBranchStore((state) => state.activeBranch?.id);
+  const effectiveBranchId = route.params.branchId ?? activeBranchId ?? undefined;
   const canView = hasPermission(user, [
     'view_register_session_reconciliation',
     'access_admin_routes',
     'manage_shifts',
+  ]);
+  const canForceClose = hasPermission(user, [
+    'force_close_register_session',
+    'manage_shifts',
+    'access_admin_routes',
   ]);
   const sessionId = route.params.id;
 
   const [session, setSession] = useState<MobileRegisterSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [forceCloseOpen, setForceCloseOpen] = useState(false);
+  const [forceCountedCash, setForceCountedCash] = useState('');
+  const [forceReason, setForceReason] = useState('');
+  const [forceBusy, setForceBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setSession(await posRegistersAPI.getSession(sessionId));
+      setSession(await posRegistersAPI.getSession(sessionId, effectiveBranchId));
     } catch (err) {
       setError(normalizeApiError(err).message);
     } finally {
       setLoading(false);
     }
-  }, [sessionId]);
+  }, [effectiveBranchId, sessionId]);
+
+  const submitForceClose = async () => {
+    const trimmedReason = forceReason.trim();
+    if (trimmedReason.length < 3) {
+      toast.error('أدخل سبب الإغلاق القسري (3 أحرف على الأقل)');
+      return;
+    }
+    const countedNum = Number((forceCountedCash || '0').replace(',', '.'));
+    if (!Number.isFinite(countedNum) || countedNum < 0) {
+      toast.error('أدخل النقد المعدود بشكل صحيح');
+      return;
+    }
+    setForceBusy(true);
+    try {
+      const closed = await posRegistersAPI.forceCloseSession(
+        sessionId,
+        {
+          closing_counted_cash: String(countedNum),
+          reason: trimmedReason,
+        },
+        effectiveBranchId,
+      );
+      const activeLocal = await getActiveRegisterSessionId();
+      if (activeLocal && String(activeLocal) === String(sessionId)) {
+        await setActiveRegisterSessionId(null);
+      }
+      setSession(closed);
+      setForceCloseOpen(false);
+      setForceReason('');
+      toast.success('تم إغلاق جلسة الكاشير قسرياً بنجاح');
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setForceBusy(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -192,7 +245,27 @@ export function RegisterSessionDetailScreen({
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {isOpen ? (
-          <AppBanner tone="warning" message="الجلسة مفتوحة — العد يكون أعمى عن النقد المتوقع حتى الإغلاق." />
+          <View style={{ gap: spacing.sm }}>
+            <AppBanner tone="warning" message="الجلسة مفتوحة — العد يكون أعمى عن النقد المتوقع حتى الإغلاق." />
+            {canForceClose ? (
+              <AppButton
+                title="إغلاق قسري للجلسة (صلاحية المدير)"
+                variant="danger"
+                onPress={() => {
+                  setForceCountedCash(
+                    String(
+                      session?.current_expected_cash ??
+                        session?.expected_cash ??
+                        session?.opening_cash ??
+                        '0',
+                    ),
+                  );
+                  setForceReason('');
+                  setForceCloseOpen(true);
+                }}
+              />
+            ) : null}
+          </View>
         ) : null}
 
         {session ? (
@@ -348,6 +421,38 @@ export function RegisterSessionDetailScreen({
           !loading ? <AppBanner tone="danger" message="تعذر تحميل الجلسة." /> : null
         )}
       </ScrollView>
+
+      <AppBottomSheet
+        visible={forceCloseOpen}
+        onClose={() => !forceBusy && setForceCloseOpen(false)}
+        title="إغلاق قسري لجلسة الكاشير"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppBanner
+            tone="warning"
+            message={`سيتم إغلاق جلسة «${session?.cashier?.name ?? 'الكاشير'}» قسرياً وتحرير الصندوق لفتح جلسة جديدة.`}
+          />
+          <AppInput
+            label="النقد المعدود الفعلي *"
+            value={forceCountedCash}
+            onChangeText={setForceCountedCash}
+            keyboardType="decimal-pad"
+          />
+          <AppInput
+            label="سبب الإغلاق القسري *"
+            value={forceReason}
+            onChangeText={setForceReason}
+            multiline
+            placeholder="مثال: انتهاء دوام الكاشير وتسليم الصندوق للمشرف"
+          />
+          <AppButton
+            title="تأكيد الإغلاق القسري"
+            variant="danger"
+            loading={forceBusy}
+            onPress={() => void submitForceClose()}
+          />
+        </View>
+      </AppBottomSheet>
     </ListScreenLayout>
   );
 }

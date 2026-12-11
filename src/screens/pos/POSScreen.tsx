@@ -60,7 +60,9 @@ import {
   getActiveRegisterSessionId,
   getCachedSessionDrawerFaId,
   getSelectedPosRegisterId,
+  setActiveRegisterSessionId,
 } from '@/services/storage/registerSessionContext';
+import { posRegistersAPI } from '@/api/posRegisters';
 import { resolvePosCashTarget } from '@/utils/paymentAccounts';
 import { usePosDiningTable } from '@/hooks/usePosDiningTable';
 import { diningAPI } from '@/api/dining';
@@ -766,19 +768,43 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setSessionDrawerAccountId(null);
       return;
     }
+    let cancelled = false;
     void (async () => {
       const reg = await getSelectedPosRegisterId();
-      const sess = await getActiveRegisterSessionId();
+      let sess = await getActiveRegisterSessionId();
+      if (isOnline && reg && sess) {
+        try {
+          const detail = await posRegistersAPI.getSession(sess, activeBranch?.id ?? undefined);
+          const sessionOpen = detail?.status === 'open';
+          const cashierMatches =
+            !detail?.cashier?.id || !user?.id || Number(detail.cashier.id) === Number(user.id);
+          if (!sessionOpen || !cashierMatches) {
+            await setActiveRegisterSessionId(null);
+            sess = null;
+          }
+        } catch {
+          await setActiveRegisterSessionId(null);
+          sess = null;
+        }
+      }
+      if (cancelled) return;
       setRegisterLabel(reg);
       setSessionLabel(sess);
       setRegisterSessionReady(Boolean(reg && sess));
-      setSessionDrawerAccountId(await getCachedSessionDrawerFaId({
-        branchId: activeBranch?.id ?? null,
-        registerId: reg,
-        sessionId: sess,
-      }));
+      setSessionDrawerAccountId(
+        reg && sess
+          ? await getCachedSessionDrawerFaId({
+              branchId: activeBranch?.id ?? null,
+              registerId: reg,
+              sessionId: sess,
+            })
+          : null,
+      );
     })();
-  }, [registerMode, shift?.id, activeBranch?.id]);
+    return () => {
+      cancelled = true;
+    };
+  }, [registerMode, shift?.id, activeBranch?.id, isOnline, user?.id]);
 
   const paymentCashTarget = useMemo(() => resolvePosCashTarget({
     registerMode,
@@ -1271,6 +1297,10 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setPaymentAccountId('');
       setPaymentReference('');
       setPaymentType('cash');
+      setCheckoutMessage(null);
+      if (result.ok && isOnline) {
+        void loadCatalog();
+      }
     }
     } finally {
       checkoutLockRef.current = false;
@@ -1287,6 +1317,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setPosNotice(tx('يجب فتح جلسة كاشير قبل إتمام البيع.'));
       return;
     }
+    setCheckoutMessage(null);
+    setCouponMessage(null);
+    setGiftCardMessage(null);
     setPaymentType((current) =>
       current === 'layaway' || current === 'split' || current === 'wallet' ? 'cash' : current,
     );

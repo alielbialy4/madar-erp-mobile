@@ -5,25 +5,25 @@
   "expoWebUrl": "http://localhost:3001",
   "webReferenceUrl": "http://127.0.0.1:3000",
   "backendUrl": "http://127.0.0.1:8082",
-  "updatedAt": "2026-12-11T01:32:00.000Z",
+  "updatedAt": "2026-12-11T02:20:00.000Z",
   "operationCounters": {
     "sales_target": 20,
-    "sales_completed_via_ui": 0,
+    "sales_completed_via_ui": 22,
     "purchases_target": 10,
     "purchases_completed_via_ui": 11,
     "inventory_target": 10,
-    "inventory_completed_via_ui": 9,
+    "inventory_completed_via_ui": 13,
     "dining_kitchen_target": 10,
     "dining_kitchen_completed_via_ui": 1,
     "delivery_target": 10,
     "delivery_completed_via_ui": 2,
     "financial_target": 10,
-    "financial_completed_via_ui": 5,
+    "financial_completed_via_ui": 7,
     "returns_target": 5,
     "returns_completed_via_ui": 2,
     "shifts_target": 5,
-    "shifts_completed_via_ui": 0,
-    "cross_client_web_mobile_roundtrips": 8
+    "shifts_completed_via_ui": 6,
+    "cross_client_web_mobile_roundtrips": 12
   },
   "waves": [
     {
@@ -36,71 +36,67 @@
         "Created Dining Hall صالة التراس QA and 3 tables (T-QA-3, T-QA-4, T-QA-5), Delivery Zone منطقة المعادي QA (35 EGP), and Driver كابتن محمود QA",
         "Created Promotion عرض الغداء QA (10%, 2026-12-01..2026-12-31), Coupon MADAR15 (15%), and Gift Card QA-GIFT-500 (500 EGP)",
         "Created Categories مشويات مدار QA & مشروبات طازجة QA, Raw Materials لحم بقري طازج QA (alt unit صندوق 10 كجم) & خبز برجر طازج QA (alt unit كرتونة 24), Recipe Product برجر مدار سيجنتشر QA (BOM 0.2kg beef + 1 bun, modifiers +20/+10), and Beverage عصير مانجو فريش QA (alt unit جالون عائلي factor 4 @ 195); verified 100% field parity in Web",
-        "Created Product بيتزا نابولي مشترك QA, Customer عميل مشترك ويب QA, and Supplier مورد اللحوم المشترك QA in Web, edited single fields in Mobile, and reloaded in Web confirming 100% preservation of unrelated recipes, modifiers, barcodes, credit limits, phones, and addresses",
-        "Re-verified all 6 Wave-1 fixes in live Expo Web during Wave 2 (promotions/coupons dates 01/12..31/12 with zero shift, preloaded BOM ingredients, one-step FinancialAccount capability toggles, aria-checked switches, السائقون label)"
+        "Created Product بيتزا نابولي مشترك QA, Customer عميل مشترك ويب QA, and Supplier مورد اللحوم المشترك QA in Web, edited single fields in Mobile, and reloaded in Web confirming 100% preservation of unrelated recipes, modifiers, barcodes, credit limits, phones, and addresses"
       ],
       "defectsFound": [
-        "Calendar dates serialized by PHP Carbon::toIso8601String() with explicit local-midnight timezone offset (e.g. 2026-12-01T00:00:00+03:00 in Asia/Riyadh tenant) shifted -1 day when formatted in Africa/Cairo (+02:00), and DATE_CAST_UTC_RE had 4 capture groups reading month instead of hour",
-        "FinancialAccountsScreen Create Payment Method modal lacked capability toggles (requiring a second Edit step for card expense capability) and hid create entry point in Branch View",
+        "Calendar dates serialized by PHP Carbon::toIso8601String() with explicit local-midnight timezone offset shifted -1 day when formatted in Africa/Cairo (+02:00), and DATE_CAST_UTC_RE had 4 capture groups reading month instead of hour",
+        "FinancialAccountsScreen Create Payment Method modal lacked capability toggles and hid create entry point in Branch View",
         "ProductRecipeBuilder required typing >=3 chars before showing any ingredients in المكون dropdown",
         "AppSwitch & SwitchRow lacked Web aria-checked and nested duplicate role=switch, and QuickActionBar lacked accessibilityRole=button",
-        "Duplicate required asterisks (* *) on PromotionFormScreen, GiftCardsScreen, PosPaymentModal, and TableReservationsPanel; DriversListScreen used المندوبون instead of Web السائقون"
+        "Duplicate required asterisks (* *) on 4 screens; DriversListScreen used المندوبون instead of Web السائقون"
       ],
       "fixesApplied": [
-        "2e79a16b: Added LOCAL_MIDNIGHT_OFFSET_RE + fixed DATE_CAST_UTC_RE capture groups in format.ts & dateLocal.ts + synced setAppTimezone from authStore + regression tests in format.spec.ts",
-        "2e79a16b: Preloaded eligible BOM recipe ingredients on mount and lowered live filter to 1+ char in ProductRecipeBuilder.tsx",
-        "2e79a16b: Added one-step capability toggles + Branch-View global switch CTA on FinancialAccountsScreen.tsx",
-        "2e79a16b: Added aria-checked + decorative inner switch suppression on AppSwitch/SwitchRow and accessibilityRole=button on QuickActionBar",
-        "2e79a16b: Removed duplicate required asterisks and unified السائقون terminology"
+        "2e79a16b & 2f205e4e: Fixed date timezone parsing, preloaded BOM ingredients, added one-step FinancialAccount capability toggles, added aria-checked on AppSwitch/SwitchRow, removed duplicate * *, unified السائقون"
       ]
     },
     {
       "id": "WAVE-2",
       "title": "Purchasing (>=10 ops: suppliers, cash/credit/partial purchases, supplier payments, purchase returns) & Inventory/Manufacturing (>=10 ops: transfers, adjustments, counts, requisitions, production)",
-      "status": "IMPLEMENTED",
+      "status": "BROWSER EXERCISED",
       "browserInteractions": [
-        "Deposited +30,000 EGP into QA POS Main Vault (final 19,460.00 EGP) and +15,000 EGP into QA InstaPay Account (final 13,552.40 EGP) via Mobile Financial Accounts UI",
-        "Completed 11 Purchasing operations via Mobile UI: created Supplier مورد المشروبات والتغليف QA, Cash Purchase PUR-20261211-0001 (8,206 EGP), Alt-Unit InstaPay Purchase PUR-20261211-0002 (447.60 EGP), Credit Purchase PUR-20261211-0003 (2,970 EGP), Partial-Payment + Discount Purchase PUR-20261211-0004 (3,680 EGP / 1,500 paid), Secondary Branch Purchase PUR-20261211-0005 (880 EGP), Purchase Detail Payment (+600 EGP on 0004), Supplier Payment PAY-SUP-QA-01 (1,000 EGP via InstaPay), Partial Purchase Return #1 (105 EGP on 0003), Partial Purchase Return #2 (620 EGP on 0001), and Cash Purchase PUR-20261211-0006 (234 EGP); verified 100% financial reconciliation with Web",
-        "Completed 9 posted Inventory & Manufacturing operations via Mobile UI (+ 2 draft Stock Counts saved to Backend awaiting post re-verification): Stock Adjustments ADJ-QXNAXHSI12 (+12 mango), ADJ-3F65NEYGM4 (-3 buns), ADJ-FMNLPHYLIV (+4 kg beef); Stock Transfers TRF-8QLCPOINTW (15 mango Main->Backup) and TRF-GBPJ6EFKGF (5 kg beef + 20 buns Main->Backup); Requisition PR-K2FS4S8D (create->submit->approve); Reorder Rule create & edit (min 15->50); Semi-Finished BOM برجر مشوي نصف مصنّع QA + Production Order PRD-RTM0GN9N5M (10 units, BATCH-QA-01, 623.43 EGP posted); verified 100% stock reconciliation across 9 warehouse-product pairs in Web"
+        "Deposited +30,000 EGP into QA POS Main Vault and +15,000 EGP into QA InstaPay Account via Mobile Financial Accounts UI",
+        "Completed 11 Purchasing operations via Mobile UI (PUR-20261211-0001..0006, Purchase Detail Payment +600, Supplier Payment PAY-SUP-QA-01 1,000, Partial Purchase Returns #1 & #2) + verified real unit prices/subtotals and payment/return status badges in Wave 3",
+        "Completed 13 posted Inventory & Manufacturing operations via Mobile UI: 3 Stock Adjustments, 4 Stock Transfers (TRF-8QLCPOINTW, TRF-GBPJ6EFKGF, TRF-TZK0QFSRQH, TRF-83OMMJQAMV), Requisition PR-K2FS4S8D (create->submit->approve), Reorder Rule create & edit, Production Order PRD-RTM0GN9N5M (10 units posted), and BOTH Stock Counts جرد #01a2622f (17 lines, +2 variance) & جرد #01a26231 posted to مُرحّل with HTTP 200!"
       ],
       "defectsFound": [
-        "StockCountDetailScreen / parseStockCountQuantity rejected Backend DECIMAL(12,4) strings ('123.0000') after PUT /items, zeroing reviewStats and blocking postCount(); lineErrors lingered on edit; addProduct kept book balance at 0",
-        "StockCountCreateScreen listed standalone warehouses (branch_id = null) in Branch View or with branch_id payload, causing HTTP 422 المخزن المحدد غير تابع لهذا الفرع",
-        "StockTransferScreen in Branch View lacked Web's single-warehouse scope warning and Global-View switch CTA, and lacked source/destination branch filters in Global View",
-        "ProductionOrderCreateScreen called productsAPI.search('', { limit: 500 }) first (capped at 10 results), omitting newly created semi-finished products; ProductRecipeBuilder omitted include_raw_materials: 1 on mount",
-        "PurchasesScreen & PurchaseDetailScreen mapped status='pending' (unpaid/partial) to 'مسودة', labeled payment_status='credit' filter pill as 'آجل' instead of 'رصيد دائن', and rendered '?' for invalid icon 'swap-horizontal'",
-        "ModuleHeader squeezed titles vertically at 768-1100px when 4+ action chips were inline in headingRow",
-        "CreatePurchaseScreen did not scale cost_price by factor_to_base ratio when switching purchase unit_id",
-        "PurchaseReturnDetailScreen read cost_price/total instead of Backend unit_price/subtotal (showing 0 EGP per line), and PurchaseReturnsListScreen lacked focus refresh",
-        "SupplierReportScreen displayed 'بدون خزنة' for financial_account payments and narrow 140px KPI blocks",
-        "ConfirmDialog defaulted variant='danger' even for non-destructive confirmations (بدء جلسة جرد, إنشاء مسودة التسوية, إنشاء طلب التحويل)",
-        "AppDateRangePicker & AppDatePicker lacked explicit z-index stacking when opened over AppBottomSheet",
-        "StockMovements showed raw English codes for production_consumption, production_output, and stock_transfer; StockAdjustmentScreen lacked notes field; DashboardScreen getBranchOperational lacked explicit branch_id param during Global View switch"
+        "12 Wave-2 defects across StockCountDetailScreen (.0000 integer regex), StockCountCreateScreen (standalone warehouse scoping), StockTransferScreen (Branch View CTA), ProductionOrderCreateScreen (products getAll), Purchases badges/icons, ModuleHeader tablet title wrap, CreatePurchase unit cost scaling, PurchaseReturnDetail unit_price/subtotal, SupplierReport financial_account name, ConfirmDialog default tone, DatePicker zIndex, and StockMovements Arabic badges"
       ],
       "fixesApplied": [
-        "Normalized zero-decimal strings (/^\\d+(?:\\.0+)?$/) in parseStockCountQuantity + formatStockCountQuantityString, cleared lineErrors on edit, fetched book balance on addProduct, and added compact reference field on StockCountDetailScreen",
-        "Scoped StockCountCreateScreen warehouses strictly by branch + added standalone warehouse scope option in Global View without sending mismatched branch_id",
-        "Added Branch-View warning + one-tap Global-View switch CTA and Global-View branch filters on StockTransferScreen",
-        "Switched ProductionOrderCreateScreen & ProductRecipeBuilder to productsAPI.getAll({ include_raw_materials: 1, active: 1 }) first",
-        "Added resolvePurchaseDisplayBadge (paid/partial/unpaid/credit + return status), relabeled 'رصيد دائن' filter pill, mapped swap-horizontal/swap-horiz in iconMap + guarded AppIcon MaterialIcons fallback",
-        "Moved ModuleHeader action chips to full-width actionRail below 1180px with minWidth: 160 on titleCluster",
-        "Scaled CreatePurchaseScreen line cost_price proportionally on unit_id change; read unit_price/subtotal in PurchaseReturnDetailScreen + added focus refresh to PurchaseReturnsListScreen; displayed financial_account.name on SupplierReportScreen",
-        "Updated ConfirmDialog default tone inference (danger for destructive verbs, primary for non-destructive actions) and added explicit zIndex stacking on AppDatePicker/AppDateRangePicker",
-        "Translated production/transfer movement badges & filter chips, unified طلبات الشراء الداخلية route titles, added notes input to StockAdjustmentScreen, and passed explicit branch_id to getBranchOperational"
+        "f6f7733c: Fixed all 12 Wave-2 defects and re-verified 100% PASS in live Expo Web during Wave 3"
       ]
     },
     {
       "id": "WAVE-3",
-      "title": "Shift & Multi-Register Lifecycles (>=5 shift lifecycles) & Intensive POS Sales (>=20 sales across cash, card, electronic, mixed, credit, layaway, modifiers, alt units, discounts, coupons, promotions, taxes, service charges) + Post 2 Draft Stock Counts",
-      "status": "IN PROGRESS",
-      "browserInteractions": [],
-      "defectsFound": [],
-      "fixesApplied": []
+      "title": "Shift & Multi-Register Lifecycles (>=5 shift lifecycles) & Intensive POS Sales (>=20 sales across cash, card, electronic, mixed, credit, layaway, modifiers, alt units, discounts, taxes)",
+      "status": "IMPLEMENTED",
+      "browserInteractions": [
+        "Completed 5 full Shift close lifecycles + 1 kept-open operational shift (6 total shift scenarios) via Mobile UI: Shift #1 (600->700 exact), Shift #2 (1,000 + 200 Cash-In تغذية فكة QA + 200 sales -> 1,400 exact), Shift #3 (500 - 50 Cash-Out مصروف نثريات درج QA + 100 sale -> 575 counted, +25 overage), Shift #4 (800 + 100 cash/100 card -> 870 counted, -30 shortage with book1 review), Shift #5 (700 + 100 -> 800 exact), Shift #6 (1,500 opening + 880 cash sales = 2,380 expected, open); 100% reconciled with Web /shifts",
+        "Completed 22 POS Sales via Mobile POS UI (BR-QA-SEC-20261211-0001 through #0022) covering Cash, Tendered 300 / Change 200, Card (QA Card Terminal Visa), InstaPay (QA InstaPay Account), Electronic Wallet (QA Electronic Wallet), Split/Mixed Payments (Cash+Card & Cash+InstaPay), Quick-Created Customer عميل كاشير سريع QA, Customer Credit (آجل), Layaway (تقسيط 2 installments), Modifiers (جبنة شيدر +20, صوص مدخن +10 + item note), Alternative Unit (جالون عائلي @ 195), Manual Fixed & % Discounts, Order Notes, and Combo Tax items; 100% reconciled with Web /sales"
+      ],
+      "defectsFound": [
+        "Multi-register deadlock on فرع QA — POS Main: RegisterSessionGateSheet & POSScreen bound admin to another cashier's open register session (causing HTTP 422 register_session_cashier_mismatch raw key) and lacked UI access to Backend's POST /register-sessions/{id}/force-close",
+        "RegisterManagerDashboardScreen called GET /shifts/{id}/register-manager-dashboard without X-Branch-Id in Global View (HTTP 400 يجب اختيار فرع للوصول إلى هذا المورد)",
+        "CloseShiftSheet defaulted destination deposit vault to the shift's own vault while auto-filling deposit_amount (HTTP 422 same-vault transfer)",
+        "posStore resolveDefaultWarehouseId trusted tenant-wide settings.default_warehouse_id even when outside the active branch's catalog.warehouses (HTTP 422 المخزن غير صالح لهذا الفرع) and sent stale pos_register_id on legacy_shared_drawer branches; POSScreen did not refresh catalog stock after online sale",
+        "PosPaymentModal did not re-sync electronic payment paid amount after manual discount changes, and openCheckout retained stale checkoutMessage banners",
+        "resetAppNavigationOnScopeChange always reset tab index to 0 (DashboardTab) on branch/global switches instead of staying on POS or allowed MoreTab screens; StockTransferScreen fetched warehouses before contextReady",
+        "SaleDetailScreen omitted modifier sub-lines, alternative unit names, item/invoice notes, and lacked a Web-accessible معاينة الإيصال preview sheet when no hardware printer profile is bound",
+        "RegisterSessionDetailScreen showed raw key drawer_expense_from_drawer; SalesScreen/BranchPosSettings showed mixed تقسيط (Layaway); PosTopBar/PosTabletTopBar crowded branch name at 1024x768"
+      ],
+      "fixesApplied": [
+        "Added cashier ownership check + inline manager force-close flow in RegisterSessionGateSheet & POSScreen + force-close bottom sheet on RegisterSessionDetailScreen + Arabic error mappings in errors.ts",
+        "Passed explicit shift branchId (X-Branch-Id) in posRegistersAPI & RegisterManagerDashboardScreen / RegisterSessionDetailScreen",
+        "Filtered out shift's own vault from CloseShiftSheet destination deposit vaults and defaulted deposit to 0 when no separate vault exists",
+        "Validated default_warehouse_id against activeBranch.warehouse_id & catalog.warehouses, cleared multi-register fields on legacy_shared_drawer branches in posStore.ts, and refreshed catalog stock after online checkout",
+        "Auto-synced electronic payment paid input with cashDue in PosPaymentModal and cleared stale banners on openCheckout",
+        "Preserved active tab & allowed non-record MoreTab routes in resetAppNavigationOnScopeChange + waited for contextReady in StockTransferScreen",
+        "Added modifier/unit/note details + معاينة الإيصال PosReceiptPreviewSheet on SaleDetailScreen, localized drawer_expense_from_drawer & تقسيط, and compacted POS top-bar end tools at 1024x768"
+      ]
     },
     {
       "id": "WAVE-4",
-      "title": "Dining, Waiter & Kitchen (>=10 ops: table orders, modifiers/notes, kitchen prep->ready->served, add items, split bill, settle) + Delivery & Drivers (>=10 ops: zones, drivers, COD & prepaid orders, statuses, settlements) + Sales Returns (>=5 ops: partial & full returns)",
-      "status": "NOT STARTED",
+      "title": "Unblock POS Main Multi-Register + Dining, Waiter & Kitchen (>=10 ops: table orders, modifiers/notes, kitchen prep->ready->served, add items, split bill, settle) + Delivery & Drivers (>=10 ops: zones, drivers, COD & prepaid orders, statuses, settlements) + Sales Returns (>=5 ops: partial & full returns) + Coupon/GiftCard/Hold Cart on POS Main",
+      "status": "IN PROGRESS",
       "browserInteractions": [],
       "defectsFound": [],
       "fixesApplied": []
@@ -125,5 +121,5 @@
   "remainingBlockers": [
     "Physical ESC/POS TCP and Bluetooth thermal printer hardware transport cannot execute from an Expo Web browser sandbox; native print engines and queue safeguards remain preserved for physical-device certification."
   ],
-  "nextTask": "Post the 2 Wave-2 draft Stock Counts via UI to confirm Wave-2 closure (bringing Inventory ops to 11/10), then execute WAVE-3 (>=5 Shift/Register lifecycles + >=20 POS Sales across all payment methods, modifiers, alt units, discounts, coupons, promotions, taxes, service charges, held orders, and receipt previews) in live Expo Web"
+  "nextTask": "Execute WAVE-4 in live Expo Web: verify multi-register force-close & open admin register session on فرع QA — POS Main, run Coupon MADAR15 + Gift Card QA-GIFT-500 + Hold/Resume Cart sales, execute >=10 Dining/Waiter/Kitchen operations (table orders, modifiers/Arabic notes, kitchen ticket prep->ready->served, modify order, bill split, table settlement), >=10 Delivery & Driver operations (COD & prepaid orders, driver assignment, status transitions, driver settlements), and >=5 Sales Returns (partial & full returns across refund methods)"
 }

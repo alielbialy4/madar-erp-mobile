@@ -35,6 +35,25 @@ export function getTableOrderConflictSale(error: unknown): Record<string, unknow
   return sale && typeof sale === 'object' ? sale : null;
 }
 
+const BACKEND_CODE_LABELS_AR: Record<string, string> = {
+  register_session_cashier_mismatch:
+    'جلسة صندوق الكاشير المحددة مفتوحة باسم موظف آخر. اختر صندوقاً متاحاً أو اطلب من المدير إغلاق الجلسة الحالية.',
+  register_context_invalid: 'بيانات جلسة صندوق الكاشير غير صالحة. أعد اختيار الصندوق.',
+  register_session_mismatch: 'جلسة الكاشير لا تطابق جهاز الصندوق المحدد.',
+  register_session_closed: 'جلسة صندوق الكاشير مغلقة. افتح جلسة جديدة للمتابعة.',
+  register_shift_closed: 'وردية الفرع المرتبطة بالجلسة مغلقة.',
+  pos_register_inactive: 'جهاز الكاشير المحدد غير نشط حالياً.',
+  register_drawer_mismatch: 'حساب درج النقدية لا يطابق جلسة الكاشير الحالية.',
+  register_shift_mismatch: 'جلسة الكاشير تنتمي إلى وردية سابقة.',
+  register_context_unauthorized: 'غير مصرح لحسابك باستخدام جلسة صندوق الكاشير المحددة.',
+};
+
+function humanizeBackendErrorMessage(raw: unknown, fallback: string): string {
+  const str = typeof raw === 'string' ? raw.trim() : '';
+  if (!str) return fallback;
+  return BACKEND_CODE_LABELS_AR[str] ?? str;
+}
+
 export function normalizeApiError(error: unknown): NormalizedApiError {
   const fallback = 'تعذر الاتصال بالخادم';
   if (error && typeof error === 'object' && 'code' in error && (error as { code?: string }).code === 'STALE_CONTEXT') {
@@ -72,20 +91,27 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
     const status = axiosError.response?.status;
     const data = axiosError.response?.data;
     const validation = data?.errors;
-    const validationMessage = firstError(validation);
+    const rawValidationMessage = firstError(validation);
+    const validationMessage = rawValidationMessage
+      ? humanizeBackendErrorMessage(rawValidationMessage, rawValidationMessage)
+      : undefined;
+    const rawDataMessage = typeof data?.message === 'string' ? data.message : undefined;
+    const dataMessage = rawDataMessage
+      ? humanizeBackendErrorMessage(rawDataMessage, rawDataMessage)
+      : undefined;
     if (status === 400) {
-      return { status, message: data?.message || 'طلب غير صالح.', validation, code: data?.code, data: data?.data };
+      return { status, message: dataMessage || 'طلب غير صالح.', validation, code: data?.code, data: data?.data };
     }
     if (status === 403) {
-      return { status, message: data?.message || 'ليس لديك صلاحية لتنفيذ هذه العملية.', validation, code: data?.code };
+      return { status, message: dataMessage || 'ليس لديك صلاحية لتنفيذ هذه العملية.', validation, code: data?.code };
     }
     if (status === 404) {
-      return { status, message: data?.message || 'العنصر المطلوب غير موجود.', validation, code: data?.code };
+      return { status, message: dataMessage || 'العنصر المطلوب غير موجود.', validation, code: data?.code };
     }
     if (status === 409) {
       return {
         status,
-        message: data?.message || 'تعارض في البيانات. يرجى التحديث والمحاولة مرة أخرى.',
+        message: dataMessage || 'تعارض في البيانات. يرجى التحديث والمحاولة مرة أخرى.',
         validation,
         code: data?.code,
         data: data?.data,
@@ -94,7 +120,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
     if (status === 422) {
       return {
         status,
-        message: validationMessage || data?.message || 'بيانات النموذج غير صحيحة',
+        message: validationMessage || dataMessage || 'بيانات النموذج غير صحيحة',
         validation,
         code: data?.code,
       };
@@ -102,18 +128,18 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
     if (status === 429) {
       return {
         status,
-        message: data?.message || 'تم إرسال طلبات كثيرة جدًا. يرجى الانتظار قليلًا ثم المحاولة.',
+        message: dataMessage || 'تم إرسال طلبات كثيرة جدًا. يرجى الانتظار قليلًا ثم المحاولة.',
         validation,
         code: data?.code,
       };
     }
     if (status === 401) {
-      return { status, message: data?.message || 'انتهت الجلسة. سجّل الدخول مرة أخرى.', code: data?.code };
+      return { status, message: dataMessage || 'انتهت الجلسة. سجّل الدخول مرة أخرى.', code: data?.code };
     }
     if (status && status >= 500) {
       return {
         status,
-        message: data?.message || 'حدث خطأ في الخادم. يرجى المحاولة لاحقًا.',
+        message: dataMessage || 'حدث خطأ في الخادم. يرجى المحاولة لاحقًا.',
         validation,
         code: data?.code,
       };
@@ -121,7 +147,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
     if (!axiosError.response) {
       return { message: networkMessage(axiosError), code: axiosError.code };
     }
-    return { status, message: data?.message || axiosError.message || fallback, validation, code: data?.code, data: data?.data };
+    return { status, message: dataMessage || axiosError.message || fallback, validation, code: data?.code, data: data?.data };
   }
   if (error instanceof Error) return { message: error.message };
   return { message: fallback };

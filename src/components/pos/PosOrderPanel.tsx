@@ -67,7 +67,11 @@ function splitFeeLabel(label: string): { name: string; value: string } {
 
 function formatCartLineSummary(item: CartLine): string {
   const parts = [item.product_name];
-  if (item.unit_name) parts.push(item.unit_name);
+  if (item.unit_name) {
+    const localizedUnit =
+      item.unit_name.trim().toLowerCase() === 'piece' ? 'قطعة' : item.unit_name;
+    parts.push(localizedUnit);
+  }
   if (item.variant_name) parts.push(item.variant_name);
   for (const opt of item.selected_options ?? []) {
     parts.push(`${opt.group_title}: ${opt.options.map((o) => o.name).join(', ')}`);

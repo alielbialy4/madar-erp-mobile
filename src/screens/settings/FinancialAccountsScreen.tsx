@@ -455,7 +455,7 @@ export function FinancialAccountsScreen({
               route={{
                 key: `embedded-${selectedId}`,
                 name: 'FinancialAccountDetail',
-                params: { id: selectedId, name: selectedName, embedded: true },
+                params: { id: selectedId, name: selectedName, embedded: true, onMutated: refresh },
               } as any}
               navigation={
                 {

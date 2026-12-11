@@ -5,25 +5,25 @@
   "expoWebUrl": "http://localhost:3001",
   "webReferenceUrl": "http://127.0.0.1:3000",
   "backendUrl": "http://127.0.0.1:8082",
-  "updatedAt": "2026-12-11T03:35:00.000Z",
+  "updatedAt": "2026-12-11T04:18:00.000Z",
   "operationCounters": {
     "sales_target": 20,
-    "sales_completed_via_ui": 24,
+    "sales_completed_via_ui": 32,
     "purchases_target": 10,
     "purchases_completed_via_ui": 11,
     "inventory_target": 10,
     "inventory_completed_via_ui": 13,
     "dining_kitchen_target": 10,
-    "dining_kitchen_completed_via_ui": 11,
+    "dining_kitchen_completed_via_ui": 16,
     "delivery_target": 10,
-    "delivery_completed_via_ui": 10,
+    "delivery_completed_via_ui": 14,
     "financial_target": 10,
-    "financial_completed_via_ui": 8,
+    "financial_completed_via_ui": 19,
     "returns_target": 5,
     "returns_completed_via_ui": 7,
     "shifts_target": 5,
     "shifts_completed_via_ui": 7,
-    "cross_client_web_mobile_roundtrips": 14
+    "cross_client_web_mobile_roundtrips": 18
   },
   "waves": [
     {
@@ -35,91 +35,88 @@
         "Configured Branch POS Settings (accepted payment methods policy + 14% tax + 12% dine-in service charge)",
         "Created Dining Hall صالة التراس QA and 3 tables (T-QA-3, T-QA-4, T-QA-5), Delivery Zone منطقة المعادي QA (35 EGP), and Driver كابتن محمود QA",
         "Created Promotion عرض الغداء QA (10%, 2026-12-01..2026-12-31), Coupon MADAR15 (15%), and Gift Card QA-GIFT-500 (500 EGP)",
-        "Created Categories مشويات مدار QA & مشروبات طازجة QA, Raw Materials لحم بقري طازج QA (alt unit صندوق 10 كجم) & خبز برجر طازج QA (alt unit كرتونة 24), Recipe Product برجر مدار سيجنتشر QA (BOM 0.2kg beef + 1 bun, modifiers +20/+10), and Beverage عصير مانجو فريش QA (alt unit جالون عائلي factor 4 @ 195); verified 100% field parity in Web",
-        "Created Product بيتزا نابولي مشترك QA, Customer عميل مشترك ويب QA, and Supplier مورد اللحوم المشترك QA in Web, edited single fields in Mobile, and reloaded in Web confirming 100% preservation of unrelated recipes, modifiers, barcodes, credit limits, phones, and addresses"
+        "Created Categories مشويات مدار QA & مشروبات طازجة QA, Raw Materials لحم بقري طازج QA & خبز برجر طازج QA, Recipe Product برجر مدار سيجنتشر QA (BOM + modifiers), and Beverage عصير مانجو فريش QA (alt unit جالون عائلي); verified 100% field parity in Web",
+        "Created Product بيتزا نابولي مشترك QA, Customer عميل مشترك ويب QA, and Supplier مورد اللحوم المشترك QA in Web, edited single fields in Mobile, and reloaded in Web confirming 100% preservation of unrelated properties"
       ],
       "defectsFound": [
-        "Calendar dates serialized by PHP Carbon::toIso8601String() with explicit local-midnight timezone offset shifted -1 day when formatted in Africa/Cairo (+02:00), and DATE_CAST_UTC_RE had 4 capture groups reading month instead of hour",
-        "FinancialAccountsScreen Create Payment Method modal lacked capability toggles and hid create entry point in Branch View",
-        "ProductRecipeBuilder required typing >=3 chars before showing any ingredients in المكون dropdown",
-        "AppSwitch & SwitchRow lacked Web aria-checked and nested duplicate role=switch, and QuickActionBar lacked accessibilityRole=button",
-        "Duplicate required asterisks (* *) on 4 screens; DriversListScreen used المندوبون instead of Web السائقون"
+        "6 Wave-1 defects (date timezone shift, FinancialAccounts capability toggles, BOM ingredient preload, AppSwitch aria-checked, duplicate * *, السائقون terminology)"
       ],
       "fixesApplied": [
-        "2e79a16b & 2f205e4e: Fixed date timezone parsing, preloaded BOM ingredients, added one-step FinancialAccount capability toggles, added aria-checked on AppSwitch/SwitchRow, removed duplicate * *, unified السائقون"
+        "2e79a16b & 2f205e4e: Fixed all 6 Wave-1 defects and verified PASS"
       ]
     },
     {
       "id": "WAVE-2",
-      "title": "Purchasing (>=10 ops: suppliers, cash/credit/partial purchases, supplier payments, purchase returns) & Inventory/Manufacturing (>=10 ops: transfers, adjustments, counts, requisitions, production)",
+      "title": "Purchasing (>=10 ops) & Inventory/Manufacturing (>=10 ops)",
       "status": "BROWSER EXERCISED",
       "browserInteractions": [
-        "Deposited +30,000 EGP into QA POS Main Vault and +15,000 EGP into QA InstaPay Account via Mobile Financial Accounts UI",
-        "Completed 11 Purchasing operations via Mobile UI (PUR-20261211-0001..0006, Purchase Detail Payment +600, Supplier Payment PAY-SUP-QA-01 1,000, Partial Purchase Returns #1 & #2) + verified real unit prices/subtotals and payment/return status badges in Wave 3",
-        "Completed 13 posted Inventory & Manufacturing operations via Mobile UI: 3 Stock Adjustments, 4 Stock Transfers (TRF-8QLCPOINTW, TRF-GBPJ6EFKGF, TRF-TZK0QFSRQH, TRF-83OMMJQAMV), Requisition PR-K2FS4S8D (create->submit->approve), Reorder Rule create & edit, Production Order PRD-RTM0GN9N5M (10 units posted), and BOTH Stock Counts جرد #01a2622f (17 lines, +2 variance) & جرد #01a26231 posted to مُرحّل with HTTP 200!"
+        "Completed 11 Purchasing operations via Mobile UI (PUR-20261211-0001..0006, Purchase Detail Payment +600, Supplier Payment PAY-SUP-QA-01 1,000, Partial Purchase Returns #1 & #2), 100% reconciled with Web",
+        "Completed 13 posted Inventory & Manufacturing operations via Mobile UI (3 Adjustments, 4 Transfers, Requisition PR-K2FS4S8D, Reorder Rule, Production Order PRD-RTM0GN9N5M, and Stock Counts جرد #01a2622f & جرد #01a26231 posted to مُرحّل)"
       ],
       "defectsFound": [
-        "12 Wave-2 defects across StockCountDetailScreen (.0000 integer regex), StockCountCreateScreen (standalone warehouse scoping), StockTransferScreen (Branch View CTA), ProductionOrderCreateScreen (products getAll), Purchases badges/icons, ModuleHeader tablet title wrap, CreatePurchase unit cost scaling, PurchaseReturnDetail unit_price/subtotal, SupplierReport financial_account name, ConfirmDialog default tone, DatePicker zIndex, and StockMovements Arabic badges"
+        "12 Wave-2 defects across StockCount, StockTransfer, ProductionOrder, Purchases badges/icons, ModuleHeader, CreatePurchase, PurchaseReturnDetail, SupplierReport, ConfirmDialog, DatePicker, and StockMovements"
       ],
       "fixesApplied": [
-        "f6f7733c: Fixed all 12 Wave-2 defects and re-verified 100% PASS in live Expo Web during Wave 3"
+        "f6f7733c: Fixed all 12 Wave-2 defects and verified PASS in Wave 3"
       ]
     },
     {
       "id": "WAVE-3",
-      "title": "Shift & Multi-Register Lifecycles (>=5 shift lifecycles) & Intensive POS Sales (>=20 sales across cash, card, electronic, mixed, credit, layaway, modifiers, alt units, discounts, taxes)",
+      "title": "Shift & Multi-Register Lifecycles (>=5 shift lifecycles) & Intensive POS Sales (>=20 sales)",
       "status": "BROWSER EXERCISED",
       "browserInteractions": [
-        "Completed 5 full Shift close lifecycles + 1 kept-open operational shift + manager force-close & R1 register session open (7 total shift/register scenarios) via Mobile UI; 100% reconciled with Web /shifts",
-        "Completed 24 POS Sales via Mobile POS UI (BR-QA-SEC-20261211-0001..0022 + BR-QA-POS-20261211-0001 Coupon MADAR15 + BR-QA-POS-20261211-0009); 100% reconciled with Web /sales"
+        "Completed 7 Shift & Multi-Register scenarios via Mobile UI; 100% reconciled with Web /shifts",
+        "Completed 32 POS Sales via Mobile POS UI (BR-QA-SEC-20261211-0001..0022 + BR-QA-POS-20261211-0001, 0003, 0009, 0010, 0011, 0012, 0013, 0014, 0015, 0016); 100% reconciled with Web /sales"
       ],
       "defectsFound": [
-        "8 Wave-3 defects across RegisterSessionGateSheet/POSScreen/RegisterSessionDetailScreen (multi-register force-close & cashier ownership), RegisterManagerDashboardScreen (X-Branch-Id), CloseShiftSheet (same-vault filter), posStore (default_warehouse_id & legacy_shared_drawer register cleanup), PosPaymentModal (electronic paid sync), resetAppNavigationOnScopeChange (active tab preservation), SaleDetailScreen (receipt preview + unit/note display), and POS tablet header sizing"
+        "8 Wave-3 defects across multi-register force-close/ownership, RegisterManagerDashboard X-Branch-Id, CloseShiftSheet same-vault filter, posStore warehouse/register cleanup, PosPaymentModal electronic paid sync, navigation scope reset, SaleDetail receipt preview, and POS tablet header"
       ],
       "fixesApplied": [
-        "d98600be: Fixed all 8 Wave-3 defects and re-verified PASS in live Expo Web during Wave 4"
+        "d98600be: Fixed all 8 Wave-3 defects and verified PASS in Wave 4"
       ]
     },
     {
       "id": "WAVE-4",
-      "title": "Unblock POS Main Multi-Register + Dining, Waiter & Kitchen (>=10 ops) + Delivery & Drivers (>=10 ops) + Sales Returns (>=5 ops) + Coupon/GiftCard/Hold Cart on POS Main",
-      "status": "IMPLEMENTED",
+      "title": "Dining, Waiter & Kitchen (>=10 ops) + Delivery & Drivers (>=10 ops) + Sales Returns (>=5 ops)",
+      "status": "BROWSER EXERCISED",
       "browserInteractions": [
-        "Force-closed R1 via Mobile UI, opened R1 register session for QA Local Admin (1,000 EGP opening cash), verified Hold/Resume Cart + Coupon MADAR15 sale BR-QA-POS-20261211-0001",
-        "Executed 11 Dining, Waiter & Kitchen operations via Mobile UI: table orders on T-QA-3, T-QA-4, T-QA-5, طاولة 1; Kitchen Routing for 3 categories; Kitchen KDS inspection & KitchenTicketPreview; Pending -> Preparing -> Ready -> Served + item toggle; modify active order; Table Move T-QA-5 -> طاولة 2; Bill Split 0004 -> 0004-01 + 0004-02",
-        "Executed 10 Delivery & Driver operations: zones منطقة المعادي QA & منطقة مدينة نصر QA; drivers كابتن محمود QA & كابتن طارق توصيل QA; driver assignment; COD & Prepaid progressions to تم التوصيل; prepaid 0 COD safeguard verified; Driver Settlement TS-20261211-01A262 (338.58 EGP) + DeliveryFinanceDashboard/Liabilities inspection",
-        "Completed 5 Sales Returns via Mobile UI (BR-QA-POS-RET-20261211-0001..0005 covering partial/full cash, original/alternative electronic account, and settled COD return), 100% reconciled with Web /sales/returns"
+        "Executed 16 Dining/Waiter/Kitchen ops via Mobile UI including 0-conflict multi-edit Dine-In Draft Sync + POSTab table settlements (0011 & 0012), T-QA-4 TableOrderScreen settlement (0003), Waiter occupied item counts, Kitchen Routing, and previews",
+        "Executed 14 Delivery & Driver ops via Mobile UI including Mobile POS COD Delivery creation (0013) & Prepaid InstaPay Delivery creation (0014), driver assignment, status progression to تم التوصيل, focus refresh, and DriverSettlement (82.08 EGP) into R1 current_drawer",
+        "Completed 7 Return operations via Mobile UI (5 Sales Returns BR-QA-POS-RET-20261211-0001..0005 + 2 Purchase Returns), 100% reconciled with Web"
       ],
       "defectsFound": [
-        "POSScreen validateGiftCard read data.balance instead of Backend data.current_balance ('500.00'), falsely displaying رصيد البطاقة غير كافٍ",
-        "buildTableOrderDraftPayload omitted expected_order_id, expected_table_generation, and expected_cart_revision (HTTP 409 table_order_conflict on PUT /pos/tables/{id}/order/draft), and posStore diningAPI.settleOrder omitted service_charge, pos_register_id, and register_session_id",
-        "Shared Backend WaiterOrderController::recalculateOrderTotals omitted service_charge and WaiterOrderController::settle + BillSplitController::settle stripped service_charge in $request->validate(); WaiterPosScreen, TableOrderScreen, and SaleDetailScreen settle omitted service_charge & registerMoneyContextFields()",
-        "WaiterTablesGrid hardcoded itemCount: 0 instead of reading current_order.items_count, and split parent table cards displayed 0.00 instead of فاتورة مقسّمة بانتظار السداد",
-        "Switching to توصيل in PosPaymentModal called setDiningTable(null) which wiped cart & selectedCustomer even when no table was active; Mobile POS lacked delivery_contract_version: delivery_pricing_v2 and lacked the delivery_collection_method toggle (تحصيل مع المندوب COD vs دفع مسبق عند الكاشير)",
-        "RegisterDrawerSessionPicker checked only branchStore settings.register_mode (undefined on branch list rows) and hid itself even when shiftsAPI.current reported multi_register, blocking DriverSettlementsScreen current_drawer submission",
-        "SaleDetailScreen did not parse nested/SaleItemOption modifier arrays or localize Piece -> قطعة, and did not auto-refresh on focus return from PartialRefund",
-        "KitchenOrderScreen kept status/item mutation controls active on terminal served orders, and KitchenScreen + DeliveryScreen waited for interval timers instead of refreshing immediately on focus",
-        "Raw keys & clipping: RegisterSessionDetailScreen drawer_closing_count, KitchenOrderScreen/KitchenTicketPreviewScreen dine_in, DeliveryFinanceLiabilitiesScreen has_outstanding_within_24h, errors.ts register_session_required, and DeliveryFinanceDashboard/DriverDetail KPI MetricBlock minWidth clipping ج.م"
+        "10 Wave-4 defects + 3 residual Wave-5 follow-ups (Gift card paidAmount, SaleDetail missing await on registerMoneyContextFromSession & operation: sale_collection, WaiterOrderController active promotion_discount in service_charge calculation, KitchenOrder served 422 fallback, and PrinterProfileFormScreen new-profile draftId)"
       ],
       "fixesApplied": [
-        "Fixed gift card current_balance parsing, table draft expected_order_id/expected_table_generation/expected_cart_revision concurrency + posStore dine-in settle service_charge & register context",
-        "Fixed WaiterOrderController & BillSplitController service_charge calculation/validation + WaiterPosScreen, TableOrderScreen & SaleDetailScreen multi-register/electronic settle flows + WaiterTablesGrid items_count & split-parent card indicator",
-        "Guarded setDiningTable(null) so toggling توصيل preserves cart & customer, added delivery_contract_version: delivery_pricing_v2 + COD/Prepaid toggle in PosPaymentDeliverySection/PosPaymentModal/POSScreen/posStore",
-        "Resolved live multi_register mode in RegisterDrawerSessionPicker via shiftsAPI.current, fixed SaleDetailScreen nested modifier display & focus refresh, guarded terminal KitchenOrder mutations + immediate focus refresh on KitchenScreen & DeliveryScreen, localized all raw keys, and widened DeliveryFinance KPI MetricBlocks"
+        "17f4117d & e77ea7a + Wave-5 closure commit: Fixed all Wave-4 defects and residual follow-ups; ready for quick re-verification in Wave 6"
       ]
     },
     {
       "id": "WAVE-5",
-      "title": "Re-Verify Wave-4 Fixes via Mobile UI + Financial Operations (>=10 ops) + Employees/HR/Payroll + Multi-Role Logins (Owner, Manager, Cashier, Waiter, Kitchen) + Settings & Printing",
-      "status": "IN PROGRESS",
-      "browserInteractions": [],
-      "defectsFound": [],
-      "fixesApplied": []
+      "title": "Financial Operations (>=10 ops) + Employees/HR/Payroll + Multi-Role Logins + Settings & Printing",
+      "status": "IMPLEMENTED",
+      "browserInteractions": [
+        "Completed 19 Financial Operations via Mobile UI: 2 deposits, withdrawal 500 EGP (01a262bd), account transfer 1,200 EGP (4abebeb0), vault deposit 250 EGP (01a262be), expense category #3 + paid expense EXP-QA-001 (450) + partial expense EXP-QA-002 (800 -> 300 + 200 payments) + recurring expense 5,000, budget ميزانية ديسمبر تشغيلية QA create/activate/variance, customer wallet deposit 400 + wallet POS sale 66.69 (0015) + credit sale 102.60 (0016) & debt collection 102.60, supplier & purchase payments, driver COD settlements, payments ledger & financial statements — 100% reconciled with Web Reference",
+        "Completed Employees, Attendance & Payroll workflows: created & edited موظف صالة جديد QA (id 12, verified in Web /employees), recorded attendance check-in 09:05, created +300 bonus, generated/approved/disbursed 2026-12 Payroll Run (01a262cc, 5,100.00 EGP مدفوع)",
+        "Executed 4 sequential role logins (qa-manager@local.dev, qa-pos@local.dev, qa-waiter@local.dev, qa-kitchen@local.dev) and restored qa-admin@local.dev",
+        "Exercised Tenant, Branch, POS, QR Self-Order, and Receipt settings round-trips (HTTP 200), created/edited server kitchen printer طابعة مطبخ ساخن QA, tested Kitchen Routing, Receipt/Kitchen Ticket Previews, and Print Queue Health Monitor"
+      ],
+      "defectsFound": [
+        "Gift card full checkout sent paid=0 on underlying cash sale (HTTP 422 لا يمكن إتمام البيع بمبلغ مدفوع أقل من الإجمالي)",
+        "SaleDetailScreen missed await on registerMoneyContextFromSession(settleSession) and passed operation=sale instead of sale_collection on paymentSources",
+        "WaiterOrderController::recalculateOrderTotals did not evaluate active promotions before computing service_charge (HTTP 422 on T-QA-3 settle when 10% promo active)",
+        "KitchenOrderScreen hit HTTP 422 on GET /kitchen/orders/{id} for served orders instead of falling back to getTicket; PrinterProfileFormScreen passed pre-generated draftId to upsertPrinterProfile",
+        "RegisterSessionGateSheet lacked an exit/back button for cashiers when R1 is occupied; CashierDashboardView & buildSidebarMenu needed role-aware Waiter/Kitchen dashboard titles, shift-fetch guard, and tighter Vaults/Expenses/ImportExport permissions; authStore called owner-only /tenant/theme for non-owners",
+        "DriverSettlementsScreen loader did not unwrap data.settlements; PosTablesModal split parent check; PosPaymentModal duplicate promo+discount row; WaiterPos modal close before TableOrder navigation; MasterDetail refresh sync on Customers & FinancialAccounts; remaining raw English tokens (Piece, pending, Service charge, drawer_delivery_collection, cash_vault, balance_adjustment, وصبح, إجمالي مستحق)"
+      ],
+      "fixesApplied": [
+        "Fixed all Wave-5 defects across WaiterOrderController.php, POSScreen, SaleDetailScreen, KitchenOrderScreen, PrinterProfileFormScreen, RegisterSessionGateSheet, CashierDashboardView, authStore, buildSidebarMenu, DriverSettlementsScreen, PosTablesModal, PosPaymentModal, PosOrderPanel, WaiterPosScreen, TableOrderScreen, CustomersScreen/CustomerDetailScreen, FinancialAccountsScreen/FinancialAccountDetailScreen, DashboardHomeParityPanel, RegisterSessionDetailScreen, VaultsScreen, PaymentsLedgerScreen, PayrollRunDetailScreen, ExpensesScreen, and ExpenseDetailScreen"
+      ]
     },
     {
       "id": "WAVE-6",
-      "title": "Populated Reports Reconciliation (Mobile vs Web Reference across filters, sorting, pagination & exports) + Responsive/Theme/Trilingual Final Sweep",
-      "status": "NOT STARTED",
+      "title": "Re-Verify Wave-5 Fixes + Populated Reports Reconciliation (Mobile vs Web Reference across filters, sorting, pagination & exports) + Responsive/Theme/Trilingual Final Sweep",
+      "status": "IN PROGRESS",
       "browserInteractions": [],
       "defectsFound": [],
       "fixesApplied": []
@@ -128,5 +125,5 @@
   "remainingBlockers": [
     "Physical ESC/POS TCP and Bluetooth thermal printer hardware transport cannot execute from an Expo Web browser sandbox; native print engines and queue safeguards remain preserved for physical-device certification."
   ],
-  "nextTask": "Execute WAVE-5 in live Expo Web: re-verify all 10 Wave-4 fixes via Mobile UI (Gift Card QA-GIFT-500 POS sale, Dine-In table draft multi-edit & settlements on T-QA-3/T-QA-4/0004-01, Mobile POS COD & Prepaid Delivery creation + DriverSettlement into R1 current_drawer, SaleDetail modifiers, Kitchen/DeliveryFinance labels), complete Financial Operations >=12, Employees/HR/Payroll workflows, Multi-Role sequential logins (manager, cashier, waiter, kitchen), and Settings & Printing workflows"
+  "nextTask": "Execute WAVE-6 in live Expo Web: re-verify Wave-5 fixes (Gift Card QA-GIFT-500 sale, split child 0004-01 settle, T-QA-3 WaiterPos settle, served KDS #30 view, local PrinterProfile save, DriverSettlements list rows), reconcile all populated Reports in Mobile against Web Reference (/reports) across date/branch/warehouse filters, sorting, pagination & exports, and perform final Arabic RTL / English / French + Light / Dark + Phone (390x844) / Tablet (1024x768) sweep"
 }

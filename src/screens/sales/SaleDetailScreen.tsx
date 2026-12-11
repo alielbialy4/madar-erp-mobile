@@ -285,7 +285,7 @@ export function SaleDetail({
     );
     if (saleBranchId) {
       financialAccountsAPI
-        .paymentSources({ operation: 'sale', branch_id: saleBranchId })
+        .paymentSources({ operation: 'sale_collection', branch_id: saleBranchId, include_unavailable: true })
         .then((res) => {
           const list = extractArray<PaymentSource>(res).filter((s) => s.is_available !== false);
           setSettleSources(list);
@@ -329,7 +329,7 @@ export function SaleDetail({
     setSettling(true);
     try {
       const registerContext = settleSession
-        ? registerMoneyContextFromSession(settleSession)
+        ? await registerMoneyContextFromSession(settleSession)
         : await registerMoneyContextFields();
       await salesAPI.settlePending(id, {
         price_defining_options_version: 1,

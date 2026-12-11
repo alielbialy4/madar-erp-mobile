@@ -33,6 +33,12 @@ function methodLabel(method?: string | null) {
       return 'محفظة إلكترونية';
     case 'payment_gateway':
       return 'بوابة دفع';
+    case 'balance_adjustment':
+      return 'تسوية رصيد';
+    case 'debt_collection':
+      return 'تحصيل دين';
+    case 'gift_card':
+      return 'بطاقة هدية';
     default:
       return method || 'غير محدد';
   }

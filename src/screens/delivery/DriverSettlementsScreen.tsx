@@ -120,7 +120,23 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   );
 
   const loader = useCallback(
-    (p: ListParams) => driverSettlementsAPI.list(p) as Promise<ApiEnvelope<Record<string, unknown>[]>>,
+    async (p: ListParams): Promise<ApiEnvelope<Record<string, unknown>[]>> => {
+      const res = await driverSettlementsAPI.list(p);
+      const rawData = (res as { data?: unknown })?.data;
+      if (rawData && typeof rawData === 'object' && !Array.isArray(rawData) && 'settlements' in rawData) {
+        const pageObj = rawData as {
+          settlements?: Record<string, unknown>[];
+          pagination?: Record<string, unknown>;
+        };
+        return {
+          ...(res as Record<string, unknown>),
+          status: 'success',
+          data: Array.isArray(pageObj.settlements) ? pageObj.settlements : [],
+          meta: pageObj.pagination as ApiEnvelope<Record<string, unknown>[]>['meta'],
+        };
+      }
+      return res as ApiEnvelope<Record<string, unknown>[]>;
+    },
     [],
   );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource(loader, listParams);

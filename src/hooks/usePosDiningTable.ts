@@ -125,8 +125,12 @@ export function usePosDiningTable({
   }, []);
 
   const setDiningTable = useCallback(
-    async (table: PosDiningTableSelection | null, options?: { forceRelease?: boolean }) => {
+    async (
+      table: PosDiningTableSelection | null,
+      options?: { forceRelease?: boolean; skipServerRelease?: boolean },
+    ) => {
       const skipSavingCurrentTable = options?.forceRelease === true;
+      const skipServerRelease = options?.skipServerRelease === true;
       const hadLinesBeforeClear = linesRef.current.length > 0;
       const previousTableId = selectedTable?.id ?? null;
 
@@ -182,7 +186,7 @@ export function usePosDiningTable({
           }
         } else if (previousTableId) {
           const shouldRelease = skipSavingCurrentTable || !hadLinesBeforeClear;
-          if (shouldRelease && online) {
+          if (shouldRelease && online && !skipServerRelease) {
             diningAPI.releaseForPos(previousTableId).catch(() => {});
           }
           if (shouldRelease) {

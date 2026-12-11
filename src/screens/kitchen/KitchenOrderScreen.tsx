@@ -85,7 +85,28 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const loader = useCallback(() => kitchenAPI.getOrder(id), [id]);
+  const loader = useCallback(async () => {
+    try {
+      return await kitchenAPI.getOrder(id);
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      if (normalized.status === 422) {
+        const ticketRes = await kitchenAPI.getTicket(id);
+        const rawTicket = (ticketRes.data as { order?: Record<string, unknown> } | undefined) ?? {};
+        if (rawTicket.order) {
+          return {
+            status: 'success' as const,
+            data: {
+              ...rawTicket.order,
+              id: Number(rawTicket.order.id ?? id),
+              kitchen_status: String(rawTicket.order.kitchen_status ?? 'served'),
+            } as KitchenOrder & Record<string, unknown>,
+          };
+        }
+      }
+      throw err;
+    }
+  }, [id]);
 
   useEffect(() => {
     void kitchenStationsAPI

@@ -58,6 +58,7 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<number | string | null>(null);
   const [selectedName, setSelectedName] = useState<string | undefined>();
+  const [detailRefreshTick, setDetailRefreshTick] = useState(0);
   const [open, setOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [branchId, setBranchId] = useState('');
@@ -290,7 +291,10 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
       searchValue={query}
       onSearchChange={setQuery}
       searchPlaceholder="بحث بالاسم أو الهاتف..."
-      onRefresh={refresh}
+      onRefresh={() => {
+        refresh();
+        setDetailRefreshTick((k) => k + 1);
+      }}
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
       fab={{ onPress: () => setOpen(true), label: 'إضافة عميل' }}
@@ -322,7 +326,10 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             loading={loading}
             refreshing={refreshing}
             error={error}
-            onRefresh={refresh}
+            onRefresh={() => {
+        refresh();
+        setDetailRefreshTick((k) => k + 1);
+      }}
             onEndReached={loadMore}
             emptyTitle="لا يوجد عملاء"
             emptyCtaLabel="إضافة عميل"
@@ -346,9 +353,9 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
         detail={
           selectedId != null ? (
             <CustomerDetailScreen
-              key={String(selectedId)}
+              key={`${String(selectedId)}:${detailRefreshTick}`}
               route={{
-                params: { id: selectedId, name: selectedName, embedded: true },
+                params: { id: selectedId, name: selectedName, embedded: true, onMutated: refresh },
               }}
               navigation={{
                 goBack: () => setSelectedId(null),

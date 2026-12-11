@@ -301,12 +301,14 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
               onSendKitchen={() => void sendKitchen()}
               onMarkServed={() => void markServed()}
               onSettle={() => setSettleConfirm(true)}
-              onOpenTableOrder={() =>
+              onOpenTableOrder={() => {
+                const target = selected;
+                closeView();
                 navigation.navigate('DiningTableOrder', {
-                  tableId: selected.id,
-                  tableName: selected.name,
-                })
-              }
+                  tableId: target.id,
+                  tableName: target.name,
+                });
+              }}
             />
           )
         ) : null}

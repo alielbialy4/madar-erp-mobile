@@ -89,7 +89,22 @@ async function persistSession(
   });
 }
 
-async function refreshTenantThemeColor(expectedGeneration: number): Promise<void> {
+function canReadTenantTheme(user?: { is_super_admin?: boolean; roles?: unknown[] } | null): boolean {
+  if (!user) return false;
+  if (user.is_super_admin) return true;
+  if (!Array.isArray(user.roles)) return false;
+  return user.roles.some((r) => {
+    const name = typeof r === 'string' ? r : (r as { name?: string } | null)?.name ?? '';
+    const lower = String(name).toLowerCase().trim();
+    return lower === 'owner' || lower === 'super admin' || lower === 'super_admin';
+  });
+}
+
+async function refreshTenantThemeColor(
+  expectedGeneration: number,
+  user?: { is_super_admin?: boolean; roles?: unknown[] } | null,
+): Promise<void> {
+  if (!canReadTenantTheme(user)) return;
   try {
     const response = await tenantAPI.getTheme();
     if (expectedGeneration !== getSessionGeneration()) return;
@@ -143,7 +158,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       set({ token: session.token, user: session.user, tenantSlug: session.tenant_slug ?? null });
       await useBranchStore.getState().bootstrap(session.user);
       if (epoch !== getSessionGeneration()) return;
-      void refreshTenantThemeColor(epoch);
+      void refreshTenantThemeColor(epoch, session.user);
       try {
         await get().refreshMe();
       } catch {
@@ -186,7 +201,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         syncTenantTimezone(response.data, user);
         set({ token, user, tenantSlug: slug || null, loading: false });
         await useBranchStore.getState().bootstrap(user);
-        void refreshTenantThemeColor(epoch);
+        void refreshTenantThemeColor(epoch, user);
         return true;
       } catch (error) {
         if (epoch !== getSessionGeneration()) return false;

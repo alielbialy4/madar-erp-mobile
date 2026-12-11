@@ -26,6 +26,7 @@ type Props = {
   visible: boolean;
   branchId?: string | null;
   onReady: () => void;
+  onExit?: () => void;
 };
 
 async function persistSessionDrawerCache(
@@ -60,7 +61,7 @@ function isOwnOpenSession(register: MobilePosRegister | undefined | null, userId
   return Number(session.cashier.id) === Number(userId);
 }
 
-export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) {
+export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }: Props) {
   const { t } = useTranslation();
   const c = useColors();
   const s = usePosSheetStyles();
@@ -217,7 +218,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={() => undefined} dismissable={false}>
+    <AppBottomSheet visible={visible} onClose={() => onExit?.()} dismissable={Boolean(onExit)}>
       <PosSheetHeader title={t('pos.registerGate.title')} />
       <View style={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
         <Text style={s.sheetSubtitle}>{t('pos.registerGate.pairingNote')}</Text>
@@ -307,6 +308,14 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
           disabled={selectedOccupiedByOther || busy || forceBusy}
           onPress={() => void submit()}
         />
+        {onExit ? (
+          <AppButton
+            title="رجوع إلى الرئيسية"
+            variant="outline"
+            disabled={busy || forceBusy}
+            onPress={onExit}
+          />
+        ) : null}
       </View>
     </AppBottomSheet>
   );

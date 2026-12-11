@@ -125,7 +125,17 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
               ? String(item.financial_account_id)
               : null;
             const branchName = String((item.branch as { name?: string } | undefined)?.name ?? '');
-            const acctType = item.account_type ? String(item.account_type) : '';
+            const rawAcctType = item.account_type ? String(item.account_type) : '';
+            const acctType =
+              ({
+                cash_vault: 'خزنة نقدية',
+                cash_drawer: 'درج كاشير',
+                bank: 'حساب بنكي',
+                electronic_wallet: 'محفظة إلكترونية',
+                instapay: 'إنستا باي',
+                card: 'بطاقة',
+                payment_gateway: 'بوابة دفع',
+              } as Record<string, string>)[rawAcctType] ?? rawAcctType;
             const masked = item.masked_identifier ? String(item.masked_identifier) : '';
             return (
               <FinancialRow

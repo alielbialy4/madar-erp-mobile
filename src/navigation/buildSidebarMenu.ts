@@ -426,7 +426,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
         label: 'nav.expenses',
         icon: 'ri-bank-line',
         link: '/expenses',
-        perm: ['process_sales', 'manage_expenses'],
+        perm: ['manage_expenses', 'pay_expense', 'open_shift', 'access_admin_routes'],
       },
       {
         id: 'nav-budgets',
@@ -448,7 +448,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
         label: 'mobile.nav.vaults',
         icon: 'ri-safe-2-line',
         link: '/vaults',
-        perm: ['access_admin_routes', 'open_shift', 'process_sales'],
+        perm: ['access_admin_routes', 'open_shift', 'manage_treasuries'],
       },
       {
         id: 'nav-vault-transactions',
@@ -716,6 +716,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
         label: 'nav.importExport',
         icon: 'ri-file-transfer-line',
         link: '/import-export',
+        perm: ['manage_products', 'manage_customers', 'manage_suppliers', 'export_data', 'access_admin_routes'],
       },
     ],
   },

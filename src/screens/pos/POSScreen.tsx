@@ -63,7 +63,7 @@ import {
   setActiveRegisterSessionId,
 } from '@/services/storage/registerSessionContext';
 import { posRegistersAPI } from '@/api/posRegisters';
-import { resolvePosCashTarget } from '@/utils/paymentAccounts';
+import { defaultPaymentAccount, resolvePosCashTarget } from '@/utils/paymentAccounts';
 import { usePosDiningTable } from '@/hooks/usePosDiningTable';
 import { diningAPI } from '@/api/dining';
 import { buildTableOrderDraftPayload, cartContextFromSale, saleMetaFromServer } from '@/utils/posDining';
@@ -1105,6 +1105,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     }
     let settleOrderId: number | string | null = selectedTable?.activeOrderId ?? null;
     if (selectedTable && orderType === 'dine_in' && isOnline) {
+      cancelPendingTableDraftSync();
       const syncResult = await syncPosTableDraftBeforeCheckout({
         table: selectedTable,
         cart,
@@ -1220,10 +1221,14 @@ export function POSScreen({ navigation }: { navigation: any }) {
       : paymentType === 'layaway'
         ? Number(paid) || 0
         : paymentType === 'gift_card'
-        ? cashDue > 0.01
-          ? Number(paid || cashDue)
-          : 0
+        ? Math.round((giftAmount + (cashDue > 0.01 ? Math.max(cashDue, Number(paid) || cashDue) : 0)) * 100) / 100
         : Number(paid || effectiveTotal);
+    const resolvedPaymentAccountId =
+      isDriverCod || salePaymentType === 'split'
+        ? null
+        : paymentType === 'gift_card'
+          ? (defaultPaymentAccount(financialAccounts, 'cash', paymentCashTarget)?.id ?? (paymentAccountId || null))
+          : paymentAccountId;
     const result = await submitSale(
       salePaymentType,
       paidAmount,
@@ -1241,7 +1246,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
             : undefined,
         layawayTerms: isDriverCod ? null : buildLayawayTerms(),
         orderType,
-        paymentAccountId: isDriverCod || salePaymentType === 'split' ? null : paymentAccountId,
+        paymentAccountId: resolvedPaymentAccountId,
         paymentReference: isDriverCod || salePaymentType === 'split' ? null : paymentReference.trim() || null,
         cashTendered: !isDriverCod && paymentType === 'cash' ? Math.max(paidAmount, Number(paid) || 0) : undefined,
         deliveryFee: needsDelivery ? deliveryFee : 0,
@@ -1307,8 +1312,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setNeedsDelivery(false);
       setDeliveryCollectionMethod('cashier');
       if (selectedTable?.id) {
+        cancelPendingTableDraftSync();
         await releaseLocalTable(selectedTable.id);
-        await setDiningTable(null, { forceRelease: true });
+        await setDiningTable(null, { forceRelease: true, skipServerRelease: true });
       }
       setDeliveryZoneId('');
       setDeliveryAddress('');
@@ -2239,6 +2245,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
             }));
           })();
         }}
+        onExit={() => navigation.navigate('DashboardTab')}
       />
 
       <CloseRegisterSessionSheet

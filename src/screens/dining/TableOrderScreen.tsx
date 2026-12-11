@@ -282,7 +282,18 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         <>
           <DocumentHeader
             title={tableName}
-            subtitle={`الحالة: ${String(order.status ?? '—')}`}
+            subtitle={`الحالة: ${
+              ({
+                pending: 'قيد الانتظار',
+                open: 'مفتوح',
+                preparing: 'قيد التحضير',
+                ready: 'جاهز',
+                served: 'تم التقديم',
+                split: 'فاتورة مقسّمة',
+                completed: 'مكتمل',
+                cancelled: 'ملغى',
+              } as Record<string, string>)[String(order.status ?? '')] ?? String(order.status ?? '—')
+            }`}
             amount={Number(order.total ?? 0)}
             currency="ج.م"
           />

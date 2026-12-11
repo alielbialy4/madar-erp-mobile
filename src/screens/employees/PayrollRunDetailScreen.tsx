@@ -194,7 +194,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
     confirmAction === 'approve' ? 'اعتماد المسير' : confirmAction === 'cancel' ? 'إلغاء المسير' : 'إعادة التوليد';
   const confirmMessage =
     confirmAction === 'approve'
-      ? 'سيتم اعتماد المسير وصبح جاهزاً للصرف.'
+      ? 'سيتم اعتماد المسير ويصبح جاهزاً للصرف.'
       : confirmAction === 'cancel'
         ? 'سيتم إلغاء المسير بالكامل ولا يمكن الصرف منه.'
         : 'سيتم إعادة حساب القسائم من الحضور والتسويات الحالية.';

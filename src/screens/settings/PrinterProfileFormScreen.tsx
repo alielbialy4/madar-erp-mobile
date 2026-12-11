@@ -130,9 +130,10 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
 
   const markAdvancedEdited = () => setAdvancedEdited(true);
   const buildProfile = (forTest = false): Partial<PrinterProfile> & Pick<PrinterProfile, 'name' | 'role'> => {
+    const resolvedId = original?.id ?? (forTest ? draftId : undefined);
     const payload: Partial<PrinterProfile> & Pick<PrinterProfile, 'name' | 'role'> = {
       ...(original ?? {}),
-      id: draftId,
+      ...(resolvedId ? { id: resolvedId } : {}),
       name: name.trim() || t(`printerSetup.role.${role}`),
       role,
       connection_type: connectionType,

@@ -210,7 +210,7 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
           title: 'المصروفات التشغيلية',
           subtitle: 'افصل تاريخ الاستحقاق عن حركة الدفع وراجع المتبقي قبل أي إجراء',
           stats: [
-            { label: 'إجمالي مستحق', value: money(summary.total), tone: 'danger' },
+            { label: 'إجمالي المصروفات', value: money(summary.total) },
             { label: 'عدد المصروفات', value: numberText(summary.count) },
             { label: 'نتائج ظاهرة', value: numberText(items.length) },
           ],

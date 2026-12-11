@@ -141,6 +141,7 @@ function cartTotalsFromSaleItems(items: unknown[]): number {
 function hasServerOrder(table: TableRow): boolean {
   const order = table.current_order;
   if (!order) return false;
+  if (order.status === 'split') return true;
   if (Array.isArray(order.items)) return order.items.length > 0;
   return true;
 }

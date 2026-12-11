@@ -198,8 +198,10 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
     await Promise.all([loadAccount(), loadTransactions()]);
+    const onMutated = (route.params as { onMutated?: () => void } | undefined)?.onMutated;
+    onMutated?.();
     setRefreshing(false);
-  }, [loadAccount, loadTransactions]);
+  }, [loadAccount, loadTransactions, route.params]);
 
   useEffect(() => {
     void loadAccount();

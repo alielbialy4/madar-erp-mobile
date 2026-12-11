@@ -85,6 +85,7 @@ function timelineLabel(type: string): string {
     drawer_wallet_deposit: 'شحن محفظة عميل نقداً',
     drawer_wallet_withdrawal: 'سحب محفظة عميل نقداً',
     drawer_cod_settlement: 'توريد تحصيل توصيل (COD)',
+    drawer_delivery_collection: 'توريد تحصيل توصيل (COD)',
     drawer_cash_drop: 'توريد نقدي للخزنة',
     drawer_cash_in: 'حركة نقدية واردة',
     drawer_cash_out: 'حركة نقدية صادرة',

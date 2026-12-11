@@ -336,9 +336,18 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                     </View>
                   );
                 })}
-                {activeLines.length > 1 ? (
-                  <AppText style={[styles.historyFootnote, { color: c.textCaption }]}>تم توزيع المصروف على {activeLines.length} حسابات مالية.</AppText>
-                ) : null}
+                {activeLines.length > 1 ? (() => {
+                  const uniqueAccountCount = new Set(
+                    activeLines.map((l) => String(l.financial_account_id ?? paymentAccountName(l))),
+                  ).size;
+                  return (
+                    <AppText style={[styles.historyFootnote, { color: c.textCaption }]}>
+                      {uniqueAccountCount > 1
+                        ? `تم توزيع المصروف على ${uniqueAccountCount} حسابات مالية.`
+                        : `تم سداد المصروف على ${activeLines.length} دفعات.`}
+                    </AppText>
+                  );
+                })() : null}
               </MadarSurface>
             </View>
           );

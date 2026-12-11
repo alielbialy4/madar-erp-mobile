@@ -205,6 +205,12 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const refreshRef = useRef<RefreshAction | null>(null);
+  const notifyParentRefresh = useCallback(() => {
+    refreshRef.current?.();
+    if (typeof route.params?.onMutated === 'function') {
+      route.params.onMutated();
+    }
+  }, [route.params]);
   const rawId = route.params?.id;
   const id = Number(rawId ?? 0);
   const phoneMatch = useCustomerPhoneLookup(editForm.phone, editOpen, id);
@@ -648,7 +654,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     setBalanceNotes('');
     setBalanceError(null);
     if (balanceNeedsReview) {
-      refreshRef.current?.();
+      notifyParentRefresh();
       void loadPayments();
     }
     setBalanceNeedsReview(false);
@@ -678,7 +684,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       setBalanceAmount('');
       setBalanceNotes('');
       setBalanceNeedsReview(false);
-      refreshRef.current?.();
+      notifyParentRefresh();
       void loadPayments();
     } catch (err) {
       setBalanceConfirmOpen(false);
@@ -789,7 +795,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       setDebtOpen(false);
       setDebtAmount('');
       setDebtNotes('');
-      refreshRef.current?.();
+      notifyParentRefresh();
       void loadPayments();
     } catch (err) {
       const normalized = normalizeApiError(err);
@@ -855,7 +861,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       setWalletAmount('');
       setWalletDescription('');
       await loadWallet();
-      refreshRef.current?.();
+      notifyParentRefresh();
     } catch (err) {
       setWalletError(normalizeApiError(err).message);
     } finally {
@@ -1384,7 +1390,10 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 title={`${sale.invoice_number || `#${sale.id}`} (${money(sale.remaining)})`}
                 size="sm"
                 variant={debtTarget === String(sale.id) ? 'primary' : 'outline'}
-                onPress={() => setDebtTarget(String(sale.id))}
+                onPress={() => {
+                  setDebtTarget(String(sale.id));
+                  setDebtAmount(String(Number(sale.remaining.toFixed(2))));
+                }}
               />
             ))}
           </View>

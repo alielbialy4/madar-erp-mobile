@@ -86,18 +86,49 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   const [closeSheetContext, setCloseSheetContext] = useState<BranchContextRequestSnapshot | null>(null);
   const shiftRequestEpoch = useRef(0);
 
-  const canOpenShift = hasPermission(user, 'open_shift');
-  const canPos = hasPermission(user, 'process_sales') && branchUsable;
+  const userRoleNames = useMemo(
+    () =>
+      (user?.roles ?? []).map((r) =>
+        String(typeof r === 'string' ? r : (r as { name?: string })?.name ?? '').toLowerCase(),
+      ),
+    [user?.roles],
+  );
+  const isWaiterOnly =
+    userRoleNames.includes('waiter') &&
+    !userRoleNames.some((r) => ['owner', 'branch_manager', 'manager', 'cashier'].includes(r)) &&
+    !hasPermission(user, 'open_shift');
+  const isKitchenOnly =
+    (userRoleNames.includes('kitchen') || userRoleNames.includes('kitchen_user')) &&
+    !userRoleNames.some((r) => ['owner', 'branch_manager', 'manager', 'cashier', 'waiter'].includes(r));
+  const canReadCurrentShift =
+    !isKitchenOnly &&
+    !isWaiterOnly &&
+    hasPermission(user, ['open_shift', 'close_shift', 'manage_shifts', 'process_sales', 'access_admin_routes']);
+
+  const heroTitle = isKitchenOnly ? 'لوحة المطبخ' : isWaiterOnly ? 'لوحة النادل' : 'لوحة الكاشير';
+  const heroSubtitle = isKitchenOnly
+    ? 'متابعة طلبات المطبخ النشطة وتحديث حالات التحضير والتقديم.'
+    : isWaiterOnly
+      ? 'إدارة طلبات الصالة والطاولات وإرسال التذاكر للمطبخ.'
+      : 'إدارة الوردية الحالية ومؤشرات نقطة البيع.';
+
+  const canOpenShift = !isWaiterOnly && !isKitchenOnly && hasPermission(user, 'open_shift');
+  const canPos = !isWaiterOnly && !isKitchenOnly && hasPermission(user, 'process_sales') && branchUsable;
   const visibleShift = branchUsable && shiftContext && isBranchContextRequestCurrent(shiftContext, branchId)
     ? myShift
     : null;
-  const shiftReady = Boolean(branchUsable && shiftContext && isBranchContextRequestCurrent(shiftContext, branchId));
+  const shiftReady = Boolean(
+    branchUsable &&
+      (!canReadCurrentShift || (shiftContext && isBranchContextRequestCurrent(shiftContext, branchId))),
+  );
   const isAdmin = Boolean(user?.is_super_admin || hasPermission(user, 'access_admin_routes'));
   const canCloseShift =
+    !isWaiterOnly &&
+    !isKitchenOnly &&
     branchUsable &&
     hasPermission(user, 'close_shift') &&
     cashierMayCloseBranchShift({
-      isCashier: Boolean(user?.roles?.some((role) => String(role).toLowerCase() === 'cashier')),
+      isCashier: Boolean(userRoleNames.includes('cashier')),
       registerMode:
         myShift?.mode ??
         String((activeBranch?.settings as { register_mode?: string } | undefined)?.register_mode ?? 'legacy_shared_drawer'),
@@ -109,7 +140,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     if (branchLoading || !branchContextReady) return;
     const requestEpoch = ++shiftRequestEpoch.current;
     const requestContext = captureBranchContextRequest(branchId);
-    if (!branchId) {
+    if (!branchId || !canReadCurrentShift) {
       setMyShift(null);
       setShiftContext(requestContext);
       setLoadError(null);
@@ -142,7 +173,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
         isBranchContextRequestCurrent(requestContext, useBranchStore.getState().activeBranch?.id ?? null)
       ) setLoading(false);
     }
-  }, [branchId, branchContextReady, branchLoading]);
+  }, [branchId, branchContextReady, branchLoading, canReadCurrentShift]);
 
   useEffect(() => {
     if (branchLoading || !branchContextReady) return;
@@ -172,11 +203,13 @@ export function CashierDashboardView({ shell, navigation }: Props) {
         label={branchUsable ? activeBranch?.name ?? '—' : 'جارٍ التحقق من الفرع'}
         dotColor={c.info}
       />
-      <DashboardScopePill
-        variant="hero"
-        label={visibleShift ? 'وردية مفتوحة' : 'لا وردية'}
-        dotColor={visibleShift ? c.success : c.warning}
-      />
+      {canReadCurrentShift ? (
+        <DashboardScopePill
+          variant="hero"
+          label={visibleShift ? 'وردية مفتوحة' : 'لا وردية'}
+          dotColor={visibleShift ? c.success : c.warning}
+        />
+      ) : null}
     </>
   );
 
@@ -184,8 +217,8 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     return (
       <View style={ds.page}>
         <DashboardHero
-          title="لوحة الكاشير"
-          subtitle="إدارة الوردية الحالية ومؤشرات نقطة البيع."
+          title={heroTitle}
+          subtitle={heroSubtitle}
           scopeBadges={scopeBadges}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading={false}
@@ -203,8 +236,8 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     return (
       <View style={ds.page}>
         <DashboardHero
-          title="لوحة الكاشير"
-          subtitle="ورديتك الحالية — افتح نقطة البيع أو أغلق الوردية عند الانتهاء."
+          title={heroTitle}
+          subtitle={heroSubtitle}
           scopeBadges={scopeBadges}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading
@@ -216,6 +249,24 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   }
 
   const actions = [
+    isKitchenOnly
+      ? {
+          id: 'kitchen',
+          label: 'شاشة المطبخ (KDS)',
+          icon: 'storefront' as const,
+          onPress: () => navigation.navigate('MoreTab', { screen: 'Kitchen' } as never),
+          tone: 'accent' as const,
+        }
+      : null,
+    isWaiterOnly
+      ? {
+          id: 'waiter',
+          label: 'وضع النادل (الطاولات)',
+          icon: 'storefront' as const,
+          onPress: () => navigation.navigate('MoreTab', { screen: 'WaiterPos' } as never),
+          tone: 'accent' as const,
+        }
+      : null,
     canPos && shiftReady
       ? {
           id: 'pos',
@@ -259,8 +310,8 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   return (
     <View style={ds.page}>
       <DashboardHero
-        title="لوحة الكاشير"
-        subtitle="إدارة الوردية الحالية ومؤشرات نقطة البيع."
+        title={heroTitle}
+        subtitle={heroSubtitle}
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={loading || shell.isLoading}
@@ -269,7 +320,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
 
       {loadError ? <AppErrorState message={loadError} onRetry={() => void load()} /> : null}
 
-      {!loading && shiftReady && branchUsable && !visibleShift && !loadError ? (
+      {canReadCurrentShift && !loading && shiftReady && branchUsable && !visibleShift && !loadError ? (
         <AttentionBand
           items={[
             {

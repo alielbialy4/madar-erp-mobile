@@ -760,6 +760,11 @@ export function PosPaymentModal({
     </>
   );
 
+  const manualOnlyDiscount = Math.max(
+    0,
+    Math.round((discount - promotionDiscount - couponDiscount) * 100) / 100,
+  );
+
   const summaryContent = (
     <>
       <View style={s.summaryRow}>
@@ -772,13 +777,13 @@ export function PosPaymentModal({
           <Text style={[s.summaryValue, s.summaryDiscount]}>-{money(promotionDiscount)}</Text>
         </View>
       ) : null}
-      {discount > 0 ? (
+      {manualOnlyDiscount > 0 ? (
         <View style={s.summaryRow}>
           <Text style={s.summaryLabel}>خصم</Text>
-          <Text style={[s.summaryValue, s.summaryDiscount]}>-{money(discount)}</Text>
+          <Text style={[s.summaryValue, s.summaryDiscount]}>-{money(manualOnlyDiscount)}</Text>
         </View>
       ) : null}
-      {couponDiscount > 0 && discount <= 0 && appliedCoupon ? (
+      {couponDiscount > 0 && appliedCoupon ? (
         <View style={s.summaryRow}>
           <Text style={s.summaryLabel}>كوبون ({appliedCoupon.coupon.code})</Text>
           <Text style={[s.summaryValue, s.summaryDiscount]}>-{money(couponDiscount)}</Text>

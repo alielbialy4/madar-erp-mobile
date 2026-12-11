@@ -232,7 +232,7 @@ export function DashboardHomeParityPanel({
     ...(apiNumber(kpis?.total_service_charge) > 0
       ? [
           {
-            label: t('Service charge'),
+            label: t('reports.salesDashboard.serviceCharge', { defaultValue: 'رسوم الخدمة' }),
             value: money(apiNumber(kpis?.total_service_charge)),
             tone: 'neutral' as const,
             icon: 'room-service' as const,

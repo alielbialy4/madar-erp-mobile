@@ -359,6 +359,8 @@ export type SalePayload = {
   payment_lines?: SalePaymentLine[] | null;
   layaway_terms?: LayawayTerms | null;
   delivery_zone_id?: string | null;
+  delivery_contract_version?: 'delivery_pricing_v1' | 'delivery_pricing_v2';
+  delivery_collection_method?: 'cashier' | 'driver' | null;
   service_charge?: number;
 };
 
@@ -598,6 +600,7 @@ export type DiningTable = {
   capacity?: number;
   status?: 'available' | 'occupied' | 'reserved' | 'closed' | string;
   current_order_id?: string | null;
+  draft_generation?: number | null;
 };
 
 export type CartLineSelectedOption = {

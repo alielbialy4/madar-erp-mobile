@@ -23,6 +23,7 @@ type OrderPreview = {
   total: number;
   customerName?: string | null;
   isLocalOnly: boolean;
+  isSplitParent?: boolean;
 } | null;
 
 type Props = {
@@ -137,7 +138,9 @@ export function TablePosCard({
   const hasGroup = linked.length > 0;
   const displayName = buildGroupedTableTitle(name, linked);
   const displayCapacity = sumGroupedCapacity(capacity, linked);
-  const showOrderBlock = Boolean(orderPreview && (orderPreview.itemCount > 0 || orderPreview.total > 0));
+  const showOrderBlock = Boolean(
+    orderPreview && (orderPreview.itemCount > 0 || orderPreview.total > 0 || orderPreview.isSplitParent),
+  );
 
   const participant = {
     id: tableId,
@@ -377,17 +380,25 @@ export function TablePosCard({
 
           {showOrderBlock && orderPreview ? (
             <View style={s.orderBlock}>
-              <View style={s.orderRow}>
-                <Text style={s.orderMeta}>
-                  {numberText(orderPreview.itemCount)} ص
-                </Text>
-                <Text style={s.orderTotal}>{money(orderPreview.total)}</Text>
-              </View>
-              {orderPreview.customerName ? (
+              {orderPreview.isSplitParent ? (
                 <Text style={s.customerLine} numberOfLines={1}>
-                  {orderPreview.customerName}
+                  فاتورة مقسّمة بانتظار السداد
                 </Text>
-              ) : null}
+              ) : (
+                <>
+                  <View style={s.orderRow}>
+                    <Text style={s.orderMeta}>
+                      {numberText(orderPreview.itemCount)} ص
+                    </Text>
+                    <Text style={s.orderTotal}>{money(orderPreview.total)}</Text>
+                  </View>
+                  {orderPreview.customerName ? (
+                    <Text style={s.customerLine} numberOfLines={1}>
+                      {orderPreview.customerName}
+                    </Text>
+                  ) : null}
+                </>
+              )}
             </View>
           ) : null}
 

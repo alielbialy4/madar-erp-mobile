@@ -5,25 +5,25 @@
   "expoWebUrl": "http://localhost:3001",
   "webReferenceUrl": "http://127.0.0.1:3000",
   "backendUrl": "http://127.0.0.1:8082",
-  "updatedAt": "2026-12-11T02:20:00.000Z",
+  "updatedAt": "2026-12-11T03:35:00.000Z",
   "operationCounters": {
     "sales_target": 20,
-    "sales_completed_via_ui": 22,
+    "sales_completed_via_ui": 24,
     "purchases_target": 10,
     "purchases_completed_via_ui": 11,
     "inventory_target": 10,
     "inventory_completed_via_ui": 13,
     "dining_kitchen_target": 10,
-    "dining_kitchen_completed_via_ui": 1,
+    "dining_kitchen_completed_via_ui": 11,
     "delivery_target": 10,
-    "delivery_completed_via_ui": 2,
+    "delivery_completed_via_ui": 10,
     "financial_target": 10,
-    "financial_completed_via_ui": 7,
+    "financial_completed_via_ui": 8,
     "returns_target": 5,
-    "returns_completed_via_ui": 2,
+    "returns_completed_via_ui": 7,
     "shifts_target": 5,
-    "shifts_completed_via_ui": 6,
-    "cross_client_web_mobile_roundtrips": 12
+    "shifts_completed_via_ui": 7,
+    "cross_client_web_mobile_roundtrips": 14
   },
   "waves": [
     {
@@ -68,43 +68,50 @@
     {
       "id": "WAVE-3",
       "title": "Shift & Multi-Register Lifecycles (>=5 shift lifecycles) & Intensive POS Sales (>=20 sales across cash, card, electronic, mixed, credit, layaway, modifiers, alt units, discounts, taxes)",
-      "status": "IMPLEMENTED",
+      "status": "BROWSER EXERCISED",
       "browserInteractions": [
-        "Completed 5 full Shift close lifecycles + 1 kept-open operational shift (6 total shift scenarios) via Mobile UI: Shift #1 (600->700 exact), Shift #2 (1,000 + 200 Cash-In تغذية فكة QA + 200 sales -> 1,400 exact), Shift #3 (500 - 50 Cash-Out مصروف نثريات درج QA + 100 sale -> 575 counted, +25 overage), Shift #4 (800 + 100 cash/100 card -> 870 counted, -30 shortage with book1 review), Shift #5 (700 + 100 -> 800 exact), Shift #6 (1,500 opening + 880 cash sales = 2,380 expected, open); 100% reconciled with Web /shifts",
-        "Completed 22 POS Sales via Mobile POS UI (BR-QA-SEC-20261211-0001 through #0022) covering Cash, Tendered 300 / Change 200, Card (QA Card Terminal Visa), InstaPay (QA InstaPay Account), Electronic Wallet (QA Electronic Wallet), Split/Mixed Payments (Cash+Card & Cash+InstaPay), Quick-Created Customer عميل كاشير سريع QA, Customer Credit (آجل), Layaway (تقسيط 2 installments), Modifiers (جبنة شيدر +20, صوص مدخن +10 + item note), Alternative Unit (جالون عائلي @ 195), Manual Fixed & % Discounts, Order Notes, and Combo Tax items; 100% reconciled with Web /sales"
+        "Completed 5 full Shift close lifecycles + 1 kept-open operational shift + manager force-close & R1 register session open (7 total shift/register scenarios) via Mobile UI; 100% reconciled with Web /shifts",
+        "Completed 24 POS Sales via Mobile POS UI (BR-QA-SEC-20261211-0001..0022 + BR-QA-POS-20261211-0001 Coupon MADAR15 + BR-QA-POS-20261211-0009); 100% reconciled with Web /sales"
       ],
       "defectsFound": [
-        "Multi-register deadlock on فرع QA — POS Main: RegisterSessionGateSheet & POSScreen bound admin to another cashier's open register session (causing HTTP 422 register_session_cashier_mismatch raw key) and lacked UI access to Backend's POST /register-sessions/{id}/force-close",
-        "RegisterManagerDashboardScreen called GET /shifts/{id}/register-manager-dashboard without X-Branch-Id in Global View (HTTP 400 يجب اختيار فرع للوصول إلى هذا المورد)",
-        "CloseShiftSheet defaulted destination deposit vault to the shift's own vault while auto-filling deposit_amount (HTTP 422 same-vault transfer)",
-        "posStore resolveDefaultWarehouseId trusted tenant-wide settings.default_warehouse_id even when outside the active branch's catalog.warehouses (HTTP 422 المخزن غير صالح لهذا الفرع) and sent stale pos_register_id on legacy_shared_drawer branches; POSScreen did not refresh catalog stock after online sale",
-        "PosPaymentModal did not re-sync electronic payment paid amount after manual discount changes, and openCheckout retained stale checkoutMessage banners",
-        "resetAppNavigationOnScopeChange always reset tab index to 0 (DashboardTab) on branch/global switches instead of staying on POS or allowed MoreTab screens; StockTransferScreen fetched warehouses before contextReady",
-        "SaleDetailScreen omitted modifier sub-lines, alternative unit names, item/invoice notes, and lacked a Web-accessible معاينة الإيصال preview sheet when no hardware printer profile is bound",
-        "RegisterSessionDetailScreen showed raw key drawer_expense_from_drawer; SalesScreen/BranchPosSettings showed mixed تقسيط (Layaway); PosTopBar/PosTabletTopBar crowded branch name at 1024x768"
+        "8 Wave-3 defects across RegisterSessionGateSheet/POSScreen/RegisterSessionDetailScreen (multi-register force-close & cashier ownership), RegisterManagerDashboardScreen (X-Branch-Id), CloseShiftSheet (same-vault filter), posStore (default_warehouse_id & legacy_shared_drawer register cleanup), PosPaymentModal (electronic paid sync), resetAppNavigationOnScopeChange (active tab preservation), SaleDetailScreen (receipt preview + unit/note display), and POS tablet header sizing"
       ],
       "fixesApplied": [
-        "Added cashier ownership check + inline manager force-close flow in RegisterSessionGateSheet & POSScreen + force-close bottom sheet on RegisterSessionDetailScreen + Arabic error mappings in errors.ts",
-        "Passed explicit shift branchId (X-Branch-Id) in posRegistersAPI & RegisterManagerDashboardScreen / RegisterSessionDetailScreen",
-        "Filtered out shift's own vault from CloseShiftSheet destination deposit vaults and defaulted deposit to 0 when no separate vault exists",
-        "Validated default_warehouse_id against activeBranch.warehouse_id & catalog.warehouses, cleared multi-register fields on legacy_shared_drawer branches in posStore.ts, and refreshed catalog stock after online checkout",
-        "Auto-synced electronic payment paid input with cashDue in PosPaymentModal and cleared stale banners on openCheckout",
-        "Preserved active tab & allowed non-record MoreTab routes in resetAppNavigationOnScopeChange + waited for contextReady in StockTransferScreen",
-        "Added modifier/unit/note details + معاينة الإيصال PosReceiptPreviewSheet on SaleDetailScreen, localized drawer_expense_from_drawer & تقسيط, and compacted POS top-bar end tools at 1024x768"
+        "d98600be: Fixed all 8 Wave-3 defects and re-verified PASS in live Expo Web during Wave 4"
       ]
     },
     {
       "id": "WAVE-4",
-      "title": "Unblock POS Main Multi-Register + Dining, Waiter & Kitchen (>=10 ops: table orders, modifiers/notes, kitchen prep->ready->served, add items, split bill, settle) + Delivery & Drivers (>=10 ops: zones, drivers, COD & prepaid orders, statuses, settlements) + Sales Returns (>=5 ops: partial & full returns) + Coupon/GiftCard/Hold Cart on POS Main",
-      "status": "IN PROGRESS",
-      "browserInteractions": [],
-      "defectsFound": [],
-      "fixesApplied": []
+      "title": "Unblock POS Main Multi-Register + Dining, Waiter & Kitchen (>=10 ops) + Delivery & Drivers (>=10 ops) + Sales Returns (>=5 ops) + Coupon/GiftCard/Hold Cart on POS Main",
+      "status": "IMPLEMENTED",
+      "browserInteractions": [
+        "Force-closed R1 via Mobile UI, opened R1 register session for QA Local Admin (1,000 EGP opening cash), verified Hold/Resume Cart + Coupon MADAR15 sale BR-QA-POS-20261211-0001",
+        "Executed 11 Dining, Waiter & Kitchen operations via Mobile UI: table orders on T-QA-3, T-QA-4, T-QA-5, طاولة 1; Kitchen Routing for 3 categories; Kitchen KDS inspection & KitchenTicketPreview; Pending -> Preparing -> Ready -> Served + item toggle; modify active order; Table Move T-QA-5 -> طاولة 2; Bill Split 0004 -> 0004-01 + 0004-02",
+        "Executed 10 Delivery & Driver operations: zones منطقة المعادي QA & منطقة مدينة نصر QA; drivers كابتن محمود QA & كابتن طارق توصيل QA; driver assignment; COD & Prepaid progressions to تم التوصيل; prepaid 0 COD safeguard verified; Driver Settlement TS-20261211-01A262 (338.58 EGP) + DeliveryFinanceDashboard/Liabilities inspection",
+        "Completed 5 Sales Returns via Mobile UI (BR-QA-POS-RET-20261211-0001..0005 covering partial/full cash, original/alternative electronic account, and settled COD return), 100% reconciled with Web /sales/returns"
+      ],
+      "defectsFound": [
+        "POSScreen validateGiftCard read data.balance instead of Backend data.current_balance ('500.00'), falsely displaying رصيد البطاقة غير كافٍ",
+        "buildTableOrderDraftPayload omitted expected_order_id, expected_table_generation, and expected_cart_revision (HTTP 409 table_order_conflict on PUT /pos/tables/{id}/order/draft), and posStore diningAPI.settleOrder omitted service_charge, pos_register_id, and register_session_id",
+        "Shared Backend WaiterOrderController::recalculateOrderTotals omitted service_charge and WaiterOrderController::settle + BillSplitController::settle stripped service_charge in $request->validate(); WaiterPosScreen, TableOrderScreen, and SaleDetailScreen settle omitted service_charge & registerMoneyContextFields()",
+        "WaiterTablesGrid hardcoded itemCount: 0 instead of reading current_order.items_count, and split parent table cards displayed 0.00 instead of فاتورة مقسّمة بانتظار السداد",
+        "Switching to توصيل in PosPaymentModal called setDiningTable(null) which wiped cart & selectedCustomer even when no table was active; Mobile POS lacked delivery_contract_version: delivery_pricing_v2 and lacked the delivery_collection_method toggle (تحصيل مع المندوب COD vs دفع مسبق عند الكاشير)",
+        "RegisterDrawerSessionPicker checked only branchStore settings.register_mode (undefined on branch list rows) and hid itself even when shiftsAPI.current reported multi_register, blocking DriverSettlementsScreen current_drawer submission",
+        "SaleDetailScreen did not parse nested/SaleItemOption modifier arrays or localize Piece -> قطعة, and did not auto-refresh on focus return from PartialRefund",
+        "KitchenOrderScreen kept status/item mutation controls active on terminal served orders, and KitchenScreen + DeliveryScreen waited for interval timers instead of refreshing immediately on focus",
+        "Raw keys & clipping: RegisterSessionDetailScreen drawer_closing_count, KitchenOrderScreen/KitchenTicketPreviewScreen dine_in, DeliveryFinanceLiabilitiesScreen has_outstanding_within_24h, errors.ts register_session_required, and DeliveryFinanceDashboard/DriverDetail KPI MetricBlock minWidth clipping ج.م"
+      ],
+      "fixesApplied": [
+        "Fixed gift card current_balance parsing, table draft expected_order_id/expected_table_generation/expected_cart_revision concurrency + posStore dine-in settle service_charge & register context",
+        "Fixed WaiterOrderController & BillSplitController service_charge calculation/validation + WaiterPosScreen, TableOrderScreen & SaleDetailScreen multi-register/electronic settle flows + WaiterTablesGrid items_count & split-parent card indicator",
+        "Guarded setDiningTable(null) so toggling توصيل preserves cart & customer, added delivery_contract_version: delivery_pricing_v2 + COD/Prepaid toggle in PosPaymentDeliverySection/PosPaymentModal/POSScreen/posStore",
+        "Resolved live multi_register mode in RegisterDrawerSessionPicker via shiftsAPI.current, fixed SaleDetailScreen nested modifier display & focus refresh, guarded terminal KitchenOrder mutations + immediate focus refresh on KitchenScreen & DeliveryScreen, localized all raw keys, and widened DeliveryFinance KPI MetricBlocks"
+      ]
     },
     {
       "id": "WAVE-5",
-      "title": "Financial Operations (>=10 ops: deposits, withdrawals, transfers, expenses, budgets, customer debt/wallet, supplier payments, statements) + Employees/HR/Payroll + Multi-Role Logins (Owner, Manager, Cashier, Waiter, Kitchen) + Settings & Printing",
-      "status": "NOT STARTED",
+      "title": "Re-Verify Wave-4 Fixes via Mobile UI + Financial Operations (>=10 ops) + Employees/HR/Payroll + Multi-Role Logins (Owner, Manager, Cashier, Waiter, Kitchen) + Settings & Printing",
+      "status": "IN PROGRESS",
       "browserInteractions": [],
       "defectsFound": [],
       "fixesApplied": []
@@ -121,5 +128,5 @@
   "remainingBlockers": [
     "Physical ESC/POS TCP and Bluetooth thermal printer hardware transport cannot execute from an Expo Web browser sandbox; native print engines and queue safeguards remain preserved for physical-device certification."
   ],
-  "nextTask": "Execute WAVE-4 in live Expo Web: verify multi-register force-close & open admin register session on فرع QA — POS Main, run Coupon MADAR15 + Gift Card QA-GIFT-500 + Hold/Resume Cart sales, execute >=10 Dining/Waiter/Kitchen operations (table orders, modifiers/Arabic notes, kitchen ticket prep->ready->served, modify order, bill split, table settlement), >=10 Delivery & Driver operations (COD & prepaid orders, driver assignment, status transitions, driver settlements), and >=5 Sales Returns (partial & full returns across refund methods)"
+  "nextTask": "Execute WAVE-5 in live Expo Web: re-verify all 10 Wave-4 fixes via Mobile UI (Gift Card QA-GIFT-500 POS sale, Dine-In table draft multi-edit & settlements on T-QA-3/T-QA-4/0004-01, Mobile POS COD & Prepaid Delivery creation + DriverSettlement into R1 current_drawer, SaleDetail modifiers, Kitchen/DeliveryFinance labels), complete Financial Operations >=12, Employees/HR/Payroll workflows, Multi-Role sequential logins (manager, cashier, waiter, kitchen), and Settings & Printing workflows"
 }

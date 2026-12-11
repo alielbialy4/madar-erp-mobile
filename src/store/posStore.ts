@@ -130,6 +130,7 @@ export type SubmitSaleExtras = {
   deliveryAddress?: string;
   deliveryPhone?: string;
   deliveryZoneId?: string | null;
+  deliveryCollectionMethod?: 'cashier' | 'driver';
   diningTableId?: string | null;
   tableName?: string | null;
   shiftId?: string | null;
@@ -555,9 +556,13 @@ export const usePosStore = create<PosState>((set, get) => ({
         ? extras?.registerSessionId ?? (await getActiveRegisterSessionId())
         : null;
 
+    const isDriverCod =
+      orderType === 'delivery' && extras?.deliveryCollectionMethod === 'driver';
+    const effectivePaymentType: SalePayload['payment_type'] = isDriverCod ? 'credit' : paymentType;
+    const effectiveSalePaid = isDriverCod ? 0 : salePaid;
     const cashTendered =
-      paymentType === 'cash'
-        ? Math.max(salePaid, Number(extras?.cashTendered ?? paid) || 0)
+      !isDriverCod && effectivePaymentType === 'cash'
+        ? Math.max(effectiveSalePaid, Number(extras?.cashTendered ?? paid) || 0)
         : undefined;
 
     const payload: SalePayload = {
@@ -586,9 +591,9 @@ export const usePosStore = create<PosState>((set, get) => ({
       discount: checkout.invoiceDiscount,
       promotion_discount: checkout.promotionDiscount,
       total: saleTotal,
-      paid: salePaid,
+      paid: effectiveSalePaid,
       ...(cashTendered !== undefined ? { cash_tendered: cashTendered } : {}),
-      payment_type: paymentType,
+      payment_type: effectivePaymentType,
       order_type: orderType,
       dining_table_id: extras?.diningTableId ?? null,
       notes,
@@ -600,8 +605,16 @@ export const usePosStore = create<PosState>((set, get) => ({
       delivery_address: orderType === 'delivery' ? extras?.deliveryAddress : undefined,
       delivery_phone: orderType === 'delivery' ? extras?.deliveryPhone : undefined,
       delivery_zone_id: orderType === 'delivery' ? (extras?.deliveryZoneId ?? null) : null,
+      ...(orderType === 'delivery'
+        ? {
+            delivery_contract_version: 'delivery_pricing_v2' as const,
+            delivery_collection_method: extras?.deliveryCollectionMethod ?? 'cashier',
+          }
+        : {}),
       service_charge: checkout.serviceCharge,
-      payment_lines: splitLines
+      payment_lines: isDriverCod
+        ? null
+        : splitLines
         ? buildCanonicalSplitPaymentLines(
           splitLines,
           get().financialAccounts,
@@ -610,16 +623,16 @@ export const usePosStore = create<PosState>((set, get) => ({
         : (() => {
             const line = buildCanonicalPaymentLine({
               accounts: get().financialAccounts,
-              paymentMethod: paymentType,
+              paymentMethod: effectivePaymentType,
               accountId: extras?.paymentAccountId,
-              amount: salePaid,
+              amount: effectiveSalePaid,
               shiftVaultId: extras?.shiftVaultId,
               cashTarget: extras?.cashTarget,
               reference: extras?.paymentReference,
             });
             return line ? [line] : null;
           })(),
-      layaway_terms: paymentType === 'layaway' ? (extras?.layawayTerms ?? null) : null,
+      layaway_terms: effectivePaymentType === 'layaway' ? (extras?.layawayTerms ?? null) : null,
     };
     if (!useNetworkStore.getState().isOnline) {
       if (loyaltyPoints > 0) {
@@ -773,7 +786,7 @@ export const usePosStore = create<PosState>((set, get) => ({
           client_op_id: clientUuid,
           price_defining_options_version: 1,
           payment_type: payload.payment_type,
-          paid: salePaid,
+          paid: effectiveSalePaid,
           ...(cashTendered !== undefined ? { cash_tendered: cashTendered } : {}),
           payment_lines: payload.payment_lines,
           customer_id: payload.customer_id,
@@ -783,8 +796,11 @@ export const usePosStore = create<PosState>((set, get) => ({
           promotion_discount: checkout.promotionDiscount,
           coupon_id: allowCoupon ? (couponData?.coupon_id ?? null) : null,
           coupon_discount: checkout.couponDiscount,
+          service_charge: checkout.serviceCharge,
           notes: payload.notes ?? undefined,
-          layaway_terms: paymentType === 'layaway' ? (extras?.layawayTerms ?? null) : null,
+          layaway_terms: effectivePaymentType === 'layaway' ? (extras?.layawayTerms ?? null) : null,
+          pos_register_id: posRegisterId,
+          register_session_id: registerSessionId,
         });
         if (settleRes.status === 'success') {
           return await finalizeOnlineSale(

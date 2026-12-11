@@ -12,6 +12,10 @@ export type PosDiningTableSelection = {
   invoiceNumber?: string | null;
   /** ISO timestamp from last successful server sync (optimistic locking). */
   saleUpdatedAt?: string | null;
+  /** Monotonic table draft generation from Backend `table_draft_generation` / `draft_generation`. */
+  draftGeneration?: number | null;
+  /** Monotonic sale cart revision from Backend `sale.cart_revision`. */
+  cartRevision?: number | null;
 };
 
 export type BuildTableDraftInput = {
@@ -134,9 +138,27 @@ export function saleItemsFromCart(cart: CartLine[]): SalePayload['items'] {
 
 export function buildTableOrderDraftPayload(input: BuildTableDraftInput): TableOrderDraftPayload {
   const allowDiscount = input.allowDiscount !== false;
+  const rawOrderId = input.table.activeOrderId;
+  const resolvedOrderId =
+    rawOrderId != null && Number.isFinite(Number(rawOrderId)) && Number(rawOrderId) > 0
+      ? Math.trunc(Number(rawOrderId))
+      : null;
+  const expectedTableGeneration =
+    typeof input.table.draftGeneration === 'number' && Number.isFinite(input.table.draftGeneration)
+      ? Math.trunc(input.table.draftGeneration)
+      : null;
+  const expectedCartRevision =
+    resolvedOrderId != null &&
+    typeof input.table.cartRevision === 'number' &&
+    Number.isFinite(input.table.cartRevision)
+      ? Math.trunc(input.table.cartRevision)
+      : null;
   return {
     price_defining_options_version: 1,
-    expected_sale_updated_at: input.table.activeOrderId ? input.table.saleUpdatedAt ?? null : null,
+    expected_order_id: resolvedOrderId,
+    expected_table_generation: expectedTableGeneration,
+    expected_cart_revision: expectedCartRevision,
+    expected_sale_updated_at: resolvedOrderId != null ? input.table.saleUpdatedAt ?? null : null,
     items: input.cart.map((line) => ({
       product_id: line.product_id,
       quantity: line.quantity,
@@ -195,12 +217,28 @@ export function cartContextFromSale(sale: Record<string, unknown>): {
   };
 }
 
-export function saleMetaFromServer(sale: Record<string, unknown> | null | undefined): Partial<PosDiningTableSelection> {
-  if (!sale) return {};
+export function saleMetaFromServer(
+  sale: Record<string, unknown> | null | undefined,
+  tableDraftGeneration?: number | null,
+): Partial<PosDiningTableSelection> {
+  const draftGenPatch =
+    typeof tableDraftGeneration === 'number' && Number.isFinite(tableDraftGeneration)
+      ? { draftGeneration: Math.trunc(tableDraftGeneration) }
+      : {};
+  if (!sale) return draftGenPatch;
+  const rawRevision = sale.cart_revision;
+  const cartRevision =
+    typeof rawRevision === 'number' && Number.isFinite(rawRevision)
+      ? Math.trunc(rawRevision)
+      : rawRevision != null && Number.isFinite(Number(rawRevision))
+        ? Math.trunc(Number(rawRevision))
+        : null;
   return {
     activeOrderId: sale.id as number | string | null,
     printSequence: (sale.print_sequence as number | string | null) ?? null,
     invoiceNumber: sale.invoice_number != null ? String(sale.invoice_number) : null,
     saleUpdatedAt: typeof sale.updated_at === 'string' ? sale.updated_at : null,
+    cartRevision,
+    ...draftGenPatch,
   };
 }

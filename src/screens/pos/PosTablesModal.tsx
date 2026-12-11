@@ -38,7 +38,9 @@ type TableRow = DiningTable & {
   linked_table_sources?: MergedTableSource[];
   current_order?: {
     id?: number;
+    status?: string;
     total?: number | string;
+    items_count?: number;
     items?: unknown[];
     merged_table_sources?: MergedTableSource[];
   } | null;
@@ -51,6 +53,7 @@ type TableSelection = {
   number?: string | null;
   hallName?: string | null;
   activeOrderId?: number | string | null;
+  draftGeneration?: number | null;
 };
 
 type StatusKey = 'all' | 'available' | 'occupied' | 'reserved' | 'closed';
@@ -147,12 +150,19 @@ function resolveOrderPreview(table: TableRow, cached?: TableCartSnapshot | null)
   if (hasServerOrder(table)) {
     const items = Array.isArray(serverOrder?.items) ? serverOrder.items : [];
     const serverTotal = Number(serverOrder?.total ?? 0);
+    const isSplitParent = serverOrder?.status === 'split';
     return {
       orderId: serverOrder?.id ?? null,
-      itemCount: items.length,
+      itemCount:
+        typeof serverOrder?.items_count === 'number'
+          ? serverOrder.items_count
+          : items.length,
       total: serverTotal > 0 ? serverTotal : cartTotalsFromSaleItems(items),
-      customerName: (serverOrder as { customer?: { name?: string } | null })?.customer?.name ?? null,
+      customerName: isSplitParent
+        ? 'فاتورة مقسّمة بانتظار السداد'
+        : ((serverOrder as { customer?: { name?: string } | null })?.customer?.name ?? null),
       isLocalOnly: false,
+      isSplitParent,
     };
   }
   if (cached && cached.lines.length > 0) {
@@ -484,6 +494,10 @@ export function PosTablesModal({
     number: table.number != null ? String(table.number) : null,
     hallName: table.dining_hall?.name ?? null,
     activeOrderId: table.current_order?.id ?? null,
+    draftGeneration:
+      typeof table.draft_generation === 'number' && Number.isFinite(table.draft_generation)
+        ? Math.trunc(table.draft_generation)
+        : null,
   });
 
   const selectTableContext = (table: TableRow) => {

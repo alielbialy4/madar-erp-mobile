@@ -24,6 +24,15 @@ const STATUS_LABELS: Record<string, string> = {
   preparing: 'قيد التحضير',
   ready: 'جاهز',
   served: 'تم التقديم',
+  cancelled: 'ملغى',
+};
+
+const ORDER_TYPE_LABELS: Record<string, string> = {
+  dine_in: 'صالة',
+  takeaway: 'تيك أواي',
+  delivery: 'توصيل',
+  external: 'طلب خارجي',
+  walk_in: 'مبيعات مباشرة',
 };
 
 function formatItemDetails(item: Record<string, unknown>): string {
@@ -195,7 +204,7 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
         fields={[
           { label: 'الفاتورة', value: (item) => item.invoice_number, ltr: true },
           { label: 'الحالة', value: (item) => STATUS_LABELS[String(item.kitchen_status ?? item.status ?? '')] ?? String(item.kitchen_status ?? item.status ?? '—') },
-          { label: 'نوع الطلب', value: (item) => item.order_type },
+          { label: 'نوع الطلب', value: (item) => ORDER_TYPE_LABELS[String(item.order_type ?? '')] ?? (item.order_type || '—') },
           { label: 'وقت الإنشاء', value: (item) => dateText(item.created_at) },
           { label: 'ملاحظات المطبخ', value: (item) => String(item.kitchen_notes ?? item.notes ?? '') || undefined },
           {
@@ -207,9 +216,12 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
           },
         ]}
       >
-        {(order) => (
+        {(order) => {
+          const orderKitchenStatus = String(order.kitchen_status ?? order.status ?? '');
+          const isTerminalOrder = orderKitchenStatus === 'served' || orderKitchenStatus === 'cancelled';
+          return (
           <>
-            <MadarSection title="الأصناف (اضغط لتحديث الحالة أو إعادة التوجيه)">
+            <MadarSection title={isTerminalOrder ? 'الأصناف' : 'الأصناف (اضغط لتحديث الحالة أو إعادة التوجيه)'}>
               <MadarSurface padded={false}>
                 {(order.items ?? []).map((item: Record<string, unknown>, index: number) => {
                   const st = String(item.kitchen_status ?? 'pending');
@@ -219,7 +231,11 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
                       title={String((item.product as Record<string, unknown>)?.name ?? 'صنف')}
                       subtitle={formatItemDetails(item)}
                       meta={STATUS_LABELS[st] ?? st}
-                      onPress={() => openItemSheet(item)}
+                      onPress={
+                        isTerminalOrder
+                          ? () => toast.show('تم تقديم الطلب بالفعل ولا يمكن تعديل حالة أصنافه.', 'info')
+                          : () => openItemSheet(item)
+                      }
                     />
                   );
                 })}
@@ -232,15 +248,20 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
                   actions={[
                     { id: 'ticket', label: 'معاينة تذكرة', icon: 'receipt', onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
                     { id: 'reprint', label: 'إعادة طباعة', icon: 'print', onPress: () => void handleReprint() },
-                    { id: 'preparing', label: 'قيد التحضير', icon: 'timer', onPress: () => setPendingStatus('preparing') },
-                    { id: 'ready', label: 'جاهز', icon: 'check-circle', onPress: () => setPendingStatus('ready'), tone: 'accent' },
-                    { id: 'served', label: 'تم التقديم', icon: 'restaurant', onPress: () => setPendingStatus('served') },
+                    ...(!isTerminalOrder
+                      ? [
+                          { id: 'preparing', label: 'قيد التحضير', icon: 'timer' as const, onPress: () => setPendingStatus('preparing') },
+                          { id: 'ready', label: 'جاهز', icon: 'check-circle' as const, onPress: () => setPendingStatus('ready'), tone: 'accent' as const },
+                          { id: 'served', label: 'تم التقديم', icon: 'restaurant' as const, onPress: () => setPendingStatus('served') },
+                        ]
+                      : []),
                   ]}
                 />
               </MadarSurface>
             </MadarSection>
           </>
-        )}
+          );
+        }}
       </DetailScreen>
 
       <AppBottomSheet visible={Boolean(selectedItem)} onClose={() => setSelectedItem(null)} size="form">

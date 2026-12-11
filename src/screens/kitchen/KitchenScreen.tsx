@@ -83,6 +83,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     if (!isFocused) return;
+    void refresh();
     void loadMeta();
     const timer = setInterval(() => {
       void refresh();

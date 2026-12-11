@@ -15,6 +15,7 @@ import { typography } from '@/constants/typography';
 import { money, numberText } from '@/utils/format';
 import { removeTableCartEntry } from '@/services/pos/tableCarts';
 import { markTableLocallyAvailable, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
+import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
 import { normalizeApiError } from '@/utils/errors';
 
 type TableItem = {
@@ -196,7 +197,21 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
     setActionLoading(true);
     try {
       const total = Number(order?.total ?? order?.grand_total ?? 0);
-      const response = await diningAPI.settleOrder(tableId, { price_defining_options_version: 1, payment_type: 'cash', paid: total });
+      const registerContext = await registerMoneyContextFields();
+      const response = await diningAPI.settleOrder(tableId, {
+        price_defining_options_version: 1,
+        payment_type: 'cash',
+        paid: total,
+        cash_tendered: total,
+        service_charge: Number(order?.service_charge ?? 0),
+        discount: Number(order?.discount ?? 0),
+        promotion_discount: Number(order?.promotion_discount ?? 0),
+        coupon_id: order?.coupon_id ?? null,
+        coupon_discount: Number(order?.coupon_discount ?? 0),
+        ...registerContext,
+      });
+      await removeTableCartEntry(tableId);
+      await markTableLocallyAvailable(tableId);
       setMessage(response.message || 'تمت تسوية الطاولة');
       await load();
     } catch (err) {

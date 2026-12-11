@@ -35,7 +35,16 @@ export function getTableOrderConflictSale(error: unknown): Record<string, unknow
   return sale && typeof sale === 'object' ? sale : null;
 }
 
+export function getTableOrderConflictGeneration(error: unknown): number | null {
+  if (!isTableOrderConflictError(error)) return null;
+  const axiosError = error as AxiosError<{ table_draft_generation?: unknown }>;
+  const raw = axiosError.response?.data?.table_draft_generation;
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.trunc(raw) : null;
+}
+
 const BACKEND_CODE_LABELS_AR: Record<string, string> = {
+  register_session_required:
+    'يجب فتح جلسة صندوق كاشير نشطة لتنفيذ العملية المالية.',
   register_session_cashier_mismatch:
     'جلسة صندوق الكاشير المحددة مفتوحة باسم موظف آخر. اختر صندوقاً متاحاً أو اطلب من المدير إغلاق الجلسة الحالية.',
   register_context_invalid: 'بيانات جلسة صندوق الكاشير غير صالحة. أعد اختيار الصندوق.',
@@ -46,6 +55,8 @@ const BACKEND_CODE_LABELS_AR: Record<string, string> = {
   register_drawer_mismatch: 'حساب درج النقدية لا يطابق جلسة الكاشير الحالية.',
   register_shift_mismatch: 'جلسة الكاشير تنتمي إلى وردية سابقة.',
   register_context_unauthorized: 'غير مصرح لحسابك باستخدام جلسة صندوق الكاشير المحددة.',
+  delivery_protocol_downgrade:
+    'نقطة البيع تستخدم عقد التوصيل المحدث (V2). حدّث الشاشة وأعد المحاولة.',
 };
 
 function humanizeBackendErrorMessage(raw: unknown, fallback: string): string {

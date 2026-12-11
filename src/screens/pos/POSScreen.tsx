@@ -182,6 +182,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [deliveryZoneId, setDeliveryZoneId] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryPhone, setDeliveryPhone] = useState('');
+  const [deliveryCollectionMethod, setDeliveryCollectionMethod] = useState<'cashier' | 'driver'>('cashier');
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
   const [posNotice, setPosNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -449,11 +450,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
           lastDraftErrorRef.current = null;
           void markTableLocallyOccupied(tableId).then(setLocallyOccupiedIds);
           const data = response.data as Record<string, unknown> | undefined;
+          const rawGen = (response as unknown as { table_draft_generation?: unknown })?.table_draft_generation;
+          const draftGen = typeof rawGen === 'number' && Number.isFinite(rawGen) ? Math.trunc(rawGen) : null;
           if (data) {
-            updateTableMeta({
-              activeOrderId: data.id as number | string | null,
-              ...saleMetaFromServer(data),
-            });
+            updateTableMeta(saleMetaFromServer(data, draftGen));
+          } else if (draftGen !== null) {
+            updateTableMeta({ draftGeneration: draftGen });
           }
         })
         .catch((err) => {
@@ -465,12 +467,17 @@ export function POSScreen({ navigation }: { navigation: any }) {
           }
           if (isTableOrderConflictError(err)) {
             const sale = getTableOrderConflictSale(err);
+            const rawConflictGen = (err as { response?: { data?: { table_draft_generation?: unknown } } })
+              ?.response?.data?.table_draft_generation;
+            const conflictGen =
+              typeof rawConflictGen === 'number' && Number.isFinite(rawConflictGen)
+                ? Math.trunc(rawConflictGen)
+                : null;
             if (sale) {
               restoreCartContext(cartContextFromSale(sale));
-              updateTableMeta({
-                activeOrderId: sale.id as number | string | null,
-                ...saleMetaFromServer(sale),
-              });
+              updateTableMeta(saleMetaFromServer(sale, conflictGen));
+            } else if (conflictGen !== null) {
+              updateTableMeta({ draftGeneration: conflictGen });
             }
             const msg =
               (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
@@ -1011,6 +1018,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
   };
 
   const salePaymentType = useMemo((): SalePayload['payment_type'] => {
+    if (needsDelivery && deliveryCollectionMethod === 'driver') {
+      return 'credit';
+    }
     if (paymentType === 'gift_card') {
       const remainder = appliedGiftCard ? Math.max(0, effectiveTotal - appliedGiftCard.amount) : effectiveTotal;
       return remainder > 0.01 ? 'cash' : 'cash';
@@ -1018,7 +1028,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (paymentType === 'split') return 'split';
     if (paymentType === 'layaway') return 'layaway';
     return paymentType as SalePayload['payment_type'];
-  }, [paymentType, appliedGiftCard, effectiveTotal]);
+  }, [needsDelivery, deliveryCollectionMethod, paymentType, appliedGiftCard, effectiveTotal]);
 
   const buildLayawayTerms = useCallback((): LayawayTerms | null => {
     if (paymentType !== 'layaway') return null;
@@ -1044,12 +1054,20 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setGiftCardMessage(null);
     try {
       const res = await giftCardsAPI.check(code);
-      const data = res.data as { id?: number; balance?: number; code?: string; status?: string } | null;
-      if (res.status !== 'success' || !data?.id) {
+      const data = res.data as {
+        id?: number;
+        balance?: number | string;
+        current_balance?: number | string;
+        remaining_balance?: number | string;
+        can_redeem?: boolean;
+        code?: string;
+        status?: string;
+      } | null;
+      if (res.status !== 'success' || !data?.id || data.can_redeem === false) {
         setGiftCardMessage(res.message || tx('بطاقة الهدايا غير صالحة'));
         return;
       }
-      const balance = Number(data.balance ?? 0);
+      const balance = Number(data.current_balance ?? data.balance ?? data.remaining_balance ?? 0);
       if (balance <= 0) {
         setGiftCardMessage(tx('رصيد البطاقة غير كافٍ'));
         return;
@@ -1112,7 +1130,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setCheckoutMessage(syncResult.message || tx('تعذر حفظ طلب الطاولة'));
         return;
       }
-      settleOrderId = selectedTable.activeOrderId ?? settleOrderId;
+      settleOrderId = syncResult.activeOrderId ?? selectedTable.activeOrderId ?? settleOrderId;
       if (!settleOrderId) {
         settleOrderId = await resolveActiveTableOrderId(selectedTable.id);
         if (settleOrderId) updateTableMeta({ activeOrderId: settleOrderId });
@@ -1194,10 +1212,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
       }
     }
     setSubmitting(true);
-    const giftAmount = paymentType === 'gift_card' && appliedGiftCard ? appliedGiftCard.amount : 0;
+    const isDriverCod = needsDelivery && deliveryCollectionMethod === 'driver';
+    const giftAmount = !isDriverCod && paymentType === 'gift_card' && appliedGiftCard ? appliedGiftCard.amount : 0;
     const cashDue = Math.max(0, effectiveTotal - giftAmount);
-    const paidAmount =
-      paymentType === 'layaway'
+    const paidAmount = isDriverCod
+      ? 0
+      : paymentType === 'layaway'
         ? Number(paid) || 0
         : paymentType === 'gift_card'
         ? cashDue > 0.01
@@ -1208,7 +1228,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       salePaymentType,
       paidAmount,
       notes,
-      salePaymentType === 'split' ? splitLines : undefined,
+      !isDriverCod && salePaymentType === 'split' ? splitLines : undefined,
       appliedCoupon ? { coupon_id: appliedCoupon.coupon.id, coupon_discount: appliedCoupon.discount } : undefined,
       manualDiscountAmount,
       {
@@ -1216,18 +1236,21 @@ export function POSScreen({ navigation }: { navigation: any }) {
         clientUuid: checkoutClientUuidRef.current ?? (checkoutClientUuidRef.current = createUuid()),
         loyaltyDiscount: loyaltyDiscount > 0 ? loyaltyDiscount : undefined,
         giftCard:
-          paymentType === 'gift_card' && appliedGiftCard
+          !isDriverCod && paymentType === 'gift_card' && appliedGiftCard
             ? { id: appliedGiftCard.id, code: appliedGiftCard.code, amount: appliedGiftCard.amount }
             : undefined,
-        layawayTerms: buildLayawayTerms(),
+        layawayTerms: isDriverCod ? null : buildLayawayTerms(),
         orderType,
-        paymentAccountId: salePaymentType === 'split' ? null : paymentAccountId,
-        paymentReference: salePaymentType === 'split' ? null : paymentReference.trim() || null,
-        cashTendered: paymentType === 'cash' ? Math.max(paidAmount, Number(paid) || 0) : undefined,
+        paymentAccountId: isDriverCod || salePaymentType === 'split' ? null : paymentAccountId,
+        paymentReference: isDriverCod || salePaymentType === 'split' ? null : paymentReference.trim() || null,
+        cashTendered: !isDriverCod && paymentType === 'cash' ? Math.max(paidAmount, Number(paid) || 0) : undefined,
         deliveryFee: needsDelivery ? deliveryFee : 0,
         deliveryAddress: needsDelivery ? deliveryAddress.trim() : undefined,
-        deliveryPhone: needsDelivery ? deliveryPhone.trim() : undefined,
+        deliveryPhone: needsDelivery
+          ? (deliveryPhone.trim() || (selectedCustomer?.phone ? String(selectedCustomer.phone).trim() : undefined))
+          : undefined,
         deliveryZoneId: needsDelivery ? deliveryZoneId || null : null,
+        deliveryCollectionMethod: needsDelivery ? deliveryCollectionMethod : undefined,
         diningTableId: selectedTable?.id ?? null,
         tableName: selectedTable?.name ?? null,
         shiftId: shift?.id ?? null,
@@ -1282,6 +1305,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setLayawayMarkupPercent('0');
       setLayawayFirstDueDate('');
       setNeedsDelivery(false);
+      setDeliveryCollectionMethod('cashier');
       if (selectedTable?.id) {
         await releaseLocalTable(selectedTable.id);
         await setDiningTable(null, { forceRelease: true });
@@ -2035,12 +2059,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
         }}
         needsDelivery={needsDelivery}
         onNeedsDeliveryChange={(value) => {
-          if (value) void setDiningTable(null, { forceRelease: true });
+          if (value && selectedTable?.id) {
+            void setDiningTable(null, { forceRelease: true });
+          }
           setNeedsDelivery(value);
+          if (value && isOnline && deliveryZones.length === 0) {
+            void loadCatalog();
+          }
           if (!value) {
             setDeliveryZoneId('');
             setDeliveryAddress('');
             setDeliveryPhone('');
+            setDeliveryCollectionMethod('cashier');
           }
         }}
         deliveryZones={deliveryZones}
@@ -2051,6 +2081,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
         deliveryPhone={deliveryPhone}
         onDeliveryPhoneChange={setDeliveryPhone}
         deliveryFee={deliveryFee}
+        deliveryCollectionMethod={deliveryCollectionMethod}
+        onDeliveryCollectionMethodChange={(mode) => {
+          setDeliveryCollectionMethod(mode);
+          if (mode === 'driver') {
+            setPaid('0');
+          } else if (paymentType === 'credit') {
+            setPaymentType('cash');
+          }
+        }}
       />
 
       <ModifierPickerSheet

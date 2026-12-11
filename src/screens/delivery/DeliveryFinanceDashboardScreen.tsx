@@ -118,7 +118,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
                 hint={`${numberText(Number(kpis.outstanding_deliveries_count ?? 0))} طلب · ${numberText(Number(kpis.outstanding_drivers_count ?? 0))} مندوب`}
                 level="B"
                 tone="warning"
-                style={{ flex: 1, minWidth: 150 }}
+                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
               />
               <MetricBlock
                 label="المحصّل اليوم"
@@ -126,7 +126,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
                 hint={`${numberText(Number(kpis.today_settlements_count ?? 0))} تسوية`}
                 level="B"
                 tone="positive"
-                style={{ flex: 1, minWidth: 150 }}
+                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
               />
               <MetricBlock
                 label="عهد متأخرة"
@@ -134,7 +134,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
                 hint={`${numberText(Number(kpis.overdue_deliveries_count ?? 0))} طلب متأخر`}
                 level="B"
                 tone="negative"
-                style={{ flex: 1, minWidth: 150 }}
+                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
               />
               <MetricBlock
                 label="عهد عالية المخاطر"
@@ -142,7 +142,7 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
                 hint={`فشل تحصيل COD: ${numberText(Number(kpis.failed_cod_count ?? 0))}`}
                 level="B"
                 tone={Number(kpis.high_risk_total_due ?? 0) > 0 ? 'negative' : 'info'}
-                style={{ flex: 1, minWidth: 150 }}
+                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
               />
             </View>
 

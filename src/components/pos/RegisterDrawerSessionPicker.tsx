@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { AppBadge, AppText } from '@/components/ui';
 import { AppBanner } from '@/components/feedback';
 import { posRegistersAPI, type EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { shiftsAPI } from '@/api/shifts';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
@@ -69,8 +70,10 @@ export function RegisterDrawerSessionPicker({
   const branches = useBranchStore((state) => state.branches);
   const resolvedBranch = activeBranch ?? (branchId ? branches.find((b) => String(b.id) === String(branchId)) ?? null : null);
   const effectiveBranchId = activeBranch?.id ?? branchId ?? null;
-  const registerMode = String(resolvedBranch?.settings?.register_mode ?? 'legacy_shared_drawer');
-  const showPicker = visible && registerMode === 'multi_register';
+  const [liveRegisterMode, setLiveRegisterMode] = useState<string | null>(null);
+  const branchRegisterMode = resolvedBranch?.settings?.register_mode;
+  const registerMode = String(liveRegisterMode ?? branchRegisterMode ?? 'legacy_shared_drawer');
+  const showPicker = visible && (registerMode === 'multi_register' || required);
   const [sessions, setSessions] = useState<EligibleRegisterMoneySession[]>([]);
   const [loading, setLoading] = useState(false);
   const onChangeRef = useRef(onChange);
@@ -86,6 +89,27 @@ export function RegisterDrawerSessionPicker({
     onAvailabilityChangeRef.current = onAvailabilityChange;
     valueRef.current = value;
   });
+
+  useEffect(() => {
+    if (!visible || !effectiveBranchId || branchRegisterMode) {
+      if (!effectiveBranchId) setLiveRegisterMode(null);
+      return;
+    }
+    let alive = true;
+    void shiftsAPI
+      .current(effectiveBranchId)
+      .then((res) => {
+        if (!alive) return;
+        const mode = (res as { data?: { mode?: string | null } })?.data?.mode;
+        setLiveRegisterMode(mode ? String(mode) : null);
+      })
+      .catch(() => {
+        if (alive) setLiveRegisterMode(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [branchRegisterMode, effectiveBranchId, visible]);
 
   useEffect(() => {
     if (!showPicker) {
@@ -127,7 +151,7 @@ export function RegisterDrawerSessionPicker({
     return () => {
       cancelled = true;
     };
-  }, [canPickAny, saleId, showPicker, user?.id]);
+  }, [canPickAny, effectiveBranchId, saleId, showPicker, user?.id]);
 
   useEffect(() => {
     onAvailabilityChangeRef.current?.({

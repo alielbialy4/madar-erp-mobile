@@ -8,6 +8,7 @@ export interface TableOrderDraftItem {
   unit_price: number;
   discount?: number;
   variant_id?: string | null;
+  notes?: string;
   selected_options?: { product_option_group_id: number; option_ids: number[] }[];
   client_cart_line_id?: string | null;
   kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
@@ -18,7 +19,11 @@ export interface TableOrderDraftItem {
 }
 
 export interface TableOrderDraftPayload {
+  client_op_id?: string | null;
   price_defining_options_version?: number;
+  expected_order_id?: number | null;
+  expected_table_generation?: number | null;
+  expected_cart_revision?: number | null;
   expected_sale_updated_at?: string | null;
   items: TableOrderDraftItem[];
   subtotal?: number;

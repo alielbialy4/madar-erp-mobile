@@ -58,15 +58,37 @@ export function usePosDiningTable({
   }, [lines]);
 
   const loadActiveOrder = useCallback(
-    async (tableId: string): Promise<{ sale: Record<string, unknown>; table: PosDiningTableSelection } | null> => {
+    async (
+      tableId: string,
+    ): Promise<{
+      sale: Record<string, unknown> | null;
+      tableDraftGeneration: number | null;
+      table: PosDiningTableSelection;
+    }> => {
       const response = await diningAPI.getActiveOrder(tableId);
+      const rawGen = (response as unknown as { table_draft_generation?: unknown })?.table_draft_generation;
+      const tableDraftGeneration =
+        typeof rawGen === 'number' && Number.isFinite(rawGen) ? Math.trunc(rawGen) : null;
       const sale = extractData<Record<string, unknown>>(response);
-      if (!sale?.id) return null;
+      if (!sale?.id) {
+        return {
+          sale: null,
+          tableDraftGeneration,
+          table: {
+            id: tableId,
+            activeOrderId: null,
+            cartRevision: null,
+            saleUpdatedAt: null,
+            ...(tableDraftGeneration !== null ? { draftGeneration: tableDraftGeneration } : {}),
+          },
+        };
+      }
       return {
         sale,
+        tableDraftGeneration,
         table: {
           id: tableId,
-          ...saleMetaFromServer(sale),
+          ...saleMetaFromServer(sale, tableDraftGeneration),
         },
       };
     },
@@ -108,6 +130,10 @@ export function usePosDiningTable({
       const hadLinesBeforeClear = linesRef.current.length > 0;
       const previousTableId = selectedTable?.id ?? null;
 
+      if (!table?.id && !previousTableId) {
+        return;
+      }
+
       setSwitching(true);
       try {
         if (previousTableId && previousTableId !== table?.id && !skipSavingCurrentTable) {
@@ -125,7 +151,7 @@ export function usePosDiningTable({
           if (online) {
             try {
               const loaded = await loadActiveOrder(table.id);
-              if (loaded) {
+              if (loaded.sale) {
                 const ctx = cartContextFromSale(loaded.sale);
                 if (ctx.lines.length > 0) {
                   restoreCart(ctx);
@@ -135,6 +161,8 @@ export function usePosDiningTable({
                 await removeCartForTable(table.id);
                 const ids = await markTableLocallyOccupied(table.id);
                 onLocallyOccupiedChange?.(ids);
+              } else {
+                nextTable = { ...table, ...loaded.table };
               }
             } catch {
               /* fall back to cache */
@@ -204,7 +232,7 @@ export function usePosDiningTable({
         if (online) {
           try {
             const loaded = await loadActiveOrder(target.id);
-            if (loaded) {
+            if (loaded.sale) {
               restoreCart(cartContextFromSale(loaded.sale));
               setSelectedTableRaw({ ...nextTable, ...loaded.table });
               return;
@@ -260,7 +288,7 @@ export function usePosDiningTable({
       if (online) {
         try {
           const loaded = await loadActiveOrder(target.id);
-          if (loaded) {
+          if (loaded.sale) {
             loadedFromServer = true;
             const ctx = cartContextFromSale(loaded.sale);
             targetLines = ctx.lines;

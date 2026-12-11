@@ -28,7 +28,7 @@ assert.ok(ctx.appliedCoupon);
 
 const draft = buildTableOrderDraftPayload({
   cart: ctx.lines,
-  table: { id: 'table-1' },
+  table: { id: 'table-1', activeOrderId: 42, draftGeneration: 7, cartRevision: 3, saleUpdatedAt: '2026-06-02T12:00:00Z' },
   subtotal: 10,
   tax: 0,
   invoiceDiscount: 0,
@@ -39,6 +39,9 @@ const draft = buildTableOrderDraftPayload({
 });
 assert.equal(draft.service_charge, 1);
 assert.equal(draft.total, 11);
+assert.equal(draft.expected_order_id, 42);
+assert.equal(draft.expected_table_generation, 7);
+assert.equal(draft.expected_cart_revision, 3);
 
 const optionSale = {
   items: [{

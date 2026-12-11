@@ -19,6 +19,7 @@ import { waiterLinesToApiItems } from '@/utils/waiterCartApi';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import { usePosStore } from '@/store/posStore';
+import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
 
 function tableDisplayName(table: WaiterTableRow): string {
   const linked = table.linked_table_sources ?? [];
@@ -222,10 +223,14 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
       const orderTotal = Number(activeOrder?.total ?? 0);
       const rawPaid = Number(settlePaid || 0);
       const effectivePaid = settlePaymentType === 'credit' ? rawPaid : Math.min(rawPaid, orderTotal);
+      const registerContext = await registerMoneyContextFields();
       await waiterAPI.settleOrder(orderId, {
         price_defining_options_version: 1,
         payment_type: settlePaymentType,
         paid: effectivePaid,
+        ...(settlePaymentType === 'cash' ? { cash_tendered: Math.max(effectivePaid, rawPaid) } : {}),
+        ...(activeOrder?.service_charge != null ? { service_charge: Number(activeOrder.service_charge) } : {}),
+        ...registerContext,
       });
       toast.success('تم تحصيل الطلب');
       setMessage('تم تحصيل الطلب');

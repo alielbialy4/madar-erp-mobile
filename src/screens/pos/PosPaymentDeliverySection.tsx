@@ -57,6 +57,8 @@ type Props = {
   deliveryPhone: string;
   onDeliveryPhoneChange: (v: string) => void;
   deliveryFee: number;
+  deliveryCollectionMethod?: 'cashier' | 'driver';
+  onDeliveryCollectionMethodChange?: (v: 'cashier' | 'driver') => void;
   customerOnly?: boolean;
   needsDeliveryValue: boolean;
   onNeedsDeliveryChange: (v: boolean) => void;
@@ -91,6 +93,8 @@ export function PosPaymentDeliverySection({
   deliveryPhone,
   onDeliveryPhoneChange,
   deliveryFee,
+  deliveryCollectionMethod = 'cashier',
+  onDeliveryCollectionMethodChange,
   customerOnly = false,
   needsDeliveryValue,
   onNeedsDeliveryChange,
@@ -513,6 +517,68 @@ export function PosPaymentDeliverySection({
         <Text style={{ ...textStart, fontSize: typography.small, color: c.primary, fontFamily: fonts.bold }}>
           رسوم التوصيل: {money(deliveryFee)}
         </Text>
+      ) : null}
+
+      {onDeliveryCollectionMethodChange ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ ...textStart, fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textCaption }}>
+            طريقة تحصيل طلب التوصيل
+          </Text>
+          <View style={{ ...flexRow, gap: spacing.xs }}>
+            {(
+              [
+                {
+                  key: 'cashier' as const,
+                  label: 'دفع مسبق عند الكاشير',
+                  icon: 'point-of-sale' as const,
+                },
+                {
+                  key: 'driver' as const,
+                  label: 'تحصيل مع المندوب (COD)',
+                  icon: 'local-shipping' as const,
+                },
+              ]
+            ).map((opt) => {
+              const activeMode = deliveryCollectionMethod === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => onDeliveryCollectionMethodChange(opt.key)}
+                  style={{
+                    flex: 1,
+                    minHeight: 46,
+                    borderRadius: radius.xl,
+                    borderWidth: activeMode ? 2 : 1,
+                    borderColor: activeMode ? c.primary : c.borderSubtle,
+                    backgroundColor: activeMode ? c.surface : c.surfaceMuted,
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: spacing.xs,
+                    ...flexRow,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: spacing.xs,
+                  }}
+                  accessibilityRole="button"
+                >
+                  <MaterialIcons
+                    name={opt.icon}
+                    size={16}
+                    color={activeMode ? c.primary : c.textMuted}
+                  />
+                  <Text
+                    style={{
+                      fontFamily: fonts.bold,
+                      fontSize: typography.tiny,
+                      color: activeMode ? c.primary : c.text,
+                    }}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       ) : null}
 
       {!selectedCustomer ? (

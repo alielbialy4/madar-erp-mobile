@@ -134,14 +134,14 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
               )}
               level="B"
               tone="warning"
-              style={{ flex: 1, minWidth: 140 }}
+              style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
             />
             <MetricBlock
               label="طلبات قائمة"
               value={String(rowValue(outstanding, 'count') ?? deliveries.length)}
               level="B"
               tone="info"
-              style={{ flex: 1, minWidth: 140 }}
+              style={{ flexGrow: 1, flexBasis: '47%', minWidth: 160 }}
             />
             <MetricBlock
               label="طلبات مسلّمة"
@@ -153,7 +153,7 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
               }
               level="B"
               tone="positive"
-              style={{ flex: 1, minWidth: 140 }}
+              style={{ flexGrow: 1, flexBasis: '47%', minWidth: 160 }}
             />
           </View>
 

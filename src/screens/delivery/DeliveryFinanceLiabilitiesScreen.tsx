@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { DELIVERY_FINANCE_RISK_LABELS, deliveryFinanceAPI } from '@/api/deliveryFinance';
+import {
+  DELIVERY_FINANCE_RISK_LABELS,
+  DELIVERY_FINANCE_RISK_REASON_LABELS,
+  deliveryFinanceAPI,
+} from '@/api/deliveryFinance';
 import { driversAPI } from '@/api/drivers';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
@@ -155,7 +159,12 @@ export function DeliveryFinanceLiabilitiesScreen({ navigation }: { navigation: a
           const riskTone =
             risk === 'high' ? 'danger' : risk === 'medium' ? 'warning' : risk === 'low' ? 'info' : 'default';
           const oldestHours = Number(row.oldest_unsettled_hours ?? 0);
-          const reasons = Array.isArray(row.risk_reasons) ? (row.risk_reasons as unknown[]).map(String).filter(Boolean) : [];
+          const reasons = Array.isArray(row.risk_reasons)
+            ? (row.risk_reasons as unknown[])
+                .map((r) => String(r ?? '').trim())
+                .filter(Boolean)
+                .map((r) => DELIVERY_FINANCE_RISK_REASON_LABELS[r] ?? r)
+            : [];
           return (
             <FinancialRow
               key={`${String(row.driver_id ?? i)}:${String(row.branch_id ?? '')}`}

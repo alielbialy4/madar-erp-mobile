@@ -41,10 +41,16 @@ export const posAPI = {
   settlePendingSale: (
     saleId: number,
     data: {
+      price_defining_options_version?: number;
       payment_type?: string;
       paid?: number;
+      cash_tendered?: number;
+      service_charge?: number;
       customer_id?: number | null;
       notes?: string;
+      pos_register_id?: string | null;
+      register_session_id?: string | null;
+      payment_lines?: import('@/types/api').SalePaymentLine[] | null;
     },
   ) => post(`/pos/sales/${saleId}/settle`, data),
   refundSale: (

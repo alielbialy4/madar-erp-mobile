@@ -136,6 +136,8 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
 
   useFocusEffect(
     useCallback(() => {
+      if (view === 'active') void refreshTracking();
+      else void historyList.refresh();
       const timer = setInterval(() => {
         if (view === 'active') void refreshTracking();
       }, 25000);

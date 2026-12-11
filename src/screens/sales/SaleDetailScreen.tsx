@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { BillSplitSheet } from './BillSplitSheet';
 import { textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -138,7 +139,13 @@ export function SaleDetail({
   const [settleMethod, setSettleMethod] = useState('cash');
   const [settlePaid, setSettlePaid] = useState('');
   const [settleNotes, setSettleNotes] = useState('');
+  const [settleSources, setSettleSources] = useState<PaymentSource[]>([]);
+  const [settleAccountId, setSettleAccountId] = useState('');
+  const [settleSessionId, setSettleSessionId] = useState('');
+  const [settleSession, setSettleSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [settleDrawerBlocked, setSettleDrawerBlocked] = useState(false);
   const [settling, setSettling] = useState(false);
+  const didMountFocusRef = useRef(false);
 
   const [splitOpen, setSplitOpen] = useState(false);
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
@@ -170,6 +177,17 @@ export function SaleDetail({
       .catch((err) => { if (mounted) setTimelineError(normalizeApiError(err).message); });
     return () => { mounted = false; };
   }, [id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!didMountFocusRef.current) {
+        didMountFocusRef.current = true;
+        return;
+      }
+      detailRefreshRef.current?.();
+      void loadTimeline();
+    }, [loadTimeline]),
+  );
 
   const openReceiptPreview = async () => {
     setBusy(true);
@@ -250,6 +268,38 @@ export function SaleDetail({
     setRefundSourceOpen(true);
   };
 
+  const openSettlePendingSheet = (sale: Sale & Record<string, unknown>, remainingAmount: number) => {
+    const defaultMethod =
+      String(sale.payment_type || 'cash') === 'credit' ? 'cash' : String(sale.payment_type || 'cash');
+    setSettleMethod(defaultMethod);
+    setSettlePaid(String(Number(remainingAmount.toFixed(2))));
+    setSettleNotes('');
+    setSettleSessionId('');
+    setSettleSession(null);
+    setSettleDrawerBlocked(false);
+    const saleBranchId = String(
+      (sale as { branch_id?: string | null }).branch_id ??
+        (sale as { branch?: { id?: string | null } }).branch?.id ??
+        branchId ??
+        '',
+    );
+    if (saleBranchId) {
+      financialAccountsAPI
+        .paymentSources({ operation: 'sale', branch_id: saleBranchId })
+        .then((res) => {
+          const list = extractArray<PaymentSource>(res).filter((s) => s.is_available !== false);
+          setSettleSources(list);
+          const match = list.find((s) => String(s.payment_method ?? '') === defaultMethod) ?? list[0];
+          setSettleAccountId(match?.id ? String(match.id) : '');
+        })
+        .catch(() => {
+          setSettleSources([]);
+          setSettleAccountId('');
+        });
+    }
+    setSettleOpen(true);
+  };
+
   const submitSettlePending = async () => {
     const sale = currentSaleRef.current;
     if (!sale) return;
@@ -258,11 +308,47 @@ export function SaleDetail({
       toast.error('أدخل مبلغ التحصيل');
       return;
     }
+    const isCash = settleMethod === 'cash';
+    if (isCash && settleDrawerBlocked) {
+      toast.error('اختر جلسة درج مفتوحة لتحصيل النقد');
+      return;
+    }
+    const matchingAccounts = settleSources.filter(
+      (s) => String(s.payment_method ?? '') === settleMethod,
+    );
+    const chosenAccountId =
+      settleAccountId && matchingAccounts.some((a) => String(a.id) === settleAccountId)
+        ? settleAccountId
+        : matchingAccounts[0]?.id
+          ? String(matchingAccounts[0].id)
+          : '';
+    if (!isCash && matchingAccounts.length > 0 && !chosenAccountId) {
+      toast.error('اختر الحساب المالي للتحصيل');
+      return;
+    }
     setSettling(true);
     try {
+      const registerContext = settleSession
+        ? registerMoneyContextFromSession(settleSession)
+        : await registerMoneyContextFields();
       await salesAPI.settlePending(id, {
-        payment_type: settleMethod,
+        price_defining_options_version: 1,
+        payment_type: settleMethod as import('@/types/api').SalePayload['payment_type'],
         paid: paidVal,
+        ...(isCash ? { cash_tendered: paidVal } : {}),
+        ...(sale.service_charge != null ? { service_charge: Number(sale.service_charge) } : {}),
+        ...(!isCash && chosenAccountId
+          ? {
+              payment_lines: [
+                {
+                  financial_account_id: chosenAccountId,
+                  amount: paidVal,
+                  payment_method: settleMethod,
+                },
+              ],
+            }
+          : {}),
+        ...registerContext,
         notes: settleNotes.trim() || undefined,
       });
       toast.success('تم تحصيل الفاتورة بنجاح');
@@ -421,12 +507,7 @@ export function SaleDetail({
                       label: 'تحصيل الدفع',
                       icon: 'wallet' as const,
                       tone: 'accent' as const,
-                      onPress: () => {
-                        setSettleMethod(String(sale.payment_type || 'cash') === 'credit' ? 'cash' : String(sale.payment_type || 'cash'));
-                        setSettlePaid(String(Number(remainingAmount.toFixed(2))));
-                        setSettleNotes('');
-                        setSettleOpen(true);
-                      },
+                      onPress: () => openSettlePendingSheet(sale, remainingAmount),
                     }]
                   : []),
                 ...(canSplitSale(sale)
@@ -470,7 +551,13 @@ export function SaleDetail({
                   sale.items?.map((item, index) => {
                     const rec = item as Record<string, unknown>;
                     const unitObj = rec.unit as { name?: string | null } | undefined;
-                    const unitName = String(rec.unit_name ?? unitObj?.name ?? '').trim();
+                    const rawUnitName = String(
+                      rec.unit_name_snapshot ?? rec.unit_name ?? unitObj?.name ?? '',
+                    ).trim();
+                    const unitName =
+                      rawUnitName.toLowerCase() === 'piece' && i18n.language.startsWith('ar')
+                        ? 'قطعة'
+                        : rawUnitName;
                     const variantObj = rec.variant as { name?: string | null; sku?: string | null } | undefined;
                     const variantName = String(rec.variant_name ?? variantObj?.name ?? variantObj?.sku ?? '').trim();
                     const rawOptions = Array.isArray(rec.selected_options)
@@ -481,11 +568,29 @@ export function SaleDetail({
                           ? rec.modifiers
                           : [];
                     const optionLabels = (rawOptions as Record<string, unknown>[])
-                      .map((opt) => {
-                        const name = String(opt.option_name ?? opt.name ?? opt.title ?? '').trim();
-                        const price = Number(opt.price_delta ?? opt.price ?? opt.unit_price ?? 0);
-                        if (!name) return null;
-                        return price > 0 ? `${name} (+${money(price)})` : name;
+                      .flatMap((opt) => {
+                        if (Array.isArray(opt.options)) {
+                          const groupTitle = String(opt.group_title ?? opt.product_option_group_title ?? '').trim();
+                          return (opt.options as Record<string, unknown>[])
+                            .map((sub) => {
+                              const subName = String(sub.name ?? sub.product_option_name ?? sub.option_name ?? '').trim();
+                              if (!subName) return null;
+                              const subPrice = Number(sub.applied_price ?? sub.option_price ?? sub.price ?? 0);
+                              const base = groupTitle ? `${groupTitle}: ${subName}` : subName;
+                              return subPrice > 0 ? `${base} (+${money(subPrice)})` : base;
+                            })
+                            .filter(Boolean);
+                        }
+                        const groupTitle = String(opt.product_option_group_title ?? opt.group_title ?? '').trim();
+                        const name = String(
+                          opt.product_option_name ?? opt.option_name ?? opt.name ?? opt.title ?? '',
+                        ).trim();
+                        if (!name) return [];
+                        const price = Number(
+                          opt.applied_price ?? opt.option_price ?? opt.price_delta ?? opt.price ?? opt.unit_price ?? 0,
+                        );
+                        const base = groupTitle ? `${groupTitle}: ${name}` : name;
+                        return [price > 0 ? `${base} (+${money(price)})` : base];
                       })
                       .filter(Boolean);
                     const itemNote = String(rec.notes ?? rec.note ?? '').trim();
@@ -590,7 +695,53 @@ export function SaleDetail({
 
       <AppBottomSheet visible={settleOpen} onClose={() => !settling && setSettleOpen(false)} title="تحصيل دفع الفاتورة">
         <View style={{ gap: spacing.md }}>
-          <AppSelect label="طريقة الدفع" value={settleMethod} options={SETTLE_METHOD_OPTIONS} onChange={setSettleMethod} />
+          <AppSelect
+            label="طريقة الدفع"
+            value={settleMethod}
+            options={SETTLE_METHOD_OPTIONS}
+            onChange={(method) => {
+              setSettleMethod(method);
+              const match = settleSources.find((s) => String(s.payment_method ?? '') === method);
+              setSettleAccountId(match?.id ? String(match.id) : '');
+            }}
+          />
+          {settleMethod === 'cash' ? (
+            <RegisterDrawerSessionPicker
+              visible
+              saleId={id}
+              branchId={
+                String(
+                  (currentSaleRef.current as { branch_id?: string | null } | null)?.branch_id ??
+                    (currentSaleRef.current as { branch?: { id?: string | null } } | null)?.branch?.id ??
+                    branchId ??
+                    '',
+                ) || null
+              }
+              value={settleSessionId}
+              onChange={(sid, session) => {
+                setSettleSessionId(sid);
+                setSettleSession(session);
+              }}
+              onAvailabilityChange={({ requiredBlocked }) => setSettleDrawerBlocked(requiredBlocked)}
+            />
+          ) : (
+            (() => {
+              const methodAccounts = settleSources.filter(
+                (s) => String(s.payment_method ?? '') === settleMethod,
+              );
+              return methodAccounts.length > 0 ? (
+                <AppSelect
+                  label="الحساب المالي للتحصيل"
+                  value={settleAccountId}
+                  options={methodAccounts.map((s) => ({
+                    label: [s.name, s.provider_name, s.masked_identifier].filter(Boolean).join(' · '),
+                    value: String(s.id),
+                  }))}
+                  onChange={setSettleAccountId}
+                />
+              ) : null;
+            })()
+          )}
           <AppInput label="المبلغ المحصّل" value={settlePaid} onChangeText={setSettlePaid} keyboardType="decimal-pad" />
           <AppInput label="ملاحظات (اختياري)" value={settleNotes} onChangeText={setSettleNotes} multiline />
           <AppButton title="تحصيل" loading={settling} onPress={() => void submitSettlePending()} />

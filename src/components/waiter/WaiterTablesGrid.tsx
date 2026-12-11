@@ -41,6 +41,8 @@ export type WaiterTableRow = {
     id: number;
     total?: number;
     status?: string;
+    items_count?: number;
+    items?: unknown[];
     merged_table_sources?: MergedTableSource[] | null;
   } | null;
 };
@@ -404,9 +406,15 @@ export function WaiterTablesGrid({
           const orderPreview = table.current_order
             ? {
                 orderId: table.current_order.id,
-                itemCount: 0,
+                itemCount:
+                  typeof table.current_order.items_count === 'number'
+                    ? table.current_order.items_count
+                    : Array.isArray(table.current_order.items)
+                      ? table.current_order.items.length
+                      : 0,
                 total: Number(table.current_order.total ?? 0),
                 isLocalOnly: false,
+                isSplitParent: table.current_order.status === 'split',
               }
             : null;
           const participant = {

@@ -246,7 +246,11 @@ export function PosTabletTopBar({
         />
 
         {menuActions.length > 0 ? (
-          <Pressable onPress={() => setMenuOpen(true)} style={styles.menuBtn} accessibilityLabel="إجراءات إضافية">
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            style={styles.menuBtn}
+            accessibilityLabel={L('إجراءات إضافية', 'More actions', 'Plus d’actions')}
+          >
             <AppIcon name="more-vert" size={20} color={c.text} weight="bold" />
           </Pressable>
         ) : null}
@@ -255,7 +259,7 @@ export function PosTabletTopBar({
       <Modal visible={menuOpen} transparent animationType="none" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
           <View style={[styles.menuSheet, rtlDirection]}>
-            <Text style={styles.menuTitle}>إجراءات إضافية</Text>
+            <Text style={styles.menuTitle}>{L('إجراءات إضافية', 'More actions', 'Plus d’actions')}</Text>
             {menuActions.map((action) => (
               <Pressable
                 key={action.key}

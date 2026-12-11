@@ -1,15 +1,16 @@
 {
   "campaign": "MADAR SIGNATURE — FINAL PRODUCT EXCELLENCE, ZERO-KNOWN-DEFECT POLISH & RELEASE CANDIDATE PREPARATION",
   "startedAt": "2026-12-11T17:10:00+02:00",
-  "updatedAt": "2026-12-11T19:42:00+02:00",
+  "updatedAt": "2026-12-11T19:56:00+02:00",
   "repositories": {
     "mobileMainWorktree": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
     "mobileBaselineSha": "eb1bfa048dcf75d458c119063dce20c054a54333",
-    "mobileLatestSha": "eb1bfa048dcf75d458c119063dce20c054a54333",
+    "mobileLatestSha": "4db7e55c41f6d9c026baea8222c0a52aab3c9173+",
     "webReferenceSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
     "backendReferenceSha": "f41ad616f22d990bd3a7cf1a0ba95943bd52ddc5",
     "mobilePassASha": "c22cf8173a5a2d9e79f2d6fd1a6d08c919807ad8",
-    "mobilePassBSha": "47a62c5fea77bf6070ef19cacf5ea5b0ef37dc37"
+    "mobilePassBSha": "47a62c5fea77bf6070ef19cacf5ea5b0ef37dc37",
+    "mobilePassCSha": "4db7e55c41f6d9c026baea8222c0a52aab3c9173"
   },
   "inventory": {
     "totalScreenFiles": 193,
@@ -33,7 +34,7 @@
         "src/store/networkStore.ts",
         "src/navigation/RootNavigator.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "EXC-02",
@@ -47,7 +48,7 @@
         "src/navigation/RootNavigator.tsx",
         "src/components/auth/LoginFormPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "EXC-03",
@@ -66,7 +67,7 @@
         "src/utils/rtl.ts",
         "src/utils/paymentLabels.ts"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "EXC-04",
@@ -80,7 +81,7 @@
         "src/components/pos/PosTopBar.tsx",
         "src/components/pos/PosTabletTopBar.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-01",
@@ -100,7 +101,7 @@
         "src/navigation/routeTitles.ts",
         "src/components/brand/BrandLogo.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-02",
@@ -111,7 +112,7 @@
       "files": [
         "src/components/layout/FormScreenLayout.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-03",
@@ -123,7 +124,7 @@
         "src/components/pos/PosFlexGrid.tsx",
         "src/components/ui/AppDateRangePicker.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-04",
@@ -135,7 +136,7 @@
         "src/constants/colors.ts",
         "src/components/ui/AppButton.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-05",
@@ -146,7 +147,7 @@
       "files": [
         "src/constants/iconMap.ts"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-06",
@@ -157,7 +158,7 @@
       "files": [
         "src/components/layout/SidebarPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-07",
@@ -168,7 +169,7 @@
       "files": [
         "src/components/dining/TableReservationsPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-08",
@@ -182,7 +183,7 @@
         "src/screens/suppliers/SupplierPaymentsScreen.tsx",
         "src/screens/delivery/DriverSettlementsScreen.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-09",
@@ -194,7 +195,7 @@
         "src/utils/format.ts",
         "src/components/products/ProductListCard.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-10",
@@ -206,7 +207,7 @@
         "src/utils/vaultLabels.ts",
         "src/utils/inventoryLabels.ts"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-11",
@@ -220,7 +221,7 @@
         "src/components/pos/PosCatalogPanel.tsx",
         "src/components/pos/PosOrderPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-12",
@@ -236,7 +237,7 @@
         "src/components/auth/LoginFormPanel.tsx",
         "src/screens/inventory/ProductionOrdersScreen.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-13",
@@ -254,7 +255,7 @@
         "src/screens/employees/AttendanceTodayScreen.tsx",
         "src/components/madar/DenseRow.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-14",
@@ -267,7 +268,7 @@
         "src/components/ui/AppDateRangePicker.tsx",
         "src/components/madar/MetricBlock.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-15",
@@ -279,7 +280,7 @@
         "src/components/layout/HeroRefreshFooter.tsx",
         "src/components/pos/PosCatalogPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-16",
@@ -290,7 +291,7 @@
       "files": [
         "src/components/layout/SidebarPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-17",
@@ -302,7 +303,7 @@
         "src/i18n/locales/fr.json",
         "src/components/auth/LoginFormPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-18",
@@ -315,7 +316,7 @@
         "App.tsx",
         "src/navigation/RootNavigator.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PA-19",
@@ -328,7 +329,7 @@
         "src/i18n/locales/ar.json",
         "src/screens/inventory/ProductionOrdersScreen.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-01",
@@ -340,7 +341,7 @@
         "src/components/dashboard/BranchDashboardView.tsx",
         "src/components/dashboard/DashboardShiftPanel.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-02",
@@ -352,7 +353,7 @@
         "src/components/ui/AppButton.tsx",
         "src/screens/refunds/PartialRefundScreen.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-03",
@@ -364,7 +365,7 @@
         "src/screens/refunds/PartialRefundScreen.tsx",
         "src/components/layout/FormScreenLayout.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-04",
@@ -376,7 +377,7 @@
         "src/components/madar/QuickActionBar.tsx",
         "src/components/layout/DetailScreenLayout.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-05",
@@ -388,7 +389,7 @@
         "src/utils/permissions.ts",
         "src/navigation/buildSidebarMenu.ts"
       ],
-      "disposition": "VERIFIED_WEB_BACKEND_RBAC_PARITY"
+      "disposition": "NOT APPLICABLE WITH REASON"
     },
     {
       "id": "PB-06",
@@ -399,7 +400,7 @@
       "files": [
         "src/screens/pos/POSScreen.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-07",
@@ -410,7 +411,7 @@
       "files": [
         "src/components/feedback/AppToast.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-08",
@@ -421,7 +422,7 @@
       "files": [
         "src/components/madar/QuickActionBar.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-09",
@@ -432,7 +433,7 @@
       "files": [
         "src/components/layout/ListScreenLayout.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-10",
@@ -443,7 +444,7 @@
       "files": [
         "src/navigation/buildSidebarMenu.ts"
       ],
-      "disposition": "VERIFIED_WEB_BACKEND_RBAC_PARITY"
+      "disposition": "NOT APPLICABLE WITH REASON"
     },
     {
       "id": "PB-11",
@@ -454,7 +455,7 @@
       "files": [
         "src/components/madar/FinancialValue.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-12",
@@ -465,7 +466,7 @@
       "files": [
         "src/utils/inventoryLabels.ts"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-13",
@@ -478,7 +479,7 @@
         "src/components/layout/header/HeaderUserSheet.tsx",
         "src/utils/vaultLabels.ts"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PB-14",
@@ -490,7 +491,7 @@
         "src/components/shifts/shiftSheetUi.tsx",
         "src/screens/purchases/PurchasesScreen.tsx"
       ],
-      "disposition": "FIXED_AND_REEXERCISED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PC-01",
@@ -501,31 +502,38 @@
       "files": [
         "src/components/pos/PosCatalogPanel.tsx"
       ],
-      "disposition": "FIXED_AND_TYPECHECKED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PC-02",
       "severity": "P3",
       "source": "PASS_C_BROWSER",
       "area": "POS EN/FR Icon Aria-Labels & Last-Sync Timestamp Locale",
-      "summary": "Localized POS exit & cart toolbar icon accessibilityLabels in AR/EN/FR and switched lastSyncedLabel to locale-aware dateText().",
+      "summary": "Localized all POS exit, cart toolbar, header overflow, table drag/merge/release, customer picker, pending takeaway, and payment modal accessibilityLabels in AR/EN/FR, moved PosTopBar useTranslation above early return, and switched lastSyncedLabel to locale-aware dateText().",
       "files": [
         "src/screens/pos/POSScreen.tsx",
         "src/components/pos/PosTabletTopBar.tsx",
-        "src/components/pos/PosOrderPanel.tsx"
+        "src/components/pos/PosTopBar.tsx",
+        "src/components/pos/PosOrderPanel.tsx",
+        "src/components/pos/TablePosCard.tsx",
+        "src/screens/pos/PendingTakeawaysSheet.tsx",
+        "src/screens/pos/PosCustomerPickerTrigger.tsx",
+        "src/screens/pos/PosPaymentModal.tsx",
+        "src/screens/pos/PosTablesModal.tsx"
       ],
-      "disposition": "FIXED_AND_TYPECHECKED"
+      "disposition": "FIXED AND RE-EXERCISED"
     },
     {
       "id": "PC-03",
       "severity": "P3",
       "source": "PASS_C_BROWSER",
       "area": "Desktop Header Branch Pill Max-Width for Mixed-Script Names",
-      "summary": "Expanded BranchSwitcher pillMaxWidth to 360px at >=1024px so mixed Arabic/English branch names render completely.",
+      "summary": "Removed Navbar branchWrapPill 232px cap and switched BranchSwitcher pillCopy from flex: 1 (flex-basis: 0%) to flexShrink: 1 so mixed-script branch names expand naturally up to 360px on >=1024px viewports.",
       "files": [
+        "src/components/layout/Navbar.tsx",
         "src/components/layout/BranchSwitcher.tsx"
       ],
-      "disposition": "FIXED_AND_TYPECHECKED"
+      "disposition": "FIXED AND RE-EXERCISED"
     }
   ],
   "remainingBlockers": [],
@@ -535,5 +543,22 @@
     "Physical Android & iOS thermal printer certification over Bluetooth ESC/POS, USB, and TCP/Ethernet port 9100.",
     "Physical-device hardware keyboard/barcode scanner focus, OS-level biometric/back-gesture feel, and Expo native splash/haptics verification on Android APK/AAB and iOS builds.",
     "Deferred GitHub Actions CI re-enablement and full automated regression/certification suite execution prior to production/store release."
+  ],
+  "deferredNativeCertification": [
+    {
+      "id": "NAT-01",
+      "disposition": "DEFERRED NATIVE CERTIFICATION",
+      "summary": "Physical Android & iOS thermal printer certification over Bluetooth ESC/POS, USB, and TCP/Ethernet port 9100."
+    },
+    {
+      "id": "NAT-02",
+      "disposition": "DEFERRED NATIVE CERTIFICATION",
+      "summary": "Physical-device hardware keyboard/barcode scanner focus, OS-level biometric/back-gesture feel, and Expo native splash/haptics verification on Android APK/AAB and iOS builds."
+    },
+    {
+      "id": "NAT-03",
+      "disposition": "DEFERRED NATIVE CERTIFICATION",
+      "summary": "Deferred GitHub Actions CI re-enablement and full automated regression/certification suite execution prior to production/store release."
+    }
   ]
 }

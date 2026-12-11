@@ -461,7 +461,7 @@ export function PosOrderPanelInner({
             <PosCartIconBtn
               size="lg"
               icon="delete-outline"
-              accessibilityLabel="مسح السلة"
+              accessibilityLabel={L('مسح السلة', 'Clear cart', 'Vider le panier')}
               onPress={handleClearCart}
               disabled={cart.length === 0}
               tone="danger"
@@ -470,7 +470,7 @@ export function PosOrderPanelInner({
               <PosCartIconBtn
                 size="lg"
                 icon="receipt"
-                accessibilityLabel="طباعة فاتورة الطاولة"
+                accessibilityLabel={L('طباعة فاتورة الطاولة', 'Print table bill', 'Imprimer l’addition')}
                 onPress={onPrintTableInvoice!}
                 disabled={cart.length === 0}
                 tone="accent"
@@ -480,7 +480,7 @@ export function PosOrderPanelInner({
               <PosCartIconBtn
                 size="lg"
                 icon="soup-kitchen"
-                accessibilityLabel="حفظ وإرسال للمطبخ"
+                accessibilityLabel={L('حفظ وإرسال للمطبخ', 'Save & send to kitchen', 'Enregistrer et envoyer en cuisine')}
                 onPress={onSendTakeawayToKitchen!}
                 disabled={cart.length === 0 || pendingTakeawayBusy}
                 tone="accent"
@@ -490,13 +490,19 @@ export function PosOrderPanelInner({
               <PosCartIconBtn
                 size="lg"
                 icon="print"
-                accessibilityLabel="طباعة للمطبخ"
+                accessibilityLabel={L('طباعة للمطبخ', 'Print kitchen ticket', 'Imprimer bon cuisine')}
                 onPress={onPrintKitchen!}
                 disabled={cart.length === 0}
                 tone="accent"
               />
             ) : onCashMovement ? (
-              <PosCartIconBtn size="lg" icon="payments" accessibilityLabel="حركة نقدية" onPress={onCashMovement} tone="accent" />
+              <PosCartIconBtn
+                size="lg"
+                icon="payments"
+                accessibilityLabel={L('حركة نقدية', 'Cash movement', 'Mouvement espèces')}
+                onPress={onCashMovement}
+                tone="accent"
+              />
             ) : null}
           </View>
           <AppButton

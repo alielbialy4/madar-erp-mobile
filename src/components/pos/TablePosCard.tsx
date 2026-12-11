@@ -1,4 +1,5 @@
 import React, { useMemo, useRef } from 'react';
+import { tu } from '@/i18n/tu';
 import { Pressable, StyleSheet, View, type GestureResponderEvent, type View as RNView } from 'react-native';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -317,7 +318,7 @@ export function TablePosCard({
                 style={[s.handleBtn, !canTransfer && s.handleDisabled]}
                 disabled={!canTransfer}
                 onPressIn={(e) => canTransfer && onStartDrag('transfer', tableId, displayName, e)}
-                accessibilityLabel="سحب للنقل"
+                accessibilityLabel={tu('سحب للنقل')}
               >
                 <AppIcon name="swap-horiz" size={compact ? 16 : 18} color={c.text} />
               </Pressable>
@@ -327,14 +328,14 @@ export function TablePosCard({
                 style={[s.handleBtn, !canMerge && s.handleDisabled]}
                 disabled={!canMerge}
                 onPressIn={(e) => canMerge && onStartDrag('merge', tableId, displayName, e)}
-                accessibilityLabel="سحب للدمج"
+                accessibilityLabel={tu('سحب للدمج')}
               >
                 <AppIcon name="link" size={compact ? 16 : 18} color={c.text} />
               </Pressable>
             ) : null}
           </View>
           {showRelease ? (
-            <Pressable onPress={onRelease} style={[s.handleBtn, s.releaseBtn]} accessibilityLabel="فك الدمج">
+            <Pressable onPress={onRelease} style={[s.handleBtn, s.releaseBtn]} accessibilityLabel={tu('فك الدمج')}>
               <AppIcon name="close" size={compact ? 16 : 18} color={c.danger} />
             </Pressable>
           ) : highlighted ? (

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { tu } from '@/i18n/tu';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   Platform,
@@ -1285,7 +1286,7 @@ export function PosPaymentModal({
             onPress={onClose}
             style={modalStyles.closeBtn}
             accessibilityRole="button"
-            accessibilityLabel="إغلاق"
+            accessibilityLabel={tu('إغلاق')}
           >
             <AppIcon name="close" size={20} color={c.text} />
           </Pressable>

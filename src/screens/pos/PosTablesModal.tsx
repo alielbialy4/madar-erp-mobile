@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { tu } from '@/i18n/tu';
 import {
   FlatList,
   Modal,
@@ -621,7 +622,7 @@ export function PosTablesModal({
       <SafeAreaView style={s.overlay} edges={['top', 'bottom']}>
         <View style={s.headerCard}>
           <View style={s.headerTop}>
-            <Pressable onPress={onClose} style={s.backBtn} accessibilityLabel="رجوع">
+            <Pressable onPress={onClose} style={s.backBtn} accessibilityLabel={tu('رجوع')}>
               <AppIcon name={backArrowIcon()} size={20} color={c.text} />
             </Pressable>
             <View style={s.headerIcon}>

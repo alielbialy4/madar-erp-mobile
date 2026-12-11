@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tu } from '@/i18n/tu';
 import { FlatList, Pressable, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
 import { AppButton, AppIcon, AppSearchField } from '@/components/ui';
@@ -69,7 +70,7 @@ export function PosCustomerPickerTrigger({ customers, selectedCustomer, onSelect
           gap: spacing.sm,
         }}
         accessibilityRole="button"
-        accessibilityLabel="اختيار عميل"
+        accessibilityLabel={tu('اختيار عميل')}
       >
         <View
           style={{
@@ -121,7 +122,7 @@ export function PosCustomerPickerTrigger({ customers, selectedCustomer, onSelect
               alignItems: 'center',
               justifyContent: 'center',
             }}
-            accessibilityLabel="مسح العميل"
+            accessibilityLabel={tu('مسح العميل')}
           >
             <AppIcon name="close" size={18} color={c.textMuted} />
           </Pressable>

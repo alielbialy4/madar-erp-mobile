@@ -213,7 +213,6 @@ const styles = StyleSheet.create({
     height: HEADER_CHROME.iconOnlySize,
   },
   branchWrapPill: {
-    maxWidth: HEADER_CHROME.pillMaxWidth,
     flexShrink: 1,
     minWidth: 0,
   },

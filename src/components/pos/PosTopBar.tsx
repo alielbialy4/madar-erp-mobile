@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -76,36 +76,40 @@ export function PosTopBar({
   const { navigate } = useNavShell();
   const immersive = useImmersiveStore((s) => s.enabled);
   const { width } = useWindowDimensions();
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const L = useCallback((ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar), [lang]);
   const compact = getProductLayoutTier(width) === 'compactPhone';
   const splitStatusRow = width < 520;
 
   const menuActions = useMemo(() => {
     const items: { key: string; label: string; icon: string; onPress?: () => void }[] = [];
-    if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
+    if (onShiftSummary) items.push({ key: 'summary', label: L('ملخص الوردية', 'Shift summary', 'Résumé du service'), icon: 'summarize', onPress: onShiftSummary });
     if (onOpenDrawer) {
       items.push({
         key: 'drawer',
-        label: 'فتح الدرج',
+        label: L('فتح الدرج', 'Open drawer', 'Ouvrir le tiroir'),
         icon: 'account-balance-wallet',
         onPress: openDrawerBusy ? undefined : onOpenDrawer,
       });
     }
-    if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
+    if (onCloseShift) items.push({ key: 'close', label: L('إغلاق الوردية', 'Close shift', 'Fermer le service'), icon: 'logout', onPress: onCloseShift });
     if (onCloseRegisterSession) {
-      items.push({ key: 'close-register', label: 'إغلاق جلسة نقطة البيع', icon: 'point-of-sale', onPress: onCloseRegisterSession });
+      items.push({ key: 'close-register', label: L('إغلاق جلسة نقطة البيع', 'Close POS session', 'Fermer la session de caisse'), icon: 'point-of-sale', onPress: onCloseRegisterSession });
     }
-    if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables });
+    if (onOpenTables) items.push({ key: 'tables', label: L('الطاولات', 'Tables', 'Tables'), icon: 'table-restaurant', onPress: onOpenTables });
     if (onOpenPendingTakeaways) {
+      const base = L('التيك أواي المعلق', 'Pending takeaways', 'À emporter en attente');
       items.push({
         key: 'pending-takeaways',
-        label: pendingTakeawaysCount > 0 ? `التيك أواي المعلق (${pendingTakeawaysCount})` : 'التيك أواي المعلق',
+        label: pendingTakeawaysCount > 0 ? `${base} (${pendingTakeawaysCount})` : base,
         icon: 'schedule',
         onPress: onOpenPendingTakeaways,
       });
     }
-    if (onCashMovement) items.push({ key: 'cash', label: 'حركة نقدية', icon: 'payments', onPress: onCashMovement });
+    if (onCashMovement) items.push({ key: 'cash', label: L('حركة نقدية', 'Cash movement', 'Mouvement espèces'), icon: 'payments', onPress: onCashMovement });
     return items;
-  }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onCloseRegisterSession, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onCashMovement]);
+  }, [L, onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onCloseRegisterSession, onOpenTables, onOpenPendingTakeaways, pendingTakeawaysCount, onCashMovement]);
 
   useEffect(() => {
     if (!menuOpen || Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -136,9 +140,6 @@ export function PosTopBar({
       : registerLabel.trim()
     : null;
 
-  const { i18n } = useTranslation();
-  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
-  const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
   const metaParts = [
     cashierName,
     formattedRegLabel ? `${L('نقطة', 'Reg', 'Caisse')} ${formattedRegLabel}` : null,
@@ -200,7 +201,11 @@ export function PosTopBar({
         />
 
         {menuActions.length > 0 ? (
-          <Pressable onPress={() => setMenuOpen(true)} style={styles.menuBtn} accessibilityLabel="إجراءات الوردية">
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            style={styles.menuBtn}
+            accessibilityLabel={L('إجراءات الوردية', 'Shift actions', 'Actions du service')}
+          >
             <AppIcon name="more-vert" size={20} color={c.text} weight="bold" />
           </Pressable>
         ) : null}
@@ -231,7 +236,7 @@ export function PosTopBar({
             style={[styles.segmentItem, mobileTab === 'catalog' && styles.segmentItemActive]}
           >
             <AppIcon name="grid-view" size={18} color={mobileTab === 'catalog' ? c.primary : c.textMuted} weight={mobileTab === 'catalog' ? 'fill' : 'regular'} />
-            <Text style={[styles.segmentLabel, mobileTab === 'catalog' && styles.segmentLabelActive]}>الكتالوج</Text>
+            <Text style={[styles.segmentLabel, mobileTab === 'catalog' && styles.segmentLabelActive]}>{L('الكتالوج', 'Catalog', 'Catalogue')}</Text>
           </Pressable>
 
           <Pressable
@@ -240,7 +245,7 @@ export function PosTopBar({
           >
             <Animated.View style={[styles.cartTabInner, { transform: [{ scale: cartScale }] }]}>
               <AppIcon name="shopping-cart" size={18} color={mobileTab === 'cart' ? c.primary : c.textMuted} weight={mobileTab === 'cart' ? 'fill' : 'regular'} />
-              <Text style={[styles.segmentLabel, mobileTab === 'cart' && styles.segmentLabelActive]}>السلة</Text>
+              <Text style={[styles.segmentLabel, mobileTab === 'cart' && styles.segmentLabelActive]}>{L('السلة', 'Cart', 'Panier')}</Text>
               {cartCount > 0 ? (
                 <View style={styles.cartBadge}>
                   <Text numeric style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
@@ -254,7 +259,7 @@ export function PosTopBar({
       <Modal visible={menuOpen} transparent animationType="none" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
           <View style={[styles.menuSheet, rtlDirection]}>
-            <Text style={styles.menuTitle}>إجراءات الوردية</Text>
+            <Text style={styles.menuTitle}>{L('إجراءات الوردية', 'Shift actions', 'Actions du service')}</Text>
             {menuActions.map((action) => (
               <Pressable
                 key={action.key}

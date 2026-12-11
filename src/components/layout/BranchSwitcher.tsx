@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   pillCopy: {
-    flex: 1,
+    flexShrink: 1,
     minWidth: 0,
     justifyContent: 'center',
     gap: 1,

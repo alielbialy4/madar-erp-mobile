@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tu } from '@/i18n/tu';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppEmptyState, AppSkeletonList, useAppDialog } from '@/components/feedback';
@@ -191,7 +192,7 @@ export function PendingTakeawaysSheet({
                         paddingVertical: spacing.xs,
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel="إلغاء الطلب"
+                      accessibilityLabel={tu('إلغاء الطلب')}
                     >
                       <AppIcon name="close" size={16} color={c.danger} />
                       <Text style={{ fontSize: typography.caption, fontFamily: fonts.bold, color: c.danger }}>إلغاء</Text>

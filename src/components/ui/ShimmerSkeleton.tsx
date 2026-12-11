@@ -1,8 +1,7 @@
 import React from 'react';
-import { ViewStyle } from 'react-native';
-import { MotiView } from '@/lib/moti';
-import { useColors } from '@/hooks/useColors';
-import { radius } from '@/constants/spacing';
+import { type ViewStyle } from 'react-native';
+import { AppSkeleton } from './AppSkeleton';
+import { radius as radiusTokens } from '@/constants/spacing';
 
 interface ShimmerSkeletonProps {
   width?: number | string;
@@ -14,30 +13,14 @@ interface ShimmerSkeletonProps {
 export function ShimmerSkeleton({
   width = '100%',
   height = 20,
-  radius = 8,
+  radius = radiusTokens.control - 2,
   style,
 }: ShimmerSkeletonProps) {
-  const c = useColors();
-
   return (
-    <MotiView
-      from={{ opacity: 0.4 }}
-      animate={{ opacity: 1 }}
-      transition={{
-        type: 'timing',
-        duration: 800,
-        loop: true,
-        repeatReverse: true,
-      }}
-      style={[
-        {
-          width: width as any,
-          height,
-          borderRadius: radius,
-          backgroundColor: c.surfaceMuted,
-        },
-        style as any,
-      ]}
+    <AppSkeleton
+      width={width as number | `${number}%`}
+      height={height}
+      style={[{ borderRadius: radius }, ...(Array.isArray(style) ? style : style ? [style] : [])] as unknown as ViewStyle}
     />
   );
 }
@@ -49,7 +32,7 @@ export function ShimmerSkeletonList({ count = 5 }: { count?: number }) {
         <ShimmerSkeleton
           key={i}
           height={72}
-          radius={radius.card}
+          radius={radiusTokens.card}
           style={{ marginBottom: 10 }}
         />
       ))}

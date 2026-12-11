@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { LayoutChangeEvent, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from '@/hooks/useColors';
 import { useLocaleStore } from '@/store/localeStore';
@@ -106,6 +106,7 @@ function CurrencyAmount({
   return (
     <View style={styles.currencyRow}>
       <Text
+        numeric
         style={[
           compact ? styles.currencyValueSm : styles.currencyValue,
           { color },
@@ -159,6 +160,7 @@ export function RevenueTrendChart({
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const isPortrait = screenHeight > screenWidth;
   const [containerWidth, setContainerWidth] = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
   const axisDates = useMemo(() => days.map((day) => parseAxisDate(day, language)), [days, language]);
 
@@ -236,25 +238,25 @@ export function RevenueTrendChart({
         })}
         {variant === 'line' ? (
           <Svg width={plotWidth} height={chartHeight} style={styles.svgChart}>
-            <Path d={areaPath} fill={c.info} fillOpacity={0.1} />
+            <Path d={areaPath} fill={c.chartPrimary} fillOpacity={0.12} />
             <Path
               d={linePath}
               fill="none"
-              stroke={c.info}
-              strokeWidth={3.25}
+              stroke={c.chartPrimary}
+              strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             {linePoints.map((point, index) =>
-              point.value > 0 && (point.value === peak || pointCount <= 7) ? (
+              point.value > 0 && (point.value === peak || pointCount <= 7 || selectedIdx === index) ? (
                 <Circle
                   key={`point-${index}`}
                   cx={point.x}
                   cy={point.y}
-                  r={4.5}
-                  fill={c.surface}
-                  stroke={c.info}
-                  strokeWidth={3}
+                  r={selectedIdx === index ? 5.5 : 4.5}
+                  fill={selectedIdx === index ? c.chartPrimary : c.surface}
+                  stroke={c.chartPrimary}
+                  strokeWidth={2.5}
                 />
               ) : null,
             )}
@@ -264,20 +266,25 @@ export function RevenueTrendChart({
             {values.map((value, index) => {
               const barHeight = Math.max(value > 0 ? 4 : 0, (value / maxScale) * chartHeight);
               const isPeak = value === peak && value > 0;
+              const isSelected = selectedIdx === index;
               return (
-                <View key={`bar-${index}`} style={[styles.barSlot, { width: slotWidth }]}>
+                <Pressable
+                  key={`bar-${index}`}
+                  onPress={() => setSelectedIdx((prev) => (prev === index ? null : index))}
+                  style={[styles.barSlot, { width: slotWidth }]}
+                >
                   <View
                     style={[
                       styles.bar,
                       {
                         width: barWidth,
                         height: barHeight,
-                        backgroundColor: isPeak ? c.info : c.textCaption,
-                        opacity: value > 0 ? (isPeak ? 1 : 0.78) : 0,
+                        backgroundColor: isSelected || isPeak ? c.chartPrimary : c.accent,
+                        opacity: value > 0 ? (isSelected || isPeak ? 1 : 0.48) : 0,
                       },
                     ]}
                   />
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -324,6 +331,19 @@ export function RevenueTrendChart({
             </View>
           ) : (
             <>
+              {selectedIdx != null && values[selectedIdx] != null ? (
+                <View
+                  style={[
+                    styles.tooltipPill,
+                    { backgroundColor: c.selectedSurface, borderColor: c.selectedBorder },
+                  ]}
+                >
+                  <Text style={[styles.tooltipDate, { color: c.accent }]}>
+                    {formatAxisRangeLabel(days[selectedIdx] ?? '', language)}
+                  </Text>
+                  <FooterValue value={values[selectedIdx]} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
+                </View>
+              ) : null}
               <View style={styles.chartShell} onLayout={onLayout}>
                 <View style={[styles.chartRow, contentAreaRtl]}>
                   <View style={[styles.yAxis, { width: yAxisWidth, height: chartHeight }]}>
@@ -396,9 +416,23 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.card,
     padding: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     width: '100%',
     overflow: 'hidden',
+  },
+  tooltipPill: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    marginBottom: spacing.xs,
+  },
+  tooltipDate: {
+    fontSize: typography.caption,
+    fontFamily: fonts.bold,
   },
   chartShell: {
     width: '100%',

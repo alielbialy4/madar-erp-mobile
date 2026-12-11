@@ -8,8 +8,9 @@ import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
+import { haptics } from '@/utils/haptics';
 
-type Tab = { key: string; label: string };
+type Tab = { key: string; label: string; count?: number };
 
 type Props = {
   tabs: Tab[];
@@ -22,19 +23,38 @@ export function AppTabs({ tabs, activeKey, onChange }: Props) {
   const styles = useMemo(() => createStyles(c), [c]);
 
   return (
-    <View style={styles.trackWrap}>
+    <View style={styles.trackWrap} accessibilityRole="tablist">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {tabs.map((tab) => {
           const active = tab.key === activeKey;
           return (
             <Pressable
               key={tab.key}
-              onPress={() => onChange(tab.key)}
+              onPress={() => {
+                if (!active) haptics.selection();
+                onChange(tab.key);
+              }}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              style={[styles.tab, active ? [styles.tabActive, elevation(c, 'sm')] : undefined]}
+              style={({ pressed }) => [
+                styles.tab,
+                active
+                  ? [styles.tabActive, elevation(c, 'sm')]
+                  : pressed
+                    ? { backgroundColor: c.pressedSurface }
+                    : undefined,
+              ]}
             >
-              <Text style={[styles.label, active ? styles.labelActive : undefined]}>{tab.label}</Text>
+              <Text style={[styles.label, active ? styles.labelActive : undefined]} numberOfLines={1}>
+                {tab.label}
+              </Text>
+              {tab.count != null ? (
+                <View style={[styles.badge, { backgroundColor: active ? c.selectedSurface : c.surface }]}>
+                  <Text numeric style={[styles.badgeText, { color: active ? c.accent : c.textMuted }]}>
+                    {tab.count}
+                  </Text>
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -48,8 +68,8 @@ function createStyles(c: AppColors) {
     trackWrap: {
       alignSelf: 'flex-start',
       maxWidth: '100%',
-      backgroundColor: c.surfaceMuted,
-      borderRadius: radius.button,
+      backgroundColor: c.surfaceSecondary,
+      borderRadius: radius.control,
       borderWidth: 1,
       borderColor: c.border,
       padding: 3,
@@ -60,21 +80,24 @@ function createStyles(c: AppColors) {
       alignItems: 'center',
     },
     tab: {
-      paddingHorizontal: spacing.md + 2,
-      paddingVertical: 6,
-      minHeight: 34,
+      ...flexRow,
+      paddingHorizontal: spacing.md + 4,
+      paddingVertical: 7,
+      minHeight: 38,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: radius.sm,
+      gap: spacing.xs + 2,
+      borderRadius: radius.sm + 1,
       backgroundColor: 'transparent',
     },
     tabActive: {
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceElevated,
       borderWidth: 1,
       borderColor: c.borderSubtle,
     },
     label: {
       fontSize: typography.controlLabel,
+      lineHeight: 18,
       fontFamily: fonts.medium,
       color: c.textMuted,
     },
@@ -82,6 +105,18 @@ function createStyles(c: AppColors) {
       color: c.text,
       fontFamily: fonts.bold,
       fontWeight: '700',
+    },
+    badge: {
+      minWidth: 20,
+      height: 18,
+      paddingHorizontal: 5,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: {
+      fontSize: 11,
+      fontFamily: fonts.numericBold,
     },
   });
 }

@@ -1,12 +1,13 @@
 import React from 'react';
 import { StyleProp, TextStyle } from 'react-native';
+import * as PhosphorIcons from 'phosphor-react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useColors } from '@/hooks/useColors';
 import { phosphorIconMap } from '@/constants/iconMap';
 
-type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
+export type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
 
-interface AppIconProps {
+export interface AppIconProps {
   name: string;
   size?: number;
   color?: string;
@@ -14,34 +15,32 @@ interface AppIconProps {
   style?: StyleProp<TextStyle>;
 }
 
-let phosphor: Record<string, React.ComponentType<{ size: number; color: string; weight?: IconWeight }> | undefined> | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  phosphor = require('phosphor-react-native');
-} catch {
-  phosphor = null;
-}
+const phosphorRegistry = PhosphorIcons as unknown as Record<
+  string,
+  React.ComponentType<{ size?: number; color?: string; weight?: IconWeight; style?: StyleProp<TextStyle> }> | undefined
+>;
 
 function kebabToPascal(str: string): string {
   return str
-    .split('-')
+    .split(/[-_]/)
+    .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join('');
 }
 
-export function AppIcon({ name, size = 22, color, weight = 'regular', style }: AppIconProps) {
+/**
+ * MADAR SIGNATURE Unified Icon Primitive
+ * Resolves all semantic, Phosphor, and legacy Material icon names through Phosphor React Native
+ * so stroke weight, optical balance, and regular/duotone/fill states remain 100% consistent.
+ */
+export function AppIcon({ name, size = 20, color, weight = 'regular', style }: AppIconProps) {
   const c = useColors();
-  const iconColor = color ?? c.text;
+  const iconColor = color ?? c.icon;
 
-  if (phosphor) {
-    const pascalName = phosphorIconMap[name] ?? kebabToPascal(name);
-    const IconComp = phosphor[pascalName] as
-      | React.ComponentType<{ size: number; color: string; weight?: IconWeight; style?: StyleProp<TextStyle> }>
-      | undefined;
-
-    if (IconComp) {
-      return React.createElement(IconComp, { size, color: iconColor, weight, style });
-    }
+  const pascalName = phosphorIconMap[name] ?? (phosphorRegistry[name] ? name : kebabToPascal(name));
+  const IconComp = phosphorRegistry[pascalName];
+  if (IconComp) {
+    return <IconComp size={size} color={iconColor} weight={weight} style={style} />;
   }
 
   const glyphMap = MaterialIcons.glyphMap as Record<string, number>;

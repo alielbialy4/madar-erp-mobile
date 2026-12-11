@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import * as Updates from 'expo-updates';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useAppDialog, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
@@ -31,7 +31,7 @@ function Row({
   trailing,
   disabled,
 }: {
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   label: string;
   onPress: () => void;
   tone?: 'default' | 'warning' | 'danger';
@@ -49,7 +49,7 @@ function Row({
         { backgroundColor: pressed ? c.surfaceMuted : 'transparent', opacity: disabled ? 0.5 : 1 },
       ]}
     >
-      <MaterialIcons name={icon} size={18} color={color} />
+      <AppIcon name={icon} size={18} color={color} />
       <AppText style={[styles.rowLabel, { color }]} numberOfLines={1}>
         {label}
       </AppText>

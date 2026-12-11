@@ -1,5 +1,7 @@
 /**
- * Apply Tajawal as the default font for all Text / TextInput nodes.
+ * Apply MADAR SIGNATURE Typography Pairing:
+ * - Tajawal for Arabic & general UI copy
+ * - Inter (with OpenType tabular-nums) for financial values & numeric metrics
  * Direction defaults follow APP_IS_RTL (ar → rtl, en/fr → ltr).
  */
 import { Platform, Text, TextInput, type TextStyle } from 'react-native';
@@ -12,8 +14,10 @@ let directionDefaultsApplied = false;
 let fontsApplied = false;
 
 const WEB_FONT_FAMILY =
-  'Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Tajawal, system-ui, sans-serif';
-const WEB_FONT_ID = 'madar-tajawal-global';
+  'Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Tajawal, Inter, system-ui, -apple-system, sans-serif';
+const WEB_NUMERIC_FONT_FAMILY =
+  'Inter_600SemiBold, Inter_700Bold, Inter_500Medium, Inter, Tajawal_700Bold, system-ui, -apple-system, sans-serif';
+const WEB_FONT_ID = 'madar-signature-typography-global';
 
 type WithDefaultProps = { defaultProps?: { style?: TextStyle } };
 const T = Text as typeof Text & WithDefaultProps;
@@ -39,23 +43,29 @@ function applyWebTypography() {
 
   const style = document.createElement('style');
   style.id = WEB_FONT_ID;
-  // Direction comes from html/body/root `dir` (applyWebDocumentDirection) — do not hard-lock RTL.
   style.textContent = `
     html, body, #root {
       font-family: ${WEB_FONT_FAMILY};
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
     input, textarea, select, button {
       font-family: ${WEB_FONT_FAMILY};
     }
+    input:focus-visible, textarea:focus-visible, select:focus-visible, [role="button"]:focus-visible, button:focus-visible {
+      outline: 2px solid var(--madar-focus-ring, rgba(22, 119, 237, 0.7));
+      outline-offset: 2px;
+    }
     [data-numeric="true"] {
       direction: ltr;
       unicode-bidi: isolate;
+      font-family: ${WEB_NUMERIC_FONT_FAMILY};
+      font-variant-numeric: tabular-nums lining-nums;
     }
   `;
   document.head.appendChild(style);
 }
 
-/** Direction-aware text defaults — safe before fonts load. */
 export function applyEarlyRtlDefaults() {
   if (directionDefaultsApplied) return;
   directionDefaultsApplied = true;
@@ -67,7 +77,6 @@ export function applyEarlyRtlDefaults() {
   applyWebTypography();
 }
 
-/** Full Tajawal defaults — call after fonts are loaded. */
 export function applyGlobalTypography() {
   applyEarlyRtlDefaults();
   if (fontsApplied) return;

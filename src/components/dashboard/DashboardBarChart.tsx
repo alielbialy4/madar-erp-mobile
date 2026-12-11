@@ -32,10 +32,10 @@ export function DashboardBarChart({ title, hint, data, icon = 'chart-bar', iconT
             <View style={styles.copy}>
               <View style={styles.labelRow}>
                 <Text style={[styles.label, { color: c.text }]} numberOfLines={1}>{item.label}</Text>
-                <Text style={[styles.value, { color: c.text }]} numberOfLines={1}>{money(item.value)}</Text>
+                <Text numeric style={[styles.value, { color: c.text }]} numberOfLines={1}>{money(item.value)}</Text>
               </View>
               <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}> 
-                <View style={[styles.fill, { width: `${Math.max(item.value !== 0 ? 3 : 0, (Math.abs(item.value) / max) * 100)}%`, backgroundColor: item.value < 0 ? c.danger : c.primary }]} />
+                <View style={[styles.fill, { width: `${Math.max(item.value !== 0 ? 3 : 0, (Math.abs(item.value) / max) * 100)}%`, backgroundColor: item.value < 0 ? c.danger : c.chartPrimary }]} />
               </View>
             </View>
           </View>
@@ -46,7 +46,7 @@ export function DashboardBarChart({ title, hint, data, icon = 'chart-bar', iconT
 }
 
 const styles = StyleSheet.create({
-  surface: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  surface: { borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
   row: { ...flexRow, minHeight: 58, alignItems: 'center', padding: spacing.md },
   copy: { flex: 1, minWidth: 0, gap: spacing.xs },
   labelRow: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

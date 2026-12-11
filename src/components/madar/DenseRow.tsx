@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText } from '@/components/ui/AppText';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
 import { flexRow } from '@/constants/layout';
 import { rowHeight, spacing } from '@/constants/spacing';
@@ -47,14 +47,14 @@ export function DenseRow({
         {
           minHeight: height,
           backgroundColor: selected
-            ? c.softPrimary
+            ? c.selectedSurface
             : pressed
-              ? c.surfaceHover
+              ? c.pressedSurface
               : c.surface,
-          borderBottomColor: showDivider ? c.borderSubtle : 'transparent',
+          borderBottomColor: showDivider ? c.divider : 'transparent',
           borderBottomWidth: showDivider ? 1 : 0,
           borderStartWidth: selected ? 3 : 0,
-          borderStartColor: selected ? c.accent : 'transparent',
+          borderStartColor: selected ? c.selectedBorder : 'transparent',
         },
         style,
       ]}
@@ -65,7 +65,7 @@ export function DenseRow({
           {primary}
         </AppText>
         {secondary ? (
-          <AppText style={[textStyle('rowSecondary'), { color: c.textMuted }]} numberOfLines={1}>
+          <AppText style={[textStyle('rowSecondary'), { color: c.textMuted }]} numberOfLines={2}>
             {secondary}
           </AppText>
         ) : null}
@@ -78,14 +78,14 @@ export function DenseRow({
       {status}
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       {isInteractive && !trailing ? (
-        <MaterialIcons name={chevronForwardIcon()} size={18} color={c.textCaption} />
+        <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} weight="bold" />
       ) : null}
     </View>
   );
 
   if (!isInteractive) return renderBody(false);
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button">
+    <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityState={{ selected }}>
       {({ pressed }) => renderBody(pressed)}
     </Pressable>
   );
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.sm + 3,
   },
   body: { flex: 1, gap: 2, minWidth: 0 },
   trailing: { alignItems: 'flex-end', gap: 2, flexShrink: 0 },

@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { AnimatePresence, MotiView } from '@/lib/moti';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { HEADER_CHROME } from '@/constants/headerChrome';
@@ -32,6 +32,7 @@ import {
   type ToastTone,
 } from '@/constants/toastTheme';
 import { useColors } from '@/hooks/useColors';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { hapticError, hapticLight, hapticSuccess, hapticWarning } from '@/utils/haptics';
 
 type ToastItem = {
@@ -82,6 +83,7 @@ function PremiumToastPill({
   onDismiss: (id: number) => void;
 }) {
   const c = useColors();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
@@ -140,10 +142,10 @@ function PremiumToastPill({
       {visible ? (
         <MotiView
           key={item.id}
-          from={{ opacity: 0, translateY: -16, scale: 0.94 }}
+          from={reducedMotion ? { opacity: 1, translateY: 0, scale: 1 } : { opacity: 0, translateY: -16, scale: 0.94 }}
           animate={{ opacity: 1, translateY: 0, scale: 1 }}
-          exit={{ opacity: 0, translateY: -20, scale: 0.96 }}
-          transition={{ type: 'spring', ...motion.spring.snappy }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, translateY: -20, scale: 0.96 }}
+          transition={reducedMotion ? { type: 'timing', duration: 0 } : { type: 'spring', ...motion.spring.snappy }}
           style={{
             marginTop:
               (stackIndex === 0 ? insets.top + HEADER_CHROME.rowHeight + spacing.sm : spacing.sm) +
@@ -181,7 +183,7 @@ function PremiumToastPill({
                     },
                   ]}
                 >
-                  <MaterialIcons name={tone.icon} size={18} color={tone.accent} />
+                  <AppIcon name={tone.icon} size={18} color={tone.accent} weight="fill" />
                 </View>
 
                 <AppText style={[styles.message, textStart]} numberOfLines={4}>
@@ -224,12 +226,19 @@ function PremiumToastPill({
 export function AppToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
+  const recentRef = useRef<{ key: string; at: number } | null>(null);
 
   const dismiss = useCallback((id: number) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const show = useCallback((message: string, tone: ToastTone = 'info', action?: { label: string; onPress: () => void }) => {
+    const dedupeKey = `${tone}:${message.trim()}`;
+    const now = Date.now();
+    if (recentRef.current && recentRef.current.key === dedupeKey && now - recentRef.current.at < 1800) {
+      return;
+    }
+    recentRef.current = { key: dedupeKey, at: now };
     const id = ++idRef.current;
     setItems((prev) => [
       ...prev.slice(-(TOAST_MAX_VISIBLE - 1)),

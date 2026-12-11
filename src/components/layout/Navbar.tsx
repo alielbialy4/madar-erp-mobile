@@ -1,17 +1,16 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { BranchSwitcher } from '@/components/layout/BranchSwitcher';
 import { HeaderEndTools, HeaderGhostIcon } from '@/components/layout/header';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { HEADER_CHROME } from '@/constants/headerChrome';
-import { SIDEBAR_WIDTH } from '@/constants/sidebarLayout';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
 
@@ -21,14 +20,20 @@ type Props = {
   onOpenCommandPalette?: () => void;
   menuAccessibilityLabel?: string;
   activeTab?: string;
+  sideChromeWidth?: number;
 };
 
+/**
+ * MADAR SIGNATURE Top Application Bar.
+ * Eliminates redundant Home/POS duplicates (already in the Bottom Dock / Side Rail / Sidebar)
+ * so BranchSwitcher displays a clear readable branch pill on phones (>= 350px) and tablets.
+ */
 export function Navbar({
   onMenuPress,
   onNavigate,
   onOpenCommandPalette,
   menuAccessibilityLabel,
-  activeTab,
+  sideChromeWidth = 0,
 }: Props) {
   const { t, i18n } = useTranslation();
   const c = useColors();
@@ -36,11 +41,9 @@ export function Navbar({
   const { width } = useWindowDimensions();
   const tier = getProductLayoutTier(width);
   const tablet = isProductTablet(tier);
-  /** Account for the persistent 264px sidebar when width >= 900 so end tools never clip at 1024-1280px. */
-  const availableWidth = width >= 900 ? width - SIDEBAR_WIDTH : width;
-  const roomyHeader = availableWidth >= 1160;
-  const compact = tier === 'compactPhone' || tier === 'phone';
-  const branchDensity = compact ? 'icon' : 'pill';
+  const availableWidth = Math.max(320, width - sideChromeWidth);
+  const roomyHeader = availableWidth >= 1040;
+  const branchDensity = width < 350 ? 'icon' : 'pill';
   const gap = tablet ? HEADER_CHROME.gapTablet : HEADER_CHROME.gapPhone;
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const quickSearchLabel = lang.startsWith('fr')
@@ -67,20 +70,8 @@ export function Navbar({
         <View style={[styles.startCluster, { gap }]}>
           <HeaderGhostIcon
             label={menuAccessibilityLabel ?? t('header.openMenu')}
-            icon="menu"
+            icon={sideChromeWidth > 0 ? 'sidebar' : 'menu'}
             onPress={onMenuPress}
-          />
-          <HeaderGhostIcon
-            label={t('Home')}
-            icon="home"
-            selected={activeTab === 'DashboardTab'}
-            onPress={() => onNavigate({ kind: 'tab', tab: 'DashboardTab' })}
-          />
-          <HeaderGhostIcon
-            label={t('POS title')}
-            icon="point-of-sale"
-            selected={activeTab === 'POSTab'}
-            onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
           />
           {tablet && onOpenCommandPalette ? (
             <Pressable
@@ -89,14 +80,14 @@ export function Navbar({
               accessibilityLabel={t('header.search')}
               style={({ pressed }) => [
                 styles.quickSearchTrigger,
-                availableWidth < 900 && styles.quickSearchTriggerCompact,
+                availableWidth < 860 && styles.quickSearchTriggerCompact,
                 {
                   backgroundColor: pressed ? c.surfaceHover : c.surfaceMuted,
                   borderColor: c.border,
                 },
               ]}
             >
-              <MaterialIcons name="search" size={16} color={c.textMuted} />
+              <AppIcon name="search" size={15} color={c.textMuted} />
               <AppText style={[styles.quickSearchText, { color: c.textMuted }]} numberOfLines={1}>
                 {quickSearchLabel}
               </AppText>
@@ -171,16 +162,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs + 2,
     height: 36,
-    minWidth: 156,
-    maxWidth: 210,
+    minWidth: 176,
+    maxWidth: 236,
     paddingHorizontal: spacing.sm + 2,
-    borderRadius: radius.button,
+    borderRadius: radius.control,
     borderWidth: 1,
     marginStart: spacing.xxs,
   },
   quickSearchTriggerCompact: {
-    minWidth: 132,
-    maxWidth: 168,
+    minWidth: 136,
+    maxWidth: 176,
   },
   quickSearchText: {
     ...textStart,
@@ -217,7 +208,7 @@ const styles = StyleSheet.create({
   },
   branchWrapPill: {
     maxWidth: HEADER_CHROME.pillMaxWidth,
-    flexShrink: 0,
+    flexShrink: 1,
   },
   toolsScroll: {
     flexGrow: 0,

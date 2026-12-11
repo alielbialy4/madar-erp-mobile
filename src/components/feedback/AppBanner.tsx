@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import type { ComponentProps } from 'react';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { ALERT_BANNER, alertTonePalette, type AlertTone } from '@/constants/alertChrome';
@@ -9,7 +8,7 @@ import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius } from '@/constants/spacing';
 
-type IconName = ComponentProps<typeof MaterialIcons>['name'];
+type IconName = string;
 
 type Props = {
   message: string;
@@ -75,7 +74,7 @@ export function AppBanner({ message, tone = 'warning', icon, actionLabel, onActi
   return (
     <View style={styles.root} accessibilityRole="alert">
       <View style={styles.iconWell}>
-        <MaterialIcons name={icon ?? palette.icon} size={ALERT_BANNER.iconSize} color={palette.fg} />
+        <AppIcon name={icon ?? palette.icon} size={ALERT_BANNER.iconSize} color={palette.fg} weight="duotone" />
       </View>
       <AppText style={styles.text}>{message}</AppText>
       {actionLabel && onAction ? (
@@ -85,7 +84,7 @@ export function AppBanner({ message, tone = 'warning', icon, actionLabel, onActi
       ) : null}
       {onDismiss ? (
         <Pressable onPress={onDismiss} hitSlop={8} accessibilityLabel="إغلاق" style={styles.dismiss}>
-          <MaterialIcons name="close" size={16} color={palette.fg} />
+          <AppIcon name="close" size={15} color={palette.fg} />
         </Pressable>
       ) : null}
     </View>

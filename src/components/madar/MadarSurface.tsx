@@ -9,23 +9,39 @@ type Props = {
   elevated?: boolean;
   padded?: boolean;
   bordered?: boolean;
+  variant?: 'default' | 'secondary' | 'signature';
   style?: ViewStyle;
 };
 
-export function MadarSurface({ children, elevated, padded = true, bordered = true, style }: Props) {
+export function MadarSurface({
+  children,
+  elevated,
+  padded = true,
+  bordered = true,
+  variant = 'default',
+  style,
+}: Props) {
   const c = useColors();
+  const isSignature = variant === 'signature';
+  const bg = isSignature
+    ? c.surfaceSignature
+    : variant === 'secondary' || elevated
+      ? c.surfaceSecondary
+      : c.surface;
+  const borderCol = isSignature ? c.surfaceSignatureBorder : c.borderSubtle;
+
   return (
     <View
       style={[
         {
-          backgroundColor: elevated ? c.surfaceMuted : c.surface,
-          borderRadius: radius.surface,
+          backgroundColor: bg,
+          borderRadius: isSignature ? radius.feature : radius.surface,
           borderWidth: bordered ? 1 : 0,
-          borderColor: c.borderSubtle,
+          borderColor: borderCol,
           padding: padded ? spacing.lg : 0,
           overflow: 'hidden',
         },
-        !elevated && bordered ? elevation(c, 'sm') : undefined,
+        !elevated && bordered ? elevation(c, isSignature ? 'md' : 'sm') : undefined,
         style,
       ]}
     >

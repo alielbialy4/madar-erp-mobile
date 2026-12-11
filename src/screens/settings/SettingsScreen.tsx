@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import { AppText } from '@/components/ui/AppText';
 import { ListScreenLayout } from '@/components/layout';
 import { AppButton, AppInput, AppSectionHeader, AppSegmentedControl } from '@/components/ui';
@@ -56,6 +57,8 @@ const PREF_LABELS = {
 export function SettingsScreen({ navigation }: { navigation: any }) {
   const tx = useTu();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const user = useAuthStore((state) => state.user);
   const refreshMe = useAuthStore((state) => state.refreshMe);
   const logout = useAuthStore((state) => state.logout);
@@ -158,7 +161,17 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
         compact: true,
       }}
     >
-      <ScrollView contentContainerStyle={{ gap: spacing.xl, paddingBottom: spacing.xl }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: 880,
+          alignSelf: 'center',
+          paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+          gap: spacing.xl,
+          paddingBottom: spacing.xxxl,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader title={tx('الحساب')} />
           {!editingProfile ? (
@@ -168,16 +181,18 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 <DenseRow primary={tx('البريد')} secondary={user?.email ?? '—'} showDivider />
                 <DenseRow primary={tx('الهاتف')} secondary={user?.phone ?? '—'} showDivider={false} />
               </MadarSurface>
-              <AppButton
-                title={tx('تعديل البيانات')}
-                variant="secondary"
-                onPress={() => {
-                  setName(user?.name ?? '');
-                  setEmail(user?.email ?? '');
-                  setPhone(user?.phone ?? '');
-                  setEditingProfile(true);
-                }}
-              />
+              <View style={{ alignSelf: tablet ? 'flex-start' : 'stretch' }}>
+                <AppButton
+                  title={tx('تعديل البيانات')}
+                  variant="secondary"
+                  onPress={() => {
+                    setName(user?.name ?? '');
+                    setEmail(user?.email ?? '');
+                    setPhone(user?.phone ?? '');
+                    setEditingProfile(true);
+                  }}
+                />
+              </View>
             </>
           ) : (
             <>
@@ -233,7 +248,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader title={l.prefsTitle} />
           <MadarSurface style={{ gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
+            <View style={{ gap: spacing.xs, maxWidth: tablet ? 420 : undefined }}>
               <AppText style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>{tx('Language')}</AppText>
               <AppSegmentedControl
                 value={language}
@@ -245,7 +260,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 ]}
               />
             </View>
-            <View style={{ gap: spacing.xs }}>
+            <View style={{ gap: spacing.xs, maxWidth: tablet ? 320 : undefined }}>
               <AppText style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>{l.themeLabel}</AppText>
               <AppSegmentedControl
                 value={theme}
@@ -352,14 +367,24 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
               }}
               showDivider
             />
-            <DenseRow primary={tx('الإشعارات')} secondary={tx('الإشعارات غير المقروءة')} onPress={() => navigation?.navigate('Notifications')} showDivider={canDiagnostics} />
+            <DenseRow primary={tx('الإشعارات')} secondary={tx('الإشعارات غير المقروءة')} onPress={() => navigation?.navigate('Notifications')} showDivider={canDiagnostics || __DEV__} />
             {canDiagnostics ? (
-              <DenseRow primary={l.diagnosticsTitle} secondary={l.diagnosticsSub} onPress={() => navigation.navigate('ClientDiagnostics')} showDivider={false} />
+              <DenseRow primary={l.diagnosticsTitle} secondary={l.diagnosticsSub} onPress={() => navigation.navigate('ClientDiagnostics')} showDivider={__DEV__} />
+            ) : null}
+            {__DEV__ ? (
+              <DenseRow
+                primary="MADAR SIGNATURE — Design Lab"
+                secondary="Dev-Only Interactive Component & Motion System"
+                onPress={() => navigation.navigate('MadarSignatureDesignLab')}
+                showDivider={false}
+              />
             ) : null}
           </MadarSurface>
         </View>
 
-        <AppButton title={tx('تسجيل الخروج')} variant="danger" onPress={() => setLogoutConfirm(true)} loading={busy} fullWidth />
+        <View style={{ alignSelf: tablet ? 'flex-start' : 'stretch', minWidth: tablet ? 220 : undefined }}>
+          <AppButton title={tx('تسجيل الخروج')} variant="danger" onPress={() => setLogoutConfirm(true)} loading={busy} fullWidth={!tablet} />
+        </View>
       </ScrollView>
 
       <ConfirmDialog

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { ALERT_BANNER, alertTonePalette, type AlertTone } from '@/constants/alertChrome';
 import { fonts } from '@/constants/fonts';
@@ -57,7 +57,7 @@ export function AppInlineAlert({ message, tone = 'warning' }: Props) {
   return (
     <View style={styles.root} accessibilityRole="alert">
       <View style={styles.iconWell}>
-        <MaterialIcons name={palette.icon} size={ALERT_BANNER.iconSize} color={palette.fg} />
+        <AppIcon name={palette.icon} size={ALERT_BANNER.iconSize} color={palette.fg} weight="duotone" />
       </View>
       <AppText style={styles.text}>{message}</AppText>
     </View>

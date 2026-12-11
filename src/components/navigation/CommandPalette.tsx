@@ -8,8 +8,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppTextInput } from '@/components/ui/AppTextInput';
 import { RtlModalRoot } from '@/components/layout/RtlModalRoot';
@@ -92,7 +92,7 @@ export function CommandPalette({ visible, onClose, entries, onSelect }: Props) {
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.dialog, elevation(c, 'lg')]}>
           <View style={styles.searchHeader}>
-            <MaterialIcons name="search" size={20} color={c.accent} />
+            <AppIcon name="search" size={19} color={c.accent} />
             <AppTextInput
               value={query}
               onChangeText={setQuery}
@@ -104,7 +104,7 @@ export function CommandPalette({ visible, onClose, entries, onSelect }: Props) {
             />
             {query.length > 0 ? (
               <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button">
-                <MaterialIcons name="cancel" size={18} color={c.textCaption} />
+                <AppIcon name="cancel" size={17} color={c.textCaption} weight="fill" />
               </Pressable>
             ) : null}
             <Pressable
@@ -127,7 +127,7 @@ export function CommandPalette({ visible, onClose, entries, onSelect }: Props) {
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
-                <MaterialIcons name="manage-search" size={28} color={c.textCaption} />
+                <AppIcon name="manage-search" size={28} color={c.textCaption} weight="duotone" />
                 <Text style={styles.empty}>{copy.empty}</Text>
               </View>
             }
@@ -164,7 +164,7 @@ function PaletteRow({
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
       <View style={styles.rowIcon}>
-        <MaterialIcons name={icon} size={18} color={c.accent} />
+        <AppIcon name={icon} size={17} color={c.accent} />
       </View>
       <View style={styles.rowBody}>
         <Text style={styles.rowLabel} numberOfLines={1}>
@@ -176,7 +176,7 @@ function PaletteRow({
           </Text>
         ) : null}
       </View>
-      <MaterialIcons name={chevronForwardIcon()} size={18} color={c.textCaption} />
+      <AppIcon name={chevronForwardIcon()} size={15} color={c.textCaption} />
     </Pressable>
   );
 }

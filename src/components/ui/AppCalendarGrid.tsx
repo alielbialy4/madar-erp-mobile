@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
 import { useLocaleStore } from '@/store/localeStore';
@@ -8,6 +8,7 @@ import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { flexRow } from '@/constants/layout';
+import { haptics } from '@/utils/haptics';
 import {
   addMonthsPlain,
   daysInMonth,
@@ -95,7 +96,6 @@ export function AppCalendarGrid({
   const years = useMemo(() => {
     const currentY = new Date().getFullYear();
     const list: number[] = [];
-    // Recent & upcoming years first so current/recent years are immediately visible without scrolling from 1976
     for (let y = currentY + 6; y >= currentY - 70; y -= 1) {
       list.push(y);
     }
@@ -111,12 +111,15 @@ export function AppCalendarGrid({
   }, [cells]);
 
   const stepMonth = (delta: number) => {
+    haptics.selection();
     const next = addMonthsPlain(viewYear, viewMonth, delta);
     onChangeView(next.year, next.month);
   };
 
   const prevIcon = isRtl ? 'chevron-right' : 'chevron-left';
   const nextIcon = isRtl ? 'chevron-left' : 'chevron-right';
+  const hasCompleteMultiDayRange =
+    mode === 'range' && Boolean(rangeFrom && rangeTo && rangeFrom !== rangeTo);
 
   return (
     <View style={styles.root}>
@@ -130,24 +133,33 @@ export function AppCalendarGrid({
             { borderColor: c.border, backgroundColor: pressed ? c.surfaceHover : c.surface },
           ]}
         >
-          <MaterialIcons name={prevIcon} size={20} color={c.text} />
+          <AppIcon name={prevIcon} size={17} color={c.text} weight="bold" />
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => setPickerOpen((v) => !v)}
+          onPress={() => {
+            haptics.selection();
+            setPickerOpen((v) => !v);
+          }}
           style={({ pressed }) => [
             styles.captionBtn,
-            { backgroundColor: pressed ? c.surfaceMuted : 'transparent' },
+            {
+              backgroundColor: pickerOpen ? c.softPrimary : pressed ? c.surfaceMuted : 'transparent',
+              borderColor: pickerOpen ? c.softPrimaryBorder : 'transparent',
+            },
           ]}
         >
-          <AppText style={[styles.captionText, { color: c.text }]}>
-            {`${getMonthName(viewMonth, language)} ${viewYear}`}
+          <AppText style={[styles.captionText, { color: pickerOpen ? c.accent : c.text }]}>
+            {getMonthName(viewMonth, language)}{' '}
+            <AppText numeric translate={false} style={[styles.captionText, { color: pickerOpen ? c.accent : c.text }]}>
+              {String(viewYear)}
+            </AppText>
           </AppText>
-          <MaterialIcons
-            name={pickerOpen ? 'keyboard-arrow-up' : 'keyboard-arrow-down'}
-            size={18}
-            color={c.textMuted}
+          <AppIcon
+            name={pickerOpen ? 'expand-less' : 'expand-more'}
+            size={15}
+            color={pickerOpen ? c.accent : c.textMuted}
           />
         </Pressable>
 
@@ -160,7 +172,7 @@ export function AppCalendarGrid({
             { borderColor: c.border, backgroundColor: pressed ? c.surfaceHover : c.surface },
           ]}
         >
-          <MaterialIcons name={nextIcon} size={20} color={c.text} />
+          <AppIcon name={nextIcon} size={17} color={c.text} weight="bold" />
         </Pressable>
       </View>
 
@@ -174,6 +186,7 @@ export function AppCalendarGrid({
                   key={m}
                   accessibilityRole="button"
                   onPress={() => {
+                    haptics.selection();
                     onChangeView(viewYear, m);
                     setPickerOpen(false);
                   }}
@@ -206,6 +219,7 @@ export function AppCalendarGrid({
                   key={y}
                   accessibilityRole="button"
                   onPress={() => {
+                    haptics.selection();
                     onChangeView(y, viewMonth);
                     setPickerOpen(false);
                   }}
@@ -218,6 +232,7 @@ export function AppCalendarGrid({
                   ]}
                 >
                   <AppText
+                    numeric
                     translate={false}
                     style={{
                       fontSize: typography.tiny,
@@ -253,27 +268,41 @@ export function AppCalendarGrid({
                   const isRangeStart = mode === 'range' && Boolean(rangeFrom) && cell.ymd === rangeFrom;
                   const isRangeEnd = mode === 'range' && Boolean(rangeTo) && cell.ymd === rangeTo;
                   const isRangeMiddle =
-                    mode === 'range' &&
-                    Boolean(rangeFrom && rangeTo) &&
+                    hasCompleteMultiDayRange &&
                     cell.ymd > rangeFrom &&
                     cell.ymd < rangeTo;
 
                   const isPrimaryCap = isSingleSelected || isRangeStart || isRangeEnd;
 
                   return (
-                    <View
-                      key={cell.ymd}
-                      style={[
-                        styles.cellSlot,
-                        isRangeMiddle && { backgroundColor: c.accentSoft },
-                      ]}
-                    >
+                    <View key={cell.ymd} style={styles.cellSlot}>
+                      {/* Continuous range-band ribbon */}
+                      {isRangeMiddle ? (
+                        <View
+                          pointerEvents="none"
+                          style={[styles.bandFull, { backgroundColor: c.selectedSurface }]}
+                        />
+                      ) : null}
+                      {hasCompleteMultiDayRange && isRangeStart ? (
+                        <View
+                          pointerEvents="none"
+                          style={[styles.bandStartHalf, { backgroundColor: c.selectedSurface }]}
+                        />
+                      ) : null}
+                      {hasCompleteMultiDayRange && isRangeEnd ? (
+                        <View
+                          pointerEvents="none"
+                          style={[styles.bandEndHalf, { backgroundColor: c.selectedSurface }]}
+                        />
+                      ) : null}
+
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={cell.ymd}
                         accessibilityState={{ disabled: isDisabled, selected: isPrimaryCap }}
                         disabled={isDisabled}
                         onPress={() => {
+                          haptics.selection();
                           if (!cell.inCurrentMonth) {
                             const [cy, cm] = cell.ymd.split('-').map(Number);
                             onChangeView(cy, cm);
@@ -282,7 +311,7 @@ export function AppCalendarGrid({
                         }}
                         style={({ pressed }) => [
                           styles.dayBtn,
-                          isPrimaryCap && { backgroundColor: c.primary },
+                          isPrimaryCap && { backgroundColor: c.accent },
                           !isPrimaryCap && isToday && { borderWidth: 1.5, borderColor: c.accent },
                           !isPrimaryCap && pressed && !isDisabled && { backgroundColor: c.surfaceHover },
                           !cell.inCurrentMonth && !isPrimaryCap && { opacity: 0.36 },
@@ -290,16 +319,19 @@ export function AppCalendarGrid({
                         ]}
                       >
                         <AppText
+                          numeric
                           translate={false}
                           style={[
                             styles.dayText,
                             {
                               color: isPrimaryCap
-                                ? c.primaryForeground
-                                : isToday
+                                ? c.onPrimary
+                                : isRangeMiddle
                                   ? c.accent
-                                  : c.text,
-                              fontFamily: isPrimaryCap || isToday ? fonts.bold : fonts.medium,
+                                  : isToday
+                                    ? c.accent
+                                    : c.text,
+                              fontWeight: isPrimaryCap || isToday ? '700' : '500',
                             },
                           ]}
                         >
@@ -320,19 +352,19 @@ export function AppCalendarGrid({
 
 const styles = StyleSheet.create({
   root: {
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
   header: {
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    minHeight: 40,
+    minHeight: 42,
   },
   navBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
+    width: 38,
+    height: 38,
+    borderRadius: radius.control,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -343,18 +375,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.control,
+    borderWidth: 1,
   },
   captionText: {
     fontSize: typography.cardTitle,
     fontFamily: fonts.bold,
   },
   monthYearPanel: {
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    padding: spacing.sm,
-    gap: spacing.sm,
+    padding: spacing.sm + 2,
+    gap: spacing.sm + 2,
   },
   monthGrid: {
     ...flexRow,
@@ -362,9 +395,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   monthPill: {
-    width: '31%',
-    minHeight: 34,
-    borderRadius: radius.md,
+    width: '31.5%',
+    minHeight: 36,
+    borderRadius: radius.control,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -375,8 +408,8 @@ const styles = StyleSheet.create({
   },
   yearPill: {
     paddingHorizontal: spacing.md,
-    minHeight: 32,
-    borderRadius: radius.md,
+    minHeight: 34,
+    borderRadius: radius.control,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -387,13 +420,35 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   grid: {
-    gap: 2,
+    gap: 4,
   },
   cellSlot: {
     flex: 1,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  bandFull: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    start: 0,
+    end: 0,
+  },
+  bandStartHalf: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    start: '50%',
+    end: 0,
+  },
+  bandEndHalf: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    start: 0,
+    end: '50%',
   },
   weekdayText: {
     fontSize: typography.caption,
@@ -402,12 +457,12 @@ const styles = StyleSheet.create({
   dayBtn: {
     width: 38,
     height: 38,
-    borderRadius: radius.lg,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 1,
   },
   dayText: {
     fontSize: typography.body,
-    fontVariant: ['tabular-nums'],
   },
 });

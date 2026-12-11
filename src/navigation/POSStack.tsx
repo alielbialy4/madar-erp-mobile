@@ -4,7 +4,7 @@ import { POSScreen } from '@/screens/pos/POSScreen';
 import { TableOrderScreen } from '@/screens/dining/TableOrderScreen';
 import { WaiterPosScreen } from '@/screens/dining/WaiterPosScreen';
 import type { POSStackParamList } from '@/types/navigation';
-import { rtlStackScreenOptions } from './rtlScreenOptions';
+import { useRtlStackScreenOptions } from './rtlScreenOptions';
 import { withViewModeGuard } from '@/components/security/withViewModeGuard';
 import { getAllowedModesForPosScreen } from './viewModeRoutePolicy';
 
@@ -19,8 +19,9 @@ function guardPosScreen<K extends keyof POSStackParamList>(
 }
 
 export function POSStack() {
+  const screenOptions = useRtlStackScreenOptions();
   return (
-    <Stack.Navigator screenOptions={rtlStackScreenOptions}>
+    <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="POSHome" component={guardPosScreen('POSHome', POSScreen)} />
       <Stack.Screen name="DiningTableOrder" component={guardPosScreen('DiningTableOrder', TableOrderScreen)} />
       <Stack.Screen name="WaiterPos" component={guardPosScreen('WaiterPos', WaiterPosScreen)} />

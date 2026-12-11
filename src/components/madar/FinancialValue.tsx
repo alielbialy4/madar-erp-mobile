@@ -12,12 +12,14 @@ import { spacing } from '@/constants/spacing';
 export type FinancialValueLevel = 'hero' | 'large' | 'value' | 'inline' | 'mini';
 
 export type FinancialValueProps = {
-  amount: string | number;
+  amount: string | number | null | undefined;
   currency?: string;
   level?: FinancialValueLevel;
   tone?: 'default' | 'positive' | 'negative' | 'muted' | 'accent';
   align?: 'start' | 'end' | 'center';
   prefix?: string;
+  showSign?: boolean;
+  unavailableLabel?: string;
   style?: ViewStyle;
 };
 
@@ -36,27 +38,64 @@ export function FinancialValue({
   tone = 'default',
   align = 'end',
   prefix,
+  showSign = false,
+  unavailableLabel = '—',
   style,
 }: FinancialValueProps) {
   const c = useColors();
-  const color =
-    tone === 'positive' ? c.metricPositive
-      : tone === 'negative' ? c.metricNegative
-        : tone === 'muted' ? c.textMuted
-          : tone === 'accent' ? c.accent
-            : c.text;
+
+  const isUnavailable =
+    amount == null ||
+    (typeof amount === 'string' && amount.trim() === '') ||
+    (typeof amount === 'number' && !Number.isFinite(amount));
 
   const parsed =
-    typeof amount === 'number'
+    !isUnavailable && typeof amount === 'number'
       ? amount
-      : typeof amount === 'string' && /^-?\d+(?:\.\d+)?$/.test(amount.trim())
+      : !isUnavailable && typeof amount === 'string' && /^-?\d+(?:\.\d+)?$/.test(amount.trim())
         ? Number(amount.trim())
         : NaN;
-  const display = Number.isFinite(parsed)
-    ? parsed.toLocaleString('en-US', { maximumFractionDigits: 2 })
-    : String(amount);
 
-  const normalizedCurrency = currency ? normalizeCurrencyLabel(currency) : undefined;
+  const autoTone =
+    tone !== 'default'
+      ? tone
+      : showSign && Number.isFinite(parsed)
+        ? parsed > 0
+          ? 'positive'
+          : parsed < 0
+            ? 'negative'
+            : 'default'
+        : 'default';
+
+  const color = isUnavailable
+    ? c.textMuted
+    : autoTone === 'positive'
+      ? c.financialInflow
+      : autoTone === 'negative'
+        ? c.financialOutflow
+        : autoTone === 'muted'
+          ? c.textMuted
+          : autoTone === 'accent'
+            ? c.accent
+            : c.text;
+
+  const signPrefix =
+    prefix !== undefined
+      ? prefix
+      : showSign && Number.isFinite(parsed) && parsed !== 0
+        ? parsed > 0
+          ? '+'
+          : '−'
+        : undefined;
+
+  const numericForFormat = showSign && Number.isFinite(parsed) ? Math.abs(parsed) : parsed;
+  const display = isUnavailable
+    ? unavailableLabel
+    : Number.isFinite(numericForFormat)
+      ? numericForFormat.toLocaleString('en-US', { maximumFractionDigits: 2 })
+      : String(amount);
+
+  const normalizedCurrency = !isUnavailable && currency ? normalizeCurrencyLabel(currency) : undefined;
 
   const currencySize =
     level === 'hero' ? typography.sectionTitle
@@ -73,9 +112,9 @@ export function FinancialValue({
         style,
       ]}
     >
-      {prefix ? (
-        <AppText numeric translate={false} style={[textStyle(LEVEL_PRESET[level]), { color, marginEnd: spacing.xxs }]}>
-          {prefix}
+      {signPrefix && !isUnavailable ? (
+        <AppText numeric translate={false} style={[textStyle(LEVEL_PRESET[level]), { color, marginEnd: 2 }]}>
+          {signPrefix}
         </AppText>
       ) : null}
       <AppText
@@ -94,7 +133,7 @@ export function FinancialValue({
           translate={false}
           style={{
             ...textLtr,
-            color: tone === 'muted' ? c.textCaption : c.textMuted,
+            color: autoTone === 'muted' ? c.textCaption : c.textMuted,
             fontSize: currencySize,
             fontFamily: fonts.medium,
             fontWeight: '600',

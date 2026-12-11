@@ -17,6 +17,9 @@ export type TextStylePreset =
   | 'metadata'
   | 'statusText'
   | 'controlLabel'
+  | 'buttonLabel'
+  | 'badge'
+  | 'navLabel'
   | 'heroMetric'
   | 'largeFinancial'
   | 'financialValue'
@@ -32,8 +35,8 @@ const tabular: TextStyle = {
 const presets: Record<TextStylePreset, TextStyle> = {
   display: {
     ...textStart,
-    fontSize: typography.heroTitle,
-    lineHeight: 34,
+    fontSize: typography.display,
+    lineHeight: 38,
     fontFamily: fonts.extraBold,
     fontWeight: '800',
     letterSpacing: -0.3,
@@ -41,7 +44,7 @@ const presets: Record<TextStylePreset, TextStyle> = {
   pageTitle: {
     ...textStart,
     fontSize: typography.pageTitle,
-    lineHeight: 28,
+    lineHeight: 32,
     fontFamily: fonts.bold,
     fontWeight: '700',
     letterSpacing: -0.2,
@@ -49,74 +52,94 @@ const presets: Record<TextStylePreset, TextStyle> = {
   entityTitle: {
     ...textStart,
     fontSize: typography.entityTitle,
-    lineHeight: 24,
+    lineHeight: 26,
     fontFamily: fonts.bold,
     fontWeight: '700',
   },
   sectionTitle: {
     ...textStart,
     fontSize: typography.sectionTitle,
-    lineHeight: 20,
+    lineHeight: 24,
     fontFamily: fonts.bold,
     fontWeight: '700',
-    letterSpacing: 0.1,
   },
   cardTitle: {
     ...textStart,
     fontSize: typography.cardTitle,
-    lineHeight: 20,
+    lineHeight: 22,
     fontFamily: fonts.bold,
     fontWeight: '700',
   },
   rowPrimary: {
     ...textStart,
     fontSize: typography.rowPrimary,
-    lineHeight: 20,
+    lineHeight: 22,
     fontFamily: fonts.medium,
     fontWeight: '600',
   },
   rowSecondary: {
     ...textStart,
     fontSize: typography.rowSecondary,
-    lineHeight: 18,
+    lineHeight: 19,
     fontFamily: fonts.regular,
   },
   body: {
     ...textStart,
     fontSize: typography.body,
-    lineHeight: 20,
+    lineHeight: 21,
     fontFamily: fonts.regular,
   },
   bodyMedium: {
     ...textStart,
-    fontSize: typography.body,
-    lineHeight: 20,
+    fontSize: typography.bodyEmphasis,
+    lineHeight: 21,
     fontFamily: fonts.medium,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   caption: {
     ...textStart,
     fontSize: typography.caption,
-    lineHeight: 15,
+    lineHeight: 18,
     fontFamily: fonts.regular,
   },
   metadata: {
     ...textStart,
     fontSize: typography.metadata,
-    lineHeight: 16,
+    lineHeight: 18,
     fontFamily: fonts.regular,
   },
   statusText: {
     ...textStart,
     fontSize: typography.statusText,
-    lineHeight: 14,
-    fontFamily: fonts.medium,
-    fontWeight: '600',
+    lineHeight: 16,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
   controlLabel: {
     ...textStart,
     fontSize: typography.controlLabel,
-    lineHeight: 17,
+    lineHeight: 19,
+    fontFamily: fonts.medium,
+    fontWeight: '600',
+  },
+  buttonLabel: {
+    ...textStart,
+    fontSize: typography.buttonLabel,
+    lineHeight: 21,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  badge: {
+    ...textStart,
+    fontSize: typography.badge,
+    lineHeight: 16,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  navLabel: {
+    ...textStart,
+    fontSize: typography.navLabel,
+    lineHeight: 15,
     fontFamily: fonts.medium,
     fontWeight: '600',
   },
@@ -124,64 +147,64 @@ const presets: Record<TextStylePreset, TextStyle> = {
     ...textLtr,
     ...tabular,
     fontSize: typography.heroMetric,
-    lineHeight: 46,
-    fontFamily: fonts.extraBold,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    lineHeight: 44,
+    fontFamily: fonts.numericBold,
+    fontWeight: '700',
+    letterSpacing: -0.7,
   },
   largeFinancial: {
     ...textLtr,
     ...tabular,
     fontSize: typography.largeFinancial,
-    lineHeight: 38,
-    fontFamily: fonts.extraBold,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    lineHeight: 36,
+    fontFamily: fonts.numericBold,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   financialValue: {
     ...textLtr,
     ...tabular,
     fontSize: typography.financialValue,
     lineHeight: 28,
-    fontFamily: fonts.bold,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontFamily: fonts.numericSemiBold,
+    fontWeight: '600',
+    letterSpacing: -0.3,
   },
   metric: {
     ...textLtr,
     ...tabular,
     fontSize: typography.metric,
     lineHeight: 28,
-    fontFamily: fonts.bold,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontFamily: fonts.numericSemiBold,
+    fontWeight: '600',
+    letterSpacing: -0.3,
   },
   metricLarge: {
     ...textLtr,
     ...tabular,
     fontSize: typography.metricLarge,
-    lineHeight: 38,
-    fontFamily: fonts.extraBold,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    lineHeight: 36,
+    fontFamily: fonts.numericBold,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   label: {
     ...textStart,
-    fontSize: typography.label,
-    lineHeight: 17,
+    fontSize: typography.fieldLabel,
+    lineHeight: 19,
     fontFamily: fonts.medium,
     fontWeight: '600',
   },
   helper: {
     ...textStart,
     fontSize: typography.helper,
-    lineHeight: 16,
+    lineHeight: 18,
     fontFamily: fonts.regular,
   },
 };
 
-export function textStyle(preset: TextStylePreset, color?: string): TextStyle {
-  return color ? { ...presets[preset], color } : presets[preset];
+export function textStyle(preset: TextStylePreset): TextStyle {
+  return presets[preset];
 }
 
-export const textStyles = presets;
+export const textPresets = presets;

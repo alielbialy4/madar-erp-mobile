@@ -1,5 +1,8 @@
-import React, { useCallback, useState } from 'react';
-import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useCallback } from 'react';
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { motion } from '@/constants/motion';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 type Props = PressableProps & {
   children: React.ReactNode;
@@ -11,35 +14,44 @@ type Props = PressableProps & {
 export function PressableScale({
   children,
   style,
-  pressedScale = 0.97,
+  pressedScale = motion.scale.buttonPress,
   disabled,
   onPress,
   onPressIn,
   onPressOut,
   ...rest
 }: Props) {
-  const [scaleRef] = useState(() => new Animated.Value(1));
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   const handlePressIn = useCallback(
     (e: Parameters<NonNullable<PressableProps['onPressIn']>>[0]) => {
-      if (!disabled) {
-        Animated.spring(scaleRef, { toValue: pressedScale, friction: 5, tension: 280, useNativeDriver: true }).start();
+      if (!disabled && !reducedMotion) {
+        scale.value = withTiming(pressedScale, { duration: motion.duration.instant });
       }
       onPressIn?.(e);
     },
-    [disabled, onPressIn, pressedScale, scaleRef],
+    [disabled, onPressIn, pressedScale, reducedMotion, scale],
   );
 
   const handlePressOut = useCallback(
     (e: Parameters<NonNullable<PressableProps['onPressOut']>>[0]) => {
-      Animated.spring(scaleRef, { toValue: 1, friction: 5, tension: 200, useNativeDriver: true }).start();
+      if (!reducedMotion) {
+        scale.value = withSpring(1, motion.reanimatedSpring.tactile);
+      } else {
+        scale.value = 1;
+      }
       onPressOut?.(e);
     },
-    [onPressOut, scaleRef],
+    [onPressOut, reducedMotion, scale],
   );
 
   return (
-    <Animated.View style={[{ transform: [{ scale: scaleRef }] }, style]}>
+    <Animated.View style={[animatedStyle, style]}>
       <Pressable
         disabled={disabled}
         onPress={onPress}

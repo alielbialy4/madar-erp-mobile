@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
+import { AppButton } from './AppButton';
+import { AppIcon } from './AppIcon';
 import { AppSearchField } from './AppSearchField';
 import { AppText } from './AppText';
 import { flexRow, textStart } from '@/constants/layout';
@@ -10,8 +11,16 @@ import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import { haptics } from '@/utils/haptics';
 
-export type PickerOption = { label: string; value: string };
+export type PickerOption = {
+  label: string;
+  value: string;
+  subtitle?: string;
+  meta?: string;
+  icon?: string;
+  disabled?: boolean;
+};
 
 type Props = {
   label?: string;
@@ -19,9 +28,13 @@ type Props = {
   options: PickerOption[];
   onChange: (value: string | null) => void;
   placeholder?: string;
+  selectedLabel?: string;
   required?: boolean;
   error?: string;
   searchable?: boolean;
+  clearable?: boolean;
+  loading?: boolean;
+  onRetry?: () => void;
   disabled?: boolean;
 };
 
@@ -31,9 +44,13 @@ export function AppPicker({
   options,
   onChange,
   placeholder,
+  selectedLabel,
   required,
   error,
   searchable = options.length > 6,
+  clearable = false,
+  loading = false,
+  onRetry,
   disabled = false,
 }: Props) {
   const c = useColors();
@@ -47,17 +64,31 @@ export function AppPicker({
     : lang.startsWith('en')
       ? 'No matching options'
       : 'لا توجد خيارات مطابقة';
+  const clearText = lang.startsWith('fr') ? 'Effacer' : lang.startsWith('en') ? 'Clear' : 'مسح';
+  const retryText = lang.startsWith('fr') ? 'Réessayer' : lang.startsWith('en') ? 'Retry' : 'إعادة المحاولة';
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
-  const selected = options.find((opt) => opt.value === (value ?? ''));
-  const hasRealSelection = Boolean(selected && selected.value !== '');
+  const normalizedVal = value ?? '';
+  const selected = options.find((opt) => opt.value === normalizedVal);
+  const hasRealSelection = Boolean((selected && selected.value !== '') || (normalizedVal !== '' && selectedLabel));
+  const resolvedDisplayLabel =
+    selected?.label ??
+    (normalizedVal !== '' ? selectedLabel ?? normalizedVal : fallbackPlaceholder);
+
   const filtered = useMemo(() => {
     if (!query.trim()) return options;
     const q = query.trim().toLowerCase();
-    return options.filter((opt) => opt.label.toLowerCase().includes(q));
+    return options.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(q) ||
+        Boolean(opt.subtitle && opt.subtitle.toLowerCase().includes(q)) ||
+        Boolean(opt.meta && opt.meta.toLowerCase().includes(q)),
+    );
   }, [options, query]);
+
+  const canInlineClear = clearable && !required && normalizedVal !== '' && !disabled;
 
   return (
     <View style={styles.root}>
@@ -73,35 +104,79 @@ export function AppPicker({
           ) : null}
         </View>
       ) : null}
-      <Pressable
-        onPress={() => setOpen(true)}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={label ?? fallbackPlaceholder}
-        accessibilityState={{ disabled, expanded: open }}
-        style={({ pressed }) => [
-          styles.trigger,
+
+      <View
+        style={[
+          styles.triggerShell,
           {
-            borderColor: error ? c.danger : open ? c.ring : hasRealSelection ? c.softPrimaryBorder : c.border,
-            backgroundColor: disabled ? c.surfaceMuted : pressed ? c.surfaceHover : c.surface,
+            borderColor: error
+              ? c.danger
+              : open
+                ? c.focusRing
+                : hasRealSelection
+                  ? c.softPrimaryBorder
+                  : c.border,
+            backgroundColor: disabled ? c.surfaceMuted : c.surface,
             opacity: disabled ? 0.55 : 1,
           },
+          open && { borderWidth: 1.5 },
         ]}
       >
-        <AppText
-          style={[
-            styles.triggerText,
-            {
-              color: selected ? c.text : c.textCaption,
-              fontFamily: hasRealSelection ? fonts.bold : fonts.medium,
-            },
+        <Pressable
+          onPress={() => {
+            haptics.selection();
+            setOpen(true);
+          }}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={label ?? fallbackPlaceholder}
+          accessibilityState={{ disabled, expanded: open }}
+          style={({ pressed }) => [
+            styles.triggerMain,
+            pressed && !disabled && { opacity: 0.85 },
           ]}
-          numberOfLines={1}
         >
-          {selected?.label ?? fallbackPlaceholder}
-        </AppText>
-        <MaterialIcons name="unfold-more" size={18} color={c.textMuted} />
-      </Pressable>
+          {selected?.icon ? (
+            <AppIcon name={selected.icon} size={17} color={c.accent} />
+          ) : null}
+          <AppText
+            style={[
+              styles.triggerText,
+              {
+                color: selected || normalizedVal !== '' ? c.text : c.placeholder,
+                fontFamily: hasRealSelection ? fonts.bold : fonts.medium,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {resolvedDisplayLabel}
+          </AppText>
+          {loading ? (
+            <ActivityIndicator size="small" color={c.accent} />
+          ) : (
+            <AppIcon name="unfold-more" size={16} color={c.textMuted} />
+          )}
+        </Pressable>
+
+        {canInlineClear ? (
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              onChange('');
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={clearText}
+            style={({ pressed }) => [
+              styles.clearBtn,
+              pressed && { backgroundColor: c.surfaceMuted },
+            ]}
+          >
+            <AppIcon name="close" size={14} color={c.textMuted} />
+          </Pressable>
+        ) : null}
+      </View>
+
       {error ? (
         <AppText style={[styles.error, { color: c.danger }]}>{error}</AppText>
       ) : null}
@@ -120,56 +195,116 @@ export function AppPicker({
           {searchable ? (
             <AppSearchField value={query} onChangeText={setQuery} compact />
           ) : null}
-          <FlatList
-            data={filtered}
-            keyExtractor={(item, idx) => `${item.value}-${idx}`}
-            keyboardShouldPersistTaps="handled"
-            style={styles.list}
-            ListEmptyComponent={
-              <AppText style={[styles.empty, { color: c.textMuted }]}>{emptyText}</AppText>
-            }
-            renderItem={({ item }) => {
-              const isSelected = item.value === (value ?? '');
-              return (
-                <Pressable
-                  onPress={() => {
-                    onChange(item.value);
-                    setOpen(false);
-                    setQuery('');
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
-                  style={({ pressed }) => [
-                    styles.optionRow,
-                    {
-                      backgroundColor: isSelected
-                        ? c.softPrimary
-                        : pressed
-                          ? c.surfaceMuted
-                          : 'transparent',
-                      borderColor: isSelected ? c.softPrimaryBorder : 'transparent',
-                    },
-                  ]}
-                >
-                  <AppText
-                    style={[
-                      styles.optionText,
+
+          {loading && filtered.length === 0 ? (
+            <View style={styles.stateBox}>
+              <ActivityIndicator size="small" color={c.accent} />
+            </View>
+          ) : (
+            <FlatList
+              data={filtered}
+              keyExtractor={(item, idx) => `${item.value}-${idx}`}
+              keyboardShouldPersistTaps="handled"
+              style={styles.list}
+              ListEmptyComponent={
+                <View style={styles.stateBox}>
+                  <AppIcon name="search-off" size={26} color={c.textCaption} weight="duotone" />
+                  <AppText style={[styles.empty, { color: c.textMuted }]}>{emptyText}</AppText>
+                  {onRetry ? (
+                    <AppButton title={retryText} variant="secondary" size="sm" onPress={onRetry} />
+                  ) : null}
+                </View>
+              }
+              renderItem={({ item }) => {
+                const isSelected = item.value === normalizedVal;
+                const itemDisabled = Boolean(item.disabled);
+                return (
+                  <Pressable
+                    onPress={() => {
+                      if (itemDisabled) return;
+                      haptics.selection();
+                      onChange(item.value);
+                      setOpen(false);
+                      setQuery('');
+                    }}
+                    disabled={itemDisabled}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected, disabled: itemDisabled }}
+                    style={({ pressed }) => [
+                      styles.optionRow,
                       {
-                        color: isSelected ? c.accent : c.text,
-                        fontFamily: isSelected ? fonts.bold : fonts.medium,
+                        backgroundColor: isSelected
+                          ? c.selectedSurface
+                          : pressed
+                            ? c.surfaceMuted
+                            : 'transparent',
+                        borderColor: isSelected ? c.selectedBorder : 'transparent',
+                        opacity: itemDisabled ? 0.45 : 1,
                       },
                     ]}
-                    numberOfLines={2}
                   >
-                    {item.label}
-                  </AppText>
-                  {isSelected ? (
-                    <MaterialIcons name="check" size={18} color={c.accent} />
-                  ) : null}
-                </Pressable>
-              );
-            }}
-          />
+                    {item.icon ? (
+                      <View
+                        style={[
+                          styles.optionIconWell,
+                          {
+                            backgroundColor: isSelected ? c.primarySoftStrong : c.surfaceMuted,
+                            borderColor: isSelected ? c.selectedBorder : c.borderSubtle,
+                          },
+                        ]}
+                      >
+                        <AppIcon
+                          name={item.icon}
+                          size={16}
+                          color={isSelected ? c.accent : c.textMuted}
+                          weight={isSelected ? 'fill' : 'regular'}
+                        />
+                      </View>
+                    ) : null}
+                    <View style={styles.optionCopy}>
+                      <AppText
+                        style={[
+                          styles.optionText,
+                          {
+                            color: isSelected ? c.accent : c.text,
+                            fontFamily: isSelected ? fonts.bold : fonts.medium,
+                          },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {item.label}
+                      </AppText>
+                      {item.subtitle ? (
+                        <AppText
+                          style={[styles.optionSubtitle, { color: c.textMuted }]}
+                          numberOfLines={1}
+                        >
+                          {item.subtitle}
+                        </AppText>
+                      ) : null}
+                    </View>
+                    {item.meta ? (
+                      <AppText numeric style={[styles.optionMeta, { color: c.textMuted }]} numberOfLines={1}>
+                        {item.meta}
+                      </AppText>
+                    ) : null}
+                    <View
+                      style={[
+                        styles.checkCircle,
+                        isSelected
+                          ? { backgroundColor: c.accent, borderColor: c.accent }
+                          : { backgroundColor: 'transparent', borderColor: c.border },
+                      ]}
+                    >
+                      {isSelected ? (
+                        <AppIcon name="check" size={12} color={c.onPrimary} weight="bold" />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              }}
+            />
+          )}
         </View>
       </AppBottomSheet>
     </View>
@@ -178,7 +313,7 @@ export function AppPicker({
 
 const styles = StyleSheet.create({
   root: {
-    gap: 5,
+    gap: 6,
   },
   labelRow: {
     ...flexRow,
@@ -194,21 +329,35 @@ const styles = StyleSheet.create({
     fontSize: typography.controlLabel,
     fontFamily: fonts.bold,
   },
-  trigger: {
+  triggerShell: {
     ...flexRow,
     minHeight: controlHeight.input,
     borderWidth: 1,
     borderRadius: radius.input,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
     alignItems: 'center',
-    gap: spacing.xs + 2,
+    gap: spacing.xs,
+  },
+  triggerMain: {
+    ...flexRow,
+    flex: 1,
+    minWidth: 0,
+    minHeight: controlHeight.input - 2,
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   triggerText: {
     ...textStart,
     flex: 1,
     minWidth: 0,
     fontSize: typography.body,
+  },
+  clearBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   error: {
     ...textStart,
@@ -217,31 +366,68 @@ const styles = StyleSheet.create({
   },
   sheetBody: {
     gap: spacing.sm + 2,
-    maxHeight: 380,
+    maxHeight: 400,
   },
   list: {
     flexGrow: 0,
-    maxHeight: 320,
+    maxHeight: 336,
   },
   optionRow: {
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm + 3,
+    gap: spacing.sm + 2,
+    minHeight: 46,
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.control,
     borderWidth: 1,
-    marginBottom: 2,
+    marginBottom: 4,
+  },
+  optionIconWell: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.sm + 2,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  optionCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   optionText: {
     ...textStart,
-    flex: 1,
     fontSize: typography.body,
+  },
+  optionSubtitle: {
+    ...textStart,
+    fontSize: typography.caption,
+    fontFamily: fonts.regular,
+  },
+  optionMeta: {
+    fontSize: typography.caption,
+    fontFamily: fonts.bold,
+  },
+  checkCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  stateBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xxl,
+    gap: spacing.sm,
   },
   empty: {
     textAlign: 'center',
-    paddingVertical: spacing.xl,
     fontSize: typography.small,
     fontFamily: fonts.medium,
   },

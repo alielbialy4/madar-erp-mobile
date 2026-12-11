@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet, Text as RNText, TextProps, TextStyle, type StyleProp } from 'react-native';
 import { appWritingDirection, textAlignEnd, textAlignStart, textCenter, textLtr } from '@/constants/layout';
-import { resolveTajawalFontOnly } from '@/constants/fonts';
+import { fonts, resolveTajawalFontOnly } from '@/constants/fonts';
 import { useTu } from '@/i18n/useTu';
 
 type TextAlignProp = 'start' | 'end' | 'center';
@@ -43,7 +43,8 @@ function translateNode(
 export function AppText({ style, numeric, align, translate = true, children, ...props }: AppTextProps) {
   const tx = useTu();
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
-  const fontStyle = resolveTajawalFontOnly(style as StyleProp<TextStyle>);
+  const fallbackFont = numeric ? fonts.numericSemiBold : fonts.regular;
+  const fontStyle = resolveTajawalFontOnly(style as StyleProp<TextStyle>, fallbackFont);
 
   const writingDirection =
     flat?.writingDirection ?? (numeric ? 'ltr' : appWritingDirection);
@@ -52,10 +53,13 @@ export function AppText({ style, numeric, align, translate = true, children, ...
     if (align != null) return alignmentForProp(align);
     if (numeric) return flat?.textAlign == null ? textLtr : undefined;
     if (flat?.textAlign === 'center') return undefined;
-    // Physical left/right in caller styles win; otherwise use logical start.
     if (flat?.textAlign === 'left' || flat?.textAlign === 'right') return undefined;
     return textAlignStart;
   })();
+
+  const numericTabularStyle: TextStyle | undefined = numeric
+    ? { fontVariant: ['tabular-nums'] }
+    : undefined;
 
   const webNumericAttrs =
     Platform.OS === 'web' && numeric
@@ -68,7 +72,7 @@ export function AppText({ style, numeric, align, translate = true, children, ...
     <RNText
       {...props}
       {...webNumericAttrs}
-      style={[fontStyle, { writingDirection }, trailingStyle]}
+      style={[fontStyle, numericTabularStyle, { writingDirection }, trailingStyle]}
     >
       {content}
     </RNText>

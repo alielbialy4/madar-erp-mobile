@@ -1,16 +1,22 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { AppIcon, type IconWeight } from './AppIcon';
 import { useColors } from '@/hooks/useColors';
-import { radius } from '@/constants/spacing';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { motion } from '@/constants/motion';
+import { controlHeight, radius } from '@/constants/spacing';
+import { haptics } from '@/utils/haptics';
 
 type Props = {
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: keyof typeof MaterialIcons.glyphMap | string;
   onPress?: () => void;
   disabled?: boolean;
   size?: number;
   color?: string;
-  variant?: 'default' | 'primary' | 'danger' | 'ghost';
+  weight?: IconWeight;
+  variant?: 'default' | 'secondary' | 'primary' | 'solidPrimary' | 'danger' | 'ghost';
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -21,57 +27,106 @@ export function AppIconButton({
   disabled,
   size = 20,
   color,
+  weight = 'regular',
   variant = 'default',
   accessibilityLabel,
   style,
 }: Props) {
   const c = useColors();
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = useCallback(() => {
+    if (!disabled && !reducedMotion) {
+      scale.value = withTiming(motion.scale.iconPress, { duration: motion.duration.instant });
+    }
+  }, [disabled, reducedMotion, scale]);
+
+  const handlePressOut = useCallback(() => {
+    if (!reducedMotion) {
+      scale.value = withSpring(1, motion.reanimatedSpring.tactile);
+    } else {
+      scale.value = 1;
+    }
+  }, [reducedMotion, scale]);
+
+  const handlePress = useCallback(() => {
+    if (disabled || !onPress) return;
+    haptics.selection();
+    onPress();
+  }, [disabled, onPress]);
+
   const iconColor =
     color ??
-    (variant === 'primary'
-      ? c.accent
-      : variant === 'danger'
-        ? c.danger
-        : c.textMuted);
+    (variant === 'solidPrimary'
+      ? c.primaryForeground
+      : variant === 'primary'
+        ? c.accent
+        : variant === 'danger'
+          ? c.danger
+          : c.textSecondary);
+
   const bg =
-    variant === 'primary'
-      ? c.softPrimary
-      : variant === 'danger'
-        ? c.softDanger
-        : variant === 'default'
-          ? c.surface
-          : 'transparent';
+    variant === 'solidPrimary'
+      ? c.primary
+      : variant === 'primary'
+        ? c.selectedSurface
+        : variant === 'danger'
+          ? c.softDanger
+          : variant === 'secondary'
+            ? c.actionSecondaryBg
+            : variant === 'default'
+              ? c.surfaceElevated
+              : 'transparent';
+
+  const pressedBg =
+    variant === 'solidPrimary'
+      ? c.primaryPressed
+      : variant === 'secondary'
+        ? c.actionSecondaryPressed
+        : c.pressedSurface;
+
   const border =
-    variant === 'primary'
-      ? c.softPrimaryBorder
-      : variant === 'danger'
-        ? c.softDangerBorder
-        : variant === 'default'
-          ? c.border
-          : 'transparent';
+    variant === 'solidPrimary' || variant === 'secondary' || variant === 'ghost'
+      ? 'transparent'
+      : variant === 'primary'
+        ? c.softPrimaryBorder
+        : variant === 'danger'
+          ? c.softDangerBorder
+          : c.border;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        {
-          width: 38,
-          height: 38,
-          borderRadius: radius.button,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: pressed ? c.surfaceMuted : bg,
-          borderWidth: variant === 'ghost' ? 0 : 1,
-          borderColor: border,
-          opacity: disabled ? 0.45 : 1,
-        },
-        style,
-      ]}
-    >
-      <MaterialIcons name={icon} size={size} color={iconColor} />
-    </Pressable>
+    <Animated.View style={animatedStyle}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? String(icon)}
+        accessibilityState={{ disabled: Boolean(disabled) }}
+        disabled={disabled}
+        hitSlop={4}
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={({ pressed }) => [
+          {
+            width: controlHeight.icon,
+            height: controlHeight.icon,
+            borderRadius: radius.button,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed && !disabled ? pressedBg : bg,
+            borderWidth: border === 'transparent' ? 0 : 1,
+            borderColor: border,
+            opacity: disabled ? 0.45 : 1,
+          },
+          style,
+        ]}
+      >
+        <AppIcon name={String(icon)} size={size} color={iconColor} weight={weight} />
+      </Pressable>
+    </Animated.View>
   );
 }

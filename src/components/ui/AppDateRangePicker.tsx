@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { AppButton } from './AppButton';
 import { AppCalendarGrid } from './AppCalendarGrid';
@@ -9,9 +9,10 @@ import { useColors } from '@/hooks/useColors';
 import { useLocaleStore } from '@/store/localeStore';
 import { elevation } from '@/constants/elevation';
 import { fonts } from '@/constants/fonts';
-import { radius, spacing } from '@/constants/spacing';
+import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { flexRow, textStart } from '@/constants/layout';
+import { haptics } from '@/utils/haptics';
 import {
   formatCalendarDateLabel,
   getDateRangePresets,
@@ -119,6 +120,18 @@ export function AppDateRangePicker({
   const [viewYear, setViewYear] = useState(() => parsePlainYmd(normalized.to || normalized.from)?.year ?? new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(() => parsePlainYmd(normalized.to || normalized.from)?.month ?? (new Date().getMonth() + 1));
 
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   const commitRange = (nextFrom: string, nextTo: string) => {
     const clean = normalizeDateRange(nextFrom, nextTo);
     if (onApplyRange) {
@@ -133,6 +146,7 @@ export function AppDateRangePicker({
 
   const openModal = () => {
     if (disabled) return;
+    haptics.selection();
     setDraftFrom(normalized.from);
     setDraftTo(normalized.to);
     setSelectingStep('start');
@@ -160,6 +174,7 @@ export function AppDateRangePicker({
   };
 
   const handleApply = () => {
+    haptics.confirm();
     const finalFrom = normalizeYmd(draftFrom);
     const finalTo = normalizeYmd(draftTo) || finalFrom;
     commitRange(finalFrom, finalTo);
@@ -167,6 +182,7 @@ export function AppDateRangePicker({
   };
 
   const handlePreset = (from: string, to: string) => {
+    haptics.selection();
     setDraftFrom(from);
     setDraftTo(to);
     setSelectingStep('start');
@@ -206,9 +222,10 @@ export function AppDateRangePicker({
           styles.triggerShell,
           {
             backgroundColor: disabled ? c.surfaceMuted : c.surface,
-            borderColor: open ? c.ring : c.border,
+            borderColor: open ? c.focusRing : hasValue || allTime ? c.softPrimaryBorder : c.border,
             opacity: disabled ? 0.6 : 1,
           },
+          open && { borderWidth: 1.5 },
         ]}
       >
         <Pressable
@@ -219,7 +236,7 @@ export function AppDateRangePicker({
           onPress={openModal}
           style={styles.triggerMain}
         >
-          <MaterialIcons
+          <AppIcon
             name="date-range"
             size={17}
             color={hasValue || allTime ? c.accent : c.textMuted}
@@ -229,15 +246,15 @@ export function AppDateRangePicker({
             style={[
               styles.triggerText,
               {
-                color: summaryText ? c.text : c.textCaption,
-                fontFamily: summaryText ? fonts.medium : fonts.regular,
+                color: summaryText ? c.text : c.placeholder,
+                fontFamily: summaryText ? fonts.bold : fonts.medium,
               },
             ]}
           >
             {summaryText || placeholder || copy.placeholder}
           </AppText>
           {activePreset ? (
-            <View style={[styles.presetTag, { backgroundColor: c.accentSoft, borderColor: c.accentBorder }]}>
+            <View style={[styles.presetTag, { backgroundColor: c.selectedSurface, borderColor: c.selectedBorder }]}>
               <AppText style={[styles.presetTagText, { color: c.accent }]}>{activePreset}</AppText>
             </View>
           ) : null}
@@ -248,13 +265,16 @@ export function AppDateRangePicker({
             accessibilityRole="button"
             accessibilityLabel={copy.clear}
             hitSlop={8}
-            onPress={() => commitRange('', '')}
+            onPress={() => {
+              haptics.selection();
+              commitRange('', '');
+            }}
             style={({ pressed }) => [
               styles.clearBtn,
               pressed && { backgroundColor: c.surfaceHover },
             ]}
           >
-            <MaterialIcons name="close" size={16} color={c.textMuted} />
+            <AppIcon name="close" size={14} color={c.textMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -284,7 +304,7 @@ export function AppDateRangePicker({
                       <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
                         {`${resolvedFromLabel}:`}
                       </AppText>
-                      <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                      <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text }]}>
                         {draftFrom}
                       </AppText>
                       <AppText translate={false} style={[styles.rangeDraftText, { color: c.textCaption }]}>
@@ -294,11 +314,11 @@ export function AppDateRangePicker({
                         {`${resolvedToLabel}:`}
                       </AppText>
                       {draftTo ? (
-                        <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                        <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text }]}>
                           {draftTo}
                         </AppText>
                       ) : (
-                        <AppText style={[styles.rangeDraftText, { color: c.accent }]}>
+                        <AppText style={[styles.rangeDraftText, { color: c.accent, fontFamily: fonts.bold }]}>
                           {`(${copy.pickEndHint})`}
                         </AppText>
                       )}
@@ -314,9 +334,9 @@ export function AppDateRangePicker({
                 accessibilityRole="button"
                 accessibilityLabel={copy.cancel}
                 onPress={() => setOpen(false)}
-                style={styles.closeBtn}
+                style={[styles.closeBtn, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
               >
-                <MaterialIcons name="close" size={20} color={c.textMuted} />
+                <AppIcon name="close" size={16} color={c.textMuted} />
               </Pressable>
             </View>
 
@@ -337,14 +357,15 @@ export function AppDateRangePicker({
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => {
+                        haptics.selection();
                         onSelectAllTime();
                         setOpen(false);
                       }}
                       style={[
                         styles.presetBtn,
                         {
-                          backgroundColor: allTime ? c.primary : c.surface,
-                          borderColor: allTime ? c.primary : c.border,
+                          backgroundColor: allTime ? c.accent : c.surface,
+                          borderColor: allTime ? c.accent : c.border,
                         },
                       ]}
                     >
@@ -352,7 +373,7 @@ export function AppDateRangePicker({
                         style={{
                           fontSize: typography.tiny,
                           fontFamily: allTime ? fonts.bold : fonts.medium,
-                          color: allTime ? c.primaryForeground : c.text,
+                          color: allTime ? c.onPrimary : c.text,
                         }}
                       >
                         {copy.allTime}
@@ -370,8 +391,8 @@ export function AppDateRangePicker({
                         style={[
                           styles.presetBtn,
                           {
-                            backgroundColor: isMatched ? c.primary : c.surface,
-                            borderColor: isMatched ? c.primary : c.border,
+                            backgroundColor: isMatched ? c.accent : c.surface,
+                            borderColor: isMatched ? c.accent : c.border,
                           },
                         ]}
                       >
@@ -379,7 +400,7 @@ export function AppDateRangePicker({
                           style={{
                             fontSize: typography.tiny,
                             fontFamily: isMatched ? fonts.bold : fonts.medium,
-                            color: isMatched ? c.primaryForeground : c.text,
+                            color: isMatched ? c.onPrimary : c.text,
                           }}
                         >
                           {p.label}
@@ -423,9 +444,10 @@ export function AppDateRangePicker({
                 ) : null}
               </View>
               <View style={styles.footerGroup}>
-                <AppButton title={copy.cancel} variant="outline" size="sm" onPress={() => setOpen(false)} />
+                <AppButton title={copy.cancel} variant="secondary" size="sm" onPress={() => setOpen(false)} />
                 <AppButton
                   title={copy.apply}
+                  variant="primary"
                   size="sm"
                   disabled={!draftFrom && !clearable}
                   onPress={handleApply}
@@ -445,14 +467,13 @@ const styles = StyleSheet.create({
   },
   labelText: {
     ...textStart,
-    fontSize: typography.label,
-    fontFamily: fonts.medium,
-    fontWeight: '600',
+    fontSize: typography.controlLabel,
+    fontFamily: fonts.bold,
   },
   triggerShell: {
     ...flexRow,
     alignItems: 'center',
-    minHeight: 42,
+    minHeight: controlHeight.input,
     borderWidth: 1,
     borderRadius: radius.input,
     paddingHorizontal: spacing.md,
@@ -462,9 +483,9 @@ const styles = StyleSheet.create({
     ...flexRow,
     flex: 1,
     minWidth: 0,
+    minHeight: controlHeight.input - 2,
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
   },
   triggerText: {
     ...textStart,
@@ -473,7 +494,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   presetTag: {
-    borderRadius: radius.sm,
+    borderRadius: radius.badge,
     borderWidth: 1,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
@@ -483,8 +504,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   clearBtn: {
-    width: 26,
-    height: 26,
+    width: 28,
+    height: 28,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -517,13 +538,13 @@ const styles = StyleSheet.create({
   },
   dialogTablet: {
     width: '100%',
-    maxWidth: 640,
-    borderRadius: radius.xxl,
+    maxWidth: 648,
+    borderRadius: radius.feature,
   },
   dialogPhone: {
     width: '100%',
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
   },
   dialogHeader: {
     ...flexRow,
@@ -545,9 +566,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.md,
+    width: 34,
+    height: 34,
+    borderRadius: radius.control,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -559,7 +581,7 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
   presetsRail: {
-    width: 176,
+    width: 180,
     borderEndWidth: 1,
     padding: spacing.md,
   },
@@ -578,7 +600,7 @@ const styles = StyleSheet.create({
   presetBtn: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.control,
     borderWidth: 1,
     justifyContent: 'center',
   },
@@ -598,6 +620,6 @@ const styles = StyleSheet.create({
   footerGroup: {
     ...flexRow,
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.xs + 2,
   },
 });

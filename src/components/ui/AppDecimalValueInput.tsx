@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { AppInput } from '@/components/ui/AppInput';
+import { AppText } from '@/components/ui/AppText';
+import { useColors } from '@/hooks/useColors';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 
 type Props = Omit<React.ComponentProps<typeof AppInput>, 'value' | 'onChangeText'> & {
   value: number | null | undefined;
   emptyWhenZero?: boolean;
   fallbackValue?: number;
   allowNull?: boolean;
+  unitLabel?: string;
   onChangeValue: (next: number | null) => void;
 };
 
@@ -14,9 +21,13 @@ export function AppDecimalValueInput({
   emptyWhenZero = false,
   fallbackValue = 0,
   allowNull = false,
+  unitLabel,
+  suffix,
   onChangeValue,
   ...rest
 }: Props) {
+  const c = useColors();
+
   const formatProp = (v: number | null | undefined) => {
     if (v == null || !Number.isFinite(v)) return '';
     if (emptyWhenZero && v === 0) return '';
@@ -40,9 +51,19 @@ export function AppDecimalValueInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
+  const resolvedSuffix =
+    suffix ??
+    (unitLabel ? (
+      <View style={[styles.unitPill, { backgroundColor: c.surfaceSecondary, borderColor: c.borderSubtle }]}>
+        <AppText style={[styles.unitText, { color: c.textSecondary }]}>{unitLabel}</AppText>
+      </View>
+    ) : undefined);
+
   return (
     <AppInput
       {...rest}
+      numeric
+      suffix={resolvedSuffix}
       keyboardType={rest.keyboardType ?? 'decimal-pad'}
       value={draft}
       onChangeText={(text) => {
@@ -61,3 +82,17 @@ export function AppDecimalValueInput({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  unitPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+  },
+  unitText: {
+    fontSize: typography.statusText,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+});

@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -67,7 +66,7 @@ export function ModuleHeader({
       {refreshing ? (
         <ActivityIndicator size="small" color={c.textMuted} />
       ) : (
-        <MaterialIcons name="refresh" size={17} color={c.textMuted} />
+        <AppIcon name="refresh" size={16} color={c.textMuted} />
       )}
       {tablet ? <AppText style={styles.refreshLabel}>{refreshText}</AppText> : null}
     </Pressable>
@@ -120,6 +119,7 @@ export function ModuleHeader({
                 {stat.label}
               </AppText>
               <AppText
+                numeric
                 style={[styles.statValue, { color: toneColor(c, stat.tone) }]}
                 numberOfLines={1}
               >

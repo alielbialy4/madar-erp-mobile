@@ -17,19 +17,20 @@ import { withViewModeGuard } from '@/components/security/withViewModeGuard';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
 import type { ProductsStackParamList } from '@/types/navigation';
-import { rtlStackScreenOptions } from './rtlScreenOptions';
+import { useRtlStackScreenOptions } from './rtlScreenOptions';
 
 const Stack = createNativeStackNavigator<ProductsStackParamList>();
 const GuardedBarcodePrintInfo = withViewModeGuard(BarcodePrintInfoScreen, ['branch']);
 
 export function ProductsStack() {
   const user = useAuthStore((s) => s.user);
+  const screenOptions = useRtlStackScreenOptions();
   const canManageProducts = Boolean(user?.is_super_admin || hasPermission(user, 'manage_products'));
   return (
     <ProductFormProvider>
       <Stack.Navigator
         initialRouteName={canManageProducts ? 'ProductsHome' : 'Categories'}
-        screenOptions={rtlStackScreenOptions}
+        screenOptions={screenOptions}
       >
         <Stack.Screen name="ProductsHome" component={ProductsScreen} />
         <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />

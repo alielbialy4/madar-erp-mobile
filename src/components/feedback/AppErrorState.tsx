@@ -73,7 +73,7 @@ export function AppErrorState({
         <AppIcon
           name={(isNetwork ? 'cloud-slash' : 'warning-octagon') as IconName}
           size={28}
-          weight="regular"
+          weight="duotone"
           color={c.danger}
         />
       </View>

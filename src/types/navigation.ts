@@ -208,6 +208,7 @@ export type MoreStackParamList = {
   PrintQueue: undefined;
   KitchenRouting: { branchId?: string } | undefined;
   KitchenRoutingForm: { branchId?: string; id?: string } | undefined;
+  MadarSignatureDesignLab: undefined;
   ParityModule: {
     title: string;
     webRoute: string;

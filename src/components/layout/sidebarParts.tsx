@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
@@ -51,7 +51,7 @@ export function SidebarNavItem({
   border: _border,
   accent,
 }: {
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   label: string;
   active: boolean;
   showIndicator?: boolean;
@@ -89,10 +89,11 @@ export function SidebarNavItem({
           active && !nested ? { backgroundColor: SIDEBAR_ICON_ACTIVE_BG } : undefined,
         ]}
       >
-        <MaterialIcons
+        <AppIcon
           name={icon}
           size={nested ? 15 : 18}
           color={active ? accent : muted}
+          weight={active ? 'fill' : 'regular'}
         />
       </View>
       <Text
@@ -109,9 +110,9 @@ export function SidebarNavItem({
         {label}
       </Text>
       {expandable ? (
-        <MaterialIcons
+        <AppIcon
           name={expanded ? 'expand-more' : chevronForwardIcon()}
-          size={17}
+          size={15}
           color={active ? fg : muted}
         />
       ) : null}

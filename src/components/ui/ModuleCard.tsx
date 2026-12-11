@@ -1,8 +1,10 @@
-import React, { useState, useCallback } from 'react';
-import { Animated, Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import React, { useCallback } from 'react';
+import { Pressable, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useColors } from '@/hooks/useColors';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { elevation } from '@/constants/elevation';
+import { motion } from '@/constants/motion';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -10,6 +12,8 @@ import { flexRow, textStart } from '@/constants/layout';
 import { chevronForwardIcon } from '@/utils/rtl';
 import { AppText } from './AppText';
 import { AppBadge } from './AppBadge';
+import { AppIcon } from './AppIcon';
+import { haptics } from '@/utils/haptics';
 
 type Props = {
   title: string;
@@ -34,31 +38,46 @@ export function ModuleCard({
   disabled,
 }: Props) {
   const c = useColors();
-  const [scaleRef] = useState(() => new Animated.Value(1));
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   const handlePressIn = useCallback(() => {
-    if (onPress && !disabled) {
-      Animated.spring(scaleRef, { toValue: 0.98, friction: 7, tension: 240, useNativeDriver: true }).start();
+    if (onPress && !disabled && !reducedMotion) {
+      scale.value = withTiming(motion.scale.buttonPress, { duration: motion.duration.instant });
     }
-  }, [onPress, disabled, scaleRef]);
+  }, [disabled, onPress, reducedMotion, scale]);
 
   const handlePressOut = useCallback(() => {
-    Animated.spring(scaleRef, { toValue: 1, friction: 6, tension: 200, useNativeDriver: true }).start();
-  }, [scaleRef]);
+    if (!reducedMotion) {
+      scale.value = withSpring(1, motion.reanimatedSpring.tactile);
+    } else {
+      scale.value = 1;
+    }
+  }, [reducedMotion, scale]);
+
+  const handlePress = useCallback(() => {
+    if (disabled || !onPress) return;
+    haptics.selection();
+    onPress();
+  }, [disabled, onPress]);
 
   const renderCard = (pressed = false) => (
     <View
       style={[
         {
-          backgroundColor: disabled ? c.surfaceMuted : pressed ? c.surfaceHover : c.surface,
+          backgroundColor: disabled ? c.surfaceSecondary : pressed ? c.pressedSurface : c.surface,
           borderRadius: radius.card,
           borderWidth: 1,
-          borderColor: pressed ? c.softPrimaryBorder : c.borderSubtle,
+          borderColor: pressed ? c.selectedBorder : c.borderSubtle,
           padding: spacing.lg,
-          gap: spacing.sm + 2,
+          gap: spacing.md,
           flex: 1,
-          minHeight: 102,
-          opacity: disabled ? 0.52 : 1,
+          minHeight: 106,
+          opacity: disabled ? 0.54 : 1,
           justifyContent: 'space-between',
         },
         !disabled ? elevation(c, 'sm') : undefined,
@@ -67,10 +86,10 @@ export function ModuleCard({
       <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
         <View
           style={{
-            width: 40,
-            height: 40,
-            borderRadius: radius.button,
-            backgroundColor: iconBg ?? c.softPrimary,
+            width: 42,
+            height: 42,
+            borderRadius: radius.control,
+            backgroundColor: iconBg ?? c.selectedSurface,
             borderWidth: 1,
             borderColor: iconBg ? 'transparent' : c.softPrimaryBorder,
             alignItems: 'center',
@@ -82,14 +101,15 @@ export function ModuleCard({
         {badge ? (
           <AppBadge label={badge} tone={badgeTone ?? 'neutral'} />
         ) : onPress && !disabled ? (
-          <MaterialIcons name={chevronForwardIcon()} size={18} color={c.textCaption} />
+          <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} weight="bold" />
         ) : null}
       </View>
-      <View style={{ gap: 2 }}>
+      <View style={{ gap: 3 }}>
         <AppText
           style={{
             color: c.text,
-            fontSize: typography.body,
+            fontSize: typography.cardTitle,
+            lineHeight: 22,
             fontFamily: fonts.bold,
             fontWeight: '700',
             ...textStart,
@@ -105,7 +125,7 @@ export function ModuleCard({
               fontSize: typography.caption,
               fontFamily: fonts.regular,
               ...textStart,
-              lineHeight: 16,
+              lineHeight: 18,
             }}
             numberOfLines={2}
           >
@@ -118,13 +138,13 @@ export function ModuleCard({
 
   if (onPress && !disabled) {
     return (
-      <Animated.View style={{ flex: 1, transform: [{ scale: scaleRef }] }}>
-        <Pressable onPress={onPress} onPressIn={handlePressIn} onPressOut={handlePressOut} accessibilityRole="button">
+      <Animated.View style={[{ flex: 1 }, animatedStyle]}>
+        <Pressable onPress={handlePress} onPressIn={handlePressIn} onPressOut={handlePressOut} accessibilityRole="button">
           {({ pressed }) => renderCard(pressed)}
         </Pressable>
       </Animated.View>
     );
   }
 
-  return <Animated.View style={{ flex: 1, transform: [{ scale: scaleRef }] }}>{renderCard(false)}</Animated.View>;
+  return <View style={{ flex: 1 }}>{renderCard(false)}</View>;
 }

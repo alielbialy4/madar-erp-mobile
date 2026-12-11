@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { AppButton } from './AppButton';
 import { AppCalendarGrid } from './AppCalendarGrid';
@@ -9,9 +9,10 @@ import { useColors } from '@/hooks/useColors';
 import { useLocaleStore } from '@/store/localeStore';
 import { elevation } from '@/constants/elevation';
 import { fonts } from '@/constants/fonts';
-import { radius, spacing } from '@/constants/spacing';
+import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { flexRow, textStart } from '@/constants/layout';
+import { haptics } from '@/utils/haptics';
 import {
   dateToLocalDateString,
   formatCalendarDateLabel,
@@ -95,8 +96,21 @@ export function AppDatePicker({
   const [viewYear, setViewYear] = useState(() => parsePlainYmd(normalizedValue)?.year ?? new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(() => parsePlainYmd(normalizedValue)?.month ?? (new Date().getMonth() + 1));
 
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   const openPicker = () => {
     if (disabled) return;
+    haptics.selection();
     const base = parsePlainYmd(normalizedValue);
     const now = new Date();
     setViewYear(base?.year ?? now.getFullYear());
@@ -113,6 +127,7 @@ export function AppDatePicker({
     const t = todayLocalDateString();
     if (effectiveMin && t < effectiveMin) return;
     if (effectiveMax && t > effectiveMax) return;
+    haptics.selection();
     onChange(t);
     setOpen(false);
   };
@@ -123,7 +138,7 @@ export function AppDatePicker({
         <View style={styles.labelRow}>
           <AppText style={[styles.labelText, { color: c.text }]}>{label}</AppText>
           {required ? (
-            <AppText translate={false} style={{ color: c.danger, fontSize: typography.label }}>
+            <AppText translate={false} style={{ color: c.danger, fontSize: typography.label, fontFamily: fonts.bold }}>
               *
             </AppText>
           ) : null}
@@ -135,9 +150,10 @@ export function AppDatePicker({
           styles.triggerShell,
           {
             backgroundColor: disabled ? c.surfaceMuted : c.surface,
-            borderColor: error ? c.danger : open ? c.ring : c.border,
+            borderColor: error ? c.danger : open ? c.focusRing : normalizedValue ? c.softPrimaryBorder : c.border,
             opacity: disabled ? 0.6 : 1,
           },
+          open && { borderWidth: 1.5 },
         ]}
       >
         <Pressable
@@ -148,14 +164,14 @@ export function AppDatePicker({
           onPress={openPicker}
           style={styles.triggerMain}
         >
-          <MaterialIcons name="calendar-today" size={16} color={normalizedValue ? c.accent : c.textMuted} />
+          <AppIcon name="calendar-month" size={17} color={normalizedValue ? c.accent : c.textMuted} />
           <AppText
             numberOfLines={1}
             style={[
               styles.triggerText,
               {
-                color: normalizedValue ? c.text : c.textCaption,
-                fontFamily: normalizedValue ? fonts.medium : fonts.regular,
+                color: normalizedValue ? c.text : c.placeholder,
+                fontFamily: normalizedValue ? fonts.bold : fonts.medium,
               },
             ]}
           >
@@ -173,13 +189,16 @@ export function AppDatePicker({
             accessibilityRole="button"
             accessibilityLabel={copy.clear}
             hitSlop={8}
-            onPress={() => onChange('')}
+            onPress={() => {
+              haptics.selection();
+              onChange('');
+            }}
             style={({ pressed }) => [
               styles.clearBtn,
               pressed && { backgroundColor: c.surfaceHover },
             ]}
           >
-            <MaterialIcons name="close" size={16} color={c.textMuted} />
+            <AppIcon name="close" size={14} color={c.textMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -208,9 +227,9 @@ export function AppDatePicker({
                 accessibilityRole="button"
                 accessibilityLabel={copy.close}
                 onPress={() => setOpen(false)}
-                style={styles.closeIconBtn}
+                style={[styles.closeIconBtn, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
               >
-                <MaterialIcons name="close" size={20} color={c.textMuted} />
+                <AppIcon name="close" size={16} color={c.textMuted} />
               </Pressable>
             </View>
 
@@ -247,7 +266,7 @@ export function AppDatePicker({
                     }}
                   />
                 ) : null}
-                <AppButton title={copy.close} variant="outline" size="sm" onPress={() => setOpen(false)} />
+                <AppButton title={copy.close} variant="secondary" size="sm" onPress={() => setOpen(false)} />
               </View>
             </View>
           </View>
@@ -268,14 +287,13 @@ const styles = StyleSheet.create({
   },
   labelText: {
     ...textStart,
-    fontSize: typography.label,
-    fontFamily: fonts.medium,
-    fontWeight: '600',
+    fontSize: typography.controlLabel,
+    fontFamily: fonts.bold,
   },
   triggerShell: {
     ...flexRow,
     alignItems: 'center',
-    minHeight: 42,
+    minHeight: controlHeight.input,
     borderWidth: 1,
     borderRadius: radius.input,
     paddingHorizontal: spacing.md,
@@ -285,9 +303,9 @@ const styles = StyleSheet.create({
     ...flexRow,
     flex: 1,
     minWidth: 0,
+    minHeight: controlHeight.input - 2,
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
   },
   triggerText: {
     ...textStart,
@@ -296,12 +314,10 @@ const styles = StyleSheet.create({
   },
   isoHint: {
     fontSize: typography.caption,
-    fontFamily: fonts.regular,
-    fontVariant: ['tabular-nums'],
   },
   clearBtn: {
-    width: 26,
-    height: 26,
+    width: 28,
+    height: 28,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -309,6 +325,7 @@ const styles = StyleSheet.create({
   errorText: {
     ...textStart,
     fontSize: typography.tiny,
+    fontFamily: fonts.medium,
   },
   modalRoot: {
     flex: 1,
@@ -338,13 +355,13 @@ const styles = StyleSheet.create({
   },
   dialogCentered: {
     width: '100%',
-    maxWidth: 368,
-    borderRadius: radius.xxl,
+    maxWidth: 380,
+    borderRadius: radius.feature,
   },
   dialogBottom: {
     width: '100%',
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
   },
   dialogHeader: {
     ...flexRow,
@@ -361,9 +378,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   closeIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.md,
+    width: 34,
+    height: 34,
+    borderRadius: radius.control,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

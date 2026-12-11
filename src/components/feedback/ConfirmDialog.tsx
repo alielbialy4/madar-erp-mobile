@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import React, { useCallback, useEffect, useMemo } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { MotiView } from '@/lib/moti';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { AppButton } from '@/components/ui';
 import { RtlModalRoot } from '@/components/layout/RtlModalRoot';
@@ -19,6 +19,7 @@ import { motion } from '@/constants/motion';
 import { radius, spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { hapticError, hapticLight, hapticWarning } from '@/utils/haptics';
 
 type Props = {
@@ -67,6 +68,7 @@ export function ConfirmDialog({
   onCancel,
 }: Props) {
   const c = useColors();
+  const reducedMotion = useReducedMotion();
   const { height } = useWindowDimensions();
   const resolvedTone = resolveTone(tone, variant, title, confirmLabel);
   const toneStyle = useMemo(() => dialogToneStyle(c, resolvedTone), [c, resolvedTone]);
@@ -74,7 +76,7 @@ export function ConfirmDialog({
   const iconName = icon ?? toneStyle.defaultIcon;
   const showCancel = !hideCancel && typeof onCancel === 'function';
   const busy = Boolean(loading);
-  const maxBodyHeight = Math.max(80, Math.min(200, height * 0.28));
+  const maxBodyHeight = Math.max(80, Math.min(220, height * 0.3));
 
   useEffect(() => {
     if (!visible) return;
@@ -83,10 +85,22 @@ export function ConfirmDialog({
     else void hapticLight();
   }, [visible, resolvedTone]);
 
-  const handleCancel = () => {
+  const handleCancel = useCallback(() => {
     if (busy) return;
     onCancel?.();
-  };
+  }, [busy, onCancel]);
+
+  useEffect(() => {
+    if (!visible || !showCancel || busy || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, handleCancel, showCancel, visible]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel}>
@@ -98,15 +112,19 @@ export function ConfirmDialog({
           accessibilityLabel={showCancel ? cancelLabel : undefined}
         />
         <MotiView
-          from={{ opacity: 0, scale: 0.96, translateY: 8 }}
+          from={reducedMotion ? { opacity: 1, scale: 1, translateY: 0 } : { opacity: 0, scale: 0.96, translateY: 8 }}
           animate={{ opacity: 1, scale: 1, translateY: 0 }}
-          transition={{ type: 'spring', ...motion.spring.snappy }}
+          transition={
+            reducedMotion
+              ? { type: 'timing', duration: 0 }
+              : { type: 'spring', ...motion.spring.snappy }
+          }
           style={[cardStyle, styles.card]}
         >
           <View accessibilityRole="alert" style={styles.content}>
             <View style={styles.headerRow}>
               <View style={[styles.iconCircle, { backgroundColor: toneStyle.softBg, borderColor: toneStyle.softBorder }]}>
-                <MaterialIcons name={iconName} size={DIALOG_GLYPH_SIZE} color={toneStyle.accent} />
+                <AppIcon name={iconName} size={DIALOG_GLYPH_SIZE} color={toneStyle.accent} weight="duotone" />
               </View>
               <View style={styles.copy}>
                 <AppText style={[styles.title, { color: c.text }]}>{title}</AppText>
@@ -121,8 +139,8 @@ export function ConfirmDialog({
                 <AppButton
                   title={cancelLabel}
                   onPress={handleCancel}
-                  variant="outline"
-                  size="sm"
+                  variant="secondary"
+                  size="default"
                   disabled={busy}
                   style={styles.actionBtn}
                 />
@@ -131,7 +149,7 @@ export function ConfirmDialog({
                 title={confirmLabel}
                 onPress={onConfirm}
                 variant={toneStyle.confirmVariant}
-                size="sm"
+                size="default"
                 loading={busy}
                 disabled={busy}
                 style={styles.actionBtn}
@@ -152,10 +170,15 @@ const styles = StyleSheet.create({
     padding: ALERT_DIALOG.screenInset,
   },
   backdrop: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   card: {
     zIndex: 1,
+    borderRadius: radius.feature,
   },
   content: {
     gap: ALERT_DIALOG.gap,
@@ -168,7 +191,7 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: DIALOG_ICON_SIZE,
     height: DIALOG_ICON_SIZE,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -206,10 +229,8 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     minWidth: ALERT_DIALOG.actionMinWidth,
-    minHeight: ALERT_DIALOG.actionMinHeight,
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 0,
-    paddingVertical: 0,
   },
 });

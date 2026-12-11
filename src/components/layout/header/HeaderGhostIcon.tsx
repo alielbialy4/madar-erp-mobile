@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { HEADER_CHROME } from '@/constants/headerChrome';
@@ -9,7 +9,7 @@ import { radius } from '@/constants/spacing';
 
 type Props = {
   label: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   onPress: () => void;
   badge?: number;
   disabled?: boolean;
@@ -23,6 +23,7 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(disabled), selected: Boolean(selected) }}
@@ -39,14 +40,15 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
         },
       ]}
     >
-      <MaterialIcons
+      <AppIcon
         name={icon}
-        size={HEADER_CHROME.actionIconSize}
+        size={HEADER_CHROME.actionIconSize - 1}
         color={selected ? c.accent : c.textMuted}
+        weight={selected ? 'fill' : 'regular'}
       />
       {badge ? (
         <View style={[styles.badge, { backgroundColor: c.danger, borderColor: c.surfaceHeader }]}>
-          <AppText style={[styles.badgeText, { color: c.onPrimary }]}>
+          <AppText numeric style={[styles.badgeText, { color: c.onPrimary }]}>
             {badge > 99 ? '99+' : badge}
           </AppText>
         </View>
@@ -59,7 +61,7 @@ const styles = StyleSheet.create({
   btn: {
     width: HEADER_CHROME.actionSize,
     height: HEADER_CHROME.actionSize,
-    borderRadius: radius.md,
+    borderRadius: radius.control,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -77,5 +79,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fonts.bold, fontSize: 8, lineHeight: 10 },
+  badgeText: { fontFamily: fonts.bold, fontSize: 8.5, lineHeight: 10 },
 });

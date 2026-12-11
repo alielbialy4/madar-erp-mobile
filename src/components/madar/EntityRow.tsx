@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import type { ComponentProps } from 'react';
 import { DenseRow, type DenseRowProps } from './DenseRow';
 import { FinancialValue } from './FinancialValue';
@@ -28,9 +29,25 @@ export function EntityRow({
 }: Props) {
   const c = useColors();
   const leading = imageUri ? (
-    <Image source={{ uri: imageUri }} style={styles.image} />
+    <Image
+      source={{ uri: imageUri }}
+      style={[styles.image, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
+      contentFit="cover"
+      transition={140}
+      cachePolicy="memory-disk"
+    />
   ) : fallback ? (
-    <View style={[styles.image, { backgroundColor: c.surfaceMuted, alignItems: 'center', justifyContent: 'center' }]}>
+    <View
+      style={[
+        styles.image,
+        {
+          backgroundColor: c.surfaceMuted,
+          borderColor: c.borderSubtle,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+      ]}
+    >
       {fallback}
     </View>
   ) : undefined;
@@ -52,8 +69,10 @@ export function EntityRow({
 
 const styles = StyleSheet.create({
   image: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
+    width: 42,
+    height: 42,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
 });

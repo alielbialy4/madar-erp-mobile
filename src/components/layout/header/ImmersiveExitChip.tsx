@@ -1,8 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
 import { useImmersiveStore } from '@/store/immersiveStore';
 import { HEADER_CHROME } from '@/constants/headerChrome';
@@ -34,7 +34,7 @@ export function ImmersiveExitChip() {
         elevation(c, 'md'),
       ]}
     >
-      <MaterialIcons name="fullscreen-exit" size={22} color={c.text} />
+      <AppIcon name="fullscreen-exit" size={20} color={c.text} />
     </Pressable>
   );
 }

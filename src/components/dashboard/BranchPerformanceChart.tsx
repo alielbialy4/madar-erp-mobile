@@ -60,12 +60,12 @@ export function BranchPerformanceChart({ branches }: { branches: BranchRow[] }) 
         <View style={[styles.summary, { borderBottomColor: c.borderSubtle }]}> 
           <View style={styles.summaryItem}>
             <Text style={[styles.summaryLabel, { color: c.textMuted }]}>إجمالي الشهر</Text>
-            <Text style={[styles.summaryValue, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>{money(monthTotal)}</Text>
+            <Text numeric style={[styles.summaryValue, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>{money(monthTotal)}</Text>
           </View>
           <View style={[styles.summaryItem, styles.summaryDivider, { borderStartColor: c.borderSubtle }]}> 
             <Text style={[styles.summaryLabel, { color: c.textMuted }]}>الأعلى اليوم</Text>
             <Text style={[styles.summaryValue, { color: c.text }]} numberOfLines={1}>{topToday.name}</Text>
-            <Text style={[styles.summaryMeta, { color: c.textMuted }]}>{money(topToday.today)}</Text>
+            <Text numeric style={[styles.summaryMeta, { color: c.textMuted }]}>{money(topToday.today)}</Text>
           </View>
         </View>
 
@@ -84,15 +84,15 @@ export function BranchPerformanceChart({ branches }: { branches: BranchRow[] }) 
             >
               <View style={styles.branchCell}>
                 <View style={styles.branchTitleRow}>
-                  <Text style={[styles.rank, { color: c.textCaption }]}>{index + 1}</Text>
+                  <Text numeric style={[styles.rank, { color: c.textCaption }]}>{index + 1}</Text>
                   <Text style={[styles.branchName, { color: c.text }]} numberOfLines={1}>{row.name}</Text>
                 </View>
                 <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}> 
-                  <View style={[styles.fill, { width: `${share}%`, backgroundColor: c.primary }]} />
+                  <View style={[styles.fill, { width: `${share}%`, backgroundColor: c.chartPrimary }]} />
                 </View>
               </View>
-              <Text style={[styles.amount, { color: row.today > 0 ? c.text : c.textCaption }]} numberOfLines={1}>{money(row.today)}</Text>
-              <Text style={[styles.amount, styles.monthAmount, { color: c.text }]} numberOfLines={1}>{money(row.month)}</Text>
+              <Text numeric style={[styles.amount, { color: row.today > 0 ? c.text : c.textCaption }]} numberOfLines={1}>{money(row.today)}</Text>
+              <Text numeric style={[styles.amount, styles.monthAmount, { color: c.text }]} numberOfLines={1}>{money(row.month)}</Text>
             </View>
           );
         })}
@@ -105,7 +105,7 @@ export function BranchPerformanceChart({ branches }: { branches: BranchRow[] }) 
 }
 
 const styles = StyleSheet.create({
-  surface: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, overflow: 'hidden' },
+  surface: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   summary: { ...flexRow, borderBottomWidth: StyleSheet.hairlineWidth, padding: spacing.md },
   summaryItem: { flex: 1, minWidth: 0, gap: 2 },
   summaryDivider: { borderStartWidth: StyleSheet.hairlineWidth, paddingStart: spacing.md },

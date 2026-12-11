@@ -1,26 +1,35 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
-  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { elevation } from '@/constants/elevation';
+import { motion } from '@/constants/motion';
 import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { RtlModalRoot } from '@/components/layout/RtlModalRoot';
+import { haptics } from '@/utils/haptics';
 
 type Props = {
   visible: boolean;
@@ -35,13 +44,15 @@ type Props = {
   horizontalPadding?: number;
   bottomPadding?: number;
   dismissable?: boolean;
-  size?: 'default' | 'form' | 'wide' | 'fullscreen';
+  preventDismiss?: boolean;
+  size?: 'compact' | 'default' | 'form' | 'wide' | 'fullscreen';
 };
 
 const SHEET_KEYBOARD_OFFSET = 12;
 const FULLSCREEN_INSET_SIDE = spacing.lg;
 const FULLSCREEN_INSET_TOP = spacing.xl;
 const FULLSCREEN_INSET_BOTTOM = spacing.md;
+const DISMISS_DRAG_THRESHOLD = 84;
 
 export function AppBottomSheet({
   visible,
@@ -52,6 +63,7 @@ export function AppBottomSheet({
   headerContent,
   footer,
   dismissable = true,
+  preventDismiss = false,
   scrollable = true,
   fillHeight = false,
   horizontalPadding,
@@ -61,12 +73,16 @@ export function AppBottomSheet({
   const c = useColors();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
-  /** On tablet/desktop (>=768px), render as a centered Web Dialog modal; on phone, render as a sleek bottom sheet. */
+
+  const canDismiss = dismissable && !preventDismiss;
+  /** On tablet/desktop (>=768px), render as an adaptive centered dialog; on phone, render as a Reanimated bottom sheet. */
   const isCenteredDialog = width >= 768 || size === 'fullscreen';
   const isFullscreen = size === 'fullscreen';
   const isWideSheet = size === 'wide';
   const isFormSheet = size === 'form';
+  const isCompactSheet = size === 'compact';
   const fullscreenInsetSide = width >= 768 ? spacing.xxl : FULLSCREEN_INSET_SIDE;
   const fullscreenInsetTop = width >= 768 ? spacing.xxxl : FULLSCREEN_INSET_TOP;
 
@@ -76,39 +92,54 @@ export function AppBottomSheet({
       ? Math.min(width - spacing.xl * 2, 980)
       : isFormSheet
         ? Math.min(width - spacing.xl * 2, 620)
-        : isCenteredDialog
-          ? Math.min(width - spacing.xl * 2, 520)
-          : width;
+        : isCompactSheet && isCenteredDialog
+          ? Math.min(width - spacing.xl * 2, 440)
+          : isCenteredDialog
+            ? Math.min(width - spacing.xl * 2, 520)
+            : width;
 
-  const [backdrop] = useState(() => new Animated.Value(0));
-  const [translateY] = useState(() => new Animated.Value(28));
+  const backdrop = useSharedValue(0);
+  const translateY = useSharedValue(isCenteredDialog ? 14 : 44);
 
   useEffect(() => {
+    const startOffset = isCenteredDialog ? 14 : 44;
     if (visible) {
-      backdrop.setValue(0);
-      translateY.setValue(isCenteredDialog ? 14 : 36);
-      Animated.parallel([
-        Animated.timing(backdrop, { toValue: 1, duration: 180, useNativeDriver: true }),
-        Animated.spring(translateY, { toValue: 0, friction: 10, tension: 140, useNativeDriver: true }),
-      ]).start();
+      if (reducedMotion) {
+        backdrop.value = 1;
+        translateY.value = 0;
+      } else {
+        backdrop.value = 0;
+        translateY.value = startOffset;
+        backdrop.value = withTiming(1, { duration: motion.duration.fast });
+        translateY.value = withSpring(0, motion.reanimatedSpring.sheet);
+      }
     } else {
-      backdrop.setValue(0);
-      translateY.setValue(isCenteredDialog ? 14 : 36);
+      backdrop.value = 0;
+      translateY.value = startOffset;
     }
-  }, [visible, backdrop, translateY, isCenteredDialog]);
+  }, [backdrop, isCenteredDialog, reducedMotion, translateY, visible]);
+
+  const finishClose = useCallback(() => {
+    onClose();
+  }, [onClose]);
 
   const handleClose = useCallback(() => {
-    if (!dismissable) return;
-    Animated.parallel([
-      Animated.timing(backdrop, { toValue: 0, duration: 140, useNativeDriver: true }),
-      Animated.timing(translateY, { toValue: isCenteredDialog ? 14 : 36, duration: 140, useNativeDriver: true }),
-    ]).start(({ finished }) => {
-      if (finished) onClose();
+    if (!canDismiss) return;
+    if (reducedMotion) {
+      onClose();
+      return;
+    }
+    const exitOffset = isCenteredDialog ? 14 : 56;
+    backdrop.value = withTiming(0, { duration: motion.duration.fast });
+    translateY.value = withTiming(exitOffset, { duration: motion.duration.fast }, (finished) => {
+      if (finished) {
+        runOnJS(finishClose)();
+      }
     });
-  }, [backdrop, dismissable, isCenteredDialog, onClose, translateY]);
+  }, [backdrop, canDismiss, finishClose, isCenteredDialog, onClose, reducedMotion, translateY]);
 
   useEffect(() => {
-    if (!visible || !dismissable || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!visible || !canDismiss || Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -117,11 +148,42 @@ export function AppBottomSheet({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [visible, dismissable, handleClose]);
+  }, [visible, canDismiss, handleClose]);
+
+  const notifyGestureDismiss = useCallback(() => {
+    haptics.gestureComplete();
+    finishClose();
+  }, [finishClose]);
+
+  const panGesture = Gesture.Pan()
+    .enabled(canDismiss && !isCenteredDialog)
+    .onUpdate((event) => {
+      translateY.value = Math.max(0, event.translationY);
+    })
+    .onEnd((event) => {
+      if (event.translationY > DISMISS_DRAG_THRESHOLD || event.velocityY > 900) {
+        backdrop.value = withTiming(0, { duration: motion.duration.fast });
+        translateY.value = withTiming(height * 0.45, { duration: motion.duration.fast }, (finished) => {
+          if (finished) {
+            runOnJS(notifyGestureDismiss)();
+          }
+        });
+      } else {
+        translateY.value = withSpring(0, motion.reanimatedSpring.sheet);
+      }
+    });
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdrop.value,
+  }));
+
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
 
   const sheetMaxHeight = isFullscreen
     ? Math.max(320, height - (fullscreenInsetTop + insets.top + FULLSCREEN_INSET_BOTTOM + insets.bottom))
-    : Math.round(height * (isCenteredDialog ? 0.86 : 0.9));
+    : Math.round(height * (isCompactSheet ? 0.65 : isCenteredDialog ? 0.86 : 0.9));
   const sheetMinHeight = isFormSheet && !isCenteredDialog ? Math.min(height * 0.4, 340) : undefined;
   const safeBottom = Math.max(insets.bottom, Platform.OS === 'android' ? 16 : 0);
   const padX = horizontalPadding ?? spacing.xl;
@@ -131,7 +193,7 @@ export function AppBottomSheet({
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={dismissable ? handleClose : undefined}
+      onRequestClose={canDismiss ? handleClose : undefined}
     >
       <RtlModalRoot
         style={{
@@ -141,19 +203,21 @@ export function AppBottomSheet({
         }}
       >
         <Animated.View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: c.overlay,
-            opacity: backdrop,
-          }}
+          style={[
+            {
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: c.overlay,
+            },
+            backdropStyle,
+          ]}
         >
           <Pressable
             style={{ flex: 1 }}
-            onPress={dismissable ? handleClose : undefined}
+            onPress={canDismiss ? handleClose : undefined}
             accessible={false}
           />
         </Animated.View>
@@ -180,7 +244,6 @@ export function AppBottomSheet({
           <Animated.View
             style={[
               {
-                transform: [{ translateY }],
                 width: '100%',
                 alignSelf: 'center',
                 flex: isFullscreen || fillHeight ? 1 : undefined,
@@ -188,25 +251,39 @@ export function AppBottomSheet({
                 maxHeight: sheetMaxHeight,
                 backgroundColor: c.surface,
                 ...(isCenteredDialog
-                  ? { borderRadius: radius.xl, borderWidth: 1 }
-                  : { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderTopWidth: 1 }),
+                  ? { borderRadius: radius.feature, borderWidth: 1 }
+                  : {
+                      borderTopLeftRadius: radius.sheet,
+                      borderTopRightRadius: radius.sheet,
+                      borderTopWidth: 1,
+                    }),
                 borderColor: c.border,
                 overflow: 'hidden',
               },
               elevation(c, 'lg'),
+              sheetAnimatedStyle,
             ]}
           >
-            {dismissable && !isCenteredDialog ? (
-              <View
-                style={{
-                  width: 36,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: c.borderStrong,
-                  alignSelf: 'center',
-                  marginTop: spacing.sm + 2,
-                }}
-              />
+            {canDismiss && !isCenteredDialog ? (
+              <GestureDetector gesture={panGesture}>
+                <View
+                  style={{
+                    width: '100%',
+                    paddingTop: spacing.sm + 2,
+                    paddingBottom: spacing.xs,
+                    alignItems: 'center',
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 40,
+                      height: 4,
+                      borderRadius: radius.pill,
+                      backgroundColor: c.borderStrong,
+                    }}
+                  />
+                </View>
+              </GestureDetector>
             ) : null}
 
             {headerContent ? (
@@ -219,7 +296,7 @@ export function AppBottomSheet({
                   justifyContent: 'space-between',
                   gap: spacing.md,
                   paddingHorizontal: padX,
-                  paddingTop: isCenteredDialog ? spacing.lg : spacing.md,
+                  paddingTop: isCenteredDialog ? spacing.lg : spacing.sm + 2,
                   paddingBottom: spacing.md,
                   borderBottomWidth: 1,
                   borderBottomColor: c.borderSubtle,
@@ -252,16 +329,16 @@ export function AppBottomSheet({
                     </AppText>
                   ) : null}
                 </View>
-                {dismissable ? (
+                {canDismiss ? (
                   <Pressable
                     onPress={handleClose}
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t('Close')}
                     style={({ pressed }) => ({
-                      width: 32,
-                      height: 32,
-                      borderRadius: radius.md,
+                      width: 34,
+                      height: 34,
+                      borderRadius: radius.control,
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: pressed ? c.surfaceElement : c.surfaceMuted,
@@ -269,11 +346,11 @@ export function AppBottomSheet({
                       borderColor: c.borderSubtle,
                     })}
                   >
-                    <MaterialIcons name="close" size={17} color={c.textMuted} />
+                    <AppIcon name="close" size={16} color={c.textMuted} />
                   </Pressable>
                 ) : null}
               </View>
-            ) : dismissable && isCenteredDialog ? (
+            ) : canDismiss && isCenteredDialog ? (
               <View
                 style={{
                   ...flexRow,
@@ -288,9 +365,9 @@ export function AppBottomSheet({
                   accessibilityRole="button"
                   accessibilityLabel={t('Close')}
                   style={({ pressed }) => ({
-                    width: 32,
-                    height: 32,
-                    borderRadius: radius.md,
+                    width: 34,
+                    height: 34,
+                    borderRadius: radius.control,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: pressed ? c.surfaceElement : c.surfaceMuted,
@@ -298,7 +375,7 @@ export function AppBottomSheet({
                     borderColor: c.borderSubtle,
                   })}
                 >
-                  <MaterialIcons name="close" size={17} color={c.textMuted} />
+                  <AppIcon name="close" size={16} color={c.textMuted} />
                 </Pressable>
               </View>
             ) : null}

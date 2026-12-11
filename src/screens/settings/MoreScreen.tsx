@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
-import { AppChip, AppSearchField, AppText as Text } from '@/components/ui';
+import { AppChip, AppIcon, AppSearchField, AppText as Text } from '@/components/ui';
 import { HubGrid } from '@/components/navigation/HubGrid';
 import { buildMobileSidebarMenu } from '@/navigation/buildSidebarMenu';
 import { buildMoreHubGroups } from '@/navigation/moreModuleHub';
@@ -168,7 +167,7 @@ export function MoreScreen({
                 style={({ pressed }) => [styles.quickAction, pressed && { backgroundColor: c.surfaceMuted }]}
                 accessibilityRole="button"
               >
-                <MaterialIcons name="bolt" size={17} color={c.accent} />
+                <AppIcon name="bolt" size={16} color={c.accent} weight="fill" />
                 <Text style={styles.quickActionLabel}>{copy.quickJump}</Text>
               </Pressable>
               {!tablet ? (
@@ -177,7 +176,7 @@ export function MoreScreen({
                   style={({ pressed }) => [styles.quickAction, pressed && { backgroundColor: c.surfaceMuted }]}
                   accessibilityRole="button"
                 >
-                  <MaterialIcons name="menu-open" size={17} color={c.textMuted} />
+                  <AppIcon name="menu-open" size={16} color={c.textMuted} />
                   <Text style={styles.quickActionLabel}>{copy.fullMenu}</Text>
                 </Pressable>
               ) : null}
@@ -226,7 +225,7 @@ export function MoreScreen({
 
           {visibleGroups.length === 0 ? (
             <View style={styles.empty}>
-              <MaterialIcons name="search-off" size={28} color={c.textCaption} />
+              <AppIcon name="search-off" size={28} color={c.textCaption} weight="duotone" />
               <Text style={styles.emptyTitle}>{copy.emptyTitle}</Text>
               <Text style={styles.emptyText}>{copy.emptySub}</Text>
             </View>

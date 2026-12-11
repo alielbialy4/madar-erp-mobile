@@ -139,17 +139,19 @@ import { PrinterDiagnosticsScreen } from '@/screens/settings/PrinterDiagnosticsS
 import { PrintQueueScreen } from '@/screens/settings/PrintQueueScreen';
 import { KitchenRoutingScreen } from '@/screens/settings/KitchenRoutingScreen';
 import { KitchenRoutingFormScreen } from '@/screens/settings/KitchenRoutingFormScreen';
+import { MadarSignatureDesignLabScreen } from '@/screens/dev/MadarSignatureDesignLabScreen';
 import { BarcodePrintInfoScreen } from '@/screens/products/BarcodePrintInfoScreen';
 import { ProductInsightsScreen } from '@/screens/products/ProductInsightsScreen';
 import type { MoreStackParamList } from '@/types/navigation';
-import { rtlStackScreenOptions } from './rtlScreenOptions';
+import { useRtlStackScreenOptions } from './rtlScreenOptions';
 import { GuardedParityModuleScreen, guardMoreScreen } from './moreStackGuards';
 
 const Stack = createNativeStackNavigator<MoreStackParamList>();
 
 export function MoreStack() {
+  const screenOptions = useRtlStackScreenOptions();
   return (
-    <Stack.Navigator screenOptions={rtlStackScreenOptions}>
+    <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="MoreHome" component={MoreScreen} />
       <Stack.Screen name="Customers" component={CustomersScreen} />
       <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
@@ -306,6 +308,9 @@ export function MoreStack() {
       <Stack.Screen name="PrintQueue" component={PrintQueueScreen} />
       <Stack.Screen name="KitchenRouting" component={guardMoreScreen('KitchenRouting', KitchenRoutingScreen)} />
       <Stack.Screen name="KitchenRoutingForm" component={guardMoreScreen('KitchenRoutingForm', KitchenRoutingFormScreen)} />
+      {__DEV__ ? (
+        <Stack.Screen name="MadarSignatureDesignLab" component={MadarSignatureDesignLabScreen} />
+      ) : null}
       <Stack.Screen name="ParityModule" component={GuardedParityModuleScreen} />
     </Stack.Navigator>
   );

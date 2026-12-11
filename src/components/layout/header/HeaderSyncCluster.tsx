@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useToast } from '@/components/feedback';
 import { FailedPosOrdersSheet } from './FailedPosOrdersSheet';
@@ -37,7 +37,7 @@ function MenuRow({
   tone,
 }: {
   label: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   onPress: () => void;
   disabled?: boolean;
   badge?: number;
@@ -57,12 +57,12 @@ function MenuRow({
         },
       ]}
     >
-      <MaterialIcons name={icon} size={18} color={color} />
+      <AppIcon name={icon} size={18} color={color} />
       <AppText style={[styles.menuLabel, { color }]} numberOfLines={1}>
         {label}
       </AppText>
       {badge && badge > 0 ? (
-        <AppText style={[styles.menuBadge, { color: c.warning }]}>{badge > 99 ? '99+' : badge}</AppText>
+        <AppText numeric style={[styles.menuBadge, { color: c.warning }]}>{badge > 99 ? '99+' : badge}</AppText>
       ) : null}
     </Pressable>
   );
@@ -122,9 +122,7 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
 
   const openMenu = () => setMenuOpen(true);
 
-  const syncIcon: keyof typeof MaterialIcons.glyphMap = attention.hasFailuresOrConflicts
-    ? 'warning-amber'
-    : 'sync';
+  const syncIcon = attention.hasFailuresOrConflicts ? 'warning-amber' : 'sync';
 
   return (
     <>
@@ -163,9 +161,9 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
               {syncing ? (
                 <ActivityIndicator size="small" color={c.textMuted} />
               ) : (
-                <MaterialIcons
+                <AppIcon
                   name={syncIcon}
-                  size={18}
+                  size={17}
                   color={attention.hasFailuresOrConflicts ? c.warning : c.text}
                 />
               )}
@@ -173,7 +171,7 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
                 {syncing ? '…' : t('header.syncNow')}
               </AppText>
               {attention.attentionCount > 0 ? (
-                <AppText style={[styles.count, { color: c.warning }]}>
+                <AppText numeric style={[styles.count, { color: c.warning }]}>
                   {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
                 </AppText>
               ) : null}
@@ -185,7 +183,7 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
               accessibilityLabel={t('header.syncMenuAriaLabel')}
               style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: c.surfaceMuted }]}
             >
-              <MaterialIcons name="expand-more" size={18} color={c.textMuted} />
+              <AppIcon name="expand-more" size={15} color={c.textMuted} />
             </Pressable>
           </>
         ) : (
@@ -199,14 +197,14 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
             {syncing ? (
               <ActivityIndicator size="small" color={c.textMuted} />
             ) : (
-              <MaterialIcons
+              <AppIcon
                 name={syncIcon}
-                size={18}
+                size={17}
                 color={attention.hasFailuresOrConflicts ? c.warning : c.text}
               />
             )}
             {attention.attentionCount > 0 ? (
-              <AppText style={[styles.count, { color: c.warning }]}>
+              <AppText numeric style={[styles.count, { color: c.warning }]}>
                 {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
               </AppText>
             ) : null}

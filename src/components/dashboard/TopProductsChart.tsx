@@ -54,18 +54,18 @@ export function TopProductsChart({ products }: Props) {
               const name = String(p.product_name ?? p.name ?? '—');
               return (
                 <View key={`${name}-${i}`} style={styles.row}>
-                  <View style={[styles.rank, { backgroundColor: c.surface, borderColor: c.border }]}>
-                    <Text style={[styles.rankText, { color: c.textMuted }]}>{i + 1}</Text>
+                  <View style={[styles.rank, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                    <Text numeric style={[styles.rankText, { color: c.textMuted }]}>{i + 1}</Text>
                   </View>
                   <View style={styles.rowBody}>
                     <View style={[styles.nameRow, flexRow]}>
                       <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
                         {name}
                       </Text>
-                      <Text style={[styles.qty, { color: c.text }]}>{numberText(qty)}</Text>
+                      <Text numeric style={[styles.qty, { color: c.text }]}>{numberText(qty)}</Text>
                     </View>
                     <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}>
-                      <View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.primary }]} />
+                      <View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.chartPrimary }]} />
                     </View>
                   </View>
                 </View>
@@ -85,8 +85,8 @@ export function TopProductsChart({ products }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
+    borderWidth: 1,
     padding: spacing.md,
     width: '100%',
     overflow: 'hidden',

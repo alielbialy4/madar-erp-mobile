@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { drawerShellLtr, isRtl, sidebarAreaRtl } from '@/constants/layout';
 import { RtlModalRoot } from '@/components/layout/RtlModalRoot';
 import { slideInX } from '@/utils/animations';
@@ -118,7 +118,7 @@ export function Sidebar({
                   ]}
                   hitSlop={8}
                 >
-                  <MaterialIcons name="close" size={18} color={c.sidebarForeground} />
+                  <AppIcon name="close" size={17} color={c.sidebarForeground} />
                 </Pressable>
               }
             />

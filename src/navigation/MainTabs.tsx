@@ -11,6 +11,7 @@ import { PersistentTabletSidebar } from '@/components/layout/PersistentTabletSid
 import { Navbar } from '@/components/layout/Navbar';
 import { ImmersiveExitChip } from '@/components/layout/header';
 import { PremiumBottomNav } from '@/components/navigation/PremiumBottomNav';
+import { TabletNavigationRail } from '@/components/navigation/TabletNavigationRail';
 import { CommandPalette } from '@/components/navigation/CommandPalette';
 import { navigateSidebarAction } from './sidebarNavigation';
 import { sidebarActionKey } from './sidebarNavMap';
@@ -20,12 +21,6 @@ import { findCatalogEntry, flattenNavCatalog } from './navCatalog';
 import { NavShellProvider } from './NavShellContext';
 import { isPosFullscreen } from './posFullscreen';
 import { contentAreaRtl, flexRow, isRtl, tabletShellRow } from '@/constants/layout';
-import {
-  BOTTOM_NAV_HEIGHT,
-  TAB_BAR_FLOAT_GAP,
-  TAB_BAR_MIN_BOTTOM_INSET,
-} from '@/constants/tabBar';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -42,10 +37,16 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export function MainTabs() {
   const c = useColors();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
-  const sceneBottomPad = isTablet ? 0 : BOTTOM_NAV_HEIGHT + TAB_BAR_FLOAT_GAP + Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_INSET);
+  /**
+   * MADAR SIGNATURE 3-Tier Adaptive Navigation:
+   * - Compact (< 768): Floating Deep Navy Bottom Dock + slide-over drawer
+   * - Medium (768..1079) or Collapsed Large (>= 1080): 76px Deep Navy Navigation Rail
+   * - Expanded (>= 1080): 256px Persistent Deep Navy Sidebar
+   */
+  const usesSideNav = width >= 768;
+  const canExpandSidebarInline = width >= 1080;
+
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const language = useLocaleStore((s) => s.language);
@@ -90,7 +91,11 @@ export function MainTabs() {
   const posFullscreen = isPosFullscreen(activeTab);
   const immersive = useImmersiveStore((s) => s.enabled);
   const hideNavbar = posFullscreen || immersive;
-  const showTabletSidebar = isTablet && !posFullscreen && !immersive && !tabletSidebarCollapsed;
+  const showPersistentSidebar =
+    canExpandSidebarInline && !posFullscreen && !immersive && !tabletSidebarCollapsed;
+  const showNavigationRail =
+    usesSideNav && !posFullscreen && !immersive && (!canExpandSidebarInline || tabletSidebarCollapsed);
+  const hasPersistentSideChrome = showPersistentSidebar || showNavigationRail;
 
   useEffect(() => {
     return registerScopeResetListener(() => {
@@ -100,12 +105,12 @@ export function MainTabs() {
   }, []);
 
   useEffect(() => {
-    if (!isTablet) setTabletSidebarCollapsed(false);
-  }, [isTablet]);
+    if (!canExpandSidebarInline) setTabletSidebarCollapsed(false);
+  }, [canExpandSidebarInline]);
 
   useEffect(() => {
-    if (showTabletSidebar) setSidebarOpen(false);
-  }, [showTabletSidebar]);
+    if (showPersistentSidebar) setSidebarOpen(false);
+  }, [showPersistentSidebar]);
 
   const menu = useMemo(
     () => buildMobileSidebarMenu(isSuperAdmin, (perm) => hasPermission(user, perm), viewMode, (feature) => hasFeature(user, feature), language),
@@ -197,7 +202,7 @@ export function MainTabs() {
   const shellActions = useMemo(
     () => ({
       openDrawer: () => {
-        if (isTablet) {
+        if (canExpandSidebarInline) {
           setTabletSidebarCollapsed(false);
           setSidebarOpen(false);
         } else {
@@ -209,45 +214,54 @@ export function MainTabs() {
         handleSidebarNavigate(action);
       },
     }),
-    [handleSidebarNavigate, isTablet],
+    [canExpandSidebarInline, handleSidebarNavigate],
   );
 
   const handleMenuPress = React.useCallback(() => {
-    if (isTablet) {
+    if (canExpandSidebarInline) {
       setTabletSidebarCollapsed((collapsed) => !collapsed);
       setSidebarOpen(false);
       return;
     }
     setSidebarOpen(true);
-  }, [isTablet]);
+  }, [canExpandSidebarInline]);
+
+  const handleRailExpandOrOpenDrawer = React.useCallback(() => {
+    if (canExpandSidebarInline) {
+      setTabletSidebarCollapsed(false);
+      setSidebarOpen(false);
+      return;
+    }
+    setSidebarOpen(true);
+  }, [canExpandSidebarInline]);
 
   const menuA11yLabel = useMemo(() => {
     if (language.startsWith('fr')) {
-      return isTablet
+      return canExpandSidebarInline
         ? tabletSidebarCollapsed
           ? 'Afficher la barre latérale'
           : 'Masquer la barre latérale'
         : 'Ouvrir le menu';
     }
     if (language.startsWith('en')) {
-      return isTablet
+      return canExpandSidebarInline
         ? tabletSidebarCollapsed
           ? 'Show sidebar'
           : 'Hide sidebar'
         : 'Open menu';
     }
-    return isTablet
+    return canExpandSidebarInline
       ? tabletSidebarCollapsed
         ? 'إظهار القائمة الجانبية'
         : 'إخفاء القائمة الجانبية'
       : 'فتح القائمة';
-  }, [isTablet, language, tabletSidebarCollapsed]);
+  }, [canExpandSidebarInline, language, tabletSidebarCollapsed]);
 
   return (
     <NavShellProvider value={shellActions}>
-      <View style={[styles.shell, { backgroundColor: c.background }]}>
-        <View style={showTabletSidebar ? [styles.tabletShellRow, !isRtl && styles.tabletShellRowLtr] : styles.mainRow}>
-          <View style={[styles.mainContent, showTabletSidebar ? contentAreaRtl : undefined]}>
+      <View style={[styles.shell, { backgroundColor: c.canvas }]}>
+        <View style={hasPersistentSideChrome ? [styles.tabletShellRow, !isRtl && styles.tabletShellRowLtr] : styles.mainRow}>
+          <View style={[styles.mainContent, hasPersistentSideChrome ? contentAreaRtl : undefined]}>
             {!hideNavbar ? (
               <Navbar
                 onMenuPress={handleMenuPress}
@@ -255,47 +269,61 @@ export function MainTabs() {
                 onOpenCommandPalette={() => setCommandOpen(true)}
                 activeTab={activeTab}
                 menuAccessibilityLabel={menuA11yLabel}
+                sideChromeWidth={showPersistentSidebar ? 256 : showNavigationRail ? 76 : 0}
               />
             ) : null}
             <ImmersiveExitChip />
             <Tab.Navigator
-          screenListeners={tabScreenListeners}
-          tabBar={isTablet ? () => null : (props) => <PremiumBottomNav {...props} />}
-          screenOptions={{
-            headerShown: false,
-            tabBarShowLabel: false,
-            tabBarHideOnKeyboard: true,
-            lazy: true,
-            freezeOnBlur: true,
-            sceneStyle: { flex: 1, minHeight: 0, overflow: 'hidden' },
-          }}
-          detachInactiveScreens
-        >
-          <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ tabBarLabel: 'الرئيسية' }} />
-          {canAccessPosTab ? (
-            <Tab.Screen name="POSTab" component={POSStack} options={{ tabBarLabel: 'نقطة البيع' }} />
-          ) : null}
-          {canAccessProductsTab ? (
-            <Tab.Screen name="ProductsTab" component={ProductsStack} options={{ tabBarLabel: 'المنتجات' }} />
-          ) : null}
-          {canAccessSalesTab ? (
-            <Tab.Screen name="SalesTab" component={SalesStack} options={{ tabBarLabel: 'المبيعات' }} />
-          ) : null}
-          <Tab.Screen
-            name="MoreTab"
-            component={MoreStack}
-            options={{ tabBarLabel: 'المزيد' }}
-            listeners={({ navigation }) => ({
-              tabPress: () => {
-                popTabStackToRoot(navigation, 'MoreTab', 'MoreHome');
-              },
-            })}
-          />
+              screenListeners={tabScreenListeners}
+              tabBar={usesSideNav ? () => null : (props) => <PremiumBottomNav {...props} />}
+              screenOptions={{
+                headerShown: false,
+                tabBarShowLabel: false,
+                tabBarHideOnKeyboard: true,
+                lazy: true,
+                freezeOnBlur: true,
+                sceneStyle: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: c.canvas },
+              }}
+              detachInactiveScreens
+            >
+              <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ tabBarLabel: 'الرئيسية' }} />
+              {canAccessPosTab ? (
+                <Tab.Screen name="POSTab" component={POSStack} options={{ tabBarLabel: 'نقطة البيع' }} />
+              ) : null}
+              {canAccessProductsTab ? (
+                <Tab.Screen name="ProductsTab" component={ProductsStack} options={{ tabBarLabel: 'المنتجات' }} />
+              ) : null}
+              {canAccessSalesTab ? (
+                <Tab.Screen name="SalesTab" component={SalesStack} options={{ tabBarLabel: 'المبيعات' }} />
+              ) : null}
+              <Tab.Screen
+                name="MoreTab"
+                component={MoreStack}
+                options={{ tabBarLabel: 'المزيد' }}
+                listeners={({ navigation }) => ({
+                  tabPress: () => {
+                    popTabStackToRoot(navigation, 'MoreTab', 'MoreHome');
+                  },
+                })}
+              />
             </Tab.Navigator>
           </View>
-          {showTabletSidebar ? (
+          {showPersistentSidebar ? (
             <PersistentTabletSidebar
               activeRoute={activeSidebarRoute}
+              onNavigate={handleSidebarNavigate}
+              onOpenCommandPalette={() => setCommandOpen(true)}
+              onCollapseToRail={() => setTabletSidebarCollapsed(true)}
+            />
+          ) : showNavigationRail ? (
+            <TabletNavigationRail
+              activeTab={activeTab}
+              activeRoute={activeSidebarRoute}
+              canAccessPosTab={canAccessPosTab}
+              canAccessProductsTab={canAccessProductsTab}
+              canAccessSalesTab={canAccessSalesTab}
+              canExpandInline={canExpandSidebarInline}
+              onExpandOrOpenDrawer={handleRailExpandOrOpenDrawer}
               onNavigate={handleSidebarNavigate}
               onOpenCommandPalette={() => setCommandOpen(true)}
             />

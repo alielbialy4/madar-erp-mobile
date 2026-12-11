@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, ViewStyle } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -8,6 +8,7 @@ import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import { AppText } from './AppText';
 import { AppBadge } from './AppBadge';
+import { AppIcon } from './AppIcon';
 import { PressableScale } from './PressableScale';
 import { chevronForwardIcon } from '@/utils/rtl';
 
@@ -19,7 +20,7 @@ type Props = {
   meta?: string;
   metric?: string;
   metricLabel?: string;
-  leadingIcon?: keyof typeof MaterialIcons.glyphMap;
+  leadingIcon?: keyof typeof MaterialIcons.glyphMap | string;
   leading?: React.ReactNode;
   badgeLabel?: string;
   badgeTone?: 'default' | 'success' | 'warning' | 'danger' | 'info';
@@ -43,65 +44,86 @@ export function AppDomainCard({
   style,
 }: Props) {
   const c = useColors();
-  const styles = useMemo(() => StyleSheet.create({
-    card: {
-      borderRadius: 0,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
-      backgroundColor: c.surface,
-      paddingHorizontal: spacing.md,
-      paddingVertical: variant === 'compact' ? spacing.sm : spacing.md,
-      gap: spacing.sm,
-    },
-    row: { ...flexRow, alignItems: 'center', gap: spacing.md },
-    iconWrap: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.control,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'transparent',
-    },
-    body: { flex: 1, gap: 2 },
-    title: {
-      ...textStart,
-      color: c.text,
-      fontSize: variant === 'compact' ? typography.rowSecondary : typography.rowPrimary,
-      fontFamily: fonts.medium,
-      fontWeight: '600',
-    },
-    subtitle: { ...textStart, color: c.textMuted, fontSize: typography.rowSecondary },
-    meta: { ...textStart, color: c.textCaption, fontSize: typography.metadata },
-    metricRow: { ...flexRow, alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
-    metricValue: {
-      ...textStart,
-      color: c.text,
-      fontSize: variant === 'metric' ? typography.financialValue : typography.rowPrimary,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      fontVariant: ['tabular-nums'],
-    },
-    metricLabel: { ...textStart, color: c.textMuted, fontSize: typography.tiny },
-    trailing: { alignItems: 'flex-end', gap: spacing.xs },
-  }), [c, variant]);
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        card: {
+          borderRadius: 0,
+          borderBottomWidth: 1,
+          borderBottomColor: c.borderSubtle,
+          backgroundColor: c.surface,
+          paddingHorizontal: spacing.lg,
+          paddingVertical: variant === 'compact' ? spacing.sm + 2 : spacing.md + 2,
+          gap: spacing.sm,
+        },
+        row: { ...flexRow, alignItems: 'center', gap: spacing.md },
+        iconWrap: {
+          width: 38,
+          height: 38,
+          borderRadius: radius.control,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: c.selectedSurface,
+          borderWidth: 1,
+          borderColor: c.softPrimaryBorder,
+        },
+        body: { flex: 1, gap: 2, minWidth: 0 },
+        title: {
+          ...textStart,
+          color: c.text,
+          fontSize: variant === 'compact' ? typography.body : typography.rowPrimary,
+          lineHeight: 22,
+          fontFamily: fonts.bold,
+          fontWeight: '700',
+        },
+        subtitle: { ...textStart, color: c.textMuted, fontSize: typography.rowSecondary, lineHeight: 19 },
+        meta: { ...textStart, color: c.textCaption, fontSize: typography.metadata, lineHeight: 18 },
+        metricRow: { ...flexRow, alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
+        metricValue: {
+          color: c.text,
+          fontSize: variant === 'metric' ? typography.financialValue : typography.rowPrimary,
+          fontFamily: fonts.numericBold,
+          fontWeight: '700',
+          fontVariant: ['tabular-nums'],
+        },
+        metricLabel: { ...textStart, color: c.textMuted, fontSize: typography.tiny },
+        trailing: { alignItems: 'flex-end', gap: spacing.xs, flexShrink: 0 },
+      }),
+    [c, variant],
+  );
 
   const inner = (
     <View style={[styles.card, style]}>
       <View style={styles.row}>
-        {leading ?? (leadingIcon ? (
-          <View style={styles.iconWrap}>
-            <MaterialIcons name={leadingIcon} size={variant === 'compact' ? 18 : 20} color={c.accent} />
-          </View>
-        ) : null)}
+        {leading ??
+          (leadingIcon ? (
+            <View style={styles.iconWrap}>
+              <AppIcon name={String(leadingIcon)} size={variant === 'compact' ? 18 : 20} color={c.accent} weight="duotone" />
+            </View>
+          ) : null)}
         <View style={styles.body}>
-          <AppText style={styles.title} numberOfLines={2}>{title}</AppText>
-          {subtitle ? <AppText style={styles.subtitle} numberOfLines={2}>{subtitle}</AppText> : null}
-          {meta ? <AppText style={styles.meta} numberOfLines={1}>{meta}</AppText> : null}
+          <AppText style={styles.title} numberOfLines={2}>
+            {title}
+          </AppText>
+          {subtitle ? (
+            <AppText style={styles.subtitle} numberOfLines={2}>
+              {subtitle}
+            </AppText>
+          ) : null}
+          {meta ? (
+            <AppText style={styles.meta} numberOfLines={1}>
+              {meta}
+            </AppText>
+          ) : null}
         </View>
         <View style={styles.trailing}>
-          {metric ? <AppText style={styles.metricValue}>{metric}</AppText> : null}
+          {metric ? (
+            <AppText numeric style={styles.metricValue}>
+              {metric}
+            </AppText>
+          ) : null}
           {badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone} /> : null}
-          {onPress ? <MaterialIcons name={chevronForwardIcon()} size={20} color={c.textCaption} /> : null}
+          {onPress ? <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} weight="bold" /> : null}
         </View>
       </View>
       {metricLabel ? (

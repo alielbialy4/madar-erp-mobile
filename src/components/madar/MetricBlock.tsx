@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { FinancialValue } from './FinancialValue';
 import { useColors } from '@/hooks/useColors';
@@ -21,7 +21,7 @@ export type MetricBlockProps = {
   deltaUp?: boolean;
   level?: MetricBlockLevel;
   tone?: 'neutral' | 'positive' | 'negative' | 'warning' | 'info';
-  icon?: keyof typeof MaterialIcons.glyphMap;
+  icon?: string;
   style?: ViewStyle;
 };
 
@@ -101,10 +101,11 @@ export function MetricBlock({
               },
             ]}
           >
-            <MaterialIcons
+            <AppIcon
               name={deltaUp !== false ? 'trending-up' : 'trending-down'}
               size={12}
               color={deltaUp !== false ? c.success : c.danger}
+              weight="bold"
             />
             <AppText
               numeric
@@ -120,7 +121,7 @@ export function MetricBlock({
           </View>
         ) : icon ? (
           <View style={[styles.iconWell, { backgroundColor: softBg, borderColor: softBorder }]}>
-            <MaterialIcons name={icon} size={16} color={cue} />
+            <AppIcon name={icon} size={16} color={cue} weight="duotone" />
           </View>
         ) : null}
       </View>

@@ -6,8 +6,8 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -83,10 +83,11 @@ function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: Branc
           },
         ]}
       >
-        <MaterialIcons
+        <AppIcon
           name={icon}
           size={HEADER_CHROME.sheetIconSize}
           color={selected ? c.primarySoftForeground : c.textMuted}
+          weight={selected ? 'fill' : 'regular'}
         />
       </View>
       <View style={styles.sheetCopy}>
@@ -99,7 +100,7 @@ function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: Branc
           </AppText>
         ) : null}
       </View>
-      {selected ? <MaterialIcons name="check" size={20} color={c.primarySoftForeground} /> : null}
+      {selected ? <AppIcon name="check" size={18} color={c.primarySoftForeground} weight="bold" /> : null}
     </Pressable>
   );
 }
@@ -115,9 +116,12 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const { width } = useWindowDimensions();
   const showSubtitle = density === 'pill' && width >= 1320;
   const iconOnly = density === 'icon';
+  const compactPhonePill = density === 'pill' && width < 520;
   const pillWidth =
     density === 'pill'
-      ? Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.16)))
+      ? compactPhonePill
+        ? Math.min(156, Math.max(116, Math.round(width * 0.36)))
+        : Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.16)))
       : undefined;
 
   const user = useAuthStore((s) => s.user);
@@ -210,16 +214,17 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
       {busy ? (
         <ActivityIndicator size="small" color={c.icon} />
       ) : (
-        <MaterialIcons
+        <AppIcon
           name={iconName}
-          size={iconOnly ? HEADER_CHROME.actionIconSize : HEADER_CHROME.pillIconSize}
+          size={iconOnly ? HEADER_CHROME.actionIconSize - 1 : HEADER_CHROME.pillIconSize}
           color={
             wellTransparent
               ? c.icon
               : isGlobal
-                ? c.textMuted
+                ? c.accent
                 : c.primarySoftForeground
           }
+          weight={isGlobal ? 'regular' : 'fill'}
         />
       )}
     </View>
@@ -235,7 +240,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
           <AppText style={[styles.pillTitle, { color: c.text }]} numberOfLines={1}>
             {branchName}
           </AppText>
-          {branchCode ? (
+          {branchCode && !compactPhonePill ? (
             <View style={[styles.codeChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
               <AppText style={[styles.codeChipText, { color: c.textMuted }]} numberOfLines={1}>
                 {branchCode}
@@ -250,9 +255,9 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         ) : null}
       </View>
       {multi && !busy ? (
-        <MaterialIcons
+        <AppIcon
           name={open ? 'expand-less' : 'expand-more'}
-          size={16}
+          size={14}
           color={c.textCaption}
         />
       ) : null}
@@ -296,7 +301,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
       <AppBottomSheet visible={open} onClose={handleClose} title={t('Switch branch')} size="form" dismissable={!switching}>
         {branches.length > 5 ? (
           <View style={[styles.searchBox, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
-            <MaterialIcons name="search" size={18} color={c.textMuted} />
+            <AppIcon name="search" size={17} color={c.textMuted} />
             <AppTextInput
               value={search}
               onChangeText={setSearch}

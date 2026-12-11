@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text } from '@/components/ui/AppText';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppTextInput } from '@/components/ui/AppTextInput';
 import { spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
@@ -189,7 +189,7 @@ export function SidebarPanel({
       {/* Dark Translucent Sidebar Search + Command Palette Shortcut */}
       <View style={styles.searchRow}>
         <View style={styles.searchField}>
-          <MaterialIcons name="search" size={16} color={muted} />
+          <AppIcon name="search" size={16} color={muted} />
           <AppTextInput
             value={search}
             onChangeText={setSearch}
@@ -205,7 +205,7 @@ export function SidebarPanel({
               accessibilityRole="button"
               accessibilityLabel={t('Clear')}
             >
-              <MaterialIcons name="close" size={15} color={muted} />
+              <AppIcon name="close" size={15} color={muted} />
             </Pressable>
           ) : null}
         </View>
@@ -222,7 +222,7 @@ export function SidebarPanel({
               },
             ]}
           >
-            <MaterialIcons name="bolt" size={17} color={accent} />
+            <AppIcon name="bolt" size={17} color={accent} weight="fill" />
           </Pressable>
         ) : null}
       </View>
@@ -328,7 +328,7 @@ function FooterIcon({
   onPress,
   accessibilityLabel,
 }: {
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: string;
   fg: string;
   danger?: boolean;
   onPress: () => void;
@@ -353,7 +353,7 @@ function FooterIcon({
         },
       ]}
     >
-      <MaterialIcons name={icon} size={17} color={fg} />
+      <AppIcon name={icon} size={17} color={fg} />
     </Pressable>
   );
 }

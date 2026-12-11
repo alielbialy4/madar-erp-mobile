@@ -6,7 +6,7 @@ import { PartialRefundScreen } from '@/screens/refunds/PartialRefundScreen';
 import { RefundsScreen } from '@/screens/refunds/RefundsScreen';
 import { withViewModeGuard } from '@/components/security/withViewModeGuard';
 import type { SalesStackParamList } from '@/types/navigation';
-import { rtlStackScreenOptions } from './rtlScreenOptions';
+import { useRtlStackScreenOptions } from './rtlScreenOptions';
 
 const Stack = createNativeStackNavigator<SalesStackParamList>();
 const GuardedSalesHome = withViewModeGuard(SalesScreen, ['branch']);
@@ -15,8 +15,9 @@ const GuardedPartialRefund = withViewModeGuard(PartialRefundScreen, ['branch']);
 const GuardedRefunds = withViewModeGuard(RefundsScreen, ['branch']);
 
 export function SalesStack() {
+  const screenOptions = useRtlStackScreenOptions();
   return (
-    <Stack.Navigator screenOptions={rtlStackScreenOptions}>
+    <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="SalesHome" component={GuardedSalesHome} />
       <Stack.Screen name="SaleDetail" component={GuardedSaleDetail} />
       <Stack.Screen name="PartialRefund" component={GuardedPartialRefund} />

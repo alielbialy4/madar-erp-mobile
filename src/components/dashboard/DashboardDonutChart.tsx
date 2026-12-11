@@ -22,7 +22,7 @@ export function DashboardDonutChart({ title, hint, data, centerLabel, centerValu
       <View style={[styles.surface, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}> 
         {centerValue || centerLabel ? (
           <View style={[styles.summary, { borderBottomColor: c.borderSubtle }]}> 
-            {centerValue ? <Text style={[styles.summaryValue, { color: c.text }]}>{centerValue}</Text> : null}
+            {centerValue ? <Text numeric style={[styles.summaryValue, { color: c.text }]}>{centerValue}</Text> : null}
             {centerLabel ? <Text style={[styles.summaryLabel, { color: c.textMuted }]}>{centerLabel}</Text> : null}
           </View>
         ) : null}
@@ -38,8 +38,8 @@ export function DashboardDonutChart({ title, hint, data, centerLabel, centerValu
               <View key={`${item.label}-${index}`} style={[styles.row, index < data.length - 1 && { borderBottomColor: c.borderSubtle, borderBottomWidth: StyleSheet.hairlineWidth }]}> 
                 <View style={[styles.dot, { backgroundColor: item.color }]} />
                 <Text style={[styles.label, { color: c.text }]} numberOfLines={1}>{item.label}</Text>
-                <Text style={[styles.rawValue, { color: c.textMuted }]}>{item.value}</Text>
-                <Text style={[styles.percent, { color: c.text }]}>{percent}%</Text>
+                <Text numeric style={[styles.rawValue, { color: c.textMuted }]}>{item.value}</Text>
+                <Text numeric style={[styles.percent, { color: c.text }]}>{percent}%</Text>
               </View>
             );
           })}
@@ -50,7 +50,7 @@ export function DashboardDonutChart({ title, hint, data, centerLabel, centerValu
 }
 
 const styles = StyleSheet.create({
-  surface: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  surface: { borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
   summary: { ...flexRow, alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.md, padding: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
   summaryValue: { fontFamily: fonts.extraBold, fontSize: typography.cardTitle },
   summaryLabel: { ...textStart, flex: 1, fontFamily: fonts.medium, fontSize: typography.caption },

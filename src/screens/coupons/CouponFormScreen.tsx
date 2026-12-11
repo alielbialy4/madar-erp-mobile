@@ -6,7 +6,7 @@ import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } fr
 import { AppAmountInput, AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
-import { hasPermission } from '@/utils/permissions';
+import { hasFeature, hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
@@ -18,7 +18,7 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
   const branches = useBranchStore((s) => s.branches);
   const branch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
-  const canManage = hasPermission(user, ['manage_coupons', 'manage_settings']);
+  const canManage = hasPermission(user, 'manage_coupons') && hasFeature(user, 'coupons');
   const toast = useToast();
 
   const [loading, setLoading] = useState(Boolean(id));

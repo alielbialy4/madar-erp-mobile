@@ -65,19 +65,30 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const language = useLocaleStore((state) => state.language);
   const setLanguage = useLocaleStore((state) => state.setLanguage);
   const l = PREF_LABELS[language === 'en' ? 'en' : language === 'fr' ? 'fr' : 'ar'];
-  const canDiagnostics = hasPermission(user, 'view_activity_logs');
-  const canUsers = hasPermission(user, 'manage_users');
+  const canDiagnostics = hasPermission(user, ['view_activity_logs', 'access_admin_routes']);
+  const canUsers = hasPermission(user, ['manage_users', 'manage_employees']);
   const canBranches =
     (hasPermission(user, 'manage_branches') || canUseGlobalView(user)) &&
     (viewMode === 'global' || canUseGlobalView(user));
   const canSalesChannels = hasPermission(user, 'manage_sales_channels') && hasFeature(user, 'sales_channels');
   const canTenantSettings = hasPermission(user, ['manage_settings', 'manage_branches', 'access_admin_routes']);
   const canActivityLogs = hasPermission(user, 'view_activity_logs');
-  const canImportExport = hasPermission(user, ['import_data', 'export_data', 'manage_settings']);
-  const canBackup = hasPermission(user, 'manage_settings') && viewMode === 'global';
+  const canImportExport = hasPermission(user, [
+    'manage_categories',
+    'manage_products',
+    'manage_customers',
+    'manage_suppliers',
+    'manage_expenses',
+    'manage_inventory',
+    'manage_purchases',
+    'import_data',
+    'export_data',
+    'access_admin_routes',
+  ]);
+  const canBackup = hasPermission(user, 'manage_backups') && viewMode === 'global';
   const canCoupons = hasPermission(user, 'manage_coupons') && hasFeature(user, 'coupons');
-  const canPromotions = hasPermission(user, 'manage_promotions') && hasFeature(user, 'promotions');
-  const canGiftCards = hasPermission(user, 'manage_gift_cards') && hasFeature(user, 'gift_cards');
+  const canPromotions = hasPermission(user, 'manage_promotions');
+  const canGiftCards = hasPermission(user, 'manage_gift_cards');
   const [branchMode, setBranchMode] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [editingPassword, setEditingPassword] = useState(false);

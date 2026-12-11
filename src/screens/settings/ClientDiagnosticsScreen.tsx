@@ -120,8 +120,8 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
   const isGlobalView = viewMode === 'global';
-  const canView = hasPermission(user, 'view_activity_logs');
-  const canManage = hasPermission(user, ['manage_settings', 'access_admin_routes']);
+  const canView = hasPermission(user, ['view_activity_logs', 'access_admin_routes']);
+  const canManage = hasPermission(user, 'access_admin_routes');
 
   const [supportCode, setSupportCode] = useState('');
   const [codeFilter, setCodeFilter] = useState('');

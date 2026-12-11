@@ -40,7 +40,6 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [type, setType] = useState<string>('subtraction');
   const [reason, setReason] = useState<string>('damage');
-  const [notes, setNotes] = useState<string>('');
   const [items, setItems] = useState<AdjustmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,7 +156,6 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
         warehouse_id: warehouseId,
         type,
         reason,
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
         items: items.map((i) => ({
           product_id: i.product_id,
           quantity: Number(i.quantity),
@@ -255,13 +253,6 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
             <AppSelect label="المخزن" value={warehouseId} options={warehouses} onChange={handleWarehouseChange} />
             <AppSelect label="النوع" value={type} options={typeOptions} onChange={setType} />
             <AppSelect label="السبب" value={reason} options={reasonOptions} onChange={setReason} />
-            <AppInput
-              label="ملاحظات (اختياري)"
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              placeholder="ملاحظات توضيحية حول التسوية..."
-            />
           </FormSection>
 
           <FormSection title="إضافة الأصناف" subtitle="ابحث ثم اضغط لإضافة الصنف إلى المسودة" icon="search">
@@ -300,7 +291,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
                         onChangeText={(v) =>
                           setItems(items.map((row, i) => (i === index ? { ...row, quantity: v } : row)))
                         }
-                        keyboardType="numeric"
+                        keyboardType="decimal-pad"
                         error={Number(item.quantity) > 0 ? undefined : 'أدخل كمية أكبر من صفر'}
                       />
                     </View>
@@ -311,7 +302,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
                         onChangeText={(v) =>
                           setItems(items.map((row, i) => (i === index ? { ...row, unit_cost: v } : row)))
                         }
-                        keyboardType="numeric"
+                        keyboardType="decimal-pad"
                         error={Number(item.unit_cost) >= 0 ? undefined : 'لا يمكن أن تكون التكلفة سالبة'}
                       />
                     </View>

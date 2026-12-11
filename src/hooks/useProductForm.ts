@@ -72,6 +72,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [brand, setBrand] = useState('');
   const [barcodes, setBarcodes] = useState<string[]>(['']);
   const [costPrice, setCostPrice] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
@@ -252,7 +253,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
           loadedRole === 'semi_finished' &&
           !Boolean(p.is_sellable) &&
           !(Array.isArray(p.option_groups) && p.option_groups.length > 0);
-        const loadedIsRaw = Boolean(initialRawMaterial) || isPureRawRole || isUnsellableSemi;
+        const loadedIsRaw = isPureRawRole || isUnsellableSemi;
         setRawMaterialMode(loadedIsRaw);
         setProductRole(loadedRole);
         setIsSellable(p.is_sellable ?? (loadedRole !== 'service' && !isPureRawRole));
@@ -261,6 +262,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         setName(p.name);
         setDescription(p.description ?? '');
         setCategoryId(p.category_id != null ? String(p.category_id) : null);
+        setBrand(p.brand != null ? String(p.brand) : '');
         const specs = p.specs && typeof p.specs === 'object' ? (p.specs as Record<string, unknown>) : {};
         setExistingSpecs(specs);
         setTrackBatch(Boolean(p.track_batch));
@@ -412,15 +414,21 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
 
       const normalizedGroups = rawMaterialMode ? [] : optionGroups.filter((g) => g.title.trim());
       const priceIsDefinedByOption = normalizedGroups.some((group) => group.price_behavior === 'defines_base_price');
+      const effectiveIsSellable = rawMaterialMode
+        ? productRole === 'semi_finished'
+          ? Boolean(isSellable)
+          : false
+        : Boolean(isSellable);
 
       return {
         name: name.trim(),
         description: description.trim() || undefined,
         category_id: categoryId ? Number(categoryId) : null,
+        brand: rawMaterialMode ? (specBrand.trim() || null) : (brand.trim() || null),
         barcodes: cleanBarcodes,
         barcode: cleanBarcodes[0],
         cost_price: Number(costPrice) || 0,
-        selling_price: rawMaterialMode || priceIsDefinedByOption ? 0 : Number(sellingPrice) || 0,
+        selling_price: (!effectiveIsSellable && rawMaterialMode) || priceIsDefinedByOption ? 0 : Number(sellingPrice) || 0,
         min_stock_alert: isStockMode ? Number(minStockAlert) || 0 : 0,
         inventory_mode: effectiveInventoryMode,
         product_role: rawMaterialMode
@@ -430,7 +438,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
             : productRole === 'service'
               ? 'sellable_product'
               : productRole,
-        is_sellable: rawMaterialMode ? false : isSellable,
+        is_sellable: effectiveIsSellable,
         is_purchasable: rawMaterialMode ? true : isPurchasable,
         is_recipe_ingredient: rawMaterialMode ? true : isRecipeIngredient,
         track_inventory: isStockMode,
@@ -480,6 +488,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       name,
       description,
       categoryId,
+      brand,
       costPrice,
       sellingPrice,
       minStockAlert,
@@ -511,7 +520,12 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       return { message: rawMaterialMode ? 'اسم المادة الخام مطلوب' : 'اسم المنتج مطلوب', sectionKey: 'basics' };
     }
     const priceIsDefinedByOption = optionGroups.some((group) => group.price_behavior === 'defines_base_price');
-    if (!rawMaterialMode && !priceIsDefinedByOption && productRole !== 'raw_material' && productRole !== 'packaging_material' && isSellable && Number(sellingPrice) <= 0) {
+    const effectiveIsSellable = rawMaterialMode
+      ? productRole === 'semi_finished'
+        ? Boolean(isSellable)
+        : false
+      : Boolean(isSellable);
+    if (!priceIsDefinedByOption && productRole !== 'raw_material' && productRole !== 'packaging_material' && effectiveIsSellable && Number(sellingPrice) <= 0) {
       return { message: 'سعر البيع مطلوب', sectionKey: 'pricing' };
     }
     if (!rawMaterialMode && !priceIsDefinedByOption && isPromotional) {
@@ -635,6 +649,8 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     setDescription,
     categoryId,
     setCategoryId,
+    brand,
+    setBrand,
     barcodes,
     setBarcodes,
     costPrice,

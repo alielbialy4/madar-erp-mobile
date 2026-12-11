@@ -80,7 +80,6 @@ const ROUTE_GROUP: { prefix: string; group: MoreHubGroupId; description?: string
   { prefix: '/shifts', group: 'finance', description: 'فتح وإغلاق الورديات' },
   { prefix: '/register-manager', group: 'finance', description: 'متابعة صناديق الكاشير والجلسات' },
   { prefix: '/register-reconciliation', group: 'finance', description: 'تسوية ومطابقة الصناديق' },
-  { prefix: '/vaults', group: 'finance', description: 'أرصدة الخزن' },
   { prefix: '/vaults/transactions', group: 'finance', description: 'حركات الخزن' },
   { prefix: '/financial-accounts', group: 'finance', description: 'الأرصدة والحركات والتحويل بين الحسابات' },
   { prefix: '/budgets', group: 'finance', description: 'إدارة ومتابعة الموازنات التقديرية' },

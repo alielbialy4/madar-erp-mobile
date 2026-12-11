@@ -91,7 +91,7 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
   const toast = useToast();
   const { can } = usePermissions();
   const branchId = String(route.params.id);
-  const canConfigure = can(['configure_pos_registers', 'manage_branches', 'access_admin_routes']);
+  const canConfigure = can(['configure_pos_registers', 'access_admin_routes']);
 
   const [assessment, setAssessment] = useState<MultiRegisterReadinessAssessment | null>(null);
   const [history, setHistory] = useState<MultiRegisterTransitionRecord[]>([]);

@@ -150,6 +150,17 @@ function renderBarcodeSvgMarkup(code: string): string {
   }
 }
 
+function isValidEan13Code(value: string): boolean {
+  if (!/^\d{13}$/.test(value)) return false;
+  const digits = value.split('').map((d) => Number(d));
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    sum += digits[i] * (i % 2 === 0 ? 1 : 3);
+  }
+  const expectedCheck = (10 - (sum % 10)) % 10;
+  return digits[12] === expectedCheck;
+}
+
 function BarcodeGraphicPreview({
   value,
   maxWidth,
@@ -161,7 +172,7 @@ function BarcodeGraphicPreview({
   lineColor: string;
   backgroundColor: string;
 }) {
-  const isEan13 = /^\d{13}$/.test(value);
+  const isEan13 = isValidEan13Code(value);
   return (
     <Barcode
       value={value}
@@ -247,7 +258,7 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
     let active = true;
     setSearching(true);
     productsAPI
-      .search(trimmed)
+      .search(trimmed, { context: 'all' })
       .then((res) => {
         if (!active) return;
         setResults(extractArray<Product>(res));

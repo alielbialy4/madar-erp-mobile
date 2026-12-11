@@ -16,7 +16,9 @@ import {
 } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { hasFeature } from '@/utils/permissions';
 import { useTu } from '@/i18n/useTu';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money } from '@/utils/format';
@@ -42,8 +44,10 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
   const toast = useToast();
   const isFocused = useIsFocused();
   const { can } = usePermissions();
+  const user = useAuthStore((s) => s.user);
+  const qrFeatureAllowed = hasFeature(user, 'qr_table_ordering');
   const activeBranch = useBranchStore((s) => s.activeBranch);
-  const canManage = can(['manage_ordering', 'process_sales', 'manage_dining']);
+  const canManage = can(['manage_ordering', 'process_sales', 'manage_dining']) && qrFeatureAllowed;
 
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTS)[number]>('all');
   const [channelFilter, setChannelFilter] = useState<(typeof CHANNEL_OPTS)[number]>('all');

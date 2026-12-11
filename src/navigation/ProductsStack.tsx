@@ -13,15 +13,24 @@ import { CategoryFormScreen } from '@/screens/products/CategoryFormScreen';
 import { CategoriesReorderScreen } from '@/screens/products/CategoriesReorderScreen';
 import { ProductsReorderScreen } from '@/screens/products/ProductsReorderScreen';
 import { BarcodePrintInfoScreen } from '@/screens/products/BarcodePrintInfoScreen';
+import { withViewModeGuard } from '@/components/security/withViewModeGuard';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import type { ProductsStackParamList } from '@/types/navigation';
 import { rtlStackScreenOptions } from './rtlScreenOptions';
 
 const Stack = createNativeStackNavigator<ProductsStackParamList>();
+const GuardedBarcodePrintInfo = withViewModeGuard(BarcodePrintInfoScreen, ['branch']);
 
 export function ProductsStack() {
+  const user = useAuthStore((s) => s.user);
+  const canManageProducts = Boolean(user?.is_super_admin || hasPermission(user, 'manage_products'));
   return (
     <ProductFormProvider>
-      <Stack.Navigator screenOptions={rtlStackScreenOptions}>
+      <Stack.Navigator
+        initialRouteName={canManageProducts ? 'ProductsHome' : 'Categories'}
+        screenOptions={rtlStackScreenOptions}
+      >
         <Stack.Screen name="ProductsHome" component={ProductsScreen} />
         <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
         <Stack.Screen name="ProductForm" component={ProductFormScreen} />
@@ -33,7 +42,7 @@ export function ProductsStack() {
         <Stack.Screen name="CategoryForm" component={CategoryFormScreen} />
         <Stack.Screen name="CategoriesReorder" component={CategoriesReorderScreen} />
         <Stack.Screen name="ProductsReorder" component={ProductsReorderScreen} />
-        <Stack.Screen name="BarcodePrintInfo" component={BarcodePrintInfoScreen} />
+        <Stack.Screen name="BarcodePrintInfo" component={GuardedBarcodePrintInfo} />
       </Stack.Navigator>
     </ProductFormProvider>
   );

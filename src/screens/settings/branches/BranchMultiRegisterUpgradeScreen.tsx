@@ -12,9 +12,11 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { EntityRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
+import { useAuthStore } from '@/store/authStore';
 import { useTu } from '@/i18n/useTu';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { hasFeature, hasPermission } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
 
@@ -115,6 +117,11 @@ export function BranchMultiRegisterUpgradeScreen({
   const c = useColors();
   const tx = useTu();
   const toast = useToast();
+  const user = useAuthStore((s) => s.user);
+  const canUpgrade =
+    (Boolean(user?.is_super_admin) ||
+      hasPermission(user, ['configure_pos_registers', 'manage_branches', 'access_admin_routes'])) &&
+    hasFeature(user, 'multi_register');
   const branchId = String(route.params.id);
 
   const [registers, setRegisters] = useState<BranchRegisterPlanRow[]>(DEFAULT_PLAN);
@@ -161,10 +168,14 @@ export function BranchMultiRegisterUpgradeScreen({
   );
 
   useEffect(() => {
+    if (!canUpgrade) {
+      setLoading(false);
+      return;
+    }
     void loadPreflight(DEFAULT_PLAN);
     mountedRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchId]);
+  }, [branchId, canUpgrade]);
 
   useEffect(() => {
     if (!mountedRef.current || !validPlan) return;
@@ -269,6 +280,17 @@ export function BranchMultiRegisterUpgradeScreen({
     if (value == null || value === '') return '—';
     return String(value);
   };
+
+  if (!canUpgrade) {
+    return (
+      <ListScreenLayout title={tx('ترقية الفرع لتعدد الأجهزة')} onBack={() => navigation.goBack()}>
+        <AppErrorState
+          message={tx('تتطلب هذه الشاشة صلاحية إدارة أجهزة الكاشير وتفعيل ميزة تعدد الأجهزة في باقة الاشتراك.')}
+          onRetry={() => navigation.goBack()}
+        />
+      </ListScreenLayout>
+    );
+  }
 
   return (
     <ListScreenLayout

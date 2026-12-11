@@ -47,15 +47,33 @@ export type PayrollAdjustment = {
   status: string;
 };
 
+export type PayrollPaymentRow = {
+  id: number | string;
+  payroll_run_id?: string;
+  payslip_id?: number | null;
+  amount: number | string;
+  paid_at?: string | null;
+  reference?: string | null;
+  status?: string | null;
+  is_reversed?: boolean;
+  is_reversal?: boolean;
+  reversal_reason?: string | null;
+  vault?: { id?: string; name?: string } | null;
+  financial_account?: { id?: string; name?: string } | null;
+  created_at?: string | null;
+};
+
 export type PayrollRun = {
   id: string;
   year: number;
   month: number;
+  scope?: 'branch' | 'company' | string;
   status: PayrollRunStatus;
   total_net?: number | string | null;
   total_paid?: number | string | null;
   remaining_payable?: number | string | null;
   branch?: { id: string; name: string } | null;
+  payments?: PayrollPaymentRow[];
 };
 
 export type Payslip = {
@@ -70,6 +88,7 @@ export type Payslip = {
   net: number | string;
   amount_paid?: number | string | null;
   payment_status?: string;
+  payments?: PayrollPaymentRow[];
 };
 
 export type PayrollPaymentPayload = {
@@ -124,6 +143,8 @@ export const hrAPI = {
     regenerate: (id: string) => post<PayrollRun>(`/hr/payroll-runs/${id}/regenerate`),
     approve: (id: string) => post<PayrollRun>(`/hr/payroll-runs/${id}/approve`),
     pay: (id: string, payload: PayrollPaymentPayload) => post<PayrollRun>(`/hr/payroll-runs/${id}/pay`, payload),
+    reversePayment: (id: string, paymentId: number | string, payload: { reason: string }) =>
+      post<unknown>(`/hr/payroll-runs/${id}/payments/${paymentId}/reverse`, payload),
     cancel: (id: string) => post<PayrollRun>(`/hr/payroll-runs/${id}/cancel`),
   },
 };

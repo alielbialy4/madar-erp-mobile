@@ -77,12 +77,22 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
   }, [allWarehouses, branchId, effectiveBranchId, isGlobalView]);
 
   useEffect(() => {
+    if (scopedWarehouses.length === 0) {
+      if (warehouseId !== null) setWarehouseId(null);
+      return;
+    }
+    if (!isGlobalView) {
+      if (warehouseId !== scopedWarehouses[0].value) {
+        setWarehouseId(scopedWarehouses[0].value);
+      }
+      return;
+    }
     if (scopedWarehouses.length === 1 && !warehouseId) {
       setWarehouseId(scopedWarehouses[0].value);
     } else if (warehouseId && !scopedWarehouses.some((w) => w.value === warehouseId)) {
       setWarehouseId(scopedWarehouses[0]?.value ?? null);
     }
-  }, [scopedWarehouses, warehouseId]);
+  }, [isGlobalView, scopedWarehouses, warehouseId]);
 
   const submit = useCallback(async () => {
     if (!warehouseId) return;
@@ -178,11 +188,18 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
             required
           />
         ) : null}
+        {!isGlobalView && scopedWarehouses.length === 0 ? (
+          <AppBanner
+            tone="warning"
+            message="لا يوجد مستودع افتراضي نشط مرتبط بالفرع الحالي. عيّن مستودعاً افتراضياً للفرع أولاً."
+          />
+        ) : null}
         <AppSelect
           label="المستودع"
           value={warehouseId}
           options={scopedWarehouses}
           onChange={setWarehouseId}
+          disabled={!isGlobalView && scopedWarehouses.length <= 1}
           required
         />
       </FormSection>

@@ -55,7 +55,6 @@ export function ViewModeGuard({ allowedModes, children }: ViewModeGuardProps) {
       setError(null);
       try {
         await switchBranch(branchId);
-        navigation.dispatch(CommonActions.navigate({ name: 'POSTab' }));
       } catch (err) {
         setError(normalizeApiError(err).message);
       } finally {

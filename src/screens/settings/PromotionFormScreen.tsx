@@ -155,8 +155,27 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
     if (!scopePickerOpen) return;
     setPickerLoading(true);
     if (scopeType === 'products') {
-      void productsAPI.getAll({ ...(debouncedPickerSearch ? { search: debouncedPickerSearch } : {}), per_page: 40 })
-        .then((res) => setProducts(extractArray<Product>(res)))
+      void productsAPI
+        .getAll({ ...(debouncedPickerSearch ? { search: debouncedPickerSearch } : {}), per_page: 100 })
+        .then(async (res) => {
+          const fetched = extractArray<Product>(res);
+          const missingIds = productIds.filter((pid) => !fetched.some((p) => Number(p.id) === Number(pid)));
+          let pinnedExtras: Product[] = [];
+          if (!debouncedPickerSearch && missingIds.length > 0) {
+            const loaded = await Promise.all(
+              missingIds.slice(0, 20).map((pid) =>
+                productsAPI
+                  .getById(pid)
+                  .then((r) => extractData<Product>(r))
+                  .catch(() => null),
+              ),
+            );
+            pinnedExtras = loaded.filter((p): p is Product => Boolean(p));
+          }
+          const combined = [...pinnedExtras, ...fetched];
+          combined.sort((a, b) => Number(productIds.includes(Number(b.id))) - Number(productIds.includes(Number(a.id))));
+          setProducts(combined);
+        })
         .catch(() => setProducts([]))
         .finally(() => setPickerLoading(false));
     } else if (scopeType === 'categories') {
@@ -239,8 +258,16 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
         config.get_qty = Math.max(1, Number(getQty) || 1);
         config.discount_percent_on_get = parsedReward;
       }
-      const effectiveStart = origStart && startDate === origStart.ymd ? origStart.raw : (startDate || todayLocalDateString());
-      const effectiveEnd = origEnd && endDate === origEnd.ymd ? origEnd.raw : (endDate || todayLocalDateString());
+      const startYmd = startDate || todayLocalDateString();
+      const endYmd = endDate || todayLocalDateString();
+      const effectiveStart =
+        origStart && startDate === origStart.ymd && origStart.raw.length > 10
+          ? origStart.raw
+          : `${startYmd} 00:00:00`;
+      const effectiveEnd =
+        origEnd && endDate === origEnd.ymd && origEnd.raw.length > 10 && !origEnd.raw.endsWith('00:00:00')
+          ? origEnd.raw
+          : `${endYmd} 23:59:59`;
       const effectiveBranch =
         viewMode === 'branch' && branch?.id
           ? String(branch.id)

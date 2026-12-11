@@ -6,7 +6,7 @@ export type CustomerPayload = {
   phone: string;
   email?: string;
   notes?: string;
-  branch_id?: string;
+  branch_id?: string | null;
   credit_limit?: number | null;
   additional_phones?: { phone: string; label?: string; notes?: string }[];
 };

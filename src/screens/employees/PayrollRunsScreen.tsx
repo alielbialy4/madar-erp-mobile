@@ -11,6 +11,7 @@ import { FinancialRow } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
+import { normalizeCurrencyLabel } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 
@@ -35,6 +36,9 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
   const canView = hasPermission(user, ['view_payroll', 'manage_payroll']);
   const canManage = hasPermission(user, 'manage_payroll');
   const isBranchView = viewMode === 'branch';
+  const currencyLabel = normalizeCurrencyLabel(
+    (activeBranch?.settings as Record<string, unknown> | null | undefined)?.currency as string | undefined,
+  );
 
   const now = new Date();
   const [items, setItems] = useState<PayrollRun[]>([]);
@@ -45,9 +49,11 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
   const [filterBranchId, setFilterBranchId] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [generateScope, setGenerateScope] = useState<'branch' | 'company'>('branch');
   const [generateBranchId, setGenerateBranchId] = useState('');
   const [year, setYear] = useState(String(now.getFullYear()));
   const [month, setMonth] = useState(String(now.getMonth() + 1));
+  const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
   const branchOptions = useMemo<SelectOption[]>(
@@ -96,18 +102,21 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
   }, [load]);
 
   const generate = async () => {
+    const effectiveScope: 'branch' | 'company' = isBranchView ? 'branch' : generateScope;
     const branchForRun = isBranchView ? String(activeBranch?.id ?? '') : generateBranchId;
-    if (!branchForRun) return;
+    if (effectiveScope === 'branch' && !branchForRun) return;
     setBusy(true);
     try {
       const res = await hrAPI.payroll.create({
-        scope: 'branch',
-        branch_id: branchForRun,
+        scope: effectiveScope,
+        ...(effectiveScope === 'branch' ? { branch_id: branchForRun } : {}),
         year: Number(year),
         month: Number(month),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
       toast.success('تم إنشاء مسير الرواتب');
       setGenerateOpen(false);
+      setNotes('');
       await load();
       if (res.data?.id) navigation.navigate('PayrollRunDetail', { id: res.data.id });
     } catch (err) {
@@ -195,9 +204,9 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
         renderItem={({ item }) => (
           <FinancialRow
             primary={`${item.year}-${String(item.month).padStart(2, '0')}`}
-            secondary={item.branch?.name ?? 'فرع'}
+            secondary={item.scope === 'company' ? 'الشركة بالكامل (كل الفروع)' : (item.branch?.name ?? 'فرع')}
             amount={Number(item.total_net ?? 0)}
-            currency="ج.م"
+            currency={currencyLabel}
             status={<AppBadge label={statusLabel(item.status)} tone={statusTone(item.status)} />}
             onPress={() => navigation.navigate('PayrollRunDetail', { id: item.id })}
           />
@@ -215,14 +224,29 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
             <AppButton
               title="إنشاء المسير"
               onPress={() => void generate()}
-              disabled={busy || !(isBranchView ? activeBranch?.id : generateBranchId)}
+              disabled={
+                busy ||
+                ((isBranchView || generateScope === 'branch') &&
+                  !(isBranchView ? activeBranch?.id : generateBranchId))
+              }
               loading={busy}
             />
           </View>
         )}
       >
-        <AppBanner tone="info" message="سيتم تجميع الحضور والتسويات وعمولات الشهر في مسير رواتب للفرع المحدد." />
+        <AppBanner tone="info" message="سيتم تجميع الحضور والتسويات وعمولات الشهر في مسير رواتب للنطاق المحدد." />
         {!isBranchView ? (
+          <AppSelect
+            label="نطاق المسير"
+            value={generateScope}
+            options={[
+              { label: 'فرع محدد', value: 'branch' },
+              { label: 'على مستوى الشركة (كل الفروع)', value: 'company' },
+            ]}
+            onChange={(val) => setGenerateScope((val as 'branch' | 'company') || 'branch')}
+          />
+        ) : null}
+        {!isBranchView && generateScope === 'branch' ? (
           <AppSelect
             label="الفرع"
             value={generateBranchId}
@@ -233,6 +257,7 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
         ) : null}
         <AppInput label="السنة" value={year} onChangeText={setYear} keyboardType="number-pad" required />
         <AppInput label="الشهر (1-12)" value={month} onChangeText={setMonth} keyboardType="number-pad" required />
+        <AppInput label="ملاحظات (اختياري)" value={notes} onChangeText={setNotes} multiline />
       </AppBottomSheet>
     </ListScreenLayout>
   );

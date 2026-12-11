@@ -195,9 +195,12 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     }
   };
 
-  const isRawMaterial =
-    route.params?.mode === 'raw_material' ||
-    ['raw_material', 'packaging_material', 'semi_finished'].includes(String(product?.product_role ?? ''));
+  const loadedRole = String(product?.product_role ?? '');
+  const isRawMaterial = product
+    ? loadedRole === 'raw_material' ||
+      loadedRole === 'packaging_material' ||
+      (loadedRole === 'semi_finished' && !product.is_sellable)
+    : route.params?.mode === 'raw_material';
 
   const isInitialLoad = loading && !product;
   const isStaleRefresh = (loading || refreshing) && Boolean(product);

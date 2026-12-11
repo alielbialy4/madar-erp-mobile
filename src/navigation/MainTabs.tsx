@@ -57,9 +57,25 @@ export function MainTabs() {
           hasPermission(user, [
             'manage_products',
             'manage_categories',
-            'manage_inventory',
-            'access_admin_routes',
           ]),
+      ),
+    [isSuperAdmin, user],
+  );
+  const canAccessPosTab = useMemo(
+    () =>
+      Boolean(
+        isSuperAdmin ||
+          (hasFeature(user, 'pos') &&
+            hasPermission(user, ['process_sales', 'manage_dining'])),
+      ),
+    [isSuperAdmin, user],
+  );
+  const canAccessSalesTab = useMemo(
+    () =>
+      Boolean(
+        isSuperAdmin ||
+          (hasFeature(user, 'pos') &&
+            hasPermission(user, ['process_sales', 'void_receipt', 'manage_layaway'])),
       ),
     [isSuperAdmin, user],
   );
@@ -256,11 +272,15 @@ export function MainTabs() {
           detachInactiveScreens
         >
           <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ tabBarLabel: 'الرئيسية' }} />
-          <Tab.Screen name="POSTab" component={POSStack} options={{ tabBarLabel: 'نقطة البيع' }} />
+          {canAccessPosTab ? (
+            <Tab.Screen name="POSTab" component={POSStack} options={{ tabBarLabel: 'نقطة البيع' }} />
+          ) : null}
           {canAccessProductsTab ? (
             <Tab.Screen name="ProductsTab" component={ProductsStack} options={{ tabBarLabel: 'المنتجات' }} />
           ) : null}
-          <Tab.Screen name="SalesTab" component={SalesStack} options={{ tabBarLabel: 'المبيعات' }} />
+          {canAccessSalesTab ? (
+            <Tab.Screen name="SalesTab" component={SalesStack} options={{ tabBarLabel: 'المبيعات' }} />
+          ) : null}
           <Tab.Screen
             name="MoreTab"
             component={MoreStack}

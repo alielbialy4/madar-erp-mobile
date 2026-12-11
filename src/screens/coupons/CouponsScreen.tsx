@@ -3,14 +3,15 @@ import { View } from 'react-native';
 import { couponsAPI } from '@/api/coupons';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { AppButton, AppSelect } from '@/components/ui';
+import { AppBanner } from '@/components/feedback';
 import { EntityRow } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
-import { hasPermission } from '@/utils/permissions';
+import { hasFeature, hasPermission } from '@/utils/permissions';
 import { calendarDateText, money } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -25,21 +26,20 @@ const ACTIVE_OPTIONS = [
 const SORT_OPTIONS = [
   { label: 'الأحدث أولاً', value: 'created_at:desc' },
   { label: 'الأقدم أولاً', value: 'created_at:asc' },
-  { label: 'الأكثر استخداماً', value: 'used_count:desc' },
   { label: 'الكود (أ-ي)', value: 'code:asc' },
+  { label: 'تاريخ الانتهاء', value: 'expires_at:asc' },
 ];
 
 export function CouponsScreen({ navigation }: { navigation: any }) {
   const user = useAuthStore((s) => s.user);
   const branches = useBranchStore((s) => s.branches);
   const viewMode = useBranchStore((s) => s.viewMode);
-  const canManage = hasPermission(user, ['manage_coupons', 'manage_settings']);
+  const featureAllowed = hasFeature(user, 'coupons');
+  const canManage = hasPermission(user, 'manage_coupons') && featureAllowed;
 
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
   const [sortChoice, setSortChoice] = useState('created_at:desc');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const debounced = useDebouncedValue(query);
@@ -49,11 +49,9 @@ export function CouponsScreen({ navigation }: { navigation: any }) {
       [
         activeFilter,
         viewMode === 'global' ? branchFilter : '',
-        fromDate,
-        toDate,
         sortChoice !== 'created_at:desc' ? sortChoice : '',
       ].filter(Boolean).length,
-    [activeFilter, branchFilter, fromDate, sortChoice, toDate, viewMode],
+    [activeFilter, branchFilter, sortChoice, viewMode],
   );
 
   const params = useMemo(() => {
@@ -62,20 +60,16 @@ export function CouponsScreen({ navigation }: { navigation: any }) {
       ...(debounced ? { search: debounced } : {}),
       ...(activeFilter !== '' ? { is_active: activeFilter === '1' } : {}),
       ...(viewMode === 'global' && branchFilter ? { branch_id: branchFilter } : {}),
-      ...(fromDate ? { from_date: fromDate } : {}),
-      ...(toDate ? { to_date: toDate } : {}),
       sort_by,
       sort_dir,
       per_page: 30,
     };
-  }, [activeFilter, branchFilter, debounced, fromDate, sortChoice, toDate, viewMode]);
+  }, [activeFilter, branchFilter, debounced, sortChoice, viewMode]);
 
   const clearFilters = () => {
     setQuery('');
     setActiveFilter('');
     setBranchFilter('');
-    setFromDate('');
-    setToDate('');
     setSortChoice('created_at:desc');
   };
 
@@ -123,6 +117,9 @@ export function CouponsScreen({ navigation }: { navigation: any }) {
         ),
       }}
     >
+      {!featureAllowed ? (
+        <AppBanner tone="warning" message="ميزة الكوبونات غير مفعّلة في باقة الاشتراك الحالية." />
+      ) : null}
       <ResourceList
         data={items}
         loading={loading}
@@ -172,17 +169,6 @@ export function CouponsScreen({ navigation }: { navigation: any }) {
             />
           ) : null}
           <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTIONS} onChange={setSortChoice} />
-          <AppDateRangePicker
-            title="فترة الانتهاء / الإنشاء"
-            fromDate={fromDate}
-            toDate={toDate}
-            onChangeFrom={setFromDate}
-            onChangeTo={setToDate}
-            onApplyRange={(from, to) => {
-              setFromDate(from);
-              setToDate(to);
-            }}
-          />
           <View style={styles.filterRow}>
             <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
             <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />

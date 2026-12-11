@@ -24,7 +24,7 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
   const dialog = useAppDialog();
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
-  const canBackup = hasPermission(user, 'manage_settings');
+  const canBackup = hasPermission(user, 'manage_backups');
   const isGlobalView = viewMode === 'global';
   const [loading, setLoading] = useState(false);
   const [redownloading, setRedownloading] = useState(false);

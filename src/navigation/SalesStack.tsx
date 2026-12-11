@@ -10,14 +10,17 @@ import { rtlStackScreenOptions } from './rtlScreenOptions';
 
 const Stack = createNativeStackNavigator<SalesStackParamList>();
 const GuardedSalesHome = withViewModeGuard(SalesScreen, ['branch']);
+const GuardedSaleDetail = withViewModeGuard(SaleDetailScreen, ['branch']);
+const GuardedPartialRefund = withViewModeGuard(PartialRefundScreen, ['branch']);
+const GuardedRefunds = withViewModeGuard(RefundsScreen, ['branch']);
 
 export function SalesStack() {
   return (
     <Stack.Navigator screenOptions={rtlStackScreenOptions}>
       <Stack.Screen name="SalesHome" component={GuardedSalesHome} />
-      <Stack.Screen name="SaleDetail" component={SaleDetailScreen} />
-      <Stack.Screen name="PartialRefund" component={PartialRefundScreen} />
-      <Stack.Screen name="Refunds" component={RefundsScreen} />
+      <Stack.Screen name="SaleDetail" component={GuardedSaleDetail} />
+      <Stack.Screen name="PartialRefund" component={GuardedPartialRefund} />
+      <Stack.Screen name="Refunds" component={GuardedRefunds} />
     </Stack.Navigator>
   );
 }

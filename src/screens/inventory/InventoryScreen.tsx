@@ -15,7 +15,7 @@ import { useInventoryScope } from '@/hooks/useInventoryScope';
 import type { Warehouse } from '@/types/api';
 import { createCategoryStyles } from '@/components/categories/categoryStyles';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
-import { extractArray } from '@/utils/data';
+import { extractArray, extractPagination } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
@@ -59,6 +59,7 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
   const [balances, setBalances] = useState<Record<string, unknown>[]>([]);
   const [expiry, setExpiry] = useState<Record<string, unknown>[]>([]);
   const [warehouses, setWarehouses] = useState<Record<string, unknown>[]>([]);
+  const [outCount, setOutCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,14 +67,18 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
     setLoading(true);
     setError(null);
     try {
-      const [balancesRes, expiryRes, warehousesRes] = await Promise.all([
+      const [balancesRes, expiryRes, warehousesRes, outRes] = await Promise.all([
         inventoryAPI.balances({ per_page: 8 }),
         inventoryAPI.expiryStock({ per_page: 6, near_expiry_only: 1 }),
         warehousesAPI.list({ per_page: 50 }),
+        inventoryAPI.products({ status: 'out', per_page: 1 }).catch(() => null),
       ]);
       setBalances(extractArray(balancesRes));
       setExpiry(extractArray(expiryRes));
       setWarehouses(extractArray(warehousesRes));
+      if (outRes) {
+        setOutCount(extractPagination(outRes)?.total ?? extractArray(outRes).length);
+      }
     } catch (err) {
       setError(normalizeApiError(err).message);
     } finally {
@@ -86,8 +91,6 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
       void load();
     }, [load]),
   );
-
-  const outCount = balances.filter((r) => Number(r.quantity ?? 0) <= 0).length;
 
   const goList = (preset: InventoryListPresetKey) => navigation.navigate('InventoryList', { preset });
 
@@ -190,18 +193,22 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
               ) : (
                 balances.map((row, index) => {
                   const model = mapInventoryRow('balances', row);
+                  const pid = Number(row.product_id ?? (row.product as Record<string, unknown> | undefined)?.id);
                   return (
                     <InventoryListCard
                       key={`bal-${index}`}
                       {...model}
                       icon="inventory-2"
                       variant="compact"
-                      onPress={() =>
-                        navigation.navigate('StockBalanceDetail', {
-                          product_id: Number(row.product_id ?? (row.product as Record<string, unknown>)?.id),
-                          warehouse_id: String(row.warehouse_id ?? ''),
-                          product_name: String(row.product_name ?? (row.product as Record<string, unknown>)?.name ?? ''),
-                        })
+                      onPress={
+                        Number.isFinite(pid) && pid > 0
+                          ? () =>
+                              navigation.navigate('StockBalanceDetail', {
+                                product_id: pid,
+                                warehouse_id: String(row.warehouse_id ?? ''),
+                                product_name: String(row.product_name ?? (row.product as Record<string, unknown>)?.name ?? ''),
+                              })
+                          : undefined
                       }
                     />
                   );
@@ -221,19 +228,24 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
               ) : (
                 expiry.map((row, index) => {
                   const model = mapInventoryRow('expiry', row);
+                  const pid = Number(row.product_id ?? (row.product as Record<string, unknown> | undefined)?.id);
                   return (
                     <InventoryListCard
                       key={`exp-${index}`}
                       {...model}
                       icon="event-busy"
                       variant="compact"
-                      onPress={() =>
-                        navigation.navigate('StockBalanceDetail', {
-                          product_id: Number(row.product_id ?? (row.product as Record<string, unknown>)?.id),
-                          warehouse_id: String(row.warehouse_id ?? ''),
-                          product_name: String(row.product_name ?? (row.product as Record<string, unknown>)?.name ?? ''),
-                        })
-                      }
+                      onPress={() => {
+                        if (Number.isFinite(pid) && pid > 0) {
+                          navigation.navigate('StockBalanceDetail', {
+                            product_id: pid,
+                            warehouse_id: String(row.warehouse_id ?? ''),
+                            product_name: String(row.product_name ?? (row.product as Record<string, unknown>)?.name ?? ''),
+                          });
+                        } else {
+                          goList('expiry');
+                        }
+                      }}
                     />
                   );
                 })

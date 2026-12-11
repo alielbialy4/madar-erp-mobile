@@ -29,7 +29,9 @@ import {
 import { TENANT_THEME_PRESETS } from '@/constants/colors';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { hasFeature } from '@/utils/permissions';
 import { useTu } from '@/i18n/useTu';
 import { env } from '@/config/env';
 import { extractArray } from '@/utils/data';
@@ -68,13 +70,15 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
   const tx = useTu();
   const toast = useToast();
   const { can } = usePermissions();
-  const canManageOrdering = can(['manage_ordering', 'access_admin_routes']);
+  const user = useAuthStore((s) => s.user);
+  const qrFeatureAllowed = hasFeature(user, 'qr_table_ordering');
+  const canManageOrdering = can(['manage_ordering']) && qrFeatureAllowed;
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
 
   const [branches, setBranches] = useState<BranchManageRow[]>([]);
   const [workspaceBranchId, setWorkspaceBranchId] = useState<string>(activeBranch?.id ?? '');
-  const [scope, setScope] = useState<'branch' | 'tenant'>(viewMode === 'global' ? 'tenant' : 'branch');
+  const [scope, setScope] = useState<'branch' | 'tenant'>('branch');
   const [serverPublicOrigin, setServerPublicOrigin] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -252,7 +256,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
           display_name_ar: displayNameAr.trim() || null,
           display_name_en: displayNameEn.trim() || null,
           slogan: slogan.trim() || null,
-          ...(primaryColor.trim() ? { primary_color: primaryColor.trim() } : {}),
+          primary_color: primaryColor.trim() || null,
           pickup_prep_minutes: Math.max(0, Number.parseInt(pickupPrepMinutes || '0', 10) || 0),
           delivery_prep_minutes: Math.max(0, Number.parseInt(deliveryPrepMinutes || '0', 10) || 0),
           delivery_min_order: Math.max(0, Number.parseFloat(deliveryMinOrder || '0') || 0),
@@ -272,8 +276,13 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const selectedChannelEnabled =
+    (tokenChannel === 'dine_in' && dineInEnabled) ||
+    (tokenChannel === 'pickup' && pickupEnabled) ||
+    (tokenChannel === 'delivery' && deliveryEnabled);
+
   const handleIssueToken = async () => {
-    if (!canManageOrdering || !workspaceBranchId || tokenBusy) return;
+    if (!canManageOrdering || !workspaceBranchId || tokenBusy || !selectedChannelEnabled) return;
     if (tokenChannel === 'dine_in' && !selectedTableId) {
       toast.error(tx('اختر الطاولة أولاً'));
       return;
@@ -369,7 +378,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
   const handlePrintQrCard = async (url: string, label?: string | null) => {
     const brandTitle = displayNameAr.trim() || displayNameEn.trim() || 'قائمة الطلب الذاتي';
     const sub = label?.trim() || tx('امسح الرمز أو افتح الرابط للطلب المباشر');
-    const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><style>body{font-family:sans-serif;text-align:center;padding:32px;direction:rtl}.card{border:2px solid #111;border-radius:16px;padding:24px;max-width:420px;margin:0 auto}h1{margin:0 0 8px}p{color:#444}.url{direction:ltr;word-break:break-all;font-family:monospace;background:#f4f4f5;padding:12px;border-radius:8px;margin-top:16px}</style></head><body><div class="card"><h1>${brandTitle}</h1><p>${sub}</p><div class="url">${url}</div></div></body></html>`;
+    const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><style>body{font-family:sans-serif;text-align:center;padding:32px;direction:rtl}.card{border:2px solid ${c.text};border-radius:16px;padding:24px;max-width:420px;margin:0 auto}h1{margin:0 0 8px}p{color:${c.textMuted}}.url{direction:ltr;word-break:break-all;font-family:monospace;background:${c.surfaceMuted};padding:12px;border-radius:8px;margin-top:16px}</style></head><body><div class="card"><h1>${brandTitle}</h1><p>${sub}</p><div class="url">${url}</div></div></body></html>`;
     try {
       await Print.printAsync({ html });
     } catch {
@@ -594,10 +603,15 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                 onChangeText={setTokenLabel}
                 placeholder={tx('مثال: مدخل الصالة')}
               />
+              {!selectedChannelEnabled ? (
+                <Text style={{ ...textStart, color: c.warning, fontSize: 12 }}>
+                  {tx('فعّل هذه القناة واحفظ الإعدادات أولاً قبل إصدار رمز QR لها.')}
+                </Text>
+              ) : null}
               <AppButton
                 title={tx('إصدار رمز QR')}
                 loading={tokenBusy}
-                disabled={!canManageOrdering}
+                disabled={!canManageOrdering || !selectedChannelEnabled}
                 onPress={() => void handleIssueToken()}
               />
 

@@ -28,7 +28,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
   const toast = useToast();
   const { can } = usePermissions();
   const branchId = String(route.params.id);
-  const canManage = can(['configure_pos_registers', 'manage_branches', 'access_admin_routes']);
+  const canManage = can(['configure_pos_registers', 'access_admin_routes']);
 
   const [branch, setBranch] = useState<BranchManageRow | null>(null);
   const [registers, setRegisters] = useState<MobilePosRegister[]>([]);

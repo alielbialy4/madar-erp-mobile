@@ -27,6 +27,7 @@ export const purchasesAPI = {
   create: (data: PurchasePayload) => post('/purchases', data),
   update: (id: number, data: Partial<PurchasePayload>) => put(`/purchases/${id}`, data),
   delete: (id: number) => del(`/purchases/${id}`),
+  getTimeline: (purchaseId: number) => get<{ purchase_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/purchases/${purchaseId}/timeline`),
   getPayments: (purchaseId: number) => get(`/purchases/${purchaseId}/payments`),
   reverseLegacyPayment: (
     purchaseId: number,

@@ -283,7 +283,7 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
               label="تكلفة الشحن (اختياري)"
               value={shippingCost}
               onChangeText={setShippingCost}
-              keyboardType="numeric"
+              keyboardType="decimal-pad"
               placeholder="0"
             />
       </FormSection>
@@ -321,7 +321,7 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
                 onChangeText={(v) =>
                   setItems(items.map((row, i) => (i === index ? { ...row, quantity: v } : row)))
                 }
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 error={Number(item.quantity) > 0 ? undefined : 'أدخل كمية أكبر من صفر'}
               />
             </InventoryLineItemCard>

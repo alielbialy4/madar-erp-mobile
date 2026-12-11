@@ -6,16 +6,19 @@ import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppDatePicker, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { FinancialRow } from '@/components/madar';
 import { AppSwipeRow } from '@/components/ui/AppSwipeRow';
 import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { todayLocalDateString } from '@/utils/dateLocal';
-import { calendarDateText, money } from '@/utils/format';
+import { normalizeYmd, todayLocalDateString } from '@/utils/dateLocal';
+import { calendarDateText, money, normalizeCurrencyLabel } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 
 const statusLabel = (status: string) =>
   ({ pending: 'معلق', applied: 'مطبق', approved: 'معتمد', cancelled: 'ملغي' })[status] ?? status;
@@ -28,8 +31,41 @@ const statusTone = (status: string): 'success' | 'warning' | 'danger' | 'neutral
 };
 
 const typeOptions: SelectOption[] = [
-  { label: 'حافز', value: 'incentive' },
-  { label: 'خصم', value: 'penalty' },
+  { label: 'حافز / إضافة', value: 'incentive' },
+  { label: 'خصم / استقطاع', value: 'penalty' },
+];
+
+const CATEGORY_OPTIONS: SelectOption[] = [
+  { label: 'مكافأة (Bonus)', value: 'bonus' },
+  { label: 'بدل (Allowance)', value: 'allowance' },
+  { label: 'عمولة إضافية (Commission)', value: 'commission' },
+  { label: 'وقت إضافي (Overtime)', value: 'overtime' },
+  { label: 'سلفة (Advance)', value: 'advance' },
+  { label: 'خصم / جزاء (Deduction)', value: 'deduction' },
+  { label: 'أخرى (Other)', value: 'other' },
+];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  bonus: 'مكافأة',
+  allowance: 'بدل',
+  commission: 'عمولة',
+  overtime: 'وقت إضافي',
+  advance: 'سلفة',
+  deduction: 'خصم',
+  other: 'أخرى',
+};
+
+const STATUS_FILTER_OPTIONS: SelectOption[] = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'معلق', value: 'pending' },
+  { label: 'مطبق', value: 'applied' },
+  { label: 'ملغي', value: 'cancelled' },
+];
+
+const TYPE_FILTER_OPTIONS: SelectOption[] = [
+  { label: 'كل الأنواع', value: '' },
+  { label: 'حافز / إضافة', value: 'incentive' },
+  { label: 'خصم / استقطاع', value: 'penalty' },
 ];
 
 type PendingCancel = { adjustment: PayrollAdjustment } | null;
@@ -37,6 +73,13 @@ type PendingCancel = { adjustment: PayrollAdjustment } | null;
 export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
+  const viewMode = useBranchStore((state) => state.viewMode);
+  const activeBranch = useBranchStore((state) => state.activeBranch);
+  const branches = useBranchStore((state) => state.branches);
+  const isGlobal = viewMode === 'global';
+  const currencyLabel = normalizeCurrencyLabel(
+    (activeBranch?.settings as Record<string, unknown> | null | undefined)?.currency as string | undefined,
+  );
   const canManage = hasPermission(user, 'manage_payroll_adjustments');
 
   const [items, setItems] = useState<PayrollAdjustment[]>([]);
@@ -45,9 +88,19 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterUserId, setFilterUserId] = useState('');
+  const [filterType, setFilterType] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterBranchId, setFilterBranchId] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<PayrollAdjustment | null>(null);
   const [userId, setUserId] = useState('');
   const [type, setType] = useState<AdjustmentType>('incentive');
+  const [category, setCategory] = useState<string>('bonus');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(todayLocalDateString());
@@ -61,6 +114,14 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
     [employees],
   );
 
+  useEffect(() => {
+    if (!canManage) return;
+    employeesAPI
+      .list({ limit: 200, with_profile_only: true })
+      .then((res) => setEmployees(extractArray<McpEmployee>(res)))
+      .catch(() => {});
+  }, [canManage]);
+
   const load = useCallback(
     async (asRefresh = false) => {
       if (!canManage) return;
@@ -68,12 +129,20 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
       else setLoading(true);
       setError(null);
       try {
-        const [adjRes, empRes] = await Promise.all([
-          hrAPI.adjustments.list({ limit: 50 }),
-          employeesAPI.list({ limit: 200 }),
-        ]);
+        const adjRes = await hrAPI.adjustments.list({
+          limit: 50,
+          ...(filterUserId ? { user_id: Number(filterUserId) } : {}),
+          ...(filterType ? { type: filterType } : {}),
+          ...(filterStatus ? { status: filterStatus } : {}),
+          ...(fromDate ? { from: fromDate } : {}),
+          ...(toDate ? { to: toDate } : {}),
+          ...(isGlobal && filterBranchId
+            ? { branch_id: filterBranchId }
+            : !isGlobal && activeBranch?.id
+              ? { branch_id: activeBranch.id }
+              : {}),
+        });
         setItems(extractArray<PayrollAdjustment>(adjRes));
-        setEmployees(extractArray<McpEmployee>(empRes));
       } catch (err) {
         const message = normalizeApiError(err).message;
         setError(message);
@@ -82,36 +151,77 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
         setRefreshing(false);
       }
     },
-    [canManage],
+    [activeBranch?.id, canManage, filterBranchId, filterStatus, filterType, filterUserId, fromDate, isGlobal, toDate],
   );
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const resetCreateForm = useCallback(() => {
+  const resetForm = useCallback(() => {
+    setEditingItem(null);
     setUserId('');
     setType('incentive');
+    setCategory('bonus');
     setAmount('');
     setReason('');
     setEffectiveDate(todayLocalDateString());
   }, []);
 
-  const create = async () => {
-    if (!userId || !amount) return;
+  const openCreateSheet = () => {
+    resetForm();
+    setSheetOpen(true);
+  };
+
+  const openEditSheet = (item: PayrollAdjustment) => {
+    if (item.status !== 'pending') return;
+    setEditingItem(item);
+    setUserId(String(item.user_id ?? item.user?.id ?? ''));
+    setType(item.type || 'incentive');
+    setCategory(item.category || (item.type === 'incentive' ? 'bonus' : 'deduction'));
+    setAmount(String(item.amount ?? ''));
+    setReason(item.reason ?? '');
+    setEffectiveDate(normalizeYmd(item.effective_date) || todayLocalDateString());
+    setSheetOpen(true);
+  };
+
+  const handleTypeChange = (nextType: AdjustmentType) => {
+    setType(nextType);
+    if (nextType === 'penalty' && ['bonus', 'allowance', 'commission', 'overtime'].includes(category)) {
+      setCategory('deduction');
+    } else if (nextType === 'incentive' && ['advance', 'deduction'].includes(category)) {
+      setCategory('bonus');
+    }
+  };
+
+  const submitForm = async () => {
+    if ((!editingItem && !userId) || !amount || Number(amount) <= 0) return;
     setSaving(true);
+    setError(null);
     try {
-      await hrAPI.adjustments.create({
-        user_id: Number(userId),
-        type,
-        amount: Number(amount),
-        reason,
-        effective_date: effectiveDate,
-        category: type === 'incentive' ? 'bonus' : 'other',
-      });
-      toast.success('تم إضافة التسوية بنجاح');
-      resetCreateForm();
-      setCreateOpen(false);
+      if (editingItem) {
+        await hrAPI.adjustments.update(editingItem.id, {
+          type,
+          category,
+          amount: Number(amount),
+          reason: reason.trim() || null,
+          effective_date: effectiveDate,
+        });
+        toast.success('تم تحديث التسوية بنجاح');
+      } else {
+        await hrAPI.adjustments.create({
+          user_id: Number(userId),
+          ...(activeBranch?.id && !isGlobal ? { branch_id: activeBranch.id } : {}),
+          type,
+          category,
+          amount: Number(amount),
+          reason: reason.trim() || null,
+          effective_date: effectiveDate,
+        });
+        toast.success('تم إضافة التسوية بنجاح');
+      }
+      resetForm();
+      setSheetOpen(false);
       await load();
     } catch (err) {
       const message = normalizeApiError(err).message;
@@ -138,6 +248,24 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
     }
   };
 
+  const activeFilterCount = [
+    filterUserId,
+    filterType,
+    filterStatus,
+    isGlobal ? filterBranchId : '',
+    fromDate,
+    toDate,
+  ].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setFilterUserId('');
+    setFilterType('');
+    setFilterStatus('');
+    setFilterBranchId('');
+    setFromDate('');
+    setToDate('');
+  };
+
   if (!canManage) {
     return (
       <ListScreenLayout title="تسويات الرواتب" subtitle="الحوافز والخصومات">
@@ -149,17 +277,31 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
   return (
     <ListScreenLayout
       title="تسويات الرواتب"
-      subtitle="إضافة الحوافز والخصومات على رواتب العاملين"
+      subtitle="إضافة الحوافز، البدلات، السلف والخصومات على رواتب العاملين"
       onBack={navigation?.goBack}
       onRefresh={() => void load(true)}
       refreshing={refreshing}
-      fab={{ label: 'تسوية جديدة', icon: 'add', onPress: () => setCreateOpen(true) }}
+      fab={{ label: 'تسوية جديدة', icon: 'add', onPress: openCreateSheet }}
+      filters={
+        <View style={styles.filterRow}>
+          <AppButton
+            title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
+            size="sm"
+            variant={activeFilterCount > 0 ? 'primary' : 'outline'}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {activeFilterCount > 0 ? (
+            <AppButton title="مسح الفلاتر" size="sm" variant="outline" onPress={clearFilters} />
+          ) : null}
+        </View>
+      }
       hero={{
         eyebrow: 'الموارد البشرية',
-        title: 'التسويات',
-        subtitle: 'حافز أو خصم يُطبق على مسير الرواتب',
+        title: 'التسويات المالية',
+        subtitle: 'حافز أو سلفة أو خصم يُطبق على مسير الرواتب',
         stats: [{ label: 'المعروض', value: items.length }],
         compact: true,
+        actions: <AppButton title="+ تسوية جديدة" size="sm" onPress={openCreateSheet} />,
       }}
     >
       {error ? <AppBanner tone="danger" message={error} /> : null}
@@ -172,44 +314,100 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
         onRefresh={() => void load(true)}
         emptyTitle="لا توجد تسويات مسجلة"
         emptyCtaLabel="تسوية جديدة"
-        onEmptyCta={() => setCreateOpen(true)}
+        onEmptyCta={openCreateSheet}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => (
-          <AppSwipeRow
-            rightActions={[
-              ...(item.status === 'pending'
-                ? [
-                    {
-                      label: 'إلغاء',
-                      icon: 'close' as const,
-                      tone: 'danger' as const,
-                      onPress: () => setPendingCancel({ adjustment: item }),
-                    },
-                  ]
-                : []),
-            ]}
-          >
-            <FinancialRow
-              primary={item.user?.name ?? `#${item.user_id ?? '—'}`}
-              secondary={`${item.type === 'incentive' ? 'حافز' : 'خصم'} · ${calendarDateText(item.effective_date ? String(item.effective_date) : '')}${item.reason ? ` · ${item.reason}` : ''}`}
-              meta={money(item.amount)}
-              amount={item.type === 'incentive' ? Number(item.amount ?? 0) : -Number(item.amount ?? 0)}
-              currency="ج.م"
-              amountTone={item.type === 'incentive' ? 'positive' : 'negative'}
-              status={<AppBadge label={statusLabel(item.status)} tone={statusTone(item.status)} />}
-            />
-          </AppSwipeRow>
-        )}
+        renderItem={({ item }) => {
+          const catLabel = item.category ? CATEGORY_LABELS[item.category] ?? item.category : null;
+          return (
+            <AppSwipeRow
+              rightActions={[
+                ...(item.status === 'pending'
+                  ? [
+                      {
+                        label: 'تعديل',
+                        icon: 'edit' as const,
+                        tone: 'default' as const,
+                        onPress: () => openEditSheet(item),
+                      },
+                      {
+                        label: 'إلغاء',
+                        icon: 'close' as const,
+                        tone: 'danger' as const,
+                        onPress: () => setPendingCancel({ adjustment: item }),
+                      },
+                    ]
+                  : []),
+              ]}
+            >
+              <FinancialRow
+                primary={item.user?.name ?? `#${item.user_id ?? '—'}`}
+                secondary={[
+                  item.type === 'incentive' ? 'حافز' : 'خصم',
+                  catLabel,
+                  calendarDateText(item.effective_date ? String(item.effective_date) : ''),
+                  item.reason || null,
+                ].filter(Boolean).join(' · ')}
+                meta={money(item.amount)}
+                amount={item.type === 'incentive' ? Number(item.amount ?? 0) : -Number(item.amount ?? 0)}
+                currency={currencyLabel}
+                amountTone={item.type === 'incentive' ? 'positive' : 'negative'}
+                status={<AppBadge label={statusLabel(item.status)} tone={statusTone(item.status)} />}
+                onPress={item.status === 'pending' ? () => openEditSheet(item) : undefined}
+              />
+            </AppSwipeRow>
+          );
+        }}
       />
 
       <AppBottomSheet
-        visible={createOpen}
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية التسويات"
+        size="form"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+          <AppSelect
+            label="العامل"
+            value={filterUserId}
+            options={[{ label: 'كل العاملين', value: '' }, ...employeeOptions]}
+            onChange={setFilterUserId}
+          />
+          <AppSelect label="النوع" value={filterType} options={TYPE_FILTER_OPTIONS} onChange={setFilterType} />
+          <AppSelect label="الحالة" value={filterStatus} options={STATUS_FILTER_OPTIONS} onChange={setFilterStatus} />
+          {isGlobal ? (
+            <AppSelect
+              label="الفرع"
+              value={filterBranchId}
+              options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+              onChange={setFilterBranchId}
+            />
+          ) : null}
+          <AppDateRangePicker
+            title="فترة السريان"
+            fromDate={fromDate}
+            toDate={toDate}
+            onChangeFrom={setFromDate}
+            onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
+          />
+          <View style={styles.filterRow}>
+            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet
+        visible={sheetOpen}
         onClose={() => {
           if (saving) return;
-          resetCreateForm();
-          setCreateOpen(false);
+          resetForm();
+          setSheetOpen(false);
         }}
-        title="تسوية جديدة"
+        title={editingItem ? 'تعديل تسوية معلقة' : 'تسوية جديدة'}
         size="form"
         footer={(
           <View style={styles.modalFooter}>
@@ -217,15 +415,15 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
               title="إغلاق"
               variant="outline"
               onPress={() => {
-                resetCreateForm();
-                setCreateOpen(false);
+                resetForm();
+                setSheetOpen(false);
               }}
               disabled={saving}
             />
             <AppButton
-              title="إضافة"
-              onPress={() => void create()}
-              disabled={saving || !userId || !Number(amount)}
+              title={editingItem ? 'حفظ التعديلات' : 'إضافة'}
+              onPress={() => void submitForm()}
+              disabled={saving || (!editingItem && !userId) || !Number(amount)}
               loading={saving}
             />
           </View>
@@ -236,9 +434,21 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
           value={userId}
           options={employeeOptions}
           onChange={setUserId}
+          disabled={Boolean(editingItem)}
           required
         />
-        <AppSelect label="النوع" value={type} options={typeOptions} onChange={(v) => setType((v as AdjustmentType) || 'incentive')} />
+        <AppSelect
+          label="النوع"
+          value={type}
+          options={typeOptions}
+          onChange={(v) => handleTypeChange((v as AdjustmentType) || 'incentive')}
+        />
+        <AppSelect
+          label="التصنيف"
+          value={category}
+          options={CATEGORY_OPTIONS}
+          onChange={(v) => setCategory(v || 'other')}
+        />
         <AppInput
           label="المبلغ"
           value={amount}
@@ -248,7 +458,7 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
           placeholder="0.00"
         />
         <AppDatePicker label="تاريخ السريان" value={effectiveDate} onChange={setEffectiveDate} required />
-        <AppInput label="السبب" value={reason} onChangeText={setReason} placeholder="سبب الحافز أو الخصم" multiline />
+        <AppInput label="السبب" value={reason} onChangeText={setReason} placeholder="سبب التسوية أو السلفة أو الخصم" multiline />
         {error ? <AppBanner tone="danger" message={error} /> : null}
       </AppBottomSheet>
 
@@ -268,4 +478,5 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
 
 const styles = StyleSheet.create({
   modalFooter: { flexDirection: 'row-reverse', gap: 12, paddingTop: 12 },
+  filterRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
 });

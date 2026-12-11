@@ -87,7 +87,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
 
   const isAdmin = Boolean(user?.is_super_admin || can('access_admin_routes') || hasRole(user, ['admin']));
   const isCashier = hasRole(user, ['cashier', 'Cashier']);
-  const canViewShiftsPage = can(['manage_shifts', 'open_shift', 'close_shift', 'access_admin_routes']);
+  const canViewShiftsPage = can(['manage_shifts', 'open_shift', 'close_shift', 'process_sales', 'access_admin_routes']);
   const canOpen = can(['open_shift', 'manage_shifts', 'access_admin_routes', 'process_sales']);
   const canViewShiftSummary = !isCashier;
   const canRegisterManager = can([

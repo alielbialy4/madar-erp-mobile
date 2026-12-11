@@ -3,6 +3,8 @@ import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { get } from '@/api/client';
+import { inventoryAPI } from '@/api/inventory';
+import { extractArray, extractPagination } from '@/utils/data';
 import { InventoryHero } from '@/components/inventory/InventoryHero';
 import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { InventoryListShell } from '@/components/inventory/InventoryListShell';
@@ -19,11 +21,14 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
   const presetKey = route.params.preset;
   const warehouseId = route.params.warehouse_id;
   const warehouseName = route.params.warehouse_name;
+  const referenceType = route.params.reference_type;
+  const referenceId = route.params.reference_id;
   const preset = INVENTORY_LIST_PRESETS[presetKey];
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
 
   const [listItems, setListItems] = useState<Record<string, unknown>[]>([]);
+  const [outCount, setOutCount] = useState(0);
   const [refreshingHero, setRefreshingHero] = useState(false);
   const [shellKey, setShellKey] = useState(0);
 
@@ -33,18 +38,31 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
     }
   }, [navigation, presetKey]);
 
+  useEffect(() => {
+    if (presetKey !== 'balances') return;
+    let alive = true;
+    inventoryAPI
+      .products({ status: 'out', per_page: 1, ...(warehouseId ? { warehouse_id: warehouseId } : {}) })
+      .then((res) => {
+        if (!alive) return;
+        setOutCount(extractPagination(res)?.total ?? extractArray(res).length);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [presetKey, shellKey, warehouseId]);
+
   const loader = useCallback(
     (params: ListParams) => get(preset.endpoint, params) as Promise<ApiEnvelope<Record<string, unknown>[]>>,
     [preset.endpoint],
   );
 
-  const lowQty = useMemo(() => listItems.filter((r) => Number(r.quantity ?? 0) <= 0).length, [listItems]);
-
   const stats = useMemo(() => {
     if (presetKey === 'balances') {
       return [
         { label: 'سجل', value: listItems.length },
-        { label: 'نفد', value: lowQty, tone: 'danger' as const },
+        { label: 'نفد', value: outCount, tone: 'danger' as const },
       ];
     }
     if (presetKey === 'expiry') {
@@ -55,13 +73,26 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
       ];
     }
     return [{ label: 'العناصر', value: listItems.length }];
-  }, [listItems, lowQty, presetKey]);
+  }, [listItems, outCount, presetKey]);
+
+  const canOpenItem = useCallback(
+    (item: Record<string, unknown>) => {
+      if (presetKey === 'balances' || presetKey === 'expiry') {
+        const pid = Number(item.product_id ?? (item.product as Record<string, unknown> | undefined)?.id);
+        return Number.isFinite(pid) && pid > 0;
+      }
+      return true;
+    },
+    [presetKey],
+  );
 
   const openItem = useCallback(
     (item: Record<string, unknown>) => {
       if (presetKey === 'balances' || presetKey === 'expiry') {
+        const pid = Number(item.product_id ?? (item.product as Record<string, unknown> | undefined)?.id);
+        if (!Number.isFinite(pid) || pid <= 0) return;
         navigation.navigate('StockBalanceDetail', {
-          product_id: Number(item.product_id ?? (item.product as Record<string, unknown>)?.id),
+          product_id: pid,
           warehouse_id: String(item.warehouse_id ?? warehouseId ?? ''),
           product_name: String(item.product_name ?? (item.product as Record<string, unknown>)?.name ?? ''),
         });
@@ -110,14 +141,23 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
   const renderCard = useCallback(
     (item: Record<string, unknown>) => {
       const mapped = mapInventoryRow(presetKey, item);
+      const clickable = canOpenItem(item);
       return (
         <View style={{ paddingHorizontal: spacing.lg }}>
-          <InventoryListCard {...mapped} onPress={() => openItem(item)} />
+          <InventoryListCard {...mapped} onPress={clickable ? () => openItem(item) : undefined} />
         </View>
       );
     },
-    [presetKey, openItem],
+    [canOpenItem, presetKey, openItem],
   );
+
+  const fixedParams = useMemo(() => {
+    const next: Record<string, unknown> = {};
+    if (warehouseId) next.warehouse_id = warehouseId;
+    if (referenceType) next.reference_type = referenceType;
+    if (referenceId) next.reference_id = referenceId;
+    return Object.keys(next).length > 0 ? next : undefined;
+  }, [referenceId, referenceType, warehouseId]);
 
   if (presetKey === 'warehouses') return null;
 
@@ -133,7 +173,7 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
       searchPlaceholder="بحث..."
       supportedFilters={preset.supportedFilters ?? []}
       defaultParams={preset.defaultParams}
-      fixedParams={warehouseId ? { warehouse_id: warehouseId } : undefined}
+      fixedParams={fixedParams}
       lockedWarehouseId={warehouseId}
       warehouseName={warehouseName}
       listHeader={hero}

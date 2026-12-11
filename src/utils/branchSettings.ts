@@ -25,14 +25,14 @@ export type AcceptedPaymentMethods = {
 
 export const DEFAULT_ACCEPTED_PAYMENT_METHODS: AcceptedPaymentMethods = {
   cash: true,
-  card: true,
-  electronic_wallet: true,
-  instapay: true,
-  bank_transfer: true,
+  card: false,
+  electronic_wallet: false,
+  instapay: false,
+  bank_transfer: false,
   payment_gateway: false,
-  wallet: true,
-  credit: true,
-  layaway: true,
+  wallet: false,
+  credit: false,
+  layaway: false,
 };
 
 export function parseAcceptedPaymentMethods(raw: unknown): AcceptedPaymentMethods {
@@ -56,6 +56,7 @@ export function parseAcceptedPaymentMethods(raw: unknown): AcceptedPaymentMethod
 export type ReceiptPrintMode = 'quality_image' | 'fast_text';
 
 export type BranchSettingsForm = {
+  currency: string;
   receipt_print_mode: ReceiptPrintMode;
   auto_print_receipt: boolean;
   enable_kitchen_print: boolean;
@@ -103,6 +104,7 @@ export type BranchSettingsForm = {
 
 export function defaultBranchSettingsForm(): BranchSettingsForm {
   return {
+    currency: 'EGP',
     receipt_print_mode: 'quality_image',
     auto_print_receipt: false,
     enable_kitchen_print: false,
@@ -176,6 +178,7 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
 
   return {
     ...base,
+    currency: obj.currency != null && String(obj.currency).trim() !== '' ? String(obj.currency).trim() : base.currency,
     receipt_print_mode: receiptPrintMode,
     auto_print_receipt: truthy(obj.auto_print_receipt),
     enable_kitchen_print: truthy(obj.enable_kitchen_print),
@@ -243,6 +246,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
   }
 
   const full: BranchSettingsPatch = {
+    currency: form.currency.trim() || null,
     receipt_print_mode: form.receipt_print_mode,
     auto_print_receipt: form.auto_print_receipt,
     enable_kitchen_print: form.enable_kitchen_print,

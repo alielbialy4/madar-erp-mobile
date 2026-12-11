@@ -185,16 +185,12 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
       setError('الاسم والكود مطلوبان');
       return;
     }
-    if (!isEdit && !form.warehouse_id && !form.warehouse_name.trim()) {
+    if (!form.warehouse_id && !form.warehouse_name.trim()) {
       setError('يجب اختيار مخزن أو كتابة اسم مخزن جديد');
       return;
     }
-    if (!isEdit && !form.vault_id && !form.vault_name.trim()) {
+    if (!form.vault_id && !form.vault_name.trim()) {
       setError('يجب اختيار خزينة أو كتابة اسم خزينة جديدة');
-      return;
-    }
-    if (isEdit && (!form.warehouse_id || !form.vault_id)) {
-      setError('يجب تحديد المخزن الافتراضي والخزينة الافتراضية للفرع');
       return;
     }
     if (!isEdit && form.register_mode === 'multi_register') {
@@ -220,8 +216,8 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
       is_main: form.is_main,
       warehouse_id: form.warehouse_id || undefined,
       vault_id: form.vault_id || undefined,
-      warehouse_name: !form.warehouse_id && !isEdit ? form.warehouse_name.trim() || undefined : undefined,
-      vault_name: !form.vault_id && !isEdit ? form.vault_name.trim() || undefined : undefined,
+      warehouse_name: !form.warehouse_id ? form.warehouse_name.trim() || undefined : undefined,
+      vault_name: !form.vault_id ? form.vault_name.trim() || undefined : undefined,
     };
     if (!isEdit) {
       const effectiveMode = multiRegisterAllowed ? form.register_mode : 'legacy_shared_drawer';
@@ -310,22 +306,22 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
       <FormSection title="المخزن الافتراضي" icon="warehouse" subtitle={isEdit ? 'مطلوب' : 'مطلوب عند الإنشاء'}>
         <AppSelect
           label={isEdit ? 'المخزن الافتراضي *' : 'اختر مخزن'}
-          value={form.warehouse_id || null}
-          options={[...(isEdit ? [] : [{ label: '— إنشاء مخزن جديد —', value: '' }]), ...warehouseOptions]}
+          value={form.warehouse_id || ''}
+          options={[{ label: '— إنشاء مخزن جديد —', value: '' }, ...warehouseOptions]}
           onChange={(v) => patch({ warehouse_id: v, warehouse_name: v ? '' : form.warehouse_name })}
         />
-        {!form.warehouse_id && !isEdit ? (
+        {!form.warehouse_id ? (
           <AppInput label="اسم مخزن جديد *" value={form.warehouse_name} onChangeText={(t) => patch({ warehouse_name: t })} />
         ) : null}
       </FormSection>
       <FormSection title="الخزينة الافتراضية" icon="account-balance-wallet" subtitle={isEdit ? 'مطلوب' : 'مطلوب عند الإنشاء'}>
         <AppSelect
           label={isEdit ? 'الخزينة الافتراضية *' : 'اختر خزينة'}
-          value={form.vault_id || null}
-          options={[...(isEdit ? [] : [{ label: '— إنشاء خزينة جديدة —', value: '' }]), ...vaultOptions]}
+          value={form.vault_id || ''}
+          options={[{ label: '— إنشاء خزينة جديدة —', value: '' }, ...vaultOptions]}
           onChange={(v) => patch({ vault_id: v, vault_name: v ? '' : form.vault_name })}
         />
-        {!form.vault_id && !isEdit ? (
+        {!form.vault_id ? (
           <AppInput label="اسم خزينة جديدة *" value={form.vault_name} onChangeText={(t) => patch({ vault_name: t })} />
         ) : null}
       </FormSection>

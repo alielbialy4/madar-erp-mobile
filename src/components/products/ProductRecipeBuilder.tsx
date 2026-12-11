@@ -64,7 +64,32 @@ export function ProductRecipeBuilder({
   const [preloadedIngredients, setPreloadedIngredients] = useState<Product[]>([]);
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
-  const [expandedDetails, setExpandedDetails] = useState<Set<number>>(new Set());
+  const [expandedDetails, setExpandedDetails] = useState<Set<number>>(() => {
+    const initial = new Set<number>();
+    recipes.forEach((row, idx) => {
+      if (row.variant_id != null || row.modifier_option_id != null || row.warehouse_id != null) {
+        initial.add(idx);
+      }
+    });
+    return initial;
+  });
+
+  useEffect(() => {
+    setExpandedDetails((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      recipes.forEach((row, idx) => {
+        if (
+          (row.variant_id != null || row.modifier_option_id != null || row.warehouse_id != null) &&
+          !next.has(idx)
+        ) {
+          next.add(idx);
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [recipes]);
 
   const filterEligibleIngredients = useCallback(
     (list: Product[]) =>

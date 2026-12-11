@@ -135,6 +135,7 @@ export type Product = {
   avg_cost?: number | string | null;
   category_id?: number | null;
   category?: { id: number; name: string } | null;
+  brand?: string | null;
   image?: string | null;
   stock_quantity?: number;
   branch_available_quantity?: number;
@@ -241,6 +242,7 @@ export type ProductPayload = {
   barcodes?: string[];
   description?: string;
   category_id?: number | null;
+  brand?: string | null;
   cost_price: number;
   selling_price: number;
   min_stock_alert: number;

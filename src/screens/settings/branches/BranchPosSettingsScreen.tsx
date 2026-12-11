@@ -31,6 +31,16 @@ import { spacing } from '@/constants/spacing';
 
 type Props = NativeStackScreenProps<MoreStackParamList, 'BranchPosSettings'>;
 
+const CURRENCY_OPTIONS: SelectOption[] = [
+  { label: 'جنيه مصري (EGP)', value: 'EGP' },
+  { label: 'ريال سعودي (SAR)', value: 'SAR' },
+  { label: 'درهم إماراتي (AED)', value: 'AED' },
+  { label: 'دينار كويتي (KWD)', value: 'KWD' },
+  { label: 'ريال قطري (QAR)', value: 'QAR' },
+  { label: 'دولار أمريكي (USD)', value: 'USD' },
+  { label: 'يورو (EUR)', value: 'EUR' },
+];
+
 const SERVICE_TYPE_OPTS: SelectOption[] = [
   { label: 'نسبة مئوية', value: 'percentage' },
   { label: 'مبلغ ثابت', value: 'fixed' },
@@ -104,7 +114,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         ? parseAcceptedPaymentMethods(raw?.pos_accepted_payment_methods)
         : {
             ...DEFAULT_ACCEPTED_PAYMENT_METHODS,
-            cash: (readiness?.eligible_account_counts?.cash ?? 1) > 0,
+            cash: (readiness?.eligible_account_counts?.cash ?? 0) > 0,
             card: (readiness?.eligible_account_counts?.card ?? 0) > 0,
             electronic_wallet: (readiness?.eligible_account_counts?.electronic_wallet ?? 0) > 0,
             instapay: (readiness?.eligible_account_counts?.instapay ?? 0) > 0,
@@ -177,6 +187,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
       await branchesManageAPI.patchSettings(
         branchId,
         buildBranchSettingsPayload(normalizedForm, [
+          'currency',
           'tax_enabled',
           'tax_rate',
           'tax_name',
@@ -268,6 +279,15 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
       onSave={canManage ? () => void savePosGeneral() : undefined}
       saveLoading={busy}
     >
+      <FormSection title="العملة" icon="payments">
+        <AppSelect
+          label="عملة الفرع"
+          value={settings.currency}
+          options={CURRENCY_OPTIONS}
+          onChange={(v) => setSettings((s) => ({ ...s, currency: v || 'EGP' }))}
+        />
+      </FormSection>
+
       <FormSection title="الضريبة" icon="percent">
         <SwitchRow
           label="تفعيل الضريبة"
@@ -437,6 +457,11 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
               loading={paymentSaving}
               disabled={!paymentDirty && paymentPolicyExplicit}
               onPress={handleSavePaymentMethodsPress}
+            />
+            <AppButton
+              title="إدارة الحسابات المالية المؤهلة"
+              variant="outline"
+              onPress={() => navigation.navigate('FinancialAccounts')}
             />
           </View>
         ) : null}

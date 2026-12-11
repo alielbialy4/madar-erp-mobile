@@ -31,7 +31,7 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useAuthStore } from '@/store/authStore';
-import { hasPermission } from '@/utils/permissions';
+import { hasFeature, hasPermission } from '@/utils/permissions';
 
 type RefreshAction = () => void;
 
@@ -94,7 +94,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const canManageCustomers = hasPermission(user, 'manage_customers');
-  const canManageLoyalty = hasPermission(user, 'manage_loyalty');
+  const canManageLoyalty = hasPermission(user, 'manage_loyalty') && hasFeature(user, 'loyalty');
   const canManageWallet =
     hasPermission(user, 'manage_wallet') ||
     hasPermission(user, 'manage_customers') ||
@@ -404,7 +404,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         email: editForm.email.trim(),
         notes: editForm.notes.trim(),
         credit_limit: creditParsed,
-        ...(viewMode === 'global' && editForm.branch_id ? { branch_id: editForm.branch_id } : {}),
+        ...(viewMode === 'global' ? { branch_id: editForm.branch_id || null } : {}),
       });
       setEditOpen(false);
       refreshRef.current?.();

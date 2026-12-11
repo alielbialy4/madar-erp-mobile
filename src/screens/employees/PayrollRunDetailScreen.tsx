@@ -2,25 +2,30 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   hrAPI,
+  type PayrollPaymentRow,
   type PayrollRun,
   type Payslip,
 } from '@/api/hr';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
-import { ListScreenLayout } from '@/components/layout';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppInput, AppSelect, AppText as Text } from '@/components/ui';
+import { AppButton, AppDatePicker, AppInput, AppListItem, AppSelect, AppText as Text } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
-import { FinancialRow, MadarSection } from '@/components/madar';
+import { FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
 import {
   completeIdempotencyAttempt,
   idempotencyKeyForAttempt,
   resolveIdempotencyAttemptAfterError,
 } from '@/utils/idempotencyAttempt';
 import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
+import { todayLocalDateString } from '@/utils/dateLocal';
+import { calendarDateText, dateText, normalizeCurrencyLabel } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
+import { flexRow, textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
 const money = (value: unknown) =>
@@ -43,9 +48,13 @@ type Params = { id: string };
 export function PayrollRunDetailScreen({ route, navigation }: { route: { params: Params }; navigation: any }) {
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
+  const activeBranch = useBranchStore((state) => state.activeBranch);
+  const currencyLabel = normalizeCurrencyLabel(
+    (activeBranch?.settings as Record<string, unknown> | null | undefined)?.currency as string | undefined,
+  );
   const canManage = hasPermission(user, 'manage_payroll');
   const canApprove = hasPermission(user, ['approve_payroll', 'manage_payroll']);
-  const canPay = hasPermission(user, ['pay_payroll', 'manage_payroll']);
+  const canPayOnly = hasPermission(user, 'pay_payroll');
   const runId = route.params.id;
 
   const [run, setRun] = useState<PayrollRun | null>(null);
@@ -59,7 +68,13 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
   const [accountId, setAccountId] = useState('');
   const [paymentPayslipId, setPaymentPayslipId] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentPaidAt, setPaymentPaidAt] = useState(todayLocalDateString());
+  const [paymentReference, setPaymentReference] = useState('');
   const paymentIdempotencyRef = useRef<string | null>(null);
+
+  const [reverseTarget, setReverseTarget] = useState<PayrollPaymentRow | null>(null);
+  const [reverseReason, setReverseReason] = useState('');
+  const [reverseBusy, setReverseBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -173,11 +188,14 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
             financial_account_id: accountId,
             amount: paymentAmount,
             branch_id: run?.branch?.id ?? undefined,
+            ...(paymentPaidAt ? { paid_at: paymentPaidAt } : {}),
+            ...(paymentReference.trim() ? { reference: paymentReference.trim() } : {}),
             idempotency_key: `payroll:${runId}:${paymentPayslipId}:${idempotencyKey}`,
           },
         ],
       });
       completeIdempotencyAttempt(paymentIdempotencyRef);
+      setPaymentReference('');
       toast.success('تم صرف الدفعة بنجاح');
       await load();
     } catch (err) {
@@ -189,6 +207,49 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
       setBusy(false);
     }
   };
+
+  const submitReversePayment = async () => {
+    if (!reverseTarget) return;
+    if (reverseReason.trim().length < 3) {
+      toast.error('أدخل سبب عكس الدفعة (٣ أحرف على الأقل)');
+      return;
+    }
+    setReverseBusy(true);
+    try {
+      await hrAPI.payroll.reversePayment(runId, reverseTarget.id, { reason: reverseReason.trim() });
+      toast.success('تم عكس دفعة الراتب بنجاح');
+      setReverseTarget(null);
+      setReverseReason('');
+      await load();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setReverseBusy(false);
+    }
+  };
+
+  const allPayments = useMemo<PayrollPaymentRow[]>(() => {
+    if (Array.isArray(run?.payments) && run!.payments.length > 0) return run!.payments;
+    const flat: PayrollPaymentRow[] = [];
+    for (const ps of payslips) {
+      if (Array.isArray(ps.payments)) {
+        for (const pay of ps.payments) {
+          if (!flat.some((existing) => String(existing.id) === String(pay.id))) {
+            flat.push(pay);
+          }
+        }
+      }
+    }
+    return flat;
+  }, [payslips, run]);
+
+  const canCancelRun = Boolean(
+    run &&
+      run.status !== 'cancelled' &&
+      (run.status === 'paid' || run.status === 'partially_paid'
+        ? canPayOnly
+        : canManage || hasPermission(user, 'approve_payroll') || canPayOnly),
+  );
 
   const confirmTitle =
     confirmAction === 'approve' ? 'اعتماد المسير' : confirmAction === 'cancel' ? 'إلغاء المسير' : 'إعادة التوليد';
@@ -211,15 +272,17 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
         {run ? (
           <View style={styles.badgeRow}>
             <AppBadge label={statusLabel(run.status)} tone={statusTone(run.status)} />
-            {run.branch?.name ? <AppBadge label={run.branch.name} tone="outline" /> : null}
+            {run.scope === 'company' ? (
+              <AppBadge label="الشركة بالكامل" tone="info" />
+            ) : run.branch?.name ? (
+              <AppBadge label={run.branch.name} tone="outline" />
+            ) : null}
             <AppBadge label={`الصافي: ${money(run.total_net)}`} tone="default" />
           </View>
         ) : null}
 
         {run && run.status !== 'cancelled' && (
-          (run.status === 'draft' && (canApprove || canManage)) ||
-          (run.status === 'paid' && hasPermission(user, 'pay_payroll')) ||
-          (run.status !== 'paid' && (canManage || canApprove))
+          (run.status === 'draft' && (canApprove || canManage)) || canCancelRun
         ) ? (
           <MadarSection title="إجراءات المسير">
             <View style={styles.actionsRow}>
@@ -229,14 +292,14 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
               {run.status === 'draft' && canManage ? (
                 <AppButton title="إعادة توليد" variant="outline" onPress={() => setConfirmAction('regenerate')} disabled={busy} />
               ) : null}
-              {(run.status === 'paid' ? hasPermission(user, 'pay_payroll') : (canManage || hasPermission(user, 'approve_payroll'))) ? (
+              {canCancelRun ? (
                 <AppButton title="إلغاء المسير" variant="danger" onPress={() => setConfirmAction('cancel')} disabled={busy} />
               ) : null}
             </View>
           </MadarSection>
         ) : null}
 
-        {hasPermission(user, 'pay_payroll') && run && (run.status === 'approved' || run.status === 'partially_paid') && payablePayslips.length > 0 ? (
+        {canPayOnly && run && (run.status === 'approved' || run.status === 'partially_paid') && payablePayslips.length > 0 ? (
           <MadarSection title="صرف قسيمة">
             <View style={{ gap: spacing.sm }}>
               <AppSelect
@@ -271,6 +334,23 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
                 keyboardType="decimal-pad"
                 required
               />
+              <AppDatePicker
+                label="تاريخ الصرف"
+                value={paymentPaidAt}
+                onChange={(v) => {
+                  paymentIdempotencyRef.current = null;
+                  setPaymentPaidAt(v);
+                }}
+              />
+              <AppInput
+                label="المرجع (اختياري)"
+                value={paymentReference}
+                onChangeText={(v) => {
+                  paymentIdempotencyRef.current = null;
+                  setPaymentReference(v);
+                }}
+                placeholder="رقم الحوالة أو السند"
+              />
               <AppButton
                 title="صرف"
                 onPress={() => void paySelectedPayslip()}
@@ -296,7 +376,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
                   secondary={`إجمالي ${money(gross)} · أساسي ${money(p.base_salary)} · عمولة ${money(p.commission_amount)} · حوافز ${money(p.incentives_total)}`}
                   meta={`جزاءات ${money(p.penalties_total ?? 0)} · غياب ${money(p.absence_deductions ?? 0)} · تأخير ${money(p.late_deductions ?? 0)} · مدفوع ${money(p.amount_paid ?? 0)} · متبقٍ ${money(remaining)}`}
                   amount={Number(p.net ?? 0)}
-                  currency="ج.م"
+                  currency={currencyLabel}
                   amountTone={remaining === 0 ? 'positive' : 'default'}
                   status={
                     <AppBadge
@@ -309,6 +389,82 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
             })}
           </View>
         </MadarSection>
+
+        {allPayments.length > 0 ? (
+          <MadarSection title={`سجل دفعات المسير (${allPayments.length})`}>
+            <MadarSurface padded={false}>
+              {allPayments.map((pay, idx) => {
+                const payslipUser = payslips.find((ps) => Number(ps.id) === Number(pay.payslip_id))?.user?.name;
+                const accountName = pay.financial_account?.name ?? pay.vault?.name ?? 'حساب مالي';
+                const isReversed = Boolean(pay.is_reversed) || pay.status === 'reversed';
+                const isReversal = Boolean(pay.is_reversal);
+                const canRevRow = canPayOnly && !isReversed && !isReversal;
+                return (
+                  <View
+                    key={String(pay.id ?? idx)}
+                    style={{
+                      ...flexRow,
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: spacing.xs,
+                      paddingEnd: canRevRow ? spacing.md : 0,
+                    }}
+                  >
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <AppListItem
+                        title={`${payslipUser ?? `قسيمة #${pay.payslip_id ?? '—'}`} · ${money(pay.amount)} ${currencyLabel}`}
+                        subtitle={[
+                          accountName,
+                          pay.paid_at ? calendarDateText(String(pay.paid_at)) : pay.created_at ? dateText(String(pay.created_at)) : null,
+                          pay.reference ? `مرجع: ${pay.reference}` : null,
+                          isReversed ? 'معكوسة' : null,
+                        ].filter(Boolean).join(' · ')}
+                        showChevron={false}
+                      />
+                    </View>
+                    {canRevRow ? (
+                      <AppButton
+                        title="عكس الدفعة"
+                        size="sm"
+                        variant="outline"
+                        onPress={() => {
+                          setReverseReason('');
+                          setReverseTarget(pay);
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })}
+            </MadarSurface>
+          </MadarSection>
+        ) : null}
+
+        <AppBottomSheet
+          visible={Boolean(reverseTarget)}
+          onClose={() => !reverseBusy && setReverseTarget(null)}
+          title="عكس دفعة الراتب"
+        >
+          <View style={{ gap: spacing.md }}>
+            <Text style={{ ...textStart }}>
+              {`سيتم عكس دفعة بمبلغ ${money(reverseTarget?.amount ?? 0)} ${currencyLabel}. لا يمكن التراجع بعد التنفيذ.`}
+            </Text>
+            <AppInput
+              label="سبب عكس الدفعة *"
+              value={reverseReason}
+              onChangeText={setReverseReason}
+              multiline
+              placeholder="أدخل سبب العكس (٣ أحرف على الأقل)"
+            />
+            <AppButton
+              title="تأكيد عكس الدفعة"
+              variant="danger"
+              loading={reverseBusy}
+              disabled={reverseReason.trim().length < 3 || reverseBusy}
+              onPress={() => void submitReversePayment()}
+            />
+          </View>
+        </AppBottomSheet>
 
         <AppButton title="عودة" variant="outline" onPress={() => navigation.goBack()} />
       </ScrollView>

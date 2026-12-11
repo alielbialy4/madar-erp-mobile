@@ -2,13 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { purchasesAPI, type PurchasePayload } from '@/api/purchases';
-import { suppliersAPI } from '@/api/suppliers';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppDatePicker, AppInput, AppListItem, AppSelect } from '@/components/ui';
+import { AppDatePicker, AppInput, AppListItem } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { extractArray, extractData } from '@/utils/data';
+import { extractData } from '@/utils/data';
 import { apiDateToYmd, money, asText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { radius, spacing } from '@/constants/spacing';
@@ -41,22 +40,11 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
   const [paid, setPaid] = useState('0');
   const [notes, setNotes] = useState('');
   const [purchaseDate, setPurchaseDate] = useState('');
-  const [supplierId, setSupplierId] = useState('');
-  const [suppliers, setSuppliers] = useState<{ label: string; value: string }[]>([]);
   const [supplierName, setSupplierName] = useState('');
+  const [purchaseNumber, setPurchaseNumber] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
-
-  useEffect(() => {
-    void suppliersAPI
-      .getAll({ per_page: 200 })
-      .then((res) => {
-        const rows = extractArray<{ id: number; name?: string }>(res);
-        setSuppliers(rows.map((s) => ({ label: String(s.name ?? s.id), value: String(s.id) })));
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     void purchasesAPI
@@ -68,9 +56,8 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
           return;
         }
         const supplier = data.supplier as Record<string, unknown> | undefined;
-        const supId = supplier?.id ?? data.supplier_id;
-        if (supId != null) setSupplierId(String(supId));
         setSupplierName(asText(supplier?.name ?? data.supplier_name, 'مورد'));
+        setPurchaseNumber(asText(data.purchase_number ?? data.reference_no, `#${purchaseId}`));
         setInvoiceNumber(data.invoice_number != null ? String(data.invoice_number) : '');
         const rawDate = String(data.purchase_date ?? data.created_at ?? '');
         setPurchaseDate(apiDateToYmd(rawDate) ?? rawDate.slice(0, 10));
@@ -114,8 +101,8 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
     setSubmitting(true);
     try {
       const payload: Partial<PurchasePayload> = {
-        ...(supplierId ? { supplier_id: Number(supplierId) } : {}),
         purchase_date: purchaseDate,
+        invoice_number: invoiceNumber.trim() || null,
         notes: notes.trim() || null,
       };
       await purchasesAPI.update(purchaseId, payload);
@@ -148,8 +135,8 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
     <FormScreenLayout
       title="تعديل بيانات الشراء"
       onBack={navigation.goBack}
-      heroTitle={invoiceNumber || `فاتورة #${purchaseId}`}
-      heroSubtitle={suppliers.find((s) => s.value === supplierId)?.label ?? supplierName}
+      heroTitle={invoiceNumber || purchaseNumber || `فاتورة #${purchaseId}`}
+      heroSubtitle={supplierName}
       heroAmount={money(effectiveTotal)}
       saveLabel="حفظ البيانات"
       onSave={() => setConfirmVisible(true)}
@@ -160,21 +147,18 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       <AppBanner
         tone="info"
         icon="lock-outline"
-        message="الفاتورة مرحّلة. يمكنك تعديل التاريخ والملاحظات فقط؛ الأصناف والكميات والتكلفة والمدفوع محمية للحفاظ على المخزون والقيود المالية."
+        message="الفاتورة مرحّلة. يمكنك تعديل رقم فاتورة المورد والتاريخ والملاحظات فقط؛ المورد والأصناف والكميات والتكلفة والمدفوع محمية للحفاظ على المخزون والقيود المالية."
       />
 
       <FormSection title="بيانات المستند" subtitle="الحقول المسموح تعديلها بعد الترحيل" icon="edit-note">
-        <AppListItem title="رقم الفاتورة" meta={invoiceNumber || `#${purchaseId}`} showChevron={false} />
-        {suppliers.length > 0 ? (
-          <AppSelect
-            label="المورد"
-            value={supplierId || null}
-            options={suppliers}
-            onChange={(val) => setSupplierId(val || '')}
-          />
-        ) : (
-          <AppListItem title="المورد" meta={supplierName} showChevron={false} />
-        )}
+        <AppListItem title="مرجع الشراء" meta={purchaseNumber || `#${purchaseId}`} showChevron={false} />
+        <AppListItem title="المورد" meta={supplierName} showChevron={false} />
+        <AppInput
+          label="رقم فاتورة المورد"
+          value={invoiceNumber}
+          onChangeText={setInvoiceNumber}
+          placeholder="اختياري — رقم الفاتورة الورقية أو الضريبية"
+        />
         <AppDatePicker label="تاريخ الشراء" value={purchaseDate} onChange={setPurchaseDate} />
         <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline />
       </FormSection>
@@ -205,7 +189,7 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       <ConfirmDialog
         visible={confirmVisible}
         title="حفظ بيانات المستند"
-        message="سيتم تحديث التاريخ والملاحظات فقط. لن تتغير الأصناف أو المخزون أو التسوية المالية."
+        message="سيتم تحديث رقم فاتورة المورد والتاريخ والملاحظات فقط. لن يتغير المورد أو الأصناف أو المخزون أو التسوية المالية."
         confirmLabel="حفظ"
         loading={submitting}
         onCancel={() => setConfirmVisible(false)}

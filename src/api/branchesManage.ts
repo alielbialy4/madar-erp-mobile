@@ -4,6 +4,7 @@ import type { ListParams , PickedImage } from '@/types/api';
 import type { BranchManageRow, BranchSummary } from '@/types/branches';
 
 export type BranchSettingsPatch = {
+  currency?: string | null;
   receipt_print_mode?: 'quality_image' | 'fast_text';
   auto_print_receipt?: boolean;
   enable_kitchen_print?: boolean;

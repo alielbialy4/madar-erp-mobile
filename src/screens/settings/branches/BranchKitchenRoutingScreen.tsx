@@ -90,7 +90,6 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
   const user = useAuthStore((s) => s.user);
   const canManage =
     Boolean(user?.is_super_admin) ||
-    hasPermission(user, 'manage_branches') ||
     hasPermission(user, 'manage_kitchen');
   const printSummary = useBranchPrintSummary(branchId);
 

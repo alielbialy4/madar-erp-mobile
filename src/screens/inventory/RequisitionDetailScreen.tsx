@@ -6,6 +6,7 @@ import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
+import { useBranchStore } from '@/store/branchStore';
 import { dateText, numberText, asText } from '@/utils/format';
 import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 import { normalizeApiError } from '@/utils/errors';
@@ -23,6 +24,7 @@ const NEXT_STATUS: Partial<Record<RequisitionStatus, { label: string; next: Requ
 export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const id = route.params.id;
   const toast = useToast();
+  const branches = useBranchStore((s) => s.branches);
   const [pendingStatus, setPendingStatus] = useState<RequisitionStatus | null>(null);
   const [updating, setUpdating] = useState(false);
   const loader = useCallback(() => requisitionsAPI.get(id), [id]);
@@ -49,6 +51,15 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
       badge={(doc) => ({ label: inventoryStatusLabel(doc.status), tone: 'info' })}
       fields={[
         { label: 'المرجع', value: (d) => asText(d.reference_no, '—'), ltr: true },
+        {
+          label: 'الفرع الطالب',
+          value: (d) => {
+            const embeddedName = (d.branch as Record<string, unknown> | undefined)?.name ?? d.branch_name;
+            if (embeddedName) return asText(embeddedName);
+            const match = branches.find((b) => String(b.id) === String(d.branch_id ?? ''));
+            return match?.name ?? asText(d.branch_id, '—');
+          },
+        },
         { label: 'التاريخ', value: (d) => dateText(String(d.created_at ?? '')) },
         { label: 'ملاحظات', value: (d) => asText(d.notes, '—') },
       ]}
@@ -71,16 +82,26 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
                 ))}
               </MadarSurface>
             </MadarSection>
-            {action ? (
+            {action || status === 'draft' ? (
               <QuickActionBar
                 actions={[
-                  {
-                    id: 'next',
-                    label: updating ? '...' : action.label,
-                    icon: 'check-circle',
-                    onPress: () => setPendingStatus(action.next),
-                    tone: 'accent',
-                  },
+                  ...(status === 'draft'
+                    ? [{
+                        id: 'edit',
+                        label: 'تعديل المسودة',
+                        icon: 'pencil' as const,
+                        onPress: () => navigation.navigate('RequisitionCreate', { id }),
+                      }]
+                    : []),
+                  ...(action
+                    ? [{
+                        id: 'next',
+                        label: updating ? '...' : action.label,
+                        icon: 'check-circle' as const,
+                        onPress: () => setPendingStatus(action.next),
+                        tone: 'accent' as const,
+                      }]
+                    : []),
                   ...(status === 'submitted'
                     ? [{
                         id: 'reject',

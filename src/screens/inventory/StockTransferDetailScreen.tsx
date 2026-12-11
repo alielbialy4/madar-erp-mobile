@@ -6,7 +6,7 @@ import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
-import { dateText, numberText, asText } from '@/utils/format';
+import { dateText, money, numberText, asText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -83,10 +83,15 @@ export function StockTransferDetailScreen({ navigation, route }: { navigation: N
         tone: item.status === 'completed' ? 'success' : item.status === 'rejected' ? 'danger' : 'info',
       })}
       fields={[
-        { label: 'من', value: (i) => asText(i.from_warehouse_name) },
-        { label: 'إلى', value: (i) => asText(i.to_warehouse_name) },
+        { label: 'من مخزن', value: (i) => asText(i.from_warehouse_name ?? (i.from_warehouse as Record<string, unknown> | undefined)?.name) },
+        { label: 'فرع المصدر', value: (i) => asText(i.from_branch_name ?? (i.from_branch as Record<string, unknown> | undefined)?.name, '—') },
+        { label: 'إلى مخزن', value: (i) => asText(i.to_warehouse_name ?? (i.to_warehouse as Record<string, unknown> | undefined)?.name) },
+        { label: 'فرع الوجهة', value: (i) => asText(i.to_branch_name ?? (i.to_branch as Record<string, unknown> | undefined)?.name, '—') },
+        { label: 'تكلفة الشحن', value: (i) => money(Number(i.shipping_cost ?? 0)) },
         { label: 'المرجع', value: (i) => asText(i.reference_no, '—'), ltr: true },
+        { label: 'أنشئ بواسطة', value: (i) => asText(i.created_by_name ?? (i.creator as Record<string, unknown> | undefined)?.name, '—') },
         { label: 'التاريخ', value: (i) => dateText(String(i.created_at ?? '')) },
+        { label: 'تاريخ الإكمال', value: (i) => (i.completed_at ? dateText(String(i.completed_at)) : '—') },
       ]}
     >
       {(doc, { refresh }) => {

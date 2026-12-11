@@ -307,7 +307,17 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <AppAmountInput label="الرصيد الافتتاحي" value={balance} onChangeText={setBalance} required />
           <AppInput label="كود مخصص (اختياري)" value={code} onChangeText={setCode} autoCapitalize="characters" />
-          <AppDatePicker label="تاريخ الانتهاء (اختياري)" value={expiresAt} onChange={setExpiresAt} />
+          <AppDatePicker
+            label="تاريخ الانتهاء (اختياري)"
+            value={expiresAt}
+            onChange={setExpiresAt}
+            minimumDate={(() => {
+              const d = new Date();
+              d.setDate(d.getDate() + 1);
+              d.setHours(0, 0, 0, 0);
+              return d;
+            })()}
+          />
           <AppPicker label="العميل المشتري (اختياري)" value={customerId} options={customerOptions} onChange={setCustomerId} />
           {viewMode === 'global' ? (
             <AppSelect

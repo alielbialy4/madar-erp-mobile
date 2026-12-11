@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -9,6 +9,7 @@ import {
   type ProductionOrderStatus,
   type ProductionOrderSummary,
 } from '@/api/productionOrders';
+import { productsAPI } from '@/api/products';
 import { ListScreenLayout } from '@/components/layout';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
 import { AppBadge, AppSelect } from '@/components/ui';
@@ -61,6 +62,8 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const debouncedQuery = useDebouncedValue(query, 260);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [branchFilter, setBranchFilter] = useState('');
+  const [productFilter, setProductFilter] = useState('');
+  const [productOptions, setProductOptions] = useState<{ label: string; value: string }[]>([]);
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -70,6 +73,24 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ type: 'post' | 'cancel'; order: ProductionOrder } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    productsAPI
+      .getAll({ per_page: 200, include_raw_materials: 1, active: 1 })
+      .then((res) => {
+        if (!alive) return;
+        const rowsList = extractArray<{ id: number; name?: string; product_role?: string; inventory_mode?: string }>(res);
+        const eligible = rowsList.filter(
+          (p) => p.product_role === 'semi_finished' || p.inventory_mode === 'recipe_product' || p.product_role === 'sellable_product',
+        );
+        setProductOptions(eligible.map((p) => ({ label: String(p.name ?? `#${p.id}`), value: String(p.id) })));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const [acting, setActing] = useState(false);
 
   const load = useCallback(
@@ -85,6 +106,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
           per_page: 25,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           search: debouncedQuery.trim() || undefined,
+          ...(productFilter ? { product_id: Number(productFilter) } : {}),
           ...(isGlobal && branchFilter ? { branch_id: branchFilter } : {}),
         });
         const nextRows = extractArray<ProductionOrder>(res);
@@ -103,7 +125,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
         setLoadingMore(false);
       }
     },
-    [branchFilter, debouncedQuery, isGlobal, statusFilter],
+    [branchFilter, debouncedQuery, isGlobal, productFilter, statusFilter],
   );
 
   useFocusEffect(
@@ -167,6 +189,14 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
           value={branchFilter}
           options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
           onChange={(val) => setBranchFilter(val || '')}
+        />
+      ) : null}
+      {productOptions.length > 0 ? (
+        <AppSelect
+          label="المنتج المصنّع"
+          value={productFilter}
+          options={[{ label: 'كل المنتجات', value: '' }, ...productOptions]}
+          onChange={(val) => setProductFilter(val || '')}
         />
       ) : null}
     </View>

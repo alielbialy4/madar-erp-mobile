@@ -227,7 +227,9 @@ export function ProfileScreen() {
         <MadarSection title="إدارة النظام">
           <MadarSurface style={{ gap: spacing.sm }}>
             <AppButton title="الإعدادات" variant="outline" onPress={() => navigation.navigate('Settings')} fullWidth />
-            <AppButton title="النسخ الاحتياطي لقاعدة البيانات" variant="ghost" onPress={() => navigation.navigate('BackupInfo')} fullWidth />
+            {hasPermission(user, 'manage_backups') && viewMode === 'global' ? (
+              <AppButton title="النسخ الاحتياطي لقاعدة البيانات" variant="ghost" onPress={() => navigation.navigate('BackupInfo')} fullWidth />
+            ) : null}
           </MadarSurface>
         </MadarSection>
       ) : null}

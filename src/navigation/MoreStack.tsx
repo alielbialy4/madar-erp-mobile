@@ -153,11 +153,11 @@ export function MoreStack() {
       <Stack.Screen name="MoreHome" component={MoreScreen} />
       <Stack.Screen name="Customers" component={CustomersScreen} />
       <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
-      <Stack.Screen name="Refunds" component={RefundsScreen} />
-      <Stack.Screen name="SaleDetail" component={SaleDetailScreen} />
-      <Stack.Screen name="PartialRefund" component={PartialRefundScreen} />
-      <Stack.Screen name="SalesByProduct" component={SalesByProductScreen} />
-      <Stack.Screen name="Layaway" component={LayawayScreen} />
+      <Stack.Screen name="Refunds" component={guardMoreScreen('Refunds', RefundsScreen)} />
+      <Stack.Screen name="SaleDetail" component={guardMoreScreen('SaleDetail', SaleDetailScreen)} />
+      <Stack.Screen name="PartialRefund" component={guardMoreScreen('PartialRefund', PartialRefundScreen)} />
+      <Stack.Screen name="SalesByProduct" component={guardMoreScreen('SalesByProduct', SalesByProductScreen)} />
+      <Stack.Screen name="Layaway" component={guardMoreScreen('Layaway', LayawayScreen)} />
       <Stack.Screen name="Dining" component={guardMoreScreen('Dining', DiningScreen)} />
       <Stack.Screen name="DiningTableOrder" component={guardMoreScreen('DiningTableOrder', TableOrderScreen)} />
       <Stack.Screen name="WaiterPos" component={guardMoreScreen('WaiterPos', WaiterPosScreen)} />
@@ -240,7 +240,7 @@ export function MoreStack() {
       <Stack.Screen name="Users" component={UsersScreen} />
       <Stack.Screen name="UserForm" component={UserFormScreen} />
       <Stack.Screen name="Roles" component={RolesScreen} />
-      <Stack.Screen name="AttendanceToday" component={AttendanceTodayScreen} />
+      <Stack.Screen name="AttendanceToday" component={guardMoreScreen('AttendanceToday', AttendanceTodayScreen)} />
       <Stack.Screen name="AttendanceRecords" component={AttendanceRecordsScreen} />
       <Stack.Screen name="PayrollAdjustments" component={PayrollAdjustmentsScreen} />
       <Stack.Screen name="PayrollRuns" component={PayrollRunsScreen} />

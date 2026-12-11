@@ -77,7 +77,14 @@ export type MoreStackParamList = {
   ProductionOrders: undefined;
   ProductionOrderDetail: { id: string };
   ProductionOrderCreate: undefined;
-  InventoryList: { preset: InventoryListPresetKey; warehouse_id?: string; warehouse_name?: string; product_id?: string };
+  InventoryList: {
+    preset: InventoryListPresetKey;
+    warehouse_id?: string;
+    warehouse_name?: string;
+    product_id?: string;
+    reference_type?: string;
+    reference_id?: string;
+  };
   StockBalanceDetail: { product_id: number; warehouse_id?: string; product_name?: string };
   InventoryMovementDetail: { movement: Record<string, unknown> };
   StockAdjustmentsList: undefined;
@@ -93,7 +100,7 @@ export type MoreStackParamList = {
   ReorderRuleForm: { id?: number };
   RequisitionsList: undefined;
   RequisitionDetail: { id: string };
-  RequisitionCreate: undefined;
+  RequisitionCreate: { id?: string } | undefined;
   Purchases: undefined;
   PurchaseDetail: { id: number; embedded?: boolean };
   CreatePurchase: undefined;
@@ -139,7 +146,7 @@ export type MoreStackParamList = {
   PromotionForm: { id?: string };
   GiftCards: undefined;
   GiftCardDetail: { id: string };
-  Users: undefined;
+  Users: { initialTab?: 'employees' | 'users' } | undefined;
   AttendanceToday: undefined;
   AttendanceRecords: undefined;
   PayrollAdjustments: undefined;
@@ -148,7 +155,7 @@ export type MoreStackParamList = {
   PaymentsLedger: undefined;
   FinancialAccounts: { initialTab?: string } | undefined;
   FinancialAccountDetail: { id: string; name?: string; embedded?: boolean };
-  UserForm: { id?: number };
+  UserForm: { id?: number; mode?: 'employee' | 'user' } | undefined;
   Roles: undefined;
   BranchesList: undefined;
   BranchDetail: { id: string };

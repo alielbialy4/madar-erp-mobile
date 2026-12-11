@@ -71,10 +71,10 @@ export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; ro
     }
     setSubmitting(true);
     setFormError(null);
-    const payload = {
+    const payload: Partial<Warehouse> = {
       name: name.trim(),
       code: code.trim() || undefined,
-      location: location.trim() || undefined,
+      location: location.trim() || (isEdit ? null : undefined),
       status,
     };
     try {

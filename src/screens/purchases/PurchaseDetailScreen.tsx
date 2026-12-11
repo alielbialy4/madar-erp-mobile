@@ -13,13 +13,14 @@ import { ConfirmDialog, AppErrorState, AppBanner, useToast } from '@/components/
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { usePermissions } from '@/hooks/usePermissions';
+import { hasFeature } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { canCreateSupplierPayment, canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
 import { buildSupplierPaymentReversePayload } from '@/utils/supplierPaymentPayload';
 import { resolvePurchaseDisplayBadge } from '@/utils/supplierPaymentLabels';
-import { extractArray } from '@/utils/data';
-import { calendarDateText, dateText, money, numberText } from '@/utils/format';
+import { extractArray, extractData } from '@/utils/data';
+import { calendarDateText, dateText, money, normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { todayLocalDateString } from '@/utils/dateLocal';
 import { createUuid } from '@/utils/uuid';
@@ -48,6 +49,29 @@ export function PurchaseDetailScreen({ route, navigation }: { route: any; naviga
   );
 }
 
+const PURCHASE_TIMELINE_EVENT_LABELS: Record<string, string> = {
+  purchase_created: 'إنشاء فاتورة الشراء',
+  purchase_metadata_updated: 'تحديث بيانات المستند',
+  field_changes: 'تعديل حقول المستند',
+  purchase_payment: 'تسجيل دفعة',
+  supplier_payment: 'دفعة مورد',
+  credit_allocation: 'تخصيص رصيد دائن',
+  balance_settlement: 'تسوية رصيد',
+  payment_reversal: 'عكس دفعة',
+  purchase_return_created: 'إنشاء مرتجع شراء',
+};
+
+const PURCHASE_AUDIT_FIELD_LABELS: Record<string, string> = {
+  purchase_date: 'تاريخ الشراء',
+  invoice_number: 'رقم فاتورة المورد',
+  notes: 'الملاحظات',
+};
+
+function formatTimelineEventLabel(type: unknown): string {
+  const key = String(type ?? '').trim();
+  return PURCHASE_TIMELINE_EVENT_LABELS[key] ?? (key || 'حدث');
+}
+
 export function PurchaseDetail({
   id,
   navigation,
@@ -62,21 +86,39 @@ export function PurchaseDetail({
   const toast = useToast();
   const { can } = usePermissions();
   const user = useAuthStore((s) => s.user);
-  const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
-  const canManagePurchases = can(['manage_purchases', 'access_admin_routes']);
-  const canCreateReturn = can(['manage_purchases', 'create_purchase_returns', 'access_admin_routes']);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const activeBranchId = activeBranch?.id;
+  const currencyLabel = normalizeCurrencyLabel(
+    (activeBranch?.settings as Record<string, unknown> | null | undefined)?.currency as string | undefined,
+  );
+  const hasPurchasesFeature = hasFeature(user, 'purchases');
+  const canManagePurchases = can(['manage_purchases']) && hasPurchasesFeature;
+  const canCreateReturn = can(['manage_purchases']) && hasPurchasesFeature;
   const canPay = canCreateSupplierPayment(user);
   const canReverse = canReverseSupplierPayment(user);
 
   const loadPurchase = useCallback(() => purchasesAPI.getById(id), [id]);
   const loadReturns = useCallback(() => purchaseReturnsAPI.getByPurchase(id), [id]);
   const loadPayments = useCallback(() => purchasesAPI.getPayments(id), [id]);
+  const loadTimeline = useCallback(() => purchasesAPI.getTimeline(id), [id]);
 
   const returns = useAsyncResource<Record<string, unknown>[]>(loadReturns);
   const paymentsRes = useAsyncResource<unknown>(loadPayments);
+  const timelineRes = useAsyncResource<unknown>(loadTimeline);
   const returnItems = extractArray<Record<string, unknown>>(returns.data);
-  const paymentActivity = Array.isArray((paymentsRes.data as Record<string, unknown> | null)?.payment_activity)
-    ? ((paymentsRes.data as Record<string, unknown>).payment_activity as Record<string, unknown>[])
+  const paymentsPayload = (extractData<Record<string, unknown>>(paymentsRes.data as any) ??
+    (paymentsRes.data as Record<string, unknown> | null)) ?? null;
+  const paymentActivity = Array.isArray(paymentsPayload?.payment_activity)
+    ? (paymentsPayload!.payment_activity as Record<string, unknown>[])
+    : [];
+  const activitySummary =
+    paymentsPayload?.activity_summary && typeof paymentsPayload.activity_summary === 'object'
+      ? (paymentsPayload.activity_summary as Record<string, unknown>)
+      : null;
+  const timelinePayload = (extractData<Record<string, unknown>>(timelineRes.data as any) ??
+    (timelineRes.data as Record<string, unknown> | null)) ?? null;
+  const timelineEvents = Array.isArray(timelinePayload?.events)
+    ? (timelinePayload!.events as Record<string, unknown>[])
     : [];
 
   const [payOpen, setPayOpen] = useState(false);
@@ -128,7 +170,8 @@ export function PurchaseDetail({
       detailRefreshRef.current?.();
       void returns.refresh();
       void paymentsRes.refresh();
-    }, [returns.refresh, paymentsRes.refresh]),
+      void timelineRes.refresh();
+    }, [returns.refresh, paymentsRes.refresh, timelineRes.refresh]),
   );
 
   useEffect(() => {
@@ -367,7 +410,23 @@ export function PurchaseDetail({
         { label: 'الخصم', value: (item) => money(item.discount ?? 0) },
         { label: 'الإجمالي', value: (item) => money(item.total ?? item.subtotal ?? 0) },
         { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
+        { label: 'إجمالي المطبق على الفاتورة', value: (item) => money(item.applied_amount ?? item.paid ?? 0) },
         { label: 'مرتجعات مكتملة', value: (item) => money(item.completed_returns_sum ?? 0) },
+        {
+          label: 'رصيد المورد',
+          value: (item) =>
+            item.supplier_balance != null
+              ? money(item.supplier_balance)
+              : (item.supplier as Record<string, unknown> | undefined)?.balance != null
+                ? money((item.supplier as Record<string, unknown>).balance)
+                : '—',
+        },
+        {
+          label: 'الرصيد الدائن المتاح للمورد',
+          value: (item) => (item.supplier_available_credit != null ? money(item.supplier_available_credit) : '—'),
+        },
+        { label: 'أنشئ بواسطة', value: (item) => String((item.user as { name?: string } | undefined)?.name ?? item.created_by_name ?? '—') },
+        { label: 'آخر تحديث بواسطة', value: (item) => String((item.updated_by_user as { name?: string } | undefined)?.name ?? (item.updater as { name?: string } | undefined)?.name ?? '—') },
         { label: 'الحالة', value: (item) => resolvePurchaseDisplayBadge(item).label },
         { label: 'ملاحظات', value: (item) => String(item.notes ?? '—') },
       ]}
@@ -397,7 +456,7 @@ export function PurchaseDetail({
               meta={purchase.purchase_date ? calendarDateText(String(purchase.purchase_date)) : dateText(String(purchase.created_at ?? ''))}
               statusLabel={resolvePurchaseDisplayBadge(purchase).label}
               amount={total}
-              currency="ج.م"
+              currency={currencyLabel}
             />
             <QuickActionBar
               actions={[
@@ -416,7 +475,17 @@ export function PurchaseDetail({
                 ...(supplierId > 0
                   ? [{ id: 'statement', label: 'كشف المورد', icon: 'receipt' as const, onPress: () => navigation.navigate('SupplierStatement', { id: supplierId, name: supplierName }) }]
                   : []),
-                { id: 'movements', label: 'حركات المخزون', icon: 'arrows-left-right' as const, onPress: () => navigation.navigate('InventoryList', { type: 'movements' }) },
+                {
+                  id: 'movements',
+                  label: 'حركات المخزون',
+                  icon: 'arrows-left-right' as const,
+                  onPress: () =>
+                    navigation.navigate('InventoryList', {
+                      preset: 'movements',
+                      reference_type: 'purchase',
+                      reference_id: String(id),
+                    }),
+                },
                 ...(canDelete
                   ? [{ id: 'delete', label: 'حذف', icon: 'trash' as const, onPress: () => setDeleteOpen(true), tone: 'danger' as const }]
                   : []),
@@ -434,6 +503,27 @@ export function PurchaseDetail({
                   style={styles.metric}
                 />
               </View>
+              {(() => {
+                const breakdown =
+                  (purchase.applied_breakdown as Record<string, unknown> | undefined) ?? activitySummary;
+                if (!breakdown) return null;
+                const cashPaid = Number(breakdown.money_paid_amount ?? 0);
+                const creditAlloc = Number(breakdown.credit_allocated_amount ?? 0);
+                const balSettled = Number(breakdown.balance_settled_amount ?? 0);
+                const revAmt = Number(breakdown.reversal_amount ?? activitySummary?.reversal_amount ?? 0);
+                return (
+                  <MadarSurface padded={false}>
+                    <AppListItem title="نقدي / بنكي مسدد" meta={money(cashPaid)} showChevron={false} />
+                    <AppListItem title="رصيد دائن مخصّص" meta={money(creditAlloc)} showChevron={false} />
+                    {balSettled > 0 ? (
+                      <AppListItem title="تسويات غير نقدية" meta={money(balSettled)} showChevron={false} />
+                    ) : null}
+                    {revAmt > 0 ? (
+                      <AppListItem title="إجمالي الحركات المعكوسة" meta={money(revAmt)} showChevron={false} />
+                    ) : null}
+                  </MadarSurface>
+                );
+              })()}
             </MadarSection>
 
             <MadarSection title="الأصناف">
@@ -451,7 +541,7 @@ export function PurchaseDetail({
                         item.expiry_date ? `صلاحية ${String(item.expiry_date)}` : null,
                       ].filter(Boolean).join(' · ')}
                       amount={Number(item.cost_price ?? item.unit_price ?? 0) * Number(item.quantity ?? 1)}
-                      currency="ج.م"
+                      currency={currencyLabel}
                       showDivider={index < items.length - 1}
                     />
                   ))
@@ -530,6 +620,50 @@ export function PurchaseDetail({
                 )}
               </MadarSurface>
               <AppButton title="كل المرتجعات" variant="ghost" size="sm" onPress={() => navigation.navigate('PurchaseReturnsList')} />
+            </MadarSection>
+
+            <MadarSection title={`السجل الزمني (${timelineEvents.length})`}>
+              <MadarSurface padded={false}>
+                {timelineEvents.length === 0 ? (
+                  <Text style={{ ...textStart, padding: spacing.md }}>لا توجد أحداث مسجلة بعد</Text>
+                ) : (
+                  timelineEvents.map((ev, idx) => {
+                    const evPayload =
+                      ev.payload && typeof ev.payload === 'object'
+                        ? (ev.payload as Record<string, unknown>)
+                        : null;
+                    const changes = Array.isArray(evPayload?.changes)
+                      ? (evPayload!.changes as Record<string, unknown>[])
+                      : [];
+                    const actorName = String(
+                      (ev.user as { name?: string } | undefined)?.name ?? ev.actor_name ?? '',
+                    ).trim();
+                    const detailParts = [
+                      ev.at ? dateText(String(ev.at)) : null,
+                      actorName || null,
+                      evPayload?.amount != null ? `المبلغ: ${money(evPayload.amount)}` : null,
+                      evPayload?.purchase_return_id != null
+                        ? `مرتجع #${String(evPayload.purchase_return_id)} (${money(evPayload.total ?? 0)})`
+                        : null,
+                      ...changes.map((ch) => {
+                        const fName = String(ch.field ?? '');
+                        const label = PURCHASE_AUDIT_FIELD_LABELS[fName] ?? fName;
+                        const oldVal = ch.old == null || ch.old === '' ? '—' : String(ch.old);
+                        const newVal = ch.new == null || ch.new === '' ? '—' : String(ch.new);
+                        return `${label}: ${oldVal} ← ${newVal}`;
+                      }),
+                    ].filter(Boolean);
+                    return (
+                      <AppListItem
+                        key={`${String(ev.type ?? 'ev')}-${idx}`}
+                        title={formatTimelineEventLabel(ev.type ?? ev.title)}
+                        subtitle={detailParts.join(' · ') || undefined}
+                        showChevron={false}
+                      />
+                    );
+                  })
+                )}
+              </MadarSurface>
             </MadarSection>
 
             <AppBottomSheet visible={payOpen} onClose={() => !paySubmitting && setPayOpen(false)} title="دفعة على الفاتورة">

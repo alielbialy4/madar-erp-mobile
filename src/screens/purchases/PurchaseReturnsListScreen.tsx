@@ -13,6 +13,8 @@ import { docRowMeta, docRowSubtitle, docRowTitle } from '@/components/inventory/
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useAuthStore } from '@/store/authStore';
+import { hasFeature } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
 import { asText, calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { statusTone } from '@/utils/statusTone';
@@ -52,7 +54,8 @@ const SORT_OPTIONS = [
 
 export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
   const { can } = usePermissions();
-  const canCreateReturn = can(['manage_purchases', 'create_purchase_returns', 'access_admin_routes']);
+  const user = useAuthStore((s) => s.user);
+  const canCreateReturn = can(['manage_purchases']) && hasFeature(user, 'purchases');
 
   const [query, setQuery] = useState('');
   const [fromDate, setFromDate] = useState('');

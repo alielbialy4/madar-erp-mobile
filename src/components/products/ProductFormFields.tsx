@@ -119,15 +119,23 @@ export function ProductFormFields({
         />
         <AppInput label={f.rawMaterialMode ? 'اسم الخامة' : 'الاسم'} value={f.name} onChangeText={f.setName} />
         {!f.rawMaterialMode ? (
-          <AppSelect
-            label="التصنيف"
-            value={f.categoryId ?? ''}
-            options={[
-              { label: 'بدون تصنيف', value: '' },
-              ...f.categories.map((cat) => ({ label: cat.name, value: String(cat.id) })),
-            ]}
-            onChange={(val) => f.setCategoryId(val || null)}
-          />
+          <>
+            <AppSelect
+              label="التصنيف"
+              value={f.categoryId ?? ''}
+              options={[
+                { label: 'بدون تصنيف', value: '' },
+                ...f.categories.map((cat) => ({ label: cat.name, value: String(cat.id) })),
+              ]}
+              onChange={(val) => f.setCategoryId(val || null)}
+            />
+            <AppInput
+              label="العلامة التجارية"
+              value={f.brand}
+              onChangeText={f.setBrand}
+              placeholder="اختياري — تُستخدم في عروض العلامات التجارية"
+            />
+          </>
         ) : null}
         <BarcodesEditor value={f.barcodes} onChange={f.setBarcodes} embedded />
         <SwitchRow
@@ -153,7 +161,7 @@ export function ProductFormFields({
         defaultExpanded
       >
         <AppInput label="سعر التكلفة" value={f.costPrice} onChangeText={f.setCostPrice} keyboardType="decimal-pad" />
-        {!f.rawMaterialMode ? (
+        {!f.rawMaterialMode || (f.productRole === 'semi_finished' && f.isSellable) ? (
           <>
             <AppInput
               label={priceIsDefinedByOption ? 'السعر حسب الاختيار الإجباري' : 'سعر البيع'}
@@ -297,12 +305,21 @@ export function ProductFormFields({
         defaultExpanded={false}
       >
         {f.rawMaterialMode ? (
-          <AppSelect
-            label="نوع الخامة"
-            value={f.productRole}
-            options={[...RAW_MATERIAL_ROLE_OPTIONS]}
-            onChange={(value) => f.applyProductRole(value as typeof f.productRole)}
-          />
+          <>
+            <AppSelect
+              label="نوع الخامة"
+              value={f.productRole}
+              options={[...RAW_MATERIAL_ROLE_OPTIONS]}
+              onChange={(value) => f.applyProductRole(value as typeof f.productRole)}
+            />
+            {f.productRole === 'semi_finished' ? (
+              <SwitchRow
+                label="يظهر في نقطة البيع"
+                value={f.isSellable}
+                onValueChange={f.setIsSellable}
+              />
+            ) : null}
+          </>
         ) : (
           <>
             <AppSelect

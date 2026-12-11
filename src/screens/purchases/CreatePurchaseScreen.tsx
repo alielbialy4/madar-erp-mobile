@@ -236,8 +236,12 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
     [filteredWarehouses],
   );
   useEffect(() => {
-    if (selectedWarehouse && !filteredWarehouses.some((w) => String(w.id) === String(selectedWarehouse))) {
-      setSelectedWarehouse(filteredWarehouses[0]?.id ? String(filteredWarehouses[0].id) : null);
+    if (filteredWarehouses.length === 0) {
+      if (selectedWarehouse !== null) setSelectedWarehouse(null);
+      return;
+    }
+    if (!selectedWarehouse || !filteredWarehouses.some((w) => String(w.id) === String(selectedWarehouse))) {
+      setSelectedWarehouse(String(filteredWarehouses[0].id));
     }
   }, [filteredWarehouses, selectedWarehouse]);
   const selectedSupplier = useMemo(
@@ -252,22 +256,24 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   }, []);
 
   const searchProducts = useCallback(async () => {
-    if (!productQuery.trim()) { setProductResults([]); return; }
+    if (!productSearchOpen) return;
     setProductSearching(true);
     try {
-      const res = await productsAPI.search(productQuery.trim(), { context: 'purchase' });
+      const res = await productsAPI.search(productQuery.trim(), { context: 'purchase', limit: 100 });
       setProductResults(extractArray(res));
     } catch {
       setProductResults([]);
     } finally {
       setProductSearching(false);
     }
-  }, [productQuery]);
+  }, [productQuery, productSearchOpen]);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void searchProducts(); }, 400);
+    if (!productSearchOpen) return;
+    const delay = productQuery.trim() ? 350 : 0;
+    const timer = setTimeout(() => { void searchProducts(); }, delay);
     return () => clearTimeout(timer);
-  }, [searchProducts]);
+  }, [productQuery, productSearchOpen, searchProducts]);
 
   const addItem = async (product: Record<string, unknown>) => {
     const productId = Number(product.id);
@@ -430,7 +436,7 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
       footer={
         <AppButton
           title={`تأكيد الشراء — ${money(total)}`}
-          disabled={items.length === 0 || !selectedSupplier || submitting}
+          disabled={items.length === 0 || !selectedSupplier || !selectedWarehouse || submitting}
           loading={submitting}
           onPress={() => setConfirmVisible(true)}
           fullWidth
@@ -471,8 +477,11 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
                   value={selectedWarehouse}
                   options={warehouseOptions}
                   onChange={setSelectedWarehouse}
+                  disabled={!isGlobalView && filteredWarehouses.length <= 1}
                 />
-              ) : null}
+              ) : (
+                <Text style={styles.errorText}>لا يوجد مخزن افتراضي نشط مرتبط بالفرع المحدد.</Text>
+              )}
               <AppButton title="إضافة منتج أو خامة" variant="secondary" onPress={() => setProductSearchOpen(true)} />
             </FormSection>
           </View>

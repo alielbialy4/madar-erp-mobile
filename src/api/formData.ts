@@ -65,6 +65,7 @@ export function buildProductFormData(data: ProductPayload, forUpdate = false): F
   }
   if (forUpdate || data.description) formData.append('description', data.description ?? '');
   if (data.category_id !== undefined) formData.append('category_id', data.category_id == null ? '' : String(data.category_id));
+  if (data.brand !== undefined) formData.append('brand', data.brand ?? '');
   formData.append('cost_price', String(data.cost_price));
   formData.append('selling_price', String(data.selling_price));
   const mode = data.inventory_mode ?? (data.track_inventory === false ? 'non_stock' : 'stock_product');
@@ -133,6 +134,75 @@ export function buildProductFormData(data: ProductPayload, forUpdate = false): F
     else formData.append('recipes_clear', '1');
   }
   return formData;
+}
+
+export function buildProductJsonPayload(data: ProductPayload, forUpdate = false): Record<string, unknown> {
+  const barcodes = Array.isArray(data.barcodes) ? data.barcodes.filter(Boolean) : [];
+  const mode = data.inventory_mode ?? (data.track_inventory === false ? 'non_stock' : 'stock_product');
+  const tracks = mode === 'stock_product';
+  const payload: Record<string, unknown> = {
+    name: data.name,
+    barcodes,
+    barcode: barcodes[0] ?? data.barcode ?? null,
+    cost_price: data.cost_price,
+    selling_price: data.selling_price,
+    inventory_mode: mode,
+    product_role: data.product_role ?? (mode === 'non_stock' ? 'service' : 'sellable_product'),
+    track_inventory: tracks,
+    track_expiry: tracks && data.track_expiry === true,
+    min_stock_alert: tracks ? data.min_stock_alert : 0,
+    active: data.active === true,
+    featured: data.featured === true,
+    is_promotional: data.is_promotional === true,
+    units: (data.units ?? []).map((u) => ({
+      ...(u.id ? { id: u.id } : {}),
+      name: u.name,
+      factor_to_base: u.factor_to_base,
+      selling_price: u.is_base || u.selling_price == null || u.selling_price === '' ? null : Number(u.selling_price),
+      is_base: Boolean(u.is_base),
+      ...(u.barcode ? { barcode: u.barcode } : {}),
+    })),
+  };
+
+  if (forUpdate || data.description !== undefined) payload.description = data.description ?? null;
+  if (data.category_id !== undefined) payload.category_id = data.category_id ?? null;
+  if (data.brand !== undefined) payload.brand = data.brand ?? null;
+  if (data.is_sellable !== undefined) payload.is_sellable = Boolean(data.is_sellable);
+  if (data.is_purchasable !== undefined) payload.is_purchasable = Boolean(data.is_purchasable);
+  if (data.is_recipe_ingredient !== undefined) payload.is_recipe_ingredient = Boolean(data.is_recipe_ingredient);
+  if (data.track_batch !== undefined) payload.track_batch = Boolean(data.track_batch);
+  if (data.preferred_supplier_id !== undefined) payload.preferred_supplier_id = data.preferred_supplier_id ?? null;
+  if (data.default_warehouse_id !== undefined) payload.default_warehouse_id = data.default_warehouse_id ?? null;
+  if (data.storage_type !== undefined) payload.storage_type = data.storage_type ?? null;
+  if (data.default_shelf_life_days !== undefined) payload.default_shelf_life_days = data.default_shelf_life_days ?? null;
+  if (data.specs !== undefined) {
+    const cleanSpecs: Record<string, string | null> = {};
+    Object.entries(data.specs).forEach(([key, value]) => {
+      if (!key || value === undefined) return;
+      cleanSpecs[key] = value === null ? null : String(value);
+    });
+    payload.specs = cleanSpecs;
+  }
+  if (data.is_promotional) {
+    if (data.promotional_price != null) payload.promotional_price = data.promotional_price;
+    if (data.promotional_start_date) payload.promotional_start_date = data.promotional_start_date;
+    if (data.promotional_end_date) payload.promotional_end_date = data.promotional_end_date;
+  }
+  if (!forUpdate && tracks && Array.isArray(data.opening_stock) && data.opening_stock.length > 0) {
+    payload.opening_stock = data.opening_stock;
+  }
+  if (data.option_groups !== undefined) {
+    payload.option_groups = data.option_groups;
+  }
+  if ((mode === 'recipe_product' || data.product_role === 'semi_finished') && data.recipes !== undefined) {
+    if (Array.isArray(data.recipes) && data.recipes.length > 0) {
+      payload.recipes = data.recipes;
+    } else {
+      payload.recipes = [];
+      payload.recipes_clear = true;
+    }
+  }
+  return payload;
 }
 
 export type CategoryPayload = {

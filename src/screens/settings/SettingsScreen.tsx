@@ -31,6 +31,11 @@ const PREF_LABELS = {
     diagnosticsSub: 'أعطال الأجهزة والمزامنة والطباعة',
     backupSub: 'إنشاء وتنزيل نسخة احتياطية لقاعدة البيانات',
     printerFilesSub: 'إعداد الطابعات والاختبارات وقائمة الطباعة',
+    branchSwitchSub: 'التبديل بين الفروع أو تفعيل العرض العام لكل الفروع',
+    rolesSub: 'عرض مصفوفة الصلاحيات للأدوار',
+    tenantSub: 'بيانات المنشأة وتفضيلات الواجهة',
+    importExportTitle: 'الاستيراد والتصدير',
+    importExportSub: 'استيراد وتصدير البيانات (CSV / Excel)',
   },
   en: {
     prefsTitle: 'Preferences & Appearance',
@@ -41,6 +46,11 @@ const PREF_LABELS = {
     diagnosticsSub: 'Device, sync, and print error logs',
     backupSub: 'Create and download database backups',
     printerFilesSub: 'Printer profiles, tests, and print queue',
+    branchSwitchSub: 'Switch active branch or enable global all-branches view',
+    rolesSub: 'View role permission matrix',
+    tenantSub: 'Business identity, branding, and workspace preferences',
+    importExportTitle: 'Import & Export',
+    importExportSub: 'Import and export operational data (CSV / Excel)',
   },
   fr: {
     prefsTitle: 'Préférences et apparence',
@@ -51,6 +61,11 @@ const PREF_LABELS = {
     diagnosticsSub: 'Journaux d’erreurs appareil, synchro et impression',
     backupSub: 'Créer et télécharger une sauvegarde de la base',
     printerFilesSub: 'Profils d’imprimantes, tests et file d’impression',
+    branchSwitchSub: 'Changer de succursale ou activer la vue globale',
+    rolesSub: 'Consulter la matrice des autorisations par rôle',
+    tenantSub: 'Identité de l’entreprise, marque et préférences',
+    importExportTitle: 'Importation et exportation',
+    importExportSub: 'Importer et exporter les données (CSV / Excel)',
   },
 } as const;
 
@@ -279,7 +294,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           <MadarSurface padded={false}>
             <DenseRow
               primary={tx('تغيير الفرع / العرض العام')}
-              secondary={tx('التبديل بين الفروع أو تفعيل العرض العام لكل الفروع')}
+              secondary={l.branchSwitchSub}
               onPress={() => setBranchMode(true)}
               showDivider={false}
             />
@@ -302,7 +317,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
               {canUsers ? (
                 <>
                   <DenseRow primary={tx('المستخدمون')} secondary={tx('إدارة الحسابات والأدوار')} onPress={() => navigation.navigate('Users')} showDivider />
-                  <DenseRow primary={tx('الأدوار والصلاحيات')} secondary={tx('عرض مصفوفة الصلاحيات للأدوار')} onPress={() => navigation.navigate('Roles')} showDivider />
+                  <DenseRow primary={tx('الأدوار والصلاحيات')} secondary={l.rolesSub} onPress={() => navigation.navigate('Roles')} showDivider />
                 </>
               ) : null}
               {canBranches ? (
@@ -328,13 +343,13 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 <DenseRow primary={tx('قنوات البيع')} secondary={tx('إعدادات وأسعار تطبيقات التوصيل والقنوات')} onPress={() => navigation.navigate('SalesChannels')} showDivider />
               ) : null}
               {canTenantSettings ? (
-                <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('بيانات المنشأة وتفضيلات الواجهة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
+                <DenseRow primary={tx('إعدادات المستأجر')} secondary={l.tenantSub} onPress={() => navigation.navigate('TenantSettings')} showDivider />
               ) : null}
               {canActivityLogs ? (
                 <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
               ) : null}
               {canImportExport ? (
-                <DenseRow primary={tx('الاستيراد والتصدير')} secondary={tx('استيراد وتصدير البيانات (CSV / Excel)')} onPress={() => navigation.navigate('ImportExport')} showDivider />
+                <DenseRow primary={l.importExportTitle} secondary={l.importExportSub} onPress={() => navigation.navigate('ImportExport')} showDivider />
               ) : null}
               {canBackup ? (
                 <DenseRow primary={tx('النسخ الاحتياطي')} secondary={l.backupSub} onPress={() => navigation.navigate('BackupInfo')} showDivider />

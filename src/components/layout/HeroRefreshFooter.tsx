@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
@@ -18,8 +19,12 @@ export function HeroRefreshFooter({
   metaText,
   onRefresh,
   isLoading,
-  refreshLabel = 'تحديث',
+  refreshLabel,
 }: Props) {
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const resolvedRefreshLabel =
+    refreshLabel ?? (lang === 'en' ? 'Refresh' : lang === 'fr' ? 'Actualiser' : 'تحديث');
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
 
@@ -38,14 +43,14 @@ export function HeroRefreshFooter({
           disabled={isLoading}
           style={({ pressed }) => [styles.refreshBtn, flexRow, pressed && { opacity: 0.85 }]}
           accessibilityRole="button"
-          accessibilityLabel={refreshLabel}
+          accessibilityLabel={resolvedRefreshLabel}
         >
           {isLoading ? (
             <ActivityIndicator size="small" color={c.textMuted} />
           ) : (
             <AppIcon name="refresh" size={15} color={c.textMuted} />
           )}
-          <AppText style={styles.refreshLabel}>{refreshLabel}</AppText>
+          <AppText style={styles.refreshLabel}>{resolvedRefreshLabel}</AppText>
         </Pressable>
       ) : null}
     </View>

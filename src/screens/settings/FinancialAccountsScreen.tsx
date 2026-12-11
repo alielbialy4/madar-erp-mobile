@@ -372,7 +372,7 @@ export function FinancialAccountsScreen({
       contentStyle={tablet ? { flex: 1 } : undefined}
       filters={
         <View style={{ gap: spacing.sm }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}>
+          <View style={styles.tabWrap}>
             {methodBalances.map((group) => (
               <View
                 key={`bal-${group.key}`}
@@ -383,7 +383,8 @@ export function FinancialAccountsScreen({
                   borderWidth: StyleSheet.hairlineWidth,
                   borderColor: c.borderSubtle,
                   backgroundColor: c.surface,
-                  minWidth: 118,
+                  minWidth: 112,
+                  flexGrow: tablet ? 1 : 0,
                   gap: 2,
                 }}
               >
@@ -395,8 +396,8 @@ export function FinancialAccountsScreen({
                 </AppText>
               </View>
             ))}
-          </ScrollView>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}>
+          </View>
+          <View style={styles.tabWrap}>
             {ACCOUNT_TABS.map((tab) => {
               const selected = activeTab === tab.key;
               return (
@@ -411,7 +412,7 @@ export function FinancialAccountsScreen({
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
           <View style={styles.filterRow}>
             <View style={{ flex: 1 }}>
               <AppSelect
@@ -686,6 +687,7 @@ function createStyles(c: ReturnType<typeof useColors>) {
     valueColumn: { alignItems: 'flex-end', gap: 2, flexShrink: 0, maxWidth: '36%' },
     balanceLabel: { ...textStart, color: c.textCaption, fontFamily: fonts.regular, fontSize: typography.micro },
     tabStrip: { ...flexRow, gap: spacing.xs, paddingBottom: spacing.xs },
+    tabWrap: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs, paddingBottom: spacing.xs },
     tabChip: {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs + 2,

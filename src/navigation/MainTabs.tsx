@@ -41,11 +41,11 @@ export function MainTabs() {
   /**
    * MADAR SIGNATURE 3-Tier Adaptive Navigation:
    * - Compact (< 768): Floating Deep Navy Bottom Dock + slide-over drawer
-   * - Medium (768..1079) or Collapsed Large (>= 1080): 76px Deep Navy Navigation Rail
-   * - Expanded (>= 1080): 256px Persistent Deep Navy Sidebar
+   * - Medium (768..1099) or Collapsed Large (>= 1100): 76px Deep Navy Navigation Rail
+   * - Expanded (>= 1100): 256px Persistent Deep Navy Sidebar
    */
   const usesSideNav = width >= 768;
-  const canExpandSidebarInline = width >= 960;
+  const canExpandSidebarInline = width >= 1100;
 
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { normalizeCurrencyLabel } from '@/utils/format';
@@ -45,6 +45,7 @@ export function FinancialValue({
   style,
 }: FinancialValueProps) {
   const c = useColors();
+  const { width } = useWindowDimensions();
 
   const isUnavailable =
     amount == null ||
@@ -109,11 +110,13 @@ export function FinancialValue({
 
   const basePreset = textStyle(LEVEL_PRESET[level]);
   const compactValueStyle =
-    level === 'value' && display.length >= 9
-      ? { fontSize: 17, lineHeight: 22 }
-      : level === 'large' && display.length >= 10
-        ? { fontSize: 21, lineHeight: 26 }
-        : undefined;
+    level === 'hero' && (width < 375 || display.length >= 9)
+      ? { fontSize: width < 350 ? 25 : 28, lineHeight: width < 350 ? 31 : 34 }
+      : level === 'value' && display.length >= 9
+        ? { fontSize: 17, lineHeight: 22 }
+        : level === 'large' && display.length >= 10
+          ? { fontSize: 21, lineHeight: 26 }
+          : undefined;
 
   return (
     <View
@@ -124,21 +127,23 @@ export function FinancialValue({
         style,
       ]}
     >
-      {signPrefix && !isUnavailable ? (
-        <AppText numeric translate={false} style={[basePreset, compactValueStyle, { color, marginEnd: 2 }]}>
-          {signPrefix}
+      <View style={styles.numberGroup}>
+        {signPrefix && !isUnavailable ? (
+          <AppText numeric translate={false} style={[basePreset, compactValueStyle, { color }]}>
+            {signPrefix}
+          </AppText>
+        ) : null}
+        <AppText
+          numeric
+          translate={false}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.68}
+          style={[basePreset, compactValueStyle, { color, flexShrink: 1 }]}
+        >
+          {display}
         </AppText>
-      ) : null}
-      <AppText
-        numeric
-        translate={false}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.72}
-        style={[basePreset, compactValueStyle, { color, flexShrink: 1 }]}
-      >
-        {display}
-      </AppText>
+      </View>
       {normalizedCurrency ? (
         <AppText
           numeric
@@ -153,7 +158,6 @@ export function FinancialValue({
             fontSize: currencySize,
             fontFamily: fonts.medium,
             fontWeight: '600',
-            marginStart: spacing.xs,
             flexShrink: 0,
           }}
         >
@@ -169,7 +173,15 @@ const styles = StyleSheet.create({
     ...flexRow,
     alignItems: 'baseline',
     justifyContent: 'flex-end',
+    gap: spacing.xs + 2,
     flexShrink: 1,
+  },
+  numberGroup: {
+    ...flexRow,
+    alignItems: 'baseline',
+    gap: 2,
+    flexShrink: 1,
+    minWidth: 0,
   },
   start: { justifyContent: 'flex-start' },
   center: { justifyContent: 'center' },

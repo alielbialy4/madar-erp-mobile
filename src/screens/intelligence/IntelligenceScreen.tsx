@@ -1085,18 +1085,34 @@ export function IntelligenceScreen({
                   drivers?.reason === 'today_equivalent_cutoff_not_certified' ||
                   drivers?.reason === 'partial_current_period_cutoff_not_certified' ? (
                     <View style={[flexRow, { justifyContent: 'flex-end' }]}>
-                      <AppButton
-                        title={t('intelligence.hero.viewLastCompleted', {
-                          defaultValue: i18n.language?.startsWith('fr')
-                            ? 'Voir la dernière période terminée (Hier)'
-                            : i18n.language?.startsWith('en')
-                              ? 'View last completed period (Yesterday)'
-                              : 'عرض آخر فترة مكتملة (أمس)',
-                        })}
-                        size="sm"
-                        variant="ghost"
+                      <Pressable
                         onPress={() => selectPreset('YESTERDAY')}
-                      />
+                        accessibilityRole="button"
+                        style={({ pressed }) => ({
+                          paddingHorizontal: spacing.md,
+                          paddingVertical: spacing.xs + 2,
+                          borderRadius: radius.control,
+                          backgroundColor: pressed ? c.sidebarBorder : c.sidebarAccent,
+                          borderWidth: 1,
+                          borderColor: c.sidebarBorder,
+                        })}
+                      >
+                        <Text
+                          style={{
+                            fontSize: typography.caption,
+                            fontFamily: fonts.bold,
+                            color: c.sidebarForeground,
+                          }}
+                        >
+                          {t('intelligence.hero.viewLastCompleted', {
+                            defaultValue: i18n.language?.startsWith('fr')
+                              ? 'Voir la dernière période terminée (Hier)'
+                              : i18n.language?.startsWith('en')
+                                ? 'View last completed period (Yesterday)'
+                                : 'عرض آخر فترة مكتملة (أمس)',
+                          })}
+                        </Text>
+                      </Pressable>
                     </View>
                   ) : null}
                 </View>

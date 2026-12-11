@@ -80,6 +80,32 @@ export function DashboardHomeParityPanel({
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
   const { can, hasFeature } = usePermissions();
+  const isCompactPhone = width < 375;
+  const langPrefix = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const localizedCopy =
+    langPrefix === 'en'
+      ? {
+          operationsNow: 'Live Operations',
+          vsPreviousPeriod: 'vs previous period',
+          outOfStockItems: 'out-of-stock items',
+          lowStockItems: 'low-stock items',
+          reconciliationAlertsLabel: 'financial reconciliation alerts',
+        }
+      : langPrefix === 'fr'
+        ? {
+            operationsNow: 'Opérations en direct',
+            vsPreviousPeriod: 'vs période précédente',
+            outOfStockItems: 'articles en rupture',
+            lowStockItems: 'articles en stock bas',
+            reconciliationAlertsLabel: 'alertes de rapprochement financier',
+          }
+        : {
+            operationsNow: 'العمليات الآن',
+            vsPreviousPeriod: 'مقارنة بالفترة السابقة',
+            outOfStockItems: 'أصناف نافدة',
+            lowStockItems: 'أصناف منخفضة المخزون',
+            reconciliationAlertsLabel: 'تنبيه مطابقة مالية',
+          };
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const sales = data?.sales;
   const kpis = sales?.kpis;
@@ -369,7 +395,14 @@ export function DashboardHomeParityPanel({
       {kpis ? (
         <>
           {/* MADAR SIGNATURE Deep Navy Executive Revenue Hero */}
-          <View style={[styles.revenueHero, { backgroundColor: c.surfaceSignature, borderColor: c.surfaceSignatureBorder }, elevation(c, 'md')]}>
+          <View
+            style={[
+              styles.revenueHero,
+              isCompactPhone && styles.revenueHeroCompact,
+              { backgroundColor: c.surfaceSignature, borderColor: c.surfaceSignatureBorder },
+              elevation(c, 'md'),
+            ]}
+          >
             <View style={[styles.heroAccentBar, { backgroundColor: c.navDot }]} />
             <View style={[styles.revenueHeroTop, isTablet && styles.revenueHeroTopTablet]}>
               <View style={styles.revenueHeroMain}>
@@ -403,7 +436,7 @@ export function DashboardHomeParityPanel({
                   ) : null}
                   {revenueDelta != null ? (
                     <AppText style={[styles.heroDeltaCaption, { color: SIDEBAR_MUTED }]}>
-                      {t('dashboard.home.vsPreviousPeriod', { defaultValue: 'مقارنة بالفترة السابقة' })}
+                      {localizedCopy.vsPreviousPeriod}
                     </AppText>
                   ) : null}
                 </View>
@@ -411,7 +444,15 @@ export function DashboardHomeParityPanel({
                 <AppText
                   numeric
                   translate={false}
-                  style={[styles.revenueHeroAmount, { color: c.sidebarForeground }]}
+                  style={[
+                    styles.revenueHeroAmount,
+                    width < 360
+                      ? { fontSize: 25, lineHeight: 32 }
+                      : width < 430
+                        ? { fontSize: 30, lineHeight: 37 }
+                        : null,
+                    { color: c.sidebarForeground },
+                  ]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                 >
@@ -453,9 +494,9 @@ export function DashboardHomeParityPanel({
             </View>
 
             {/* Live Operations Now Signals Strip */}
-            <View style={[styles.opsNowStrip, { borderTopColor: SIDEBAR_BORDER }]}>
+            <View style={[styles.opsNowStrip, isTablet && styles.opsNowStripTablet, { borderTopColor: SIDEBAR_BORDER }]}>
               <AppText style={[styles.opsNowTitle, { color: SIDEBAR_MUTED }]}>
-                {t('dashboard.home.operationsNow', { defaultValue: 'العمليات الآن' })}
+                {localizedCopy.operationsNow}
               </AppText>
               <View style={styles.opsNowItems}>
                 {opsSignals.map((sig) => (
@@ -494,13 +535,10 @@ export function DashboardHomeParityPanel({
               tone={reconciliationAlerts > 0 || (inventoryEnabled && outOfStockCount > 0) ? 'warning' : 'info'}
               message={[
                 openShiftCount > 0 ? `${openShiftCount} ${t('dashboard.home.shifts', { defaultValue: 'ورديات مفتوحة' })}` : '',
-                inventoryEnabled && outOfStockCount > 0 ? `${outOfStockCount} أصناف نافدة` : '',
-                inventoryEnabled && lowStockCount > 0 ? `${lowStockCount} أصناف منخفضة المخزون` : '',
+                inventoryEnabled && outOfStockCount > 0 ? `${outOfStockCount} ${localizedCopy.outOfStockItems}` : '',
+                inventoryEnabled && lowStockCount > 0 ? `${lowStockCount} ${localizedCopy.lowStockItems}` : '',
                 reconciliationAlerts > 0
-                  ? t('dashboard.home.reconciliationAlerts', {
-                      count: reconciliationAlerts,
-                      defaultValue: `${reconciliationAlerts} تنبيه مطابقة مالية`,
-                    })
+                  ? `${reconciliationAlerts} ${localizedCopy.reconciliationAlertsLabel}`
                   : '',
               ]
                 .filter(Boolean)
@@ -905,6 +943,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
+  revenueHeroCompact: {
+    padding: spacing.lg,
+  },
   heroAccentBar: {
     position: 'absolute',
     top: 0,
@@ -916,9 +957,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   revenueHeroTopTablet: {
-    ...flexRow,
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.lg,
   },
   revenueHeroMain: {
     flex: 1,
@@ -960,16 +999,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
   },
   opsNowStrip: {
+    gap: spacing.xs + 2,
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+  },
+  opsNowStripTablet: {
     ...flexRow,
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
   },
   opsNowTitle: {
+    ...textStart,
     fontSize: 11.5,
     fontFamily: fonts.bold,
     letterSpacing: 0.3,
@@ -977,8 +1020,9 @@ const styles = StyleSheet.create({
   opsNowItems: {
     ...flexRow,
     flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm + 2,
     alignItems: 'center',
+    flexShrink: 1,
   },
   opsNowPill: {
     ...flexRow,
@@ -1010,12 +1054,14 @@ const styles = StyleSheet.create({
     ...flexRow,
     flexWrap: 'wrap',
     gap: spacing.sm,
+    width: '100%',
   },
   heroStatsStripTablet: {
-    flexShrink: 0,
+    width: '100%',
   },
   heroStatBox: {
     minWidth: 132,
+    flexBasis: '22%',
     flexGrow: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,

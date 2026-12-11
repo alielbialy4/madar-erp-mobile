@@ -69,6 +69,8 @@ import { BudgetFormScreen } from '@/screens/settings/BudgetFormScreen';
 import { CouponsScreen } from '@/screens/coupons/CouponsScreen';
 import { CouponFormScreen } from '@/screens/coupons/CouponFormScreen';
 import { ReportsScreen } from '@/screens/reports/ReportsScreen';
+import { ReportsOverviewScreen } from '@/screens/reports/ReportsOverviewScreen';
+import { FinancialAccountsReportScreen } from '@/screens/reports/FinancialAccountsReportScreen';
 import { ReportViewerScreen } from '@/screens/reports/ReportViewerScreen';
 import { RecipeReportsScreen } from '@/screens/reports/RecipeReportsScreen';
 import { RawMaterialsReportScreen } from '@/screens/reports/tabbed/RawMaterialsReportScreen';
@@ -273,10 +275,27 @@ export function MoreStack() {
       <Stack.Screen name="BarcodePrintInfo" component={guardMoreScreen('BarcodePrintInfo', BarcodePrintInfoScreen)} />
       <Stack.Screen name="ProductInsights" component={ProductInsightsScreen as never} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
+      <Stack.Screen name="ReportsOverview">
+        {(props) => (
+          <ReportsOverviewScreen
+            navigation={props.navigation as never}
+            initialFilters={props.route.params?.initialFilters}
+          />
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="FinancialAccountsReport">
+        {(props) => (
+          <FinancialAccountsReportScreen
+            navigation={props.navigation as never}
+            initialTab={props.route.params?.initialTab}
+            initialFilters={props.route.params?.initialFilters}
+          />
+        )}
+      </Stack.Screen>
       <Stack.Screen name="ReportViewer" component={ReportViewerScreen} />
       <Stack.Screen name="RawMaterialsReport" component={RawMaterialsReportScreen} />
       <Stack.Screen name="RecipeReports" component={RecipeReportsScreen} />
-      <Stack.Screen name="LegacyReports" component={LegacyReportsScreen} />
+      <Stack.Screen name="LegacyReports" component={LegacyReportsScreen as never} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />

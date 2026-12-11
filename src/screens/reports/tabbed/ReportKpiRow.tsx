@@ -17,7 +17,31 @@ export type KpiItem = {
 type Props = {
   items: KpiItem[];
   summary: Record<string, unknown>;
+  comparison?: Record<string, unknown> | null;
 };
+
+function resolveDeltaHint(comparison: Record<string, unknown> | null | undefined, key: string): string | undefined {
+  if (!comparison || typeof comparison !== 'object') return undefined;
+  const deltas =
+    (comparison.deltas as Record<string, unknown> | undefined) ??
+    (comparison.summary_deltas as Record<string, unknown> | undefined) ??
+    comparison;
+  const entry = deltas[key];
+  let pct: number | null = null;
+  if (entry && typeof entry === 'object') {
+    const obj = entry as Record<string, unknown>;
+    const rawPct = obj.pct ?? obj.delta_pct ?? obj.change_pct ?? obj.percentage;
+    if (rawPct !== null && rawPct !== undefined && Number.isFinite(Number(rawPct))) {
+      pct = Number(rawPct);
+    }
+  } else if (typeof entry === 'number' && Number.isFinite(entry)) {
+    pct = entry;
+  }
+  if (pct === null) return undefined;
+  const rounded = Math.round(pct * 10) / 10;
+  const sign = rounded > 0 ? '+' : '';
+  return `${sign}${rounded}% مقارنة بالفترة السابقة`;
+}
 
 function formatValue(value: unknown, format?: KpiItem['format']): string {
   switch (format) {
@@ -50,7 +74,7 @@ function mapTone(tone: KpiItem['tone']): 'neutral' | 'positive' | 'negative' | '
   }
 }
 
-export function ReportKpiRow({ items, summary }: Props) {
+export function ReportKpiRow({ items, summary, comparison }: Props) {
   if (!items.length) return null;
   const [primary, ...rest] = items;
 
@@ -59,6 +83,7 @@ export function ReportKpiRow({ items, summary }: Props) {
       <MetricBlock
         label={primary.label}
         value={formatValue(summary[primary.key], primary.format)}
+        hint={resolveDeltaHint(comparison, primary.key)}
         level="B"
         tone={mapTone(primary.tone)}
       />
@@ -69,6 +94,7 @@ export function ReportKpiRow({ items, summary }: Props) {
               key={item.key}
               label={item.label}
               value={formatValue(summary[item.key], item.format)}
+              hint={resolveDeltaHint(comparison, item.key)}
               level="D"
               tone={mapTone(item.tone)}
               style={styles.cell}

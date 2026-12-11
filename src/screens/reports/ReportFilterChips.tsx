@@ -29,10 +29,17 @@ export function ReportFilterChips({ definition, filters }: { definition: ReportD
   if (definition.filters.includes('branch') && filters.branch_id) summaries.push({ label: branches.find((branch) => branch.id === filters.branch_id)?.name ?? filters.branch_id, icon: 'store' });
   if (filters.warehouse_id) summaries.push({ label: labelFor(options.warehouses, filters.warehouse_id), icon: 'warehouse' });
   if (filters.category_id) summaries.push({ label: labelFor(options.categories, filters.category_id), icon: 'category' });
+  if (filters.expense_category_id) summaries.push({ label: labelFor(options.expenseCategories, filters.expense_category_id), icon: 'category' });
+  if (filters.shift_id) summaries.push({ label: `وردية: ${filters.shift_id}`, icon: 'schedule' });
+  if (filters.include_comparison) summaries.push({ label: 'مقارنة فترة سابقة', icon: 'compare-arrows' });
+  if (filters.rollup) summaries.push({ label: 'تجميع الفروع', icon: 'account-tree' });
+  if (definition.filters.includes('includeUnsold') && filters.include_unsold === false) summaries.push({ label: 'المباع فقط', icon: 'filter-alt' });
+  if (definition.filters.includes('includeEmptyCategories') && filters.include_empty_categories === false) summaries.push({ label: 'تصنيفات ذات مبيعات فقط', icon: 'filter-alt' });
   if (filters.product_id) summaries.push({ label: labelFor(options.products, filters.product_id) || filters.product_id, icon: 'inventory-2' });
   if (filters.customer_id) summaries.push({ label: labelFor(options.customers, filters.customer_id), icon: 'person' });
   if (filters.supplier_id) summaries.push({ label: labelFor(options.suppliers, filters.supplier_id), icon: 'local-shipping' });
   if (filters.cashier_id) summaries.push({ label: labelFor(options.cashiers, filters.cashier_id), icon: 'badge' });
+  if (filters.driver_id) summaries.push({ label: labelFor(options.drivers, filters.driver_id), icon: 'local-shipping' });
   if (filters.search) summaries.push({ label: filters.search, icon: 'search' });
   if (filters.coupon_code) summaries.push({ label: filters.coupon_code, icon: 'confirmation-number' });
   if (filters.status) summaries.push({ label: STATUS_LABELS[filters.status] ?? filters.status, icon: 'flag' });

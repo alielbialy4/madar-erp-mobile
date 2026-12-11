@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { categoriesAPI } from '@/api/categories';
 import { customersAPI } from '@/api/customers';
+import { driversAPI } from '@/api/drivers';
+import { expensesAPI } from '@/api/expenses';
 import { inventoryAPI } from '@/api/inventory';
 import { productsAPI } from '@/api/products';
 import { shiftsAPI } from '@/api/shifts';
@@ -12,10 +14,12 @@ export type FilterOption = { id: string; label: string };
 
 export function useReportFilterOptions(activeKeys: ReportFilterKey[]) {
   const [categories, setCategories] = useState<FilterOption[]>([]);
+  const [expenseCategories, setExpenseCategories] = useState<FilterOption[]>([]);
   const [warehouses, setWarehouses] = useState<FilterOption[]>([]);
   const [customers, setCustomers] = useState<FilterOption[]>([]);
   const [suppliers, setSuppliers] = useState<FilterOption[]>([]);
   const [cashiers, setCashiers] = useState<FilterOption[]>([]);
+  const [drivers, setDrivers] = useState<FilterOption[]>([]);
   const [products, setProducts] = useState<FilterOption[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -34,6 +38,15 @@ export function useReportFilterOptions(activeKeys: ReportFilterKey[]) {
           if (cancelled) return;
           const list = extractArray<{ id: number; name: string }>(res);
           setCategories(list.map((c) => ({ id: String(c.id), label: String(c.name) })));
+        }),
+      );
+    }
+    if (needs('expenseCategory')) {
+      tasks.push(
+        expensesAPI.getCategories({ per_page: 500 }).then((res) => {
+          if (cancelled) return;
+          const list = extractArray<{ id: number | string; name: string }>(res);
+          setExpenseCategories(list.map((c) => ({ id: String(c.id), label: String(c.name) })));
         }),
       );
     }
@@ -73,9 +86,18 @@ export function useReportFilterOptions(activeKeys: ReportFilterKey[]) {
         }),
       );
     }
+    if (needs('driver')) {
+      tasks.push(
+        driversAPI.getAll({ per_page: 200 }).then((res) => {
+          if (cancelled) return;
+          const list = extractArray<{ id: number | string; name: string }>(res);
+          setDrivers(list.map((d) => ({ id: String(d.id), label: String(d.name ?? d.id) })));
+        }),
+      );
+    }
     if (needs('product')) {
       tasks.push(
-        productsAPI.getAll({ per_page: 100 }).then((res) => {
+        productsAPI.getAll({ per_page: 500 }).then((res) => {
           if (cancelled) return;
           const list = extractArray<{ id: number; name: string }>(res);
           setProducts(list.map((p) => ({ id: String(p.id), label: String(p.name) })));
@@ -103,5 +125,16 @@ export function useReportFilterOptions(activeKeys: ReportFilterKey[]) {
     }));
   }, []);
 
-  return { categories, warehouses, customers, suppliers, cashiers, products, loading, searchProducts };
+  return {
+    categories,
+    expenseCategories,
+    warehouses,
+    customers,
+    suppliers,
+    cashiers,
+    drivers,
+    products,
+    loading,
+    searchProducts,
+  };
 }

@@ -1,4 +1,6 @@
 import { extractArray, extractData, extractPagination } from '@/utils/data';
+import { i18n } from '@/i18n';
+import { tu } from '@/i18n/tu';
 import type { PaginationMeta } from '@/types/api';
 
 export const REPORT_FALLBACK = {
@@ -135,6 +137,13 @@ export function reportPagination(payload: unknown): PaginationMeta | undefined {
 const NULLABLE_PROFIT_KEYS = new Set([
   'cogs',
   'total_cogs',
+  'cogs_computed_raw',
+  'cogs_status',
+  'profitability_status',
+  'cost',
+  'profit',
+  'net',
+  'net_operating_result',
   'gross_profit',
   'gross_margin_pct',
   'prime_cost',
@@ -191,7 +200,28 @@ function fallbackForNameKey(key: string): (typeof REPORT_FALLBACK)[keyof typeof 
   return REPORT_FALLBACK.unspecified;
 }
 
+function resolveDottedPath(source: Record<string, unknown>, dottedKey: string): { found: boolean; value: unknown } {
+  if (!dottedKey.includes('.')) return { found: false, value: undefined };
+  const parts = dottedKey.split('.');
+  let current: unknown = source;
+  for (const part of parts) {
+    if (!current || typeof current !== 'object' || !(part in (current as Record<string, unknown>))) {
+      return { found: false, value: undefined };
+    }
+    current = (current as Record<string, unknown>)[part];
+  }
+  return { found: true, value: current };
+}
+
 export function metricValue(summary: Record<string, unknown>, key: string): unknown {
+  if (key.includes('.')) {
+    const dotted = resolveDottedPath(summary, key);
+    if (dotted.found) {
+      const leaf = key.split('.').pop() ?? key;
+      if (dotted.value === null && NULLABLE_PROFIT_KEYS.has(leaf)) return null;
+      return dotted.value ?? 0;
+    }
+  }
   const camel = key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
   if (key in summary && summary[key] === null && NULLABLE_PROFIT_KEYS.has(key)) return null;
   if (camel in summary && summary[camel] === null && NULLABLE_PROFIT_KEYS.has(key)) return null;
@@ -202,6 +232,10 @@ export function metricValue(summary: Record<string, unknown>, key: string): unkn
   const nested = summary.summary;
   if (nested && typeof nested === 'object') {
     const n = nested as Record<string, unknown>;
+    if (key.includes('.')) {
+      const dottedNested = resolveDottedPath(n, key);
+      if (dottedNested.found) return dottedNested.value ?? 0;
+    }
     if (key in n && n[key] === null && NULLABLE_PROFIT_KEYS.has(key)) return null;
     if (key in n) return n[key] ?? 0;
     if (camel in n) return n[camel] ?? 0;
@@ -332,18 +366,103 @@ const REPORT_CODE_LABELS_AR: Record<string, string> = {
   cash_payment: 'دفعة نقدية',
   credit_allocation: 'تخصيص رصيد',
   balance_settlement: 'تسوية رصيد',
+  register_session_open: 'فتح جلسة درج',
+  register_session_close: 'إغلاق جلسة درج',
+  cash_refund: 'استرداد نقدي',
+  opening_cash: 'نقد افتتاحي',
+  expense_from_drawer: 'مصروف من الدرج',
+  active_usage: 'فعّال',
+  reversed: 'معكوس (مرتجع)',
+  adjusted: 'معدّل',
+  unbatched: 'بدون دفعة',
+  damage: 'تالف',
+  loss: 'فقد',
+  found: 'فائض جرد',
+  count: 'فرق جرد',
+  other: 'أخرى',
+  expiry: 'منتهي الصلاحية',
+  delivered: 'تم التسليم',
+  assigned: 'تم التعيين',
+  picked_up: 'تم الاستلام',
+  out_for_delivery: 'في الطريق للعميل',
+  driver_cod: 'تحصيل عند الاستلام (COD)',
+  prepaid: 'مدفوع مسبقاً',
+  platform_collected: 'محصّل بواسطة المنصة',
+  percentage_discount: 'خصم نسبة مئوية',
+  fixed_discount: 'خصم مبلغ ثابت',
+  bogo: 'اشتر واحصل مجاناً',
+  HEALTHY: 'سليم',
+  HEALTHY_WITH_HISTORICAL_FINDINGS: 'سليم (مع ملاحظات تاريخية)',
+  WARNING: 'تنبيه',
+  BLOCKED: 'محظور',
+  MIGRATIONS_REQUIRED: 'يتطلب ترقية مخطط',
+  LOW: 'منخفض',
+  MEDIUM: 'متوسط',
+  HIGH: 'مرتفع',
+  OPEN_SHIFT_BLOCKER: 'توجد وردية مفتوحة حالياً',
+  PHYSICAL_REGISTER_PLAN_REQUIRED: 'يتطلب إعداد أجهزة الكاشير الفعلية',
+  DEVICE_VERSION_OPERATOR_CONFIRMATION_REQUIRED: 'يتطلب تأكيد تحديث إصدار الأجهزة',
+  DEVICE_LOCAL_OFFLINE_CONFIRMATION_REQUIRED: 'يتطلب تأكيد مزامنة الأجهزة المحلية',
 };
 
+export function displayLoyaltyDescription(raw: unknown): string {
+  const str = typeof raw === 'string' ? raw.trim() : '';
+  if (!str) return REPORT_FALLBACK.unspecified;
+  const earnedMatch = /^Earned\s+([\d.,]+)\s+points?\s+from\s+sale\s+#?(.+)$/i.exec(str);
+  if (earnedMatch) {
+    return tu(`اكتساب ${earnedMatch[1]} نقطة من فاتورة #${earnedMatch[2]}`);
+  }
+  const redeemedMatch = /^Redeemed\s+([\d.,]+)\s+points?(?:\s+on\s+sale\s+#?(.+))?$/i.exec(str);
+  if (redeemedMatch) {
+    return tu(
+      redeemedMatch[2]
+        ? `استبدال ${redeemedMatch[1]} نقطة في فاتورة #${redeemedMatch[2]}`
+        : `استبدال ${redeemedMatch[1]} نقطة`,
+    );
+  }
+  const reversedMatch = /^Reversed\s+([\d.,]+)\s+points?(?:\s+from\s+(?:refund|sale)\s+#?(.+))?$/i.exec(str);
+  if (reversedMatch) {
+    return tu(
+      reversedMatch[2]
+        ? `عكس ${reversedMatch[1]} نقطة بسبب مرتجع #${reversedMatch[2]}`
+        : `عكس ${reversedMatch[1]} نقطة`,
+    );
+  }
+  if (/^Manual\s+adjustment$/i.test(str)) {
+    return tu('تعديل يدوي للنقاط');
+  }
+  return tu(str);
+}
+
+function formatPlainAttributesObject(obj: Record<string, unknown>): string | null {
+  const keys = Object.keys(obj);
+  if (!keys.length) return null;
+  if ('name' in obj || 'label' in obj || 'title' in obj || 'code' in obj || 'id' in obj) return null;
+  const pairs = keys
+    .filter((k) => obj[k] !== null && obj[k] !== undefined && obj[k] !== '' && typeof obj[k] !== 'object')
+    .map((k) => `${k}: ${String(obj[k])}`);
+  return pairs.length ? pairs.join('، ') : null;
+}
+
+function formatReportHourSlot(raw: unknown): string | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const num = typeof raw === 'number' ? raw : /^\d{1,2}$/.test(String(raw).trim()) ? Number(raw) : NaN;
+  if (!Number.isInteger(num) || num < 0 || num > 23) return null;
+  const pad = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
+  return `${pad(num)} – ${pad((num + 1) % 24)}`;
+}
+
 function translateReportCode(raw: unknown, fallback: string): string {
-  if (raw === null || raw === undefined || raw === '') return fallback;
+  if (raw === null || raw === undefined || raw === '') return tu(fallback);
   if (typeof raw === 'object') {
     const obj = raw as Record<string, unknown>;
     const candidate = obj.name ?? obj.label ?? obj.title ?? obj.code ?? obj.id;
-    return candidate != null ? String(candidate) : fallback;
+    return candidate != null ? tu(String(candidate)) : tu(fallback);
   }
   const str = String(raw).trim();
-  if (!str) return fallback;
-  return REPORT_CODE_LABELS_AR[str] ?? REPORT_CODE_LABELS_AR[str.toLowerCase()] ?? str;
+  if (!str) return tu(fallback);
+  const arLabel = REPORT_CODE_LABELS_AR[str] ?? REPORT_CODE_LABELS_AR[str.toLowerCase()];
+  return arLabel ? tu(arLabel) : tu(str);
 }
 
 export function formatRowField(
@@ -352,17 +471,35 @@ export function formatRowField(
   formatters: { money: (v: unknown) => string; number: (v: unknown) => string; date: (v?: string | null) => string; text: (v: unknown, f?: string) => string },
 ): string {
   let raw = row[field.key];
+  if ((raw === undefined || raw === null) && field.key.includes('.')) {
+    const dotted = resolveDottedPath(row, field.key);
+    if (dotted.found) raw = dotted.value;
+  }
   if (raw === null && NULLABLE_PROFIT_KEYS.has(field.key)) {
-    return 'غير متاح';
+    return i18n.t('reports.metrics.unavailable', { defaultValue: 'غير متاح' });
+  }
+  if (
+    raw === null &&
+    (field.key === 'amount' || field.key === 'pct_of_revenue' || field.key === 'variance' || field.key === 'variance_pct') &&
+    field.key in row
+  ) {
+    return i18n.t('reports.metrics.unavailable', { defaultValue: 'غير متاح' });
+  }
+  if (field.key === 'hour') {
+    const slot = formatReportHourSlot(raw);
+    if (slot) return slot;
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'line_value') {
     raw = row.total_value ?? row.stock_value ?? row.value ?? Number(row.quantity ?? 0) * Number(row.unit_cost ?? 0);
   }
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'qty' || field.key === 'qty_sold' || field.key === 'quantity')) {
-    raw = row.qty_sold ?? row.quantity ?? row.qty;
+    raw = row.qty_sold ?? row.quantity ?? row.qty ?? row.quantity_sold;
   }
-  if ((raw === undefined || raw === null || raw === '') && (field.key === 'revenue' || field.key === 'gross_revenue')) {
-    raw = row.net_revenue ?? row.gross_revenue ?? row.revenue ?? row.total_sales;
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'gross_revenue') {
+    raw = row.gross_revenue ?? row.revenue ?? row.gross_sales ?? row.total_sales;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'revenue') {
+    raw = row.revenue ?? row.gross_revenue ?? row.net_revenue ?? row.total_sales;
   }
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'total' || field.key === 'line_total')) {
     raw =
@@ -398,24 +535,43 @@ export function formatRowField(
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'coupon_code' || field.key === 'code')) {
     raw = row.code ?? row.coupon_code;
   }
-  if ((raw === undefined || raw === null || raw === '') && (field.key === 'discount_amount' || field.key === 'coupon_discount')) {
-    raw = row.coupon_discount ?? row.discount_amount ?? row.total_discount;
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'discount_amount' || field.key === 'coupon_discount' || field.key === 'total_discount')) {
+    raw =
+      row.total_discount ??
+      row.total_coupon_discount ??
+      row.total_promotion_discount ??
+      row.coupon_discount ??
+      row.discount_amount;
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'customer_name') {
-    raw = row.customer ?? (row.customer as Record<string, unknown> | undefined)?.name;
+    raw = (row.customer as Record<string, unknown> | undefined)?.name ?? row.customer;
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'supplier_name') {
+    raw = (row.supplier as Record<string, unknown> | undefined)?.name ?? row.supplier;
   }
   if ((raw === undefined || raw === null || raw === '') && (field.key === 'fee' || field.key === 'total_fees')) {
     raw = row.fees ?? row.total_fees ?? row.fee ?? row.delivery_fee;
   }
-  if ((raw === undefined || raw === null || raw === '') && field.key === 'remaining_balance') {
-    raw = row.current_balance ?? row.balance;
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'remaining_balance' || field.key === 'remaining_amount' || field.key === 'remaining')) {
+    raw = row.remaining ?? row.remaining_amount ?? row.current_balance ?? row.balance;
   }
-  if ((raw === undefined || raw === null || raw === '') && field.key === 'discrepancy') {
-    raw =
-      row.net_variance ??
-      row.variance ??
-      row.raw_variance ??
-      (row.closed_at ? Number(row.actual_cash ?? 0) - Number(row.expected_cash ?? 0) : 0);
+  if (field.key === 'discrepancy') {
+    if (
+      !row.closed_at &&
+      row.net_variance == null &&
+      row.variance == null &&
+      row.raw_variance == null &&
+      (raw === undefined || raw === null || raw === '')
+    ) {
+      return '—';
+    }
+    if (raw === undefined || raw === null || raw === '') {
+      raw =
+        row.net_variance ??
+        row.variance ??
+        row.raw_variance ??
+        (row.closed_at ? Number(row.actual_cash ?? 0) - Number(row.expected_cash ?? 0) : 0);
+    }
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'total_in') {
     raw = row.sales_received ?? row.collected ?? (Number(row.net_amount ?? 0) > 0 ? row.net_amount : 0);
@@ -436,11 +592,36 @@ export function formatRowField(
   if ((raw === undefined || raw === null || raw === '') && field.key === 'starting_cash') {
     raw = row.opening_cash;
   }
-  if ((raw === undefined || raw === null || raw === '') && field.key === 'actual_cash') {
-    raw = row.closing_cash ?? row.counted_cash;
+  if (field.key === 'actual_cash') {
+    if (
+      !row.closed_at &&
+      row.actual_cash == null &&
+      row.closing_cash == null &&
+      row.counted_cash == null
+    ) {
+      return '—';
+    }
+    if (raw === undefined || raw === null || raw === '') {
+      raw = row.closing_cash ?? row.counted_cash;
+    }
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'table_name') {
+    raw = row.table_number ?? (row.table as Record<string, unknown> | undefined)?.name ?? (row.table as Record<string, unknown> | undefined)?.table_number;
+  }
+  if (field.key === 'days_overdue' && Number(raw) >= 999) {
+    return tu('مديونية مفتوحة');
+  }
+  if (field.key === 'description' && ('points_earned' in row || 'points_redeemed' in row)) {
+    return displayLoyaltyDescription(raw);
+  }
+  if (field.key === 'attributes' && raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const formattedAttrs = formatPlainAttributesObject(raw as Record<string, unknown>);
+    return formattedAttrs ?? REPORT_FALLBACK.unspecified;
   }
   if (typeof raw === 'boolean') {
-    return raw ? 'نعم' : 'لا';
+    return raw
+      ? i18n.t('common.yes', { defaultValue: 'نعم' })
+      : i18n.t('common.no', { defaultValue: 'لا' });
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'vault_name') {
     raw = row.name ?? (row.vault as Record<string, unknown> | undefined)?.name;
@@ -475,6 +656,14 @@ export function formatRowField(
       return formatters.money(raw);
     case 'number':
       return formatters.number(raw);
+    case 'percent': {
+      const n = Number(raw);
+      return Number.isFinite(n) ? `${formatters.number(n)}%` : '0%';
+    }
+    case 'ratio_percent': {
+      const n = Number(raw);
+      return Number.isFinite(n) ? `${formatters.number(n * 100)}%` : '0%';
+    }
     case 'date':
       return formatters.date(raw as string | null | undefined);
     case 'badge':
@@ -485,14 +674,18 @@ export function formatRowField(
         field.key === 'type' ||
         field.key === 'direction' ||
         field.key === 'mode' ||
+        field.key === 'reason' ||
         field.key === 'payment_type' ||
-        field.key === 'payment_method'
+        field.key === 'payment_method' ||
+        field.key === 'payment_collection_method'
       ) {
         return translateReportCode(raw, REPORT_FALLBACK.unspecified);
       }
-      if (raw && typeof raw === 'object') {
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const plainAttrs = formatPlainAttributesObject(raw as Record<string, unknown>);
+        if (plainAttrs) return plainAttrs;
         return translateReportCode(raw, REPORT_FALLBACK.unspecified);
       }
-      return formatters.text(raw, REPORT_FALLBACK.unspecified);
+      return formatters.text(raw, tu(REPORT_FALLBACK.unspecified));
   }
 }

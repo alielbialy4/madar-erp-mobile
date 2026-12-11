@@ -363,11 +363,26 @@ export async function putMultipart<T = unknown>(url: string, formData: FormData)
 
 /** Binary export responses (reports export, valuation export, etc.). */
 export async function postBlob(url: string, data?: unknown): Promise<Blob> {
-  const response = await apiClient.post(url, data ?? {}, {
-    responseType: 'blob',
-    headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,*/*' },
-  });
-  return response.data as Blob;
+  try {
+    const response = await apiClient.post(url, data ?? {}, {
+      responseType: 'blob',
+      headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,*/*' },
+    });
+    return response.data as Blob;
+  } catch (err: any) {
+    const blob = err?.response?.data;
+    if (blob && typeof blob.text === 'function') {
+      try {
+        const text = await blob.text();
+        if (text && text.trim().startsWith('{')) {
+          err.response.data = JSON.parse(text);
+        }
+      } catch {
+        // Keep original blob error when not JSON
+      }
+    }
+    throw err;
+  }
 }
 
 export type AuthenticatedDownloadTarget = {

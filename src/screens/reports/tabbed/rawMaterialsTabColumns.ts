@@ -68,8 +68,12 @@ export function rawMaterialsColumns(tab: RawMaterialsTab): ReportColumnDef[] {
   if (tab === 'low') {
     return [
       { key: 'name', label: 'الخامة' },
+      { key: 'barcode', label: 'الباركود', render: (v) => barcodeMeta(v) },
+      { key: 'product_role', label: 'النوع', render: roleCell },
+      { key: 'unit', label: 'الوحدة', render: unitCell },
       { key: 'stock_quantity', label: 'الرصيد', align: 'end', render: (v) => numMeta(v) },
       { key: 'min_stock_alert', label: 'حد التنبيه', align: 'end', render: (v) => numMeta(v) },
+      { key: 'stock_value', label: 'القيمة', align: 'end', render: (v) => moneyMeta(v) },
       { key: 'preferred_supplier', label: 'المورد', render: dash },
     ];
   }
@@ -89,19 +93,23 @@ export function rawMaterialsKpis(tab: RawMaterialsTab) {
   if (tab === 'low') {
     return [
       { key: 'low_product_count', label: 'خامات منخفضة', format: 'number' as const, tone: 'warning' as const },
+      { key: 'total_stock_quantity', label: 'إجمالي الكمية', format: 'number' as const },
       { key: 'total_shortfall', label: 'إجمالي العجز', format: 'number' as const },
       { key: 'total_stock_value', label: 'قيمة المنخفض', format: 'money' as const, tone: 'primary' as const },
     ];
   }
   if (tab === 'expiry') {
     return [
+      { key: 'product_count', label: 'عدد الخامات', format: 'number' as const },
       { key: 'batch_line_count', label: 'عدد الدفعات', format: 'number' as const },
       { key: 'expiring_soon_count', label: 'قريبة الانتهاء', format: 'number' as const, tone: 'warning' as const },
+      { key: 'expiring_soon_qty', label: 'كمية قريبة الانتهاء', format: 'number' as const, tone: 'warning' as const },
       { key: 'total_stock_quantity', label: 'إجمالي الكمية', format: 'number' as const },
     ];
   }
   if (tab === 'purchases') {
     return [
+      { key: 'product_count', label: 'عدد الخامات المشتراة', format: 'number' as const },
       { key: 'purchased_qty', label: 'الكمية المشتراة', format: 'number' as const },
       { key: 'total_cost', label: 'إجمالي التكلفة', format: 'money' as const, tone: 'primary' as const },
       { key: 'supplier_count', label: 'عدد الموردين', format: 'number' as const },

@@ -46,9 +46,9 @@ export function ReportExportActions({ definition, filters }: Props) {
       if (definition.exportEndpoint) {
         saved = await downloadApiFileToDevice(definition.exportEndpoint, filename, {
           params: {
-            ...(exportParams as Record<string, string | number | boolean | undefined>),
+            ...(exportParams as Record<string, string | number | boolean | (string | number)[] | undefined>),
             format,
-          },
+          } as Record<string, string | number | boolean | undefined>,
           mimeType,
           dialogTitle: definition.title,
         });

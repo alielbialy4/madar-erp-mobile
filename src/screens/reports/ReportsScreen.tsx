@@ -30,9 +30,14 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
   const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
-  const { can, hasFeature } = usePermissions();
+  const { can, canAll, hasFeature } = usePermissions();
   const language = useLocaleStore((s) => s.language);
+  const canViewReportsFeature = hasFeature('reports');
   const canViewTargets = hasFeature('intelligence_targets');
+  const canViewFinanceReports =
+    can('view_reports') &&
+    can(['view_account_balances', 'manage_financial_accounts', 'manage_treasuries', 'manage_expenses']) &&
+    hasFeature('advanced_reports');
   const copy = useMemo(
     () =>
       language === 'fr'
@@ -43,10 +48,12 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
             searchPlaceholder: 'Rechercher un rapport ou une métrique...',
             recentlyOpened: 'Récemment consultés',
             specializedSection: 'Parcours analytiques spécialisés',
+            overviewTitle: 'Vue d’ensemble exécutive',
+            overviewSub: 'Synthèse multi-domaines (ventes, profits, achats, stocks, trésorerie, créances)',
             savedTitle: 'Rapports enregistrés',
             savedSub: 'Exécuter et modifier vos rapports personnalisés enregistrés',
             finAccountsTitle: 'Comptes financiers et flux de trésorerie',
-            finAccountsSub: 'Soldes des comptes, encaissements, remboursements, transferts et flux',
+            finAccountsSub: '20 rapports : soldes, encaissements, remboursements, transferts, rapprochements',
             recipeTitle: 'Coût des recettes',
             recipeSub: 'Consommation, coût et marge, manquants et écarts attendus',
             targetsTitle: 'Objectifs de vente',
@@ -62,10 +69,12 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
               searchPlaceholder: 'Search by report name or output...',
               recentlyOpened: 'Recently opened',
               specializedSection: 'Specialized Analytical Tracks',
+              overviewTitle: 'Executive Overview',
+              overviewSub: 'Cross-domain KPIs, payment mix, trends, treasury, and aging in one view',
               savedTitle: 'Saved Reports',
               savedSub: 'Run and edit your previously saved custom reports',
               finAccountsTitle: 'Financial Accounts & Cash Flows',
-              finAccountsSub: 'Account balances, collections, refunds, transfers, and cash flow',
+              finAccountsSub: '20 canonical reports: balances, collections, refunds, transfers, reconciliation',
               recipeTitle: 'Recipe Costing',
               recipeSub: 'Consumption, cost & margin, missing recipes, and expected variance',
               targetsTitle: 'Sales Targets',
@@ -80,10 +89,12 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
               searchPlaceholder: 'ابحث باسم التقرير أو مخرجاته...',
               recentlyOpened: 'فُتح مؤخرًا',
               specializedSection: 'مسارات تحليلية متخصصة',
+              overviewTitle: 'نظرة عامة التقارير',
+              overviewSub: 'ملخص تنفيذي موحد للمبيعات والأرباح والمشتريات والمخزون والخزينة والذمم',
               savedTitle: 'التقارير المحفوظة',
               savedSub: 'تشغيل وتعديل التقارير المخصصة المحفوظة مسبقاً',
               finAccountsTitle: 'تقارير الحسابات المالية والتدفقات',
-              finAccountsSub: 'أرصدة الحسابات، التحصيلات، المرتجعات، التحويلات، والتدفق النقدي',
+              finAccountsSub: '20 تقريراً مالياً: الأرصدة، التحصيل، المرتجعات، التحويلات، التسويات',
               recipeTitle: 'تكلفة الوصفات',
               recipeSub: 'استهلاك، تكلفة وهامش، نواقص، فروق متوقعة',
               targetsTitle: 'أهداف المبيعات',
@@ -107,16 +118,25 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
     const q = query.trim().toLowerCase();
     return listReportHubItems().filter((item) => {
       if (!can(item.permission)) return false;
+      if (!canAll(item.allOfPermissions)) return false;
       if (item.feature && !hasFeature(item.feature)) return false;
       if (!q) return true;
       return item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q);
     });
-  }, [can, hasFeature, query]);
+  }, [can, canAll, hasFeature, query]);
 
   const openReport = (id: ReportId) => {
     const next = [id, ...recent.filter((recentId) => recentId !== id)].slice(0, 6);
     setRecent(next);
     void storageSet(RECENT_KEY, next);
+    if (id === 'reports-overview') {
+      navigation.navigate('ReportsOverview');
+      return;
+    }
+    if (id === 'financial-accounts') {
+      navigation.navigate('FinancialAccountsReport');
+      return;
+    }
     if (id === 'raw-materials') {
       navigation.navigate('RawMaterialsReport');
       return;
@@ -138,12 +158,90 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
     [items, recent],
   );
 
+  const specializedTracks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list: {
+      key: string;
+      title: string;
+      subtitle: string;
+      icon: keyof typeof MaterialIcons.glyphMap;
+      onPress: () => void;
+      visible: boolean;
+    }[] = [
+      {
+        key: 'overview',
+        title: copy.overviewTitle,
+        subtitle: copy.overviewSub,
+        icon: 'insights',
+        onPress: () => navigation.navigate('ReportsOverview'),
+        visible: can('view_reports'),
+      },
+      {
+        key: 'saved',
+        title: copy.savedTitle,
+        subtitle: copy.savedSub,
+        icon: 'bookmark',
+        onPress: () => openReport('saved-reports'),
+        visible: can('view_reports'),
+      },
+      {
+        key: 'financial-accounts',
+        title: copy.finAccountsTitle,
+        subtitle: copy.finAccountsSub,
+        icon: 'account-balance',
+        onPress: () => navigation.navigate('FinancialAccountsReport'),
+        visible: canViewFinanceReports,
+      },
+      {
+        key: 'recipes',
+        title: copy.recipeTitle,
+        subtitle: copy.recipeSub,
+        icon: 'restaurant',
+        onPress: () => navigation.navigate('RecipeReports'),
+        visible: can('view_reports'),
+      },
+      {
+        key: 'targets',
+        title: copy.targetsTitle,
+        subtitle: copy.targetsSub,
+        icon: 'track-changes',
+        onPress: () => navigation.navigate('IntelligenceTargets'),
+        visible: canViewTargets,
+      },
+      {
+        key: 'legacy',
+        title: copy.legacyTitle,
+        subtitle: copy.legacySub,
+        icon: 'history',
+        onPress: () => navigation.navigate('LegacyReports'),
+        visible: can('view_reports'),
+      },
+    ];
+    return list.filter((track) => {
+      if (!track.visible) return false;
+      if (!q) return true;
+      return track.title.toLowerCase().includes(q) || track.subtitle.toLowerCase().includes(q);
+    });
+  }, [can, canViewFinanceReports, canViewTargets, copy, navigation, query, recent]);
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     void storageGet<ReportId[]>(RECENT_KEY)
       .then((ids) => setRecent(ids ?? []))
       .finally(() => setRefreshing(false));
   }, []);
+
+  if (!canViewReportsFeature) {
+    return (
+      <AppScreen title={copy.title} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}>
+        <View style={styles.empty}>
+          <MaterialIcons name="lock-outline" size={28} color={c.textCaption} />
+          <AppText style={styles.emptyTitle}>ميزة التقارير غير مفعّلة في الباقة الحالية</AppText>
+          <AppText style={styles.emptyText}>راجع إعدادات الباقة أو تواصل مع مسؤول الحساب لتفعيل التقارير.</AppText>
+        </View>
+      </AppScreen>
+    );
+  }
 
   return (
     <AppScreen
@@ -197,47 +295,20 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
         </View>
 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {!query.trim() ? (
+          {specializedTracks.length > 0 ? (
             <MadarSection title={copy.specializedSection}>
               <MadarSurface padded={false}>
-                <DenseRow
-                  primary={copy.savedTitle}
-                  secondary={copy.savedSub}
-                  height={rowHeight.entity}
-                  leading={<RowIcon name="bookmark" />}
-                  onPress={() => openReport('saved-reports')}
-                />
-                <DenseRow
-                  primary={copy.finAccountsTitle}
-                  secondary={copy.finAccountsSub}
-                  height={rowHeight.entity}
-                  leading={<RowIcon name="account-balance" />}
-                  onPress={() => openReport('financial-accounts')}
-                />
-                <DenseRow
-                  primary={copy.recipeTitle}
-                  secondary={copy.recipeSub}
-                  height={rowHeight.entity}
-                  leading={<RowIcon name="restaurant" />}
-                  onPress={() => navigation.navigate('RecipeReports')}
-                />
-                {canViewTargets ? (
+                {specializedTracks.map((track, idx) => (
                   <DenseRow
-                    primary={copy.targetsTitle}
-                    secondary={copy.targetsSub}
+                    key={track.key}
+                    primary={track.title}
+                    secondary={track.subtitle}
                     height={rowHeight.entity}
-                    leading={<RowIcon name="track-changes" />}
-                    onPress={() => navigation.navigate('IntelligenceTargets')}
+                    showDivider={idx < specializedTracks.length - 1}
+                    leading={<RowIcon name={track.icon} />}
+                    onPress={track.onPress}
                   />
-                ) : null}
-                <DenseRow
-                  primary={copy.legacyTitle}
-                  secondary={copy.legacySub}
-                  height={rowHeight.entity}
-                  showDivider={false}
-                  leading={<RowIcon name="history" />}
-                  onPress={() => navigation.navigate('LegacyReports')}
-                />
+                ))}
               </MadarSurface>
             </MadarSection>
           ) : null}
@@ -264,7 +335,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
             </MadarSection>
           ))}
 
-          {!items.length ? (
+          {!items.length && !specializedTracks.length ? (
             <View style={styles.empty}>
               <MaterialIcons name="search-off" size={28} color={c.textCaption} />
               <AppText style={styles.emptyTitle}>لا توجد تقارير مطابقة</AppText>

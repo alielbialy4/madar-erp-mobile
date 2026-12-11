@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppBottomSheet, AppScreen, ReportScreenLayout } from '@/components/layout';
@@ -12,6 +12,7 @@ import { getReportDefinition } from '@/reports/reportDefinitions';
 import type { ReportDefinition, ReportId } from '@/reports/types';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
+import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
@@ -54,25 +55,15 @@ function BaseReportScreenContent({
   const toast = useToast();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
-  const { can, hasFeature } = usePermissions();
+  const { can, canAll, hasFeature } = usePermissions();
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
 
   const initialReportFilters = useMemo(() => {
-    const f = defaultReportFilters();
-    if (definition.id === 'budget-vs-actual') {
-      const now = new Date();
-      const yr = now.getFullYear();
-      const mo = String(now.getMonth() + 1).padStart(2, '0');
-      const dy = String(now.getDate()).padStart(2, '0');
-      f.from_date = `${yr}-${mo}-01`;
-      f.to_date = `${yr}-${mo}-${dy}`;
-      f.year = yr;
-      f.month = now.getMonth() + 1;
-    }
+    const f = defaultReportFilters(definition);
     if (viewMode === 'branch' && activeBranch?.id) f.branch_id = activeBranch.id;
     return { ...f, ...(routeFilters ?? {}) };
-  }, [activeBranch, definition.id, viewMode, routeFilters]);
+  }, [activeBranch, definition, viewMode, routeFilters]);
 
   const [filters, setFilters] = useState(initialReportFilters);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -81,7 +72,20 @@ function BaseReportScreenContent({
   const [savedShared, setSavedShared] = useState(false);
   const [savingPreset, setSavingPreset] = useState(false);
 
-  const allowed = can(definition.permission) && (!definition.feature || hasFeature(definition.feature));
+  useEffect(() => {
+    if (!definition.filters.includes('branch')) return;
+    if (routeFilters?.branch_id !== undefined) return;
+    if (viewMode === 'global') {
+      setFilters((prev) => (prev.branch_id ? { ...prev, branch_id: '' } : prev));
+    } else if (viewMode === 'branch' && activeBranch?.id) {
+      setFilters((prev) => (prev.branch_id === activeBranch.id ? prev : { ...prev, branch_id: activeBranch.id }));
+    }
+  }, [activeBranch?.id, definition.filters, routeFilters?.branch_id, viewMode]);
+
+  const allowed =
+    can(definition.permission) &&
+    canAll(definition.allOfPermissions) &&
+    (!definition.feature || hasFeature(definition.feature));
 
   const { payload, metrics, loading, loadingMore, error, refresh, loadMore, hasMore } = useReport(
     definition,
@@ -141,7 +145,9 @@ function BaseReportScreenContent({
   );
 
   const subtitle = hasDateRange
-    ? `${definition.description} · ${filters.from_date} → ${filters.to_date}`
+    ? filters.from_date && filters.to_date
+      ? `${definition.description} · ${filters.from_date} → ${filters.to_date}`
+      : `${definition.description} · كل الفترات`
     : definition.description;
 
   const missingBudget = useMemo(() => {
@@ -150,13 +156,36 @@ function BaseReportScreenContent({
     return obj.status === 'missing_budget' || obj.data?.status === 'missing_budget';
   }, [definition.id, payload]);
 
+  const bannerMessage = useMemo(() => {
+    if (!payload || !definition.extractBanner) return null;
+    return definition.extractBanner(payload);
+  }, [definition, payload]);
+
+  const comparisonPayload = useMemo(() => {
+    if (!payload) return undefined;
+    const data = extractData<Record<string, unknown>>(payload as never) ?? (payload as Record<string, unknown>);
+    return data?.comparison && typeof data.comparison === 'object'
+      ? (data.comparison as Record<string, unknown>)
+      : undefined;
+  }, [payload]);
+
   const sectionsContent = useMemo(() => {
     if (!payload) return [];
-    return definition.sections.map((section) => ({
-      section,
-      rows: section.extractRows(payload),
-    }));
-  }, [definition.sections, payload]);
+    const q = definition.clientFilter ? filters.search.trim().toLowerCase() : '';
+    const st = definition.clientFilter ? filters.status.trim().toLowerCase() : '';
+    return definition.sections.map((section) => {
+      let rows = section.extractRows(payload);
+      if (q) {
+        rows = rows.filter((row) =>
+          Object.values(row).some((val) => val != null && String(val).toLowerCase().includes(q)),
+        );
+      }
+      if (st) {
+        rows = rows.filter((row) => String(row.status ?? '').toLowerCase() === st);
+      }
+      return { section, rows };
+    });
+  }, [definition.clientFilter, definition.sections, filters.search, filters.status, payload]);
 
   const hasRows = sectionsContent.some((s) => s.rows.length > 0);
 
@@ -184,7 +213,7 @@ function BaseReportScreenContent({
                 onChangeFrom={(from_date) => setFilters((prev) => ({ ...prev, from_date }))}
                 onChangeTo={(to_date) => setFilters((prev) => ({ ...prev, to_date }))}
                 onApplyRange={(from_date, to_date) => setFilters((prev) => ({ ...prev, from_date, to_date }))}
-                clearable={false}
+                clearable
               />
             </View>
           ) : null}
@@ -214,7 +243,8 @@ function BaseReportScreenContent({
           </View>
         ) : (
           <>
-            <ReportSummaryCards definition={definition} metrics={metrics} />
+            {bannerMessage ? <AppBanner tone="info" message={bannerMessage} /> : null}
+            <ReportSummaryCards definition={definition} metrics={metrics} comparison={comparisonPayload} />
             {definition.chart && payload
               ? (() => {
                   const chartSection = sectionsContent.find((s) => s.section.id === definition.chart!.sectionId);

@@ -92,24 +92,43 @@ export function recipesKpis(tab: RecipesTab) {
       { key: 'total_consumed_qty', label: 'إجمالي الاستهلاك', format: 'number' as const },
       { key: 'total_cost', label: 'إجمالي التكلفة', format: 'money' as const, tone: 'primary' as const },
       { key: 'ingredient_count', label: 'عدد المكوّنات', format: 'number' as const },
+      { key: 'line_count', label: 'عدد أسطر الاستهلاك', format: 'number' as const },
     ];
   }
   if (tab === 'cost') {
     return [
       { key: 'product_count', label: 'عدد المنتجات', format: 'number' as const },
-      { key: 'avg_margin_pct', label: 'متوسط الهامش', format: 'percent' as const },
-      { key: 'total_recipe_cost', label: 'إجمالي تكلفة الوصفات', format: 'money' as const, tone: 'primary' as const },
+      { key: 'avg_sale_price', label: 'متوسط سعر البيع', format: 'money' as const },
+      { key: 'avg_recipe_cost', label: 'متوسط تكلفة الوصفة', format: 'money' as const, tone: 'primary' as const },
+      { key: 'avg_gross_margin', label: 'متوسط هامش الربح', format: 'money' as const, tone: 'success' as const },
+      { key: 'avg_margin_pct', label: 'متوسط نسبة الهامش %', format: 'percent' as const, tone: 'info' as const },
+    ];
+  }
+  if (tab === 'missing') {
+    return [
+      { key: 'missing_recipe_count', label: 'منتجات بدون مكونات وصفة', format: 'number' as const, tone: 'danger' as const },
+      { key: 'recipe_product_count', label: 'إجمالي منتجات الوصفات', format: 'number' as const },
+      { key: 'configured_recipe_product_count', label: 'وصفات مكتملة التكوين', format: 'number' as const, tone: 'success' as const },
+      { key: 'configured_product_coverage_pct', label: 'نسبة التغطية %', format: 'percent' as const, tone: 'info' as const },
+    ];
+  }
+  if (tab === 'negative') {
+    return [
+      { key: 'negative_ingredient_count', label: 'مكونات برصيد سالب', format: 'number' as const, tone: 'danger' as const },
+      { key: 'total_negative_qty', label: 'إجمالي العجز السالب', format: 'number' as const, tone: 'warning' as const },
     ];
   }
   if (tab === 'variance') {
     return [
       { key: 'ingredient_count', label: 'عدد المكوّنات', format: 'number' as const },
-      { key: 'total_variance_qty', label: 'إجمالي الفرق', format: 'number' as const, tone: 'warning' as const },
+      { key: 'ingredients_with_variance', label: 'مكونات بها انحراف', format: 'number' as const, tone: 'warning' as const },
+      { key: 'total_abs_variance_qty', label: 'إجمالي الانحراف المطلق', format: 'number' as const, tone: 'danger' as const },
     ];
   }
   if (tab === 'finished_goods') {
     return [
-      { key: 'product_count', label: 'عدد المنتجات', format: 'number' as const },
+      { key: 'product_count', label: 'عدد المنتجات التامة', format: 'number' as const },
+      { key: 'ingredient_count', label: 'عدد المكوّنات', format: 'number' as const },
       { key: 'total_consumed_qty', label: 'إجمالي الاستهلاك', format: 'number' as const },
       { key: 'total_cost', label: 'إجمالي التكلفة', format: 'money' as const, tone: 'primary' as const },
     ];

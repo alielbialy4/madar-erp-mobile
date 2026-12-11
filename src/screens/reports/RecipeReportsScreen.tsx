@@ -13,8 +13,30 @@ import {
   type RecipesTab,
 } from './tabbed/recipesTabColumns';
 
-export function RecipeReportsScreen({ navigation }: { navigation: { goBack: () => void } }) {
-  const [activeTab, setActiveTab] = useState<RecipesTab>('consumption');
+type Props = {
+  navigation: { goBack: () => void };
+  route?: {
+    params?: {
+      initialTab?: string;
+      initialFilters?: Record<string, string | number | boolean | undefined>;
+    };
+  };
+};
+
+const VALID_RECIPES_TABS = new Set<RecipesTab>([
+  'consumption',
+  'cost',
+  'missing',
+  'negative',
+  'variance',
+  'finished_goods',
+]);
+
+export function RecipeReportsScreen({ navigation, route }: Props) {
+  const initialTabCandidate = (route?.params?.initialTab ?? route?.params?.initialFilters?.tab) as RecipesTab | undefined;
+  const [activeTab, setActiveTab] = useState<RecipesTab>(
+    initialTabCandidate && VALID_RECIPES_TABS.has(initialTabCandidate) ? initialTabCandidate : 'consumption',
+  );
 
   const fetchReport = useCallback(
     (params: Parameters<typeof reportsAPI.recipesReport>[0]) => reportsAPI.recipesReport(params),
@@ -44,6 +66,7 @@ export function RecipeReportsScreen({ navigation }: { navigation: { goBack: () =
     tab: activeTab,
     tabsNeedingDates: RECIPES_TABS_NEEDING_DATES,
     tabsWithComparison: RECIPES_TABS_WITH_COMPARISON,
+    initialFilters: route?.params?.initialFilters,
     fetch: fetchReport,
     normalize,
   });
@@ -51,20 +74,78 @@ export function RecipeReportsScreen({ navigation }: { navigation: { goBack: () =
   const breakdowns = useMemo(() => {
     if (activeTab === 'consumption' || activeTab === 'finished_goods') {
       return [
-        { title: 'حسب المكوّن', dataKey: 'by_ingredient' as const, labelKey: 'ingredient', valueKey: 'consumed_qty', valueFormat: 'number' as const },
-        { title: 'حسب المنتج', dataKey: 'by_product' as const, labelKey: 'product', valueKey: 'consumed_qty', valueFormat: 'number' as const },
+        {
+          title: 'حسب المكوّن',
+          dataKey: 'by_ingredient' as const,
+          labelKey: 'ingredient_name',
+          valueKey: 'consumed_qty',
+          valueFormat: 'number' as const,
+        },
+        {
+          title: 'التكلفة اليومية',
+          dataKey: 'daily' as const,
+          labelKey: 'date',
+          valueKey: 'cost',
+          valueFormat: 'money' as const,
+        },
+      ];
+    }
+    if (activeTab === 'cost') {
+      return [
+        {
+          title: 'أعلى المنتجات تكلفة وصفة',
+          dataKey: 'by_product' as const,
+          labelKey: 'product_name',
+          valueKey: 'total',
+          valueFormat: 'money' as const,
+        },
+      ];
+    }
+    if (activeTab === 'missing') {
+      return [
+        {
+          title: 'حسب المنتج',
+          dataKey: 'by_product' as const,
+          labelKey: 'product_name',
+          valueKey: 'total',
+          valueFormat: 'number' as const,
+        },
+      ];
+    }
+    if (activeTab === 'negative') {
+      return [
+        {
+          title: 'حسب المكوّن السالب',
+          dataKey: 'by_ingredient' as const,
+          labelKey: 'ingredient_name',
+          valueKey: 'stock_quantity',
+          valueFormat: 'number' as const,
+        },
       ];
     }
     if (activeTab === 'variance') {
-      return [{ title: 'حسب المكوّن', dataKey: 'by_ingredient' as const, labelKey: 'ingredient', valueKey: 'variance_qty', valueFormat: 'number' as const }];
+      return [
+        {
+          title: 'حسب المكوّن',
+          dataKey: 'by_ingredient' as const,
+          labelKey: 'ingredient_name',
+          valueKey: 'consumed_qty',
+          valueFormat: 'number' as const,
+        },
+      ];
     }
     return [];
   }, [activeTab]);
 
+  const varianceNote =
+    activeTab === 'variance' && typeof data?.meta?.note === 'string' && data.meta.note.trim()
+      ? data.meta.note.trim()
+      : null;
+
   return (
     <TabbedReportScreen
       title="تقارير تكلفة الوصفات"
-      subtitle="استهلاك الخامات، التكلفة، الوصفات الناقصة، والفرق المتوقع"
+      subtitle="استهلاك الخامات، التكلفة والهامش، الوصفات الناقصة، والفرق المتوقع مقابل الفعلي"
       tabs={RECIPES_TABS}
       activeTab={activeTab}
       onTabChange={(tab) => setActiveTab(tab as RecipesTab)}
@@ -72,6 +153,9 @@ export function RecipeReportsScreen({ navigation }: { navigation: { goBack: () =
       onFiltersChange={setFilters}
       needsDates={needsDates}
       supportsComparison={supportsComparison}
+      exportEndpoint="/reports/recipes"
+      savedReportType="recipes"
+      bannerMessage={varianceNote}
       loading={loading}
       tableLoading={tableLoading}
       error={error}

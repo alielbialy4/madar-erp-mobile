@@ -22,6 +22,85 @@ const STATUS_OPTIONS_DEFAULT = [
 ];
 
 const STATUS_OPTIONS_BY_REPORT: Record<string, { value: string; label: string }[]> = {
+  'sales-refunds': [
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'all', label: 'الكل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-layaway': [
+    { value: '', label: 'الكل' },
+    { value: 'active', label: 'نشط' },
+    { value: 'overdue', label: 'متأخر' },
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-by-product': [
+    { value: '', label: 'المبيعات المكتملة (افتراضي)' },
+    { value: 'all', label: 'الكل' },
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-by-category': [
+    { value: '', label: 'المبيعات المكتملة (افتراضي)' },
+    { value: 'all', label: 'الكل' },
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-product-detail': [
+    { value: '', label: 'المبيعات المكتملة (افتراضي)' },
+    { value: 'all', label: 'الكل' },
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-category-detail': [
+    { value: '', label: 'المبيعات المكتملة (افتراضي)' },
+    { value: 'all', label: 'الكل' },
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-tax': [
+    { value: '', label: 'المبيعات المكتملة (افتراضي)' },
+    { value: 'all', label: 'الكل' },
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-returns-by-product': [
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'all', label: 'الكل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'purchase-returns-by-product': [
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'all', label: 'الكل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'sales-returns-by-category': [
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'all', label: 'الكل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'purchase-returns-by-category': [
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'all', label: 'الكل' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
+  'inventory-movements': [
+    { value: '', label: 'الكل' },
+    { value: 'completed', label: 'مكتمل' },
+    { value: 'in_transit', label: 'في الطريق' },
+    { value: 'pending', label: 'قيد الانتظار' },
+    { value: 'cancelled', label: 'ملغي' },
+  ],
   'inventory-stock-counts': [
     { value: '', label: 'الكل' },
     { value: 'draft', label: 'مسودة' },
@@ -30,8 +109,10 @@ const STATUS_OPTIONS_BY_REPORT: Record<string, { value: string; label: string }[
   ],
   'inventory-stock-transfers': [
     { value: '', label: 'الكل' },
+    { value: 'pending', label: 'قيد الانتظار' },
     { value: 'in_transit', label: 'في الطريق' },
     { value: 'completed', label: 'مكتمل' },
+    { value: 'rejected', label: 'مرفوض' },
     { value: 'cancelled', label: 'ملغي' },
   ],
   'suppliers-requisitions': [
@@ -53,6 +134,14 @@ const STATUS_OPTIONS_BY_REPORT: Record<string, { value: string; label: string }[
     { value: 'success', label: 'ناجح' },
     { value: 'pending', label: 'قيد الانتظار' },
     { value: 'failed', label: 'فشل' },
+  ],
+  'gift-cards': [
+    { value: '', label: 'الكل' },
+    { value: 'active', label: 'نشطة' },
+    { value: 'partially_used', label: 'مستخدمة جزئياً' },
+    { value: 'used', label: 'مستخدمة بالكامل' },
+    { value: 'expired', label: 'منتهية' },
+    { value: 'cancelled', label: 'ملغاة' },
   ],
 };
 
@@ -83,7 +172,19 @@ const MOVEMENT_TYPE_OPTIONS = [
   { value: '', label: 'الكل' },
   { value: 'transfer', label: 'تحويل' },
   { value: 'adjustment', label: 'تسوية' },
-  { value: 'all', label: 'الكل (موحّد)' },
+];
+
+const GROUP_BY_OPTIONS = [
+  { value: '', label: 'حسب المنتج (افتراضي)' },
+  { value: 'product', label: 'حسب المنتج' },
+  { value: 'category', label: 'حسب التصنيف' },
+  { value: 'customer', label: 'حسب العميل' },
+];
+
+const COMPARISON_MODE_OPTIONS = [
+  { value: 'previous_period', label: 'الفترة السابقة المماثلة' },
+  { value: 'previous_year', label: 'نفس الفترة من العام الماضي' },
+  { value: 'custom', label: 'فترة مخصصة' },
 ];
 
 const WALLET_TYPE_OPTIONS = [
@@ -159,17 +260,7 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
   };
 
   const reset = () => {
-    const base = defaultReportFilters();
-    if (definition.id === 'budget-vs-actual') {
-      const now = new Date();
-      const yr = now.getFullYear();
-      const mo = String(now.getMonth() + 1).padStart(2, '0');
-      const dy = String(now.getDate()).padStart(2, '0');
-      base.from_date = `${yr}-${mo}-01`;
-      base.to_date = `${yr}-${mo}-${dy}`;
-      base.year = yr;
-      base.month = now.getMonth() + 1;
-    }
+    const base = defaultReportFilters(definition);
     if (viewMode === 'branch' && activeBranch?.id) base.branch_id = activeBranch.id;
     setDraft(base);
     onApply(base);
@@ -214,15 +305,10 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
                 onChangeText={(v) => {
                   const yr = parseInt(v.replace(/\D/g, ''), 10);
                   if (Number.isFinite(yr) && yr >= 2000 && yr <= 2100) {
-                    const mo = draft.month ? String(draft.month).padStart(2, '0') : '01';
-                    const lastDay = draft.month
-                      ? new Date(yr, draft.month, 0).getDate()
-                      : 31;
-                    const endMo = draft.month ? mo : '12';
                     patch({
                       year: yr,
-                      from_date: `${yr}-${mo}-01`,
-                      to_date: `${yr}-${endMo}-${String(lastDay).padStart(2, '0')}`,
+                      from_date: '',
+                      to_date: '',
                     });
                   } else {
                     patch({ year: undefined });
@@ -239,23 +325,12 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
                 onChange={(v) => {
                   const yr = draft.year ?? new Date().getFullYear();
                   const moNum = v ? Number(v) : undefined;
-                  if (moNum) {
-                    const mo = String(moNum).padStart(2, '0');
-                    const lastDay = new Date(yr, moNum, 0).getDate();
-                    patch({
-                      year: yr,
-                      month: moNum,
-                      from_date: `${yr}-${mo}-01`,
-                      to_date: `${yr}-${mo}-${String(lastDay).padStart(2, '0')}`,
-                    });
-                  } else {
-                    patch({
-                      year: yr,
-                      month: undefined,
-                      from_date: `${yr}-01-01`,
-                      to_date: `${yr}-12-31`,
-                    });
-                  }
+                  patch({
+                    year: yr,
+                    month: moNum,
+                    from_date: '',
+                    to_date: '',
+                  });
                 }}
               />
             </View>
@@ -292,6 +367,33 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             value={draft.category_id}
             options={toSelectOpts(options.categories)}
             onChange={(category_id) => patch({ category_id })}
+          />
+        ) : null}
+
+        {definition.filters.includes('expenseCategory') ? (
+          <AppSelect
+            label="تصنيف المصروفات"
+            value={draft.expense_category_id ?? ''}
+            options={toSelectOpts(options.expenseCategories)}
+            onChange={(expense_category_id) => patch({ expense_category_id })}
+          />
+        ) : null}
+
+        {definition.filters.includes('groupBy') ? (
+          <AppSelect
+            label="تجميع البيانات حسب"
+            value={draft.group_by ?? ''}
+            options={GROUP_BY_OPTIONS}
+            onChange={(group_by) => patch({ group_by: (group_by as ReportFilters['group_by']) || '' })}
+          />
+        ) : null}
+
+        {definition.filters.includes('shiftId') ? (
+          <AppInput
+            label="معرّف الوردية (Shift ID)"
+            value={draft.shift_id ?? ''}
+            onChangeText={(shift_id) => patch({ shift_id })}
+            placeholder="UUID أو رقم الوردية"
           />
         ) : null}
 
@@ -339,6 +441,15 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             value={draft.cashier_id}
             options={toSelectOpts(options.cashiers)}
             onChange={(cashier_id) => patch({ cashier_id })}
+          />
+        ) : null}
+
+        {definition.filters.includes('driver') ? (
+          <AppSelect
+            label="السائق"
+            value={draft.driver_id ?? ''}
+            options={toSelectOpts(options.drivers)}
+            onChange={(driver_id) => patch({ driver_id })}
           />
         ) : null}
 
@@ -422,6 +533,64 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             value={Boolean(draft.overdue_only)}
             onValueChange={(v) => patch({ overdue_only: v })}
           />
+        ) : null}
+
+        {definition.filters.includes('includeUnsold') ? (
+          <SwitchRow
+            label="إظهار الأصناف غير المباعة في الكتالوج"
+            value={draft.include_unsold !== false}
+            onValueChange={(include_unsold) => patch({ include_unsold })}
+          />
+        ) : null}
+
+        {definition.filters.includes('includeEmptyCategories') ? (
+          <SwitchRow
+            label="إظهار التصنيفات بدون مبيعات"
+            value={draft.include_empty_categories !== false}
+            onValueChange={(include_empty_categories) => patch({ include_empty_categories })}
+          />
+        ) : null}
+
+        {definition.filters.includes('rollup') ? (
+          <SwitchRow
+            label="تجميع موازنات الفروع الفرعية (Rollup)"
+            value={Boolean(draft.rollup)}
+            onValueChange={(rollup) => patch({ rollup })}
+          />
+        ) : null}
+
+        {definition.filters.includes('comparison') ? (
+          <>
+            <SwitchRow
+              label="مقارنة مع فترة سابقة"
+              value={Boolean(draft.include_comparison)}
+              onValueChange={(include_comparison) => patch({ include_comparison })}
+            />
+            {draft.include_comparison ? (
+              <>
+                <AppSelect
+                  label="نوع المقارنة"
+                  value={draft.comparison_mode ?? 'previous_period'}
+                  options={COMPARISON_MODE_OPTIONS}
+                  onChange={(comparison_mode) =>
+                    patch({ comparison_mode: (comparison_mode as ReportFilters['comparison_mode']) || 'previous_period' })
+                  }
+                />
+                {draft.comparison_mode === 'custom' ? (
+                  <ReportDateRangePicker
+                    title="فترة المقارنة المخصصة"
+                    fromDate={draft.compare_from_date ?? ''}
+                    toDate={draft.compare_to_date ?? ''}
+                    onChangeFrom={(compare_from_date) => patch({ compare_from_date })}
+                    onChangeTo={(compare_to_date) => patch({ compare_to_date })}
+                    onApplyRange={(compare_from_date, compare_to_date) =>
+                      patch({ compare_from_date, compare_to_date })
+                    }
+                  />
+                ) : null}
+              </>
+            ) : null}
+          </>
         ) : null}
 
         {definition.filters.includes('perPage') ? (

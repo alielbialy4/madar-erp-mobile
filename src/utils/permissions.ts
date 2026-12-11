@@ -11,6 +11,11 @@ export function hasPermission(user: User | null | undefined, permission?: string
   return wanted.some((item) => user.permissions?.includes(item));
 }
 
+export function hasAllPermissions(user: User | null | undefined, permissions?: string[]): boolean {
+  if (!permissions || permissions.length === 0) return true;
+  return permissions.every((perm) => hasPermission(user, perm));
+}
+
 export function hasRole(user: User | null | undefined, roles: string[]): boolean {
   if (!user) return false;
   if (user.is_super_admin) return true;

@@ -177,10 +177,20 @@ export type MoreStackParamList = {
   BarcodePrintInfo: { productId?: number } | undefined;
   ProductInsights: { id?: number; productId?: number; name?: string };
   Reports: undefined;
+  ReportsOverview: { initialFilters?: Record<string, string | number | boolean | undefined> } | undefined;
+  FinancialAccountsReport:
+    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
+    | undefined;
   ReportViewer: { reportId: ReportId; initialFilters?: Record<string, string | number | boolean | undefined> };
-  RawMaterialsReport: undefined;
-  RecipeReports: undefined;
-  LegacyReports: undefined;
+  RawMaterialsReport:
+    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
+    | undefined;
+  RecipeReports:
+    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
+    | undefined;
+  LegacyReports:
+    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
+    | undefined;
   Notifications: undefined;
   Settings: undefined;
   Profile: undefined;

@@ -4,12 +4,15 @@ import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppInput, AppSelect, AppText } from '@/components/ui';
 import { shiftsAPI } from '@/api/shifts';
 import { vaultsAPI } from '@/api/vaults';
+import { financialAccountsAPI } from '@/api/financialAccounts';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { usePosStore } from '@/store/posStore';
 import { captureBranchMutationSnapshot, isBranchMutationSnapshotCurrent, type BranchMutationSnapshot } from '@/services/session/generation';
 import { parsePrintSequenceMode } from '@/utils/printSequencePolicy';
-import { extractArray } from '@/utils/data';
+import { extractArray, extractData } from '@/utils/data';
+import { money } from '@/utils/format';
+import type { FinancialAccount } from '@/types/api';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission, hasRole } from '@/utils/permissions';
 import { flexRow, textStart } from '@/constants/layout';
@@ -36,16 +39,28 @@ export function OpenShiftSheet({
   onSuccess,
   mode = 'default',
   onExitPos,
-  registerMode = 'legacy_shared_drawer',
+  registerMode,
 }: Props) {
   const toast = useToast();
   const c = useColors();
   const isRequired = mode === 'required';
-  const isMultiRegister = registerMode === 'multi_register';
+  const branches = useBranchStore((s) => s.branches);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const targetBranch = branches.find((b) => String(b.id) === String(branchId ?? '')) ?? activeBranch;
+  const resolvedRegisterMode =
+    registerMode ??
+    ((targetBranch?.settings as { register_mode?: string } | undefined)?.register_mode === 'multi_register'
+      ? 'multi_register'
+      : 'legacy_shared_drawer');
+  const isMultiRegister = resolvedRegisterMode === 'multi_register';
   const user = useAuthStore((s) => s.user);
   const [vaults, setVaults] = useState<Record<string, unknown>[]>([]);
   const [vaultId, setVaultId] = useState<string | null>(null);
   const [startingCash, setStartingCash] = useState('');
+  const [openingCashSource, setOpeningCashSource] = useState<'retained_in_drawer' | 'internal_transfer' | 'zero' | 'manual'>('retained_in_drawer');
+  const [sourceAccountId, setSourceAccountId] = useState<string | null>(null);
+  const [transferSources, setTransferSources] = useState<FinancialAccount[]>([]);
+  const [openingReference, setOpeningReference] = useState('');
   const [printSequenceStart, setPrintSequenceStart] = useState('1');
   const catalogSettings = usePosStore((s) => s.catalogSettings);
   const printSeqMode = parsePrintSequenceMode(catalogSettings?.print_sequence_mode);
@@ -80,24 +95,48 @@ export function OpenShiftSheet({
     if (!visible) return;
     if (user?.id) setShiftOwnerId(String(user.id));
     setStartingCash('');
+    setOpeningCashSource(isMultiRegister ? 'zero' : 'retained_in_drawer');
+    setSourceAccountId(null);
+    setOpeningReference('');
     setPrintSequenceStart('1');
     setErrorMsg(null);
-  }, [visible, user?.id]);
+  }, [isMultiRegister, visible, user?.id]);
 
   useEffect(() => {
-    if (!visible || !branchId) return;
+    if (!visible || !branchId || isMultiRegister) {
+      if (isMultiRegister) {
+        setVaults([]);
+        setVaultId(null);
+        setLoadingVaults(false);
+      }
+      return;
+    }
     setLoadingVaults(true);
     let current = true;
-    vaultsAPI
-      .list({ active_only: true, branch_id: branchId })
-      .then((res) => {
+    Promise.all([
+      vaultsAPI.list({ active_only: true, branch_id: branchId }),
+      financialAccountsAPI.available({ branch_id: branchId, capability: 'transfers' }).catch(() => null),
+    ])
+      .then(([res, faRes]) => {
         if (!current) return;
         const list = extractArray<Record<string, unknown>>(res);
         setVaults(list);
-        setVaultId((prev) => (prev && list.some((v) => String(v.id) === prev) ? prev : list[0]?.id ? String(list[0].id) : null));
+        const chosen = list[0];
+        const chosenId = chosen?.id ? String(chosen.id) : null;
+        setVaultId((prev) => (prev && list.some((v) => String(v.id) === prev) ? prev : chosenId));
+        if (chosen?.balance != null) {
+          const bal = Math.max(0, Number(chosen.balance) || 0);
+          setStartingCash(bal > 0 ? String(Number(bal.toFixed(2))) : '0');
+        }
+        const faRows = faRes ? (extractData<FinancialAccount[]>(faRes) ?? []) : [];
+        setTransferSources(faRows);
+        setSourceAccountId((prev) => (prev && faRows.some((r) => String(r.id) === prev) ? prev : (faRows[0]?.id ? String(faRows[0].id) : null)));
       })
       .catch(() => {
-        if (current) setVaults([]);
+        if (current) {
+          setVaults([]);
+          setTransferSources([]);
+        }
       })
       .finally(() => {
         if (current) setLoadingVaults(false);
@@ -105,7 +144,7 @@ export function OpenShiftSheet({
     return () => {
       current = false;
     };
-  }, [visible, branchId]);
+  }, [visible, branchId, isMultiRegister]);
 
   useEffect(() => {
     if (!visible || !canAssignShiftOwner || !branchId || isMultiRegister) return;
@@ -124,19 +163,38 @@ export function OpenShiftSheet({
       });
   }, [visible, canAssignShiftOwner, branchId, user, isMultiRegister]);
 
+  const selectedVault = vaults.find((v) => String(v.id) === String(vaultId ?? ''));
+  const retainedBalance = Math.max(0, Number(selectedVault?.balance ?? 0) || 0);
+
   const handleOpen = async () => {
     if (!branchId) {
       setErrorMsg('اختر فرعاً أولاً');
       return;
     }
-    if (!vaultId) {
+    if (!isMultiRegister && !vaultId) {
       setErrorMsg('اختر الخزنة');
       return;
     }
-    const amount = Number(startingCash);
-    if (!Number.isFinite(amount) || amount < 0) {
+    const effectiveAmount = isMultiRegister
+      ? 0
+      : openingCashSource === 'zero'
+        ? 0
+        : openingCashSource === 'retained_in_drawer'
+          ? (startingCash.trim() === '' ? retainedBalance : Number(startingCash))
+          : Number(startingCash);
+    if (!Number.isFinite(effectiveAmount) || effectiveAmount < 0) {
       setErrorMsg('أدخل مبلغ افتتاح صحيح');
       return;
+    }
+    if (!isMultiRegister && openingCashSource === 'internal_transfer') {
+      if (effectiveAmount <= 0) {
+        setErrorMsg('أدخل مبلغ التحويل الافتتاحي أكبر من صفر');
+        return;
+      }
+      if (!sourceAccountId) {
+        setErrorMsg('اختر الحساب المالي المحوّل منه رصيد الافتتاح');
+        return;
+      }
     }
     const mutationContext = mutationContextRef.current;
     const currentBranchId = useBranchStore.getState().activeBranch?.id ?? null;
@@ -162,8 +220,22 @@ export function OpenShiftSheet({
     setErrorMsg(null);
     try {
       await shiftsAPI.open({
-        vault_id: vaultId,
-        starting_cash: amount,
+        ...(isMultiRegister
+          ? {
+              starting_cash: 0,
+              opening_cash_source: 'zero',
+            }
+          : {
+              vault_id: vaultId,
+              starting_cash: effectiveAmount,
+              opening_cash_source: openingCashSource,
+              ...(openingCashSource === 'internal_transfer' && sourceAccountId
+                ? {
+                    opening_source_financial_account_id: sourceAccountId,
+                    ...(openingReference.trim() ? { opening_reference: openingReference.trim() } : {}),
+                  }
+                : {}),
+            }),
         ...(forUserId != null ? { for_user_id: forUserId } : {}),
         ...(showManualPrintStart && printSequenceStart.trim() !== ''
           ? { print_sequence_start: Number(printSequenceStart) }
@@ -182,9 +254,14 @@ export function OpenShiftSheet({
   };
 
   const sheetTitle = isRequired ? 'لا توجد وردية مفتوحة' : 'فتح وردية';
-  const sheetDescription = isRequired
-    ? 'يجب فتح وردية قبل البيع. حدد الخزنة ونقدية الافتتاح.'
-    : 'حدد الخزنة ونقدية الافتتاح لبدء وردية جديدة.';
+  const sheetDescription = isMultiRegister
+    ? 'هذا الفرع يعمل بنمط الأدراج المتعددة. تُفتح وردية الفرع الإدارية بدون خزنة مشتركة، ثم تُسجَّل العهدة النقدية عند فتح جلسة كل صندوق كاشير على حدة.'
+    : isRequired
+      ? 'يجب فتح وردية قبل البيع. حدد الخزنة ومصدر نقدية الافتتاح.'
+      : 'حدد الخزنة ومصدر نقدية الافتتاح لبدء وردية جديدة.';
+  const submitDisabled = isMultiRegister
+    ? !branchId
+    : !branchId || !vaultId || loadingVaults || vaults.length === 0;
 
   return (
     <AppBottomSheet
@@ -209,26 +286,77 @@ export function OpenShiftSheet({
           />
         ) : null}
 
-        {loadingVaults ? (
-          <AppText style={textStart}>جاري تحميل الخزائن…</AppText>
-        ) : vaults.length === 0 ? (
-          <AppText style={{ ...textStart, color: c.danger }}>لا توجد خزائن نقدية نشطة لهذا الفرع.</AppText>
-        ) : (
-          <AppSelect
-            label="الخزنة"
-            value={vaultId}
-            options={vaults.map((v) => ({ label: String(v.name ?? ''), value: String(v.id) }))}
-            onChange={setVaultId}
-          />
-        )}
+        {!isMultiRegister ? (
+          <>
+            {loadingVaults ? (
+              <AppText style={textStart}>جاري تحميل الخزائن…</AppText>
+            ) : vaults.length === 0 ? (
+              <AppText style={{ ...textStart, color: c.danger }}>لا توجد خزائن نقدية نشطة لهذا الفرع.</AppText>
+            ) : (
+              <AppSelect
+                label="الخزنة"
+                value={vaultId}
+                options={vaults.map((v) => ({ label: String(v.name ?? ''), value: String(v.id) }))}
+                onChange={(val) => {
+                  setVaultId(val);
+                  const found = vaults.find((v) => String(v.id) === String(val ?? ''));
+                  if (openingCashSource === 'retained_in_drawer' && found?.balance != null) {
+                    setStartingCash(String(Number(Math.max(0, Number(found.balance) || 0).toFixed(2))));
+                  }
+                }}
+              />
+            )}
 
-        <AppInput
-          label="نقدية الافتتاح"
-          keyboardType="decimal-pad"
-          value={startingCash}
-          onChangeText={setStartingCash}
-          placeholder="0.00"
-        />
+            <AppSelect
+              label="مصدر نقدية الافتتاح"
+              value={openingCashSource}
+              options={[
+                { label: `الرصيد المحتفظ به في الدرج (${money(retainedBalance)})`, value: 'retained_in_drawer' },
+                { label: 'تحويل داخلي من حساب مالي', value: 'internal_transfer' },
+                { label: 'افتتاح بدون نقدية (0.00)', value: 'zero' },
+                { label: 'إدخال نقد افتتاحي مباشر', value: 'manual' },
+              ]}
+              onChange={(val) => {
+                const next = (val as typeof openingCashSource) || 'retained_in_drawer';
+                setOpeningCashSource(next);
+                if (next === 'zero') setStartingCash('0');
+                else if (next === 'retained_in_drawer') setStartingCash(String(Number(retainedBalance.toFixed(2))));
+              }}
+            />
+
+            {openingCashSource === 'internal_transfer' ? (
+              <>
+                <AppSelect
+                  label="الحساب المالي المحوَّل منه *"
+                  value={sourceAccountId}
+                  options={transferSources
+                    .filter((fa) => String(fa.legacy_vault_id ?? '') !== String(vaultId ?? ''))
+                    .map((fa) => ({
+                      label: `${fa.name}${fa.balance != null ? ` (${money(fa.balance)})` : ''}`,
+                      value: String(fa.id),
+                    }))}
+                  onChange={setSourceAccountId}
+                />
+                <AppInput
+                  label="مرجع التحويل (اختياري)"
+                  value={openingReference}
+                  onChangeText={setOpeningReference}
+                />
+              </>
+            ) : null}
+
+            {openingCashSource !== 'zero' ? (
+              <AppInput
+                label="نقدية الافتتاح"
+                keyboardType="decimal-pad"
+                value={startingCash}
+                onChangeText={setStartingCash}
+                editable={openingCashSource !== 'retained_in_drawer'}
+                placeholder="0.00"
+              />
+            ) : null}
+          </>
+        ) : null}
 
         {showWrapPrintHint ? (
           <AppText style={textStart}>تذاكر المطبخ من 1 إلى {printSeqMax} ثم تعود إلى 1.</AppText>
@@ -256,7 +384,7 @@ export function OpenShiftSheet({
             <AppButton
               title="فتح الوردية"
               loading={submitting}
-              disabled={!branchId || !vaultId || loadingVaults || vaults.length === 0}
+              disabled={submitDisabled}
               onPress={() => void handleOpen()}
               style={{ flex: 1 }}
             />
@@ -265,7 +393,7 @@ export function OpenShiftSheet({
           <AppButton
             title="فتح الوردية"
             loading={submitting}
-            disabled={!branchId || !vaultId || loadingVaults || vaults.length === 0}
+            disabled={submitDisabled}
             onPress={() => void handleOpen()}
           />
         )}

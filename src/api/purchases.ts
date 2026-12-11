@@ -13,6 +13,8 @@ export type PurchasePayload = {
   paid: number;
   financial_account_id?: string | null;
   payment_branch_id?: string | null;
+  pos_register_id?: string;
+  register_session_id?: string;
   notes?: string | null;
   warehouse_id?: string | null;
   branch_id?: string | null;
@@ -39,6 +41,8 @@ export const purchasesAPI = {
     vault_id?: string;
     payment_method?: string;
     payment_branch_id?: string;
+    pos_register_id?: string;
+    register_session_id?: string;
     reference_no?: string;
     notes?: string;
   }) =>

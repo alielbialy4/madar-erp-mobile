@@ -272,6 +272,30 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
             ))}
           </ShiftSectionCard>
 
+          {(data.sessions ?? []).length > 0 ? (
+            <ShiftSectionCard title={`جلسات الأدراج (${data.sessions?.length ?? 0})`} icon="point-of-sale">
+              {(data.sessions ?? []).map((sess, index) => (
+                <View key={sess.id} style={index > 0 ? listDivider : undefined}>
+                  <AppListItem
+                    title={`${sess.register?.code ?? 'درج'} · ${sess.register?.name ?? ''}`}
+                    subtitle={[
+                      sess.cashier?.name ? `الكاشير: ${sess.cashier.name}` : null,
+                      `المتوقع: ${fmt(sess.expected_cash)}`,
+                      sess.counted_cash != null ? `المعدود: ${fmt(sess.counted_cash)}` : 'بانتظار الجرد',
+                    ].filter(Boolean).join(' · ')}
+                    meta={sess.variance != null ? `الفرق ${fmt(sess.variance)}` : '—'}
+                    badge={
+                      <AppBadge
+                        label={sess.status === 'open' ? 'مفتوحة' : 'مغلقة'}
+                        tone={sess.status === 'open' ? 'info' : 'success'}
+                      />
+                    }
+                  />
+                </View>
+              ))}
+            </ShiftSectionCard>
+          ) : null}
+
           <ShiftSectionCard title="ملخص الإغلاق" icon="account-balance-wallet">
             <ShiftKpiRow label="رصيد الافتتاح" value={fmt(data.shift.starting_cash)} />
             <ShiftKpiRow label="+ مبيعات نقدية" value={fmt(data.totals.cash_sales)} tone="success" />

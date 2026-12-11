@@ -134,6 +134,8 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
         {
           to_mode: target,
           confirm: true,
+          offline_pos_enabled: true,
+          offline_schema_version: 3,
           reasons: [{ source: 'cutover_wizard', branch_id: branchId }],
         },
         branchId,
@@ -182,6 +184,18 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
 
       {assessment ? (
         <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+          {(assessment.blockers ?? []).length > 0 ? (
+            <MadarSection title={tx('عوائق التحول الحالية')}>
+              <MadarSurface style={{ gap: spacing.xs }}>
+                {(assessment.blockers ?? []).map((b, idx) => (
+                  <Text key={idx} style={{ ...textStart, color: c.danger, fontWeight: '700' }}>
+                    • {readinessCheckLabel(b)}
+                  </Text>
+                ))}
+              </MadarSurface>
+            </MadarSection>
+          ) : null}
+
           <MadarSection title={tx('فحوصات الجاهزية')}>
             <MadarSurface padded={false}>
               {(assessment.checks ?? []).map((chk, idx) => (

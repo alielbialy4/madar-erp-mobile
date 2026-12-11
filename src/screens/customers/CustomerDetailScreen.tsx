@@ -58,6 +58,7 @@ function paymentEntryLabel(entryType?: string | null) {
     case 'manual_debt': return 'زيادة دين يدوية';
     case 'debt_increase': return 'مدين';
     case 'balance_credit': return 'إضافة رصيد';
+    case 'balance_debit': return 'مديونية مضافة';
     default: return entryType || 'أخرى';
   }
 }
@@ -583,15 +584,14 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     }
     let alive = true;
     const op = walletAction === 'deposit' ? 'customer_wallet_deposit' : 'customer_wallet_withdrawal';
+    const parsedAmt = Number(walletAmount);
     financialAccountsAPI
-      .paymentSources({ operation: op, branch_id: effBranch, include_unavailable: true })
-      .catch(() =>
-        financialAccountsAPI.paymentSources({
-          operation: 'customer_collection',
-          branch_id: effBranch,
-          include_unavailable: true,
-        }),
-      )
+      .paymentSources({
+        operation: op,
+        branch_id: effBranch,
+        ...(Number.isFinite(parsedAmt) && parsedAmt > 0 ? { amount: parsedAmt } : {}),
+        include_unavailable: true,
+      })
       .then((res) => {
         if (!alive) return;
         const list = extractArray<PaymentSource>(res).filter((s) => s.is_available !== false);
@@ -611,7 +611,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     return () => {
       alive = false;
     };
-  }, [activeBranch?.id, walletAction, walletBranchId, walletOpen]);
+  }, [activeBranch?.id, walletAction, walletAmount, walletBranchId, walletOpen]);
 
   const openWallet = useCallback((item: Customer, refresh: RefreshAction) => {
     refreshRef.current = refresh;
@@ -769,8 +769,10 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     setDebtError(null);
     try {
       const paymentSource = debtPaymentSources.find((source) => String(source.id) === debtPaymentAccountId);
-      if (isCashDrawerPaymentSource(paymentSource) && drawerSessionCount > 0 && !drawerSessionId) {
-        setDebtError('اختر درجاً مفتوحاً.');
+      const targetBranchObj = branches.find((b) => String(b.id) === String(effectiveBranch ?? ''));
+      const isMultiReg = (targetBranchObj?.settings?.register_mode ?? activeBranch?.settings?.register_mode) === 'multi_register';
+      if (isCashDrawerPaymentSource(paymentSource) && (isMultiReg || drawerSessionCount > 0) && !drawerSessionId) {
+        setDebtError(drawerSessionCount === 0 ? 'لا توجد جلسة كاشير مفتوحة للتحصيل على درج النقدية.' : 'اختر درجاً مفتوحاً.');
         return;
       }
       const saleId = debtTarget !== 'auto' ? Number(debtTarget) : null;
@@ -786,7 +788,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           idempotency_key: idempotencyKeyForAttempt(debtIdempotencyKeyRef),
           ...(isCashDrawerPaymentSource(paymentSource)
             ? await registerMoneyContextFromSession(drawerSession)
-            : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
+            : {}),
         },
         paymentSource?.branch_id ?? effectiveBranch,
       );
@@ -830,8 +832,10 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       return;
     }
     const paymentSource = walletPaymentSources.find((s) => String(s.id) === walletAccountId);
-    if (isCashDrawerPaymentSource(paymentSource) && walletDrawerCount > 0 && !walletDrawerSessionId) {
-      setWalletError('اختر درجاً مفتوحاً.');
+    const walletBranchObj = branches.find((b) => String(b.id) === String(effectiveBranch));
+    const isWalletMultiReg = (walletBranchObj?.settings?.register_mode ?? activeBranch?.settings?.register_mode) === 'multi_register';
+    if (isCashDrawerPaymentSource(paymentSource) && (isWalletMultiReg || walletDrawerCount > 0) && !walletDrawerSessionId) {
+      setWalletError(walletDrawerCount === 0 ? 'لا توجد جلسة كاشير مفتوحة لتنفيذ الحركة على الدرج.' : 'اختر درجاً مفتوحاً.');
       return;
     }
     if (!walletClientUuidRef.current) walletClientUuidRef.current = createUuid();
@@ -844,7 +848,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       }
       const sessionFields = isCashDrawerPaymentSource(paymentSource)
         ? await registerMoneyContextFromSession(walletDrawerSession)
-        : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields();
+        : {};
       const opBranch = paymentSource?.branch_id || effectiveBranch;
       const payload = {
         amount: parsed,

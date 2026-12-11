@@ -25,6 +25,9 @@ import { todayLocalDateString } from '@/utils/dateLocal';
 import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
 import { purchaseRemainingAmount } from '@/utils/supplierPurchaseFinancials';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 
 export function PurchaseDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawId = route.params?.id;
@@ -84,6 +87,9 @@ export function PurchaseDetail({
   const [payBranchId, setPayBranchId] = useState<string | undefined>(activeBranchId ?? undefined);
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
+  const [payDrawerSessionId, setPayDrawerSessionId] = useState('');
+  const [payDrawerSession, setPayDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [payDrawerBlocked, setPayDrawerBlocked] = useState(false);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [payConfirm, setPayConfirm] = useState(false);
   const payClientUuidRef = useRef<string | null>(null);
@@ -168,6 +174,9 @@ export function PurchaseDetail({
     setPayDate(todayLocalDateString());
     setPayReferenceNo('');
     setPayNotes('');
+    setPayDrawerSessionId('');
+    setPayDrawerSession(null);
+    setPayDrawerBlocked(false);
     payClientUuidRef.current = null;
     setPayOpen(true);
   };
@@ -183,10 +192,16 @@ export function PurchaseDetail({
       toast.error('المبلغ يتجاوز المتبقي على الفاتورة');
       return;
     }
+    const paymentSource = availablePaymentSources.find((source) => String(source.id) === paymentAccountId);
+    const usesDrawer = isCashDrawerPaymentSource(paymentSource);
+    if (usesDrawer && payDrawerBlocked) {
+      toast.error('اختر جلسة درج مفتوحة للصرف من درج النقدية');
+      return;
+    }
     if (!payClientUuidRef.current) payClientUuidRef.current = createUuid();
     setPaySubmitting(true);
     try {
-      const paymentSource = availablePaymentSources.find((source) => String(source.id) === paymentAccountId);
+      const sessionFields = usesDrawer ? await registerMoneyContextFromSession(payDrawerSession) : {};
       await purchasesAPI.addPayment(id, {
         client_uuid: payClientUuidRef.current,
         amount: val,
@@ -197,6 +212,7 @@ export function PurchaseDetail({
         vault_id: paymentSource?.payment_method === 'cash' ? paymentSource.linked_vault_id ?? undefined : undefined,
         ...(payReferenceNo.trim() ? { reference_no: payReferenceNo.trim() } : {}),
         ...(payNotes.trim() ? { notes: payNotes.trim() } : {}),
+        ...sessionFields,
       });
       payClientUuidRef.current = null;
       toast.success('تم تسجيل الدفعة');
@@ -522,6 +538,19 @@ export function PurchaseDetail({
                 <AppInput label="المبلغ" keyboardType="decimal-pad" value={payAmount} onChangeText={setPayAmount} />
                 <AppDatePicker label="تاريخ الدفع" value={payDate} onChange={setPayDate} />
                 <AppSelect label="حساب الدفع" value={paymentAccountId} options={paymentAccountOptions} onChange={setPaymentAccountId} />
+                {isCashDrawerPaymentSource(availablePaymentSources.find((s) => String(s.id) === paymentAccountId)) ? (
+                  <RegisterDrawerSessionPicker
+                    visible={payOpen}
+                    required
+                    branchId={payBranchId ?? null}
+                    value={payDrawerSessionId}
+                    onChange={(sid, session) => {
+                      setPayDrawerSessionId(sid);
+                      setPayDrawerSession(session);
+                    }}
+                    onAvailabilityChange={({ requiredBlocked }) => setPayDrawerBlocked(requiredBlocked)}
+                  />
+                ) : null}
                 <AppInput label="رقم المرجع (اختياري)" value={payReferenceNo} onChangeText={setPayReferenceNo} />
                 <AppInput label="ملاحظات (اختياري)" value={payNotes} onChangeText={setPayNotes} multiline />
                 <AppButton

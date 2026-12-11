@@ -12,9 +12,10 @@ import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
-import { registerMoneyContextFields, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
+import { registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { usePermissions } from '@/hooks/usePermissions';
 import { spacing } from '@/constants/spacing';
 
 type MovementType = 'cash_in' | 'cash_out';
@@ -28,6 +29,8 @@ type Props = {
 
 export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props) {
   const s = usePosSheetStyles();
+  const { can } = usePermissions();
+  const canViewExpectedCash = can(['view_shift_discrepancy', 'view_shift_Discrepancy', 'manage_shifts', 'access_admin_routes']);
   const drawerLedger = Boolean(shift?.drawer_ledger_enabled);
   const [type, setType] = useState<MovementType>('cash_in');
   const [source, setSource] = useState<CashMovementSource>('drawer');
@@ -41,6 +44,7 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
   const [drawerSessionId, setDrawerSessionId] = useState('');
   const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
   const [drawerSessionCount, setDrawerSessionCount] = useState(0);
+  const [drawerRequiredBlocked, setDrawerRequiredBlocked] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -132,8 +136,8 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
       setError('اختر الخزنة.');
       return;
     }
-    if ((source === 'drawer' || source === 'drop_to_vault') && drawerSessionCount > 0 && !drawerSessionId) {
-      setError('اختر درجاً مفتوحاً.');
+    if ((source === 'drawer' || source === 'drop_to_vault') && (drawerRequiredBlocked || (drawerSessionCount > 0 && !drawerSessionId))) {
+      setError(drawerSessionCount === 0 ? 'لا توجد جلسة كاشير مفتوحة لتسجيل الحركة على الدرج.' : 'اختر درجاً مفتوحاً.');
       return;
     }
     setError(null);
@@ -154,7 +158,7 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
         idempotency_key: idempotencyKeyForAttempt(idempotencyKeyRef),
         ...((source === 'drawer' || source === 'drop_to_vault')
           ? await registerMoneyContextFromSession(drawerSession)
-          : await registerMoneyContextFields()),
+          : {}),
       });
       completeIdempotencyAttempt(idempotencyKeyRef);
       setConfirm(false);
@@ -181,7 +185,7 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
                 : 'تسجيل إيداع أو سحب على خزنة الوردية.'
             }
           />
-          {shift?.drawer_ledger_enabled && shift.expected_cash != null ? (
+          {shift?.drawer_ledger_enabled && canViewExpectedCash && shift.expected_cash != null ? (
             <View style={s.warningBanner}>
               <Text style={s.warningText}>
                 نقد متوقع في الدرج: {money(shift.expected_cash)}
@@ -218,14 +222,16 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
           {(source === 'drawer' || source === 'drop_to_vault') ? (
             <RegisterDrawerSessionPicker
               visible={visible}
-              hideWhenEmpty
               required
               value={drawerSessionId}
               onChange={(id, session) => {
                 setDrawerSessionId(id);
                 setDrawerSession(session);
               }}
-              onAvailabilityChange={({ sessions }) => setDrawerSessionCount(sessions.length)}
+              onAvailabilityChange={({ sessions, requiredBlocked }) => {
+                setDrawerSessionCount(sessions.length);
+                setDrawerRequiredBlocked(requiredBlocked);
+              }}
             />
           ) : null}
           {(source === 'vault' || source === 'drop_to_vault') && vaults.length > 0 ? (

@@ -32,6 +32,9 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 
 type SupplierPaymentRow = Record<string, unknown> & {
   id?: string | number;
@@ -135,16 +138,42 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       ...(toDate ? { date_to: toDate } : {}),
     };
   }, [filterSupplierId, fromDate, methodFilter, sortChoice, toDate]);
+  const [serverSummary, setServerSummary] = useState<{
+    cash_payments_total?: number;
+    credit_allocations_total?: number;
+    balance_settlements_total?: number;
+  } | null>(null);
+
+  const fetchPayments = useCallback(async (params?: Record<string, unknown>) => {
+    const res = await supplierPaymentsAPI.getAll(params);
+    const envelope = res as unknown as {
+      summary?: {
+        cash_payments_total?: number;
+        credit_allocations_total?: number;
+        balance_settlements_total?: number;
+      };
+    };
+    if (envelope?.summary) {
+      setServerSummary(envelope.summary);
+    }
+    return res;
+  }, []);
+
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<SupplierPaymentRow>(
-    supplierPaymentsAPI.getAll,
+    fetchPayments,
     listParams,
   );
 
   const [createOpen, setCreateOpen] = useState(false);
   const [suppliers, setSuppliers] = useState<{ id: number; name: string }[]>([]);
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
+  const [unpaidPurchases, setUnpaidPurchases] = useState<{ label: string; value: string }[]>([]);
   const [supplierId, setSupplierId] = useState('');
+  const [purchaseId, setPurchaseId] = useState('');
   const [accountId, setAccountId] = useState('');
+  const [drawerSessionId, setDrawerSessionId] = useState('');
+  const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [drawerBlocked, setDrawerBlocked] = useState(false);
   const [amount, setAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(todayIsoDate());
   const [referenceNo, setReferenceNo] = useState('');
@@ -163,6 +192,13 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   const reverseIdempotencyRef = useRef<{ current: string | null }>({ current: null });
 
   const summary = useMemo(() => {
+    if (serverSummary) {
+      return {
+        cash: Number(serverSummary.cash_payments_total ?? 0),
+        credit: Number(serverSummary.credit_allocations_total ?? 0),
+        settlements: Number(serverSummary.balance_settlements_total ?? 0),
+      };
+    }
     const nonCashTypes = new Set(['credit_allocation', 'balance_settlement']);
     return items.reduce<{ cash: number; credit: number; settlements: number }>(
       (acc, row) => {
@@ -174,7 +210,35 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       },
       { cash: 0, credit: 0, settlements: 0 },
     );
-  }, [items]);
+  }, [items, serverSummary]);
+
+  React.useEffect(() => {
+    if (!createOpen || !supplierId) {
+      setUnpaidPurchases([]);
+      setPurchaseId('');
+      return;
+    }
+    let alive = true;
+    supplierPaymentsAPI
+      .unpaidPurchases(supplierId, branchId ? { branch_id: branchId } : undefined)
+      .then((res) => {
+        if (!alive) return;
+        const rows = extractArray<Record<string, unknown>>(res);
+        setUnpaidPurchases([
+          { label: 'دفعة عامة على الحساب (بدون ربط بفاتورة)', value: '' },
+          ...rows.map((p) => ({
+            label: `${String(p.invoice_number ?? `#${p.id}`)} · متبقي ${money(Number(p.remaining ?? p.balance ?? p.total ?? 0))}`,
+            value: String(p.id),
+          })),
+        ]);
+      })
+      .catch(() => {
+        if (alive) setUnpaidPurchases([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [branchId, createOpen, supplierId]);
 
   const loadCreateOptions = useCallback(async () => {
     try {
@@ -208,6 +272,10 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   const openCreate = useCallback(() => {
     setCreateOpen(true);
     setAmount('');
+    setPurchaseId('');
+    setDrawerSessionId('');
+    setDrawerSession(null);
+    setDrawerBlocked(false);
     setPaymentDate(todayIsoDate());
     setReferenceNo('');
     setNotes('');
@@ -218,6 +286,11 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
 
   const submitCreate = async () => {
     const source = paymentSources.find((s) => String(s.id) === accountId);
+    const usesDrawer = isCashDrawerPaymentSource(source);
+    if (usesDrawer && drawerBlocked) {
+      setCreateError('اختر جلسة درج مفتوحة للصرف من درج النقدية');
+      return;
+    }
     const built = buildSupplierPaymentCreatePayload({
       supplierId,
       amount,
@@ -226,6 +299,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       branchId: source?.branch_id ?? branchId ?? null,
       linkedVaultId: source?.linked_vault_id,
       paymentMethod: source?.payment_method,
+      purchaseId: purchaseId || undefined,
       referenceNo,
       notes,
       clientUuid: idempotencyKeyForAttempt(createIdempotencyRef.current),
@@ -243,7 +317,11 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
     setBusy(true);
     setCreateError(null);
     try {
-      await supplierPaymentsAPI.create(built.payload);
+      const sessionFields = usesDrawer ? await registerMoneyContextFromSession(drawerSession) : {};
+      await supplierPaymentsAPI.create({
+        ...built.payload,
+        ...sessionFields,
+      });
       completeIdempotencyAttempt(createIdempotencyRef.current);
       toast.success('تم تسجيل دفعة المورد');
       setCreateOpen(false);
@@ -416,6 +494,14 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
             options={suppliers.map((s) => ({ label: s.name, value: String(s.id) }))}
             onChange={setSupplierId}
           />
+          {unpaidPurchases.length > 1 ? (
+            <AppSelect
+              label="ربط بفاتورة شراء (اختياري)"
+              value={purchaseId}
+              options={unpaidPurchases}
+              onChange={setPurchaseId}
+            />
+          ) : null}
           <AppSelect
             label="حساب الدفع"
             value={accountId}
@@ -425,6 +511,19 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
             }))}
             onChange={setAccountId}
           />
+          {isCashDrawerPaymentSource(paymentSources.find((s) => String(s.id) === accountId)) ? (
+            <RegisterDrawerSessionPicker
+              visible={createOpen}
+              required
+              branchId={branchId ?? null}
+              value={drawerSessionId}
+              onChange={(sid, session) => {
+                setDrawerSessionId(sid);
+                setDrawerSession(session);
+              }}
+              onAvailabilityChange={({ requiredBlocked }) => setDrawerBlocked(requiredBlocked)}
+            />
+          ) : null}
           <AppInput label="المبلغ" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
           <AppDatePicker label="تاريخ الدفع" value={paymentDate} onChange={setPaymentDate} />
           <AppInput label="المرجع" value={referenceNo} onChangeText={setReferenceNo} />

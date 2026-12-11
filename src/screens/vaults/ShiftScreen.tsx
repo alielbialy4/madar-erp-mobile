@@ -87,14 +87,18 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
 
   const isAdmin = Boolean(user?.is_super_admin || can('access_admin_routes') || hasRole(user, ['admin']));
   const isCashier = hasRole(user, ['cashier', 'Cashier']);
-  const canViewShiftsPage = can(['manage_shifts', 'access_admin_routes']);
+  const canViewShiftsPage = can(['manage_shifts', 'open_shift', 'close_shift', 'access_admin_routes']);
   const canOpen = can(['open_shift', 'manage_shifts', 'access_admin_routes', 'process_sales']);
   const canViewShiftSummary = !isCashier;
   const canRegisterManager = can([
     'view_register_session_reconciliation',
     'access_admin_routes',
-    'manage_shifts',
   ]);
+  const branches = useBranchStore((s) => s.branches);
+  const currencyLabel =
+    (activeBranch as { currency?: string } | null)?.currency ??
+    ((user as unknown as { tenant?: { currency?: string } } | null)?.tenant?.currency) ??
+    'ج.م';
 
   const effectiveBranchForCurrent = useMemo(() => {
     if (!isGlobalView && activeBranch?.id) return activeBranch.id;
@@ -333,14 +337,14 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
               <MetricBlock
                 label="النقد المتوقع"
                 value={drawerExpected ?? currentShift.starting_cash ?? 0}
-                currency="ج.م"
+                currency={currencyLabel}
                 level="B"
                 style={{ flex: 1, minWidth: '45%' }}
               />
               <MetricBlock
                 label="رصيد الخزنة"
                 value={vaultLedger ?? '—'}
-                currency={vaultLedger != null ? 'ج.م' : undefined}
+                currency={vaultLedger != null ? currencyLabel : undefined}
                 level="B"
                 tone="info"
                 style={{ flex: 1, minWidth: '45%' }}
@@ -349,11 +353,11 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
             <View style={styles.currentRow}>
               <View style={styles.currentItem}>
                 <Text style={styles.currentLabel}>الخزنة</Text>
-                <Text style={styles.currentValue}>{currentShift.vault?.name ?? '—'}</Text>
+                <Text style={styles.currentValue}>{currentShift.vault?.name ?? (currentShift.mode === 'multi_register' ? 'أدراج متعددة' : '—')}</Text>
               </View>
               <View style={styles.currentItem}>
                 <Text style={styles.currentLabel}>نقدية الافتتاح</Text>
-                <FinancialValue amount={currentShift.starting_cash ?? 0} currency="ج.م" level="inline" align="start" />
+                <FinancialValue amount={currentShift.starting_cash ?? 0} currency={currencyLabel} level="inline" align="start" />
               </View>
               <View style={styles.currentItem}>
                 <Text style={styles.currentLabel}>وقت الافتتاح</Text>
@@ -476,6 +480,11 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
       <OpenShiftSheet
         visible={openSheet}
         branchId={effectiveBranchForCurrent}
+        registerMode={
+          ((branches.find((b) => String(b.id) === String(effectiveBranchForCurrent ?? '')) ?? activeBranch)?.settings as { register_mode?: string } | undefined)?.register_mode === 'multi_register'
+            ? 'multi_register'
+            : 'legacy_shared_drawer'
+        }
         onClose={() => setOpenSheet(false)}
         onSuccess={() => void refreshAll()}
       />

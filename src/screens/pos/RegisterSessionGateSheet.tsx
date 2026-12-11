@@ -7,11 +7,15 @@ import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
+import { shiftsAPI } from '@/api/shifts';
 import { useAuthStore } from '@/store/authStore';
 import { usePosStore } from '@/store/posStore';
 import { hasPermission } from '@/utils/permissions';
 import { useColors } from '@/hooks/useColors';
+import { money } from '@/utils/format';
+import { extractArray } from '@/utils/data';
 import { parsePrintSequenceMode } from '@/utils/printSequencePolicy';
+import type { ShiftFilterUser } from '@/types/shifts';
 import {
   getOrCreateMobilePosDeviceId,
   resolveSessionDrawerFinancialAccountId,
@@ -69,11 +73,17 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
   const user = useAuthStore((st) => st.user);
   const canForceClose = hasPermission(user, [
     'force_close_register_session',
-    'manage_shifts',
+    'access_admin_routes',
+  ]);
+  const canOpenForOthers = hasPermission(user, [
+    'open_register_session_for_others',
     'access_admin_routes',
   ]);
   const [registers, setRegisters] = useState<MobilePosRegister[]>([]);
   const [registerId, setRegisterId] = useState<string | null>(null);
+  const [pairingWarning, setPairingWarning] = useState<string | null>(null);
+  const [assignableUsers, setAssignableUsers] = useState<ShiftFilterUser[]>([]);
+  const [cashierUserId, setCashierUserId] = useState<string>('');
   const [openingCash, setOpeningCash] = useState('');
   const [printSequenceStart, setPrintSequenceStart] = useState('1');
   const [forceCountedCash, setForceCountedCash] = useState('');
@@ -97,6 +107,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
         const pairing = await posRegistersAPI.validatePairing({ device_uuid: deviceId });
         if (cancelled) return;
         if (pairing.valid && pairing.register?.uuid) {
+          setPairingWarning(null);
           setRegisterId(pairing.register.uuid);
           if (!pairing.register.current_session) {
             setOpeningCash('');
@@ -111,8 +122,16 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
           }
         } else {
           const ownOpen = rows.find((r) => isOwnOpenSession(r, user?.id));
-          const unoccupied = rows.find((r) => !r.current_session);
-          setRegisterId((prev) => prev ?? ownOpen?.uuid ?? unoccupied?.uuid ?? rows[0]?.uuid ?? null);
+          if (pairing.reason === 'mismatch') {
+            await setSelectedPosRegisterId(null);
+            await setActiveRegisterSessionId(null);
+            setPairingWarning('اقتران الجهاز السابق لم يعد مطابقاً. اختر صندوق الكاشير يدوياً للمتابعة.');
+            setRegisterId(ownOpen?.uuid ?? null);
+          } else {
+            setPairingWarning(null);
+            const unoccupied = rows.find((r) => !r.current_session);
+            setRegisterId((prev) => (prev && rows.some((r) => r.uuid === prev) ? prev : (ownOpen?.uuid ?? (rows.length === 1 ? unoccupied?.uuid ?? rows[0]?.uuid : null) ?? null)));
+          }
         }
       } catch (e) {
         if (!cancelled) setError(normalizeApiError(e).message);
@@ -123,13 +142,39 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
     };
   }, [visible, onReady, branchId, user?.id]);
 
+  useEffect(() => {
+    if (!visible) return;
+    setCashierUserId(user?.id != null ? String(user.id) : '');
+    if (!canOpenForOthers || !branchId) {
+      setAssignableUsers([]);
+      return;
+    }
+    let alive = true;
+    shiftsAPI
+      .filterUsers({ branch_id: branchId })
+      .then((res) => {
+        if (!alive) return;
+        const list = extractArray<ShiftFilterUser>(res);
+        if (user?.id && !list.some((u) => Number(u.id) === Number(user.id))) {
+          list.unshift({ id: user.id, name: user.name || 'أنا' });
+        }
+        setAssignableUsers(list);
+      })
+      .catch(() => {
+        if (alive) setAssignableUsers([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [branchId, canOpenForOthers, user?.id, user?.name, visible]);
+
   const selected = registers.find((r) => r.uuid === registerId);
   const selectedIsOwnOpen = isOwnOpenSession(selected, user?.id);
   const selectedOccupiedByOther = Boolean(selected?.current_session?.uuid && !selectedIsOwnOpen);
 
   useEffect(() => {
     if (selectedOccupiedByOther && selected?.current_session) {
-      setForceCountedCash(String(selected.current_session.expected_cash ?? '0'));
+      setForceCountedCash('');
     }
   }, [selected?.current_session, selectedOccupiedByOther]);
 
@@ -145,7 +190,12 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
       setError('أدخل سبب الإغلاق القسري (3 أحرف على الأقل).');
       return;
     }
-    const countedNum = Number((forceCountedCash || '0').replace(',', '.'));
+    const rawForceCounted = forceCountedCash.trim().replace(',', '.');
+    if (rawForceCounted === '') {
+      setError('أدخل النقد المعدود الفعلي (أدخل 0 إذا كان الدرج فارغاً).');
+      return;
+    }
+    const countedNum = Number(rawForceCounted);
     if (!Number.isFinite(countedNum) || countedNum < 0) {
       setError('أدخل النقد المعدود بشكل صحيح.');
       return;
@@ -188,21 +238,43 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
     try {
       const deviceId = await getOrCreateMobilePosDeviceId();
       await posRegistersAPI.pair(registerId, { device_uuid: deviceId, device_label: 'mobile' }).catch(() => undefined);
-      if (selectedIsOwnOpen && selected?.current_session?.uuid) {
+      const liveCurrent = await posRegistersAPI.currentRegisterSession(registerId, branchId ?? undefined).catch(() => null);
+      if (liveCurrent?.uuid && liveCurrent.status === 'open') {
+        const liveIsOwn =
+          !liveCurrent.cashier?.id || !user?.id || Number(liveCurrent.cashier.id) === Number(user.id);
+        if (!liveIsOwn) {
+          const refreshed = (await posRegistersAPI.list(branchId ?? undefined)).filter((r) => r.is_active);
+          setRegisters(refreshed);
+          setError(`تم فتح جلسة على هذا الصندوق للتو بواسطة «${liveCurrent.cashier?.name ?? 'كاشير آخر'}».`);
+          return;
+        }
         await setSelectedPosRegisterId(registerId);
-        await setActiveRegisterSessionId(selected.current_session.uuid);
-        if (branchId) {
-          await persistSessionDrawerCache(branchId, selected, selected.current_session);
+        await setActiveRegisterSessionId(liveCurrent.uuid);
+        if (branchId && selected) {
+          await persistSessionDrawerCache(branchId, selected, liveCurrent);
         }
         onReady();
         return;
       }
+      const targetCashierNum = Number(cashierUserId);
+      const forOtherCashier =
+        canOpenForOthers &&
+        Number.isFinite(targetCashierNum) &&
+        targetCashierNum > 0 &&
+        user?.id != null &&
+        targetCashierNum !== Number(user.id)
+          ? targetCashierNum
+          : undefined;
+      const residualDrawerBalance = Number(selected?.drawer?.current_balance ?? 0);
+      const parsedOpening = Number((openingCash || '0').replace(',', '.'));
       const session = await posRegistersAPI.openSession(registerId, {
         opening_cash: openingCash || '0',
+        ...(forOtherCashier != null ? { cashier_user_id: forOtherCashier } : {}),
+        ...(residualDrawerBalance > 0.005 && parsedOpening === 0 ? { confirm_previous_cash_removed: true } : {}),
         ...(printSeqMode === 'manual_start' && printSequenceStart.trim() !== ''
           ? { print_sequence_start: Number(printSequenceStart) }
           : {}),
-      });
+      }, branchId ?? undefined);
       const sessionId = session.uuid || session.id;
       if (!sessionId) throw new Error(t('pos.registerGate.openMissingId'));
       await setSelectedPosRegisterId(registerId);
@@ -223,6 +295,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
       <PosSheetHeader title={t('pos.registerGate.title')} />
       <View style={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
         <Text style={s.sheetSubtitle}>{t('pos.registerGate.pairingNote')}</Text>
+        {pairingWarning ? <AppBanner tone="warning" message={pairingWarning} /> : null}
         <AppSelect
           label={t('pos.registerGate.register')}
           value={registerId}
@@ -274,6 +347,20 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
         ) : null}
         {!selected?.current_session ? (
           <>
+            {Number(selected?.drawer?.current_balance ?? 0) > 0.005 ? (
+              <AppBanner
+                tone="info"
+                message={`الرصيد الدفتري الحالي لدرج هذا الصندوق: ${money(selected?.drawer?.current_balance ?? 0)}. أدخل النقد الفعلي المسلّم للكاشير عند فتح الجلسة.`}
+              />
+            ) : null}
+            {canOpenForOthers && assignableUsers.length > 0 ? (
+              <AppSelect
+                label="الكاشير المسؤول عن الجلسة"
+                value={cashierUserId}
+                options={assignableUsers.map((u) => ({ label: u.name, value: String(u.id) }))}
+                onChange={setCashierUserId}
+              />
+            ) : null}
             <AppInput
               label={t('pos.registerGate.openingCash')}
               value={openingCash}

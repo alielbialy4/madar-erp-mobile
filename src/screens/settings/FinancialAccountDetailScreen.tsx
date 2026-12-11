@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { financialAccountsAPI, type FinancialAccountTransactionPage } from '@/api/financialAccounts';
+import { financialAccountsAPI, type CardSettlement, type FinancialAccountTransactionPage } from '@/api/financialAccounts';
 import type { FinancialAccount, FinancialAccountTransaction } from '@/types/api';
 import type { MoreStackParamList } from '@/types/navigation';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
@@ -24,7 +24,9 @@ import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
-import { dateText, money } from '@/utils/format';
+import { calendarDateText, dateText, money } from '@/utils/format';
+import { todayLocalDateString } from '@/utils/dateLocal';
+import { usePosStore } from '@/store/posStore';
 import { formatVaultNote, formatVaultReference, paymentMethodLabel, vaultTypeLabel } from '@/utils/vaultLabels';
 import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -34,13 +36,14 @@ import { typography } from '@/constants/typography';
 import { getProductLayoutTier, productContentMaxWidth } from '@/constants/productLayout';
 
 type Props = NativeStackScreenProps<MoreStackParamList, 'FinancialAccountDetail'>;
-type Action = 'deposit' | 'withdraw' | 'transfer' | 'adjust';
+type Action = 'deposit' | 'withdraw' | 'transfer' | 'adjust' | 'settle_card';
 
 const VIEW_PERMISSIONS = ['view_account_transactions', 'view_account_balances', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
 const DEPOSIT_PERMISSIONS = ['create_external_deposit', 'create_deposit', 'record_capital_contribution', 'record_loan_movement', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
 const WITHDRAW_PERMISSIONS = ['create_external_withdrawal', 'create_withdrawal', 'record_owner_drawing', 'record_loan_movement', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
 const TRANSFER_PERMISSIONS = ['create_transfer', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
-const ADJUST_PERMISSIONS = ['create_manual_adjustment', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
+const ADJUST_PERMISSIONS = ['create_adjustment', 'approve_adjustment', 'create_manual_adjustment', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
+const CARD_SETTLE_PERMISSIONS = ['settle_card_clearing', 'create_transfer', 'manage_treasuries', 'access_admin_routes'];
 const MANAGE_PERMISSIONS = ['manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
 
 function CapabilityCell({ label, enabled }: { label: string; enabled?: boolean }) {
@@ -130,7 +133,14 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
   const [reference, setReference] = useState('');
   const [adjustDirection, setAdjustDirection] = useState<'in' | 'out'>('in');
   const [targetAccountId, setTargetAccountId] = useState<string | null>(null);
+  const [transferBranchId, setTransferBranchId] = useState<string | null>(null);
   const [transferAccounts, setTransferAccounts] = useState<FinancialAccount[]>([]);
+  const [cardSettlements, setCardSettlements] = useState<CardSettlement[]>([]);
+  const [cardFeeAmount, setCardFeeAmount] = useState('0');
+  const [cardSettleDate, setCardSettleDate] = useState(todayLocalDateString);
+  const [reverseSettlementId, setReverseSettlementId] = useState<string | null>(null);
+  const [reverseSettlementReason, setReverseSettlementReason] = useState('');
+  const [reverseSettlementBusy, setReverseSettlementBusy] = useState(false);
   const [transferLoading, setTransferLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -163,8 +173,16 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
   const canWithdraw = hasPermission(user, WITHDRAW_PERMISSIONS);
   const canTransfer = hasPermission(user, TRANSFER_PERMISSIONS);
   const canAdjust = hasPermission(user, ADJUST_PERMISSIONS);
+  const canSettleCard = hasPermission(user, CARD_SETTLE_PERMISSIONS);
   const canManage = hasPermission(user, MANAGE_PERMISSIONS);
   const isGlobal = viewMode === 'global';
+  const isCardClearing = useMemo(() => {
+    const t = String(account?.account_type ?? '').toLowerCase();
+    return t === 'clearing' || t === 'card_terminal';
+  }, [account?.account_type]);
+  const isCashAccount = String(account?.payment_method ?? '').toLowerCase() === 'cash'
+    || String(account?.account_type ?? '').toLowerCase() === 'cash_vault'
+    || String(account?.account_type ?? '').toLowerCase() === 'cash_drawer';
 
   const loadAccount = useCallback(async () => {
     setError(null);
@@ -195,45 +213,97 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
     }
   }, [branchId, route.params.id]);
 
+  const loadCardSettlements = useCallback(async () => {
+    if (!isCardClearing || !canSettleCard) {
+      setCardSettlements([]);
+      return;
+    }
+    try {
+      const res = await financialAccountsAPI.cardSettlements(branchId ? { branch_id: branchId } : undefined);
+      const rows = extractData<CardSettlement[]>(res) ?? [];
+      setCardSettlements(
+        rows.filter((r) => String(r.clearing_financial_account_id) === String(route.params.id)),
+      );
+    } catch {
+      setCardSettlements([]);
+    }
+  }, [branchId, canSettleCard, isCardClearing, route.params.id]);
+
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([loadAccount(), loadTransactions()]);
+    await Promise.all([loadAccount(), loadTransactions(), loadCardSettlements()]);
+    if (activeBranch?.id) {
+      void usePosStore.getState().loadCatalog().catch(() => {});
+    }
     const onMutated = (route.params as { onMutated?: () => void } | undefined)?.onMutated;
     onMutated?.();
     setRefreshing(false);
-  }, [loadAccount, loadTransactions, route.params]);
+  }, [activeBranch?.id, loadAccount, loadCardSettlements, loadTransactions, route.params]);
 
   useEffect(() => {
     void loadAccount();
     void loadTransactions();
   }, [loadAccount, loadTransactions]);
 
-  const openAction = async (nextAction: Action) => {
-    setActionError(null);
-    setAmount('');
-    setReference('');
-    setAdjustDirection('in');
-    setTargetAccountId(null);
-    completeIdempotencyAttempt(actionIdempotencyKeyRef);
-    setAction(nextAction);
-    if (nextAction === 'adjust' && !branchId && !account?.branch_links?.[0]?.branch_id) {
-      setActionError('اختر فرعاً نشطاً قبل تنفيذ التسوية.');
-      return;
-    }
-    if (nextAction !== 'transfer') return;
-    if (!branchId) {
-      setActionError('اختر فرعاً نشطاً قبل تنفيذ التحويل.');
+  useEffect(() => {
+    void loadCardSettlements();
+  }, [loadCardSettlements]);
+
+  const loadTransferTargets = useCallback(async (targetBranch: string | null, forCardSettlement = false) => {
+    if (!targetBranch) {
+      setTransferAccounts([]);
       return;
     }
     setTransferLoading(true);
     try {
-      const response = await financialAccountsAPI.available({ branch_id: branchId, capability: 'transfers' });
+      const response = await financialAccountsAPI.available({
+        branch_id: targetBranch,
+        ...(forCardSettlement ? {} : { capability: 'transfers' }),
+      });
       const rows = extractData<FinancialAccount[]>(response) ?? [];
-      setTransferAccounts(rows.filter((row) => String(row.id) !== String(route.params.id)));
+      const filtered = rows.filter((row) => {
+        if (String(row.id) === String(route.params.id)) return false;
+        if (forCardSettlement) {
+          const t = String(row.account_type ?? '').toLowerCase();
+          return row.payment_method === 'bank_transfer' || t === 'bank' || t === 'bank_account';
+        }
+        return true;
+      });
+      setTransferAccounts(filtered);
+      setTargetAccountId((prev) => (prev && filtered.some((r) => String(r.id) === prev) ? prev : (filtered[0]?.id ? String(filtered[0].id) : null)));
     } catch (err) {
       setActionError(normalizeApiError(err).message);
     } finally {
       setTransferLoading(false);
+    }
+  }, [route.params.id]);
+
+  const openAction = async (nextAction: Action) => {
+    setActionError(null);
+    setAmount(nextAction === 'settle_card' && Number(account?.balance ?? 0) > 0 ? String(Number(account?.balance).toFixed(2)) : '');
+    setReference('');
+    setCardFeeAmount('0');
+    setCardSettleDate(todayLocalDateString());
+    setAdjustDirection('in');
+    setTargetAccountId(null);
+    const defaultOpBranch =
+      branchId ??
+      account?.branch_links?.find((l) => l.is_active !== false)?.branch_id ??
+      branches[0]?.id ??
+      null;
+    setTransferBranchId(defaultOpBranch ? String(defaultOpBranch) : null);
+    completeIdempotencyAttempt(actionIdempotencyKeyRef);
+    setAction(nextAction);
+    if (nextAction === 'adjust' && !defaultOpBranch) {
+      setActionError('اختر فرعاً نشطاً قبل تنفيذ التسوية.');
+      return;
+    }
+    if (nextAction === 'transfer' || nextAction === 'settle_card') {
+      if (!defaultOpBranch) {
+        setActionError('اختر الفرع لتنفيذ العملية.');
+        return;
+      }
+      await loadTransferTargets(String(defaultOpBranch), nextAction === 'settle_card');
     }
   };
 
@@ -243,16 +313,31 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
       setActionError('أدخل مبلغاً صحيحاً أكبر من صفر.');
       return;
     }
-    if ((action === 'deposit' || action === 'withdraw') && !branchId && !user?.can_use_global_view) {
+    const effectiveOpBranch = branchId ?? transferBranchId ?? account?.branch_links?.find((l) => l.is_active)?.branch_id ?? account?.branch_links?.[0]?.branch_id;
+    if ((action === 'deposit' || action === 'withdraw') && !effectiveOpBranch && !user?.can_use_global_view) {
       setActionError('الحركة المالية تتطلب فرعاً نشطاً أو صلاحية العرض العام.');
       return;
     }
-    if (action === 'transfer' && (!branchId || !targetAccountId)) {
+    if (action === 'transfer' && (!effectiveOpBranch || !targetAccountId)) {
       setActionError('اختر الحساب المستلم والفرع قبل التحويل.');
       return;
     }
-    const effectiveAdjustBranch = branchId ?? account?.branch_links?.find((l) => l.is_active)?.branch_id ?? account?.branch_links?.[0]?.branch_id;
-    if (action === 'adjust' && (!effectiveAdjustBranch || !reference.trim())) {
+    if (action === 'settle_card') {
+      const feeNum = Number(cardFeeAmount || 0);
+      if (!effectiveOpBranch || !targetAccountId) {
+        setActionError('اختر الحساب البنكي المستلم والفرع.');
+        return;
+      }
+      if (!reference.trim()) {
+        setActionError('مرجع التسوية البنكية مطلوب.');
+        return;
+      }
+      if (!Number.isFinite(feeNum) || feeNum < 0 || feeNum >= numericAmount) {
+        setActionError('عمولة البنك يجب أن تكون أقل من إجمالي التسوية.');
+        return;
+      }
+    }
+    if (action === 'adjust' && (!effectiveOpBranch || !reference.trim())) {
       setActionError('أدخل سبب التسوية وتأكد من وجود فرع نشط.');
       return;
     }
@@ -264,25 +349,40 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
       if (action === 'deposit' || action === 'withdraw') {
         const payload = {
           amount: numericAmount,
-          ...(branchId ? { branch_id: branchId } : {}),
+          ...(effectiveOpBranch ? { branch_id: effectiveOpBranch } : {}),
           ...(reference.trim() ? { reference: reference.trim(), notes: reference.trim() } : {}),
           idempotency_key: idempotencyKey,
         };
         if (action === 'deposit') await financialAccountsAPI.deposit(String(route.params.id), payload);
         else await financialAccountsAPI.withdraw(String(route.params.id), payload);
-      } else if (action === 'adjust' && effectiveAdjustBranch) {
+      } else if (action === 'adjust' && effectiveOpBranch) {
         await financialAccountsAPI.adjust(String(route.params.id), {
-          branch_id: effectiveAdjustBranch,
+          branch_id: effectiveOpBranch,
           direction: adjustDirection,
           amount: numericAmount,
           reason: reference.trim(),
           idempotency_key: idempotencyKey,
         });
-      } else if (targetAccountId && branchId) {
+      } else if (action === 'settle_card' && targetAccountId && effectiveOpBranch) {
+        const feeNum = Math.max(0, Number(cardFeeAmount || 0));
+        const netBank = Number((numericAmount - feeNum).toFixed(2));
+        await financialAccountsAPI.createCardSettlement({
+          branch_id: effectiveOpBranch,
+          clearing_financial_account_id: String(route.params.id),
+          bank_financial_account_id: targetAccountId,
+          gross_amount: numericAmount,
+          fee_amount: feeNum,
+          net_bank_amount: netBank,
+          settlement_reference: reference.trim(),
+          settlement_date: cardSettleDate || todayLocalDateString(),
+          idempotency_key: idempotencyKey,
+        });
+        toast.success('تم ترحيل تسوية البطاقات إلى الحساب البنكي');
+      } else if (targetAccountId && effectiveOpBranch) {
         await financialAccountsAPI.transfer({
           from_financial_account_id: String(route.params.id),
           to_financial_account_id: targetAccountId,
-          branch_id: branchId,
+          branch_id: effectiveOpBranch,
           amount: numericAmount,
           ...(reference.trim() ? { reference: reference.trim() } : {}),
           idempotency_key: idempotencyKey,
@@ -335,12 +435,24 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
       toast.error('أدخل اسم الحساب المالي.');
       return;
     }
+    if (isCashAccount && editScope === 'all_branches') {
+      toast.error('الحسابات النقدية وأدراج الكاشير يجب ربطها بفرع محدد.');
+      return;
+    }
+    if (isCashAccount && editBranchIds.length > 1) {
+      toast.error('الحساب النقدي أو الدرج يرتبط بفرع واحد فقط.');
+      return;
+    }
     setEditSaving(true);
     try {
       const rawAccount = account as FinancialAccount & {
         identifier_type?: string | null;
         allow_negative?: boolean;
       };
+      const existingDefaults = (account.branch_links ?? [])
+        .filter((l) => l.is_default)
+        .map((l) => String(l.branch_id))
+        .filter((bId) => editScope === 'all_branches' || editBranchIds.includes(bId));
       await financialAccountsAPI.update(String(account.id), {
         name: editName.trim(),
         account_type: String(account.account_type || 'cash_vault'),
@@ -348,8 +460,9 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
         provider_name: editProvider.trim() || null,
         identifier_type: rawAccount.identifier_type ?? null,
         currency: String(account.currency || 'EGP'),
-        branch_scope: editScope,
-        branch_ids: editScope === 'selected_branches' ? editBranchIds : [],
+        branch_scope: isCashAccount ? 'selected_branches' : editScope,
+        branch_ids: (isCashAccount || editScope === 'selected_branches') ? editBranchIds : [],
+        default_branch_ids: existingDefaults,
         is_active: account.is_active !== false,
         is_default_global: editDefaultGlobal,
         allow_negative: rawAccount.allow_negative === true,
@@ -426,7 +539,15 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
 
   const active = account?.is_active !== false;
   const actionTitle =
-    action === 'deposit' ? 'إيداع' : action === 'withdraw' ? 'سحب' : action === 'adjust' ? 'تسوية رصيد' : 'تحويل';
+    action === 'deposit'
+      ? 'إيداع'
+      : action === 'withdraw'
+        ? 'سحب'
+        : action === 'adjust'
+          ? 'تسوية رصيد'
+          : action === 'settle_card'
+            ? 'تسوية ماكينة البطاقات'
+            : 'تحويل';
 
   return (
     <AppScreen
@@ -471,13 +592,18 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                   ...(canTransfer && account.allow_transfers !== false
                     ? [{ id: 'transfer', label: 'تحويل', icon: 'arrows-left-right' as const, onPress: () => void openAction('transfer') }]
                     : []),
+                  ...(isCardClearing && canSettleCard
+                    ? [{ id: 'settle_card', label: 'تسوية بطاقات', icon: 'credit-card' as const, onPress: () => void openAction('settle_card'), tone: 'accent' as const }]
+                    : []),
                   ...(canAdjust && account.allow_manual_adjustments !== false
                     ? [{ id: 'adjust', label: 'تسوية', icon: 'sliders' as const, onPress: () => void openAction('adjust') }]
                     : []),
                   ...(canManage && isGlobal
                     ? [
                         { id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: openEdit },
-                        { id: 'toggle', label: 'تعطيل', icon: 'pause-circle' as const, onPress: () => setStatusConfirmOpen(true), tone: 'danger' as const },
+                        ...(!isCashAccount
+                          ? [{ id: 'toggle', label: 'تعطيل', icon: 'pause-circle' as const, onPress: () => setStatusConfirmOpen(true), tone: 'danger' as const }]
+                          : []),
                       ]
                     : []),
                 ]}
@@ -514,13 +640,53 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                 <CapabilityCell label="تحويل" enabled={account.allow_transfers} />
                 <CapabilityCell label="تسوية يدوية" enabled={account.allow_manual_adjustments} />
               </View>
-              {account.reconciliation ? (
+              {(account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true ? (
                 <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.warning, backgroundColor: c.surface }}>
                   <MaterialIcons name="warning-amber" size={18} color={c.warning} />
                   <AppText style={{ ...textStart, flex: 1, color: c.warning, fontFamily: fonts.bold, fontSize: typography.caption }}>راجع حالة المطابقة قبل تنفيذ حركة جديدة.</AppText>
                 </View>
               ) : null}
             </View>
+
+            {isCardClearing && cardSettlements.length > 0 ? (
+              <View style={{ gap: spacing.sm }}>
+                <AppSectionHeader title={`تسويات البطاقات الأخيرة (${cardSettlements.length})`} />
+                <View style={{ overflow: 'hidden', borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+                  {cardSettlements.slice(0, 10).map((cs) => {
+                    const reversed = Boolean(cs.reversed_at) || cs.status === 'reversed';
+                    return (
+                      <View key={cs.id} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.borderSubtle }}>
+                        <FinancialRow
+                          primary={`${cs.settlement_reference}${reversed ? ' (معكوسة)' : ''}`}
+                          secondary={[
+                            cs.bank_account?.name ? `إلى ${cs.bank_account.name}` : null,
+                            Number(cs.fee_amount ?? 0) > 0 ? `عمولة ${money(cs.fee_amount ?? 0)}` : null,
+                            `صافي ${money(cs.net_bank_amount ?? 0)}`,
+                          ].filter(Boolean).join(' · ')}
+                          meta={calendarDateText(cs.settlement_date)}
+                          amount={Number(cs.gross_amount ?? 0)}
+                          currency={account.currency ?? 'ج.م'}
+                          amountTone={reversed ? 'muted' : 'positive'}
+                        />
+                        {!reversed && canSettleCard ? (
+                          <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
+                            <AppButton
+                              title="عكس التسوية"
+                              size="sm"
+                              variant="outline"
+                              onPress={() => {
+                                setReverseSettlementId(cs.id);
+                                setReverseSettlementReason('');
+                              }}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
 
             {transactionsError ? <AppErrorState message={transactionsError} onRetry={() => void loadTransactions()} /> : null}
             {transactionsLoading && transactions.length === 0 ? <AppLoadingState variant="skeleton" skeletonRows={4} /> : null}
@@ -561,17 +727,43 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
               ]}
             />
           ) : null}
-          {action === 'transfer' ? (
+          {!branchId && (action === 'transfer' || action === 'settle_card' || action === 'adjust') ? (
+            <AppPicker
+              label="الفرع *"
+              value={transferBranchId}
+              options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
+              onChange={(nextB) => {
+                setTransferBranchId(nextB);
+                if (action === 'transfer' || action === 'settle_card') {
+                  void loadTransferTargets(nextB, action === 'settle_card');
+                }
+              }}
+              required
+            />
+          ) : null}
+          {action === 'transfer' || action === 'settle_card' ? (
             transferLoading ? <AppLoadingState message="جاري تحميل الحسابات المتاحة…" /> : (
-              <AppPicker label="الحساب المستلم" value={targetAccountId} options={transferOptions} onChange={setTargetAccountId} required />
+              <AppPicker
+                label={action === 'settle_card' ? 'الحساب البنكي المستلم *' : 'الحساب المستلم'}
+                value={targetAccountId}
+                options={transferOptions}
+                onChange={setTargetAccountId}
+                required
+              />
             )
           ) : null}
-          <AppAmountInput label="المبلغ" value={amount} onChangeText={setAmount} required />
+          <AppAmountInput label={action === 'settle_card' ? 'إجمالي المبلغ المُسوّى' : 'المبلغ'} value={amount} onChangeText={setAmount} required />
+          {action === 'settle_card' ? (
+            <>
+              <AppAmountInput label="عمولة البنك / الماكينة" value={cardFeeAmount} onChangeText={setCardFeeAmount} />
+              <AppInput label="تاريخ التسوية (YYYY-MM-DD) *" value={cardSettleDate} onChangeText={setCardSettleDate} />
+            </>
+          ) : null}
           <AppInput
-            label={action === 'adjust' ? 'سبب التسوية *' : 'المرجع / الملاحظات'}
+            label={action === 'adjust' ? 'سبب التسوية *' : action === 'settle_card' ? 'مرجع التسوية البنكية *' : 'المرجع / الملاحظات'}
             value={reference}
             onChangeText={setReference}
-            multiline
+            multiline={action !== 'settle_card'}
           />
           {actionError ? <AppText style={{ ...textStart, color: c.danger, fontWeight: '800' }}>{actionError}</AppText> : null}
           <AppButton
@@ -581,9 +773,40 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
             disabled={
               transferLoading ||
               !amount ||
-              (action === 'transfer' && !targetAccountId) ||
-              (action === 'adjust' && !reference.trim())
+              ((action === 'transfer' || action === 'settle_card') && !targetAccountId) ||
+              ((action === 'adjust' || action === 'settle_card') && !reference.trim())
             }
+          />
+        </View>
+      </AppBottomSheet>
+
+      <AppBottomSheet
+        visible={Boolean(reverseSettlementId)}
+        onClose={() => { if (!reverseSettlementBusy) setReverseSettlementId(null); }}
+        title="عكس تسوية البطاقات"
+        size="form"
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppInput label="سبب العكس *" value={reverseSettlementReason} onChangeText={setReverseSettlementReason} multiline />
+          <AppButton
+            title="تأكيد عكس التسوية"
+            variant="danger"
+            loading={reverseSettlementBusy}
+            disabled={reverseSettlementReason.trim().length < 3}
+            onPress={async () => {
+              if (!reverseSettlementId) return;
+              setReverseSettlementBusy(true);
+              try {
+                await financialAccountsAPI.reverseCardSettlement(reverseSettlementId, reverseSettlementReason.trim());
+                toast.success('تم عكس تسوية البطاقات');
+                setReverseSettlementId(null);
+                await refreshAll();
+              } catch (err) {
+                toast.error(normalizeApiError(err).message);
+              } finally {
+                setReverseSettlementBusy(false);
+              }
+            }}
           />
         </View>
       </AppBottomSheet>
@@ -616,15 +839,17 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <AppInput label="اسم الحساب *" value={editName} onChangeText={setEditName} />
           <AppInput label="مقدم الخدمة / البنك" value={editProvider} onChangeText={setEditProvider} />
-          <AppSegmentedControl
-            value={editScope}
-            onChange={(v) => setEditScope((v as 'all_branches' | 'selected_branches') || 'all_branches')}
-            options={[
-              { value: 'all_branches', label: 'كل الفروع' },
-              { value: 'selected_branches', label: 'فروع محددة' },
-            ]}
-          />
-          {editScope === 'selected_branches' ? (
+          {!isCashAccount ? (
+            <AppSegmentedControl
+              value={editScope}
+              onChange={(v) => setEditScope((v as 'all_branches' | 'selected_branches') || 'all_branches')}
+              options={[
+                { value: 'all_branches', label: 'كل الفروع' },
+                { value: 'selected_branches', label: 'فروع محددة' },
+              ]}
+            />
+          ) : null}
+          {(isCashAccount || editScope === 'selected_branches') ? (
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
               {branches.map((b) => {
                 const bId = String(b.id);
@@ -636,7 +861,13 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                     size="sm"
                     variant={selected ? 'primary' : 'outline'}
                     onPress={() =>
-                      setEditBranchIds((prev) => (prev.includes(bId) ? prev.filter((x) => x !== bId) : [...prev, bId]))
+                      setEditBranchIds((prev) =>
+                        isCashAccount
+                          ? [bId]
+                          : prev.includes(bId)
+                            ? prev.filter((x) => x !== bId)
+                            : [...prev, bId],
+                      )
                     }
                   />
                 );

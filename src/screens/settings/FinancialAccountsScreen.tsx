@@ -119,7 +119,7 @@ function FinancialAccountRow({
         <AppText style={styles.scope} numberOfLines={1}>
           {accountScope(account)}{capabilities ? ` · ${capabilities}` : ''}
         </AppText>
-        {account.reconciliation ? (
+        {(account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true ? (
           <View style={styles.warningRow}>
             <MaterialIcons name="warning-amber" size={14} color={c.warning} />
             <AppText style={styles.warning}>يحتاج مراجعة مطابقة</AppText>
@@ -211,7 +211,29 @@ export function FinancialAccountsScreen({
 
   const activeCount = items.filter((account) => account.is_active !== false).length;
   const balanceCount = items.filter((account) => account.balance != null).length;
-  const warningCount = items.filter((account) => Boolean(account.reconciliation)).length;
+  const warningCount = items.filter(
+    (account) => (account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true,
+  ).length;
+  const methodBalances = useMemo(() => {
+    const groups: { key: string; label: string; total: number; count: number }[] = [
+      { key: 'cash', label: 'نقدي وأدراج', total: 0, count: 0 },
+      { key: 'card', label: 'بطاقات', total: 0, count: 0 },
+      { key: 'instapay', label: 'إنستا باي', total: 0, count: 0 },
+      { key: 'electronic_wallet', label: 'محافظ إلكترونية', total: 0, count: 0 },
+      { key: 'bank_transfer', label: 'بنكي', total: 0, count: 0 },
+      { key: 'payment_gateway', label: 'بوابات دفع', total: 0, count: 0 },
+    ];
+    const byMethod = new Map(groups.map((g) => [g.key, g]));
+    for (const acc of items) {
+      if (acc.is_active === false || acc.balance == null) continue;
+      const g = byMethod.get(String(acc.payment_method ?? ''));
+      if (g) {
+        g.total += Number(acc.balance) || 0;
+        g.count += 1;
+      }
+    }
+    return groups;
+  }, [items]);
 
   const openCreate = (mode: 'cash' | 'payment') => {
     if (!isGlobal) {
@@ -349,6 +371,30 @@ export function FinancialAccountsScreen({
       contentStyle={tablet ? { flex: 1 } : undefined}
       filters={
         <View style={{ gap: spacing.sm }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}>
+            {methodBalances.map((group) => (
+              <View
+                key={`bal-${group.key}`}
+                style={{
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.xs + 2,
+                  borderRadius: radius.md,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: c.borderSubtle,
+                  backgroundColor: c.surface,
+                  minWidth: 118,
+                  gap: 2,
+                }}
+              >
+                <AppText style={{ ...textStart, color: c.textCaption, fontSize: typography.micro }}>
+                  {group.label} ({group.count})
+                </AppText>
+                <AppText style={{ ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.caption }}>
+                  {money(group.total)}
+                </AppText>
+              </View>
+            ))}
+          </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}>
             {ACCOUNT_TABS.map((tab) => {
               const selected = activeTab === tab.key;

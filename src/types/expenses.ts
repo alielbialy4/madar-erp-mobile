@@ -80,6 +80,8 @@ export type ExpensePaymentInput = {
   paid_at: string;
   reference?: string;
   idempotency_key: string;
+  pos_register_id?: string;
+  register_session_id?: string;
 };
 
 export type ExpenseCreateInput = {

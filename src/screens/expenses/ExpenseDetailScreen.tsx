@@ -31,6 +31,9 @@ import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 import type { Expense, ExpensePaymentLine } from '@/types/expenses';
 import type { MoreStackParamList } from '@/types/navigation';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 
 type Props = NativeStackScreenProps<MoreStackParamList, 'ExpenseDetail'>;
 
@@ -62,6 +65,9 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
   const [sourcesLoading, setSourcesLoading] = useState(false);
   const [payAccountId, setPayAccountId] = useState<string | null>(null);
+  const [payDrawerSessionId, setPayDrawerSessionId] = useState('');
+  const [payDrawerSession, setPayDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [payDrawerBlocked, setPayDrawerBlocked] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [paidAt, setPaidAt] = useState(todayLocalDateString);
   const [payReference, setPayReference] = useState('');
@@ -105,6 +111,9 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     setPaidAt(todayLocalDateString());
     setPayReference('');
     setPayAccountId(null);
+    setPayDrawerSessionId('');
+    setPayDrawerSession(null);
+    setPayDrawerBlocked(false);
     setPayError(null);
     setPaymentSources([]);
     completeIdempotencyAttempt(paymentAttemptRef);
@@ -136,16 +145,21 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     if (!Number.isFinite(amount) || amount <= 0) { setPayError('أدخل قيمة دفع صحيحة أكبر من صفر.'); return; }
     if (amount > totals.remaining + 0.00005) { setPayError('قيمة الدفع تتجاوز المبلغ المتبقي.'); return; }
 
+    const selectedSource = paymentSources.find((s) => String(s.id) === String(payAccountId));
+    const usesDrawer = isCashDrawerPaymentSource(selectedSource);
+    if (usesDrawer && payDrawerBlocked) { setPayError('اختر جلسة درج مفتوحة للصرف من درج النقدية.'); return; }
+
     setPaySubmitting(true);
     setPayError(null);
     try {
+      const sessionFields = usesDrawer ? await registerMoneyContextFromSession(payDrawerSession) : {};
       await expensesAPI.pay(paymentExpense.id, {
         financial_account_id: payAccountId,
         amount: amount.toFixed(4),
         paid_at: `${paidAt} 00:00:00`,
         ...(payReference.trim() ? { reference: payReference.trim() } : {}),
         idempotency_key: `expense:${paymentExpense.id}:payment:${idempotencyKeyForAttempt(paymentAttemptRef)}`,
-        ...(await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
+        ...sessionFields,
       });
       toast.success(amount + 0.00005 >= totals.remaining ? 'تم سداد المصروف بالكامل' : 'تم تسجيل الدفعة الجزئية');
       completeIdempotencyAttempt(paymentAttemptRef);
@@ -386,6 +400,19 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
             placeholder={sourcesLoading ? 'جاري تحميل الحسابات...' : 'اختر حساب الدفع'}
             required
           />
+          {isCashDrawerPaymentSource(paymentSources.find((s) => String(s.id) === String(payAccountId))) ? (
+            <RegisterDrawerSessionPicker
+              visible={payOpen}
+              required
+              branchId={paymentExpense?.branch_id ?? null}
+              value={payDrawerSessionId}
+              onChange={(sid, session) => {
+                setPayDrawerSessionId(sid);
+                setPayDrawerSession(session);
+              }}
+              onAvailabilityChange={({ requiredBlocked }) => setPayDrawerBlocked(requiredBlocked)}
+            />
+          ) : null}
           {!sourcesLoading && paymentOptions.length === 0 ? <AppBanner tone="warning" message="لا توجد حسابات متاحة لدفع هذا المصروف." /> : null}
           <AppInput label="مرجع الدفعة" value={payReference} onChangeText={setPayReference} placeholder="رقم العملية أو ملاحظة" />
           {payError ? <AppBanner tone="danger" message={payError} /> : null}

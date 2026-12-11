@@ -12,6 +12,7 @@ import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useBranchStore } from '@/store/branchStore';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -84,7 +85,10 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const toast = useToast();
   const { can } = usePermissions();
-  const canVoid = can(['void_receipt', 'access_admin_routes']);
+  const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
+  const viewMode = useBranchStore((s) => s.viewMode);
+  const isGlobalView = viewMode === 'global' || !activeBranchId;
+  const canVoid = !isGlobalView && can(['void_receipt', 'refund_to_original_account', 'access_admin_routes']);
 
   const [query, setQuery] = useState('');
   const [fromDate, setFromDate] = useState('');

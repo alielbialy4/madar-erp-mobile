@@ -20,6 +20,7 @@ export type RegisterDrawerAvailability = {
   loading: boolean;
   sessions: EligibleRegisterMoneySession[];
   requiredBlocked: boolean;
+  isMultiRegister: boolean;
 };
 
 type Props = {
@@ -154,9 +155,11 @@ export function RegisterDrawerSessionPicker({
   }, [canPickAny, effectiveBranchId, saleId, showPicker, user?.id]);
 
   useEffect(() => {
+    const isMulti = registerMode === 'multi_register';
     onAvailabilityChangeRef.current?.({
       loading: showPicker ? loading : false,
       sessions: showPicker ? sessions : [],
+      isMultiRegister: isMulti,
       requiredBlocked: requiredDrawerBlocked({
         visible: showPicker,
         required,
@@ -166,7 +169,7 @@ export function RegisterDrawerSessionPicker({
         value,
       }),
     });
-  }, [hideWhenEmpty, loading, required, sessions, showPicker, value]);
+  }, [hideWhenEmpty, loading, registerMode, required, sessions, showPicker, value]);
 
   if (!showPicker) return null;
   if (hideWhenEmpty && !loading && sessions.length === 0) return null;

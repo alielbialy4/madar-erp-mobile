@@ -21,9 +21,12 @@ export const shiftsAPI = {
     branch_id?: string;
   }) => get<ShiftListRow[]>('/shifts', params),
   open: (payload: {
-    vault_id: string;
+    vault_id?: string | null;
+    drawer_financial_account_id?: string | null;
     starting_cash: number | string;
-    opening_cash_source?: 'vault' | 'manual';
+    opening_cash_source?: 'vault' | 'manual' | 'zero' | 'retained_in_drawer' | 'internal_transfer' | 'external_classified';
+    opening_source_financial_account_id?: string | null;
+    opening_reference?: string | null;
     for_user_id?: number;
     print_sequence_start?: number;
   }, branchId: string) =>
@@ -36,12 +39,17 @@ export const shiftsAPI = {
   close: (
     shiftId: string,
     payload: {
-      actual_cash: number | string;
+      actual_cash?: number | string;
       deposit_amount?: number | string;
       deposit_vault_id?: string;
+      deposit_financial_account_id?: string;
       vault_settlement_direction?: 'deposit' | 'withdraw';
       notes?: string;
     },
   ) => post<ShiftCloseResponseData>(`/shifts/${shiftId}/close`, payload),
   getSummary: (shiftId: string, params?: { branch_id?: string }) => get<ShiftDetailedSummary>(`/shifts/${shiftId}/summary`, params),
+  reverseSettlement: (shiftId: string, reason: string) =>
+    post(`/shifts/${shiftId}/settlement/reverse`, { reason }),
+  resettle: (shiftId: string, payload: { transfer_amount: number | string; destination_vault_id?: string | null; reason: string }) =>
+    post(`/shifts/${shiftId}/settlement/resettle`, payload),
 };

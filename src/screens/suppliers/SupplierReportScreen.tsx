@@ -19,10 +19,13 @@ import { FormError } from '@/components/forms';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { useAuthStore } from '@/store/authStore';
-import { hasPermission } from '@/utils/permissions';
+import { canCreateSupplierPayment } from '@/utils/supplierPaymentPermissions';
 import { statusTone } from '@/utils/statusTone';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 
-type SheetMode = 'vault' | 'purchase_pay' | 'credit' | 'balance' | null;
+type SheetMode = 'vault' | 'purchase_pay' | 'credit' | null;
 
 export function SupplierReportScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawId = route.params?.id;
@@ -39,7 +42,7 @@ export function SupplierReportScreen({ route, navigation }: { route: any; naviga
 function SupplierReport({ id, name, navigation }: { id: number; name?: string; navigation: any }) {
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
-  const canPay = hasPermission(user, 'manage_supplier_payments');
+  const canPay = canCreateSupplierPayment(user);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +50,10 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
   const [summary, setSummary] = useState<Record<string, unknown> | null>(null);
   const [purchases, setPurchases] = useState<Record<string, unknown>[]>([]);
   const [payments, setPayments] = useState<Record<string, unknown>[]>([]);
+  const [purchasesPage, setPurchasesPage] = useState(1);
+  const [purchasesLastPage, setPurchasesLastPage] = useState(1);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [paymentsLastPage, setPaymentsLastPage] = useState(1);
 
   const [sheetMode, setSheetMode] = useState<SheetMode>(null);
   const [selectedPurchase, setSelectedPurchase] = useState<Record<string, unknown> | null>(null);
@@ -60,19 +67,34 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [availableCredit, setAvailableCredit] = useState(0);
-  const [settleableBalance, setSettleableBalance] = useState(0);
+  const [drawerSessionId, setDrawerSessionId] = useState('');
+  const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [drawerBlocked, setDrawerBlocked] = useState(false);
   const mutationIdempotencyKeyRef = useRef<string | null>(null);
 
-  const loadReport = useCallback(async () => {
+  const loadReport = useCallback(async (nextPurchasesPage = 1, nextPaymentsPage = 1) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await suppliersAPI.report(id, { per_page: 50, payments_per_page: 50 });
+      const res = await suppliersAPI.report(id, {
+        per_page: 50,
+        page: nextPurchasesPage,
+        payments_per_page: 50,
+        payments_page: nextPaymentsPage,
+      });
       const data = (extractData(res) ?? res) as Record<string, unknown>;
       setSupplier((data.supplier as Record<string, unknown>) ?? null);
       setSummary((data.summary as Record<string, unknown>) ?? null);
-      setPurchases(Array.isArray(data.purchases) ? (data.purchases as Record<string, unknown>[]) : []);
-      setPayments(Array.isArray(data.payments) ? (data.payments as Record<string, unknown>[]) : []);
+      const nextPurchases = Array.isArray(data.purchases) ? (data.purchases as Record<string, unknown>[]) : [];
+      const nextPayments = Array.isArray(data.payments) ? (data.payments as Record<string, unknown>[]) : [];
+      setPurchases((prev) => (nextPurchasesPage > 1 ? [...prev, ...nextPurchases] : nextPurchases));
+      setPayments((prev) => (nextPaymentsPage > 1 ? [...prev, ...nextPayments] : nextPayments));
+      const pPag = (data.pagination ?? data.purchases_pagination ?? {}) as Record<string, unknown>;
+      const payPag = (data.payments_pagination ?? {}) as Record<string, unknown>;
+      setPurchasesPage(Number(pPag.current_page ?? nextPurchasesPage));
+      setPurchasesLastPage(Number(pPag.last_page ?? 1));
+      setPaymentsPage(Number(payPag.current_page ?? nextPaymentsPage));
+      setPaymentsLastPage(Number(payPag.last_page ?? 1));
     } catch (err) {
       setError(normalizeApiError(err).message);
     } finally {
@@ -97,6 +119,9 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
     setAmount(remaining && remaining > 0 ? String(remaining.toFixed(2)) : '');
     setPaymentAccountId(null);
     setPaymentSources([]);
+    setDrawerSessionId('');
+    setDrawerSession(null);
+    setDrawerBlocked(false);
 
     if (mode === 'vault' || mode === 'purchase_pay') {
       try {
@@ -104,6 +129,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
         const response = await financialAccountsAPI.paymentSources({
           operation: mode === 'purchase_pay' ? 'purchase_payment' : 'supplier_payment',
           ...(branchId ? { branch_id: branchId } : {}),
+          ...(remaining && remaining > 0 ? { amount: remaining } : {}),
           include_unavailable: true,
         });
         const rows = (response.data ?? []).filter((source) => source.is_available !== false);
@@ -114,24 +140,14 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
       }
     }
 
-    if (mode === 'credit' || mode === 'balance') {
+    if (mode === 'credit') {
       try {
         const branchId = purchase?.branch_id ? String(purchase.branch_id) : undefined;
-        if (mode === 'credit') {
-          const res = await supplierPaymentsAPI.getAvailableCredit(id, branchId ? { branch_id: branchId } : undefined);
-          const row = extractData(res) as Record<string, unknown> | undefined;
-          setAvailableCredit(Number(row?.available_credit ?? 0));
-        } else {
-          const res = await supplierPaymentsAPI.getSettleableBalance(id, {
-            ...(branchId ? { branch_id: branchId } : {}),
-            ...(purchase?.id ? { purchase_id: Number(purchase.id) } : {}),
-          });
-          const row = extractData(res) as Record<string, unknown> | undefined;
-          setSettleableBalance(Number(row?.settleable_balance ?? row?.amount ?? currentBalance));
-        }
+        const res = await supplierPaymentsAPI.getAvailableCredit(id, branchId ? { branch_id: branchId } : undefined);
+        const row = extractData(res) as Record<string, unknown> | undefined;
+        setAvailableCredit(Number(row?.available_credit ?? 0));
       } catch {
         setAvailableCredit(Number(summary?.available_credit ?? 0));
-        setSettleableBalance(Math.max(0, currentBalance));
       }
     }
   };
@@ -151,10 +167,6 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
       setSheetError('المبلغ يتجاوز الرصيد الدائن المتاح للمورد');
       return;
     }
-    if (sheetMode === 'balance' && settleableBalance > 0 && num > settleableBalance + 0.01) {
-      setSheetError('المبلغ يتجاوز الرصيد القابل للتسوية');
-      return;
-    }
     setSubmitting(true);
     setSheetError(null);
     try {
@@ -167,6 +179,13 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           return;
         }
         const paymentSource = paymentSources.find((source) => String(source.id) === paymentAccountId);
+        const usesDrawer = isCashDrawerPaymentSource(paymentSource);
+        if (usesDrawer && drawerBlocked) {
+          setSheetError('اختر جلسة درج مفتوحة للصرف من درج النقدية');
+          setSubmitting(false);
+          return;
+        }
+        const sessionContext = usesDrawer ? await registerMoneyContextFromSession(drawerSession) : {};
         const purchaseBranchId = selectedPurchase?.branch_id ? String(selectedPurchase.branch_id) : paymentSource?.branch_id ?? undefined;
         await supplierPaymentsAPI.create({
           client_uuid: clientUuid,
@@ -180,21 +199,13 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           payment_date: effectiveDate,
           ...(referenceNo.trim() ? { reference_no: referenceNo.trim() } : {}),
           notes: notes || undefined,
+          ...sessionContext,
         });
       } else if (sheetMode === 'credit' && selectedPurchase?.id) {
         await supplierPaymentsAPI.applyPurchaseCredit(Number(selectedPurchase.id), {
           client_uuid: clientUuid,
           amount: num,
           allocated_at: effectiveDate,
-          notes: notes || undefined,
-        });
-      } else if (sheetMode === 'balance' && selectedPurchase?.id) {
-        await supplierPaymentsAPI.applyPurchaseBalanceSettlement(Number(selectedPurchase.id), {
-          client_uuid: clientUuid,
-          supplier_id: id,
-          purchase_id: Number(selectedPurchase.id),
-          balance_settlement_amount: num,
-          settled_at: effectiveDate,
           notes: notes || undefined,
         });
       }
@@ -221,7 +232,6 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
     if (sheetMode === 'vault') return selectedPurchase ? 'دفع من الخزنة — فاتورة' : 'دفع من الخزنة';
     if (sheetMode === 'purchase_pay') return 'سداد فاتورة شراء';
     if (sheetMode === 'credit') return 'استخدام رصيد دائن';
-    if (sheetMode === 'balance') return 'تسوية رصيد المورد';
     return '';
   }, [sheetMode, selectedPurchase]);
 
@@ -286,7 +296,6 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           ) : purchases.map((purchase, index) => {
             const balance = purchaseRemainingAmount(purchase);
             const branchCredit = Number(purchase.supplier_available_credit ?? 0);
-            const canSettleBalance = balance > 0 && currentBalance > 0.0001;
             const canSettleCredit = balance > 0 && branchCredit > 0.0001;
             const payStatus = String(
               purchase.payment_status ??
@@ -311,9 +320,6 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
                   {balance > 0 && canPay ? (
                     <>
                       <AppButton title="دفع" size="sm" onPress={() => void openSheet('vault', purchase)} />
-                      {canSettleBalance ? (
-                        <AppButton title="تسوية رصيد" size="sm" variant="outline" onPress={() => void openSheet('balance', purchase)} />
-                      ) : null}
                       {canSettleCredit ? (
                         <AppButton title="رصيد دائن" size="sm" variant="outline" onPress={() => void openSheet('credit', purchase)} />
                       ) : null}
@@ -323,6 +329,11 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
               </View>
             );
           })}
+          {purchasesPage < purchasesLastPage ? (
+            <View style={{ padding: spacing.md }}>
+              <AppButton title="تحميل المزيد من الفواتير" variant="outline" size="sm" onPress={() => void loadReport(purchasesPage + 1, 1)} />
+            </View>
+          ) : null}
           </MadarSurface>
         </MadarSection>
 
@@ -350,6 +361,11 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
               showChevron={false}
             />
           ))}
+          {paymentsPage < paymentsLastPage ? (
+            <View style={{ padding: spacing.md }}>
+              <AppButton title="تحميل المزيد من المدفوعات" variant="outline" size="sm" onPress={() => void loadReport(1, paymentsPage + 1)} />
+            </View>
+          ) : null}
           </MadarSurface>
         </MadarSection>
       </ScrollView>
@@ -362,15 +378,6 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           ) : null}
           {sheetMode === 'credit' ? (
             <AppInput label="الرصيد الدائن المتاح" value={money(availableCredit)} editable={false} />
-          ) : null}
-          {sheetMode === 'balance' ? (
-            <>
-              <AppInput label="الرصيد القابل للتسوية" value={money(settleableBalance)} editable={false} />
-              <AppBanner
-                tone="warning"
-                message="تسوية بدون دفع نقدي: تُخفّض المستحق على الفاتورة دون خروج مال من الحساب. ليست دفعة نقدية."
-              />
-            </>
           ) : null}
           <AppInput label="المبلغ" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" required />
           <AppDatePicker label="تاريخ العملية" value={paymentDate} onChange={setPaymentDate} />
@@ -385,6 +392,19 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
                 }))}
                 onChange={setPaymentAccountId}
               />
+              {isCashDrawerPaymentSource(paymentSources.find((source) => String(source.id) === paymentAccountId)) ? (
+                <RegisterDrawerSessionPicker
+                  visible={Boolean(sheetMode)}
+                  required
+                  branchId={selectedPurchase?.branch_id ? String(selectedPurchase.branch_id) : null}
+                  value={drawerSessionId}
+                  onChange={(sid, session) => {
+                    setDrawerSessionId(sid);
+                    setDrawerSession(session);
+                  }}
+                  onAvailabilityChange={({ requiredBlocked }) => setDrawerBlocked(requiredBlocked)}
+                />
+              ) : null}
               <AppInput label="رقم المرجع (اختياري)" value={referenceNo} onChangeText={setReferenceNo} />
             </>
           ) : null}

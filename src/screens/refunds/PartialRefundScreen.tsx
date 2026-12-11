@@ -29,15 +29,24 @@ import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSess
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 
+import { paymentTypeLabel } from '@/utils/paymentLabels';
+
 type RefundLine = {
   saleItemId: number;
   quantity: number;
   restock: boolean;
 };
 
+function saleHasCashPaymentLeg(sale?: Sale | null): boolean {
+  const lines = sale?.payment_lines ?? [];
+  return lines.some(
+    (l) => String(l.payment_method ?? '').toLowerCase() === 'cash' && Number(l.amount ?? 0) > 0,
+  );
+}
+
 export function PartialRefundScreen({ route, navigation }: { route: any; navigation: any }) {
   const { can } = usePermissions();
-  const canVoid = can(['void_receipt', 'access_admin_routes']);
+  const canVoid = can(['void_receipt', 'refund_to_original_account', 'access_admin_routes']);
   const rawSaleId = route?.params?.saleId;
   const [pickedSaleId, setPickedSaleId] = useState<number | null>(
     rawSaleId ? Number(rawSaleId) : null,
@@ -202,11 +211,23 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
     '',
   );
 
+  const originalFinancialAccountId = useMemo(
+    () => sale?.payment_lines?.find((l) => l.financial_account_id)?.financial_account_id ?? null,
+    [sale?.payment_lines],
+  );
+
   useEffect(() => {
     if (!saleBranchId) return;
     let active = true;
+    const previewAmt = Number(refundPreview?.total ?? 0);
     void financialAccountsAPI
-      .paymentSources({ operation: 'refund', branch_id: saleBranchId, include_unavailable: true })
+      .paymentSources({
+        operation: 'refund',
+        branch_id: saleBranchId,
+        ...(originalFinancialAccountId ? { original_financial_account_id: String(originalFinancialAccountId) } : {}),
+        ...(previewAmt > 0 ? { amount: previewAmt } : {}),
+        include_unavailable: true,
+      })
       .then((response) => {
         if (active) setRefundSources(extractArray<PaymentSource>(response));
       })
@@ -216,7 +237,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
     return () => {
       active = false;
     };
-  }, [saleBranchId]);
+  }, [originalFinancialAccountId, refundPreview?.total, saleBranchId]);
 
   const isElectronicSale = ['card', 'electronic_wallet', 'instapay', 'vodafone_cash'].includes(
     String(sale?.payment_type ?? '').toLowerCase(),
@@ -334,11 +355,12 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
   const requiresCashPayout = (sale as Sale & { refund_requires_cash_payout?: boolean }).refund_requires_cash_payout === true;
   const availableRefundSources = refundSources.filter((source) => source.is_available !== false);
   const selectedRefundSource = availableRefundSources.find((source) => source.id === refundAccountId);
+  const hasCashLeg = saleHasCashPaymentLeg(sale);
   const usesDrawerSession =
     (refundMethod === 'cash' && cashRefundSource === 'drawer') ||
     (refundMethod === 'original_account' &&
       !isElectronicSale &&
-      (paymentTypeLower === 'cash' || paymentTypeLower === 'wallet' || requiresCashPayout)) ||
+      (paymentTypeLower === 'cash' || paymentTypeLower === 'wallet' || requiresCashPayout || hasCashLeg)) ||
     (refundMethod === 'alternative_account' && selectedRefundSource?.account_type === 'cash_drawer');
 
   const getLine = (itemId: number): RefundLine => lines[itemId] ?? { saleItemId: itemId, quantity: 0, restock: true };
@@ -450,7 +472,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
           : {}),
         ...(usesDrawerSession
           ? await registerMoneyContextFromSession(payoutSession)
-          : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
+          : {}),
       });
       setSubmitNotice({ message: response.message || 'تم تسجيل الاسترداد الجزئي بنجاح', tone: 'success' });
       clientUuidRef.current = null;
@@ -624,6 +646,19 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
       </MadarSection>
 
       <MadarSection title="٢ · وجهة رد المبلغ">
+        {(sale.payment_lines?.length ?? 0) > 0 ? (
+          <MadarSurface style={{ marginBottom: spacing.sm, gap: spacing.xs }}>
+            <Text style={[styles.itemName, { fontSize: typography.small }]}>توزيع الدفع الأصلي للفاتورة</Text>
+            {sale.payment_lines?.map((line, idx) => (
+              <View key={String(line.id ?? line.client_line_id ?? idx)} style={styles.itemHeader}>
+                <Text style={styles.sourceHint}>
+                  {[line.account_name || paymentTypeLabel(line.payment_method), line.provider_name].filter(Boolean).join(' · ') || 'حساب الدفع'}
+                </Text>
+                <Text style={[styles.sourceHint, { fontWeight: '700' }]}>{money(line.amount ?? 0)}</Text>
+              </View>
+            ))}
+          </MadarSurface>
+        ) : null}
         <FormSection
           title="التوجيه المحاسبي"
           subtitle="اختر أين يُرحَّل الاسترداد"

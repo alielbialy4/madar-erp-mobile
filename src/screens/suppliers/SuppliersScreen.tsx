@@ -89,20 +89,36 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
 
   const debounced = useDebouncedValue(query);
   const [sortBy, sortDir] = sortOption.split(':') as [string, 'asc' | 'desc'];
+  const isClientSort = sortBy === 'balance' || sortBy === 'purchases_count';
   const params = useMemo(
     () => ({
       balance_detail: 1,
-      sort_by: sortBy || 'created_at',
-      sort_dir: sortDir || 'desc',
+      sort_by: isClientSort ? 'created_at' : (sortBy || 'created_at'),
+      sort_dir: isClientSort ? 'desc' : (sortDir || 'desc'),
+      ...(isClientSort ? { per_page: 200 } : {}),
       ...(debounced ? { search: debounced } : {}),
       ...(balanceStatus ? { balance_status: balanceStatus } : {}),
     }),
-    [debounced, balanceStatus, sortBy, sortDir],
+    [debounced, balanceStatus, isClientSort, sortBy, sortDir],
   );
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
+  const { items: rawItems, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     suppliersAPI.getAll,
     params,
   );
+  const items = useMemo(() => {
+    if (!isClientSort) return rawItems;
+    const copy = [...rawItems];
+    copy.sort((a, b) => {
+      const av = sortBy === 'balance'
+        ? Number(a.current_balance ?? a.balance ?? a.opening_balance ?? 0)
+        : Number(a.purchases_count ?? 0);
+      const bv = sortBy === 'balance'
+        ? Number(b.current_balance ?? b.balance ?? b.opening_balance ?? 0)
+        : Number(b.purchases_count ?? 0);
+      return sortDir === 'asc' ? av - bv : bv - av;
+    });
+    return copy;
+  }, [isClientSort, rawItems, sortBy, sortDir]);
 
   const createForm = useForm<CreateForm>({
     resolver: zodResolver(createSchema),

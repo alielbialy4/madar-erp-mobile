@@ -58,7 +58,6 @@ export function RegisterManagerDashboardScreen({
   const canView = hasPermission(user, [
     'view_register_session_reconciliation',
     'access_admin_routes',
-    'manage_shifts',
   ]);
 
   const [availableShifts, setAvailableShifts] = useState<ShiftListRow[]>([]);

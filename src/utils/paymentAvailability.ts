@@ -14,6 +14,8 @@ type Input = {
   walletBalance: number | null;
   amountDue: number;
   online: boolean;
+  driverCod?: boolean;
+  settlingPendingTakeaway?: boolean;
 };
 
 type ConfigurablePaymentMethod =
@@ -41,6 +43,13 @@ export function selectMobilePaymentMethods(input: Input): {
   availableMethods: MobilePaymentMethod[];
   splitEligible: boolean;
 } {
+  if (input.driverCod || (input.settlingPendingTakeaway && !input.online)) {
+    return {
+      availableMethods: [],
+      splitEligible: false,
+    };
+  }
+
   const available = new Set<string>();
   const policy = input.branchSettings?.pos_accepted_payment_methods;
   const permits = (method: ConfigurablePaymentMethod) => {
@@ -77,7 +86,7 @@ export function selectMobilePaymentMethods(input: Input): {
 
   const splitEligible = [...available].filter((method) => SPLIT_LINE_METHODS.has(method)).length >= 2;
   if (splitEligible) available.add('split');
-  if (input.online && available.has('cash')) available.add('gift_card');
+  if (input.online && Boolean(input.branchId)) available.add('gift_card');
 
   return {
     availableMethods: [...available] as MobilePaymentMethod[],

@@ -25,7 +25,7 @@ import { saleStatusBadgeTone, saleStatusLabel } from '@/utils/saleStatus';
 import { loadSaleReceiptPreviewPayload, printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { PosReceiptPreviewSheet } from '@/screens/pos/PosReceiptPreviewSheet';
 import type { ReceiptPrintPayload } from '@/types/printing';
-import { registerMoneyContextFields, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
+import { registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { useBranchStore } from '@/store/branchStore';
 import { spacing } from '@/constants/spacing';
 import { createUuid } from '@/utils/uuid';
@@ -89,7 +89,15 @@ const SETTLE_METHOD_OPTIONS = [
   { label: 'بطاقة', value: 'card' },
   { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
   { label: 'إنستا باي', value: 'instapay' },
+  { label: 'تحويل بنكي', value: 'bank_transfer' },
 ];
+
+function saleHasCashPaymentLeg(sale?: Sale | null): boolean {
+  const lines = sale?.payment_lines ?? [];
+  return lines.some(
+    (l) => String(l.payment_method ?? '').toLowerCase() === 'cash' && Number(l.amount ?? 0) > 0,
+  );
+}
 
 function orderTypeLabel(type?: string | null): string {
   switch (type) {
@@ -117,7 +125,7 @@ export function SaleDetail({
 }) {
   const toast = useToast();
   const { can } = usePermissions();
-  const canVoidReceipt = can(['void_receipt', 'access_admin_routes']);
+  const canVoidReceipt = can(['void_receipt', 'refund_to_original_account', 'access_admin_routes']);
   const canProcessSales = can(['process_sales', 'access_admin_routes']);
   const canRefundAlternative = can(['refund_to_alternative_account', 'access_admin_routes']);
 
@@ -253,8 +261,16 @@ export function SaleDetail({
     setPayoutSessionId('');
     setPayoutSession(null);
     if (canRefundAlternative) {
+      const origAccountId = sale.payment_lines?.find((l) => l.financial_account_id)?.financial_account_id ?? null;
+      const saleTotal = Number(sale.total ?? 0);
       financialAccountsAPI
-        .paymentSources({ operation: 'refund', branch_id: saleBranchId, include_unavailable: true })
+        .paymentSources({
+          operation: 'refund',
+          branch_id: saleBranchId,
+          ...(origAccountId ? { original_financial_account_id: String(origAccountId) } : {}),
+          ...(saleTotal > 0 ? { amount: saleTotal } : {}),
+          include_unavailable: true,
+        })
         .then((res) => {
           const available = extractArray<PaymentSource>(res).filter((s) => s.is_available !== false);
           setRefundSources(available);
@@ -303,9 +319,16 @@ export function SaleDetail({
   const submitSettlePending = async () => {
     const sale = currentSaleRef.current;
     if (!sale) return;
-    const paidVal = Number(settlePaid || sale.total || 0);
+    const statusKey = String(sale.status ?? '').toLowerCase();
+    const isZeroRemainingStatus = statusKey === 'cancelled' || statusKey === 'refunded';
+    const remainingAmount = isZeroRemainingStatus ? 0 : Math.max(0, Number(sale.total ?? 0) - Number(sale.paid ?? 0));
+    const paidVal = Number(settlePaid || 0);
     if (!Number.isFinite(paidVal) || paidVal <= 0) {
       toast.error('أدخل مبلغ التحصيل');
+      return;
+    }
+    if (remainingAmount > 0.01 && paidVal + 0.01 < remainingAmount) {
+      toast.error(`يجب تحصيل كامل المبلغ المتبقي (${money(remainingAmount)}) لإتمام الفاتورة`);
       return;
     }
     const isCash = settleMethod === 'cash';
@@ -316,33 +339,36 @@ export function SaleDetail({
     const matchingAccounts = settleSources.filter(
       (s) => String(s.payment_method ?? '') === settleMethod,
     );
-    const chosenAccountId =
-      settleAccountId && matchingAccounts.some((a) => String(a.id) === settleAccountId)
-        ? settleAccountId
-        : matchingAccounts[0]?.id
-          ? String(matchingAccounts[0].id)
-          : '';
+    const chosenSource =
+      (settleSession?.drawer?.financial_account_id && isCash
+        ? matchingAccounts.find((a) => String(a.id) === String(settleSession.drawer?.financial_account_id))
+        : null) ??
+      (settleAccountId ? matchingAccounts.find((a) => String(a.id) === settleAccountId) : null) ??
+      matchingAccounts.find((a) => a.is_default) ??
+      matchingAccounts[0] ??
+      null;
+    const chosenAccountId = chosenSource?.id ? String(chosenSource.id) : '';
     if (!isCash && matchingAccounts.length > 0 && !chosenAccountId) {
       toast.error('اختر الحساب المالي للتحصيل');
       return;
     }
     setSettling(true);
     try {
-      const registerContext = settleSession
-        ? await registerMoneyContextFromSession(settleSession)
-        : await registerMoneyContextFields();
+      const registerContext = isCash ? await registerMoneyContextFromSession(settleSession) : {};
+      const appliedAmount = remainingAmount > 0.01 ? Math.min(paidVal, remainingAmount) : paidVal;
       await salesAPI.settlePending(id, {
         price_defining_options_version: 1,
         payment_type: settleMethod as import('@/types/api').SalePayload['payment_type'],
         paid: paidVal,
         ...(isCash ? { cash_tendered: paidVal } : {}),
         ...(sale.service_charge != null ? { service_charge: Number(sale.service_charge) } : {}),
-        ...(!isCash && chosenAccountId
+        ...(chosenAccountId
           ? {
               payment_lines: [
                 {
                   financial_account_id: chosenAccountId,
-                  amount: paidVal,
+                  ...(isCash && chosenSource?.linked_vault_id ? { vault_id: chosenSource.linked_vault_id } : {}),
+                  amount: Number(appliedAmount.toFixed(2)),
                   payment_method: settleMethod,
                 },
               ],
@@ -373,9 +399,10 @@ export function SaleDetail({
     const paymentType = String(sale?.payment_type ?? '').toLowerCase();
     const isElectronic = ['card', 'electronic_wallet', 'instapay', 'vodafone_cash'].includes(paymentType);
     const requiresCashPayout = sale?.refund_requires_cash_payout === true;
+    const hasCashLeg = saleHasCashPaymentLeg(sale);
     const refundUsesDrawer =
       refundSourceMode === 'drawer' ||
-      (refundSourceMode === 'original' && !isElectronic && (paymentType === 'cash' || requiresCashPayout));
+      (refundSourceMode === 'original' && !isElectronic && (paymentType === 'cash' || requiresCashPayout || hasCashLeg));
 
     if (refundUsesDrawer && drawerBlocked) {
       toast.error('اختر درجاً مفتوحاً لتنفيذ رد النقد.');
@@ -391,7 +418,7 @@ export function SaleDetail({
       const selectedSource = refundSources.find((s) => String(s.id) === refundAccountId);
       const registerContext = refundUsesDrawer
         ? await registerMoneyContextFromSession(payoutSession)
-        : await registerMoneyContextFields();
+        : {};
       const body =
         refundSourceMode === 'source' && selectedSource
           ? {
@@ -765,9 +792,10 @@ export function SaleDetail({
             const paymentType = String(sale?.payment_type ?? '').toLowerCase();
             const isElectronic = ['card', 'electronic_wallet', 'instapay', 'vodafone_cash'].includes(paymentType);
             const requiresCashPayout = sale?.refund_requires_cash_payout === true;
+            const hasCashLeg = saleHasCashPaymentLeg(sale);
             const refundUsesDrawer =
               refundSourceMode === 'drawer' ||
-              (refundSourceMode === 'original' && !isElectronic && (paymentType === 'cash' || requiresCashPayout));
+              (refundSourceMode === 'original' && !isElectronic && (paymentType === 'cash' || requiresCashPayout || hasCashLeg));
             const sourceOptions = [
               { label: 'الحساب الأصلي للفاتورة', value: 'original' },
               ...(isElectronic ? [{ label: 'رد نقدي من درج الوردية', value: 'drawer' }] : []),

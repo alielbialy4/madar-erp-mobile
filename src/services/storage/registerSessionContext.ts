@@ -120,13 +120,13 @@ export async function registerMoneyContextFromSession(session?: {
   pos_register_id?: string;
   register_session_id?: string;
 }> {
-  if (session?.uuid) {
-    return registerMoneyContextFields({
-      register_session_id: session.uuid,
-      pos_register_id: session.register?.uuid ?? (await getSelectedPosRegisterId()),
-    });
+  if (!session?.uuid) {
+    return {};
   }
-  return registerMoneyContextFields();
+  return registerMoneyContextFields({
+    register_session_id: session.uuid,
+    pos_register_id: session.register?.uuid ?? (await getSelectedPosRegisterId()),
+  });
 }
 
 export function canActAsRegisterSupervisor(

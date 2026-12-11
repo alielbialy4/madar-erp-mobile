@@ -255,9 +255,17 @@ export const posRegistersAPI = {
     (await apiClient.get<One<Record<string, unknown>>>('/multi-register/readiness', branchConfig(branchId))).data.data,
   openSession: async (
     id: string,
-    payload: { opening_cash: string; idempotency_key?: string; print_sequence_start?: number },
+    payload: {
+      opening_cash: string
+      cashier_user_id?: number
+      confirm_previous_cash_removed?: boolean
+      idempotency_key?: string
+      print_sequence_start?: number
+    },
     branchId?: string,
   ) => (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload, branchConfig(branchId))).data.data,
+  currentRegisterSession: async (registerId: string, branchId?: string) =>
+    (await apiClient.get<One<MobileRegisterSession | null>>(`/pos-registers/${registerId}/current-session`, branchConfig(branchId))).data.data,
   closeSession: async (
     sessionId: string,
     payload: {
@@ -281,13 +289,20 @@ export const posRegistersAPI = {
     (await apiClient.get(`/shifts/${shiftId}/register-sessions/summary`, branchConfig(branchId))).data.data,
   getManagerDashboard: async (shiftId: string, branchId?: string) =>
     (await apiClient.get<One<RegisterManagerDashboard>>(`/shifts/${shiftId}/register-manager-dashboard`, branchConfig(branchId))).data.data,
-  listReconciliationAdjustments: async (status: 'open' | 'all' | 'resolved' = 'open', params?: { shift_id?: string }) =>
+  listReconciliationAdjustments: async (
+    status: 'open' | 'all' | 'resolved' = 'open',
+    params?: { shift_id?: string },
+    branchId?: string,
+  ) =>
     (await apiClient.get<One<{ items: RegisterReconciliationAdjustment[]; open_count: number }>>(
       '/register-reconciliation-adjustments',
-      { params: { status, ...params } },
+      {
+        params: { status, ...params },
+        ...(branchId ? { headers: { 'X-Branch-Id': branchId } } : {}),
+      },
     )).data.data,
-  resolveReconciliationAdjustment: async (id: string, note?: string) =>
-    (await apiClient.post(`/register-reconciliation-adjustments/${id}/resolve`, { note })).data.data,
+  resolveReconciliationAdjustment: async (id: string, note: string, branchId?: string) =>
+    (await apiClient.post(`/register-reconciliation-adjustments/${id}/resolve`, { note }, branchConfig(branchId))).data.data,
   eligibleRefundSessions: async (
     params?: { sale_id?: string | number; shift_id?: string },
     branchId?: string | null,

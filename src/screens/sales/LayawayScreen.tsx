@@ -112,6 +112,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
   const [drawerSessionId, setDrawerSessionId] = useState('');
   const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
   const [drawerSessionCount, setDrawerSessionCount] = useState(0);
+  const [drawerIsMultiRegister, setDrawerIsMultiRegister] = useState(false);
   const [cancelPlan, setCancelPlan] = useState<LayawayPlan | null>(null);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
@@ -194,15 +195,16 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
     setSubmitting(true);
     try {
       const paymentSource = paymentSources.find((source) => String(source.id) === paymentAccountId);
-      if (isCashDrawerPaymentSource(paymentSource) && drawerSessionCount > 0 && !drawerSessionId) {
-        setDetailsError('اختر درجاً مفتوحاً.');
-        toast.error('اختر درجاً مفتوحاً.');
+      if (isCashDrawerPaymentSource(paymentSource) && (drawerIsMultiRegister || drawerSessionCount > 0) && !drawerSessionId) {
+        const msg = drawerSessionCount === 0 ? 'لا توجد جلسة كاشير مفتوحة للتحصيل على درج النقدية.' : 'اختر درجاً مفتوحاً.';
+        setDetailsError(msg);
+        toast.error(msg);
         return;
       }
       const idempotencyKey = idempotencyKeyForAttempt(paymentIdempotencyKeyRef);
       const sessionFields = isCashDrawerPaymentSource(paymentSource)
         ? await registerMoneyContextFromSession(drawerSession)
-        : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields();
+        : {};
       if (paymentTarget.type === 'plan') {
         await layawayAPI.addPayment(paymentTarget.plan.id, {
           amount: parsed,
@@ -373,7 +375,8 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
               <RegisterDrawerSessionPicker
                 visible={Boolean(paymentTarget)}
                 branchId={targetBranchId || null}
-                hideWhenEmpty
+                hideWhenEmpty={!isCashDrawerPaymentSource(paymentSources.find((s) => String(s.id) === paymentAccountId))}
+                required={isCashDrawerPaymentSource(paymentSources.find((s) => String(s.id) === paymentAccountId))}
                 value={drawerSessionId}
                 onChange={(sessionId, session) => {
                   setDrawerSessionId(sessionId);
@@ -383,14 +386,19 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
                     if (match) setPaymentAccountId(String(match.id));
                   }
                 }}
-                onAvailabilityChange={({ sessions }) => setDrawerSessionCount(sessions.length)}
+                onAvailabilityChange={({ sessions, isMultiRegister }) => {
+                  setDrawerSessionCount(sessions.length);
+                  setDrawerIsMultiRegister(isMultiRegister);
+                }}
               />
               <AppSelect
                 label="حساب التحصيل"
                 value={paymentAccountId}
                 options={paymentSources
                   .filter((source) => {
-                    if (!isCashDrawerPaymentSource(source) || drawerSessionCount === 0) return true;
+                    if (!isCashDrawerPaymentSource(source)) return true;
+                    if (drawerIsMultiRegister && drawerSessionCount === 0) return false;
+                    if (drawerSessionCount === 0) return true;
                     return drawerSession?.drawer?.financial_account_id
                       ? String(source.id) === String(drawerSession.drawer.financial_account_id)
                       : false;

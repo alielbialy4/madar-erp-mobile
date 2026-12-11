@@ -4,10 +4,15 @@ import { StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppBadge, AppButton, AppChip, AppInput, AppSelect, AppText } from '@/components/ui';
 import { shiftsAPI } from '@/api/shifts';
+import { posRegistersAPI, type RegisterManagerDashboard, type RegisterReconciliationAdjustment } from '@/api/posRegisters';
+import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { captureBranchMutationSnapshot, isBranchMutationSnapshotCurrent, type BranchMutationSnapshot } from '@/services/session/generation';
+import { getPendingOrders } from '@/services/offline/posOrders';
+import { syncAll } from '@/services/sync/syncEngine';
 import { vaultsAPI } from '@/api/vaults';
 import { extractArray, extractData } from '@/utils/data';
+import { hasPermission } from '@/utils/permissions';
 import { printShiftSummaryForShift } from '@/services/printing/shiftSummaryPrint';
 import { normalizeApiError } from '@/utils/errors';
 import { money } from '@/utils/format';
@@ -100,9 +105,21 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
   const c = useColors();
   const toast = useToast();
   const { t } = useTranslation();
+  const user = useAuthStore((s) => s.user);
+  const canViewDiscrepancy = Boolean(
+    isAdmin ||
+      hasPermission(user, [
+        'view_shift_discrepancy',
+        'view_shift_Discrepancy',
+        'view_register_session_reconciliation',
+        'manage_shifts',
+        'access_admin_routes',
+      ]),
+  );
+  const isMultiRegister = shift?.mode === 'multi_register';
   const [actualCash, setActualCash] = useState('');
-  const [depositAmount, setDepositAmount] = useState('');
-  const [depositFollowsActual, setDepositFollowsActual] = useState(true);
+  const [depositAmount, setDepositAmount] = useState('0');
+  const [depositFollowsActual, setDepositFollowsActual] = useState(false);
   const [depositVaultId, setDepositVaultId] = useState<string | null>(null);
   const [vaults, setVaults] = useState<Record<string, unknown>[]>([]);
   const [notes, setNotes] = useState('');
@@ -110,6 +127,12 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
   const [nextStartingCash, setNextStartingCash] = useState('');
   const [preview, setPreview] = useState<ClosePreview | null>(null);
   const [summary, setSummary] = useState<ShiftDetailedSummary | null>(null);
+  const [multiDashboard, setMultiDashboard] = useState<RegisterManagerDashboard | null>(null);
+  const [openAdjustments, setOpenAdjustments] = useState<RegisterReconciliationAdjustment[]>([]);
+  const [adjustmentNotes, setAdjustmentNotes] = useState<Record<string, string>>({});
+  const [resolvingAdjId, setResolvingAdjId] = useState<string | null>(null);
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
+  const [syncingOffline, setSyncingOffline] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [closedShiftId, setClosedShiftId] = useState<string | null>(null);
@@ -142,13 +165,89 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
     ));
   };
 
+  const refreshCloseData = async (isAlive: () => boolean) => {
+    if (!shift?.id) return;
+    setLoadingPreview(true);
+    const pending = await getPendingOrders().catch(() => []);
+    if (isAlive()) {
+      setPendingOfflineCount(
+        pending.filter(
+          (o) =>
+            (o.status === 'pending' || o.status === 'failed') &&
+            (!shift.branch_id || !o.branch_id || String(o.branch_id) === String(shift.branch_id)),
+        ).length,
+      );
+    }
+    const summaryParams = shift.branch_id ? { branch_id: shift.branch_id } : undefined;
+    const tasks: Promise<void>[] = [];
+    if (canViewDiscrepancy) {
+      tasks.push(
+        shiftsAPI
+          .getSummary(shift.id, summaryParams)
+          .then((res) => {
+            const data = extractData<ShiftDetailedSummary>(res);
+            if (isAlive()) setSummary(data ?? null);
+          })
+          .catch(() => {
+            if (isAlive()) setSummary(null);
+          }),
+      );
+    } else {
+      setSummary(null);
+    }
+    if (isAdmin && !isMultiRegister) {
+      tasks.push(
+        shiftsAPI
+          .previewClose(shift.id)
+          .then((res) => {
+            const data = extractData<ClosePreview>(res);
+            if (isAlive()) setPreview(data ?? null);
+          })
+          .catch(() => {
+            if (isAlive()) setPreview(null);
+          }),
+      );
+    } else {
+      setPreview(null);
+    }
+    if (isMultiRegister && shift.branch_id) {
+      tasks.push(
+        posRegistersAPI
+          .getManagerDashboard(shift.id, shift.branch_id)
+          .then((dash) => {
+            if (isAlive()) setMultiDashboard(dash ?? null);
+          })
+          .catch(() => {
+            if (isAlive()) setMultiDashboard(null);
+          }),
+        posRegistersAPI
+          .listReconciliationAdjustments('open', { shift_id: shift.id }, shift.branch_id)
+          .then((adj) => {
+            if (isAlive()) setOpenAdjustments(adj.items ?? []);
+          })
+          .catch(() => {
+            if (isAlive()) setOpenAdjustments([]);
+          }),
+      );
+    } else {
+      setMultiDashboard(null);
+      setOpenAdjustments([]);
+    }
+    await Promise.all(tasks);
+    if (isAlive()) setLoadingPreview(false);
+  };
+
   useEffect(() => {
     if (!visible || !shift?.id) {
       setPreview(null);
       setSummary(null);
+      setMultiDashboard(null);
+      setOpenAdjustments([]);
+      setAdjustmentNotes({});
+      setPendingOfflineCount(0);
       setActualCash('');
-      setDepositAmount('');
-      setDepositFollowsActual(true);
+      setDepositAmount('0');
+      setDepositFollowsActual(false);
       setDepositVaultId(null);
       setVaults([]);
       setNotes('');
@@ -160,44 +259,14 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
       return;
     }
     let cancelled = false;
-    setLoadingPreview(true);
-    const summaryParams = shift.branch_id ? { branch_id: shift.branch_id } : undefined;
-    const tasks: Promise<void>[] = [
-      shiftsAPI
-        .getSummary(shift.id, summaryParams)
-        .then((res) => {
-          const data = extractData<ShiftDetailedSummary>(res);
-          if (!cancelled) setSummary(data ?? null);
-        })
-        .catch(() => {
-          if (!cancelled) setSummary(null);
-        }),
-    ];
-    if (isAdmin) {
-      tasks.push(
-        shiftsAPI
-          .previewClose(shift.id)
-          .then((res) => {
-            const data = extractData<ClosePreview>(res);
-            if (!cancelled) setPreview(data ?? null);
-          })
-          .catch(() => {
-            if (!cancelled) setPreview(null);
-          }),
-      );
-    } else {
-      setPreview(null);
-    }
-    Promise.all(tasks).finally(() => {
-      if (!cancelled) setLoadingPreview(false);
-    });
+    void refreshCloseData(() => !cancelled);
     return () => {
       cancelled = true;
     };
-  }, [visible, shift?.id, shift?.branch_id, isAdmin]);
+  }, [visible, shift?.id, shift?.branch_id, isAdmin, canViewDiscrepancy, isMultiRegister]);
 
   useEffect(() => {
-    if (!visible || !shift?.drawer_ledger_enabled) return;
+    if (!visible || isMultiRegister || !shift?.drawer_ledger_enabled) return;
     vaultsAPI
       .list({ active_only: true })
       .then((res) => {
@@ -232,17 +301,30 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
     : preview?.close_blockers?.length
       ? preview.close_blockers
       : [];
-  const canCloseShift = summary?.can_close ?? preview?.can_close ?? closeBlockers.length === 0;
-  const closeBlockerMessage = closeBlockers.map((b) => b.message).join(' ');
+  const multiOpenSessions = Number(multiDashboard?.open_session_count ?? 0);
+  const multiRollup = multiDashboard?.rollup ?? null;
+  const multiNetVariance = Number(multiRollup?.raw_variance ?? multiRollup?.variance ?? 0);
+  const multiHasVariance =
+    Math.abs(multiNetVariance) > 0.005 || Boolean(multiRollup?.has_individual_variances);
+  const canCloseShift =
+    pendingOfflineCount === 0 &&
+    (!isMultiRegister || multiOpenSessions === 0) &&
+    (summary?.can_close ?? preview?.can_close ?? closeBlockers.length === 0);
+  const closeBlockerMessage = [
+    pendingOfflineCount > 0 ? `توجد ${pendingOfflineCount} طلبات أوفلاين معلقة على هذا الجهاز؛ زامنها قبل إغلاق الوردية.` : '',
+    isMultiRegister && multiOpenSessions > 0 ? `توجد ${multiOpenSessions} جلسات أدراج لا تزال مفتوحة؛ أغلق جلسات الكاشيرية أولاً.` : '',
+    ...closeBlockers.map((b) => b.message),
+  ].filter(Boolean).join(' ');
   const expectedCashNum = Number(closeTotals?.expected_cash ?? preview?.expected_cash ?? NaN);
   const countedCashNum = actualCash.trim() === '' ? null : Number(actualCash.replace(',', '.'));
   const liveDifference =
     countedCashNum != null && Number.isFinite(countedCashNum) && Number.isFinite(expectedCashNum)
       ? countedCashNum - expectedCashNum
       : null;
-  const expectedIsNegative = Number.isFinite(expectedCashNum) && expectedCashNum < 0;
-  const needsCloseReasonUi =
-    expectedIsNegative || (liveDifference != null && liveDifference !== 0);
+  const expectedIsNegative = !isMultiRegister && Number.isFinite(expectedCashNum) && expectedCashNum < 0;
+  const needsCloseReasonUi = isMultiRegister
+    ? multiHasVariance
+    : (expectedIsNegative || (liveDifference != null && liveDifference !== 0));
 
   const parseNonNegativeMoney = (raw: string): number | null => {
     const trimmed = raw.trim();
@@ -252,10 +334,85 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
     return n;
   };
 
+  const handleSyncOfflineNow = async () => {
+    setSyncingOffline(true);
+    try {
+      await syncAll();
+      await refreshCloseData(() => true);
+    } finally {
+      setSyncingOffline(false);
+    }
+  };
+
+  const handleResolveInlineAdjustment = async (adj: RegisterReconciliationAdjustment) => {
+    const note = (adjustmentNotes[adj.id] ?? '').trim();
+    if (note.length < 3) {
+      setErrorMsg('أدخل ملاحظة المراجعة للتسوية المتأخرة (3 أحرف على الأقل)');
+      return;
+    }
+    setResolvingAdjId(adj.id);
+    setErrorMsg(null);
+    try {
+      await posRegistersAPI.resolveReconciliationAdjustment(adj.id, note, shift?.branch_id);
+      toast.success('تم اعتماد مراجعة التسوية');
+      await refreshCloseData(() => true);
+    } catch (err) {
+      setErrorMsg(normalizeApiError(err).message);
+    } finally {
+      setResolvingAdjId(null);
+    }
+  };
+
   const handleClose = async () => {
     if (!shift?.id) return;
     if (!canCloseShift) {
       setErrorMsg(closeBlockerMessage || 'لا يمكن إغلاق الوردية حالياً');
+      return;
+    }
+    if (!mutationContextIsCurrent()) {
+      setErrorMsg('تغير الفرع أو الحساب. أعد فتح النموذج قبل المحاولة.');
+      return;
+    }
+    if (isMultiRegister) {
+      if (multiHasVariance && !notes.trim()) {
+        setErrorMsg('أدخل سبب الفروقات المسجلة في جلسات الأدراج قبل إغلاق الوردية');
+        return;
+      }
+      setSubmitting(true);
+      setErrorMsg(null);
+      try {
+        await shiftsAPI.close(shift.id, {
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        });
+        const printRes = await printShiftSummaryForShift(shift.id);
+        const failedPrint = !printRes.ok;
+        if (failedPrint) {
+          setPrintFailed(true);
+          setClosedShiftId(shift.id);
+          toast.show(printRes.message || 'تم إغلاق الوردية، لكن فشلت الطباعة', 'warning');
+        } else {
+          toast.success('تم إغلاق الوردية وطباعة التقرير');
+        }
+        if (openNextShift && shift.branch_id && mutationContextIsCurrent()) {
+          try {
+            await shiftsAPI.open({ starting_cash: 0, opening_cash_source: 'zero' }, shift.branch_id);
+            toast.success('تم فتح وردية جديدة');
+          } catch (err) {
+            toast.show(normalizeApiError(err).message || 'فشل فتح الوردية التالية', 'warning');
+          }
+        }
+        onSuccess();
+        if (!failedPrint) onClose();
+      } catch (err) {
+        setErrorMsg(normalizeApiError(err).message);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (actualCash.trim() === '') {
+      setErrorMsg('أدخل النقدية الفعلية المعدودة في الدرج');
       return;
     }
     const amount = parseNonNegativeMoney(actualCash);
@@ -341,7 +498,11 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
         } else {
           try {
             await shiftsAPI.open(
-              { vault_id: vaultIdForNext, starting_cash: nextStart },
+              {
+                vault_id: vaultIdForNext,
+                starting_cash: nextStart,
+                opening_cash_source: nextStart > 0 ? 'retained_in_drawer' : 'zero',
+              },
               shift.branch_id,
             );
             toast.success('تم فتح وردية جديدة');
@@ -397,13 +558,65 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
           </View>
         ) : null}
         {(errorMsg || (!canCloseShift && closeBlockerMessage)) ? (
-          <View style={[styles.alertBox, { backgroundColor: c.shiftAlertBg, borderColor: c.shiftAlertBorder }]}>
+          <View style={[styles.alertBox, { backgroundColor: c.shiftAlertBg, borderColor: c.shiftAlertBorder, gap: spacing.xs }]}>
             <AppText style={{ ...textStart, color: c.shiftAlertFg, fontWeight: '700' }}>
               {errorMsg || closeBlockerMessage}
             </AppText>
+            {pendingOfflineCount > 0 ? (
+              <AppButton
+                title="مزامنة الطلبات المعلقة الآن"
+                size="sm"
+                variant="secondary"
+                loading={syncingOffline}
+                onPress={() => void handleSyncOfflineNow()}
+              />
+            ) : null}
           </View>
         ) : null}
-        {isAdmin && Number.isFinite(expectedCashNum) ? (
+        {isMultiRegister && multiRollup ? (
+          <ShiftSectionCard title="تجميع جلسات الأدراج المتعددة" icon="point-of-sale">
+            <ShiftKpiRow label="جلسات مفتوحة" value={String(multiOpenSessions)} tone={multiOpenSessions > 0 ? 'danger' : 'success'} />
+            <ShiftKpiRow label="إجمالي المتوقع" value={money(multiRollup.expected_cash ?? 0)} />
+            <ShiftKpiRow label="إجمالي المعدود" value={multiRollup.is_count_complete ? money(multiRollup.counted_cash ?? 0) : 'بانتظار إغلاق الجلسات'} />
+            <ShiftKpiRow label="إجمالي العجز" value={money(multiRollup.total_shortage ?? 0)} tone={Number(multiRollup.total_shortage ?? 0) > 0 ? 'danger' : 'default'} />
+            <ShiftKpiRow label="إجمالي الزيادة" value={money(multiRollup.total_overage ?? 0)} tone={Number(multiRollup.total_overage ?? 0) > 0 ? 'warning' : 'default'} />
+            <ShiftKpiRow label="صافي الفرق" value={money(multiNetVariance)} tone={multiNetVariance < 0 ? 'danger' : multiNetVariance > 0 ? 'warning' : 'success'} />
+            {(multiRollup.sessions ?? []).map((sess) => (
+              <View key={sess.uuid} style={{ paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.borderSubtle }}>
+                <AppText style={{ ...textStart, fontWeight: '700' }}>
+                  {sess.register?.code ?? 'درج'} · {sess.cashier?.name ?? 'كاشير'} ({sess.status === 'open' ? 'مفتوحة' : 'مغلقة'})
+                </AppText>
+                <AppText style={{ ...textStart, fontSize: 12, color: c.textMuted }}>
+                  متوقع {money(sess.expected_cash ?? 0)} · معدود {sess.status === 'open' ? '—' : money(sess.counted_cash ?? 0)} · فرق {sess.status === 'open' ? '—' : money(sess.effective_variance ?? sess.variance ?? 0)}
+                </AppText>
+              </View>
+            ))}
+          </ShiftSectionCard>
+        ) : null}
+        {isMultiRegister && openAdjustments.length > 0 ? (
+          <ShiftSectionCard title={`تسويات متأخرة قيد المراجعة (${openAdjustments.length})`} icon="fact-check">
+            {openAdjustments.map((adj) => (
+              <View key={adj.id} style={{ gap: spacing.xs, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.borderSubtle }}>
+                <AppText style={{ ...textStart, fontWeight: '700' }}>
+                  {adj.register?.code ?? 'درج'} · {money(adj.amount)} ({adj.reason ?? 'تسوية مزامنة متأخرة'})
+                </AppText>
+                <AppInput
+                  label="ملاحظة المراجعة *"
+                  value={adjustmentNotes[adj.id] ?? ''}
+                  onChangeText={(v) => setAdjustmentNotes((prev) => ({ ...prev, [adj.id]: v }))}
+                />
+                <AppButton
+                  title="اعتماد المراجعة"
+                  size="sm"
+                  variant="outline"
+                  loading={resolvingAdjId === adj.id}
+                  onPress={() => void handleResolveInlineAdjustment(adj)}
+                />
+              </View>
+            ))}
+          </ShiftSectionCard>
+        ) : null}
+        {!isMultiRegister && canViewDiscrepancy && Number.isFinite(expectedCashNum) ? (
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
             <MetricBlock
               label="المتوقع"
@@ -492,19 +705,21 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
 
         {!closedShiftId ? (
           <ShiftSectionCard title="بيانات الإغلاق" icon="edit-note">
-            <AppInput
-              label="النقدية الفعلية"
-              keyboardType="decimal-pad"
-              value={actualCash}
-              onChangeText={(v) => {
-                setActualCash(v);
-                if (shift?.drawer_ledger_enabled && depositFollowsActual && vaults.length > 0 && depositVaultId) {
-                  setDepositAmount(v);
-                }
-              }}
-              placeholder="0.00"
-            />
-            {shift?.drawer_ledger_enabled ? (
+            {!isMultiRegister ? (
+              <AppInput
+                label="النقدية الفعلية *"
+                keyboardType="decimal-pad"
+                value={actualCash}
+                onChangeText={(v) => {
+                  setActualCash(v);
+                  if (shift?.drawer_ledger_enabled && depositFollowsActual && vaults.length > 0 && depositVaultId) {
+                    setDepositAmount(v);
+                  }
+                }}
+                placeholder="0.00"
+              />
+            ) : null}
+            {!isMultiRegister && shift?.drawer_ledger_enabled ? (
               vaults.length > 0 ? (
                 <>
                   <AppText style={{ ...textStart, fontWeight: '700', marginTop: spacing.sm }}>
@@ -562,10 +777,10 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
                 <AppChip
                   label="نعم"
                   active={openNextShift}
-                  onPress={shift?.vault_id ? () => setOpenNextShift(true) : undefined}
+                  onPress={isMultiRegister || shift?.vault_id ? () => setOpenNextShift(true) : undefined}
                 />
               </View>
-              {openNextShift ? (
+              {openNextShift && !isMultiRegister ? (
                 <AppInput
                   label="نقدية افتتاح الوردية التالية"
                   keyboardType="decimal-pad"

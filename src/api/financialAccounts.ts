@@ -81,6 +81,44 @@ export type FinancialAccountUpdatePayload = {
   notes?: string | null;
 };
 
+export type CardSettlement = {
+  id: string;
+  branch_id: string;
+  clearing_financial_account_id: string;
+  bank_financial_account_id: string;
+  fee_financial_account_id?: string | null;
+  gross_amount: number | string;
+  fee_amount?: number | string | null;
+  difference_amount?: number | string | null;
+  net_bank_amount: number | string;
+  settlement_reference: string;
+  settlement_date: string;
+  notes?: string | null;
+  status?: string | null;
+  reversed_at?: string | null;
+  reversal_reason?: string | null;
+  clearing_account?: { id: string; name?: string | null } | null;
+  bank_account?: { id: string; name?: string | null } | null;
+  branch?: { id: string; name?: string | null } | null;
+  creator?: { id: number; name?: string | null } | null;
+  created_at?: string | null;
+};
+
+export type CardSettlementPayload = {
+  branch_id: string;
+  clearing_financial_account_id: string;
+  bank_financial_account_id: string;
+  fee_financial_account_id?: string | null;
+  gross_amount: number | string;
+  fee_amount?: number | string | null;
+  difference_amount?: number | string | null;
+  net_bank_amount?: number | string | null;
+  settlement_reference: string;
+  settlement_date: string;
+  notes?: string | null;
+  idempotency_key: string;
+};
+
 export const financialAccountsAPI = {
   list: (params?: ListParams) => get<FinancialAccount[]>('/financial-accounts', params),
   get: (id: string) => get<FinancialAccount>(`/financial-accounts/${id}`),
@@ -113,4 +151,10 @@ export const financialAccountsAPI = {
     post<FinancialAccountTransaction>(`/financial-accounts/${id}/adjust`, payload),
   transfer: (payload: { from_financial_account_id: string; to_financial_account_id: string; branch_id: string; amount: number | string; reference?: string; idempotency_key: string }) =>
     post<FinancialAccountTransaction>('/financial-accounts-transfer', payload),
+  cardSettlements: (params?: { branch_id?: string }) =>
+    get<CardSettlement[]>('/card-settlements', params),
+  createCardSettlement: (payload: CardSettlementPayload) =>
+    post<CardSettlement>('/card-settlements', payload),
+  reverseCardSettlement: (id: string, reason: string) =>
+    post<CardSettlement>(`/card-settlements/${id}/reverse`, { reason }),
 };

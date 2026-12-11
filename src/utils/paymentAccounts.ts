@@ -18,6 +18,11 @@ export type PosCashTargetContext = {
 
 const CUSTOMER_WALLET = 'wallet';
 const NO_ACCOUNT_METHODS = new Set(['wallet', 'credit', 'layaway']);
+const CARD_CLEARING_TYPES = new Set(['clearing', 'card_terminal']);
+
+export function isCardClearingAccount(account: Pick<FinancialAccount, 'account_type'>): boolean {
+  return CARD_CLEARING_TYPES.has(String(account.account_type || '').toLowerCase());
+}
 
 export function resolvePosCashTarget(input: {
   registerMode?: string | null;
@@ -62,7 +67,7 @@ function matchesCashAccount(
   if (cashTarget.mode === 'register_session_drawer') {
     return account.id === cashTarget.sessionDrawerAccountId;
   }
-  return !cashTarget.shiftVaultId || account.legacy_vault_id === cashTarget.shiftVaultId;
+  return Boolean(cashTarget.shiftVaultId) && account.legacy_vault_id === cashTarget.shiftVaultId;
 }
 
 export function availablePaymentAccounts(
@@ -70,11 +75,13 @@ export function availablePaymentAccounts(
   paymentMethod: string,
   cashTarget?: string | PosCashTargetContext | null,
 ): FinancialAccount[] {
+  if (paymentMethod === CUSTOMER_WALLET) return [];
   const resolvedCashTarget = normalizeCashTarget(cashTarget);
   return accounts.filter(
     (account) => account.payment_method === paymentMethod
       && account.is_active !== false
       && account.allow_sales !== false
+      && (paymentMethod !== 'card' || isCardClearingAccount(account))
       && (paymentMethod !== 'cash' || matchesCashAccount(account, resolvedCashTarget)),
   );
 }

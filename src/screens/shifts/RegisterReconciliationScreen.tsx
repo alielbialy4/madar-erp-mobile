@@ -7,6 +7,7 @@ import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton, AppInput, AppText as Text } from '@/components/ui';
 import { MadarSection } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
+import { useBranchStore } from '@/store/branchStore';
 import { normalizeApiError } from '@/utils/errors';
 import { money, numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
@@ -35,10 +36,17 @@ function directionLabel(direction?: string | null): string {
 export function RegisterReconciliationScreen({ navigation }: { navigation: any }) {
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
+  const activeBranch = useBranchStore((state) => state.activeBranch);
+  const viewMode = useBranchStore((state) => state.viewMode);
+  const isGlobalView = viewMode === 'global' || !activeBranch?.id;
   const canView = hasPermission(user, [
     'view_register_session_reconciliation',
     'access_admin_routes',
-    'manage_shifts',
+  ]);
+  const canResolve = hasPermission(user, [
+    'force_close_register_session',
+    'view_register_session_reconciliation',
+    'access_admin_routes',
   ]);
 
   const [items, setItems] = useState<RegisterReconciliationAdjustment[]>([]);
@@ -48,10 +56,10 @@ export function RegisterReconciliationScreen({ navigation }: { navigation: any }
   const [resolvingId, setResolvingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!canView) return;
+    if (!canView || isGlobalView || !activeBranch?.id) return;
     setLoading(true);
     try {
-      const data = await posRegistersAPI.listReconciliationAdjustments('open');
+      const data = await posRegistersAPI.listReconciliationAdjustments('open', undefined, activeBranch.id);
       setItems(data.items ?? []);
       setOpenCount(data.open_count ?? 0);
     } catch (err) {
@@ -59,16 +67,21 @@ export function RegisterReconciliationScreen({ navigation }: { navigation: any }
     } finally {
       setLoading(false);
     }
-  }, [canView, toast]);
+  }, [activeBranch?.id, canView, isGlobalView, toast]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const resolve = async (item: RegisterReconciliationAdjustment) => {
+    const trimmedNote = (notes[item.id] ?? '').trim();
+    if (trimmedNote.length < 3) {
+      toast.error('أدخل ملاحظة المراجعة (3 أحرف على الأقل)');
+      return;
+    }
     setResolvingId(item.id);
     try {
-      await posRegistersAPI.resolveReconciliationAdjustment(item.id, notes[item.id] || '');
+      await posRegistersAPI.resolveReconciliationAdjustment(item.id, trimmedNote, activeBranch?.id);
       toast.success('تمت مراجعة التسوية');
       await load();
     } catch (err) {
@@ -82,6 +95,14 @@ export function RegisterReconciliationScreen({ navigation }: { navigation: any }
     return (
       <ListScreenLayout title="مركز مراجعة التسويات" subtitle="مراجعة فروقات المزامنة المتأخرة" onBack={navigation.goBack}>
         <AppBanner tone="warning" message="تتطلب هذه الشاشة صلاحية متابعة جلسات الأدراج." />
+      </ListScreenLayout>
+    );
+  }
+
+  if (isGlobalView) {
+    return (
+      <ListScreenLayout title="مركز مراجعة التسويات" subtitle="مراجعة فروقات المزامنة المتأخرة" onBack={navigation.goBack}>
+        <AppBanner tone="info" message="اختر فرعاً محدداً من مبدّل الفروع لعرض واعتماد تسويات جلسات الأدراج." />
       </ListScreenLayout>
     );
   }
@@ -138,12 +159,14 @@ export function RegisterReconciliationScreen({ navigation }: { navigation: any }
                   placeholder="سبب القرار أو ملاحظة"
                   multiline
                 />
-                <AppButton
-                  title="اعتماد المراجعة"
-                  onPress={() => void resolve(item)}
-                  loading={resolvingId === item.id}
-                  disabled={resolvingId !== null && resolvingId !== item.id}
-                />
+                {canResolve ? (
+                  <AppButton
+                    title="اعتماد المراجعة"
+                    onPress={() => void resolve(item)}
+                    loading={resolvingId === item.id}
+                    disabled={(resolvingId !== null && resolvingId !== item.id) || (notes[item.id] ?? '').trim().length < 3}
+                  />
+                ) : null}
               </View>
             </MadarSection>
           );

@@ -27,6 +27,9 @@ import { createUuid } from '@/utils/uuid';
 import { todayLocalDateString } from '@/utils/dateLocal';
 import type { Product, ProductUnit } from '@/types/api';
 import { i18n } from '@/i18n';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
+import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 
 type PurchaseItem = {
   product_id: number;
@@ -112,6 +115,9 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
   const [paid, setPaid] = useState('0');
   const [paymentSources, setPaymentSources] = useState<PaymentSource[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
+  const [drawerSessionId, setDrawerSessionId] = useState('');
+  const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [drawerBlocked, setDrawerBlocked] = useState(false);
 
   const [productQuery, setProductQuery] = useState('');
   const [productResults, setProductResults] = useState<Record<string, unknown>[]>([]);
@@ -352,12 +358,16 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
     if (submitLockRef.current || submitting) return;
     if (isGlobalView && !effectiveBranchId) { setErrorMsg('اختر الفرع'); void hapticError(); return; }
     if (!selectedSupplier) { setErrorMsg('اختر المورد'); void hapticError(); return; }
+    if (!selectedWarehouse) { setErrorMsg('اختر المخزن'); void hapticError(); return; }
     if (items.length === 0) { setErrorMsg('أضف صنفاً واحداً على الأقل'); void hapticError(); return; }
     if (items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) { setErrorMsg('يجب أن تكون الكمية أكبر من صفر'); void hapticError(); return; }
     if (items.some((item) => !Number.isFinite(item.cost_price) || item.cost_price <= 0)) { setErrorMsg('يجب أن يكون سعر التكلفة أكبر من صفر'); void hapticError(); return; }
     if (items.some((item) => item.track_expiry && !String(item.expiry_date ?? '').trim())) { setErrorMsg('أدخل تاريخ الصلاحية للأصناف التي تتبع الصلاحية'); void hapticError(); return; }
     if (paidAmount > total + 0.0001) { setErrorMsg('لا يمكن أن يتجاوز المدفوع إجمالي الشراء'); void hapticError(); return; }
     if (paidAmount > 0 && !paymentAccountId) { setErrorMsg('اختر حساب الدفع للدفعة المقدمة'); void hapticError(); return; }
+    const selectedPaymentSource = paymentSources.find((source) => String(source.id) === paymentAccountId);
+    const usesDrawer = paidAmount > 0 && isCashDrawerPaymentSource(selectedPaymentSource);
+    if (usesDrawer && drawerBlocked) { setErrorMsg('اختر جلسة درج مفتوحة للصرف من درج النقدية'); void hapticError(); return; }
     submitLockRef.current = true;
     if (!clientUuidRef.current) {
       clientUuidRef.current = createUuid();
@@ -365,6 +375,7 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
     setSubmitting(true);
     setErrorMsg(null);
     try {
+      const sessionFields = usesDrawer ? await registerMoneyContextFromSession(drawerSession) : {};
       const payload: PurchasePayload = {
         client_uuid: clientUuidRef.current,
         supplier_id: Number(selectedSupplier.id),
@@ -386,9 +397,10 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
         paid: paidAmount,
         ...(paidAmount > 0 && paymentAccountId ? {
           financial_account_id: paymentAccountId,
-          ...(paymentSources.find((source) => String(source.id) === paymentAccountId)?.branch_id
-            ? { payment_branch_id: paymentSources.find((source) => String(source.id) === paymentAccountId)?.branch_id }
+          ...(selectedPaymentSource?.branch_id
+            ? { payment_branch_id: selectedPaymentSource.branch_id }
             : effectiveBranchId ? { payment_branch_id: effectiveBranchId } : {}),
+          ...sessionFields,
         } : {}),
         ...(notes ? { notes } : {}),
         ...(selectedWarehouse ? { warehouse_id: selectedWarehouse } : {}),
@@ -579,16 +591,31 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
               }}
             />
             {paidAmount > 0 ? (
-              <AppPicker
-                label="حساب دفع الدفعة المقدمة"
-                value={paymentAccountId}
-                options={paymentSources.map((source) => ({
-                  label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
-                  value: String(source.id),
-                }))}
-                onChange={(value) => setPaymentAccountId(value ?? '')}
-                placeholder="اختر حساب الدفع"
-              />
+              <>
+                <AppPicker
+                  label="حساب دفع الدفعة المقدمة"
+                  value={paymentAccountId}
+                  options={paymentSources.map((source) => ({
+                    label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
+                    value: String(source.id),
+                  }))}
+                  onChange={(value) => setPaymentAccountId(value ?? '')}
+                  placeholder="اختر حساب الدفع"
+                />
+                {isCashDrawerPaymentSource(paymentSources.find((source) => String(source.id) === paymentAccountId)) ? (
+                  <RegisterDrawerSessionPicker
+                    visible={paidAmount > 0}
+                    required
+                    branchId={effectiveBranchId ?? null}
+                    value={drawerSessionId}
+                    onChange={(sid, session) => {
+                      setDrawerSessionId(sid);
+                      setDrawerSession(session);
+                    }}
+                    onAvailabilityChange={({ requiredBlocked }) => setDrawerBlocked(requiredBlocked)}
+                  />
+                ) : null}
+              </>
             ) : null}
             <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline />
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}

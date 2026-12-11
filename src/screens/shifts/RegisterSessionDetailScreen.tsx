@@ -131,13 +131,12 @@ export function RegisterSessionDetailScreen({
   const activeBranchId = useBranchStore((state) => state.activeBranch?.id);
   const effectiveBranchId = route.params.branchId ?? activeBranchId ?? undefined;
   const canView = hasPermission(user, [
+    'view_register_sessions',
     'view_register_session_reconciliation',
     'access_admin_routes',
-    'manage_shifts',
   ]);
   const canForceClose = hasPermission(user, [
     'force_close_register_session',
-    'manage_shifts',
     'access_admin_routes',
   ]);
   const sessionId = route.params.id;
@@ -168,7 +167,12 @@ export function RegisterSessionDetailScreen({
       toast.error('أدخل سبب الإغلاق القسري (3 أحرف على الأقل)');
       return;
     }
-    const countedNum = Number((forceCountedCash || '0').replace(',', '.'));
+    const rawCounted = forceCountedCash.trim().replace(',', '.');
+    if (rawCounted === '') {
+      toast.error('أدخل النقد المعدود الفعلي (أدخل 0 إذا كان الدرج فارغاً)');
+      return;
+    }
+    const countedNum = Number(rawCounted);
     if (!Number.isFinite(countedNum) || countedNum < 0) {
       toast.error('أدخل النقد المعدود بشكل صحيح');
       return;
@@ -256,14 +260,7 @@ export function RegisterSessionDetailScreen({
                 title="إغلاق قسري للجلسة (صلاحية المدير)"
                 variant="danger"
                 onPress={() => {
-                  setForceCountedCash(
-                    String(
-                      session?.current_expected_cash ??
-                        session?.expected_cash ??
-                        session?.opening_cash ??
-                        '0',
-                    ),
-                  );
+                  setForceCountedCash('');
                   setForceReason('');
                   setForceCloseOpen(true);
                 }}

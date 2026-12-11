@@ -335,19 +335,26 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             emptyCtaLabel="إضافة عميل"
             onEmptyCta={() => setOpen(true)}
             keyExtractor={(item) => String(item.id)}
-            renderItem={({ item }) => (
-              <EntityRow
-                primary={item.name}
-                secondary={item.phone ?? item.primary_phone ?? undefined}
-                meta={`المحفظة ${item.wallet_balance != null ? money(item.wallet_balance) : '—'} · نقاط ${item.points_balance ?? 0}`}
-                amount={item.wallet_balance != null ? item.wallet_balance : undefined}
-                currency="ج.م"
-                badgeLabel={`${item.orders_count ?? item.sales_count ?? 0} طلب`}
-                badgeTone="neutral"
-                selected={tablet && selectedId === item.id}
-                onPress={() => openCustomer(item)}
-              />
-            )}
+            renderItem={({ item }) => {
+              const debtVal = Number(item.debt ?? 0);
+              return (
+                <EntityRow
+                  primary={item.name}
+                  secondary={item.phone ?? item.primary_phone ?? undefined}
+                  meta={[
+                    debtVal > 0.005 ? `مديونية ${money(debtVal)}` : null,
+                    `المحفظة ${item.wallet_balance != null ? money(item.wallet_balance) : '—'}`,
+                    `نقاط ${item.points_balance ?? 0}`,
+                  ].filter(Boolean).join(' · ')}
+                  amount={debtVal > 0.005 ? debtVal : (item.wallet_balance != null ? item.wallet_balance : undefined)}
+                  currency="ج.م"
+                  badgeLabel={debtVal > 0.005 ? `مدين · ${item.orders_count ?? item.sales_count ?? 0} طلب` : `${item.orders_count ?? item.sales_count ?? 0} طلب`}
+                  badgeTone={debtVal > 0.005 ? 'danger' : 'neutral'}
+                  selected={tablet && selectedId === item.id}
+                  onPress={() => openCustomer(item)}
+                />
+              );
+            }}
           />
         }
         detail={

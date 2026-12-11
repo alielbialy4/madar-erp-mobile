@@ -85,7 +85,7 @@ export function RefundsScreen({
     activeBranchId ? String(activeBranchId) : branches[0]?.id ? String(branches[0].id) : '',
   );
   const branchId = activeBranchId ?? (globalBranchId || undefined);
-  const canVoid = can(['void_receipt', 'access_admin_routes']);
+  const canVoid = can(['void_receipt', 'refund_to_original_account', 'access_admin_routes']);
 
   useEffect(() => {
     if (!activeBranchId && !globalBranchId && branches[0]?.id) {

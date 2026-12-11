@@ -94,10 +94,14 @@ export function FinancialValue({
         : undefined;
 
   const numericForFormat = showSign && Number.isFinite(parsed) ? Math.abs(parsed) : parsed;
+  const hasFraction = Number.isFinite(numericForFormat) && Math.abs(Math.round(numericForFormat * 100) % 100) > 0;
   const display = isUnavailable
     ? unavailableLabel
     : Number.isFinite(numericForFormat)
-      ? numericForFormat.toLocaleString('en-US', { maximumFractionDigits: 2 })
+      ? numericForFormat.toLocaleString('en-US', {
+          minimumFractionDigits: hasFraction ? 2 : 0,
+          maximumFractionDigits: 2,
+        })
       : String(amount);
 
   const normalizedCurrency = !isUnavailable && currency ? normalizeCurrencyLabel(currency) : undefined;

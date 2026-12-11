@@ -118,6 +118,10 @@ export function AppCalendarGrid({
 
   const prevIcon = isRtl ? 'chevron-right' : 'chevron-left';
   const nextIcon = isRtl ? 'chevron-left' : 'chevron-right';
+  const prevMonthLabel =
+    language === 'fr' ? 'Mois précédent' : language === 'en' ? 'Previous month' : 'الشهر السابق';
+  const nextMonthLabel =
+    language === 'fr' ? 'Mois suivant' : language === 'en' ? 'Next month' : 'الشهر التالي';
   const hasCompleteMultiDayRange =
     mode === 'range' && Boolean(rangeFrom && rangeTo && rangeFrom !== rangeTo);
 
@@ -126,7 +130,7 @@ export function AppCalendarGrid({
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel={prevMonthLabel}
           onPress={() => stepMonth(-1)}
           style={({ pressed }) => [
             styles.navBtn,
@@ -165,7 +169,7 @@ export function AppCalendarGrid({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next month"
+          accessibilityLabel={nextMonthLabel}
           onPress={() => stepMonth(1)}
           style={({ pressed }) => [
             styles.navBtn,

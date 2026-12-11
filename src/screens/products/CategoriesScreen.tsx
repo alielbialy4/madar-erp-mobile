@@ -111,8 +111,7 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
         filters={filters}
         onFiltersChange={setFilters}
         onOpenFilters={isTablet ? undefined : () => setFiltersOpen(true)}
-        canManage={canManage && !isTablet}
-        onAdd={!isTablet && canManage ? heroProps.onAdd : undefined}
+        canManage={false}
       />
     </View>
   );

@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from '
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
+import { tu } from '@/i18n/tu';
 import { useColors } from '@/hooks/useColors';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { elevation } from '@/constants/elevation';
@@ -205,7 +206,7 @@ export function AppButton({
     <Animated.View style={[animatedStyle, fullWidth && styles.fullWidth]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityLabel={tu(accessibilityLabel ?? title)}
         accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
         hitSlop={size === 'sm' ? 5 : 0}
         onPress={isDisabled ? undefined : handlePress}

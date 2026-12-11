@@ -16,6 +16,7 @@ import {
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useLocaleStore } from '@/store/localeStore';
 import { useThemeStore } from '@/store/themeStore';
 import { hasFeature, hasPermission } from '@/utils/permissions';
 import { buildMobileSidebarMenu, type MobileSidebarMenuItem } from '@/navigation/buildSidebarMenu';
@@ -39,26 +40,32 @@ function getSidebarCopy(lang: string) {
     return {
       globalScope: 'Vue globale',
       branchScope: 'Exploitation succursale',
+      globalHint: 'Sélectionnez une succursale en haut pour afficher Caisse, Quarts et Cuisine.',
       searchPlaceholder: 'Filtrer les modules...',
       noMatches: 'Aucun module correspondant',
       defaultUser: 'Utilisateur',
+      langSwitch: 'Changer de langue',
     };
   }
   if (lang.startsWith('en')) {
     return {
       globalScope: 'Global View',
       branchScope: 'Branch Operations',
+      globalHint: 'Select a branch above to unlock POS, Shifts, Dining, and Kitchen.',
       searchPlaceholder: 'Filter modules...',
       noMatches: 'No matching modules',
       defaultUser: 'User',
+      langSwitch: 'Switch language',
     };
   }
   return {
     globalScope: 'عرض عام — جميع الفروع',
     branchScope: 'تشغيل الفرع',
+    globalHint: 'اختر فرعًا من الأعلى لإظهار نقطة البيع والورديات والصالة والمطبخ.',
     searchPlaceholder: 'ابحث في الوحدات...',
     noMatches: 'لا توجد وحدات مطابقة',
     defaultUser: 'المستخدم',
+    langSwitch: 'تغيير اللغة',
   };
 }
 
@@ -78,8 +85,11 @@ export function SidebarPanel({
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
+  const setLanguage = useLocaleStore((s) => s.setLanguage);
   const isSuperAdmin = Boolean(user?.is_super_admin);
   const language = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const langCode: 'ar' | 'en' | 'fr' = language.startsWith('fr') ? 'fr' : language.startsWith('en') ? 'en' : 'ar';
+  const nextLanguage: 'ar' | 'en' | 'fr' = langCode === 'ar' ? 'en' : langCode === 'en' ? 'fr' : 'ar';
   const copy = useMemo(() => getSidebarCopy(language), [language]);
 
   const menu = useMemo(
@@ -227,6 +237,15 @@ export function SidebarPanel({
         ) : null}
       </View>
 
+      {viewMode === 'global' ? (
+        <View style={styles.scopeHint}>
+          <AppIcon name="info" size={13} color={accent} />
+          <Text style={[styles.scopeHintText, { color: muted }]} numberOfLines={2}>
+            {copy.globalHint}
+          </Text>
+        </View>
+      ) : null}
+
       {/* Navigation Tree */}
       <ScrollView
         style={styles.scroll}
@@ -290,6 +309,15 @@ export function SidebarPanel({
             onPress={() => handleNavigate({ kind: 'more', screen: 'Settings' })}
           />
           <FooterIcon
+            icon="translate"
+            badge={langCode.toUpperCase()}
+            fg={fg}
+            accessibilityLabel={`${copy.langSwitch} (${nextLanguage.toUpperCase()})`}
+            onPress={() => {
+              void setLanguage(nextLanguage);
+            }}
+          />
+          <FooterIcon
             icon={theme === 'dark' ? 'light-mode' : 'dark-mode'}
             fg={fg}
             accessibilityLabel={t('header.theme')}
@@ -323,12 +351,14 @@ export function SidebarPanel({
 
 function FooterIcon({
   icon,
+  badge,
   fg,
   danger = false,
   onPress,
   accessibilityLabel,
 }: {
   icon: string;
+  badge?: string;
   fg: string;
   danger?: boolean;
   onPress: () => void;
@@ -353,7 +383,14 @@ function FooterIcon({
         },
       ]}
     >
-      <AppIcon name={icon} size={17} color={fg} />
+      <View style={{ ...flexRow, alignItems: 'center', gap: 3 }}>
+        <AppIcon name={icon} size={16} color={fg} />
+        {badge ? (
+          <Text translate={false} style={{ color: fg, fontSize: 10, fontFamily: fonts.bold }}>
+            {badge}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -440,8 +477,28 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.xxl + spacing.md,
     paddingTop: spacing.xs,
+  },
+  scopeHint: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    backgroundColor: SIDEBAR_FOOTER_BTN_BG,
+    borderWidth: 1,
+    borderColor: SIDEBAR_BORDER,
+  },
+  scopeHintText: {
+    ...textStart,
+    flex: 1,
+    fontSize: 10.5,
+    lineHeight: 15,
+    fontFamily: fonts.regular,
   },
   emptyText: {
     ...textStart,

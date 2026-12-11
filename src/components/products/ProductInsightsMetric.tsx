@@ -73,7 +73,10 @@ export function ProductInsightsMetric({
     <View style={styles.card}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.valueRow}>
-        <Text style={[styles.value, { color: valueColor }, kind === 'money' || kind === 'qty' ? textLtr : undefined]}>
+        <Text
+          numeric={kind === 'money' || kind === 'qty' || kind === 'percent' || kind === 'count'}
+          style={[styles.value, { color: valueColor }]}
+        >
           {value}
         </Text>
         {unit ? <AppBadge label={unit} tone={badgeTone(kind, tone)} /> : null}
@@ -81,7 +84,7 @@ export function ProductInsightsMetric({
       {subValue ? (
         <View style={styles.subRow}>
           <Text style={styles.subLabel}>{subKind === 'money' ? 'الإجمالي' : 'ملاحظة'}</Text>
-          <Text style={[styles.subValue, subKind === 'money' ? textLtr : undefined]}>{subValue}</Text>
+          <Text numeric={subKind === 'money'} style={styles.subValue}>{subValue}</Text>
         </View>
       ) : null}
     </View>
@@ -91,10 +94,10 @@ export function ProductInsightsMetric({
 function createStyles(c: ReturnType<typeof useColors>, compact?: boolean) {
   return StyleSheet.create({
     card: {
-      gap: spacing.xs,
-      padding: compact ? spacing.sm : spacing.md,
-      borderRadius: radius.lg,
-      backgroundColor: c.surfaceMuted,
+      gap: 4,
+      padding: compact ? spacing.md : spacing.lg,
+      borderRadius: radius.card,
+      backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.borderSubtle,
       minWidth: 0,

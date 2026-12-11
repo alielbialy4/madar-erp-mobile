@@ -12,6 +12,7 @@ export type DenseRowProps = {
   primary: string;
   secondary?: string;
   meta?: string;
+  inlineStatus?: React.ReactNode;
   leading?: React.ReactNode;
   status?: React.ReactNode;
   trailing?: React.ReactNode;
@@ -27,6 +28,7 @@ export function DenseRow({
   primary,
   secondary,
   meta,
+  inlineStatus,
   leading,
   status,
   trailing,
@@ -64,10 +66,15 @@ export function DenseRow({
         <AppText style={[textStyle('rowPrimary'), { color: c.text }]} numberOfLines={1}>
           {primary}
         </AppText>
-        {secondary ? (
-          <AppText style={[textStyle('rowSecondary'), { color: c.textMuted }]} numberOfLines={2}>
-            {secondary}
-          </AppText>
+        {inlineStatus || secondary ? (
+          <View style={styles.secondaryLine}>
+            {inlineStatus}
+            {secondary ? (
+              <AppText style={[textStyle('rowSecondary'), { color: c.textMuted, flexShrink: 1 }]} numberOfLines={2}>
+                {secondary}
+              </AppText>
+            ) : null}
+          </View>
         ) : null}
         {meta ? (
           <AppText style={[textStyle('metadata'), { color: c.textCaption }]} numberOfLines={1}>
@@ -100,5 +107,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 3,
   },
   body: { flex: 1, gap: 2, minWidth: 0 },
+  secondaryLine: { ...flexRow, alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs + 2 },
   trailing: { alignItems: 'flex-end', gap: 2, flexShrink: 0 },
 });

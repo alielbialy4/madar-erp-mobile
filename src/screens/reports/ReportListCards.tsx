@@ -92,7 +92,7 @@ function ReportDataRow({
                 numeric={isNumeric}
                 style={[
                   styles.value,
-                  isNumeric ? textLtr : textStart,
+                  textStart,
                   isNegative && { color: c.danger },
                 ]}
                 numberOfLines={2}

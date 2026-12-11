@@ -284,6 +284,43 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
     navigation.navigate('CustomerDetail', { id: item.id, name: item.name });
   };
 
+  useEffect(() => {
+    if (!tablet || items.length === 0) return;
+    if (selectedId == null || !items.some((it) => String(it.id) === String(selectedId))) {
+      setSelectedId(items[0].id);
+      setSelectedName(items[0].name);
+    }
+  }, [tablet, items, selectedId]);
+
+  const langPrefix = (t('Language') === 'Language' ? 'en' : t('Language') === 'Langue' ? 'fr' : 'ar');
+  const rowLabels =
+    langPrefix === 'fr'
+      ? {
+          debt: 'Dette',
+          wallet: 'Portefeuille',
+          points: 'pts',
+          debtor: 'Débiteur',
+          ordersText: (n: number) => `${n} cmd`,
+          addCustomer: 'Ajouter un client',
+        }
+      : langPrefix === 'en'
+        ? {
+            debt: 'Debt',
+            wallet: 'Wallet',
+            points: 'pts',
+            debtor: 'Debtor',
+            ordersText: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'}`,
+            addCustomer: 'Add customer',
+          }
+        : {
+            debt: 'مديونية',
+            wallet: 'المحفظة',
+            points: 'نقاط',
+            debtor: 'مدين',
+            ordersText: (n: number) => `${n} طلب`,
+            addCustomer: 'إضافة عميل',
+          };
+
   return (
     <ListScreenLayout
       title="العملاء"
@@ -297,7 +334,7 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
       }}
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
-      fab={{ onPress: () => setOpen(true), label: 'إضافة عميل' }}
+      fab={{ onPress: () => setOpen(true), label: rowLabels.addCustomer }}
       hero={{
         eyebrow: 'العملاء',
         title: 'العملاء',
@@ -309,12 +346,12 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
       <View style={{ ...flexRow, gap: spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
         <AppButton
           title={activeFilterCount > 0 ? `${t('customers.list.filter.title')} (${activeFilterCount})` : t('customers.list.filter.title')}
-          variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+          variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
           size="sm"
           onPress={() => setFiltersOpen(true)}
         />
         {activeFilterCount > 0 ? (
-          <AppButton title={t('Clear')} variant="outline" size="sm" onPress={clearFilters} />
+          <AppButton title={t('Clear')} variant="secondary" size="sm" onPress={clearFilters} />
         ) : null}
       </View>
       <MasterDetailLayout
@@ -337,18 +374,19 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             keyExtractor={(item) => String(item.id)}
             renderItem={({ item }) => {
               const debtVal = Number(item.debt ?? 0);
+              const ordersCount = item.orders_count ?? item.sales_count ?? 0;
               return (
                 <EntityRow
                   primary={item.name}
                   secondary={item.phone ?? item.primary_phone ?? undefined}
                   meta={[
-                    debtVal > 0.005 ? `مديونية ${money(debtVal)}` : null,
-                    `المحفظة ${item.wallet_balance != null ? money(item.wallet_balance) : '—'}`,
-                    `نقاط ${item.points_balance ?? 0}`,
+                    debtVal > 0.005 ? `${rowLabels.debt} ${money(debtVal)}` : null,
+                    `${rowLabels.wallet} ${item.wallet_balance != null ? money(item.wallet_balance) : '—'}`,
+                    `${rowLabels.points} ${item.points_balance ?? 0}`,
                   ].filter(Boolean).join(' · ')}
                   amount={debtVal > 0.005 ? debtVal : (item.wallet_balance != null ? item.wallet_balance : undefined)}
                   currency="ج.م"
-                  badgeLabel={debtVal > 0.005 ? `مدين · ${item.orders_count ?? item.sales_count ?? 0} طلب` : `${item.orders_count ?? item.sales_count ?? 0} طلب`}
+                  badgeLabel={debtVal > 0.005 ? `${rowLabels.debtor} · ${rowLabels.ordersText(Number(ordersCount))}` : rowLabels.ordersText(Number(ordersCount))}
                   badgeTone={debtVal > 0.005 ? 'danger' : 'neutral'}
                   selected={tablet && selectedId === item.id}
                   onPress={() => openCustomer(item)}

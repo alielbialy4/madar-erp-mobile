@@ -7,6 +7,7 @@ import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useLocaleStore } from '@/store/localeStore';
 import { REPORT_GROUPS, listReportHubItems } from '@/reports/reportDefinitions';
+import { localizeReportGroupTitle, localizeReportHubCopy } from '@/reports/reportHubLocalization';
 import type { ReportGroupId, ReportId } from '@/reports/types';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
@@ -60,6 +61,10 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
             targetsSub: 'Suivi et configuration des objectifs mensuels par succursale',
             legacyTitle: 'Rapports classiques',
             legacySub: 'Ventes, achats, clients, fournisseurs, paiements et stocks',
+            lockedTitle: 'Les rapports ne sont pas activés dans votre forfait actuel',
+            lockedText: 'Vérifiez votre abonnement ou contactez l’administrateur du compte.',
+            noMatchesTitle: 'Aucun rapport correspondant',
+            noMatchesText: 'Modifiez votre recherche ou vérifiez vos autorisations.',
           }
         : language === 'en'
           ? {
@@ -81,6 +86,10 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
               targetsSub: 'Track and configure monthly sales targets across branches',
               legacyTitle: 'Classic Reports',
               legacySub: 'Sales, purchases, customers, suppliers, payments, and inventory',
+              lockedTitle: 'Reports are not enabled on your current plan',
+              lockedText: 'Review your subscription plan or contact the account owner to enable reports.',
+              noMatchesTitle: 'No matching reports',
+              noMatchesText: 'Adjust your search query or verify report permissions.',
             }
           : {
               title: 'مركز التقارير',
@@ -101,6 +110,10 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
               targetsSub: 'متابعة وإدارة الأهداف الشهرية للمبيعات حسب الفرع',
               legacyTitle: 'التقارير الكلاسيكية',
               legacySub: 'مبيعات ومشتريات وعملاء وموردون ومدفوعات ومخزون',
+              lockedTitle: 'ميزة التقارير غير مفعّلة في الباقة الحالية',
+              lockedText: 'راجع إعدادات الباقة أو تواصل مع مسؤول الحساب لتفعيل التقارير.',
+              noMatchesTitle: 'لا توجد تقارير مطابقة',
+              noMatchesText: 'غيّر عبارة البحث أو راجع صلاحية عرض التقارير.',
             },
     [language],
   );
@@ -116,14 +129,28 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return listReportHubItems().filter((item) => {
-      if (!can(item.permission)) return false;
-      if (!canAll(item.allOfPermissions)) return false;
-      if (item.feature && !hasFeature(item.feature)) return false;
-      if (!q) return true;
-      return item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q);
-    });
-  }, [can, canAll, hasFeature, query]);
+    return listReportHubItems()
+      .map((item) => {
+        const localized = localizeReportHubCopy(item.id, item.title, item.description, language);
+        return {
+          ...item,
+          displayTitle: localized.title,
+          displayDescription: localized.description,
+        };
+      })
+      .filter((item) => {
+        if (!can(item.permission)) return false;
+        if (!canAll(item.allOfPermissions)) return false;
+        if (item.feature && !hasFeature(item.feature)) return false;
+        if (!q) return true;
+        return (
+          item.displayTitle.toLowerCase().includes(q) ||
+          item.displayDescription.toLowerCase().includes(q) ||
+          item.title.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q)
+        );
+      });
+  }, [can, canAll, hasFeature, language, query]);
 
   const openReport = (id: ReportId) => {
     const next = [id, ...recent.filter((recentId) => recentId !== id)].slice(0, 6);
@@ -145,16 +172,19 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
   };
 
   const grouped = useMemo(() => {
-    const map = new Map<ReportGroupId, HubItem[]>();
+    const map = new Map<ReportGroupId, typeof items>();
     for (const group of REPORT_GROUPS) map.set(group.id, []);
     for (const item of items) map.set(item.group, [...(map.get(item.group) ?? []), item]);
-    return REPORT_GROUPS.map((group) => ({ group, items: map.get(group.id) ?? [] })).filter(
+    return REPORT_GROUPS.map((group) => ({
+      group: { ...group, displayTitle: localizeReportGroupTitle(group.id, group.title, language) },
+      items: map.get(group.id) ?? [],
+    })).filter(
       (entry) => entry.items.length > 0,
     );
-  }, [items]);
+  }, [items, language]);
 
   const recentItems = useMemo(
-    () => recent.map((id) => items.find((item) => item.id === id)).filter(Boolean) as HubItem[],
+    () => recent.map((id) => items.find((item) => item.id === id)).filter(Boolean) as typeof items,
     [items, recent],
   );
 
@@ -236,8 +266,8 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
       <AppScreen title={copy.title} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}>
         <View style={styles.empty}>
           <AppIcon name="lock-outline" size={28} color={c.textCaption} weight="duotone" />
-          <AppText style={styles.emptyTitle}>ميزة التقارير غير مفعّلة في الباقة الحالية</AppText>
-          <AppText style={styles.emptyText}>راجع إعدادات الباقة أو تواصل مع مسؤول الحساب لتفعيل التقارير.</AppText>
+          <AppText translate={false} style={styles.emptyTitle}>{copy.lockedTitle}</AppText>
+          <AppText translate={false} style={styles.emptyText}>{copy.lockedText}</AppText>
         </View>
       </AppScreen>
     );
@@ -284,8 +314,8 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
                     ]}
                   >
                     <AppIcon name="history" size={14} color={c.accent} />
-                    <AppText style={styles.recentLabel} numberOfLines={1}>
-                      {item.title}
+                    <AppText translate={false} style={styles.recentLabel} numberOfLines={1}>
+                      {item.displayTitle}
                     </AppText>
                   </Pressable>
                 ))}
@@ -316,15 +346,15 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
           {grouped.map(({ group, items: groupItems }) => (
             <MadarSection
               key={group.id}
-              title={group.title}
+              title={group.displayTitle}
               action={<AppBadge label={String(groupItems.length)} tone="neutral" />}
             >
               <MadarSurface padded={false}>
                 {groupItems.map((item, index) => (
                   <DenseRow
                     key={item.id}
-                    primary={item.title}
-                    secondary={item.description}
+                    primary={item.displayTitle}
+                    secondary={item.displayDescription}
                     height={rowHeight.entity}
                     showDivider={index < groupItems.length - 1}
                     leading={<RowIcon name={item.icon} />}
@@ -338,8 +368,8 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
           {!items.length && !specializedTracks.length ? (
             <View style={styles.empty}>
               <AppIcon name="search-off" size={28} color={c.textCaption} weight="duotone" />
-              <AppText style={styles.emptyTitle}>لا توجد تقارير مطابقة</AppText>
-              <AppText style={styles.emptyText}>غيّر عبارة البحث أو راجع صلاحية عرض التقارير.</AppText>
+              <AppText translate={false} style={styles.emptyTitle}>{copy.noMatchesTitle}</AppText>
+              <AppText translate={false} style={styles.emptyText}>{copy.noMatchesText}</AppText>
             </View>
           ) : null}
         </ScrollView>

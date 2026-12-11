@@ -50,16 +50,10 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
 
   const fetchData = useCallback(async () => {
     if (!shiftId) return;
-    if (!branchId) {
-      setError(BRANCH_REQUIRED_AR);
-      setData(null);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      const res = await shiftsAPI.getSummary(shiftId, { branch_id: branchId });
+      const res = await shiftsAPI.getSummary(shiftId, branchId ? { branch_id: branchId } : undefined);
       const raw = extractData<Record<string, unknown>>(res);
       if (raw) {
         setData(normalizeShiftSummary(raw));
@@ -104,7 +98,7 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
       onClose={onClose}
       title="ملخص الوردية"
       subtitle="نظرة سريعة على أداء الوردية الحالية"
-      size="fullscreen"
+      size="form"
     >
       {!shiftId ? (
         <AppText style={textStart}>لا توجد وردية محددة.</AppText>

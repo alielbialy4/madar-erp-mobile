@@ -548,7 +548,7 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
       onClose={onClose}
       title="إغلاق الوردية"
       subtitle="أدخل النقد الفعلي وأكمل إغلاق الوردية"
-      size="fullscreen"
+      size="form"
     >
       <View style={styles.content}>
         {shift?.shift_no != null ? (

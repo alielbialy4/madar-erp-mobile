@@ -117,11 +117,23 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const showSubtitle = density === 'pill' && width >= 1320;
   const iconOnly = density === 'icon';
   const compactPhonePill = density === 'pill' && width < 520;
-  const pillWidth =
+  const mediumPhonePill = density === 'pill' && width < 415;
+  const ultraCompactPill = density === 'pill' && width < 360;
+  const pillMaxWidth =
+    density === 'pill'
+      ? ultraCompactPill
+        ? 114
+        : mediumPhonePill
+          ? 132
+          : compactPhonePill
+            ? 172
+            : 280
+      : undefined;
+  const pillMinWidth =
     density === 'pill'
       ? compactPhonePill
-        ? Math.min(156, Math.max(116, Math.round(width * 0.36)))
-        : Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.16)))
+        ? 0
+        : 144
       : undefined;
 
   const user = useAuthStore((s) => s.user);
@@ -240,7 +252,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
           <AppText style={[styles.pillTitle, { color: c.text }]} numberOfLines={1}>
             {branchName}
           </AppText>
-          {branchCode && !compactPhonePill ? (
+          {branchCode && width >= 1220 ? (
             <View style={[styles.codeChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
               <AppText style={[styles.codeChipText, { color: c.textMuted }]} numberOfLines={1}>
                 {branchCode}
@@ -266,7 +278,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
 
   const pillStyle = [
     iconOnly ? styles.iconPill : styles.pill,
-    !iconOnly && pillWidth ? { width: pillWidth } : null,
+    !iconOnly && pillMaxWidth ? { maxWidth: pillMaxWidth, minWidth: pillMinWidth } : null,
     !iconOnly && showSubtitle ? styles.pillTwoLine : styles.pillSingleLine,
     {
       backgroundColor: isGlobal ? c.softPrimary : c.surfaceMuted,

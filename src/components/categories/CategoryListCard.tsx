@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { AppBadge, AppIcon } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
+import { useLocaleStore } from '@/store/localeStore';
 import { resolveMediaUrl } from '@/utils/media';
 import { numberText } from '@/utils/format';
 import { chevronForwardIcon } from '@/utils/rtl';
@@ -26,12 +27,22 @@ type Props = {
 
 export function CategoryListCard({ category, canManage, onPress, onEdit, variant = 'compact' }: Props) {
   const c = useColors();
+  const language = useLocaleStore((s) => s.language);
   const styles = useMemo(() => createCategoryStyles(c), [c]);
   const extra = useMemo(() => createExtraStyles(c), [c]);
   const thumb = resolveMediaUrl(category.image);
   const isActive = category.active !== false;
   const productCount = Number(category.products_count ?? 0);
   const handleLongPress = canManage && onEdit ? onEdit : undefined;
+  const activeLabel =
+    language === 'fr' ? (isActive ? 'Active' : 'Inactive') : language === 'en' ? (isActive ? 'Active' : 'Inactive') : (isActive ? 'نشط' : 'غير نشط');
+  const countLabel =
+    language === 'fr'
+      ? `${numberText(productCount)} ${productCount === 1 ? 'produit' : 'produits'}`
+      : language === 'en'
+        ? `${numberText(productCount)} ${productCount === 1 ? 'product' : 'products'}`
+        : `${numberText(productCount)} منتج`;
+  const noDescLabel = language === 'fr' ? 'Sans description' : language === 'en' ? 'No description' : 'بدون وصف';
 
   const badgeTone = isActive ? 'success' : 'warning';
 
@@ -54,8 +65,8 @@ export function CategoryListCard({ category, canManage, onPress, onEdit, variant
             {category.name}
           </Text>
           <View style={extra.gridFooter}>
-            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} dot />
-            <Text style={extra.gridQty}>{numberText(productCount)} منتج</Text>
+            <AppBadge label={activeLabel} tone={badgeTone} dot />
+            <Text translate={false} style={extra.gridQty}>{countLabel}</Text>
           </View>
         </Pressable>
       </View>
@@ -82,11 +93,11 @@ export function CategoryListCard({ category, canManage, onPress, onEdit, variant
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {category.name}
               </Text>
-              <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} dot />
+              <AppBadge label={activeLabel} tone={badgeTone} dot />
             </View>
-            <Text style={styles.cardDesc} numberOfLines={1}>
-              {category.description?.trim() || 'بدون وصف'}
-              {` • ${numberText(productCount)} منتج`}
+            <Text translate={false} style={styles.cardDesc} numberOfLines={1}>
+              {category.description?.trim() || noDescLabel}
+              {` • ${countLabel}`}
             </Text>
           </View>
           <View style={styles.cardChevron}>

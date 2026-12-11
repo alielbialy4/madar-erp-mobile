@@ -157,6 +157,13 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
     navigation.navigate('PurchaseDetail', { id });
   };
 
+  useEffect(() => {
+    if (!tablet || items.length === 0) return;
+    if (selectedId == null || !items.some((it) => Number(it.id) === selectedId)) {
+      setSelectedId(Number(items[0].id));
+    }
+  }, [tablet, items, selectedId]);
+
   const styles = useMemo(
     () =>
       StyleSheet.create({

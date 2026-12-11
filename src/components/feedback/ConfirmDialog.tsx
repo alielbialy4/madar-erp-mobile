@@ -91,15 +91,16 @@ export function ConfirmDialog({
   }, [busy, onCancel]);
 
   useEffect(() => {
-    if (!visible || !showCancel || busy || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!visible || !showCancel || busy || Platform.OS !== 'web' || typeof document === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         handleCancel();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [busy, handleCancel, showCancel, visible]);
 
   return (

@@ -330,7 +330,7 @@ export function RefundsScreen({
             onPress={() => setFiltersOpen(true)}
           />
           {activeFilters > 0 ? (
-            <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+            <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
           ) : null}
         </View>
       }
@@ -344,6 +344,7 @@ export function RefundsScreen({
           <HeroActionChip
             label="إنشاء مرتجع"
             icon="add"
+            variant="primary"
             onPress={() => {
               setSaleSearch('');
               setSaleFromDate('');
@@ -413,7 +414,7 @@ export function RefundsScreen({
             keyboardType="numeric"
           />
           <View style={styles.rowGap}>
-            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
             <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
           </View>
         </View>
@@ -456,7 +457,9 @@ export function RefundsScreen({
             />
           ) : (
             <MadarSurface padded={false}>
-              {recentSales.map((sale, idx) => {
+              {[...recentSales]
+                .sort((a, b) => Number(saleAllowsRefund(String(b.status ?? ''))) - Number(saleAllowsRefund(String(a.status ?? ''))))
+                .map((sale, idx) => {
                 const saleId = Number(sale.id ?? 0);
                 const saleStatus = String(sale.status ?? '');
                 const eligible = saleAllowsRefund(saleStatus);

@@ -180,6 +180,15 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
   );
   useFocusRefresh(refresh);
 
+  useEffect(() => {
+    if (!tablet || items.length === 0) return;
+    if (selectedId == null || !items.some((it) => Number((it as Sale).id) === selectedId)) {
+      const first = items[0] as Sale;
+      setSelectedId(Number(first.id));
+      setSelectedInvoice(first.invoice_number ?? undefined);
+    }
+  }, [tablet, items, selectedId]);
+
   const activeFilterCount = countSalesListFilters(filterState);
 
   const clearFilters = () => {

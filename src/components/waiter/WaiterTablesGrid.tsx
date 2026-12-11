@@ -310,34 +310,7 @@ export function WaiterTablesGrid({
         </View>
       ) : null}
 
-      <View style={s.statsRow}>
-        <Pressable
-          onPress={() => setStatus('all')}
-          style={[s.statCard, s.statCardNeutral, status === 'all' && s.statCardActive]}
-        >
-          <Text style={s.statCount}>{numberText(counts.all)}</Text>
-          <Text style={s.statLabel}>الكل</Text>
-        </Pressable>
-        {(['available', 'occupied', 'reserved'] as const).map((key) => {
-          const theme = statusTheme(c, key);
-          return (
-            <Pressable
-              key={key}
-              onPress={() => setStatus(key)}
-              style={[
-                s.statCard,
-                { backgroundColor: theme.soft, borderColor: theme.border },
-                status === key && s.statCardActive,
-              ]}
-            >
-              <Text style={[s.statCount, { color: theme.text }]}>{numberText(counts[key])}</Text>
-              <Text style={s.statLabel}>{STATUS_FILTER_LABELS[key]}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtersScroll}>
+      <View style={s.filtersWrap}>
         {STATUS_KEYS.map((key) => (
           <FilterChip
             key={key}
@@ -347,10 +320,10 @@ export function WaiterTablesGrid({
             onPress={() => setStatus(key)}
           />
         ))}
-      </ScrollView>
+      </View>
 
       {halls.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtersScroll}>
+        <View style={s.filtersWrap}>
           {halls.map((hall) => (
             <FilterChip
               key={hall}
@@ -359,7 +332,7 @@ export function WaiterTablesGrid({
               onPress={() => setHallFilter(hall)}
             />
           ))}
-        </ScrollView>
+        </View>
       ) : null}
 
       {loading && tables.length === 0 ? (
@@ -510,6 +483,7 @@ function createStyles(c: AppColors) {
     root: { gap: spacing.md },
     hintRow: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs },
     hintText: { fontSize: typography.tiny, fontFamily: fonts.medium, color: c.textMuted },
+    filtersWrap: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     warningBanner: {
       ...flexRow,
       alignItems: 'center',

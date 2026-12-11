@@ -51,9 +51,7 @@ export function AppText({ style, numeric, align, translate = true, children, ...
 
   const trailingStyle: TextStyle | undefined = (() => {
     if (align != null) return alignmentForProp(align);
-    if (numeric) return flat?.textAlign == null ? textLtr : undefined;
-    if (flat?.textAlign === 'center') return undefined;
-    if (flat?.textAlign === 'left' || flat?.textAlign === 'right') return undefined;
+    if (flat?.textAlign != null) return undefined;
     return textAlignStart;
   })();
 

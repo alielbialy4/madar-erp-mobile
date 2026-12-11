@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppButton, AppIcon } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
@@ -70,6 +70,8 @@ export function WaiterOrderViewSheet({
   onOpenTableOrder,
 }: Props) {
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const isCenteredDialog = width >= 768;
   const items = useMemo(() => (order.items as OrderItem[] | undefined) ?? [], [order.items]);
   const status = String(order.status ?? 'pending');
   const statusTheme = getOrderStatusStyle(c, status);
@@ -95,9 +97,11 @@ export function WaiterOrderViewSheet({
               </Text>
             </View>
           </View>
-          <Pressable onPress={onClose} style={[styles.closeBtn, { borderColor: c.borderSubtle }]}>
-            <AppIcon name="close" size={18} color={c.textMuted} />
-          </Pressable>
+          {!isCenteredDialog ? (
+            <Pressable onPress={onClose} style={[styles.closeBtn, { borderColor: c.borderSubtle }]}>
+              <AppIcon name="close" size={18} color={c.textMuted} />
+            </Pressable>
+          ) : null}
         </View>
         <View style={[styles.metaRow, { borderTopColor: c.borderSubtle }]}>
           <Text style={[styles.orderId, { color: c.textMuted }]}>#{numberText(order.id)}</Text>
@@ -163,47 +167,47 @@ export function WaiterOrderViewSheet({
       <View style={[styles.summary, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted, gap: 6 }]}>
         {Number(order.subtotal ?? 0) > 0 && Number(order.subtotal ?? 0) !== Number(order.total ?? 0) ? (
           <View style={styles.summaryRow}>
-            <Text style={{ color: c.textMuted, fontSize: typography.small }}>المجموع الفرعي</Text>
-            <Text style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
+            <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>المجموع الفرعي</Text>
+            <Text numeric style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
               {money(order.subtotal)}
             </Text>
           </View>
         ) : null}
         {Number(order.promotion_discount ?? 0) > 0 ? (
           <View style={styles.summaryRow}>
-            <Text style={{ color: c.success, fontSize: typography.small }}>خصم العروض</Text>
-            <Text style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
+            <Text style={{ ...textStart, color: c.success, fontSize: typography.small }}>خصم العروض</Text>
+            <Text numeric style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
               -{money(order.promotion_discount)}
             </Text>
           </View>
         ) : null}
         {Number(order.discount ?? 0) - Number(order.promotion_discount ?? 0) > 0.009 ? (
           <View style={styles.summaryRow}>
-            <Text style={{ color: c.success, fontSize: typography.small }}>الخصم</Text>
-            <Text style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
+            <Text style={{ ...textStart, color: c.success, fontSize: typography.small }}>الخصم</Text>
+            <Text numeric style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
               -{money(Math.max(0, Number(order.discount ?? 0) - Number(order.promotion_discount ?? 0)))}
             </Text>
           </View>
         ) : null}
         {Number(order.tax ?? 0) > 0 ? (
           <View style={styles.summaryRow}>
-            <Text style={{ color: c.textMuted, fontSize: typography.small }}>الضريبة</Text>
-            <Text style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
+            <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>الضريبة</Text>
+            <Text numeric style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
               {money(order.tax)}
             </Text>
           </View>
         ) : null}
         {Number(order.service_charge ?? 0) > 0 ? (
           <View style={styles.summaryRow}>
-            <Text style={{ color: c.textMuted, fontSize: typography.small }}>رسوم الخدمة</Text>
-            <Text style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
+            <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>رسوم الخدمة</Text>
+            <Text numeric style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
               {money(order.service_charge)}
             </Text>
           </View>
         ) : null}
         <View style={styles.summaryRow}>
-          <Text style={{ color: c.textMuted, fontFamily: fonts.medium }}>الإجمالي</Text>
-          <Text style={[styles.summaryTotal, { color: c.text }]}>{money(order.total ?? 0)}</Text>
+          <Text style={{ ...textStart, color: c.textMuted, fontFamily: fonts.medium }}>الإجمالي</Text>
+          <Text numeric style={[styles.summaryTotal, { color: c.text }]}>{money(order.total ?? 0)}</Text>
         </View>
       </View>
 
@@ -243,7 +247,7 @@ export function WaiterOrderViewSheet({
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.md, maxHeight: '85%' },
+  root: { width: '100%', gap: spacing.md, maxHeight: '85%' },
   head: { borderRadius: radius.xl, borderWidth: 1, overflow: 'hidden' },
   headTop: { ...flexRow, alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md },
   headLabel: { ...flexRow, alignItems: 'center', gap: 4, marginBottom: 4 },
@@ -321,8 +325,8 @@ const styles = StyleSheet.create({
   lineName: { flex: 1, fontSize: typography.small, fontFamily: fonts.bold, ...textStart },
   linePrice: { fontSize: typography.small, fontFamily: fonts.extraBold },
   lineNotes: { fontSize: typography.tiny, fontFamily: fonts.medium, marginTop: 4, ...textStart },
-  summary: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.md },
-  summaryRow: { ...flexRow, justifyContent: 'space-between', alignItems: 'center' },
+  summary: { width: '100%', borderRadius: radius.lg, borderWidth: 1, padding: spacing.md },
+  summaryRow: { width: '100%', ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
   summaryTotal: { fontSize: typography.sectionTitle, fontFamily: fonts.extraBold },
   actions: { gap: spacing.sm, paddingTop: spacing.xs },
   actionRow: { ...flexRow, gap: spacing.sm },

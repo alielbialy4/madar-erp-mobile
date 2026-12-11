@@ -10,6 +10,7 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import type { AppColors } from '@/constants/colors';
 import { Text } from '@/components/ui/AppText';
+import { tu } from '@/i18n/tu';
 
 type IconName = string;
 
@@ -63,7 +64,7 @@ export function SwitchRow({
       }}
       disabled={disabled}
       accessibilityRole="switch"
-      accessibilityLabel={label}
+      accessibilityLabel={tu(label)}
       accessibilityState={{ checked: Boolean(value), disabled: Boolean(disabled) }}
       {...({ 'aria-checked': Boolean(value) } as Record<string, unknown>)}
       style={[styles.switchRow, disabled && { opacity: 0.5 }]}

@@ -9,8 +9,10 @@ import { reportsAPI } from '@/api/reports';
 import { defaultReportFilters, useReport } from '@/hooks/useReport';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getReportDefinition } from '@/reports/reportDefinitions';
+import { localizeReportHubCopy } from '@/reports/reportHubLocalization';
 import type { ReportDefinition, ReportId } from '@/reports/types';
 import { useBranchStore } from '@/store/branchStore';
+import { useLocaleStore } from '@/store/localeStore';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -58,6 +60,23 @@ function BaseReportScreenContent({
   const { can, canAll, hasFeature } = usePermissions();
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
+  const language = useLocaleStore((s) => s.language);
+  const localizedCopy = useMemo(
+    () => localizeReportHubCopy(definition.id, definition.title, definition.description, language),
+    [definition.description, definition.id, definition.title, language],
+  );
+  const allPeriodsLabel =
+    language === 'fr' ? 'Toutes les périodes' : language === 'en' ? 'All periods' : 'كل الفترات';
+  const loadMoreLabel =
+    language === 'fr' ? 'Charger plus' : language === 'en' ? 'Load more' : 'تحميل المزيد';
+  const loadingLabel =
+    language === 'fr' ? 'Chargement...' : language === 'en' ? 'Loading...' : 'جاري التحميل...';
+  const emptyPeriodLabel =
+    language === 'fr'
+      ? 'Aucune donnée disponible pour cette période.'
+      : language === 'en'
+        ? 'No data available for the selected period.'
+        : 'لا توجد بيانات لهذا التقرير في الفترة المحددة.';
 
   const initialReportFilters = useMemo(() => {
     const f = defaultReportFilters(definition);
@@ -146,9 +165,9 @@ function BaseReportScreenContent({
 
   const subtitle = hasDateRange
     ? filters.from_date && filters.to_date
-      ? `${definition.description} · ${filters.from_date} → ${filters.to_date}`
-      : `${definition.description} · كل الفترات`
-    : definition.description;
+      ? `${localizedCopy.description} · ${filters.from_date} → ${filters.to_date}`
+      : `${localizedCopy.description} · ${allPeriodsLabel}`
+    : localizedCopy.description;
 
   const missingBudget = useMemo(() => {
     if (definition.id !== 'budget-vs-actual' || !payload) return false;
@@ -198,7 +217,7 @@ function BaseReportScreenContent({
 
   if (!allowed) {
     return (
-      <AppScreen title={definition.title} onBack={navigation.goBack}>
+      <AppScreen title={localizedCopy.title} onBack={navigation.goBack}>
         <AppErrorState message="ليس لديك صلاحية لعرض هذا التقرير." />
       </AppScreen>
     );
@@ -206,7 +225,7 @@ function BaseReportScreenContent({
 
   return (
     <ReportScreenLayout
-      title={definition.title}
+      title={localizedCopy.title}
       subtitle={subtitle}
       onBack={navigation.goBack}
       headerRight={headerRight}
@@ -310,10 +329,10 @@ function BaseReportScreenContent({
                 />
               ) : null,
             )}
-            {!hasRows ? <AppEmptyState title="لا توجد بيانات لهذا التقرير في الفترة المحددة." /> : null}
+            {!hasRows ? <AppEmptyState title={emptyPeriodLabel} /> : null}
             {hasMore ? (
               <AppButton
-                title={loadingMore ? 'جاري التحميل...' : 'تحميل المزيد'}
+                title={loadingMore ? loadingLabel : loadMoreLabel}
                 variant="secondary"
                 disabled={loadingMore}
                 onPress={() => void loadMore()}

@@ -375,7 +375,9 @@ export function TablePosCard({
 
           <View style={s.capacityPill}>
             <AppIcon name="people-outline" size={12} color={c.textMuted} />
-            <Text style={s.capacityText}>{numberText(displayCapacity)} مقعد</Text>
+            <Text style={s.capacityText}>
+              {numberText(displayCapacity)} {displayCapacity >= 3 && displayCapacity <= 10 ? 'مقاعد' : displayCapacity === 2 ? 'مقعدان' : 'مقعد'}
+            </Text>
           </View>
 
           {showOrderBlock && orderPreview ? (
@@ -388,7 +390,7 @@ export function TablePosCard({
                 <>
                   <View style={s.orderRow}>
                     <Text style={s.orderMeta}>
-                      {numberText(orderPreview.itemCount)} ص
+                      {numberText(orderPreview.itemCount)} {orderPreview.itemCount >= 3 && orderPreview.itemCount <= 10 ? 'أصناف' : 'صنف'}
                     </Text>
                     <Text numeric style={s.orderTotal}>{money(orderPreview.total)}</Text>
                   </View>

@@ -97,15 +97,16 @@ export function AppDatePicker({
   const [viewMonth, setViewMonth] = useState(() => parsePlainYmd(normalizedValue)?.month ?? (new Date().getMonth() + 1));
 
   useEffect(() => {
-    if (!open || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!open || Platform.OS !== 'web' || typeof document === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [open]);
 
   const openPicker = () => {
@@ -177,11 +178,6 @@ export function AppDatePicker({
           >
             {formattedDisplay || placeholder || copy.placeholder}
           </AppText>
-          {normalizedValue ? (
-            <AppText numeric translate={false} style={[styles.isoHint, { color: c.textMuted }]}>
-              {normalizedValue}
-            </AppText>
-          ) : null}
         </Pressable>
 
         {canClear ? (

@@ -451,7 +451,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         onSubmit={() => void (sheetMode === 'create' ? submitCreate() : submitAddItems())}
       />
 
-      <AppBottomSheet visible={sheetMode === 'view'} onClose={closeView} size="wide">
+      <AppBottomSheet visible={sheetMode === 'view'} onClose={closeView} size="form">
         {sheetMode === 'view' && selected ? (
           !activeOrder ? (
             <AppLoadingState />

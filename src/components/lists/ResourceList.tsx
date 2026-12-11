@@ -44,10 +44,10 @@ export function ResourceList<T>({
   const contentStyle = useMemo(
     () => [
       styles.content,
-      { paddingBottom: tabBarInset + spacing.md },
+      { paddingBottom: tabBarInset + (tablet ? spacing.lg : 76) },
       noPadding ? styles.noPadding : undefined,
     ],
-    [noPadding, tabBarInset, styles],
+    [noPadding, tabBarInset, tablet, styles],
   );
 
   if (loading && data.length === 0) return <AppLoadingState variant="skeleton" skeletonRows={8} />;

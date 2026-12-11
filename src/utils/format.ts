@@ -35,7 +35,11 @@ export function normalizeCurrencyLabel(currency?: string | null): string {
 export function moneyNumberText(value: unknown): string {
   const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
   if (!Number.isFinite(numberValue)) return '0';
-  return numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 });
+  const hasFraction = Math.abs(Math.round(numberValue * 100) % 100) > 0;
+  return numberValue.toLocaleString('ar-EG-u-nu-latn', {
+    minimumFractionDigits: hasFraction ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
 }
 
 export function money(value: unknown, currency?: string): string {

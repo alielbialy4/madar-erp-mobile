@@ -1,6 +1,7 @@
 import { AppBadge, AppIcon } from '@/components/ui';
 import { EntityRow } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
+import { useLocaleStore } from '@/store/localeStore';
 import { createCategoryStyles } from '@/components/categories/categoryStyles';
 import { numberText } from '@/utils/format';
 import { flexRow, textStart, appWritingDirection } from '@/constants/layout';
@@ -24,11 +25,20 @@ type Props = {
 
 export function WarehouseListCard({ warehouse, canManage, onPress, onEdit, variant = 'compact' }: Props) {
   const c = useColors();
+  const language = useLocaleStore((s) => s.language);
   const styles = useMemo(() => createCategoryStyles(c), [c]);
   const extra = useMemo(() => createExtraStyles(c), [c]);
   const isActive = warehouse.status !== 'inactive';
   const productCount = Number(warehouse.products_count ?? 0);
   const handleLongPress = canManage && onEdit ? onEdit : undefined;
+  const activeLabel =
+    language === 'fr' ? (isActive ? 'Actif' : 'Inactif') : language === 'en' ? (isActive ? 'Active' : 'Inactive') : (isActive ? 'نشط' : 'غير نشط');
+  const itemsLabel =
+    language === 'fr'
+      ? `${numberText(productCount)} ${productCount === 1 ? 'article' : 'articles'}`
+      : language === 'en'
+        ? `${numberText(productCount)} ${productCount === 1 ? 'item' : 'items'}`
+        : `${numberText(productCount)} صنف`;
 
   if (variant === 'grid') {
     return (
@@ -45,8 +55,8 @@ export function WarehouseListCard({ warehouse, canManage, onPress, onEdit, varia
             {warehouse.name}
           </Text>
           <View style={extra.gridFooter}>
-            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={isActive ? 'success' : 'warning'} dot />
-            <Text style={extra.gridQty}>{numberText(productCount)} صنف</Text>
+            <AppBadge label={activeLabel} tone={isActive ? 'success' : 'warning'} dot />
+            <Text translate={false} style={extra.gridQty}>{itemsLabel}</Text>
           </View>
         </Pressable>
       </View>
@@ -54,17 +64,32 @@ export function WarehouseListCard({ warehouse, canManage, onPress, onEdit, varia
   }
 
   const branchLabel = warehouse.branch?.name
-    ? warehouse.branch.name.trim().startsWith('فرع')
-      ? warehouse.branch.name.trim()
-      : `فرع ${warehouse.branch.name.trim()}`
-    : 'غير مرتبط بفرع';
+    ? language === 'ar' && !warehouse.branch.name.trim().startsWith('فرع')
+      ? `فرع ${warehouse.branch.name.trim()}`
+      : warehouse.branch.name.trim()
+    : language === 'fr'
+      ? 'Sans succursale'
+      : language === 'en'
+        ? 'Unassigned branch'
+        : 'غير مرتبط بفرع';
+  const codeLabel = warehouse.code
+    ? language === 'fr'
+      ? `Code ${warehouse.code}`
+      : language === 'en'
+        ? `Code ${warehouse.code}`
+        : `كود ${warehouse.code}`
+    : language === 'fr'
+      ? 'Sans code'
+      : language === 'en'
+        ? 'No code'
+        : 'بدون كود';
 
   return (
     <EntityRow
       primary={warehouse.name}
-      secondary={[warehouse.code ? `كود ${warehouse.code}` : 'بدون كود', warehouse.location].filter(Boolean).join(' · ')}
-      meta={[branchLabel, productCount > 0 ? `${numberText(productCount)} صنف` : null].filter(Boolean).join(' · ')}
-      badgeLabel={isActive ? 'نشط' : 'غير نشط'}
+      secondary={[codeLabel, warehouse.location].filter(Boolean).join(' · ')}
+      meta={[branchLabel, productCount > 0 ? itemsLabel : null].filter(Boolean).join(' · ')}
+      badgeLabel={activeLabel}
       badgeTone={isActive ? 'success' : 'warning'}
       fallback={<AppIcon name="warehouse" size={18} color={c.accent} weight="duotone" />}
       onPress={onPress}

@@ -1050,8 +1050,8 @@ export function IntelligenceScreen({
                       },
                     ]}
                   >
-                    <View style={{ flex: 1, minWidth: 140 }}>
-                      <Text style={{ fontSize: typography.caption, color: c.sidebarTextMuted }}>
+                    <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
+                      <Text style={{ fontSize: typography.caption, color: c.sidebarTextMuted, ...textStart }}>
                         {t('intelligence.hero.orders')}
                       </Text>
                       <Text
@@ -1065,8 +1065,8 @@ export function IntelligenceScreen({
                         {ordersVal != null ? String(ordersVal) : '—'}
                       </Text>
                     </View>
-                    <View style={{ flex: 1, minWidth: 140 }}>
-                      <Text style={{ fontSize: typography.caption, color: c.sidebarTextMuted }}>
+                    <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
+                      <Text style={{ fontSize: typography.caption, color: c.sidebarTextMuted, ...textStart }}>
                         {t('intelligence.hero.averageTicket')}
                       </Text>
                       <Text
@@ -1237,14 +1237,16 @@ export function IntelligenceScreen({
                                 ? money(paceMetrics.SALES_PACE.actual)
                                 : '—'
                             }
+                            style={{ flex: 1, minWidth: 156 }}
                           />
                           <MetricBlock
-                            label={t('intelligence.targets.usual', { defaultValue: 'مبيعات معتادة' })}
+                            label={t('intelligence.targets.usual', { defaultValue: 'المتوقع من أيام مشابهة حديثة' })}
                             value={
                               paceMetrics.SALES_PACE.expected != null
                                 ? money(paceMetrics.SALES_PACE.expected)
                                 : '—'
                             }
+                            style={{ flex: 1, minWidth: 156 }}
                           />
                         </View>
                       ) : null}
@@ -1263,6 +1265,7 @@ export function IntelligenceScreen({
                                 ? String(paceMetrics.ORDERS_PACE.actual)
                                 : '—'
                             }
+                            style={{ flex: 1, minWidth: 156 }}
                           />
                           <MetricBlock
                             label={t('intelligence.pace.ordersUsual', { defaultValue: 'طلبات معتادة' })}
@@ -1271,6 +1274,7 @@ export function IntelligenceScreen({
                                 ? String(Math.round(paceMetrics.ORDERS_PACE.expected))
                                 : '—'
                             }
+                            style={{ flex: 1, minWidth: 156 }}
                           />
                         </View>
                       ) : null}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import type { ComponentProps } from 'react';
 import { DenseRow, type DenseRowProps } from './DenseRow';
@@ -28,6 +28,9 @@ export function EntityRow({
   ...rest
 }: Props) {
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const compactPhone = width < 520;
+  const resolvedBadge = status ?? (badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone} /> : undefined);
   const leading = imageUri ? (
     <Image
       source={{ uri: imageUri }}
@@ -57,7 +60,8 @@ export function EntityRow({
       {...rest}
       height={rowHeight.entity}
       leading={leading}
-      status={status ?? (badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone} /> : undefined)}
+      inlineStatus={compactPhone && amount != null ? resolvedBadge : undefined}
+      status={compactPhone && amount != null ? undefined : resolvedBadge}
       trailing={
         amount != null ? (
           <FinancialValue amount={amount} currency={currency} level="inline" />

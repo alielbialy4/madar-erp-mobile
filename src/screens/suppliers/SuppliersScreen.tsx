@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -119,6 +119,13 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
     });
     return copy;
   }, [isClientSort, rawItems, sortBy, sortDir]);
+
+  useEffect(() => {
+    if (!tablet || items.length === 0) return;
+    if (previewId == null || !items.some((it) => String(it.id) === String(previewId))) {
+      setPreviewId(items[0].id as string | number);
+    }
+  }, [tablet, items, previewId]);
 
   const createForm = useForm<CreateForm>({
     resolver: zodResolver(createSchema),

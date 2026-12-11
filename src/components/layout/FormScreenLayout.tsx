@@ -75,59 +75,75 @@ export function FormScreenLayout({
   const tabInset = useTabBarBottomInset(spacing.md);
   const showFooter = Boolean(footer ?? onSave ?? onCancel ?? onDelete);
 
+  const formInner = (
+    <View
+      style={[
+        styles.formFrame,
+        !scroll && styles.formFrameFill,
+        {
+          maxWidth: tablet ? 1120 : undefined,
+          paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+          paddingBottom: scroll ? spacing.xxl : 0,
+        },
+      ]}
+    >
+      {heroTitle || heroSubtitle || heroAmount || heroBadge ? (
+        <View
+          style={[
+            styles.contextCard,
+            { backgroundColor: c.surface, borderColor: c.borderSubtle },
+            elevation(c, 'sm'),
+          ]}
+        >
+          <View style={styles.contextCopy}>
+            {heroBadge}
+            {heroTitle ? (
+              <ProductText style={[styles.contextTitle, { color: c.text }]}>{heroTitle}</ProductText>
+            ) : null}
+            {heroSubtitle ? (
+              <ProductText style={[styles.contextSubtitle, { color: c.textMuted }]}>
+                {heroSubtitle}
+              </ProductText>
+            ) : null}
+          </View>
+          {heroAmount ? (
+            <ProductText numeric style={[styles.contextAmount, { color: c.text }]}>{heroAmount}</ProductText>
+          ) : null}
+        </View>
+      ) : null}
+      {actions ? <View style={styles.contextActions}>{actions}</View> : null}
+      <View style={[styles.sections, !scroll && styles.sectionsFill]}>{children}</View>
+    </View>
+  );
+
   return (
     <AppScreen
       title={title}
       subtitle={subtitle}
       onBack={onBack}
       headerRight={headerRight}
-      scroll={scroll}
-      scrollRef={scrollRef}
+      scroll={false}
       contentStyle={{ padding: 0, gap: 0, maxWidth: undefined }}
     >
-      <View
-        style={[
-          styles.formFrame,
-          !scroll && styles.formFrameFill,
-          {
-            maxWidth: tablet ? 880 : undefined,
-            paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
-            paddingBottom: scroll ? (showFooter ? tabInset + 88 : tabInset + spacing.md) : 0,
-          },
-        ]}
-      >
-        {heroTitle || heroSubtitle || heroAmount || heroBadge ? (
-          <View
-            style={[
-              styles.contextCard,
-              { backgroundColor: c.surface, borderColor: c.borderSubtle },
-              elevation(c, 'sm'),
-            ]}
-          >
-            <View style={styles.contextCopy}>
-              {heroBadge}
-              {heroTitle ? (
-                <ProductText style={[styles.contextTitle, { color: c.text }]}>{heroTitle}</ProductText>
-              ) : null}
-              {heroSubtitle ? (
-                <ProductText style={[styles.contextSubtitle, { color: c.textMuted }]}>
-                  {heroSubtitle}
-                </ProductText>
-              ) : null}
-            </View>
-            {heroAmount ? (
-              <ProductText style={[styles.contextAmount, { color: c.text }]}>{heroAmount}</ProductText>
-            ) : null}
-          </View>
-        ) : null}
-        {actions ? <View style={styles.contextActions}>{actions}</View> : null}
-        <View style={[styles.sections, !scroll && styles.sectionsFill]}>{children}</View>
-      </View>
+      {scroll ? (
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scrollViewport}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: showFooter ? spacing.md : tabInset + spacing.md }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {formInner}
+        </ScrollView>
+      ) : (
+        formInner
+      )}
 
       {showFooter ? (
         <View
           style={[
-            scroll ? styles.footerShell : styles.footerDocked,
+            styles.footerDocked,
             {
               borderTopColor: c.border,
               backgroundColor: c.surface,
@@ -136,7 +152,7 @@ export function FormScreenLayout({
             },
           ]}
         >
-          <View style={[styles.footerInner, { maxWidth: tablet ? 880 : undefined }]}>
+          <View style={[styles.footerInner, { maxWidth: tablet ? 1120 : undefined }]}>
             {footer ?? (
               <>
                 {onDelete ? (
@@ -148,7 +164,7 @@ export function FormScreenLayout({
                   {onCancel ? (
                     <AppButton
                       title={defaultCancelLabel}
-                      variant="outline"
+                      variant="secondary"
                       onPress={onCancel}
                       style={styles.cancelButton}
                     />
@@ -174,6 +190,10 @@ export function FormScreenLayout({
 }
 
 const styles = StyleSheet.create({
+  scrollViewport: {
+    flex: 1,
+    minHeight: 0,
+  },
   formFrame: {
     width: '100%',
     alignSelf: 'center',

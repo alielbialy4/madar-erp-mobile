@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { kitchenAPI } from '@/api/kitchen';
 import { kitchenStationsAPI } from '@/api/kitchenStations';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner, AppSkeletonKitchenTickets, useToast } from '@/components/feedback';
-import { AppButton, AppChip, AppSelect } from '@/components/ui';
-import { OperationalRow } from '@/components/madar';
+import { AppBadge, AppButton, AppChip, AppIcon, AppSelect, AppText } from '@/components/ui';
 import { ResourceList } from '@/components/lists';
+import { useColors } from '@/hooks/useColors';
+import { elevation } from '@/constants/elevation';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -40,6 +45,9 @@ const ORDER_TYPE_AR: Record<string, string> = {
 };
 
 export function KitchenScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const kdsColumns = width >= 1220 ? 3 : width >= 820 ? 2 : 1;
   const isFocused = useIsFocused();
   const toast = useToast();
   const { can } = usePermissions();
@@ -53,6 +61,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
     { label: 'المحطة العامة', value: 'general' },
   ]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [advancingId, setAdvancingId] = useState<number | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const seenPendingIdsRef = useRef<Set<number> | null>(null);
   const debounced = useDebouncedValue(query);
@@ -150,6 +159,19 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const advanceSingle = async (orderId: number, nextStatus: string) => {
+    setAdvancingId(orderId);
+    try {
+      await kitchenAPI.updateStatus(orderId, nextStatus);
+      void hapticSuccess();
+      await Promise.all([refresh(), loadMeta()]);
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setAdvancingId(null);
+    }
+  };
+
   return (
     <ListScreenLayout
       title="شاشة المطبخ"
@@ -163,44 +185,46 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
       }}
       refreshing={refreshing}
       filters={
-        <>
-          <AppSelect
-            label="الحالة"
-            value={status || null}
-            onChange={(v) => setStatus(v ?? '')}
-            options={STATUS_COLUMNS.map((c) => ({ label: c.label, value: c.key }))}
-          />
-          <AppSelect
-            label="المحطة"
-            value={stationId || null}
-            onChange={(v) => setStationId(v ?? '')}
-            options={stations}
-          />
-          <AppChip
-            label={soundEnabled ? 'تنبيه الطلبات: مفعل' : 'تنبيه الطلبات: صامت'}
-            active={soundEnabled}
-            onPress={toggleSoundAlert}
-          />
-          {canManageKitchen && status === 'pending' && items.length > 0 ? (
-            <View style={{ paddingTop: 4 }}>
+        <View style={kdsStyles.filterRow}>
+          <View style={kdsStyles.filterField}>
+            <AppSelect
+              label="الحالة"
+              value={status || null}
+              onChange={(v) => setStatus(v ?? '')}
+              options={STATUS_COLUMNS.map((col) => ({ label: col.label, value: col.key }))}
+            />
+          </View>
+          <View style={kdsStyles.filterField}>
+            <AppSelect
+              label="المحطة"
+              value={stationId || null}
+              onChange={(v) => setStationId(v ?? '')}
+              options={stations}
+            />
+          </View>
+          <View style={kdsStyles.filterActions}>
+            <AppChip
+              label={soundEnabled ? 'تنبيه الطلبات: مفعل' : 'تنبيه الطلبات: صامت'}
+              active={soundEnabled}
+              onPress={toggleSoundAlert}
+            />
+            {canManageKitchen && status === 'pending' && items.length > 0 ? (
               <AppButton
                 title="بدء تحضير الكل"
                 size="sm"
                 loading={bulkBusy}
                 onPress={() => void bulkAdvance('pending', 'preparing')}
               />
-            </View>
-          ) : canManageKitchen && status === 'preparing' && items.length > 0 ? (
-            <View style={{ paddingTop: 4 }}>
+            ) : canManageKitchen && status === 'preparing' && items.length > 0 ? (
               <AppButton
                 title="تجهيز الكل"
                 size="sm"
                 loading={bulkBusy}
                 onPress={() => void bulkAdvance('preparing', 'ready')}
               />
-            </View>
-          ) : null}
-        </>
+            ) : null}
+          </View>
+        </View>
       }
       hero={{
         eyebrow: 'KDS',
@@ -229,6 +253,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
         <AppSkeletonKitchenTickets count={4} />
       ) : (
       <ResourceList
+        key={`kds-cols-${kdsColumns}`}
         data={items}
         loading={loading}
         refreshing={refreshing}
@@ -240,33 +265,151 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
         renderItem={({ item }) => {
           const itemSt = String(item.kitchen_status ?? item.status ?? 'pending');
           const tableName = (item.dining_table as Record<string, unknown>)?.name;
-          const itemsPreview = (item.items ?? [])
-            .slice(0, 3)
-            .map((line: Record<string, unknown>) => {
-              const p = (line.product as Record<string, unknown>)?.name ?? 'صنف';
-              const q = Number(line.quantity ?? 1);
-              return `${numberText(q)}× ${p}`;
-            })
-            .join(' · ');
-          const extraNote = item.kitchen_notes || item.notes ? ` · ملاحظة: ${item.kitchen_notes || item.notes}` : '';
+          const rawWait = Number(
+            item.wait_time ??
+              (item.created_at ? (Date.now() - new Date(String(item.created_at)).getTime()) / 60000 : 0),
+          );
+          const waitMins = Number.isFinite(rawWait) ? Math.max(0, Math.round(rawWait)) : 0;
+          const waitDisplay =
+            waitMins >= 60
+              ? `${numberText(Math.floor(waitMins / 60))}س ${numberText(waitMins % 60)}د`
+              : `${numberText(waitMins)} د`;
+          const isOverdue = Boolean(item.is_overdue || waitMins >= 20);
+          const statusTone = isOverdue
+            ? 'danger'
+            : itemSt === 'ready' || itemSt === 'served'
+              ? 'success'
+              : itemSt === 'preparing'
+                ? 'info'
+                : 'warning';
+          const nextAction =
+            itemSt === 'pending'
+              ? { label: 'بدء التحضير', to: 'preparing', variant: 'primary' as const }
+              : itemSt === 'preparing'
+                ? { label: 'جاهز للتقديم', to: 'ready', variant: 'success' as const }
+                : itemSt === 'ready'
+                  ? { label: 'تم التقديم', to: 'served', variant: 'secondary' as const }
+                  : null;
+          const orderLines = Array.isArray(item.items) ? (item.items as Record<string, unknown>[]) : [];
+          const noteText = String(item.kitchen_notes ?? item.notes ?? '').trim();
+
           return (
-            <OperationalRow
-              primary={item.invoice_number || `طلب رقم ${item.id}`}
-              secondary={`${dateText(item.created_at)} · ${ORDER_TYPE_AR[String(item.order_type ?? '')] ?? (item.order_type ?? '—')}${tableName ? ` · ${tableName}` : ''}`}
-              meta={itemsPreview ? `${itemsPreview}${extraNote}` : `${numberText(item.items?.length ?? 0)} صنف`}
-              elapsed={item.is_overdue ? `متأخر ${numberText(item.wait_time ?? 0)} د` : `${numberText(item.wait_time ?? 0)} د`}
-              statusLabel={STATUS_AR[itemSt] ?? itemSt}
-              statusTone={
-                item.is_overdue
-                  ? 'danger'
-                  : itemSt === 'ready' || itemSt === 'served'
-                    ? 'success'
-                    : itemSt === 'preparing'
-                      ? 'info'
-                      : 'warning'
-              }
-              onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
-            />
+            <View
+              style={[
+                kdsStyles.ticketCard,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: isOverdue ? c.softDangerBorder : c.borderSubtle,
+                  borderTopColor:
+                    statusTone === 'danger'
+                      ? c.danger
+                      : statusTone === 'success'
+                        ? c.success
+                        : statusTone === 'info'
+                          ? c.info
+                          : c.warning,
+                },
+                elevation(c, 'sm'),
+              ]}
+            >
+              <Pressable
+                onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
+                style={kdsStyles.ticketHead}
+                accessibilityRole="button"
+              >
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <AppText style={[kdsStyles.ticketTitle, { color: c.text }]} numberOfLines={1}>
+                    {item.invoice_number || `طلب رقم ${item.id}`}
+                  </AppText>
+                  <AppText style={[kdsStyles.ticketMeta, { color: c.textMuted }]} numberOfLines={1}>
+                    {`${ORDER_TYPE_AR[String(item.order_type ?? '')] ?? (item.order_type ?? '—')}${tableName ? ` · ${String(tableName)}` : ''} · ${dateText(item.created_at)}`}
+                  </AppText>
+                </View>
+                <View style={kdsStyles.badgesCluster}>
+                  <View
+                    style={[
+                      kdsStyles.timerPill,
+                      {
+                        backgroundColor: isOverdue ? c.softDanger : c.surfaceMuted,
+                        borderColor: isOverdue ? c.softDangerBorder : c.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <AppIcon name="schedule" size={13} color={isOverdue ? c.danger : c.textMuted} />
+                    <AppText
+                      numeric
+                      translate={false}
+                      style={[kdsStyles.timerText, { color: isOverdue ? c.danger : c.text }]}
+                    >
+                      {waitDisplay}
+                    </AppText>
+                  </View>
+                  <AppBadge label={STATUS_AR[itemSt] ?? itemSt} tone={statusTone} dot />
+                </View>
+              </Pressable>
+
+              <View style={[kdsStyles.linesBox, { borderTopColor: c.borderSubtle }]}>
+                {orderLines.length === 0 ? (
+                  <AppText style={[kdsStyles.ticketMeta, { color: c.textMuted }]}>اضغط لعرض الأصناف</AppText>
+                ) : (
+                  orderLines.slice(0, 5).map((line, lIdx) => {
+                    const pName = String((line.product as Record<string, unknown>)?.name ?? 'صنف');
+                    const qty = Number(line.quantity ?? 1);
+                    const lineNote = String(line.notes ?? '').trim();
+                    return (
+                      <View key={`kds-l-${String(line.id ?? lIdx)}`} style={kdsStyles.lineRow}>
+                        <View style={[kdsStyles.qtyBadge, { backgroundColor: c.selectedSurface }]}>
+                          <AppText numeric translate={false} style={[kdsStyles.qtyText, { color: c.accent }]}>
+                            {`${numberText(qty)}×`}
+                          </AppText>
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <AppText style={[kdsStyles.lineName, { color: c.text }]} numberOfLines={1}>
+                            {pName}
+                          </AppText>
+                          {lineNote ? (
+                            <AppText style={[kdsStyles.lineNote, { color: c.warning }]} numberOfLines={1}>
+                              {lineNote}
+                            </AppText>
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+                {orderLines.length > 5 ? (
+                  <AppText style={[kdsStyles.ticketMeta, { color: c.accent }]}>
+                    {`+${numberText(orderLines.length - 5)} أصناف إضافية`}
+                  </AppText>
+                ) : null}
+                {noteText ? (
+                  <View style={[kdsStyles.orderNoteBanner, { backgroundColor: c.softWarning, borderColor: c.softWarningBorder }]}>
+                    <AppText style={[kdsStyles.lineNote, { color: c.warning }]} numberOfLines={2}>
+                      {`ملاحظة: ${noteText}`}
+                    </AppText>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={[kdsStyles.ticketFooter, { borderTopColor: c.borderSubtle }]}>
+                <AppButton
+                  title="التفاصيل"
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
+                />
+                {canManageKitchen && nextAction ? (
+                  <AppButton
+                    title={nextAction.label}
+                    size="sm"
+                    variant={nextAction.variant}
+                    loading={advancingId === Number(item.id)}
+                    onPress={() => void advanceSingle(Number(item.id), nextAction.to)}
+                    style={{ flex: 1 }}
+                  />
+                ) : null}
+              </View>
+            </View>
           );
         }}
       />
@@ -274,3 +417,115 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
     </ListScreenLayout>
   );
 }
+
+const kdsStyles = StyleSheet.create({
+  filterRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
+  filterField: {
+    flex: 1,
+    minWidth: 168,
+  },
+  filterActions: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingBottom: 2,
+  },
+  ticketCard: {
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderTopWidth: 3,
+    marginBottom: spacing.sm,
+    overflow: 'hidden',
+  },
+  ticketHead: {
+    ...flexRow,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  ticketTitle: {
+    ...textStart,
+    fontFamily: fonts.extraBold,
+    fontSize: typography.cardTitle,
+  },
+  ticketMeta: {
+    ...textStart,
+    fontFamily: fonts.regular,
+    fontSize: typography.caption,
+  },
+  badgesCluster: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs,
+    flexShrink: 0,
+  },
+  timerPill: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  timerText: {
+    fontFamily: fonts.bold,
+    fontSize: 11.5,
+  },
+  linesBox: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    gap: spacing.xs + 2,
+  },
+  lineRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  qtyBadge: {
+    minWidth: 28,
+    height: 24,
+    borderRadius: radius.sm,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qtyText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+  },
+  lineName: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  lineNote: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
+  },
+  orderNoteBanner: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    marginTop: 2,
+  },
+  ticketFooter: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+  },
+});

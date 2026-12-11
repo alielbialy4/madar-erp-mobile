@@ -138,7 +138,8 @@ function extractComprehensiveSections(payload: unknown, unavailableLabel: string
   ];
 }
 
-function buildLegacyDefinition(tab: LegacyTab, t: (k: string, opts?: any) => string): ReportDefinition {
+function buildLegacyDefinition(tab: LegacyTab, t: (k: string, opts?: any) => string, langCode = 'ar'): ReportDefinition {
+  const L = (ar: string, en: string, fr: string) => (langCode === 'fr' ? fr : langCode === 'en' ? en : ar);
   const unavailableLabel = t('reports.metrics.unavailable', { defaultValue: 'غير متاح' });
   const tabMeta = TABS.find((item) => item.id === tab) ?? TABS[0]!;
   const title = t(tabMeta.labelKey, { defaultValue: tabMeta.fallbackLabel });
@@ -257,14 +258,14 @@ function buildLegacyDefinition(tab: LegacyTab, t: (k: string, opts?: any) => str
             title: t('reports.salesChannels.byChannel', { defaultValue: 'المبيعات حسب قناة البيع' }),
             extractRows: (p) => reportRows(p, ['sales_by_channel']),
             fields: [
-              { key: 'channel_name', label: 'القناة', format: 'text', primary: true },
-              { key: 'order_count', label: 'الطلبات', format: 'number' },
-              { key: 'quantity_sold', label: 'الكمية', format: 'number' },
-              { key: 'gross_sales', label: 'الإجمالي', format: 'money' },
-              { key: 'refunds', label: 'المرتجعات', format: 'money' },
-              { key: 'net_sales', label: 'الصافي', format: 'money' },
-              { key: 'cogs_total', label: 'التكلفة', format: 'money' },
-              { key: 'channel_price_uplift', label: 'فارق تسعير القناة', format: 'money' },
+              { key: 'channel_name', label: L('القناة', 'Channel', 'Canal'), format: 'text', primary: true },
+              { key: 'order_count', label: L('الطلبات', 'Orders', 'Commandes'), format: 'number' },
+              { key: 'quantity_sold', label: L('الكمية', 'Quantity', 'Quantité'), format: 'number' },
+              { key: 'gross_sales', label: L('الإجمالي', 'Gross sales', 'Ventes brutes'), format: 'money' },
+              { key: 'refunds', label: L('المرتجعات', 'Refunds', 'Remboursements'), format: 'money' },
+              { key: 'net_sales', label: L('الصافي', 'Net', 'Net'), format: 'money' },
+              { key: 'cogs_total', label: L('التكلفة', 'COGS', 'Coût'), format: 'money' },
+              { key: 'channel_price_uplift', label: L('فارق تسعير القناة', 'Channel price uplift', 'Écart tarifaire canal'), format: 'money' },
             ],
           },
           {
@@ -272,12 +273,12 @@ function buildLegacyDefinition(tab: LegacyTab, t: (k: string, opts?: any) => str
             title: t('reports.salesChannels.productsByChannel', { defaultValue: 'الأصناف المباعة حسب القناة' }),
             extractRows: (p) => reportRows(p, ['products_sold_by_channel']),
             fields: [
-              { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
-              { key: 'channel_name', label: 'القناة', format: 'text' },
-              { key: 'quantity_sold', label: 'الكمية', format: 'number' },
-              { key: 'line_sales', label: 'مبيعات الصنف', format: 'money' },
-              { key: 'cogs_total', label: 'التكلفة', format: 'money' },
-              { key: 'channel_price_uplift', label: 'فارق السعر', format: 'money' },
+              { key: 'product_name', label: L('المنتج', 'Product', 'Produit'), format: 'text', primary: true },
+              { key: 'channel_name', label: L('القناة', 'Channel', 'Canal'), format: 'text' },
+              { key: 'quantity_sold', label: L('الكمية', 'Quantity', 'Quantité'), format: 'number' },
+              { key: 'line_sales', label: L('مبيعات الصنف', 'Line sales', 'Ventes ligne'), format: 'money' },
+              { key: 'cogs_total', label: L('التكلفة', 'COGS', 'Coût'), format: 'money' },
+              { key: 'channel_price_uplift', label: L('فارق السعر', 'Price uplift', 'Écart de prix'), format: 'money' },
             ],
           },
           {
@@ -547,7 +548,7 @@ type Props = {
 };
 
 export function LegacyReportsScreen({ navigation, route }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const c = useColors();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -564,7 +565,8 @@ export function LegacyReportsScreen({ navigation, route }: Props) {
     }
   }, [route?.params?.initialTab]);
 
-  const definition = useMemo(() => buildLegacyDefinition(tab, t), [t, tab]);
+  const activeLang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const definition = useMemo(() => buildLegacyDefinition(tab, t, activeLang), [activeLang, t, tab]);
 
   const [filters, setFilters] = useState<ReportFilters>(() => {
     const f = defaultReportFilters(definition);
@@ -710,10 +712,16 @@ export function LegacyReportsScreen({ navigation, route }: Props) {
     );
   }
 
+  const allPeriodsFallback =
+    i18n.language?.startsWith('fr')
+      ? 'Toutes les périodes'
+      : i18n.language?.startsWith('en')
+        ? 'All periods'
+        : 'كل الفترات';
   const periodText =
     filters.from_date && filters.to_date
       ? `${filters.from_date} → ${filters.to_date}`
-      : t('reports.common.allPeriods', { defaultValue: 'كل الفترات' });
+      : allPeriodsFallback;
 
   const headerRight = (
     <View style={styles.headerActions}>
@@ -907,12 +915,32 @@ export function LegacyReportsScreen({ navigation, route }: Props) {
               ) : null,
             )
           ) : tab !== 'profit-loss' && tab !== 'comprehensive' ? (
-            <AppEmptyState title="لا توجد بيانات لهذا التقرير في الفترة المحددة." />
+            <AppEmptyState
+              title={
+                i18n.language?.startsWith('fr')
+                  ? 'Aucune donnée disponible pour cette période.'
+                  : i18n.language?.startsWith('en')
+                    ? 'No data available for the selected period.'
+                    : 'لا توجد بيانات لهذا التقرير في الفترة المحددة.'
+              }
+            />
           ) : null}
 
           {hasMore ? (
             <AppButton
-              title={loadingMore ? 'جاري التحميل...' : 'تحميل المزيد'}
+              title={
+                loadingMore
+                  ? i18n.language?.startsWith('fr')
+                    ? 'Chargement...'
+                    : i18n.language?.startsWith('en')
+                      ? 'Loading...'
+                      : 'جاري التحميل...'
+                  : i18n.language?.startsWith('fr')
+                    ? 'Charger plus'
+                    : i18n.language?.startsWith('en')
+                      ? 'Load more'
+                      : 'تحميل المزيد'
+              }
               variant="secondary"
               disabled={loadingMore}
               onPress={() => void loadMore()}

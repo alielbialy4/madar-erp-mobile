@@ -115,18 +115,18 @@ function PremiumToastPill({
     () =>
       Gesture.Pan()
         .onUpdate((e) => {
-          if (e.translationY < 0) {
+          if (isTablet ? e.translationY > 0 : e.translationY < 0) {
             dragY.value = e.translationY;
           }
         })
         .onEnd((e) => {
-          if (e.translationY < -40 || e.velocityY < -500) {
+          if (Math.abs(e.translationY) > 36 || Math.abs(e.velocityY) > 480) {
             runOnJS(dismiss)();
           } else {
             dragY.value = withSpring(0, { damping: 18, stiffness: 220 });
           }
         }),
-    [dismiss, dragY],
+    [dismiss, dragY, isTablet],
   );
 
   const dragStyle = useAnimatedStyle(() => ({
@@ -142,18 +142,28 @@ function PremiumToastPill({
       {visible ? (
         <MotiView
           key={item.id}
-          from={reducedMotion ? { opacity: 1, translateY: 0, scale: 1 } : { opacity: 0, translateY: -16, scale: 0.94 }}
+          from={
+            reducedMotion
+              ? { opacity: 1, translateY: 0, scale: 1 }
+              : { opacity: 0, translateY: isTablet ? 16 : -16, scale: 0.94 }
+          }
           animate={{ opacity: 1, translateY: 0, scale: 1 }}
-          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, translateY: -20, scale: 0.96 }}
+          exit={
+            reducedMotion
+              ? { opacity: 0 }
+              : { opacity: 0, translateY: isTablet ? 18 : -20, scale: 0.96 }
+          }
           transition={reducedMotion ? { type: 'timing', duration: 0 } : { type: 'spring', ...motion.spring.snappy }}
           style={{
-            marginTop:
-              (stackIndex === 0 ? insets.top + HEADER_CHROME.rowHeight + spacing.sm : spacing.sm) +
-              stackIndex * TOAST_STACK_OFFSET,
+            marginTop: isTablet
+              ? spacing.xs
+              : (stackIndex === 0 ? insets.top + HEADER_CHROME.rowHeight + spacing.sm : spacing.sm) +
+                stackIndex * TOAST_STACK_OFFSET,
+            marginBottom: isTablet ? spacing.xs : 0,
             marginHorizontal: spacing.lg,
-            maxWidth: isTablet ? 440 : undefined,
+            maxWidth: isTablet ? 420 : undefined,
             width: isTablet ? '100%' : undefined,
-            alignSelf: isTablet ? 'center' : 'stretch',
+            alignSelf: isTablet ? 'flex-end' : 'stretch',
           }}
         >
           <GestureDetector gesture={pan}>
@@ -225,6 +235,9 @@ function PremiumToastPill({
 
 export function AppToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 600;
+  const insets = useSafeAreaInsets();
   const idRef = useRef(0);
   const recentRef = useRef<{ key: string; at: number } | null>(null);
 
@@ -258,7 +271,15 @@ export function AppToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <View pointerEvents="box-none" style={styles.overlay}>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.overlay,
+          isTablet
+            ? { bottom: Math.max(insets.bottom, spacing.xl) }
+            : { top: 0 },
+        ]}
+      >
         {items.map((item, index) => (
           <PremiumToastPill key={item.id} item={item} stackIndex={index} onDismiss={dismiss} />
         ))}
@@ -270,7 +291,6 @@ export function AppToastProvider({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   overlay: {
     position: 'absolute',
-    top: 0,
     left: 0,
     right: 0,
     zIndex: 9999,

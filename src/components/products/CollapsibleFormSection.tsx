@@ -119,8 +119,7 @@ function createStyles(c: ReturnType<typeof useColors>, hasError?: boolean) {
       color: c.accent,
     },
     body: {
-      padding: spacing.md,
-      paddingTop: 0,
+      padding: spacing.lg,
       gap: spacing.md,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.borderSubtle,

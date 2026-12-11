@@ -59,20 +59,12 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
   const debouncedSearch = useDebouncedValue(search);
   const toast = useToast();
 
-  if (!canVoid) {
-    return (
-      <AppScreen title="إنشاء مرتجع بيع" onBack={navigation.goBack}>
-        <AppErrorState message="ليست لديك صلاحية إنشاء مرتجع مبيعات." onRetry={navigation.goBack} />
-      </AppScreen>
-    );
-  }
-
   useEffect(() => {
     if (rawSaleId) setPickedSaleId(Number(rawSaleId));
   }, [rawSaleId]);
 
   useEffect(() => {
-    if (pickedSaleId) return;
+    if (!canVoid || pickedSaleId) return;
     let alive = true;
     setLoadingSales(true);
     salesAPI
@@ -95,7 +87,15 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
     return () => {
       alive = false;
     };
-  }, [pickedSaleId, debouncedSearch, fromDate, toDate]);
+  }, [canVoid, pickedSaleId, debouncedSearch, fromDate, toDate]);
+
+  if (!canVoid) {
+    return (
+      <AppScreen title="إنشاء مرتجع بيع" onBack={navigation.goBack}>
+        <AppErrorState message="ليست لديك صلاحية إنشاء مرتجع مبيعات." onRetry={navigation.goBack} />
+      </AppScreen>
+    );
+  }
 
   if (!pickedSaleId) {
     return (

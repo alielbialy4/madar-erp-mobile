@@ -4,9 +4,10 @@ import { Image } from 'expo-image';
 import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppBadge, AppIcon } from '@/components/ui';
+import { AppBadge, AppButton, AppIcon } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
+import { backArrowIcon } from '@/utils/rtl';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -117,6 +118,19 @@ export function ProductDetailHero({
   return (
     <View style={styles.container}>
       <View style={styles.wrap}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="رجوع"
+            style={({ pressed }) => [
+              styles.backBtn,
+              { backgroundColor: pressed ? c.surfaceElement : c.surface, borderColor: c.border },
+            ]}
+          >
+            <AppIcon name={backArrowIcon()} size={18} color={c.text} />
+          </Pressable>
+        ) : null}
         {showThumbSkeleton ? (
           <View style={[styles.thumbWrap, styles.thumbSkeleton]} />
         ) : thumb ? (
@@ -135,7 +149,6 @@ export function ProductDetailHero({
             subtitle={subtitle}
             badges={badges}
             edgeInset={false}
-            onBack={onBack}
           />
         </View>
       </View>
@@ -143,17 +156,23 @@ export function ProductDetailHero({
       {hasActions ? (
         <View style={styles.actionsBlock}>
           <View style={styles.actionsRow}>
+            {canManage && onEdit ? (
+              <AppButton title="تعديل" leftIcon="edit" variant="primary" size="sm" onPress={onEdit} />
+            ) : null}
             {onInsights ? (
-              <HeroActionChip label="تحليلات" icon="insights" variant="primary" fill onPress={onInsights} />
+              <AppButton
+                title="تحليلات"
+                leftIcon="insights"
+                variant={canManage && onEdit ? 'secondary' : 'primary'}
+                size="sm"
+                onPress={onInsights}
+              />
             ) : null}
             {onBarcodePrint ? (
-              <HeroActionChip label="طباعة باركود" icon="qr-code-2" fill onPress={onBarcodePrint} />
-            ) : null}
-            {canManage && onEdit ? (
-              <HeroActionChip label="تعديل" icon="edit" fill onPress={onEdit} />
+              <AppButton title="طباعة باركود" leftIcon="qr-code-2" variant="secondary" size="sm" onPress={onBarcodePrint} />
             ) : null}
             {canManage && onDelete ? (
-              <HeroActionChip label="حذف" icon="delete-outline" fill onPress={onDelete} />
+              <AppButton title="حذف" leftIcon="delete-outline" variant="dangerGhost" size="sm" onPress={onDelete} />
             ) : null}
             {onRefresh ? (
               <Pressable
@@ -164,9 +183,9 @@ export function ProductDetailHero({
                 accessibilityLabel="تحديث"
               >
                 {isLoading ? (
-                  <ActivityIndicator size="small" color={c.sidebarForeground} />
+                  <ActivityIndicator size="small" color={c.textMuted} />
                 ) : (
-                  <AppIcon name="refresh" size={18} color={c.sidebarForeground} />
+                  <AppIcon name="refresh" size={17} color={c.textMuted} />
                 )}
               </Pressable>
             ) : null}
@@ -188,6 +207,16 @@ function createStyles(c: ReturnType<typeof useColors>, isTablet: boolean) {
       ...flexRow,
       alignItems: 'flex-start',
       gap: spacing.md,
+    },
+    backBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 2,
+      flexShrink: 0,
     },
     thumbWrap: {
       width: thumbSize,
@@ -213,13 +242,14 @@ function createStyles(c: ReturnType<typeof useColors>, isTablet: boolean) {
       alignItems: 'stretch',
     },
     refreshChip: {
-      width: 44,
+      width: 38,
+      height: 38,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: radius.xl,
-      backgroundColor: HERO_CHIP_BG_SUBTLE,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: HERO_CHIP_BORDER_STRONG,
+      borderRadius: radius.button,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
     },
     meta: {
       ...textStart,

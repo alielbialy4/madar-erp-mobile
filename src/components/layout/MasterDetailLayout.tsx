@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
 import { isTablet } from '@/constants/responsive';
 import { flexRow, textStart } from '@/constants/layout';
@@ -57,8 +58,11 @@ export function MasterDetailLayout({
       <View style={[styles.detail, { backgroundColor: c.background }]}>
         {detail ?? (
           <View style={styles.empty}>
-            <AppText style={[styles.emptyTitle, { color: c.text }]}>{emptyTitle}</AppText>
-            <AppText style={[styles.emptyMessage, { color: c.textMuted }]}>{emptyMessage}</AppText>
+            <View style={[styles.emptyIconWell, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+              <AppIcon name="touch-app" size={24} color={c.accent} weight="duotone" />
+            </View>
+            <AppText align="center" style={[styles.emptyTitle, { color: c.text }]}>{emptyTitle}</AppText>
+            <AppText align="center" style={[styles.emptyMessage, { color: c.textMuted }]}>{emptyMessage}</AppText>
           </View>
         )}
       </View>
@@ -92,17 +96,23 @@ const styles = StyleSheet.create({
     padding: spacing.xxl,
     gap: spacing.sm,
   },
+  emptyIconWell: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
   emptyTitle: {
-    ...textStart,
     fontFamily: fonts.extraBold,
     fontWeight: '800',
     fontSize: typography.sectionTitle,
   },
   emptyMessage: {
-    ...textStart,
     fontFamily: fonts.regular,
     fontSize: typography.small,
-    textAlign: 'center',
     maxWidth: 320,
     lineHeight: 22,
   },

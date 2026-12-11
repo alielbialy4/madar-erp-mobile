@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, View , useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
@@ -63,13 +64,63 @@ export function ProductsHero({
   showActions = false,
 }: Props) {
   const { width } = useWindowDimensions();
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
   const compact = compactProp ?? width < 600;
+  const copy =
+    lang === 'fr'
+      ? {
+          eyebrow: 'Catalogue',
+          title: 'Produits',
+          subtitleCat: `Produits de « ${categoryHint ?? ''} » — prix et stock selon la succursale active.`,
+          subtitleDefault: 'Gérez les prix, codes-barres et stocks — l’ordre s’applique à la caisse.',
+          loaded: 'Total',
+          low: 'Stock bas',
+          out: 'Rupture',
+          promo: 'Offres',
+          categories: 'Catégories',
+          barcode: 'Codes-barres',
+          reorder: 'Ordre Caisse',
+          add: 'Nouveau produit',
+          metaSuffix: 'produits affichés',
+        }
+      : lang === 'en'
+        ? {
+            eyebrow: 'Catalog',
+            title: 'Products',
+            subtitleCat: `Products in "${categoryHint ?? ''}" — pricing and stock for current branch.`,
+            subtitleDefault: 'Manage pricing, barcodes, and inventory — display order applies to POS.',
+            loaded: 'Loaded',
+            low: 'Low stock',
+            out: 'Out of stock',
+            promo: 'Promos',
+            categories: 'Categories',
+            barcode: 'Print Barcodes',
+            reorder: 'POS Order',
+            add: 'New Product',
+            metaSuffix: 'products listed',
+          }
+        : {
+            eyebrow: 'الكتالوج',
+            title: 'المنتجات',
+            subtitleCat: `عرض منتجات تصنيف «${categoryHint ?? ''}» — الأسعار والمخزون حسب الفرع الحالي.`,
+            subtitleDefault: 'إدارة الأسعار والباركود والمخزون — الترتيب يظهر في نقطة البيع.',
+            loaded: 'الإجمالي',
+            low: 'منخفض',
+            out: 'نفد',
+            promo: 'عروض',
+            categories: 'التصنيفات',
+            barcode: 'طباعة باركود',
+            reorder: 'ترتيب POS',
+            add: 'منتج جديد',
+            metaSuffix: 'منتج في القائمة',
+          };
 
+  const resolvedEyebrow = eyebrow === 'الكتالوج' ? copy.eyebrow : eyebrow;
+  const resolvedTitle = title === 'المنتجات' ? copy.title : title;
+  const resolvedAddLabel = addLabel === 'منتج جديد' ? copy.add : addLabel;
   const resolvedSubtitle =
-    subtitle ??
-    (categoryHint
-      ? `عرض منتجات تصنيف «${categoryHint}» — الأسعار والمخزون حسب الفرع الحالي.`
-      : 'إدارة الأسعار والباركود والمخزون — الترتيب يظهر في نقطة البيع.');
+    subtitle ?? (categoryHint ? copy.subtitleCat : copy.subtitleDefault);
 
   const badges = (
     statItems ? (
@@ -80,10 +131,10 @@ export function ProductsHero({
       </>
     ) : (
       <>
-        <HeroStatPill label={statLabels?.total ?? 'محمّل'} value={totalCount} compact />
-        <HeroStatPill label={statLabels?.low ?? 'منخفض'} value={lowStockCount} tone="warning" compact />
-        <HeroStatPill label={statLabels?.out ?? 'نفد'} value={outOfStockCount} tone="danger" compact />
-        <HeroStatPill label={statLabels?.promo ?? 'عروض'} value={promoCount} tone="success" compact />
+        <HeroStatPill label={statLabels?.total ?? copy.loaded} value={totalCount} compact />
+        <HeroStatPill label={statLabels?.low ?? copy.low} value={lowStockCount} tone="warning" compact />
+        <HeroStatPill label={statLabels?.out ?? copy.out} value={outOfStockCount} tone="danger" compact />
+        <HeroStatPill label={statLabels?.promo ?? copy.promo} value={promoCount} tone="success" compact />
       </>
     )
   );
@@ -91,21 +142,21 @@ export function ProductsHero({
   const actions = (
     <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap', width: '100%' }}>
       {onCategories ? (
-        <HeroActionChip label="التصنيفات" icon="category" onPress={onCategories} fill />
+        <HeroActionChip label={copy.categories} icon="category" onPress={onCategories} />
       ) : null}
       {onBarcodePrint ? (
-        <HeroActionChip label="طباعة باركود" icon="qr-code-2" onPress={onBarcodePrint} fill />
+        <HeroActionChip label={copy.barcode} icon="qr-code-2" onPress={onBarcodePrint} />
       ) : null}
       {canManage && onReorder ? (
-        <HeroActionChip label="ترتيب POS" icon="swap-vert" onPress={onReorder} fill />
+        <HeroActionChip label={copy.reorder} icon="swap-vert" onPress={onReorder} />
       ) : null}
       {canManage && onAdd ? (
-        <HeroActionChip label={addLabel} icon="add" variant="primary" onPress={onAdd} fill />
+        <HeroActionChip label={resolvedAddLabel} icon="add" variant="primary" onPress={onAdd} />
       ) : null}
     </View>
   );
 
-  const metaSuffix = statLabels?.metaSuffix ?? 'منتج في القائمة';
+  const metaSuffix = statLabels?.metaSuffix ?? copy.metaSuffix;
 
   if (statsOnly) {
     return (
@@ -136,8 +187,8 @@ export function ProductsHero({
 
   return (
     <PremiumHeroPanel
-      eyebrow={eyebrow}
-      title={title}
+      eyebrow={resolvedEyebrow}
+      title={resolvedTitle}
       subtitle={resolvedSubtitle}
       badges={badges}
       rail={rail}

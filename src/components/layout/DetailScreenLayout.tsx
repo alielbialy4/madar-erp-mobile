@@ -117,7 +117,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
                     ]}
                   >
                     <AppText style={[styles.fieldLabel, { color: c.textMuted }]}>{field.label}</AppText>
-                    <AppText numeric={field.ltr} style={[styles.fieldValue, { color: c.text }, field.ltr ? textLtr : undefined]}>
+                    <AppText numeric={field.ltr} align="end" style={[styles.fieldValue, { color: c.text }]}>
                       {asText(field.value(data))}
                     </AppText>
                   </View>
@@ -218,7 +218,6 @@ const styles = StyleSheet.create({
     minWidth: 112,
   },
   fieldValue: {
-    ...textStart,
     flex: 1,
     fontFamily: fonts.bold,
     fontSize: typography.body,

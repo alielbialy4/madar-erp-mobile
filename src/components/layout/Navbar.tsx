@@ -43,7 +43,7 @@ export function Navbar({
   const tablet = isProductTablet(tier);
   const availableWidth = Math.max(320, width - sideChromeWidth);
   const roomyHeader = availableWidth >= 1040;
-  const branchDensity = width < 350 ? 'icon' : 'pill';
+  const branchDensity: 'icon' | 'pill' = 'pill';
   const gap = tablet ? HEADER_CHROME.gapTablet : HEADER_CHROME.gapPhone;
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const quickSearchLabel = lang.startsWith('fr')
@@ -101,39 +101,44 @@ export function Navbar({
         </View>
 
         <View style={[styles.endCluster, { gap }]}>
-          <View
-            style={[
-              styles.branchWrap,
-              branchDensity === 'icon' ? styles.branchWrapIcon : styles.branchWrapPill,
-            ]}
-          >
+          <View style={[styles.branchWrap, styles.branchWrapPill]}>
             <BranchSwitcher density={branchDensity} />
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            bounces={false}
-            style={styles.toolsScroll}
-            contentContainerStyle={styles.toolsScrollContent}
-          >
-            <HeaderEndTools
-              onNavigate={onNavigate}
-              onOpenCommandPalette={onOpenCommandPalette}
-              compact={!roomyHeader}
-              showLabels={roomyHeader}
-              showSeparators={roomyHeader}
-              include={
-                tablet
-                  ? { search: false }
-                  : {
-                      language: false,
-                      theme: false,
-                      fullscreen: false,
-                    }
-              }
-            />
-          </ScrollView>
+          {tablet ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              bounces={false}
+              style={styles.toolsScroll}
+              contentContainerStyle={styles.toolsScrollContent}
+            >
+              <HeaderEndTools
+                onNavigate={onNavigate}
+                onOpenCommandPalette={onOpenCommandPalette}
+                compact={!roomyHeader}
+                showLabels={roomyHeader}
+                showSeparators={roomyHeader}
+                include={{ search: false }}
+              />
+            </ScrollView>
+          ) : (
+            <View style={styles.toolsPhoneDirect}>
+              <HeaderEndTools
+                onNavigate={onNavigate}
+                onOpenCommandPalette={onOpenCommandPalette}
+                compact
+                showLabels={false}
+                showSeparators={false}
+                include={{
+                  search: width >= 375,
+                  language: false,
+                  theme: false,
+                  fullscreen: false,
+                }}
+              />
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -199,7 +204,8 @@ const styles = StyleSheet.create({
   },
   branchWrap: {
     flexGrow: 0,
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
     zIndex: 2,
   },
   branchWrapIcon: {
@@ -209,6 +215,11 @@ const styles = StyleSheet.create({
   branchWrapPill: {
     maxWidth: HEADER_CHROME.pillMaxWidth,
     flexShrink: 1,
+    minWidth: 0,
+  },
+  toolsPhoneDirect: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   toolsScroll: {
     flexGrow: 0,

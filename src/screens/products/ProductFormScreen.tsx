@@ -106,6 +106,7 @@ export function ProductFormScreen({ navigation, route }: { navigation: Nav; rout
     <FormScreenLayout
       title={title}
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
       onSave={() => void handleSave()}
       saveLoading={form.submitting}
       saveLabel={saveLabel}

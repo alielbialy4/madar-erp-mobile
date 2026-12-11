@@ -24,6 +24,7 @@ import type { ProductFormState } from '@/hooks/useProductForm';
 import { AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
+import { useLocaleStore } from '@/store/localeStore';
 import { money } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -58,6 +59,7 @@ export function ProductFormFields({
   onSectionExpandedChange,
 }: Props) {
   const c = useColors();
+  const language = useLocaleStore((s) => s.language);
   const f = form;
 
   const isStockMode = f.rawMaterialMode || f.inventoryMode === 'stock_product';
@@ -81,13 +83,21 @@ export function ProductFormFields({
   const recipeSubtitle = useMemo(() => {
     if (recipeCount === 0) return 'أضف مكونات الخصم عند البيع';
     const costPart = recipeCost != null ? ` · ${money(recipeCost)}` : '';
-    return `${recipeCount} مكون${costPart}`;
-  }, [recipeCount, recipeCost]);
+    const countLabel =
+      language === 'fr'
+        ? `${recipeCount} ${recipeCount === 1 ? 'ingrédient' : 'ingrédients'}`
+        : language === 'en'
+          ? `${recipeCount} ${recipeCount === 1 ? 'ingredient' : 'ingredients'}`
+          : `${recipeCount} مكون`;
+    return `${countLabel}${costPart}`;
+  }, [language, recipeCount, recipeCost]);
 
   const modifiersSubtitle = useMemo(() => {
     if (modifierCount === 0) return 'حجم، إضافات، تخصيصات نقطة البيع';
+    if (language === 'fr') return `${modifierCount} ${modifierCount === 1 ? 'groupe' : 'groupes'}`;
+    if (language === 'en') return `${modifierCount} ${modifierCount === 1 ? 'group' : 'groups'}`;
     return `${modifierCount} مجموعة`;
-  }, [modifierCount]);
+  }, [language, modifierCount]);
 
   const inventoryHint = f.rawMaterialMode
     ? 'الخامة منتج مخزني — تُخصم من المخزون عند الاستخدام في الوصفات أو التصنيع.'
@@ -133,7 +143,13 @@ export function ProductFormFields({
               label="العلامة التجارية"
               value={f.brand}
               onChangeText={f.setBrand}
-              placeholder="اختياري — تُستخدم في عروض العلامات التجارية"
+              placeholder={
+                language === 'fr'
+                  ? 'Optionnel — utilisé pour les promotions de marque'
+                  : language === 'en'
+                    ? 'Optional — used in brand promotions'
+                    : 'اختياري — تُستخدم في عروض العلامات التجارية'
+              }
             />
           </>
         ) : null}
@@ -222,7 +238,13 @@ export function ProductFormFields({
               value={f.trackExpiry}
               onValueChange={f.setTrackExpiry}
             />
-            <Text style={{ color: c.textMuted, fontSize: typography.tiny, textAlign: appTextAlignStart }}>{TRACK_EXPIRY_HELPER_AR}</Text>
+            <Text translate={false} style={{ color: c.textMuted, fontSize: typography.tiny, textAlign: appTextAlignStart }}>
+              {language === 'fr'
+                ? 'L’activation du suivi de péremption permet d’enregistrer les dates d’expiration des lots.'
+                : language === 'en'
+                  ? 'Enabling expiry tracking allows recording batch expiration dates on stock movements.'
+                  : TRACK_EXPIRY_HELPER_AR}
+            </Text>
             <AppInput
               label="حد تنبيه المخزون"
               value={f.minStockAlert}

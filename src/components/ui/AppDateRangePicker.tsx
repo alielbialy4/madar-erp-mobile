@@ -121,15 +121,16 @@ export function AppDateRangePicker({
   const [viewMonth, setViewMonth] = useState(() => parsePlainYmd(normalized.to || normalized.from)?.month ?? (new Date().getMonth() + 1));
 
   useEffect(() => {
-    if (!open || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!open || Platform.OS !== 'web' || typeof document === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [open]);
 
   const commitRange = (nextFrom: string, nextTo: string) => {

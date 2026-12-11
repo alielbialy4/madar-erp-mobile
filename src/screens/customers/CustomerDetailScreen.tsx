@@ -90,7 +90,9 @@ function loyaltyEntryTitle(row: {
 }
 
 export function CustomerDetailScreen({ route, navigation }: { route: any; navigation: any }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const canManageCustomers = hasPermission(user, 'manage_customers');
@@ -921,29 +923,29 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       >
         {(item, actions) => (
           <>
-            <MadarSection title="إجراءات العميل">
+            <MadarSection title={L('إجراءات العميل', 'Customer actions', 'Actions client')}>
               <QuickActionBar
                 actions={[
                   ...(canManageCustomers
-                    ? [{ id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => openEdit(item, actions.refresh) }]
+                    ? [{ id: 'edit', label: L('تعديل', 'Edit', 'Modifier'), icon: 'pencil' as const, onPress: () => openEdit(item, actions.refresh) }]
                     : []),
-                  { id: 'wallet', label: 'المحفظة', icon: 'wallet', onPress: () => openWallet(item, actions.refresh), tone: 'accent' },
+                  { id: 'wallet', label: L('المحفظة', 'Wallet', 'Portefeuille'), icon: 'wallet', onPress: () => openWallet(item, actions.refresh), tone: 'accent' },
                   ...(canManageCustomers
                     ? [{ id: 'balance', label: t('Add Balance'), icon: 'wallet' as const, onPress: () => openBalanceAdjustment(item, actions.refresh) }]
                     : []),
                   ...(Number(item.debt) > 0
-                    ? [{ id: 'debt', label: 'تحصيل دين', icon: 'wallet', onPress: () => void openDebtCollection(item, actions.refresh) }]
+                    ? [{ id: 'debt', label: L('تحصيل دين', 'Collect debt', 'Encaisser la dette'), icon: 'wallet', onPress: () => void openDebtCollection(item, actions.refresh) }]
                     : []),
                   ...(canManageLoyalty
-                    ? [{ id: 'loyalty', label: 'تعديل النقاط', icon: 'wallet' as const, onPress: () => { refreshRef.current = actions.refresh; setLoyaltyError(null); setLoyaltyOpen(true); } }]
+                    ? [{ id: 'loyalty', label: L('تعديل النقاط', 'Adjust points', 'Ajuster les points'), icon: 'wallet' as const, onPress: () => { refreshRef.current = actions.refresh; setLoyaltyError(null); setLoyaltyOpen(true); } }]
                     : []),
                   ...(canManageCustomers
-                    ? [{ id: 'delete', label: 'حذف العميل', icon: 'delete' as const, tone: 'danger' as const, onPress: () => setDeleteConfirmOpen(true) }]
+                    ? [{ id: 'delete', label: L('حذف العميل', 'Delete customer', 'Supprimer le client'), icon: 'delete' as const, tone: 'danger' as const, onPress: () => setDeleteConfirmOpen(true) }]
                     : []),
                 ]}
               />
             </MadarSection>
-            <MadarSection title="أرقام الهاتف">
+            <MadarSection title={L('أرقام الهاتف', 'Phone numbers', 'Numéros de téléphone')}>
               <MadarSurface>
                 {phonesLoading ? <Text style={styles.note}>{t('Loading...')}</Text> : null}
                 {!phonesLoading && phones.length === 0 ? (
@@ -1051,10 +1053,10 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 {canManageCustomers ? <AppButton title={t('customers.addresses.add')} onPress={() => openAddressEditor(item)} disabled={addressesLoading} /> : null}
               </MadarSurface>
             </MadarSection>
-            <MadarSection title="سجل الديون والرصيد">
+            <MadarSection title={L('سجل الديون والرصيد', 'Debt & balance ledger', 'Historique des dettes et soldes')}>
               <MadarSurface padded={false}>
-                {paymentsLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
-                {!paymentsLoading && paymentRows.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>لا توجد حركات مسجلة.</Text> : null}
+                {paymentsLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
+                {!paymentsLoading && paymentRows.length === 0 ? <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد حركات مسجلة.', 'No recorded transactions.', 'Aucune transaction enregistrée.')}</Text> : null}
                 {!paymentsLoading && paymentRows.slice(0, 25).map((row, idx, arr) => (
                   <FinancialRow
                     key={String(row.id)}
@@ -1068,14 +1070,14 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 ))}
               </MadarSurface>
             </MadarSection>
-            <MadarSection title="سجل نقاط الولاء">
+            <MadarSection title={L('سجل نقاط الولاء', 'Loyalty points history', 'Historique des points de fidélité')}>
               <MadarSurface padded={false}>
-                {loyaltyLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
-                {!loyaltyLoading && loyaltyRows.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>لا توجد حركات ولاء مسجلة.</Text> : null}
+                {loyaltyLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
+                {!loyaltyLoading && loyaltyRows.length === 0 ? <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد حركات ولاء مسجلة.', 'No loyalty transactions recorded.', 'Aucune transaction de fidélité enregistrée.')}</Text> : null}
                 {!loyaltyLoading && loyaltyRows.map((row, idx) => {
                   const earned = Number(row.points_earned ?? 0);
                   const redeemed = Number(row.points_redeemed ?? 0);
-                  const deltaLabel = earned > 0 ? `+${earned} نقطة` : `-${redeemed} نقطة`;
+                  const deltaLabel = earned > 0 ? `+${earned} ${L('نقطة', 'pts', 'pts')}` : `-${redeemed} ${L('نقطة', 'pts', 'pts')}`;
                   return (
                     <DenseRow
                       key={String(row.id)}
@@ -1089,11 +1091,11 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
               </MadarSurface>
             </MadarSection>
 
-            <MadarSection title={`فواتير العميل (${customerSales.length})`}>
+            <MadarSection title={`${L('فواتير العميل', 'Customer invoices', 'Factures client')} (${customerSales.length})`}>
               <MadarSurface padded={false}>
-                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
+                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
                 {!activityLoading && customerSales.length === 0 ? (
-                  <Text style={[styles.note, { padding: spacing.md }]}>لا توجد فواتير مبيعات مسجلة لهذا العميل.</Text>
+                  <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد فواتير مبيعات مسجلة لهذا العميل.', 'No sales invoices recorded for this customer.', 'Aucune facture de vente enregistrée pour ce client.')}</Text>
                 ) : null}
                 {!activityLoading &&
                   customerSales.map((sale, sIdx) => {
@@ -1102,7 +1104,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                     return (
                       <FinancialRow
                         key={`csale-${sId || sIdx}`}
-                        primary={`فاتورة ${inv}`}
+                        primary={`${L('فاتورة', 'Invoice', 'Facture')} ${inv}`}
                         secondary={`${saleStatusLabel(String(sale.status ?? ''))} · ${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
                         amount={Number(sale.total ?? 0)}
                         currency="ج.م"
@@ -1118,11 +1120,11 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
               </MadarSurface>
             </MadarSection>
 
-            <MadarSection title={`طلبات التوصيل (${customerDeliveries.length})`}>
+            <MadarSection title={`${L('طلبات التوصيل', 'Delivery orders', 'Commandes de livraison')} (${customerDeliveries.length})`}>
               <MadarSurface padded={false}>
-                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
+                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
                 {!activityLoading && customerDeliveries.length === 0 ? (
-                  <Text style={[styles.note, { padding: spacing.md }]}>لا توجد طلبات توصيل مسجلة لهذا العميل.</Text>
+                  <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد طلبات توصيل مسجلة لهذا العميل.', 'No delivery orders recorded for this customer.', 'Aucune commande de livraison enregistrée pour ce client.')}</Text>
                 ) : null}
                 {!activityLoading &&
                   customerDeliveries.map((deliv, dIdx) => {

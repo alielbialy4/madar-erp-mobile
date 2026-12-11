@@ -6,6 +6,7 @@ import {
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppBadge } from '@/components/ui';
 import { EntityRow } from '@/components/madar';
@@ -41,6 +42,12 @@ export function ProductListCard({
   variant = 'compact',
 }: Props) {
   const c = useColors();
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const uncategorizedLabel =
+    lang === 'fr' ? 'Sans catégorie' : lang === 'en' ? 'Uncategorized' : 'بدون تصنيف';
+  const availLabel =
+    lang === 'fr' ? 'Stock' : lang === 'en' ? 'Avail.' : 'متاح';
   const styles = useMemo(() => createCategoryStyles(c), [c]);
   const extra = useMemo(() => createExtraStyles(c), [c]);
   const thumb = resolveMediaUrl(product.image);
@@ -65,7 +72,7 @@ export function ProductListCard({
     return (
       <EntityRow
         primary={product.name}
-        secondary={`${product.category?.name ?? 'بدون تصنيف'} · متاح ${numberText(qty)}`}
+        secondary={`${product.category?.name ?? uncategorizedLabel} · ${availLabel} ${numberText(qty)}`}
         imageUri={thumb}
         fallback={<AppIcon name="inventory-2" size={18} color={c.accent} weight="duotone" />}
         amount={prices.display}
@@ -139,7 +146,7 @@ export function ProductListCard({
               <AppBadge label={badge.label} tone={badgeTone} dot />
             </View>
             <Text style={styles.cardDesc} numberOfLines={1}>
-              {product.category?.name ?? 'بدون تصنيف'}
+              {product.category?.name ?? uncategorizedLabel}
             </Text>
             <View style={extra.priceRow}>
               <Text numeric style={extra.priceMain}>

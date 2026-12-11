@@ -14,7 +14,7 @@ import {
   recipeScopeKey,
 } from './productFormUtils';
 import type { Product, ProductOptionGroupInput, ProductRecipeInput } from '@/types/api';
-import { appTextAlignStart } from '@/constants/layout';
+import { appTextAlignStart, flexRow } from '@/constants/layout';
 
 type WarehouseOption = { id: string; name: string };
 
@@ -269,11 +269,20 @@ export function ProductRecipeBuilder({
               backgroundColor: isDup ? c.softDanger : c.surface,
             }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: isDup ? c.danger : c.textMuted }}>مكون رقم {idx + 1}</Text>
-              {rowCost > 0 ? (
-                <Text numeric style={{ color: c.textMuted, fontSize: 12 }}>≈ {money(rowCost)}</Text>
-              ) : null}
+            <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+              <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+                <Text style={{ color: isDup ? c.danger : c.text, fontWeight: '700' }}>مكون رقم {idx + 1}</Text>
+                {rowCost > 0 ? (
+                  <Text numeric style={{ color: c.accent, fontSize: 12, fontWeight: '700' }}>≈ {money(rowCost)}</Text>
+                ) : null}
+              </View>
+              <AppButton
+                title="حذف"
+                leftIcon="delete-outline"
+                size="sm"
+                variant="dangerGhost"
+                onPress={() => onChange(recipes.filter((_, i) => i !== idx))}
+              />
             </View>
             {isDup ? (
               <Text style={{ color: c.danger, fontSize: 12, textAlign: appTextAlignStart }}>مكون مكرر في نفس النطاق</Text>
@@ -284,29 +293,37 @@ export function ProductRecipeBuilder({
               options={ingredientOptions}
               onChange={(value) => void selectIngredient(idx, value)}
             />
-            <AppDecimalValueInput
-              label="الكمية"
-              value={row.quantity}
-              emptyWhenZero
-              fallbackValue={0}
-              onChangeValue={(v) => updateRow(idx, { quantity: v ?? 0 })}
-            />
-            <AppSelect
-              label="الوحدة"
-              value={row.unit_id ? String(row.unit_id) : null}
-              options={unitOptions}
-              onChange={(value) => {
-                const unit =
-                  row.ingredient_product?.units?.find((u) => String(u.id) === String(value)) ?? row.unit ?? null;
-                updateRow(idx, { unit_id: Number(value) || 0, unit: unit ?? undefined });
-              }}
-            />
-            <AppDecimalValueInput
-              label="هالك %"
-              value={row.waste_percentage ?? 0}
-              fallbackValue={0}
-              onChangeValue={(v) => updateRow(idx, { waste_percentage: v ?? 0 })}
-            />
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <View style={{ flex: 1, minWidth: 120 }}>
+                <AppDecimalValueInput
+                  label="الكمية"
+                  value={row.quantity}
+                  emptyWhenZero
+                  fallbackValue={0}
+                  onChangeValue={(v) => updateRow(idx, { quantity: v ?? 0 })}
+                />
+              </View>
+              <View style={{ flex: 1.2, minWidth: 140 }}>
+                <AppSelect
+                  label="الوحدة"
+                  value={row.unit_id ? String(row.unit_id) : null}
+                  options={unitOptions}
+                  onChange={(value) => {
+                    const unit =
+                      row.ingredient_product?.units?.find((u) => String(u.id) === String(value)) ?? row.unit ?? null;
+                    updateRow(idx, { unit_id: Number(value) || 0, unit: unit ?? undefined });
+                  }}
+                />
+              </View>
+              <View style={{ flex: 0.9, minWidth: 110 }}>
+                <AppDecimalValueInput
+                  label="هالك %"
+                  value={row.waste_percentage ?? 0}
+                  fallbackValue={0}
+                  onChangeValue={(v) => updateRow(idx, { waste_percentage: v ?? 0 })}
+                />
+              </View>
+            </View>
             {(variantOptions.length > 1 || modifierOptions.length > 1 || warehouses.length > 0) ? (
               <>
                 <Pressable
@@ -318,7 +335,7 @@ export function ProductRecipeBuilder({
                       return next;
                     });
                   }}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                  style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.xs }}
                 >
                   <Text style={{ color: c.accent, fontSize: 13 }}>تفاصيل النطاق (متغير / إضافة / مخزن)</Text>
                   <AppIcon
@@ -328,46 +345,47 @@ export function ProductRecipeBuilder({
                   />
                 </Pressable>
                 {expandedDetails.has(idx) ? (
-                  <>
+                  <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
                     {variantOptions.length > 1 ? (
-                      <AppSelect
-                        label="المتغير"
-                        value={row.variant_id ?? ''}
-                        options={variantOptions}
-                        onChange={(value) => updateRow(idx, { variant_id: value || null })}
-                      />
+                      <View style={{ flex: 1, minWidth: 160 }}>
+                        <AppSelect
+                          label="المتغير"
+                          value={row.variant_id ?? ''}
+                          options={variantOptions}
+                          onChange={(value) => updateRow(idx, { variant_id: value || null })}
+                        />
+                      </View>
                     ) : null}
                     {modifierOptions.length > 1 ? (
-                      <AppSelect
-                        label="الإضافة"
-                        value={row.modifier_option_id != null ? String(row.modifier_option_id) : ''}
-                        options={modifierOptions}
-                        onChange={(value) => updateRow(idx, { modifier_option_id: value ? Number(value) : null })}
-                      />
+                      <View style={{ flex: 1, minWidth: 160 }}>
+                        <AppSelect
+                          label="الإضافة"
+                          value={row.modifier_option_id != null ? String(row.modifier_option_id) : ''}
+                          options={modifierOptions}
+                          onChange={(value) => updateRow(idx, { modifier_option_id: value ? Number(value) : null })}
+                        />
+                      </View>
                     ) : null}
                     {warehouses.length > 0 ? (
-                      <AppSelect
-                        label="المخزن"
-                        value={row.warehouse_id ?? ''}
-                        options={[{ label: 'مخزن البيع', value: '' }, ...warehouses.map((w) => ({ label: w.name, value: w.id }))]}
-                        onChange={(value) => updateRow(idx, { warehouse_id: value || null })}
-                      />
+                      <View style={{ flex: 1, minWidth: 160 }}>
+                        <AppSelect
+                          label="المخزن"
+                          value={row.warehouse_id ?? ''}
+                          options={[{ label: 'مخزن البيع', value: '' }, ...warehouses.map((w) => ({ label: w.name, value: w.id }))]}
+                          onChange={(value) => updateRow(idx, { warehouse_id: value || null })}
+                        />
+                      </View>
                     ) : null}
-                  </>
+                  </View>
                 ) : null}
               </>
             ) : null}
-            <AppButton
-              title="حذف المكون"
-              variant="dangerGhost"
-              onPress={() => onChange(recipes.filter((_, i) => i !== idx))}
-            />
           </View>
         );
       })}
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        <AppButton title="إضافة مكون" variant="secondary" onPress={() => onChange([...recipes, emptyRow()])} />
+      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+        <AppButton title="إضافة مكون" leftIcon="add" variant="secondary" onPress={() => onChange([...recipes, emptyRow()])} />
         {onAddRawMaterial ? (
           <AppButton title="إضافة خامة جديدة" variant="secondary" onPress={onAddRawMaterial} />
         ) : null}

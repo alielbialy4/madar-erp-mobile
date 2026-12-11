@@ -273,6 +273,11 @@ const REPORT_CODE_LABELS_AR: Record<string, string> = {
   out: 'صادر',
   success: 'ناجح',
   completed: 'مكتمل',
+  complete: 'مكتمل',
+  refunded: 'مسترد كلياً',
+  partially_refunded: 'مسترد جزئياً',
+  preparing: 'قيد التحضير',
+  served: 'تم التقديم',
   pending: 'قيد الانتظار',
   failed: 'فشل',
   cancelled: 'ملغي',
@@ -484,6 +489,18 @@ function formatReportHourSlot(raw: unknown): string | null {
   return `${pad(num)} – ${pad((num + 1) % 24)}`;
 }
 
+const REPORT_CODE_DIRECT_I18N: Record<string, { en: string; fr: string }> = {
+  completed: { en: 'Completed', fr: 'Terminé' },
+  complete: { en: 'Completed', fr: 'Terminé' },
+  refunded: { en: 'Refunded', fr: 'Remboursé' },
+  partially_refunded: { en: 'Partially refunded', fr: 'Partiellement remboursé' },
+  pending: { en: 'Pending', fr: 'En attente' },
+  cancelled: { en: 'Cancelled', fr: 'Annulé' },
+  preparing: { en: 'Preparing', fr: 'En préparation' },
+  ready: { en: 'Ready', fr: 'Prêt' },
+  served: { en: 'Served', fr: 'Servi' },
+};
+
 export function translateReportCode(raw: unknown, fallback: string): string {
   if (raw === null || raw === undefined || raw === '') return tu(fallback);
   if (typeof raw === 'object') {
@@ -493,6 +510,11 @@ export function translateReportCode(raw: unknown, fallback: string): string {
   }
   const str = String(raw).trim();
   if (!str) return tu(fallback);
+  const lang = (i18n.language || 'ar').slice(0, 2);
+  const direct = REPORT_CODE_DIRECT_I18N[str] ?? REPORT_CODE_DIRECT_I18N[str.toLowerCase()];
+  if (direct && (lang === 'en' || lang === 'fr')) {
+    return direct[lang];
+  }
   const arLabel = REPORT_CODE_LABELS_AR[str] ?? REPORT_CODE_LABELS_AR[str.toLowerCase()];
   return arLabel ? tu(arLabel) : tu(str);
 }

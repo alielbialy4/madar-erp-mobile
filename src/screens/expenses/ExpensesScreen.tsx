@@ -18,7 +18,9 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useBranchStore } from '@/store/branchStore';
 import { usePermissions } from '@/hooks/usePermissions';
 import { isTablet } from '@/constants/responsive';
-import { useWindowDimensions } from 'react-native';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
+import { View, useWindowDimensions } from 'react-native';
 import { extractArray } from '@/utils/data';
 import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { expensePaymentTotals } from '@/utils/expenseFinancials';
@@ -184,6 +186,13 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
     navigation.navigate('ExpenseDetail', { id });
   };
 
+  useEffect(() => {
+    if (!tablet || items.length === 0) return;
+    if (selectedId == null || !items.some((it) => it.id === selectedId)) {
+      setSelectedId(items[0].id);
+    }
+  }, [tablet, items, selectedId]);
+
   return (
     <>
       <ListScreenLayout
@@ -198,12 +207,15 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
         refreshing={refreshing}
         contentStyle={tablet ? { flex: 1 } : undefined}
         filters={(
-          <AppButton
-            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
-            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
-            size="sm"
-            onPress={() => setFilterOpen(true)}
-          />
+          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+            <AppButton
+              title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+              size="sm"
+              leftIcon="filter-list"
+              onPress={() => setFilterOpen(true)}
+            />
+          </View>
         )}
         hero={{
           eyebrow: globalView ? 'مالية كل الفروع' : activeBranch?.name ?? 'المالية',
@@ -216,7 +228,7 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
           ],
           actions: (
             <>
-              {canCreate ? <HeroActionChip label="مصروف جديد" icon="add" onPress={() => navigation.navigate('ExpenseCreate')} /> : null}
+              {canCreate ? <HeroActionChip label="مصروف جديد" icon="add" variant="primary" onPress={() => navigation.navigate('ExpenseCreate')} /> : null}
               {canManage ? <HeroActionChip label="التصنيفات" icon="category" onPress={() => navigation.navigate('ExpenseCategories')} /> : null}
               {canManage ? <HeroActionChip label="المتكررة" icon="event-repeat" onPress={() => navigation.navigate('RecurringExpenses')} /> : null}
             </>

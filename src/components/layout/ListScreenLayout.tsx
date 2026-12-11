@@ -3,6 +3,7 @@ import { View, ViewStyle, StyleSheet, useWindowDimensions } from 'react-native';
 import { AppScreen } from './AppScreen';
 import { ModuleHero, type ModuleHeroStat } from './ModuleHero';
 import { AppSearchField } from '@/components/ui/AppSearchField';
+import { AppButton } from '@/components/ui/AppButton';
 import { AppFAB } from '@/components/ui/AppFAB';
 import { elevation } from '@/constants/elevation';
 import { radius, spacing } from '@/constants/spacing';
@@ -59,15 +60,21 @@ export function ListScreenLayout({
   const tablet = isProductTablet(getProductLayoutTier(width));
   const defaultBack = useOptionalGoBack();
   const resolvedBack = onBack ?? defaultBack;
-  const inlineCommands = tablet || commandsInlineOnPhone;
-  const hasCommands = (onSearchChange != null && searchValue != null) || Boolean(filters);
+  const hasSearch = onSearchChange != null && searchValue != null;
+  const hasCommands = hasSearch || Boolean(filters);
   const horizontalGutter = tablet ? spacing.xxl : spacing.lg;
+  const promoteFabToHeader = Boolean(fab && tablet && !hero?.actions && !headerRight);
 
   /**
    * Eliminate double headers: render ONE unified Web-matched PageHeader (ModuleHero) inside the centered
    * 1280px frame instead of stacking AppScreen's AppHeader on top of ModuleHero.
    */
   const showUnifiedHeader = Boolean(hero) || !noHeader;
+  const resolvedHeroActions =
+    hero?.actions ??
+    (promoteFabToHeader && fab ? (
+      <AppButton title={fab.label ?? 'إضافة'} leftIcon={fab.icon ?? 'add'} size="sm" onPress={fab.onPress} />
+    ) : undefined);
 
   return (
     <AppScreen
@@ -87,7 +94,7 @@ export function ListScreenLayout({
               title={hero?.title ?? title}
               subtitle={hero?.subtitle ?? subtitle}
               stats={hero?.stats}
-              actions={hero?.actions}
+              actions={resolvedHeroActions}
               headerRight={headerRight}
               onBack={resolvedBack}
               compact={hero?.compact}
@@ -102,13 +109,12 @@ export function ListScreenLayout({
             <View
               style={[
                 styles.commandCard,
-                inlineCommands && styles.commandCardTablet,
                 { backgroundColor: c.surface, borderColor: c.borderSubtle },
                 elevation(c, 'sm'),
               ]}
             >
-              {onSearchChange != null && searchValue != null ? (
-                <View style={[styles.searchSlot, inlineCommands && styles.searchSlotTablet]}>
+              {hasSearch ? (
+                <View style={styles.searchSlot}>
                   <AppSearchField
                     compact
                     value={searchValue}
@@ -117,18 +123,14 @@ export function ListScreenLayout({
                   />
                 </View>
               ) : null}
-              {filters ? (
-                <View style={[styles.filtersSlot, inlineCommands && styles.filtersSlotTablet]}>
-                  {filters}
-                </View>
-              ) : null}
+              {filters ? <View style={styles.filtersSlot}>{filters}</View> : null}
             </View>
           </View>
         ) : null}
 
         <View style={styles.content}>{children}</View>
       </View>
-      {fab && (!tablet || (!hero?.actions && !headerRight)) ? (
+      {fab && !tablet ? (
         <AppFAB onPress={fab.onPress} icon={fab.icon} accessibilityLabel={fab.label ?? 'إضافة'} />
       ) : null}
     </AppScreen>

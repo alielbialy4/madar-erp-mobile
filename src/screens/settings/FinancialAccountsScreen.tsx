@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { financialAccountsAPI, type SimplePaymentAccountPayload } from '@/api/financialAccounts';
@@ -70,7 +70,12 @@ function accountCapabilities(account: FinancialAccount): string {
 
 function accountScope(account: FinancialAccount): string {
   if (account.branch_scope === 'all_branches') return 'كل الفروع';
-  if (account.branch_scope === 'selected_branches') return `${account.branch_links?.length ?? 0} فروع محددة`;
+  if (account.branch_scope === 'selected_branches') {
+    const count = account.branch_links?.length ?? 0;
+    if (count === 1) return 'فرع واحد محدد';
+    if (count === 2) return 'فرعان محددان';
+    return `${count} فروع محددة`;
+  }
   return 'نطاق غير محدد';
 }
 
@@ -136,8 +141,8 @@ function FinancialAccountRow({
           tone={hasBalance ? 'default' : 'muted'}
         />
         <AppText style={styles.balanceLabel}>الرصيد الحالي</AppText>
-        <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} />
       </View>
+      <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} weight="bold" />
     </Pressable>
   );
 }
@@ -209,6 +214,14 @@ export function FinancialAccountsScreen({
     params,
   );
   useFocusRefresh(refresh);
+
+  useEffect(() => {
+    if (!tablet || items.length === 0) return;
+    if (selectedId == null || !items.some((acc) => String(acc.id) === String(selectedId))) {
+      setSelectedId(String(items[0].id));
+      setSelectedName(items[0].name);
+    }
+  }, [tablet, items, selectedId]);
 
   const activeCount = items.filter((account) => account.is_active !== false).length;
   const balanceCount = items.filter((account) => account.balance != null).length;

@@ -85,10 +85,10 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
   const [summaryBranchId, setSummaryBranchId] = useState<string | null>(null);
 
   const isAdmin = Boolean(user?.is_super_admin || can('access_admin_routes') || hasRole(user, ['admin']));
-  const isCashier = hasRole(user, ['cashier', 'Cashier']);
+  const isCashier = !isAdmin && !can('manage_shifts') && hasRole(user, ['cashier', 'Cashier']);
   const canViewShiftsPage = can(['manage_shifts', 'open_shift', 'close_shift', 'process_sales', 'access_admin_routes']);
   const canOpen = can(['open_shift', 'manage_shifts', 'access_admin_routes', 'process_sales']);
-  const canViewShiftSummary = !isCashier;
+  const canViewShiftSummary = isAdmin || can('manage_shifts') || !isCashier;
   const canRegisterManager = can([
     'view_register_session_reconciliation',
     'access_admin_routes',
@@ -236,9 +236,14 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
 
   const openSummary = (row: ShiftListRow) => {
     if (!canViewShiftSummary) return;
-    const branchId = row.branch_id || row.branch?.id || (!isGlobalView ? activeBranch?.id : null) || null;
-    setSummaryShiftId(row.id);
-    setSummaryBranchId(branchId);
+    const rawBranch =
+      row.branch_id ??
+      row.branch?.id ??
+      (filters.branch_id || null) ??
+      (!isGlobalView ? activeBranch?.id : null) ??
+      null;
+    setSummaryShiftId(String(row.id));
+    setSummaryBranchId(rawBranch != null ? String(rawBranch) : null);
   };
 
   const statusBadge = (status: string) => (

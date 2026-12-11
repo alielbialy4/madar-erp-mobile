@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { inventoryAPI, warehousesAPI } from '@/api/inventory';
@@ -35,20 +36,20 @@ type HubScreen =
   | 'ProductionOrders';
 
 type HubLink =
-  | { preset: InventoryListPresetKey; label: string; icon: string }
-  | { screen: HubScreen; label: string; icon: string };
+  | { preset: InventoryListPresetKey; label: { ar: string; en: string; fr: string }; icon: string }
+  | { screen: HubScreen; label: { ar: string; en: string; fr: string }; icon: string };
 
 const HUB_LINKS: HubLink[] = [
-  { screen: 'InventoryProducts', label: 'منتجات المخزون', icon: 'category' },
-  { preset: 'balances', label: 'أرصدة المخزون', icon: 'inventory-2' },
-  { preset: 'movements', label: 'حركات المخزون', icon: 'sync-alt' },
-  { preset: 'expiry', label: 'تنبيهات الصلاحية', icon: 'event-busy' },
-  { screen: 'ReorderRulesList', label: 'قواعد إعادة الطلب', icon: 'rule' },
-  { screen: 'RequisitionsList', label: 'طلبات الشراء الداخلية', icon: 'assignment' },
-  { screen: 'StockCountsList', label: 'جرد المخزون', icon: 'fact-check' },
-  { screen: 'StockAdjustmentsList', label: 'سجل التسويات', icon: 'edit' },
-  { screen: 'StockTransfersList', label: 'سجل التحويلات', icon: 'swap-horiz' },
-  { screen: 'ProductionOrders', label: 'أوامر التصنيع', icon: 'precision-manufacturing' },
+  { screen: 'InventoryProducts', label: { ar: 'منتجات المخزون', en: 'Stock products', fr: 'Produits en stock' }, icon: 'category' },
+  { preset: 'balances', label: { ar: 'أرصدة المخزون', en: 'Stock balances', fr: 'Soldes de stock' }, icon: 'inventory-2' },
+  { preset: 'movements', label: { ar: 'حركات المخزون', en: 'Stock movements', fr: 'Mouvements de stock' }, icon: 'sync-alt' },
+  { preset: 'expiry', label: { ar: 'تنبيهات الصلاحية', en: 'Expiry alerts', fr: 'Alertes de péremption' }, icon: 'event-busy' },
+  { screen: 'ReorderRulesList', label: { ar: 'قواعد إعادة الطلب', en: 'Reorder rules', fr: 'Règles de réapprovisionnement' }, icon: 'rule' },
+  { screen: 'RequisitionsList', label: { ar: 'طلبات الشراء الداخلية', en: 'Purchase requisitions', fr: 'Demandes d’achat' }, icon: 'assignment' },
+  { screen: 'StockCountsList', label: { ar: 'جرد المخزون', en: 'Stock counts', fr: 'Inventaires physiques' }, icon: 'fact-check' },
+  { screen: 'StockAdjustmentsList', label: { ar: 'سجل التسويات', en: 'Stock adjustments', fr: 'Ajustements de stock' }, icon: 'edit' },
+  { screen: 'StockTransfersList', label: { ar: 'سجل التحويلات', en: 'Stock transfers', fr: 'Transferts de stock' }, icon: 'swap-horiz' },
+  { screen: 'ProductionOrders', label: { ar: 'أوامر التصنيع', en: 'Production orders', fr: 'Ordres de fabrication' }, icon: 'precision-manufacturing' },
 ];
 
 export function InventoryScreen({ navigation }: { navigation: Nav }) {
@@ -103,31 +104,93 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
   };
 
   const hubLinkKey = (link: HubLink) => ('screen' in link ? link.screen : link.preset);
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const invCopy =
+    lang === 'fr'
+      ? {
+          eyebrow: 'Stock',
+          title: 'Centre d’exploitation des stocks',
+          subtitle: 'Suivez les soldes, les péremptions et accédez aux mouvements de stock.',
+          warehouses: 'Entrepôts',
+          balances: 'Soldes',
+          out: 'Ruptures',
+          expiry: 'Péremptions',
+          adjust: 'Ajustement',
+          transfer: 'Transfert',
+          sections: 'Modules',
+          manageWarehouses: 'Gérer les entrepôts',
+          recentBalances: 'Soldes récents',
+          expiryAlerts: 'Alertes de péremption',
+          viewAll: 'Tout afficher',
+          emptyWarehouses: 'Aucun entrepôt',
+          emptyBalances: 'Aucun solde',
+          emptyExpiry: 'Aucune alerte de péremption',
+        }
+      : lang === 'en'
+        ? {
+            eyebrow: 'Inventory',
+            title: 'Inventory Operations Hub',
+            subtitle: 'Monitor stock balances, expiry alerts, and jump directly to stock movements.',
+            warehouses: 'Warehouses',
+            balances: 'Balances',
+            out: 'Out of stock',
+            expiry: 'Expiry',
+            adjust: 'Adjustment',
+            transfer: 'Transfer',
+            sections: 'Modules',
+            manageWarehouses: 'Manage warehouses',
+            recentBalances: 'Recent balances',
+            expiryAlerts: 'Expiry alerts',
+            viewAll: 'View all',
+            emptyWarehouses: 'No warehouses',
+            emptyBalances: 'No balances',
+            emptyExpiry: 'No expiry alerts',
+          }
+        : {
+            eyebrow: 'المخزون',
+            title: 'مركز تشغيل المخزون',
+            subtitle: 'راقب الرصيد والصلاحية، ثم انتقل مباشرة إلى حركة المخزون المطلوبة.',
+            warehouses: 'مخازن',
+            balances: 'أرصدة',
+            out: 'نفد',
+            expiry: 'صلاحية',
+            adjust: 'تسوية',
+            transfer: 'تحويل',
+            sections: 'الأقسام',
+            manageWarehouses: 'إدارة المخازن',
+            recentBalances: 'أرصدة حديثة',
+            expiryAlerts: 'تنبيهات الصلاحية',
+            viewAll: 'عرض الكل',
+            emptyWarehouses: 'لا توجد مخازن',
+            emptyBalances: 'لا توجد أرصدة',
+            emptyExpiry: 'لا توجد تنبيهات صلاحية',
+          };
 
   return (
-    <AppScreen title="المخزون" noHeader scroll onRefresh={() => void load()} refreshing={loading}>
+    <AppScreen title={invCopy.eyebrow} noHeader scroll onRefresh={() => void load()} refreshing={loading}>
       <View style={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           <InventoryScopeBanner />
           <ModuleHeader
-            eyebrow="المخزون"
-            title="مركز تشغيل المخزون"
-            subtitle="راقب الرصيد والصلاحية، ثم انتقل مباشرة إلى حركة المخزون المطلوبة."
+            eyebrow={invCopy.eyebrow}
+            title={invCopy.title}
+            subtitle={invCopy.subtitle}
             onBack={navigation.canGoBack?.() ? navigation.goBack : undefined}
             stats={[
-              { label: 'مخازن', value: warehouses.length },
-              { label: 'أرصدة', value: balances.length },
-              { label: 'نفد', value: outCount, tone: 'danger' },
-              { label: 'صلاحية', value: expiry.length, tone: 'warning' },
+              { label: invCopy.warehouses, value: warehouses.length },
+              { label: invCopy.balances, value: balances.length },
+              { label: invCopy.out, value: outCount, tone: 'danger' },
+              { label: invCopy.expiry, value: expiry.length, tone: 'warning' },
             ]}
             onRefresh={() => void load()}
             refreshing={loading}
             compact
             actions={(
-              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, width: '100%' }}>
-                <HeroActionChip label="المخازن" icon="warehouse" fill onPress={() => navigation.navigate('Warehouses')} />
-                <HeroActionChip label="تسوية" icon="edit" variant="primary" fill onPress={() => navigation.navigate('StockAdjustment')} />
-                <HeroActionChip label="تحويل" icon="swap-horiz" fill onPress={() => navigation.navigate('StockTransfer')} />
+              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+                <HeroActionChip label={invCopy.warehouses} icon="warehouse" onPress={() => navigation.navigate('Warehouses')} />
+                <HeroActionChip label={invCopy.adjust} icon="edit" variant="primary" onPress={() => navigation.navigate('StockAdjustment')} />
+                <HeroActionChip label={invCopy.transfer} icon="swap-horiz" onPress={() => navigation.navigate('StockTransfer')} />
               </View>
             )}
           />
@@ -139,7 +202,7 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
         {!error ? (
           <>
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-              <Text style={cs.sectionLabel}>الأقسام</Text>
+              <Text style={cs.sectionLabel}>{invCopy.sections}</Text>
               <View style={ui.chipsWrap}>
                 {HUB_LINKS.map((link) => (
                   <Pressable
@@ -148,7 +211,9 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
                     style={[cs.filterPill, ui.filterPillWithIcon]}
                   >
                     <AppIcon name={link.icon} size={16} color={c.accent} />
-                    <Text style={[cs.filterText, { color: c.text }]}>{link.label}</Text>
+                    <Text translate={false} style={[cs.filterText, { color: c.text }]}>
+                      {lang === 'fr' ? link.label.fr : lang === 'en' ? link.label.en : link.label.ar}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -156,13 +221,13 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
 
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
               <View style={ui.sectionHeaderRow}>
-                <Text style={cs.sectionLabel}>المخازن</Text>
+                <Text style={cs.sectionLabel}>{invCopy.warehouses}</Text>
                 <Pressable onPress={() => navigation.navigate('Warehouses')}>
-                  <Text style={ui.linkAction}>إدارة المخازن</Text>
+                  <Text style={ui.linkAction}>{invCopy.manageWarehouses}</Text>
                 </Pressable>
               </View>
               {warehouses.length === 0 ? (
-                <AppEmptyState title="لا توجد مخازن" />
+                <AppEmptyState title={invCopy.emptyWarehouses} />
               ) : (
                 warehouses.slice(0, 4).map((row, index) => (
                   <WarehouseListCard
@@ -183,13 +248,13 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
 
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
               <View style={ui.sectionHeaderRow}>
-                <Text style={cs.sectionLabel}>أرصدة حديثة</Text>
+                <Text style={cs.sectionLabel}>{invCopy.recentBalances}</Text>
                 <Pressable onPress={() => goList('balances')}>
-                  <Text style={ui.linkAction}>عرض الكل</Text>
+                  <Text style={ui.linkAction}>{invCopy.viewAll}</Text>
                 </Pressable>
               </View>
               {balances.length === 0 ? (
-                <AppEmptyState title="لا توجد أرصدة" />
+                <AppEmptyState title={invCopy.emptyBalances} />
               ) : (
                 balances.map((row, index) => {
                   const model = mapInventoryRow('balances', row);
@@ -218,13 +283,13 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
 
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
               <View style={ui.sectionHeaderRow}>
-                <Text style={cs.sectionLabel}>تنبيهات الصلاحية</Text>
+                <Text translate={false} style={cs.sectionLabel}>{invCopy.expiryAlerts}</Text>
                 <Pressable onPress={() => goList('expiry')}>
-                  <Text style={ui.linkAction}>عرض الكل</Text>
+                  <Text translate={false} style={ui.linkAction}>{invCopy.viewAll}</Text>
                 </Pressable>
               </View>
               {expiry.length === 0 ? (
-                <AppEmptyState title="لا توجد تنبيهات صلاحية" />
+                <AppEmptyState title={invCopy.emptyExpiry} />
               ) : (
                 expiry.map((row, index) => {
                   const model = mapInventoryRow('expiry', row);

@@ -1,0 +1,145 @@
+{
+  "campaign": "MADAR SIGNATURE — Independent Design Critique & Advanced UX Refinement",
+  "baselineCommit": "ee52caaa0b57e234bf7731d0219b6f6cb7ade763",
+  "updatedAt": "2026-12-11T16:05:00Z",
+  "verification": {
+    "pass1BrowserSubagent": "6c97cd93-81d0-47ae-9df9-7423ef6c05ae",
+    "pass2AndReverifyBrowserSubagent": "9aa7433d-796b-4704-9138-87404c7951a6",
+    "viewportsVerified": ["320x740", "360x800", "390x844", "430x932", "768x1024", "1024x768", "1280x800"],
+    "themesVerified": ["light", "dark"],
+    "localesVerified": ["ar", "en", "fr"]
+  },
+  "defects": [
+    {
+      "id": "CRIT-01",
+      "category": "Optical & Numeric Alignment",
+      "severity": "HIGH",
+      "summary": "Fixed AppText numeric default alignment, ModuleHeader statValue alignment, ReportListCards & FinancialAccountsReportScreen stacked numeric cells, DetailScreenLayout end-aligned values, and standardized 2-decimal fractional currency formatting.",
+      "files": [
+        "src/components/ui/AppText.tsx",
+        "src/components/layout/ModuleHeader.tsx",
+        "src/components/layout/DetailScreenLayout.tsx",
+        "src/screens/reports/ReportListCards.tsx",
+        "src/screens/reports/FinancialAccountsReportScreen.tsx",
+        "src/utils/format.ts",
+        "src/components/madar/FinancialValue.tsx"
+      ],
+      "status": "BROWSER_VERIFIED"
+    },
+    {
+      "id": "CRIT-02",
+      "category": "Card Proportions & Layout Hierarchy",
+      "severity": "HIGH",
+      "summary": "Moved ProductDetailHero back arrow before thumbnail, upgraded Edit/Delete action hierarchy, converted 7 oversized beige slabs into a 3-4 col tablet surface spec grid, fixed FormNavRow icon/chevron order, CollapsibleFormSection top padding, 3-col compact ProductRecipeBuilder, full-width Intelligence pace cards, and phone inline status badges in DenseRow/EntityRow.",
+      "files": [
+        "src/components/products/ProductDetailHero.tsx",
+        "src/components/products/DetailInfoCard.tsx",
+        "src/components/products/ProductInsightsMetric.tsx",
+        "src/components/products/FormNavRow.tsx",
+        "src/components/products/CollapsibleFormSection.tsx",
+        "src/components/products/ProductRecipeBuilder.tsx",
+        "src/screens/intelligence/IntelligenceScreen.tsx",
+        "src/components/madar/DenseRow.tsx",
+        "src/components/madar/EntityRow.tsx"
+      ],
+      "status": "BROWSER_VERIFIED"
+    },
+    {
+      "id": "CRIT-03",
+      "category": "Filter Toolbars, Headers, Toast, Sticky Footers & Navigation Clearance",
+      "severity": "HIGH",
+      "summary": "Fixed FormScreenLayout viewport-docked sticky Save/Cancel footer (1120px tablet width), stacked ListScreenLayout search above filters, anchored tablet AppToast strictly at bottom (y=733.9), added 76px phone FAB clearance, eliminated phone Navbar Q-avatar clipping across 320x740/360x800/390x844 in RTL & LTR, and added 1-tap AR/EN/FR switcher + Global View hint in SidebarPanel.",
+      "files": [
+        "src/components/layout/FormScreenLayout.tsx",
+        "src/components/layout/AppScreen.tsx",
+        "src/components/layout/ListScreenLayout.tsx",
+        "src/components/lists/ResourceList.tsx",
+        "src/components/feedback/AppToast.tsx",
+        "src/components/layout/Navbar.tsx",
+        "src/components/layout/BranchSwitcher.tsx",
+        "src/components/layout/SidebarPanel.tsx",
+        "src/components/layout/MasterDetailLayout.tsx"
+      ],
+      "status": "BROWSER_VERIFIED"
+    },
+    {
+      "id": "CRIT-04",
+      "category": "Solid Buttons, Accessibility Labels & Duplicate CTA Cleanup",
+      "severity": "MEDIUM",
+      "summary": "Promoted primary actions (ProductDetail Edit, Refunds Create Return, Expenses New Expense) to solid primary buttons, standardized secondary filter buttons, removed duplicate phone + button on CategoriesScreen, and wired tu() localization on AppButton & SwitchRow accessibilityLabels app-wide.",
+      "files": [
+        "src/components/ui/AppButton.tsx",
+        "src/components/forms/FormSection.tsx",
+        "src/screens/products/CategoriesScreen.tsx",
+        "src/screens/refunds/RefundsScreen.tsx",
+        "src/screens/expenses/ExpensesScreen.tsx",
+        "src/screens/products/ProductFormScreen.tsx"
+      ],
+      "status": "BROWSER_VERIFIED"
+    },
+    {
+      "id": "CRIT-05",
+      "category": "Bottom Sheets, Modals, Pickers & Calendars",
+      "severity": "HIGH",
+      "summary": "Removed redundant ISO YYYY-MM-DD hint in AppDatePicker trigger, switched Escape listeners to capture phase across AppDatePicker/AppDateRangePicker/AppBottomSheet/ConfirmDialog, localized AppCalendarGrid month navigation aria-labels, eliminated double X close button on WaiterOrderViewSheet, and sized Shift/Waiter dialogs cleanly to 620px form width.",
+      "files": [
+        "src/components/ui/AppDatePicker.tsx",
+        "src/components/ui/AppDateRangePicker.tsx",
+        "src/components/ui/AppCalendarGrid.tsx",
+        "src/components/layout/AppBottomSheet.tsx",
+        "src/components/feedback/ConfirmDialog.tsx",
+        "src/components/waiter/WaiterOrderViewSheet.tsx",
+        "src/screens/dining/WaiterPosScreen.tsx",
+        "src/components/shifts/CloseShiftSheet.tsx",
+        "src/components/shifts/ShiftSummarySheet.tsx"
+      ],
+      "status": "BROWSER_VERIFIED"
+    },
+    {
+      "id": "CRIT-06",
+      "category": "Role UX Friction, KDS, Waiter, Shifts & Tablet Master-Detail",
+      "severity": "HIGH",
+      "summary": "Added tablet auto-selection of record #1 across all 6 Master-Detail split screens, rebuilt KitchenScreen with horizontal toolbar + rich KDS ticket cards + clean Xس Yد timers + 1-tap inline status advance, deduplicated WaiterTablesGrid KPI/filter bars & Arabic plurals, fixed ShiftScreen multi-role history clickability to open ShiftSummarySheet, sorted refundable invoices in Refunds, and fixed PartialRefundScreen hooks guard order.",
+      "files": [
+        "src/screens/settings/FinancialAccountsScreen.tsx",
+        "src/screens/customers/CustomersScreen.tsx",
+        "src/screens/suppliers/SuppliersScreen.tsx",
+        "src/screens/purchases/PurchasesScreen.tsx",
+        "src/screens/expenses/ExpensesScreen.tsx",
+        "src/screens/sales/SalesScreen.tsx",
+        "src/screens/kitchen/KitchenScreen.tsx",
+        "src/components/waiter/WaiterTablesGrid.tsx",
+        "src/components/dining/TablePosCard.tsx",
+        "src/screens/vaults/ShiftScreen.tsx",
+        "src/screens/refunds/PartialRefundScreen.tsx"
+      ],
+      "status": "BROWSER_VERIFIED"
+    },
+    {
+      "id": "CRIT-07",
+      "category": "Dark Mode Contrast & French/English Localization Parity",
+      "severity": "MEDIUM",
+      "summary": "Boosted Dark Mode border/caption/muted/disabled tokens in colors.ts; localized all 52 Report Hub titles & descriptions across AR/EN/FR; fixed French Filet -> Net, report status codes (refunded, partially_refunded), Classic Reports channel uplift columns, Inventory Hub & Warehouse/Row cards, Categories, CustomerDetail sections, and ProductForm summary/helpers.",
+      "files": [
+        "src/constants/colors.ts",
+        "src/i18n/locales/fr.json",
+        "src/reports/reportHubLocalization.ts",
+        "src/screens/reports/ReportsScreen.tsx",
+        "src/screens/reports/BaseReportScreen.tsx",
+        "src/screens/reports/LegacyReportsScreen.tsx",
+        "src/screens/reports/ReportFilterChips.tsx",
+        "src/utils/reportNormalizers.ts",
+        "src/hooks/useInventoryScope.ts",
+        "src/screens/inventory/InventoryScreen.tsx",
+        "src/components/inventory/WarehouseListCard.tsx",
+        "src/components/inventory/inventoryRowUtils.ts",
+        "src/components/categories/CategoriesHero.tsx",
+        "src/components/categories/CategoryListCard.tsx",
+        "src/screens/customers/CustomerDetailScreen.tsx",
+        "src/components/products/ProductFormFields.tsx",
+        "src/components/products/ProductFormSummaryStrip.tsx"
+      ],
+      "status": "BROWSER_VERIFIED"
+    }
+  ]
+}

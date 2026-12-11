@@ -872,7 +872,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
                                 <AppText
                                   numeric={isNumeric}
                                   translate={false}
-                                  style={[styles.fieldValue, isNumeric ? textLtr : textStart]}
+                                  style={[styles.fieldValue, textStart]}
                                   numberOfLines={3}
                                 >
                                   {formatted}

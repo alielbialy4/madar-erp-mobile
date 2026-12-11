@@ -220,20 +220,23 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
         onRefresh={refreshActiveView}
         refreshing={view === 'active' ? trackingRefreshing : historyList.refreshing}
         filters={
-          <View style={styles.filters}>
-            <AppSegmentedControl
-              value={view}
-              onChange={setDeliveryView}
-              options={[
-                { label: `النشط ${numberText(summary?.active_total ?? 0)}`, value: 'active' },
-                { label: 'السجل', value: 'history' },
-              ]}
-            />
+          <View style={[flexRow, { gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }]}>
+            <View style={{ minWidth: 210 }}>
+              <AppSegmentedControl
+                value={view}
+                onChange={setDeliveryView}
+                options={[
+                  { label: `النشط ${numberText(summary?.active_total ?? 0)}`, value: 'active' },
+                  { label: 'السجل', value: 'history' },
+                ]}
+              />
+            </View>
             <View style={[flexRow, { gap: spacing.xs, flexWrap: 'wrap', alignItems: 'center' }]}>
               <AppButton
                 title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
                 size="sm"
-                variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+                leftIcon="filter-list"
+                variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
                 onPress={() => setFiltersOpen(true)}
               />
               <AppChip
@@ -242,7 +245,7 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
                 onPress={() => setUnassignedOnly((v) => !v)}
               />
               {activeFilterCount > 0 || query.trim() ? (
-                <AppButton title="مسح" size="sm" variant="outline" onPress={clearFilters} />
+                <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
               ) : null}
             </View>
           </View>
@@ -259,9 +262,9 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
           ],
           actions: (
             <>
+              <HeroActionChip label="التسويات" icon="account-balance-wallet" variant="primary" onPress={() => navigation.navigate('DriverSettlements')} />
               <HeroActionChip label="السائقون" icon="people" onPress={() => navigation.navigate('DriversList')} />
               <HeroActionChip label="المناطق" icon="map" onPress={() => navigation.navigate('DeliveryZonesList')} />
-              <HeroActionChip label="التسويات" icon="account-balance-wallet" onPress={() => navigation.navigate('DriverSettlements')} />
               <HeroActionChip label="المالية" icon="account-balance" onPress={() => navigation.navigate('DeliveryFinanceDashboard')} />
             </>
           ),

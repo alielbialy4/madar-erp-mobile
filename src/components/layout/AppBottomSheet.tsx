@@ -139,15 +139,16 @@ export function AppBottomSheet({
   }, [backdrop, canDismiss, finishClose, isCenteredDialog, onClose, reducedMotion, translateY]);
 
   useEffect(() => {
-    if (!visible || !canDismiss || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!visible || !canDismiss || Platform.OS !== 'web' || typeof document === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         handleClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [visible, canDismiss, handleClose]);
 
   const notifyGestureDismiss = useCallback(() => {

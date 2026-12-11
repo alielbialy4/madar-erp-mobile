@@ -254,7 +254,7 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
       lineHeight: 15,
     },
     statValue: {
-      ...textLtr,
+      ...textStart,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
       fontSize: opts.tablet ? 18 : 16,

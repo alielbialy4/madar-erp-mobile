@@ -66,7 +66,7 @@ export function AppScreen({
           ? {
               flex: 1,
               width: '100%',
-              maxWidth: 1280,
+              maxWidth: 1440,
               alignSelf: 'center',
               paddingHorizontal: horizontalGutter,
               paddingTop: spacing.lg,
@@ -101,7 +101,7 @@ export function AppScreen({
             <ScrollView
               ref={scrollRef}
               style={{ flex: 1 }}
-              contentContainerStyle={{ flexGrow: 1, paddingBottom: scrollPaddingBottom }}
+              contentContainerStyle={{ flexGrow: 1, width: '100%', paddingBottom: scrollPaddingBottom }}
               refreshControl={
                 onRefresh ? (
                   <RefreshControl

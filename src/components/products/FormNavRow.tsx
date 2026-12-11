@@ -22,14 +22,14 @@ export function FormNavRow({ title, subtitle, onPress, hasError }: Props) {
 
   return (
     <Pressable onPress={onPress} style={styles.row} accessibilityRole="button">
-      <View style={styles.iconWrap}>
-        <AppIcon name={chevronForwardIcon()} size={18} color={c.textMuted} />
+      <View style={styles.leadingWell}>
+        <AppIcon name="edit-note" size={20} color={hasError ? c.danger : c.accent} weight="duotone" />
       </View>
       <View style={styles.textBlock}>
         <Text style={[styles.title, hasError && { color: c.danger }]}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
-      <AppIcon name="edit-note" size={20} color={hasError ? c.danger : c.accent} weight="duotone" />
+      <AppIcon name={chevronForwardIcon()} size={17} color={c.textCaption} weight="bold" />
     </Pressable>
   );
 }
@@ -41,14 +41,18 @@ function createStyles(c: ReturnType<typeof useColors>, hasError?: boolean) {
       alignItems: 'center',
       gap: spacing.md,
       padding: spacing.md,
-      borderRadius: radius.xl,
+      borderRadius: radius.card,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: hasError ? c.softDangerBorder : c.borderSubtle,
     },
-    iconWrap: {
-      width: 32,
+    leadingWell: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.control,
+      backgroundColor: hasError ? c.softDanger : c.selectedSurface,
       alignItems: 'center',
+      justifyContent: 'center',
     },
     textBlock: { flex: 1, gap: 2 },
     title: {

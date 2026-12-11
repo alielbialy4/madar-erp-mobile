@@ -60,6 +60,7 @@ function formatItemDetails(item: Record<string, unknown>): string {
 
 export function KitchenOrderScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawId = route.params?.id;
+  const initialOrder = (route.params?.initialOrder as (KitchenOrder & Record<string, unknown>) | undefined) ?? undefined;
   if (!rawId) {
     return (
       <AppScreen title="خطأ" onBack={navigation.goBack}>
@@ -67,10 +68,18 @@ export function KitchenOrderScreen({ route, navigation }: { route: any; navigati
       </AppScreen>
     );
   }
-  return <KitchenOrderInner id={Number(rawId)} navigation={navigation} />;
+  return <KitchenOrderInner id={Number(rawId)} initialOrder={initialOrder} navigation={navigation} />;
 }
 
-function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) {
+function KitchenOrderInner({
+  id,
+  initialOrder,
+  navigation,
+}: {
+  id: number;
+  initialOrder?: (KitchenOrder & Record<string, unknown>);
+  navigation: any;
+}) {
   const c = useColors();
   const toast = useToast();
   const [message, setMessage] = useState<string | null>(null);
@@ -86,27 +95,38 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
   const [refreshKey, setRefreshKey] = useState(0);
 
   const loader = useCallback(async () => {
+    const initialStatus = String(initialOrder?.kitchen_status ?? initialOrder?.status ?? '');
+    if (initialOrder && (initialStatus === 'served' || initialStatus === 'cancelled')) {
+      return {
+        status: 'success' as const,
+        data: initialOrder,
+      };
+    }
     try {
       return await kitchenAPI.getOrder(id);
     } catch (err) {
       const normalized = normalizeApiError(err);
       if (normalized.status === 422) {
-        const ticketRes = await kitchenAPI.getTicket(id);
-        const rawTicket = (ticketRes.data as { order?: Record<string, unknown> } | undefined) ?? {};
-        if (rawTicket.order) {
+        if (initialOrder) {
           return {
             status: 'success' as const,
-            data: {
-              ...rawTicket.order,
-              id: Number(rawTicket.order.id ?? id),
-              kitchen_status: String(rawTicket.order.kitchen_status ?? 'served'),
-            } as KitchenOrder & Record<string, unknown>,
+            data: initialOrder,
+          };
+        }
+        const servedList = await kitchenAPI.getOrders({ status: 'served', per_page: 100 });
+        const matched = extractArray<KitchenOrder & Record<string, unknown>>(servedList).find(
+          (row) => Number(row.id) === id,
+        );
+        if (matched) {
+          return {
+            status: 'success' as const,
+            data: matched,
           };
         }
       }
       throw err;
     }
-  }, [id]);
+  }, [id, initialOrder]);
 
   useEffect(() => {
     void kitchenStationsAPI
@@ -265,19 +285,21 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
             <MadarSection title="حالة الطلب والتذكرة">
               <MadarSurface>
                 {message ? <Text style={{ ...textStart, marginBottom: 8, color: c.info }}>{message}</Text> : null}
-                <QuickActionBar
-                  actions={[
-                    { id: 'ticket', label: 'معاينة تذكرة', icon: 'receipt', onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
-                    { id: 'reprint', label: 'إعادة طباعة', icon: 'print', onPress: () => void handleReprint() },
-                    ...(!isTerminalOrder
-                      ? [
-                          { id: 'preparing', label: 'قيد التحضير', icon: 'timer' as const, onPress: () => setPendingStatus('preparing') },
-                          { id: 'ready', label: 'جاهز', icon: 'check-circle' as const, onPress: () => setPendingStatus('ready'), tone: 'accent' as const },
-                          { id: 'served', label: 'تم التقديم', icon: 'restaurant' as const, onPress: () => setPendingStatus('served') },
-                        ]
-                      : []),
-                  ]}
-                />
+                {isTerminalOrder ? (
+                  <Text style={{ ...textStart, color: c.textMuted }}>
+                    اكتمل تقديم هذا الطلب للمطبخ (عرض للقراءة فقط).
+                  </Text>
+                ) : (
+                  <QuickActionBar
+                    actions={[
+                      { id: 'ticket', label: 'معاينة تذكرة', icon: 'receipt', onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
+                      { id: 'reprint', label: 'إعادة طباعة', icon: 'print', onPress: () => void handleReprint() },
+                      { id: 'preparing', label: 'قيد التحضير', icon: 'timer' as const, onPress: () => setPendingStatus('preparing') },
+                      { id: 'ready', label: 'جاهز', icon: 'check-circle' as const, onPress: () => setPendingStatus('ready'), tone: 'accent' as const },
+                      { id: 'served', label: 'تم التقديم', icon: 'restaurant' as const, onPress: () => setPendingStatus('served') },
+                    ]}
+                  />
+                )}
               </MadarSurface>
             </MadarSection>
           </>

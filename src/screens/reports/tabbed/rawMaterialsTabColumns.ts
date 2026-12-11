@@ -88,28 +88,29 @@ export function rawMaterialsColumns(tab: RawMaterialsTab): ReportColumnDef[] {
 export function rawMaterialsKpis(tab: RawMaterialsTab) {
   if (tab === 'low') {
     return [
-      { key: 'low_count', label: 'خامات منخفضة', format: 'number' as const, tone: 'warning' as const },
-      { key: 'total_deficit_qty', label: 'إجمالي العجز', format: 'number' as const },
+      { key: 'low_product_count', label: 'خامات منخفضة', format: 'number' as const, tone: 'warning' as const },
+      { key: 'total_shortfall', label: 'إجمالي العجز', format: 'number' as const },
+      { key: 'total_stock_value', label: 'قيمة المنخفض', format: 'money' as const, tone: 'primary' as const },
     ];
   }
   if (tab === 'expiry') {
     return [
-      { key: 'expired_count', label: 'منتهية', format: 'number' as const, tone: 'danger' as const },
-      { key: 'near_expiry_count', label: 'قريبة الانتهاء', format: 'number' as const, tone: 'warning' as const },
-      { key: 'total_qty', label: 'إجمالي الكمية', format: 'number' as const },
+      { key: 'batch_line_count', label: 'عدد الدفعات', format: 'number' as const },
+      { key: 'expiring_soon_count', label: 'قريبة الانتهاء', format: 'number' as const, tone: 'warning' as const },
+      { key: 'total_stock_quantity', label: 'إجمالي الكمية', format: 'number' as const },
     ];
   }
   if (tab === 'purchases') {
     return [
-      { key: 'total_purchased_qty', label: 'الكمية المشتراة', format: 'number' as const },
+      { key: 'purchased_qty', label: 'الكمية المشتراة', format: 'number' as const },
       { key: 'total_cost', label: 'إجمالي التكلفة', format: 'money' as const, tone: 'primary' as const },
       { key: 'supplier_count', label: 'عدد الموردين', format: 'number' as const },
     ];
   }
   return [
-    { key: 'item_count', label: 'عدد الخامات', format: 'number' as const },
-    { key: 'total_qty', label: 'إجمالي الكمية', format: 'number' as const },
-    { key: 'total_value', label: 'إجمالي القيمة', format: 'money' as const, tone: 'primary' as const },
+    { key: 'product_count', label: 'عدد الخامات', format: 'number' as const },
+    { key: 'total_stock_quantity', label: 'إجمالي الكمية', format: 'number' as const },
+    { key: 'total_stock_value', label: 'إجمالي القيمة', format: 'money' as const, tone: 'primary' as const },
   ];
 }
 

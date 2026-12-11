@@ -270,8 +270,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     exportFormats: ['xlsx', 'csv'],
     metrics: [
       { key: 'total_refunds', label: 'إجمالي المرتجعات', format: 'money', tone: 'danger' },
-      { key: 'count', label: 'عدد المرتجعات', format: 'number', tone: 'info' },
-      { key: 'average', label: 'متوسط المرتجع', format: 'money', tone: 'warning' },
+      { key: 'total_count', label: 'عدد المرتجعات', format: 'number', tone: 'info' },
+      { key: 'average_refund', label: 'متوسط المرتجع', format: 'money', tone: 'warning' },
     ],
     sections: [
       {
@@ -281,7 +281,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         fields: [
           { key: 'reason', label: 'السبب', format: 'text', primary: true },
           { key: 'count', label: 'العدد', format: 'number' },
-          { key: 'total_amount', label: 'المبلغ', format: 'money' },
+          { key: 'total', label: 'المبلغ', format: 'money' },
         ],
       },
       {
@@ -291,7 +291,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         fields: [
           { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
           { key: 'quantity', label: 'الكمية', format: 'number' },
-          { key: 'total_amount', label: 'المبلغ', format: 'money' },
+          { key: 'total', label: 'المبلغ', format: 'money' },
         ],
       },
       {
@@ -301,7 +301,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         drillDown: (row) => (row.sale_id ? { screen: 'SaleDetail', params: { id: Number(row.sale_id) } } : null),
         fields: [
           { key: 'invoice_number', label: 'الفاتورة', format: 'text', primary: true },
-          { key: 'amount', label: 'المبلغ', format: 'money' },
+          { key: 'total', label: 'المبلغ', format: 'money' },
           { key: 'reason', label: 'السبب', format: 'text' },
           { key: 'status', label: 'الحالة', format: 'badge' },
           { key: 'created_at', label: 'التاريخ', format: 'date' },
@@ -618,20 +618,32 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_warehouse']),
         fields: [
           { key: 'warehouse_name', label: 'المستودع', format: 'text', primary: true },
-          { key: 'transfers_count', label: 'تحويلات', format: 'number' },
-          { key: 'adjustments_count', label: 'تسويات', format: 'number' },
+          { key: 'transfers', label: 'تحويلات', format: 'number' },
+          { key: 'adjustments', label: 'تسويات', format: 'number' },
         ],
       },
       {
         id: 'rows',
         title: 'الحركات',
-        extractRows: (p) => reportRows(p, ['rows']),
+        extractRows: (p) =>
+          reportRows(p, ['rows']).map((row) => {
+            const mType = String(row.type ?? row.movement_type ?? '');
+            const warehouseDisplay =
+              mType === 'transfer'
+                ? `${String(row.from ?? row.from_warehouse ?? '—')} → ${String(row.to ?? row.to_warehouse ?? '—')}`
+                : String(row.warehouse ?? row.warehouse_name ?? '—');
+            return {
+              ...row,
+              movement_type: mType,
+              warehouse_display: warehouseDisplay,
+            };
+          }),
         fields: [
           { key: 'reference', label: 'المرجع', format: 'text', primary: true },
           { key: 'movement_type', label: 'النوع', format: 'badge' },
-          { key: 'from_warehouse', label: 'من', format: 'text' },
-          { key: 'to_warehouse', label: 'إلى', format: 'text' },
-          { key: 'warehouse_name', label: 'المستودع', format: 'text' },
+          { key: 'warehouse_display', label: 'المستودع / المسار', format: 'text' },
+          { key: 'items_qty', label: 'الكمية', format: 'number' },
+          { key: 'status', label: 'الحالة', format: 'badge' },
           { key: 'created_at', label: 'التاريخ', format: 'date' },
         ],
       },
@@ -1451,7 +1463,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
           { key: 'points_earned', label: 'مكتسب', format: 'number' },
           { key: 'points_redeemed', label: 'مستبدل', format: 'number' },
           { key: 'description', label: 'الوصف', format: 'text' },
-          { key: 'reference_type', label: 'النوع', format: 'text' },
+          { key: 'reference_type', label: 'النوع', format: 'badge' },
           { key: 'created_at', label: 'التاريخ', format: 'date' },
         ],
       },
@@ -1528,8 +1540,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
           { key: 'supplier_name', label: 'المورد', format: 'text', primary: true },
           { key: 'amount', label: 'المبلغ', format: 'money' },
           { key: 'payment_method', label: 'الطريقة', format: 'badge' },
-          { key: 'payment_date', label: 'التاريخ', format: 'date' },
-          { key: 'reference_no', label: 'المرجع', format: 'text' },
+          { key: 'date', label: 'التاريخ', format: 'date' },
+          { key: 'label_ar', label: 'العملية', format: 'text' },
           { key: 'purchase_invoice', label: 'فاتورة الشراء', format: 'text' },
           { key: 'notes', label: 'ملاحظات', format: 'text' },
         ],
@@ -2011,8 +2023,9 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
           { key: 'name', label: 'البند / الحساب', format: 'text', primary: true },
           { key: 'payment_method', label: 'طريقة الدفع', format: 'badge' },
           { key: 'balance', label: 'الرصيد / القيمة', format: 'money' },
-          { key: 'total', label: 'الإجمالي', format: 'money' },
-          { key: 'count', label: 'العمليات', format: 'number' },
+          { key: 'total_in', label: 'الوارد', format: 'money' },
+          { key: 'total_out', label: 'الصادر', format: 'money' },
+          { key: 'period_net', label: 'صافي الحركة', format: 'money' },
         ],
       },
     ],

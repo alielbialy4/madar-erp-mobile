@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { PosFlexGrid, posGridColumns } from '@/components/pos/PosFlexGrid';
@@ -199,7 +200,13 @@ function PosCatalogPanelInner({
   const showCategoryRoot = showCategoryCards && !isSearching;
   const showExitCategory = !showCategoryRoot && categoryId !== 'all' && Boolean(onExitCategory);
 
-  const categoryCards = useMemo(() => [{ id: 'all', name: 'كل المنتجات' }, ...categories], [categories]);
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const allProductsLabel = lang === 'fr' ? 'Tous les produits' : lang === 'en' ? 'All products' : 'كل المنتجات';
+  const allChipLabel = lang === 'fr' ? 'Tout' : lang === 'en' ? 'All' : 'الكل';
+  const searchResultsLabel = lang === 'fr' ? 'Résultats de recherche' : lang === 'en' ? 'Search results' : 'نتائج البحث';
+  const productsLabel = lang === 'fr' ? 'Produits' : lang === 'en' ? 'Products' : 'المنتجات';
+  const categoryCards = useMemo(() => [{ id: 'all', name: allProductsLabel }, ...categories], [allProductsLabel, categories]);
   const categoryThumbnails = useMemo(() => buildCategoryThumbnailMap(categories, products), [categories, products]);
   const productCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -209,10 +216,10 @@ function PosCatalogPanelInner({
     }
     return map;
   }, [products]);
-  const chipItems = useMemo(() => [{ id: 'all', name: 'الكل' }, ...categories], [categories]);
+  const chipItems = useMemo(() => [{ id: 'all', name: allChipLabel }, ...categories], [allChipLabel, categories]);
   const browseTitle = isSearching
-    ? 'نتائج البحث'
-    : activeCategoryName ?? (categoryId === 'all' ? 'كل المنتجات' : 'المنتجات');
+    ? searchResultsLabel
+    : activeCategoryName ?? (categoryId === 'all' ? allProductsLabel : productsLabel);
 
   const searchHeader = (
     <View style={styles.searchRow}>

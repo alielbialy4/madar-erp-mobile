@@ -72,11 +72,7 @@ export function PremiumHeroPanel({ eyebrow, title, subtitle, badges, rail, compa
           {subtitle}
         </AppText>
       ) : null}
-      {badges ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.badgesRow}>
-          {badges}
-        </ScrollView>
-      ) : null}
+      {badges ? <View style={styles.badgesRow}>{badges}</View> : null}
       {!splitRail && rail ? <View style={styles.rail}>{rail}</View> : null}
     </View>
   );
@@ -168,6 +164,7 @@ function createStyles(c: AppColors, opts: StyleOpts) {
       gap: spacing.sm,
       paddingVertical: spacing.xs,
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
     },
     rail: {

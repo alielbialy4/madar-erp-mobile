@@ -21,7 +21,11 @@ function formatMetric(value: unknown, format?: string): string {
   return asText(value, '0');
 }
 
-function toneFor(tone?: string): 'neutral' | 'positive' | 'negative' | 'warning' | 'info' {
+function toneFor(tone?: string, rawValue?: unknown, format?: string): 'neutral' | 'positive' | 'negative' | 'warning' | 'info' {
+  if ((format === 'money' || format === 'percent') && (tone === 'success' || tone === 'primary')) {
+    const num = typeof rawValue === 'number' ? rawValue : typeof rawValue === 'string' ? Number(rawValue) : NaN;
+    if (Number.isFinite(num) && num < 0) return 'negative';
+  }
   if (tone === 'danger') return 'negative';
   if (tone === 'warning') return 'warning';
   if (tone === 'success') return 'positive';
@@ -45,20 +49,23 @@ export function ReportSummaryCards({ definition, metrics }: Props) {
 
   return (
     <View style={styles.grid}>
-      {definition.metrics.map((metric, idx) => (
-        <MetricBlock
-          key={metric.key}
-          label={metric.label}
-          value={formatMetric(metricValue(metrics, metric.key), metric.format)}
-          level={idx === 0 && count === 1 ? 'A' : 'C'}
-          tone={toneFor(metric.tone)}
-          style={{
-            flexBasis: cellBasis as `${number}%`,
-            flexGrow: 1,
-            minWidth: isTablet ? 164 : 140,
-          }}
-        />
-      ))}
+      {definition.metrics.map((metric, idx) => {
+        const rawVal = metricValue(metrics, metric.key);
+        return (
+          <MetricBlock
+            key={metric.key}
+            label={metric.label}
+            value={formatMetric(rawVal, metric.format)}
+            level={idx === 0 && count === 1 ? 'A' : 'C'}
+            tone={toneFor(metric.tone, rawVal, metric.format)}
+            style={{
+              flexBasis: cellBasis as `${number}%`,
+              flexGrow: 1,
+              minWidth: isTablet ? 164 : 140,
+            }}
+          />
+        );
+      })}
     </View>
   );
 }

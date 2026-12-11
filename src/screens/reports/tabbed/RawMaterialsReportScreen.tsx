@@ -53,12 +53,12 @@ export function RawMaterialsReportScreen({ navigation }: { navigation: { goBack:
     if (activeTab === 'purchases') {
       return [
         { title: 'حسب المورد', dataKey: 'by_supplier' as const, labelKey: 'supplier', valueKey: 'total_cost', valueFormat: 'money' as const },
-        { title: 'حسب النوع', dataKey: 'by_role' as const, labelKey: 'role', valueKey: 'total_cost', valueFormat: 'money' as const },
+        { title: 'حسب النوع', dataKey: 'by_role' as const, labelKey: 'role_label', valueKey: 'total_cost', valueFormat: 'money' as const },
       ];
     }
     if (activeTab === 'stock' || activeTab === 'low') {
       return [
-        { title: 'حسب النوع', dataKey: 'by_role' as const, labelKey: 'role', valueKey: 'total_value', valueFormat: 'money' as const },
+        { title: 'حسب النوع', dataKey: 'by_role' as const, labelKey: 'role_label', valueKey: 'stock_value', valueFormat: 'money' as const },
       ];
     }
     return [];

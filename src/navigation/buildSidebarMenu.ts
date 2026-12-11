@@ -426,7 +426,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
         label: 'nav.expenses',
         icon: 'ri-bank-line',
         link: '/expenses',
-        perm: ['manage_expenses', 'pay_expense', 'open_shift', 'access_admin_routes'],
+        perm: ['manage_expenses', 'pay_expense', 'access_admin_routes'],
       },
       {
         id: 'nav-budgets',
@@ -448,7 +448,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
         label: 'mobile.nav.vaults',
         icon: 'ri-safe-2-line',
         link: '/vaults',
-        perm: ['access_admin_routes', 'open_shift', 'manage_treasuries'],
+        perm: ['access_admin_routes', 'manage_financial_accounts', 'manage_treasuries'],
       },
       {
         id: 'nav-vault-transactions',

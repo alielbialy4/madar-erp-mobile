@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, rtlDirection, textStart } from '@/constants/layout';
@@ -122,18 +123,21 @@ export function PosTopBar({
       : registerLabel.trim()
     : null;
 
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
   const metaParts = [
     cashierName,
-    formattedRegLabel ? `نقطة ${formattedRegLabel}` : null,
-    sessionLabel ? `جلسة #${sessionLabel.slice(0, 8)}` : null,
-    lastSyncedLabel ? `مزامنة ${lastSyncedLabel}` : null,
+    formattedRegLabel ? `${L('نقطة', 'Reg', 'Caisse')} ${formattedRegLabel}` : null,
+    sessionLabel ? `${L('جلسة', 'Session', 'Session')} #${sessionLabel.slice(0, 8)}` : null,
+    lastSyncedLabel ? `${L('مزامنة', 'Sync', 'Sync')} ${lastSyncedLabel}` : null,
   ].filter(Boolean);
 
   return (
     <View style={bar.bar}>
       <View style={styles.mainRow}>
         {onExit ? (
-          <Pressable onPress={onExit} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel="خروج">
+          <Pressable onPress={onExit} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel={L('خروج', 'Exit', 'Quitter')}>
             <MaterialIcons name={backArrowIcon()} size={20} color={c.text} />
           </Pressable>
         ) : null}
@@ -143,10 +147,10 @@ export function PosTopBar({
         </View>
 
         <View style={styles.identity}>
-          <Text style={bar.title} numberOfLines={1}>نقطة البيع</Text>
+          <Text style={bar.title} numberOfLines={1}>{L('نقطة البيع', 'Point of Sale', 'Point de vente')}</Text>
           {!compact ? (
             <Text style={bar.branchName} numberOfLines={1}>
-              {branchName?.trim() || 'بدون فرع'}
+              {branchName?.trim() || L('بدون فرع', 'No branch', 'Aucune succursale')}
             </Text>
           ) : null}
         </View>

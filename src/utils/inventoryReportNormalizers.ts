@@ -49,8 +49,26 @@ function normalizeComparison(payload: Record<string, unknown>, previous: TabbedR
   return previous?.comparison ?? null;
 }
 
+const RAW_ROLE_LABELS_AR: Record<string, string> = {
+  raw_material: 'خامة أساسية',
+  packaging_material: 'مادة تعبئة وتغليف',
+  semi_finished: 'نصف مصنّع',
+  sellable: 'منتج بيع',
+  product: 'منتج',
+};
+
 export function normalizeRawMaterialsReport(payload: unknown, tab: string, previous?: TabbedReportData | null): TabbedReportData {
   const root = unwrapPayload(payload);
+  const rawByRole = Array.isArray(root.by_role) ? root.by_role : (previous?.by_role ?? []);
+  const byRole = rawByRole.map((item) => {
+    const row = (item ?? {}) as Record<string, unknown>;
+    const rawRole = String(row.product_role ?? row.role ?? '').trim();
+    return {
+      ...row,
+      role_label: RAW_ROLE_LABELS_AR[rawRole] ?? RAW_ROLE_LABELS_AR[rawRole.toLowerCase()] ?? (rawRole || '—'),
+      stock_value: row.stock_value ?? row.total_value ?? 0,
+    };
+  });
   return {
     meta: {
       tab: root.meta && typeof root.meta === 'object' ? (root.meta as Record<string, unknown>).tab ?? tab : tab,
@@ -59,7 +77,7 @@ export function normalizeRawMaterialsReport(payload: unknown, tab: string, previ
     },
     summary: (root.summary as Record<string, unknown>) ?? previous?.summary ?? {},
     comparison: normalizeComparison(root, previous),
-    by_role: Array.isArray(root.by_role) ? root.by_role : (previous?.by_role ?? []),
+    by_role: byRole,
     by_supplier: Array.isArray(root.by_supplier) ? root.by_supplier : (previous?.by_supplier ?? []),
     daily: Array.isArray(root.daily) ? root.daily : (previous?.daily ?? []),
     rows: Array.isArray(root.rows) ? root.rows : (previous?.rows ?? []),

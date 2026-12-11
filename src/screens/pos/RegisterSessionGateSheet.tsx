@@ -62,7 +62,8 @@ function isOwnOpenSession(register: MobilePosRegister | undefined | null, userId
 }
 
 export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
   const c = useColors();
   const s = usePosSheetStyles();
   const user = useAuthStore((st) => st.user);
@@ -310,7 +311,13 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
         />
         {onExit ? (
           <AppButton
-            title="رجوع إلى الرئيسية"
+            title={
+              lang === 'fr'
+                ? 'Retour au tableau de bord'
+                : lang === 'en'
+                  ? 'Back to dashboard'
+                  : 'رجوع إلى الرئيسية'
+            }
             variant="outline"
             disabled={busy || forceBusy}
             onPress={onExit}

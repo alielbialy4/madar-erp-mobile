@@ -113,7 +113,17 @@ export function reportSummary(payload: unknown): Record<string, unknown> {
     };
   }
   if (root.summary && typeof root.summary === 'object') {
-    return normalizeMetrics(root.summary as Record<string, unknown>);
+    const normalized = normalizeMetrics(root.summary as Record<string, unknown>);
+    const pagination = extractPagination(payload);
+    if (
+      normalized.total_payments === undefined &&
+      (Array.isArray(root.payments) || pagination?.total !== undefined)
+    ) {
+      normalized.total_payments = Number(
+        pagination?.total ?? (Array.isArray(root.payments) ? root.payments.length : 0),
+      );
+    }
+    return normalized;
   }
   return normalizeMetrics(root);
 }
@@ -187,6 +197,8 @@ export function metricValue(summary: Record<string, unknown>, key: string): unkn
   if (camel in summary && summary[camel] === null && NULLABLE_PROFIT_KEYS.has(key)) return null;
   if (key in summary && summary[key] !== null && summary[key] !== undefined) return summary[key];
   if (camel in summary && summary[camel] !== null && summary[camel] !== undefined) return summary[camel];
+  if (key === 'count' && 'total_count' in summary && summary.total_count != null) return summary.total_count;
+  if (key === 'average' && 'average_refund' in summary && summary.average_refund != null) return summary.average_refund;
   const nested = summary.summary;
   if (nested && typeof nested === 'object') {
     const n = nested as Record<string, unknown>;
@@ -309,6 +321,17 @@ const REPORT_CODE_LABELS_AR: Record<string, string> = {
   internal_transfers: 'تحويلات داخلية',
   other_inflows: 'مقبوضات أخرى',
   other_outflows: 'مدفوعات أخرى',
+  refund_earn_reversal: 'عكس نقاط مرتجع',
+  earn: 'اكتساب نقاط',
+  redeem: 'استبدال نقاط',
+  points_redeem: 'استبدال نقاط',
+  manual_adjustment: 'تعديل يدوي',
+  settled: 'مسوّاة',
+  partially_settled: 'مسوّاة جزئياً',
+  unsettled: 'غير مسوّاة',
+  cash_payment: 'دفعة نقدية',
+  credit_allocation: 'تخصيص رصيد',
+  balance_settlement: 'تسوية رصيد',
 };
 
 function translateReportCode(raw: unknown, fallback: string): string {
@@ -388,7 +411,27 @@ export function formatRowField(
     raw = row.current_balance ?? row.balance;
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'discrepancy') {
-    raw = row.variance ?? row.raw_variance;
+    raw =
+      row.net_variance ??
+      row.variance ??
+      row.raw_variance ??
+      (row.closed_at ? Number(row.actual_cash ?? 0) - Number(row.expected_cash ?? 0) : 0);
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'total_in') {
+    raw = row.sales_received ?? row.collected ?? (Number(row.net_amount ?? 0) > 0 ? row.net_amount : 0);
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'total_out') {
+    raw =
+      row.refunds ??
+      row.refunded ??
+      row.total_paid ??
+      (Number(row.net_amount ?? 0) < 0 ? Math.abs(Number(row.net_amount)) : 0);
+  }
+  if ((raw === undefined || raw === null || raw === '') && field.key === 'period_net') {
+    raw = row.net_collections ?? row.net_amount ?? row.total ?? 0;
+  }
+  if ((raw === undefined || raw === null || raw === '') && (field.key === 'payment_date' || field.key === 'date')) {
+    raw = row.date ?? row.payment_date ?? row.created_at;
   }
   if ((raw === undefined || raw === null || raw === '') && field.key === 'starting_cash') {
     raw = row.opening_cash;

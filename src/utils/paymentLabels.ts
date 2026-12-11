@@ -1,25 +1,26 @@
 import type { ComponentProps } from 'react';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { AppBadge } from '@/components/ui/AppBadge';
+import { i18n } from '@/i18n';
 
 type BadgeTone = NonNullable<ComponentProps<typeof AppBadge>['tone']>;
 type IconName = keyof typeof MaterialIcons.glyphMap;
 
-const PAYMENT_LABELS: Record<string, string> = {
-  cash: 'نقدي',
-  card: 'بطاقة',
-  visa: 'فيزا',
-  credit: 'آجل',
-  wallet: 'محفظة',
-  electronic_wallet: 'محفظة إلكترونية',
-  vodafone_cash: 'فودافون كاش',
-  instapay: 'إنستاباي',
-  split: 'دفع مقسم',
-  gift_card: 'بطاقة هدايا',
-  layaway: 'تقسيط',
-  test: 'اختبار',
-  bank: 'تحويل بنكي',
-  bank_transfer: 'تحويل بنكي',
+const PAYMENT_LABELS: Record<string, { ar: string; en: string; fr: string }> = {
+  cash: { ar: 'نقدي', en: 'Cash', fr: 'Espèces' },
+  card: { ar: 'بطاقة', en: 'Card', fr: 'Carte' },
+  visa: { ar: 'فيزا', en: 'Visa', fr: 'Visa' },
+  credit: { ar: 'آجل', en: 'Credit', fr: 'Crédit' },
+  wallet: { ar: 'محفظة', en: 'Wallet', fr: 'Portefeuille' },
+  electronic_wallet: { ar: 'محفظة إلكترونية', en: 'E-wallet', fr: 'Portefeuille électronique' },
+  vodafone_cash: { ar: 'فودافون كاش', en: 'Vodafone Cash', fr: 'Vodafone Cash' },
+  instapay: { ar: 'إنستاباي', en: 'InstaPay', fr: 'InstaPay' },
+  split: { ar: 'دفع مقسم', en: 'Split payment', fr: 'Paiement fractionné' },
+  gift_card: { ar: 'بطاقة هدايا', en: 'Gift card', fr: 'Carte-cadeau' },
+  layaway: { ar: 'تقسيط', en: 'Layaway', fr: 'Acompte' },
+  test: { ar: 'اختبار', en: 'Test', fr: 'Test' },
+  bank: { ar: 'تحويل بنكي', en: 'Bank transfer', fr: 'Virement bancaire' },
+  bank_transfer: { ar: 'تحويل بنكي', en: 'Bank transfer', fr: 'Virement bancaire' },
 };
 
 const PAYMENT_ICONS: Record<string, IconName> = {
@@ -45,7 +46,12 @@ function normalizePaymentKey(type: string): string {
 export function paymentTypeLabel(type: string | null | undefined): string {
   if (!type?.trim()) return '—';
   const key = normalizePaymentKey(type);
-  return PAYMENT_LABELS[key] ?? type;
+  const entry = PAYMENT_LABELS[key];
+  if (!entry) return type;
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  if (lang === 'fr') return entry.fr;
+  if (lang === 'en') return entry.en;
+  return entry.ar;
 }
 
 export function paymentTypeIcon(type: string | null | undefined): IconName {

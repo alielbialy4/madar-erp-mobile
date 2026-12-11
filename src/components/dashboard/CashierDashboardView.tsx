@@ -95,8 +95,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   );
   const isWaiterOnly =
     userRoleNames.includes('waiter') &&
-    !userRoleNames.some((r) => ['owner', 'branch_manager', 'manager', 'cashier'].includes(r)) &&
-    !hasPermission(user, 'open_shift');
+    !userRoleNames.some((r) => ['owner', 'branch_manager', 'manager', 'cashier'].includes(r));
   const isKitchenOnly =
     (userRoleNames.includes('kitchen') || userRoleNames.includes('kitchen_user')) &&
     !userRoleNames.some((r) => ['owner', 'branch_manager', 'manager', 'cashier', 'waiter'].includes(r));

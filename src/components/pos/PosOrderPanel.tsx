@@ -389,14 +389,6 @@ export function PosOrderPanelInner({
           </View>
         </View>
         <View style={styles.checkoutRow}>
-          <AppButton
-            title={`${isPendingTakeawayActive ? 'تحصيل الطلب المعلق' : 'الدفع'} — ${money(effectiveTotal)}`}
-            disabled={cart.length === 0 || !hasShift || pendingTakeawayBusy}
-            loading={pendingTakeawayBusy}
-            onPress={onCheckout}
-            size="xl"
-            style={styles.checkoutBtn}
-          />
           <View style={styles.checkoutIcons}>
             <PosCartIconBtn size="lg" icon="person-outline" accessibilityLabel="اختيار عميل" onPress={onSelectCustomer} />
             {onOpenPendingTakeaways ? (
@@ -466,6 +458,15 @@ export function PosOrderPanelInner({
               <PosCartIconBtn size="lg" icon="payments" accessibilityLabel="حركة نقدية" onPress={onCashMovement} tone="accent" />
             ) : null}
           </View>
+          <AppButton
+            title={`${isPendingTakeawayActive ? 'تحصيل الطلب المعلق' : 'الدفع'} — ${money(effectiveTotal)}`}
+            disabled={cart.length === 0 || !hasShift || pendingTakeawayBusy}
+            loading={pendingTakeawayBusy}
+            onPress={onCheckout}
+            size="xl"
+            fullWidth
+            style={styles.checkoutBtn}
+          />
         </View>
       </View>
     </View>
@@ -729,20 +730,20 @@ function createStyles(c: AppColors, isTablet: boolean) {
     },
     alertInfoText: { ...textStart, color: c.info, fontSize: typography.tiny, fontFamily: fonts.bold, fontWeight: '700' },
     checkoutRow: {
-      ...flexRow,
+      flexDirection: 'column',
       alignItems: 'stretch',
       gap: spacing.sm,
     },
     checkoutBtn: {
-      flex: 1,
+      width: '100%',
       minWidth: 0,
       borderRadius: radius.md,
     },
     checkoutIcons: {
       ...flexRow,
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: spacing.xs,
-      flexShrink: 0,
     },
   });
 }

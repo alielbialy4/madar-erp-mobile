@@ -214,7 +214,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
                       ? 'info'
                       : 'warning'
               }
-              onPress={() => navigation.navigate('KitchenOrder', { id: item.id })}
+              onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
             />
           );
         }}

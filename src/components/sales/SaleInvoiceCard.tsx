@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppBadge } from '@/components/ui';
 import { AppText } from '@/components/ui/AppText';
 import { FinancialValue } from '@/components/madar';
@@ -20,25 +21,34 @@ function amount(value: unknown): number {
 
 /** Dense sales index row — Stripe/Linear scanning density. */
 export function SaleInvoiceCard({ sale, onPress, selected }: Props) {
-  const customer = sale.customer?.name ?? 'عميل نقدي';
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
+  const customer = sale.customer?.name ?? L('عميل نقدي', 'Walk-in customer', 'Client comptoir');
   const total = amount(sale.total);
   const paid = amount(sale.paid);
   const statusKey = String(sale.status ?? '').trim().toLowerCase();
   const isZeroRemainingStatus = statusKey === 'cancelled' || statusKey === 'refunded';
   const remaining = isZeroRemainingStatus ? 0 : Math.max(0, total - paid);
   const hasBalance = remaining > 0.01;
-  const invoice = sale.invoice_number || `فاتورة #${sale.id}`;
+  const invoice = sale.invoice_number || `${L('فاتورة', 'Invoice', 'Facture')} #${sale.id}`;
   const saleTimestamp = (sale as Sale & { sale_date?: string | null }).sale_date ?? sale.created_at;
 
   return (
     <OperationalRow
       primary={invoice}
       secondary={`${customer} · ${dateText(saleTimestamp)}`}
-      meta={`${paymentTypeLabel(sale.payment_type)}${isZeroRemainingStatus ? '' : hasBalance ? ` · متبقي ${money(remaining)}` : ' · مسددة'}`}
+      meta={`${paymentTypeLabel(sale.payment_type)}${
+        isZeroRemainingStatus
+          ? ''
+          : hasBalance
+            ? ` · ${L('متبقي', 'Remaining', 'Restant')} ${money(remaining)}`
+            : ` · ${L('مسددة', 'Settled', 'Soldée')}`
+      }`}
       statusLabel={saleStatusLabel(sale.status)}
       statusTone={saleStatusBadgeTone(sale.status)}
       amount={total}
-      currency="ج.م"
+      currency={L('ج.م', 'EGP', 'EGP')}
       onPress={onPress}
       selected={selected}
     />

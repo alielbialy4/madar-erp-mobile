@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
@@ -760,6 +761,22 @@ export function POSScreen({ navigation }: { navigation: any }) {
     : null;
 
   const shiftLabel = shift ? tx('وردية نشطة') : tx('لا توجد وردية');
+
+  const isPosFocused = useIsFocused();
+  const [gateDismissed, setGateDismissed] = useState(false);
+  useEffect(() => {
+    if (isPosFocused) setGateDismissed(false);
+  }, [isPosFocused]);
+
+  const exitPosImmediately = useCallback(() => {
+    setGateDismissed(true);
+    const parent = navigation.getParent?.();
+    if (parent?.navigate) {
+      parent.navigate('DashboardTab');
+      return;
+    }
+    navigation.navigate('DashboardTab');
+  }, [navigation]);
 
   const needOpenShift = Boolean(activeBranch?.id) && !shiftLoading && !shift;
   const registerMode = String(
@@ -2223,17 +2240,17 @@ export function POSScreen({ navigation }: { navigation: any }) {
       ) : null}
 
       <OpenShiftSheet
-        visible={needOpenShift}
+        visible={isPosFocused && !gateDismissed && needOpenShift}
         branchId={activeBranch?.id ?? null}
         mode="required"
         registerMode={registerMode === 'multi_register' ? 'multi_register' : 'legacy_shared_drawer'}
-        onExitPos={handleExitPos}
+        onExitPos={exitPosImmediately}
         onClose={() => {}}
         onSuccess={() => void refreshShift()}
       />
 
       <RegisterSessionGateSheet
-        visible={needRegisterSession}
+        visible={isPosFocused && !gateDismissed && needRegisterSession}
         branchId={activeBranch?.id ?? null}
         onReady={() => {
           setRegisterSessionReady(true);
@@ -2245,7 +2262,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
             }));
           })();
         }}
-        onExit={() => navigation.navigate('DashboardTab')}
+        onExit={exitPosImmediately}
       />
 
       <CloseRegisterSessionSheet

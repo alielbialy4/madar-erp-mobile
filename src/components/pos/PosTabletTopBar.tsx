@@ -177,7 +177,12 @@ export function PosTabletTopBar({
   return (
     <>
       <View style={[styles.bar, rtlDirection]}>
-        <Pressable onPress={onExitPos} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel="خروج من نقطة البيع">
+        <Pressable
+          onPress={onExitPos}
+          style={styles.exitBtn}
+          accessibilityRole="button"
+          accessibilityLabel={L('خروج من نقطة البيع', 'Exit POS', 'Quitter la caisse')}
+        >
           <AppIcon name={backArrowIcon()} size={20} color={c.danger} />
         </Pressable>
 

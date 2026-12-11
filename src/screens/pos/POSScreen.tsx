@@ -44,7 +44,7 @@ import {
 } from '@/utils/posManualDiscountCap';
 import { resolveProductScanMatch } from '@/utils/posBarcodeScan';
 import { storageDelete, storageGet, storageSet } from '@/services/storage';
-import { money } from '@/utils/format';
+import { dateText, money } from '@/utils/format';
 import { createUuid } from '@/utils/uuid';
 import { ModifierPickerSheet } from './ModifierPickerSheet';
 import { CartLineEditorSheet } from './CartLineEditorSheet';
@@ -903,9 +903,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     [categories],
   );
 
-  const lastSyncedLabel = lastSyncedAt
-    ? new Date(lastSyncedAt).toLocaleString('ar-EG-u-nu-latn')
-    : null;
+  const lastSyncedLabel = lastSyncedAt ? dateText(lastSyncedAt) : null;
 
   const shiftLabel = shift ? tx('وردية نشطة') : tx('لا توجد وردية');
 

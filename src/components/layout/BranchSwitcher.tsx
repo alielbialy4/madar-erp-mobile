@@ -127,7 +127,9 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
           ? 132
           : compactPhonePill
             ? 172
-            : 280
+            : width >= 1024
+              ? 360
+              : 280
       : undefined;
   const pillMinWidth =
     density === 'pill'

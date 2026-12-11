@@ -67,7 +67,7 @@ const ProductTile = React.memo(function ProductTile({
       : lang === 'en'
         ? `×${numberText(inCart)} in cart`
         : `×${numberText(inCart)} في السلة`;
-  const lowBadge = lang === 'fr' ? 'Stock faible' : lang === 'en' ? 'Low stock' : 'مخزون منخفض';
+  const lowBadge = lang === 'fr' ? 'Stock bas' : lang === 'en' ? 'Low stock' : 'منخفض';
   const recipeBadge = lang === 'fr' ? 'Recette' : lang === 'en' ? 'Recipe' : 'وصفة';
   const optionsBadge = lang === 'fr' ? 'Options' : lang === 'en' ? 'Options' : 'خيارات';
   const qtyText =
@@ -501,7 +501,7 @@ function createStyles(c: AppColors, tablet: boolean) {
     productThumb: { width: 48, height: 48, borderRadius: radius.input },
     productThumbPlaceholder: { width: 48, height: 48, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceMuted },
     productLetter: { color: c.textMuted, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: typography.cardTitle },
-    productState: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: spacing.xs },
+    productState: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: spacing.xs },
     productName: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, lineHeight: 19, minHeight: 38 },
     productFooter: { ...flexRow, alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm, marginTop: 'auto' },
     productValue: { flex: 1, minWidth: 0, gap: 2 },

@@ -426,12 +426,17 @@ export function PosOrderPanelInner({
         </View>
         <View style={styles.checkoutRow}>
           <View style={styles.checkoutIcons}>
-            <PosCartIconBtn size="lg" icon="person-outline" accessibilityLabel="اختيار عميل" onPress={onSelectCustomer} />
+            <PosCartIconBtn
+              size="lg"
+              icon="person-outline"
+              accessibilityLabel={L('اختيار عميل', 'Select customer', 'Choisir un client')}
+              onPress={onSelectCustomer}
+            />
             {onOpenPendingTakeaways ? (
               <PosCartIconBtn
                 size="lg"
                 icon="schedule"
-                accessibilityLabel="التيك أواي المعلق"
+                accessibilityLabel={L('التيك أواي المعلق', 'Pending takeaways', 'À emporter en attente')}
                 onPress={onOpenPendingTakeaways}
                 tone={pendingTakeawaysCount > 0 ? 'accent' : 'default'}
               />
@@ -440,7 +445,7 @@ export function PosOrderPanelInner({
               <PosCartIconBtn
                 size="lg"
                 icon="inventory-2"
-                accessibilityLabel="السلات المحفوظة"
+                accessibilityLabel={L('السلات المحفوظة', 'Held carts', 'Paniers en attente')}
                 onPress={onOpenHoldCarts}
               />
             ) : null}
@@ -448,7 +453,7 @@ export function PosOrderPanelInner({
               <PosCartIconBtn
                 size="lg"
                 icon="pause-circle-outline"
-                accessibilityLabel="حفظ السلة"
+                accessibilityLabel={L('حفظ السلة', 'Hold cart', 'Mettre en attente')}
                 onPress={onSaveHoldCart}
                 disabled={cart.length === 0}
               />

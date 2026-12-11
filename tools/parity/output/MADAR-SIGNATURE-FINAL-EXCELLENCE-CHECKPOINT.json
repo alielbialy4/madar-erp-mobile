@@ -1,14 +1,15 @@
 {
   "campaign": "MADAR SIGNATURE — FINAL PRODUCT EXCELLENCE, ZERO-KNOWN-DEFECT POLISH & RELEASE CANDIDATE PREPARATION",
   "startedAt": "2026-12-11T17:10:00+02:00",
-  "updatedAt": "2026-12-11T19:25:00+02:00",
+  "updatedAt": "2026-12-11T19:42:00+02:00",
   "repositories": {
     "mobileMainWorktree": "/Users/alielmetwaly/.codex/worktrees/phase-01/madar-erp-mobile",
     "mobileBaselineSha": "eb1bfa048dcf75d458c119063dce20c054a54333",
     "mobileLatestSha": "eb1bfa048dcf75d458c119063dce20c054a54333",
     "webReferenceSha": "a710c765c6252c25ce8a96b86f6d0f839552294d",
     "backendReferenceSha": "f41ad616f22d990bd3a7cf1a0ba95943bd52ddc5",
-    "mobilePassASha": "c22cf8173a5a2d9e79f2d6fd1a6d08c919807ad8"
+    "mobilePassASha": "c22cf8173a5a2d9e79f2d6fd1a6d08c919807ad8",
+    "mobilePassBSha": "47a62c5fea77bf6070ef19cacf5ea5b0ef37dc37"
   },
   "inventory": {
     "totalScreenFiles": 193,
@@ -19,7 +20,7 @@
   "passes": {
     "passA_visualExcellence": "COMPLETED",
     "passB_interactionExcellence": "COMPLETED",
-    "passC_regressionAndFreezeReadiness": "IN_PROGRESS"
+    "passC_regressionAndFreezeReadiness": "COMPLETED"
   },
   "defects": [
     {
@@ -32,7 +33,7 @@
         "src/store/networkStore.ts",
         "src/navigation/RootNavigator.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "EXC-02",
@@ -46,7 +47,7 @@
         "src/navigation/RootNavigator.tsx",
         "src/components/auth/LoginFormPanel.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "EXC-03",
@@ -65,7 +66,7 @@
         "src/utils/rtl.ts",
         "src/utils/paymentLabels.ts"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "EXC-04",
@@ -99,7 +100,7 @@
         "src/navigation/routeTitles.ts",
         "src/components/brand/BrandLogo.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-02",
@@ -122,7 +123,7 @@
         "src/components/pos/PosFlexGrid.tsx",
         "src/components/ui/AppDateRangePicker.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-04",
@@ -134,7 +135,7 @@
         "src/constants/colors.ts",
         "src/components/ui/AppButton.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-05",
@@ -181,7 +182,7 @@
         "src/screens/suppliers/SupplierPaymentsScreen.tsx",
         "src/screens/delivery/DriverSettlementsScreen.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-09",
@@ -193,7 +194,7 @@
         "src/utils/format.ts",
         "src/components/products/ProductListCard.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-10",
@@ -235,7 +236,7 @@
         "src/components/auth/LoginFormPanel.tsx",
         "src/screens/inventory/ProductionOrdersScreen.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-13",
@@ -253,7 +254,7 @@
         "src/screens/employees/AttendanceTodayScreen.tsx",
         "src/components/madar/DenseRow.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-14",
@@ -266,7 +267,7 @@
         "src/components/ui/AppDateRangePicker.tsx",
         "src/components/madar/MetricBlock.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-15",
@@ -278,7 +279,7 @@
         "src/components/layout/HeroRefreshFooter.tsx",
         "src/components/pos/PosCatalogPanel.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-16",
@@ -289,7 +290,7 @@
       "files": [
         "src/components/layout/SidebarPanel.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-17",
@@ -301,7 +302,7 @@
         "src/i18n/locales/fr.json",
         "src/components/auth/LoginFormPanel.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-18",
@@ -314,7 +315,7 @@
         "App.tsx",
         "src/navigation/RootNavigator.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PA-19",
@@ -327,7 +328,7 @@
         "src/i18n/locales/ar.json",
         "src/screens/inventory/ProductionOrdersScreen.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-01",
@@ -339,7 +340,7 @@
         "src/components/dashboard/BranchDashboardView.tsx",
         "src/components/dashboard/DashboardShiftPanel.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-02",
@@ -351,7 +352,7 @@
         "src/components/ui/AppButton.tsx",
         "src/screens/refunds/PartialRefundScreen.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-03",
@@ -363,7 +364,7 @@
         "src/screens/refunds/PartialRefundScreen.tsx",
         "src/components/layout/FormScreenLayout.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-04",
@@ -375,7 +376,7 @@
         "src/components/madar/QuickActionBar.tsx",
         "src/components/layout/DetailScreenLayout.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-05",
@@ -398,7 +399,7 @@
       "files": [
         "src/screens/pos/POSScreen.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-07",
@@ -409,7 +410,7 @@
       "files": [
         "src/components/feedback/AppToast.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-08",
@@ -420,7 +421,7 @@
       "files": [
         "src/components/madar/QuickActionBar.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-09",
@@ -431,7 +432,7 @@
       "files": [
         "src/components/layout/ListScreenLayout.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-10",
@@ -453,7 +454,7 @@
       "files": [
         "src/components/madar/FinancialValue.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-12",
@@ -464,7 +465,7 @@
       "files": [
         "src/utils/inventoryLabels.ts"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-13",
@@ -477,7 +478,7 @@
         "src/components/layout/header/HeaderUserSheet.tsx",
         "src/utils/vaultLabels.ts"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
     },
     {
       "id": "PB-14",
@@ -489,9 +490,50 @@
         "src/components/shifts/shiftSheetUi.tsx",
         "src/screens/purchases/PurchasesScreen.tsx"
       ],
-      "disposition": "FIXED_PENDING_REEXERCISE"
+      "disposition": "FIXED_AND_REEXERCISED"
+    },
+    {
+      "id": "PC-01",
+      "severity": "P3",
+      "source": "PASS_C_BROWSER",
+      "area": "Phone POS Low-Stock Badge Edge Breathing Room",
+      "summary": "Aligned productState badges cleanly to trailing edge with flexShrink and compact 'منخفض' / 'Low stock' / 'Stock bas' label.",
+      "files": [
+        "src/components/pos/PosCatalogPanel.tsx"
+      ],
+      "disposition": "FIXED_AND_TYPECHECKED"
+    },
+    {
+      "id": "PC-02",
+      "severity": "P3",
+      "source": "PASS_C_BROWSER",
+      "area": "POS EN/FR Icon Aria-Labels & Last-Sync Timestamp Locale",
+      "summary": "Localized POS exit & cart toolbar icon accessibilityLabels in AR/EN/FR and switched lastSyncedLabel to locale-aware dateText().",
+      "files": [
+        "src/screens/pos/POSScreen.tsx",
+        "src/components/pos/PosTabletTopBar.tsx",
+        "src/components/pos/PosOrderPanel.tsx"
+      ],
+      "disposition": "FIXED_AND_TYPECHECKED"
+    },
+    {
+      "id": "PC-03",
+      "severity": "P3",
+      "source": "PASS_C_BROWSER",
+      "area": "Desktop Header Branch Pill Max-Width for Mixed-Script Names",
+      "summary": "Expanded BranchSwitcher pillMaxWidth to 360px at >=1024px so mixed Arabic/English branch names render completely.",
+      "files": [
+        "src/components/layout/BranchSwitcher.tsx"
+      ],
+      "disposition": "FIXED_AND_TYPECHECKED"
     }
   ],
   "remainingBlockers": [],
-  "exactNextTask": "Commit Pass B fixes to main, then execute Pass C live browser regression re-exercise, multi-viewport/EN/FR/Dark verification, and final RC screenshot capture."
+  "exactNextTask": "DESIGN FREEZE READY — Ready for physical-device & thermal-printer acceptance and deferred final CI certification campaign.",
+  "finalDisposition": "DESIGN FREEZE READY",
+  "remainingNativeDeviceRequirements": [
+    "Physical Android & iOS thermal printer certification over Bluetooth ESC/POS, USB, and TCP/Ethernet port 9100.",
+    "Physical-device hardware keyboard/barcode scanner focus, OS-level biometric/back-gesture feel, and Expo native splash/haptics verification on Android APK/AAB and iOS builds.",
+    "Deferred GitHub Actions CI re-enablement and full automated regression/certification suite execution prior to production/store release."
+  ]
 }

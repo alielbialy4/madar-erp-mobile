@@ -359,6 +359,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
                   amount={numFromApi(visibleShift.starting_cash)}
                   currency="ج.م"
                   level="hero"
+                  inverse
                   align="start"
                   style={{ marginTop: 2 }}
                 />
@@ -370,6 +371,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
                     amount={numFromApi(visibleShift.expected_cash)}
                     currency="ج.م"
                     level="large"
+                    inverse
                     align="start"
                   />
                 </View>

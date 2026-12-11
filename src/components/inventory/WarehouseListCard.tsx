@@ -1,4 +1,4 @@
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { EntityRow } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
 import { createCategoryStyles } from '@/components/categories/categoryStyles';
@@ -9,7 +9,6 @@ import { Text } from '@/components/ui/AppText';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -40,13 +39,13 @@ export function WarehouseListCard({ warehouse, canManage, onPress, onEdit, varia
           style={({ pressed }) => [extra.gridPressable, pressed && { opacity: 0.92 }]}
         >
           <View style={extra.gridIconWrap}>
-            <MaterialIcons name="warehouse" size={32} color={c.textCaption} />
+            <AppIcon name="warehouse" size={28} color={c.accent} weight="duotone" />
           </View>
           <Text style={extra.gridTitle} numberOfLines={2}>
             {warehouse.name}
           </Text>
           <View style={extra.gridFooter}>
-            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={isActive ? 'success' : 'warning'} />
+            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={isActive ? 'success' : 'warning'} dot />
             <Text style={extra.gridQty}>{numberText(productCount)} صنف</Text>
           </View>
         </Pressable>
@@ -67,7 +66,7 @@ export function WarehouseListCard({ warehouse, canManage, onPress, onEdit, varia
       meta={[branchLabel, productCount > 0 ? `${numberText(productCount)} صنف` : null].filter(Boolean).join(' · ')}
       badgeLabel={isActive ? 'نشط' : 'غير نشط'}
       badgeTone={isActive ? 'success' : 'warning'}
-      fallback={<MaterialIcons name="warehouse" size={18} color={c.textCaption} />}
+      fallback={<AppIcon name="warehouse" size={18} color={c.accent} weight="duotone" />}
       onPress={onPress}
       onLongPress={handleLongPress}
     />

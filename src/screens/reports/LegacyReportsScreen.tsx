@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet, AppScreen, ReportScreenLayout } from '@/components/layout';
 import {
@@ -729,9 +728,9 @@ export function LegacyReportsScreen({ navigation, route }: Props) {
       />
       <AppButton
         title={t('reports.common.filters', { defaultValue: 'تصفية' })}
-        variant="outline"
+        variant="secondary"
         size="sm"
-        icon={<MaterialIcons name="tune" size={16} color={c.text} />}
+        leftIcon="tune"
         onPress={() => setFilterOpen(true)}
       />
       <AppIconButton
@@ -962,6 +961,7 @@ const styles = StyleSheet.create({
   headerActions: {
     ...flexRow,
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: spacing.xs + 2,
   },
   tabStrip: {

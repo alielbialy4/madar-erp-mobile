@@ -6,9 +6,9 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { purchasesAPI, purchaseReturnsAPI } from '@/api/purchases';
 import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
-import { AppButton, AppDatePicker, AppInput, AppListItem, AppSelect, AppSwitch } from '@/components/ui';
+import { AppButton, AppDatePicker, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar, FinancialRow } from '@/components/madar';
+import { DenseRow, DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar, FinancialRow } from '@/components/madar';
 import { ConfirmDialog, AppErrorState, AppBanner, useToast } from '@/components/feedback';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
@@ -513,13 +513,28 @@ export function PurchaseDetail({
                 const revAmt = Number(breakdown.reversal_amount ?? activitySummary?.reversal_amount ?? 0);
                 return (
                   <MadarSurface padded={false}>
-                    <AppListItem title="نقدي / بنكي مسدد" meta={money(cashPaid)} showChevron={false} />
-                    <AppListItem title="رصيد دائن مخصّص" meta={money(creditAlloc)} showChevron={false} />
+                    <FinancialRow primary="نقدي / بنكي مسدد" amount={cashPaid} currency={currencyLabel} />
+                    <FinancialRow
+                      primary="رصيد دائن مخصّص"
+                      amount={creditAlloc}
+                      currency={currencyLabel}
+                      showDivider={balSettled > 0 || revAmt > 0}
+                    />
                     {balSettled > 0 ? (
-                      <AppListItem title="تسويات غير نقدية" meta={money(balSettled)} showChevron={false} />
+                      <FinancialRow
+                        primary="تسويات غير نقدية"
+                        amount={balSettled}
+                        currency={currencyLabel}
+                        showDivider={revAmt > 0}
+                      />
                     ) : null}
                     {revAmt > 0 ? (
-                      <AppListItem title="إجمالي الحركات المعكوسة" meta={money(revAmt)} showChevron={false} />
+                      <FinancialRow
+                        primary="إجمالي الحركات المعكوسة"
+                        amount={revAmt}
+                        currency={currencyLabel}
+                        showDivider={false}
+                      />
                     ) : null}
                   </MadarSurface>
                 );
@@ -559,44 +574,35 @@ export function PurchaseDetail({
                     const isReversal = String(event.economic_type ?? event.payment_type ?? '').includes('reversal');
                     const canRevRow = canReverse && !isReversed && !isReversal;
                     return (
-                      <View
+                      <DenseRow
                         key={String(event.id ?? idx)}
-                        style={{
-                          ...flexRow,
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: spacing.sm,
-                          paddingEnd: canRevRow ? spacing.md : 0,
-                        }}
-                      >
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <AppListItem
-                            title={`${String(event.label_ar ?? event.payment_type_label ?? event.payment_type ?? 'دفعة')} · ${money(event.amount ?? 0)}`}
-                            subtitle={[
-                              event.payment_date ? calendarDateText(String(event.payment_date)) : dateText(String(event.date ?? '')),
-                              isReversed ? 'معكوسة' : null,
-                              event.notes ? String(event.notes) : null,
-                            ].filter(Boolean).join(' · ')}
-                          />
-                        </View>
-                        {canRevRow ? (
-                          <AppButton
-                            title="عكس"
-                            size="sm"
-                            variant="outline"
-                            onPress={() => {
-                              reverseClientUuidRef.current = null;
-                              setReverseReason('');
-                              setReverseConfirm(false);
-                              setReverseNeedsCashReturn(Boolean(event.cash_return_required));
-                              setReverseCashReturned(false);
-                              setReverseCashReturnRef('');
-                              setReverseError(null);
-                              setReverseTarget(event);
-                            }}
-                          />
-                        ) : null}
-                      </View>
+                        primary={`${String(event.label_ar ?? event.payment_type_label ?? event.payment_type ?? 'دفعة')} · ${money(event.amount ?? 0)}`}
+                        secondary={[
+                          event.payment_date ? calendarDateText(String(event.payment_date)) : dateText(String(event.date ?? '')),
+                          isReversed ? 'معكوسة' : null,
+                          event.notes ? String(event.notes) : null,
+                        ].filter(Boolean).join(' · ')}
+                        showDivider={idx < paymentActivity.length - 1}
+                        trailing={
+                          canRevRow ? (
+                            <AppButton
+                              title="عكس"
+                              size="sm"
+                              variant="secondary"
+                              onPress={() => {
+                                reverseClientUuidRef.current = null;
+                                setReverseReason('');
+                                setReverseConfirm(false);
+                                setReverseNeedsCashReturn(Boolean(event.cash_return_required));
+                                setReverseCashReturned(false);
+                                setReverseCashReturnRef('');
+                                setReverseError(null);
+                                setReverseTarget(event);
+                              }}
+                            />
+                          ) : undefined
+                        }
+                      />
                     );
                   })
                 )}
@@ -609,11 +615,13 @@ export function PurchaseDetail({
                   <Text style={{ ...textStart, padding: spacing.md }}>لا توجد مرتجعات</Text>
                 ) : (
                   returnItems.map((item, index) => (
-                    <AppListItem
+                    <FinancialRow
                       key={String(item.id ?? index)}
-                      title={String(item.reference_no ?? item.id)}
-                      subtitle={dateText(String(item.created_at ?? ''))}
-                      meta={money(item.total ?? 0)}
+                      primary={String(item.reference_no ?? item.id)}
+                      secondary={dateText(String(item.created_at ?? ''))}
+                      amount={Number(item.total ?? 0)}
+                      currency={currencyLabel}
+                      showDivider={index < returnItems.length - 1}
                       onPress={() => navigation.navigate('PurchaseReturnDetail', { id: Number(item.id) })}
                     />
                   ))
@@ -654,11 +662,11 @@ export function PurchaseDetail({
                       }),
                     ].filter(Boolean);
                     return (
-                      <AppListItem
+                      <DenseRow
                         key={`${String(ev.type ?? 'ev')}-${idx}`}
-                        title={formatTimelineEventLabel(ev.type ?? ev.title)}
-                        subtitle={detailParts.join(' · ') || undefined}
-                        showChevron={false}
+                        primary={formatTimelineEventLabel(ev.type ?? ev.title)}
+                        secondary={detailParts.join(' · ') || undefined}
+                        showDivider={idx < timelineEvents.length - 1}
                       />
                     );
                   })

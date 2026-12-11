@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppButton } from '@/components/ui';
+import { AppButton, AppIcon } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -85,19 +84,19 @@ export function WaiterOrderViewSheet({
         <View style={styles.headTop}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.headLabel}>
-              <MaterialIcons name="receipt-long" size={14} color={c.primary} />
+              <AppIcon name="receipt-long" size={14} color={c.accent} weight="duotone" />
               <Text style={[styles.headLabelText, { color: c.textMuted }]}>تفاصيل الطلب</Text>
             </View>
-            <Text style={[styles.totalValue, { color: c.text }]}>{money(order.total ?? 0)}</Text>
+            <Text numeric style={[styles.totalValue, { color: c.text }]}>{money(order.total ?? 0)}</Text>
             <View style={[styles.tableBadge, { backgroundColor: c.primarySoftMuted, borderColor: c.primarySoftBorder }]}>
-              <MaterialIcons name="table-restaurant" size={12} color={c.primary} />
+              <AppIcon name="table-restaurant" size={12} color={c.primary} />
               <Text style={[styles.tableBadgeText, { color: c.primary }]} numberOfLines={1}>
                 {tableName}
               </Text>
             </View>
           </View>
           <Pressable onPress={onClose} style={[styles.closeBtn, { borderColor: c.borderSubtle }]}>
-            <MaterialIcons name="close" size={20} color={c.textMuted} />
+            <AppIcon name="close" size={18} color={c.textMuted} />
           </Pressable>
         </View>
         <View style={[styles.metaRow, { borderTopColor: c.borderSubtle }]}>
@@ -212,7 +211,7 @@ export function WaiterOrderViewSheet({
         <View style={styles.actionRow}>
           <AppButton
             title="إضافة أصناف"
-            variant="outline"
+            variant="secondary"
             onPress={onStartAdd}
             disabled={busy}
             style={styles.halfBtn}
@@ -228,7 +227,7 @@ export function WaiterOrderViewSheet({
           ) : null}
         </View>
         {canMarkServed && onMarkServed ? (
-          <AppButton title="تأكيد التقديم" variant="outline" onPress={onMarkServed} loading={busy} fullWidth />
+          <AppButton title="تأكيد التقديم" variant="secondary" onPress={onMarkServed} loading={busy} fullWidth />
         ) : null}
         {canSettle ? (
           <AppButton title="تحصيل" onPress={onSettle} loading={busy} fullWidth />

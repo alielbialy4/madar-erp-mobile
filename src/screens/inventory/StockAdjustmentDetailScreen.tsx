@@ -3,8 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { stockAdjustmentsAPI } from '@/api/stockAdjustments';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import { AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { dateText, money, numberText, asText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -45,11 +44,13 @@ export function StockAdjustmentDetailScreen({ navigation, route }: { navigation:
               <MadarSection title="الأصناف">
                 <MadarSurface padded={false}>
                   {items.map((item, index) => (
-                    <AppListItem
+                    <FinancialRow
                       key={String(item.id ?? index)}
-                      title={asText((item.product as Record<string, unknown>)?.name ?? item.product_name, 'صنف')}
-                      subtitle={`كمية: ${numberText(item.quantity)}`}
-                      meta={money(item.unit_cost ?? 0)}
+                      primary={asText((item.product as Record<string, unknown>)?.name ?? item.product_name, 'صنف')}
+                      secondary={`كمية: ${numberText(item.quantity)}`}
+                      amount={Number(item.unit_cost ?? 0)}
+                      currency="ج.م"
+                      showDivider={index < items.length - 1}
                     />
                   ))}
                 </MadarSurface>

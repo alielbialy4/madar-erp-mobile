@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { INVENTORY_MODE_HINTS } from './productFormLabels';
 import { textStart } from '@/constants/layout';
@@ -35,10 +35,11 @@ export function ProductInventoryModeCards({ value, onChange }: Props) {
             accessibilityState={{ selected }}
           >
             <View style={styles.cardHeader}>
-              <MaterialIcons
+              <AppIcon
                 name={selected ? 'radio-button-checked' : 'radio-button-unchecked'}
                 size={20}
                 color={selected ? c.accent : c.textMuted}
+                weight={selected ? 'fill' : 'regular'}
               />
               <Text style={[styles.title, selected && { color: c.accent }]}>{hint.title}</Text>
             </View>

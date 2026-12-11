@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
-import { AppButton, AppText as Text } from '@/components/ui';
+import { AppButton, AppIcon, AppText as Text } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
 import { AppBanner, useAppDialog, useToast } from '@/components/feedback';
 import { backupAPI } from '@/api/backup';
@@ -184,7 +183,7 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
                 { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
               ]}
             >
-              <MaterialIcons name="verified-user" size={22} color={c.accent} />
+              <AppIcon name="verified-user" size={22} color={c.accent} weight="fill" />
             </View>
             <View style={styles.securityCopy}>
               <Text style={[styles.secureTitle, { color: c.text }]}>{copy.secureTitle}</Text>
@@ -196,7 +195,7 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
             title={loading ? copy.creating : copy.cta}
             onPress={() => void handleDatabaseBackup()}
             loading={loading}
-            icon={<MaterialIcons name="storage" size={17} color={c.primaryForeground} />}
+            leftIcon="storage"
           />
         </View>
 
@@ -207,7 +206,7 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
               { backgroundColor: c.softSuccess, borderColor: c.softSuccessBorder },
             ]}
           >
-            <MaterialIcons name="check-circle" size={18} color={c.success} />
+            <AppIcon name="check-circle" size={18} color={c.success} weight="fill" />
             <Text style={[styles.lastFileLabel, { color: c.success }]}>{`${copy.lastCreated}:`}</Text>
             <Text translate={false} style={[styles.lastFileName, { color: c.text }]}>
               {lastFilename}
@@ -215,7 +214,7 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
             <AppButton
               title={copy.redownload}
               size="sm"
-              variant="outline"
+              variant="secondary"
               loading={redownloading}
               disabled={loading || redownloading}
               onPress={() => void handleRedownload()}

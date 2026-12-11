@@ -3,8 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { purchaseReturnsAPI } from '@/api/purchases';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import { AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { calendarDateText, dateText, money, numberText, asText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -97,16 +96,18 @@ export function PurchaseReturnDetailScreen({ navigation, route }: { navigation: 
                   );
                   const lineTotal = Number(it.subtotal ?? it.total ?? qty * cost);
                   return (
-                    <AppListItem
+                    <FinancialRow
                       key={String(it.id ?? index)}
-                      title={asText(
+                      primary={asText(
                         (it.product as Record<string, unknown>)?.name ??
                           ((it.purchase_item as Record<string, unknown>)?.product as Record<string, unknown>)?.name ??
                           it.product_name,
                         'صنف',
                       )}
-                      subtitle={`الكمية: ${numberText(qty)} × ${money(cost)}`}
-                      meta={money(lineTotal)}
+                      secondary={`الكمية: ${numberText(qty)} × ${money(cost)}`}
+                      amount={lineTotal}
+                      currency="ج.م"
+                      showDivider={index < items.length - 1}
                     />
                   );
                 })}

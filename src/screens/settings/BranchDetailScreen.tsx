@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
+import { AppBadge, AppButton, AppSectionHeader } from '@/components/ui';
 import { AttentionBand, DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useBranchPrintSummary } from '@/hooks/useBranchPrintSummary';
@@ -186,41 +186,61 @@ export function BranchDetailScreen({ route, navigation }: Props) {
         {showDetails && branch ? (
           <MadarSection title="تفاصيل الفرع">
             <MadarSurface padded={false}>
-              <AppListItem title="الموقع" subtitle={branch.location ?? '—'} />
-              <AppListItem title="العنوان" subtitle={branch.address ?? '—'} />
-              <AppListItem title="هاتف" subtitle={branch.contact_info?.phone ?? branch.phone ?? '—'} />
-              <AppListItem title="بريد" subtitle={branch.contact_info?.email ?? branch.email ?? '—'} />
-              <AppListItem title="المخزن الافتراضي" subtitle={branch.default_warehouse?.name ?? branch.warehouse?.name ?? '—'} />
-              <AppListItem title="الخزينة الافتراضية" subtitle={branch.default_vault?.name ?? branch.vault?.name ?? '—'} />
-              <AppListItem title="عدد المخازن" subtitle={String(branch.warehouses_count ?? branch.warehouses?.length ?? 0)} />
-              <AppListItem title="عدد الخزائن" subtitle={String(branch.vaults_count ?? branch.vaults?.length ?? 0)} />
-              <AppListItem title="الصالات" subtitle={String(branch.dining_halls_count ?? branch.dining_halls?.length ?? 0)} />
-              <AppListItem title="الطاولات" subtitle={String(branch.dining_tables_count ?? 0)} />
-              <AppListItem title="الأقسام" subtitle={String(branch.sections_count ?? branch.sections?.length ?? 0)} />
-              <AppListItem title="الموظفين" subtitle={String(branch.users_count ?? 0)} />
-              <AppListItem title="فرع رئيسي" subtitle={branch.is_main ? 'نعم' : 'لا'} />
+              <DenseRow primary="الموقع" secondary={branch.location ?? '—'} />
+              <DenseRow primary="العنوان" secondary={branch.address ?? '—'} />
+              <DenseRow primary="هاتف" secondary={branch.contact_info?.phone ?? branch.phone ?? '—'} />
+              <DenseRow primary="بريد" secondary={branch.contact_info?.email ?? branch.email ?? '—'} />
+              <DenseRow primary="المخزن الافتراضي" secondary={branch.default_warehouse?.name ?? branch.warehouse?.name ?? '—'} />
+              <DenseRow primary="الخزينة الافتراضية" secondary={branch.default_vault?.name ?? branch.vault?.name ?? '—'} />
+              <DenseRow primary="عدد المخازن" secondary={String(branch.warehouses_count ?? branch.warehouses?.length ?? 0)} />
+              <DenseRow primary="عدد الخزائن" secondary={String(branch.vaults_count ?? branch.vaults?.length ?? 0)} />
+              <DenseRow primary="الصالات" secondary={String(branch.dining_halls_count ?? branch.dining_halls?.length ?? 0)} />
+              <DenseRow primary="الطاولات" secondary={String(branch.dining_tables_count ?? 0)} />
+              <DenseRow primary="الأقسام" secondary={String(branch.sections_count ?? branch.sections?.length ?? 0)} />
+              <DenseRow primary="الموظفين" secondary={String(branch.users_count ?? 0)} />
+              <DenseRow
+                primary="فرع رئيسي"
+                secondary={branch.is_main ? 'نعم' : 'لا'}
+                showDivider={Boolean(
+                  (branch.warehouses && branch.warehouses.length > 0) ||
+                    (branch.vaults && branch.vaults.length > 0) ||
+                    (branch.dining_halls && branch.dining_halls.length > 0) ||
+                    (branch.sections && branch.sections.length > 0),
+                )}
+              />
               {branch.warehouses && branch.warehouses.length > 0 ? (
-                <AppListItem
-                  title="المخازن المرتبطة"
-                  subtitle={branch.warehouses.map((w) => `${w.name} (${w.code})`).join(' · ')}
+                <DenseRow
+                  primary="المخازن المرتبطة"
+                  secondary={branch.warehouses.map((w) => `${w.name} (${w.code})`).join(' · ')}
+                  showDivider={Boolean(
+                    (branch.vaults && branch.vaults.length > 0) ||
+                      (branch.dining_halls && branch.dining_halls.length > 0) ||
+                      (branch.sections && branch.sections.length > 0),
+                  )}
                 />
               ) : null}
               {branch.vaults && branch.vaults.length > 0 ? (
-                <AppListItem
-                  title="الخزائن المرتبطة"
-                  subtitle={branch.vaults.map((v) => v.name).join(' · ')}
+                <DenseRow
+                  primary="الخزائن المرتبطة"
+                  secondary={branch.vaults.map((v) => v.name).join(' · ')}
+                  showDivider={Boolean(
+                    (branch.dining_halls && branch.dining_halls.length > 0) ||
+                      (branch.sections && branch.sections.length > 0),
+                  )}
                 />
               ) : null}
               {branch.dining_halls && branch.dining_halls.length > 0 ? (
-                <AppListItem
-                  title="صالات الطعام"
-                  subtitle={branch.dining_halls.map((h) => `${h.name} (${h.tables?.length ?? 0})`).join(' · ')}
+                <DenseRow
+                  primary="صالات الطعام"
+                  secondary={branch.dining_halls.map((h) => `${h.name} (${h.tables?.length ?? 0})`).join(' · ')}
+                  showDivider={Boolean(branch.sections && branch.sections.length > 0)}
                 />
               ) : null}
               {branch.sections && branch.sections.length > 0 ? (
-                <AppListItem
-                  title="أقسام الفرع"
-                  subtitle={branch.sections.map((s) => s.name).join(' · ')}
+                <DenseRow
+                  primary="أقسام الفرع"
+                  secondary={branch.sections.map((s) => s.name).join(' · ')}
+                  showDivider={false}
                 />
               ) : null}
             </MadarSurface>

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
 import { SwitchRow } from '@/components/forms/FormSection';
@@ -409,7 +408,7 @@ export function SalesChannelsScreen({
             onPress={() => void handleCreateChannel()}
             loading={busyId === 'create'}
             disabled={!seedBranchId || !newName.trim()}
-            icon={<MaterialIcons name="add" size={17} color={c.primaryForeground} />}
+            leftIcon="add"
           />
         </View>
       </MadarSurface>
@@ -536,7 +535,7 @@ export function SalesChannelsScreen({
                     </View>
                     <AppButton
                       title={t('salesChannels.setOverride', { defaultValue: 'تعيين السعر' })}
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       loading={busyId === `price:${channel.id}`}
                       onPress={() => void handleSaveOverridePrice(channel.id)}

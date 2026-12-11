@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui';
 import { AppText } from '@/components/ui/AppText';
 import type { ReportDefinition, ReportFilters } from '@/reports/types';
 import { useBranchStore } from '@/store/branchStore';
@@ -23,7 +23,7 @@ export function ReportFilterChips({ definition, filters }: { definition: ReportD
   const c = useColors();
   const branches = useBranchStore((state) => state.branches);
   const options = useReportFilterOptions(definition.filters);
-  const summaries: { label: string; icon: keyof typeof MaterialIcons.glyphMap }[] = [];
+  const summaries: { label: string; icon: string }[] = [];
 
   if (definition.filters.includes('dateRange') && filters.from_date && filters.to_date) summaries.push({ label: `من ${filters.from_date} إلى ${filters.to_date}`, icon: 'date-range' });
   if (definition.filters.includes('branch') && filters.branch_id) summaries.push({ label: branches.find((branch) => branch.id === filters.branch_id)?.name ?? filters.branch_id, icon: 'store' });
@@ -54,7 +54,7 @@ export function ReportFilterChips({ definition, filters }: { definition: ReportD
     <View style={styles.wrap}>
       {summaries.map((summary) => (
         <View key={`${summary.icon}-${summary.label}`} style={[styles.item, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}> 
-          <MaterialIcons name={summary.icon} size={16} color={c.textMuted} />
+          <AppIcon name={summary.icon} size={16} color={c.textMuted} />
           <AppText style={[styles.label, { color: c.text }]} numberOfLines={1}>{summary.label}</AppText>
         </View>
       ))}

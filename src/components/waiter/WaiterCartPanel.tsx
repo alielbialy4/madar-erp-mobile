@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppInput } from '@/components/ui';
+import { AppIcon, AppInput } from '@/components/ui';
 import { AppEmptyState } from '@/components/feedback';
 import { flexRow, rtlDirection, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -93,23 +92,23 @@ export function WaiterCartPanel({ lines, products, onUpdateQty, onRemoveLine, on
                   />
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
-                  <Text style={{ fontFamily: fonts.bold, color: c.text }}>{money(lineTotal)}</Text>
+                  <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>{money(lineTotal)}</Text>
                   <View style={[flexRow, { gap: 4, alignItems: 'center' }]}>
                     <Pressable
                       onPress={() => onUpdateQty(key, -1)}
                       style={[styles.qtyBtn, { borderColor: c.border, backgroundColor: c.surfaceMuted }]}
                     >
-                      <MaterialIcons name="remove" size={18} color={c.text} />
+                      <AppIcon name="remove" size={16} color={c.text} weight="bold" />
                     </Pressable>
-                    <Text style={{ minWidth: 28, textAlign: 'center', fontFamily: fonts.bold }}>{line.quantity}</Text>
+                    <Text numeric style={{ minWidth: 28, textAlign: 'center', fontFamily: fonts.bold }}>{line.quantity}</Text>
                     <Pressable
                       onPress={() => onUpdateQty(key, 1)}
                       style={[styles.qtyBtn, { borderColor: c.accentBorder, backgroundColor: c.accentSoft }]}
                     >
-                      <MaterialIcons name="add" size={18} color={c.accent} />
+                      <AppIcon name="add" size={16} color={c.accent} weight="bold" />
                     </Pressable>
                     <Pressable onPress={() => onRemoveLine(key)} hitSlop={8}>
-                      <MaterialIcons name="delete-outline" size={22} color={c.danger} />
+                      <AppIcon name="delete-outline" size={20} color={c.danger} />
                     </Pressable>
                   </View>
                 </View>

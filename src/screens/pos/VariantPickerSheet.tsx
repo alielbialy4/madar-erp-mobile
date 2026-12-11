@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton } from '@/components/ui';
+import { AppButton, AppIcon } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { flexRow, textStart } from '@/constants/layout';
@@ -98,10 +97,10 @@ export function VariantPickerSheet({ visible, product, onClose, onSelect }: Prop
                   </Text>
                 ) : null}
               </View>
-              <Text style={{ fontFamily: fonts.extraBold, fontWeight: '800', color: c.primary }}>
+              <Text numeric style={{ fontFamily: fonts.extraBold, fontWeight: '800', color: c.primary }}>
                 {product ? money(variantPrice(product, variant)) : money(0)}
               </Text>
-              <MaterialIcons name={chevronForwardIcon()} size={22} color={c.textMuted} />
+              <AppIcon name={chevronForwardIcon()} size={20} color={c.textMuted} />
             </Pressable>
           );
         })}
@@ -112,7 +111,7 @@ export function VariantPickerSheet({ visible, product, onClose, onSelect }: Prop
             </Text>
           </View>
         ) : null}
-        <AppButton title="إلغاء" variant="outline" onPress={onClose} fullWidth />
+        <AppButton title="إلغاء" variant="secondary" onPress={onClose} fullWidth />
       </View>
     </AppBottomSheet>
   );

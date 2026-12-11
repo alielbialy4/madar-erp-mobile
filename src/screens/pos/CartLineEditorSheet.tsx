@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppInput, AppText as Text } from '@/components/ui';
 import { PosSheetHeader, PosSheetSection, usePosSheetStyles } from '@/components/pos/posSheetUi';
@@ -278,12 +277,12 @@ export function CartLineEditorSheet({
 
         <View style={localStyles.totalBar}>
           <Text style={localStyles.totalLabel}>صافي السطر</Text>
-          <Text style={localStyles.totalValue}>{money(Math.max(0, grossBeforeDiscount - parsedDiscount))}</Text>
+          <Text numeric style={localStyles.totalValue}>{money(Math.max(0, grossBeforeDiscount - parsedDiscount))}</Text>
         </View>
 
         <View style={localStyles.footerRow}>
           <View style={{ flex: 1 }}>
-            <AppButton title="إلغاء" variant="outline" onPress={onClose} fullWidth />
+            <AppButton title="إلغاء" variant="secondary" onPress={onClose} fullWidth />
           </View>
           <View style={{ flex: 2 }}>
             <AppButton title="حفظ التعديلات" onPress={handleConfirm} fullWidth />

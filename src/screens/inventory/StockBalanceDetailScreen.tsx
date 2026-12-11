@@ -5,8 +5,8 @@ import type { RouteProp } from '@react-navigation/native';
 import { inventoryAPI } from '@/api/inventory';
 import { productsAPI } from '@/api/products';
 import { AppScreen } from '@/components/layout';
-import { AppButton, AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { AppBadge, AppButton } from '@/components/ui';
+import { DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -75,11 +75,12 @@ export function StockBalanceDetailScreen({ navigation, route }: { navigation: Na
                   const batchObj = b.batch as Record<string, unknown> | undefined;
                   const batchNumber = batchObj?.batch_number ?? b.batch_number;
                   return (
-                    <AppListItem
+                    <DenseRow
                       key={String(b.id ?? i)}
-                      title={asText(b.warehouse_name ?? (b.warehouse as Record<string, unknown>)?.name, 'مخزن')}
-                      subtitle={batchNumber ? `دفعة: ${String(batchNumber)}` : undefined}
-                      meta={numberText(b.quantity)}
+                      primary={asText(b.warehouse_name ?? (b.warehouse as Record<string, unknown>)?.name, 'مخزن')}
+                      secondary={batchNumber ? `دفعة: ${String(batchNumber)}` : undefined}
+                      trailing={<AppBadge label={numberText(b.quantity)} tone="info" />}
+                      showDivider={i < balances.length - 1}
                     />
                   );
                 })
@@ -101,7 +102,7 @@ export function StockBalanceDetailScreen({ navigation, route }: { navigation: Na
             />
             <AppButton
               title="تحليلات المنتج"
-              variant="outline"
+              variant="secondary"
               onPress={() =>
                 (navigation as any).navigate('ProductsTab', {
                   screen: 'ProductInsights',

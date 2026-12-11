@@ -5,8 +5,8 @@ import { useNavigation } from '@react-navigation/native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText } from '@/components/ui/AppText';
 import { AppScreen } from '@/components/layout';
-import { AppButton, AppInput, AppListItem, AppBadge, AppPasswordInput } from '@/components/ui';
-import { DocumentHeader, MadarSection, MadarSurface } from '@/components/madar';
+import { AppButton, AppInput, AppBadge, AppPasswordInput } from '@/components/ui';
+import { DenseRow, DocumentHeader, MadarSection, MadarSurface } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { authAPI } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
@@ -178,7 +178,7 @@ export function ProfileScreen() {
               <View style={styles.rowBtns}>
                 <AppButton
                   title="إلغاء"
-                  variant="outline"
+                  variant="secondary"
                   onPress={() => {
                     setPasswordOpen(false);
                     setPasswordError(null);
@@ -206,9 +206,9 @@ export function ProfileScreen() {
               />
             ))}
           </View>
-          <AppListItem title="الصلاحيات" subtitle={`${permCount} صلاحية فعالة`} />
-          <AppListItem title="الفرع الحالي" subtitle={activeBranch?.name ?? 'عرض عام'} />
-          <AppListItem title="وضع العرض" subtitle={viewMode === 'global' ? 'عرض عام' : 'فرع'} />
+          <DenseRow primary="الصلاحيات" secondary={`${permCount} صلاحية فعالة`} />
+          <DenseRow primary="الفرع الحالي" secondary={activeBranch?.name ?? 'عرض عام'} />
+          <DenseRow primary="وضع العرض" secondary={viewMode === 'global' ? 'عرض عام' : 'فرع'} showDivider={false} />
         </MadarSurface>
       </MadarSection>
 
@@ -226,7 +226,7 @@ export function ProfileScreen() {
         {isAdmin ? (
         <MadarSection title="إدارة النظام">
           <MadarSurface style={{ gap: spacing.sm }}>
-            <AppButton title="الإعدادات" variant="outline" onPress={() => navigation.navigate('Settings')} fullWidth />
+            <AppButton title="الإعدادات" variant="secondary" onPress={() => navigation.navigate('Settings')} fullWidth />
             {hasPermission(user, 'manage_backups') && viewMode === 'global' ? (
               <AppButton title="النسخ الاحتياطي لقاعدة البيانات" variant="ghost" onPress={() => navigation.navigate('BackupInfo')} fullWidth />
             ) : null}

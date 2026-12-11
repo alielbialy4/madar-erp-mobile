@@ -1,9 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { salesAPI } from '@/api/sales';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker, AppIconButton, AppInput, AppSelect } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
 import { AppText } from '@/components/ui/AppText';
 import { ConfirmDialog, useToast } from '@/components/feedback';
@@ -180,12 +179,11 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
           <AppButton
             title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
             size="sm"
-            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            variant="secondary"
+            leftIcon="tune"
             onPress={() => setFilterOpen(true)}
           />
-          <Pressable onPress={() => void refresh()} accessibilityRole="button" accessibilityLabel="تحديث">
-            <MaterialIcons name="refresh" size={24} color={c.accent} />
-          </Pressable>
+          <AppIconButton icon="refresh" accessibilityLabel="تحديث" onPress={() => void refresh()} />
         </View>
       )}
     >
@@ -214,9 +212,9 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
                 {item.customer_name} • {dateText(item.sale_date)}
               </AppText>
               <View style={styles.metrics}>
-                <AppText style={styles.metric}>الكمية: {numberText(item.quantity)}</AppText>
-                <AppText style={styles.metric}>السعر: {money(item.unit_price)}</AppText>
-                <AppText style={styles.metricStrong}>الإجمالي: {money(item.subtotal)}</AppText>
+                <AppText numeric style={styles.metric}>الكمية: {numberText(item.quantity)}</AppText>
+                <AppText numeric style={styles.metric}>السعر: {money(item.unit_price)}</AppText>
+                <AppText numeric style={styles.metricStrong}>الإجمالي: {money(item.subtotal)}</AppText>
               </View>
               <View style={styles.actions}>
                 <AppButton title="فتح الفاتورة" size="sm" variant="secondary" onPress={() => openSale(item)} />
@@ -252,7 +250,7 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
             }}
           />
           <View style={styles.actions}>
-            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
             <AppButton title="تطبيق" onPress={() => setFilterOpen(false)} style={{ flex: 1 }} />
           </View>
         </View>

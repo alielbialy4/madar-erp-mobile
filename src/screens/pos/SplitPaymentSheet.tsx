@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
 import type { FinancialAccount } from '@/types/api';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { PosSheetHeader, PosTotalHero, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { MetricBlock } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
@@ -127,7 +126,7 @@ export function SplitPaymentSheet({ visible, totalDue, financialAccounts, hasCus
                 </Text>
                 {lines.length > 2 ? (
                   <Pressable onPress={() => removeLine(index)} hitSlop={8}>
-                    <MaterialIcons name="delete-outline" size={22} color={c.danger} />
+                    <AppIcon name="delete-outline" size={22} color={c.danger} />
                   </Pressable>
                 ) : null}
               </View>
@@ -177,7 +176,7 @@ export function SplitPaymentSheet({ visible, totalDue, financialAccounts, hasCus
 
         <View style={s.stickyFooter}>
           <View style={[flexRow, { gap: spacing.sm }]}>
-            <AppButton title="إضافة خط" variant="outline" onPress={addLine} style={{ flex: 1 }} />
+            <AppButton title="إضافة خط" variant="secondary" onPress={addLine} style={{ flex: 1 }} />
             <AppButton
               title="تأكيد التوزيع"
               onPress={handleConfirm}

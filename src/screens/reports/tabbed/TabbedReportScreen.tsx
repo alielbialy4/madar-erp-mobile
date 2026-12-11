@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { View } from 'react-native';
 import { AppScreen } from '@/components/layout';
 import { AppBadge, AppButton, AppDateRangePicker, AppIconButton, AppInput, AppSelect } from '@/components/ui';
 import { SwitchRow } from '@/components/forms/FormSection';
@@ -208,7 +207,7 @@ export function TabbedReportScreen({
   };
 
   const headerRight = (
-    <View style={{ ...flexRow, gap: spacing.xs + 2, alignItems: 'center' }}>
+    <View style={{ ...flexRow, gap: spacing.xs + 2, alignItems: 'center', flexWrap: 'wrap' }}>
       {savedReportType ? (
         <AppIconButton
           icon="bookmark-border"
@@ -223,28 +222,17 @@ export function TabbedReportScreen({
       ) : null}
       <AppButton
         title="تصفية"
-        variant="outline"
+        variant="secondary"
         size="sm"
-        icon={<MaterialIcons name="tune" size={16} color={c.text} />}
+        leftIcon="tune"
         onPress={() => setFilterOpen(true)}
       />
-      <Pressable
-        onPress={() => void onRefresh()}
-        accessibilityRole="button"
+      <AppIconButton
+        icon="refresh"
+        variant="default"
         accessibilityLabel="تحديث"
-        style={{
-          width: 38,
-          height: 38,
-          borderRadius: 10,
-          borderWidth: 1,
-          borderColor: c.border,
-          backgroundColor: c.surface,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <MaterialIcons name="refresh" size={20} color={c.textMuted} />
-      </Pressable>
+        onPress={() => void onRefresh()}
+      />
     </View>
   );
 
@@ -273,24 +261,27 @@ export function TabbedReportScreen({
         <View style={{ ...flexRow, gap: spacing.xs, flexWrap: 'wrap' }}>
           <AppButton
             title="Excel"
-            variant="outline"
+            variant="secondary"
             size="sm"
+            leftIcon="table-view"
             loading={exporting}
             disabled={exporting}
             onPress={() => void handleExport('xlsx')}
           />
           <AppButton
             title="CSV"
-            variant="outline"
+            variant="secondary"
             size="sm"
+            leftIcon="file-download"
             loading={exporting}
             disabled={exporting}
             onPress={() => void handleExport('csv')}
           />
           <AppButton
             title="PDF"
-            variant="outline"
+            variant="secondary"
             size="sm"
+            leftIcon="picture-as-pdf"
             loading={exporting}
             disabled={exporting}
             onPress={() => void handleExport('pdf')}
@@ -424,7 +415,7 @@ export function TabbedReportScreen({
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title="إعادة ضبط"
-              variant="outline"
+              variant="secondary"
               style={{ flex: 1 }}
               onPress={() => {
                 onFiltersChange({
@@ -461,7 +452,7 @@ export function TabbedReportScreen({
             onValueChange={setSavedShared}
           />
           <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="إلغاء" variant="outline" style={{ flex: 1 }} onPress={() => setSaveOpen(false)} />
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setSaveOpen(false)} />
             <AppButton title="حفظ" loading={savingPreset} style={{ flex: 1 }} onPress={() => void handleSavePreset()} />
           </View>
         </View>

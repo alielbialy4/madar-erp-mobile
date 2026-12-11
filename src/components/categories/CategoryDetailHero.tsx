@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -78,7 +78,7 @@ export function CategoryDetailHero({
           {isLoading ? (
             <ActivityIndicator size="small" color={c.accent} />
           ) : (
-            <MaterialIcons name="refresh" size={18} color={c.accent} />
+            <AppIcon name="refresh" size={18} color={c.accent} />
           )}
         </Pressable>
       ) : null}
@@ -88,10 +88,10 @@ export function CategoryDetailHero({
   const thumbBlock = showThumbSkeleton ? (
     <View style={[styles.thumb, styles.thumbSkeleton]} />
   ) : thumb ? (
-    <Image source={{ uri: thumb }} style={styles.thumb} resizeMode="cover" />
+    <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
   ) : (
     <View style={[styles.thumb, styles.thumbPlaceholder]}>
-      <MaterialIcons name="category" size={isTablet ? 40 : 32} color={c.textCaption} />
+      <AppIcon name="category" size={isTablet ? 36 : 28} color={c.accent} weight="duotone" />
     </View>
   );
 
@@ -104,7 +104,7 @@ export function CategoryDetailHero({
             <Text style={styles.name} numberOfLines={2}>
               {category.name}
             </Text>
-            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} />
+            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} dot />
           </View>
           {category.description?.trim() ? (
             <Text style={styles.desc} numberOfLines={3}>

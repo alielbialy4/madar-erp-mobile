@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppBadge } from '@/components/ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { resolveMediaUrl } from '@/utils/media';
 import { numberText } from '@/utils/format';
@@ -44,17 +44,17 @@ export function CategoryListCard({ category, canManage, onPress, onEdit, variant
           style={({ pressed }) => [extra.gridPressable, pressed && { opacity: 0.92 }]}
         >
           {thumb ? (
-            <Image source={{ uri: thumb }} style={extra.gridThumb} resizeMode="cover" />
+            <Image source={{ uri: thumb }} style={extra.gridThumb} contentFit="cover" cachePolicy="memory-disk" />
           ) : (
             <View style={extra.gridThumbPlaceholder}>
-              <MaterialIcons name="category" size={32} color={c.textCaption} />
+              <AppIcon name="category" size={28} color={c.accent} weight="duotone" />
             </View>
           )}
           <Text style={extra.gridTitle} numberOfLines={2}>
             {category.name}
           </Text>
           <View style={extra.gridFooter}>
-            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} />
+            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} dot />
             <Text style={extra.gridQty}>{numberText(productCount)} منتج</Text>
           </View>
         </Pressable>
@@ -71,10 +71,10 @@ export function CategoryListCard({ category, canManage, onPress, onEdit, variant
       >
         <View style={styles.cardTop}>
           {thumb ? (
-            <Image source={{ uri: thumb }} style={[styles.thumb, extra.compactThumb]} resizeMode="cover" />
+            <Image source={{ uri: thumb }} style={[styles.thumb, extra.compactThumb]} contentFit="cover" cachePolicy="memory-disk" />
           ) : (
             <View style={[styles.thumbPlaceholder, extra.compactThumb]}>
-              <MaterialIcons name="category" size={22} color={c.textCaption} />
+              <AppIcon name="category" size={20} color={c.accent} weight="duotone" />
             </View>
           )}
           <View style={styles.cardBody}>
@@ -82,7 +82,7 @@ export function CategoryListCard({ category, canManage, onPress, onEdit, variant
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {category.name}
               </Text>
-              <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} />
+              <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} dot />
             </View>
             <Text style={styles.cardDesc} numberOfLines={1}>
               {category.description?.trim() || 'بدون وصف'}
@@ -90,7 +90,7 @@ export function CategoryListCard({ category, canManage, onPress, onEdit, variant
             </Text>
           </View>
           <View style={styles.cardChevron}>
-            <MaterialIcons name={chevronForwardIcon()} size={22} color={c.textCaption} />
+            <AppIcon name={chevronForwardIcon()} size={18} color={c.textCaption} />
           </View>
         </View>
       </Pressable>

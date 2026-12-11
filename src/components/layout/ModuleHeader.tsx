@@ -149,16 +149,18 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
     },
     headingRow: {
       ...flexRow,
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: spacing.md,
+      gap: opts.tablet ? spacing.md : spacing.sm,
+      rowGap: spacing.sm,
     },
     titleCluster: {
       ...flexRow,
       flex: 1,
-      minWidth: 160,
+      minWidth: opts.tablet ? 200 : 140,
       alignItems: 'center',
-      gap: spacing.md,
+      gap: opts.tablet ? spacing.md : spacing.sm,
     },
     backBtn: {
       width: 36,

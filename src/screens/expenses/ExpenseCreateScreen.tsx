@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { expensesAPI } from '@/api/expenses';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
@@ -384,7 +383,7 @@ export function ExpenseCreateScreen({ navigation }: Props) {
                       <AppText style={[styles.allocationTitle, { color: c.text }]}>{selectedPrimary.name}</AppText>
                       <AppText style={[styles.allocationMeta, { color: c.textMuted }]}>الحساب الأساسي يأخذ المتبقي تلقائياً</AppText>
                     </View>
-                    <AppText style={[styles.allocationAmount, { color: c.text }]}>{money(splitValidation.primaryAmount)}</AppText>
+                    <AppText numeric style={[styles.allocationAmount, { color: c.text }]}>{money(splitValidation.primaryAmount)}</AppText>
                   </View>
                 ) : null}
                 {sourceError ? <AppBanner tone="danger" message={sourceError} /> : null}
@@ -426,7 +425,7 @@ export function ExpenseCreateScreen({ navigation }: Props) {
                 <AppButton
                   title="تقسيم على حساب آخر"
                   variant="secondary"
-                  icon={<MaterialIcons name="add" size={18} color={c.text} />}
+                  leftIcon="add"
                   disabled={!primaryAccountId || additionalLines.length >= Math.max(0, availableSources.length - 1)}
                   onPress={() => setAdditionalLines((current) => [...current, { financial_account_id: '', amount: '' }])}
                 />

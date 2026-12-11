@@ -3,8 +3,8 @@ import { ScrollView, View , Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppScreen } from '@/components/layout';
 import { AppInlineAlert } from '@/components/feedback';
-import { AppBadge, AppButton, AppListItem, AppSectionHeader, AppText as Text } from '@/components/ui';
-import { MadarSurface } from '@/components/madar';
+import { AppBadge, AppButton, AppSectionHeader, AppText as Text } from '@/components/ui';
+import { DenseRow, MadarSurface } from '@/components/madar';
 import { getPrinterProfiles, getPrinterProfilesStrict } from '@/services/printing/printerProfiles';
 import { printEngine } from '@/services/printing/printEngine';
 import {
@@ -228,21 +228,25 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
             ) : null}
             <AppButton
               title={t('printerTroubleshooting.editProfile')}
-              variant="outline"
+              variant="secondary"
               onPress={() => navigation.navigate('PrinterProfileForm', { id: selected.id, branchId: editBranchId })}
             />
           </>
         ) : null}
       </MadarSurface>
-      <MadarSurface>
-        <AppSectionHeader title="الطابعة" />
-        {profiles.map((p) => (
-          <AppListItem
+      <MadarSurface padded={false}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+          <AppSectionHeader title="الطابعة" />
+        </View>
+        {profiles.map((p, idx) => (
+          <DenseRow
             key={p.id}
-            title={p.name}
-            subtitle={`${CONNECTION_LABELS_AR[p.connection_type] ?? p.connection_type} · ${ENCODING_LABELS_AR[p.encoding] ?? p.encoding} · ${p.ip ?? '—'}:${p.port}`}
+            primary={p.name}
+            secondary={`${CONNECTION_LABELS_AR[p.connection_type] ?? p.connection_type} · ${ENCODING_LABELS_AR[p.encoding] ?? p.encoding} · ${p.ip ?? '—'}:${p.port}`}
             onPress={() => setSelectedId(p.id)}
-            badge={selected?.id === p.id ? <AppBadge label="محددة" tone="success" /> : undefined}
+            selected={selected?.id === p.id}
+            status={selected?.id === p.id ? <AppBadge label="محددة" tone="success" /> : undefined}
+            showDivider={idx < profiles.length - 1}
           />
         ))}
       </MadarSurface>
@@ -285,14 +289,14 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
       <View style={{ gap: 8 }}>
         <AppButton title="اختبار التقاط صورة" onPress={() => run('capture')} loading={busy} disabled={!selected} />
         <AppButton title="اختبار الاتصال" onPress={() => run('test')} loading={busy} disabled={!selected} />
-        <AppButton title="صفحة تجريبية" variant="outline" onPress={() => run('page')} loading={busy} disabled={!selected} />
-        <AppButton title="اختبار عربي" variant="outline" onPress={() => run('arabic')} loading={busy} disabled={!selected} />
+        <AppButton title="صفحة تجريبية" variant="secondary" onPress={() => run('page')} loading={busy} disabled={!selected} />
+        <AppButton title="اختبار عربي" variant="secondary" onPress={() => run('arabic')} loading={busy} disabled={!selected} />
         {__DEV__ ? (
           <>
             {Platform.OS === 'android' ? (
               <AppButton
                 title="تشخيص Native (TCP)"
-                variant="outline"
+                variant="secondary"
                 onPress={async () => {
                   if (!selected) {
                     setResult('اختر طابعة أولاً');
@@ -369,7 +373,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
         ) : null}
         <AppButton
           title="اختبار نص سريع (TCP)"
-          variant="outline"
+          variant="secondary"
           onPress={async () => {
             if (!selected) return;
             setBusy(true);

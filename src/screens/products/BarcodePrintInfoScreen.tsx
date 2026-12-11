@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,
@@ -8,7 +7,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Barcode from 'react-native-barcode-svg';
 import * as Print from 'expo-print';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -16,9 +14,9 @@ import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
 import { AppScreen } from '@/components/layout';
 import { SwitchRow } from '@/components/forms';
-import { AppBadge, AppButton, AppCard, AppInput, AppSearchField } from '@/components/ui';
+import { AppBadge, AppButton, AppCard, AppIcon, AppInput, AppSearchField } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
-import { AppEmptyState, useToast } from '@/components/feedback';
+import { AppEmptyState, AppSkeletonList, useToast } from '@/components/feedback';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useColors } from '@/hooks/useColors';
 import { appWritingDirection, flexRow, textLtr, textStart } from '@/constants/layout';
@@ -408,10 +406,7 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
             placeholder="ابحث باسم المنتج أو الباركود لإضافته..."
           />
           {searching ? (
-            <View style={styles.loadingRow}>
-              <ActivityIndicator size="small" color={c.accent} />
-              <Text style={styles.hintText}>جاري البحث...</Text>
-            </View>
+            <AppSkeletonList rows={2} />
           ) : null}
           {results.length > 0 ? (
             <View style={styles.resultsList}>
@@ -439,9 +434,9 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
                           </View>
                           <View style={styles.resultAction}>
                             {src.price != null ? (
-                              <Text style={styles.resultPrice}>{money(Number(src.price))}</Text>
+                              <Text numeric style={styles.resultPrice}>{money(Number(src.price))}</Text>
                             ) : null}
-                            <MaterialIcons name="add-circle" size={22} color={c.accent} />
+                            <AppIcon name="add-circle" size={22} color={c.accent} weight="fill" />
                           </View>
                         </Pressable>
                       ))
@@ -510,7 +505,7 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
                     style={styles.stepBtn}
                     accessibilityLabel="إنقاص النسخ"
                   >
-                    <MaterialIcons name="remove" size={18} color={c.text} />
+                    <AppIcon name="remove" size={18} color={c.text} />
                   </Pressable>
                   <View style={styles.copiesInput}>
                     <AppInput
@@ -524,14 +519,14 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
                     style={styles.stepBtn}
                     accessibilityLabel="زيادة النسخ"
                   >
-                    <MaterialIcons name="add" size={18} color={c.text} />
+                    <AppIcon name="add" size={18} color={c.text} />
                   </Pressable>
                   <Pressable
                     onPress={() => removeEntry(item.key)}
                     style={styles.deleteBtn}
                     accessibilityLabel="حذف من القائمة"
                   >
-                    <MaterialIcons name="delete-outline" size={20} color={c.danger} />
+                    <AppIcon name="delete-outline" size={20} color={c.danger} />
                   </Pressable>
                 </View>
               </View>

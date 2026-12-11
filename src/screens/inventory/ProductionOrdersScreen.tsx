@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   productionOrdersAPI,
@@ -12,7 +11,7 @@ import {
 import { productsAPI } from '@/api/products';
 import { ListScreenLayout } from '@/components/layout';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppBadge, AppSelect } from '@/components/ui';
+import { AppBadge, AppIcon, AppSelect } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -284,7 +283,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
                         {item.created_at ? ` · ${dateText(item.created_at)}` : ''}
                       </Text>
                     </View>
-                    <MaterialIcons name={chevronForwardIcon()} size={22} color={c.textCaption} />
+                    <AppIcon name={chevronForwardIcon()} size={18} color={c.textCaption} />
                   </Pressable>
 
                   {item.status !== 'cancelled' && canAct ? (
@@ -294,7 +293,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
                           onPress={() => setConfirmAction({ type: 'post', order: item })}
                           style={[styles.inlineBtn, styles.inlineBtnPrimary]}
                         >
-                          <MaterialIcons name="check-circle" size={16} color={c.success} />
+                          <AppIcon name="check-circle" size={16} color={c.success} weight="fill" />
                           <Text style={[styles.inlineBtnText, { color: c.success }]}>ترحيل</Text>
                         </Pressable>
                       ) : null}
@@ -302,7 +301,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
                         onPress={() => setConfirmAction({ type: 'cancel', order: item })}
                         style={[styles.inlineBtn, styles.inlineBtnDanger]}
                       >
-                        <MaterialIcons name="cancel" size={16} color={c.danger} />
+                        <AppIcon name="cancel" size={16} color={c.danger} />
                         <Text style={[styles.inlineBtnText, { color: c.danger }]}>إلغاء</Text>
                       </Pressable>
                     </View>

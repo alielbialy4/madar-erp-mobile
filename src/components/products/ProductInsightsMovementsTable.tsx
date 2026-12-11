@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { DashboardDataTable, type DashboardTableColumn } from '@/components/dashboard/DashboardDataTable';
 import { dateText, numberText } from '@/utils/format';
 import { movementTypeLabel } from './productInsightsUtils';
@@ -68,17 +67,17 @@ export function ProductInsightsMovementsTable({
         const deltaColor = row.delta < 0 ? c.danger : c.success;
         const entry: Record<string, React.ReactNode> = {
           date: row.occurred_at ? dateText(row.occurred_at) : '—',
-          type: <AppBadge label={movementTypeLabel(row.movement_type)} tone={movementTone(row.movement_type)} />,
+          type: <AppBadge label={movementTypeLabel(row.movement_type)} tone={movementTone(row.movement_type)} dot />,
           warehouse: row.warehouse_name ?? '—',
           delta: (
-            <Text style={[styles.delta, { color: deltaColor }, textLtr]}>
+            <Text numeric style={[styles.delta, { color: deltaColor }, textLtr]}>
               {sign}
               {numberText(row.delta)}
             </Text>
           ),
           reference: (
-            <Text style={[styles.reference, textLtr]} numberOfLines={1}>
-              {row.reference_id ? `#${row.reference_id}` : '—'}
+            <Text numeric style={[styles.reference, textLtr]} numberOfLines={1}>
+              {row.reference_id ? `رقم ${row.reference_id}` : '—'}
             </Text>
           ),
         };
@@ -115,10 +114,10 @@ export function ProductInsightsMovementsTable({
             accessibilityLabel="الصفحة السابقة"
             style={({ pressed }) => [styles.pageBtn, !canPrev && styles.pageBtnDisabled, pressed && canPrev && { opacity: 0.85 }]}
           >
-            <MaterialIcons name={chevronBackwardIcon()} size={22} color={canPrev ? c.text : c.textMuted} />
+            <AppIcon name={chevronBackwardIcon()} size={18} color={canPrev ? c.text : c.textMuted} />
             <Text style={[styles.pageBtnText, !canPrev && { color: c.textMuted }]}>السابق</Text>
           </Pressable>
-          <Text style={styles.pageInfo}>
+          <Text numeric style={styles.pageInfo}>
             {pagination.current_page} / {pagination.last_page}
           </Text>
           <Pressable
@@ -129,7 +128,7 @@ export function ProductInsightsMovementsTable({
             style={({ pressed }) => [styles.pageBtn, !canNext && styles.pageBtnDisabled, pressed && canNext && { opacity: 0.85 }]}
           >
             <Text style={[styles.pageBtnText, !canNext && { color: c.textMuted }]}>التالي</Text>
-            <MaterialIcons name={chevronForwardIcon()} size={22} color={canNext ? c.text : c.textMuted} />
+            <AppIcon name={chevronForwardIcon()} size={18} color={canNext ? c.text : c.textMuted} />
           </Pressable>
         </View>
       ) : null}

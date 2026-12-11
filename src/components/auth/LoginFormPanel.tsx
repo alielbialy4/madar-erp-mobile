@@ -254,7 +254,13 @@ export function LoginFormPanel({
               <BrandLogo height={28} inverted />
             </View>
             <Text style={styles.tabletBrandName}>{authCopy.brandName}</Text>
-            <Text style={styles.tabletBrandContext} translate={false}>منصة التشغيل والإدارة</Text>
+            <Text style={styles.tabletBrandContext} translate={false}>
+              {language === 'fr'
+                ? 'Plateforme d’opérations et de gestion'
+                : language === 'en'
+                  ? 'Operations & Management Platform'
+                  : 'منصة التشغيل والإدارة'}
+            </Text>
           </View>
         ) : (
           <View style={styles.brand}>
@@ -262,7 +268,13 @@ export function LoginFormPanel({
               <BrandLogo height={compact ? 24 : 28} inverted />
             </View>
             <Text style={styles.brandName}>{authCopy.brandName}</Text>
-            <Text style={styles.brandContext} translate={false}>منصة التشغيل والإدارة</Text>
+            <Text style={styles.brandContext} translate={false}>
+              {language === 'fr'
+                ? 'Plateforme d’opérations et de gestion'
+                : language === 'en'
+                  ? 'Operations & Management Platform'
+                  : 'منصة التشغيل والإدارة'}
+            </Text>
           </View>
         )}
 

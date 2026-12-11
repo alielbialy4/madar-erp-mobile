@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet, AppScreen, ReportScreenLayout } from '@/components/layout';
 import {
@@ -682,9 +681,9 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       {navigation.navigate ? (
         <AppButton
           title={t('financialReports.accountLedger')}
-          variant="outline"
+          variant="secondary"
           size="sm"
-          icon={<MaterialIcons name="open-in-new" size={15} color={c.text} />}
+          leftIcon="open-in-new"
           onPress={() => navigation.navigate?.('FinancialAccounts')}
         />
       ) : null}
@@ -699,9 +698,9 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       />
       <AppButton
         title={t('reports.common.filters', { defaultValue: 'تصفية' })}
-        variant="outline"
+        variant="secondary"
         size="sm"
-        icon={<MaterialIcons name="tune" size={16} color={c.text} />}
+        leftIcon="tune"
         onPress={() => setFilterOpen(true)}
       />
       <AppIconButton
@@ -871,6 +870,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
                                   {colLabel(col)}
                                 </AppText>
                                 <AppText
+                                  numeric={isNumeric}
                                   translate={false}
                                   style={[styles.fieldValue, isNumeric ? textLtr : textStart]}
                                   numberOfLines={3}
@@ -937,7 +937,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title={t('common.reset', { defaultValue: 'إعادة ضبط' })}
-              variant="outline"
+              variant="secondary"
               style={{ flex: 1 }}
               onPress={() => {
                 const base = defaultReportFilters();

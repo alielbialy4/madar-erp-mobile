@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppSearchField, AppChip } from '@/components/ui';
+import { AppSearchField, AppChip, AppIcon } from '@/components/ui';
 import { flexRow } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
@@ -69,7 +68,7 @@ export function ProductsListToolbar({
           accessibilityRole="button"
           accessibilityLabel="فتح الفلاتر"
         >
-          <MaterialIcons name="tune" size={20} color={activeCount > 0 ? c.accent : c.textMuted} />
+          <AppIcon name="tune" size={20} color={activeCount > 0 ? c.accent : c.textMuted} />
           {activeCount > 0 ? (
             <View
               style={{
@@ -82,7 +81,7 @@ export function ProductsListToolbar({
                 paddingHorizontal: 4,
               }}
             >
-              <MaterialIcons name="filter-list" size={12} color={c.primaryForeground} />
+              <AppIcon name="filter-list" size={12} color={c.primaryForeground} weight="bold" />
             </View>
           ) : null}
         </Pressable>
@@ -101,7 +100,7 @@ export function ProductsListToolbar({
             accessibilityRole="button"
             accessibilityLabel="إضافة منتج"
           >
-            <MaterialIcons name="add" size={24} color={c.primaryForeground} />
+            <AppIcon name="add" size={22} color={c.primaryForeground} weight="bold" />
           </Pressable>
         ) : null}
       </View>
@@ -113,7 +112,7 @@ export function ProductsListToolbar({
               label={chip.label}
               active
               onPress={() => onFiltersChange(chip.clear(filters))}
-              icon={<MaterialIcons name="close" size={14} color={c.accent} />}
+              icon={<AppIcon name="close" size={13} color={c.accent} weight="bold" />}
             />
           ))}
         </ScrollView>

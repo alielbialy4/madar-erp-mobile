@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSwitch } from '@/components/ui/AppSwitch';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import type { ComponentProps } from 'react';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
 import { elevation } from '@/constants/elevation';
 import { flexRow, textStart } from '@/constants/layout';
@@ -12,7 +11,7 @@ import { fonts } from '@/constants/fonts';
 import type { AppColors } from '@/constants/colors';
 import { Text } from '@/components/ui/AppText';
 
-type IconName = ComponentProps<typeof MaterialIcons>['name'];
+type IconName = string;
 
 type Props = {
   title: string;
@@ -29,7 +28,7 @@ export function FormSection({ title, subtitle, icon, children }: Props) {
     <View style={[styles.card, elevation(c, 'sm')]}>
       <View style={styles.header}>
         <View style={styles.iconWrap}>
-          <MaterialIcons name={icon} size={18} color={c.accent} />
+          <AppIcon name={icon} size={18} color={c.accent} weight="duotone" />
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>

@@ -9,12 +9,12 @@ import {
 import { ListScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import {
+  AppBadge,
   AppButton,
   AppInput,
-  AppListItem,
   AppSelect,
 } from '@/components/ui';
-import { MadarSurface } from '@/components/madar';
+import { DenseRow, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppErrorState, AppInlineAlert, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import {
@@ -338,7 +338,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
             </View>
             <AppButton
               title="إضافة طابعة محلية جديدة"
-              variant="outline"
+              variant="secondary"
               onPress={() =>
                 navigation.navigate('PrinterProfileForm', { branchId, presetRole: 'kitchen' })
               }
@@ -353,11 +353,10 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
         ) : (
           printers.map((printer) => (
             <MadarSurface key={printer.id} style={{ gap: spacing.sm }}>
-              <AppListItem
-                title={printer.name}
-                subtitle={[
+              <DenseRow
+                primary={printer.name}
+                secondary={[
                   printer.printer_name,
-                  printer.is_active ? 'نشطة' : 'معطّلة',
                   printer.auto_print_enabled ? 'طباعة تلقائية' : 'طباعة يدوية',
                   `النسخ: ${printer.copies_count ?? 1}`,
                   `الترتيب: ${printer.sort_order ?? 0}`,
@@ -365,6 +364,14 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
                 ]
                   .filter(Boolean)
                   .join(' · ')}
+                status={
+                  <AppBadge
+                    label={printer.is_active ? 'نشطة' : 'معطّلة'}
+                    tone={printer.is_active ? 'success' : 'neutral'}
+                  />
+                }
+                showDivider={false}
+                style={{ paddingHorizontal: 0 }}
                 onPress={canManage ? () => startEdit(printer) : undefined}
               />
               <AppSelect
@@ -378,7 +385,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
                   <AppButton
                     title="تعديل"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onPress={() => startEdit(printer)}
                   />
                   <AppButton

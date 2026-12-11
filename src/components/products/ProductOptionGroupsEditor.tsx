@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { View , Pressable } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppButton, AppDecimalValueInput, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import { AppButton, AppDecimalValueInput, AppIcon, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { OPTION_GROUPS_HELPER_AR } from './productFormLabels';
 import { flexRow, appTextAlignStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -88,16 +87,16 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
                 {(group.options ?? []).length} خيار · {group.selection_type === 'multiple' ? 'متعدد' : 'واحد'}
               </Text>
             </View>
-            <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={22} color={c.textMuted} />
+            <AppIcon name={expanded ? 'expand-less' : 'expand-more'} size={20} color={c.textMuted} />
           </Pressable>
           {expanded ? (
           <>
           <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs }}>
               <Pressable onPress={() => onChange(moveItem(groups, gi, gi - 1))} disabled={gi === 0} style={{ opacity: gi === 0 ? 0.3 : 1 }}>
-                <MaterialIcons name="arrow-upward" size={20} color={c.textMuted} />
+                <AppIcon name="arrow-upward" size={18} color={c.textMuted} />
               </Pressable>
               <Pressable onPress={() => onChange(moveItem(groups, gi, gi + 1))} disabled={gi === groups.length - 1} style={{ opacity: gi === groups.length - 1 ? 0.3 : 1 }}>
-                <MaterialIcons name="arrow-downward" size={20} color={c.textMuted} />
+                <AppIcon name="arrow-downward" size={18} color={c.textMuted} />
               </Pressable>
           </View>
           <AppInput label="عنوان المجموعة" value={group.title} onChangeText={(title) => updateGroup(gi, { title })} />
@@ -190,7 +189,7 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
                     }}
                     disabled={oi === 0}
                   >
-                    <MaterialIcons name="arrow-upward" size={18} color={c.textMuted} />
+                    <AppIcon name="arrow-upward" size={17} color={c.textMuted} />
                   </Pressable>
                   <Pressable
                     onPress={() => {
@@ -199,7 +198,7 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
                     }}
                     disabled={oi === (group.options?.length ?? 0) - 1}
                   >
-                    <MaterialIcons name="arrow-downward" size={18} color={c.textMuted} />
+                    <AppIcon name="arrow-downward" size={17} color={c.textMuted} />
                   </Pressable>
                 </View>
               </View>
@@ -240,7 +239,7 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
                 <AppButton
                   title="حذف الخيار"
                   size="sm"
-                  variant="outline"
+                  variant="dangerGhost"
                   onPress={() => updateGroup(gi, { options: (group.options ?? []).filter((_, i) => i !== oi) })}
                 />
               ) : null}
@@ -249,7 +248,7 @@ export function ProductOptionGroupsEditor({ value, onChange }: Props) {
           <AppButton
             title="إضافة خيار"
             size="sm"
-            variant="outline"
+            variant="secondary"
             onPress={() => updateGroup(gi, { options: [...(group.options ?? []), newOption()] })}
           />
           <AppButton title="حذف المجموعة" size="sm" variant="danger" onPress={() => {

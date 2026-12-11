@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet, AppScreen, ReportScreenLayout } from '@/components/layout';
 import {
@@ -668,9 +667,9 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
       />
       <AppButton
         title={t('reports.common.filters', { defaultValue: 'تصفية' })}
-        variant="outline"
+        variant="secondary"
         size="sm"
-        icon={<MaterialIcons name="tune" size={16} color={c.text} />}
+        leftIcon="tune"
         onPress={() => setFilterOpen(true)}
       />
       <AppIconButton
@@ -686,16 +685,18 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
     <View style={{ ...flexRow, gap: spacing.xs, flexWrap: 'wrap' }}>
       <AppButton
         title="Excel"
-        variant="outline"
+        variant="secondary"
         size="sm"
+        leftIcon="table-view"
         loading={exporting}
         disabled={exporting || !hasData}
         onPress={() => void handleExport('excel')}
       />
       <AppButton
         title="PDF"
-        variant="outline"
+        variant="secondary"
         size="sm"
+        leftIcon="picture-as-pdf"
         loading={exporting}
         disabled={exporting || !hasData}
         onPress={() => void handleExport('pdf')}
@@ -827,7 +828,7 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
                           </AppText>
                           <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
                             <AppBadge label={`${pm.pct}% (${numberText(pm.count)})`} tone="info" />
-                            <AppText translate={false} style={styles.pmAmount}>
+                            <AppText numeric translate={false} style={styles.pmAmount}>
                               {money(pm.amount)}
                             </AppText>
                           </View>
@@ -921,7 +922,7 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title={t('common.reset', { defaultValue: 'إعادة ضبط' })}
-              variant="outline"
+              variant="secondary"
               style={{ flex: 1 }}
               onPress={() => {
                 const base = defaultReportFilters();
@@ -976,6 +977,7 @@ function createStyles(c: AppColors, tablet: boolean) {
     headerActions: {
       ...flexRow,
       alignItems: 'center',
+      flexWrap: 'wrap',
       gap: spacing.xs + 2,
     },
     filterBar: {

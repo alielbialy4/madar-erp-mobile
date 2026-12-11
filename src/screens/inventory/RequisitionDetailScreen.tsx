@@ -3,8 +3,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { requisitionsAPI, type RequisitionStatus } from '@/api/requisitions';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import { AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { AppBadge } from '@/components/ui';
+import { DenseRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
 import { dateText, numberText, asText } from '@/utils/format';
@@ -73,11 +73,12 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
             <MadarSection title="البنود">
               <MadarSurface padded={false}>
                 {items.map((it, index) => (
-                  <AppListItem
+                  <DenseRow
                     key={String(it.id ?? index)}
-                    title={asText((it.product as Record<string, unknown>)?.name, 'منتج')}
-                    subtitle={it.notes ? String(it.notes) : undefined}
-                    meta={`× ${numberText(it.quantity)}`}
+                    primary={asText((it.product as Record<string, unknown>)?.name, 'منتج')}
+                    secondary={it.notes ? String(it.notes) : undefined}
+                    trailing={<AppBadge label={`× ${numberText(it.quantity)}`} tone="info" />}
+                    showDivider={index < items.length - 1}
                   />
                 ))}
               </MadarSurface>

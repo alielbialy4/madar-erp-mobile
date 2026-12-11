@@ -14,7 +14,6 @@ export * from './FormScreenLayout';
 export * from './DetailScreenLayout';
 export * from './ReportScreenLayout';
 export * from './SheetFormLayout';
-export * from './AppTabBar';
 export { PremiumBottomNav } from '@/components/navigation/PremiumBottomNav';
 export * from './Navbar';
 export * from './BranchSwitcher';

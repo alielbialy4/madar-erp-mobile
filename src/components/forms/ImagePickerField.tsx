@@ -1,7 +1,8 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { resolveMediaUrl } from '@/utils/media';
@@ -44,9 +45,9 @@ export function ImagePickerField({ label, value, remoteUrl, onChange }: Props) {
         style={[styles.box, { borderColor: c.border, backgroundColor: c.surfaceMuted }]}
       >
         {preview ? (
-          <Image source={{ uri: preview }} style={styles.image} resizeMode="cover" />
+          <Image source={{ uri: preview }} style={styles.image} contentFit="cover" />
         ) : (
-          <MaterialIcons name="add-a-photo" size={32} color={c.textCaption} />
+          <AppIcon name="add-a-photo" size={28} color={c.accent} weight="duotone" />
         )}
       </Pressable>
       {preview ? (

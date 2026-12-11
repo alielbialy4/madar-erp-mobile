@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppSearchField } from '@/components/ui/AppSearchField';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -101,12 +100,13 @@ export function DashboardShortcutsHub({ navigation }: Props) {
                       {group.items.length}
                     </Text>
                   </View>
-                  <MaterialIcons
-                    name={isExpanded ? 'expand-less' : 'expand-more'}
-                    size={18}
-                    color={c.textCaption}
-                    style={{ marginStart: 'auto' }}
-                  />
+                  <View style={{ marginStart: 'auto' }}>
+                    <AppIcon
+                      name={isExpanded ? 'expand-less' : 'expand-more'}
+                      size={16}
+                      color={c.textCaption}
+                    />
+                  </View>
                 </Pressable>
 
                 {isExpanded ? <View style={styles.grid}>
@@ -139,11 +139,10 @@ export function DashboardShortcutsHub({ navigation }: Props) {
                         <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={2}>
                           {item.label}
                         </Text>
-                        <MaterialIcons
+                        <AppIcon
                           name={chevronForwardIcon()}
-                          size={15}
+                          size={14}
                           color={c.textCaption}
-                          style={{ flexShrink: 0 }}
                         />
                       </Pressable>
                     );

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
 import { AppBadge, AppButton, AppSelect, AppText as Text } from '@/components/ui';
@@ -569,18 +568,18 @@ export function ImportExportScreen({
           <View style={styles.actionsRow}>
             <AppButton
               title={copy.downloadTemplateCsv}
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={!selected?.supports_import || busy}
-              icon={<MaterialIcons name="download" size={16} color={c.text} />}
+              leftIcon="download"
               onPress={() => void handleDownloadTemplate('csv')}
             />
             <AppButton
               title={copy.downloadTemplateXlsx}
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={!selected?.supports_import || busy}
-              icon={<MaterialIcons name="table-view" size={16} color={c.text} />}
+              leftIcon="table-view"
               onPress={() => void handleDownloadTemplate('xlsx')}
             />
             <AppButton
@@ -588,7 +587,7 @@ export function ImportExportScreen({
               variant="secondary"
               size="sm"
               disabled={!selected?.supports_import || busy}
-              icon={<MaterialIcons name="attach-file" size={16} color={c.text} />}
+              leftIcon="attach-file"
               onPress={() => void handlePickDocument()}
             />
             {pickedFile ? (
@@ -605,7 +604,7 @@ export function ImportExportScreen({
               size="sm"
               disabled={!pickedFile || busy || !selected?.supports_import}
               loading={busy}
-              icon={<MaterialIcons name="upload" size={16} color={c.primaryForeground} />}
+              leftIcon="upload"
               onPress={() => void startImport()}
             />
             {activeImport?.status === 'preview_ready' ? (
@@ -646,7 +645,7 @@ export function ImportExportScreen({
                   <AppButton
                     title={copy.downloadErrors}
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={busy}
                     onPress={() => void handleDownloadJobErrors(activeImport)}
                   />
@@ -703,15 +702,15 @@ export function ImportExportScreen({
               size="sm"
               disabled={!selected?.supports_export || busy}
               loading={busy}
-              icon={<MaterialIcons name="file-download" size={16} color={c.primaryForeground} />}
+              leftIcon="file-download"
               onPress={() => void startExport('csv')}
             />
             <AppButton
               title={copy.exportXlsx}
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={!selected?.supports_export || busy}
-              icon={<MaterialIcons name="table-view" size={16} color={c.text} />}
+              leftIcon="table-view"
               onPress={() => void startExport('xlsx')}
             />
           </View>
@@ -737,7 +736,7 @@ export function ImportExportScreen({
                   <AppButton
                     title={copy.downloadResult}
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={busy}
                     onPress={() => void handleDownloadJobResult(activeExport)}
                   />
@@ -783,7 +782,7 @@ export function ImportExportScreen({
                           <AppButton
                             title={job.status === 'preview_ready' ? copy.confirmImport : copy.resume}
                             size="sm"
-                            variant="outline"
+                            variant="secondary"
                             disabled={busy}
                             onPress={() => void resumeJob(job)}
                           />

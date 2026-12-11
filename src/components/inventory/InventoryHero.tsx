@@ -1,6 +1,5 @@
 import React from 'react';
 import { ScrollView, View , useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
@@ -12,7 +11,7 @@ type Stat = { label: string; value: string | number; tone?: 'default' | 'success
 
 type Chip = {
   label: string;
-  icon: React.ComponentProps<typeof MaterialIcons>['name'];
+  icon: string;
   onPress: () => void;
   primary?: boolean;
 };

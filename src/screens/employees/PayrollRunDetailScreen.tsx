@@ -10,9 +10,9 @@ import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccount
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppDatePicker, AppInput, AppListItem, AppSelect, AppText as Text } from '@/components/ui';
+import { AppButton, AppDatePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
-import { FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
+import { DenseRow, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
 import {
   completeIdempotencyAttempt,
   idempotencyKeyForAttempt,
@@ -290,7 +290,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
                 <AppButton title="اعتماد" onPress={() => setConfirmAction('approve')} disabled={busy} />
               ) : null}
               {run.status === 'draft' && canManage ? (
-                <AppButton title="إعادة توليد" variant="outline" onPress={() => setConfirmAction('regenerate')} disabled={busy} />
+                <AppButton title="إعادة توليد" variant="secondary" onPress={() => setConfirmAction('regenerate')} disabled={busy} />
               ) : null}
               {canCancelRun ? (
                 <AppButton title="إلغاء المسير" variant="danger" onPress={() => setConfirmAction('cancel')} disabled={busy} />
@@ -400,40 +400,30 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
                 const isReversal = Boolean(pay.is_reversal);
                 const canRevRow = canPayOnly && !isReversed && !isReversal;
                 return (
-                  <View
+                  <DenseRow
                     key={String(pay.id ?? idx)}
-                    style={{
-                      ...flexRow,
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: spacing.xs,
-                      paddingEnd: canRevRow ? spacing.md : 0,
-                    }}
-                  >
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <AppListItem
-                        title={`${payslipUser ?? `قسيمة #${pay.payslip_id ?? '—'}`} · ${money(pay.amount)} ${currencyLabel}`}
-                        subtitle={[
-                          accountName,
-                          pay.paid_at ? calendarDateText(String(pay.paid_at)) : pay.created_at ? dateText(String(pay.created_at)) : null,
-                          pay.reference ? `مرجع: ${pay.reference}` : null,
-                          isReversed ? 'معكوسة' : null,
-                        ].filter(Boolean).join(' · ')}
-                        showChevron={false}
-                      />
-                    </View>
-                    {canRevRow ? (
-                      <AppButton
-                        title="عكس الدفعة"
-                        size="sm"
-                        variant="outline"
-                        onPress={() => {
-                          setReverseReason('');
-                          setReverseTarget(pay);
-                        }}
-                      />
-                    ) : null}
-                  </View>
+                    primary={`${payslipUser ?? `قسيمة ${pay.payslip_id ?? '—'}`} · ${money(pay.amount)} ${currencyLabel}`}
+                    secondary={[
+                      accountName,
+                      pay.paid_at ? calendarDateText(String(pay.paid_at)) : pay.created_at ? dateText(String(pay.created_at)) : null,
+                      pay.reference ? `مرجع: ${pay.reference}` : null,
+                      isReversed ? 'معكوسة' : null,
+                    ].filter(Boolean).join(' · ')}
+                    showDivider={idx < allPayments.length - 1}
+                    trailing={
+                      canRevRow ? (
+                        <AppButton
+                          title="عكس الدفعة"
+                          size="sm"
+                          variant="secondary"
+                          onPress={() => {
+                            setReverseReason('');
+                            setReverseTarget(pay);
+                          }}
+                        />
+                      ) : undefined
+                    }
+                  />
                 );
               })}
             </MadarSurface>
@@ -466,7 +456,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
           </View>
         </AppBottomSheet>
 
-        <AppButton title="عودة" variant="outline" onPress={() => navigation.goBack()} />
+        <AppButton title="عودة" variant="secondary" onPress={() => navigation.goBack()} />
       </ScrollView>
 
       <ConfirmDialog

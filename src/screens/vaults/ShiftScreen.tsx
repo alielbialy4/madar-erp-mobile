@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { shiftsAPI } from '@/api/shifts';
 import { useBranchStore } from '@/store/branchStore';
 import { AppScreen, HeroActionChip, ModuleHeader } from '@/components/layout';
-import { AppBadge, AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
-import { MetricBlock, FinancialValue } from '@/components/madar';
+import { AppBadge, AppButton, AppSectionHeader } from '@/components/ui';
+import { FinancialRow, MetricBlock, FinancialValue } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, AppBanner } from '@/components/feedback';
 import { CloseShiftSheet } from '@/components/shifts/CloseShiftSheet';
 import { OpenShiftSheet } from '@/components/shifts/OpenShiftSheet';
@@ -264,12 +263,6 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
   const drawerExpected =
     currentShift?.status === 'open' ? parseApiMoneyFirst(currentShift.expected_cash) : null;
 
-  const headerRight = (
-    <Pressable onPress={() => setFilterOpen(true)} accessibilityLabel="تصفية">
-      <MaterialIcons name="filter-list" size={24} color={c.text} />
-    </Pressable>
-  );
-
   if (!canViewShiftsPage) {
     return (
       <AppScreen title="الورديات" onBack={navigation.goBack}>
@@ -390,7 +383,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
                 />
                 <AppButton
                   title="مراجعة التسويات"
-                  variant="outline"
+                  variant="secondary"
                   onPress={() => navigation.navigate('RegisterReconciliation')}
                 />
               </View>
@@ -413,13 +406,15 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
         ) : null}
         {!listLoading && !listError && rows.length ? (
           <View style={styles.historyTable}>
-            {rows.map((row) => (
-                <AppListItem
+            {rows.map((row, idx) => (
+                <FinancialRow
                   key={row.id}
-                  title={formatShiftLabel(row, row.id, row.branch?.name)}
-                  subtitle={shiftAccountabilitySubtitle(row)}
-                  meta={money(row.drawer_balance ?? row.starting_cash ?? 0)}
-                  badge={
+                  primary={formatShiftLabel(row, row.id, row.branch?.name)}
+                  secondary={shiftAccountabilitySubtitle(row)}
+                  amount={Number(row.drawer_balance ?? row.starting_cash ?? 0)}
+                  currency={currencyLabel}
+                  showDivider={idx < rows.length - 1}
+                  status={
                     row.has_individual_variances ? (
                       <View style={{ ...flexRow, gap: spacing.xs }}>
                         <AppBadge label="فروقات فردية" tone="warning" />
@@ -430,7 +425,6 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
                     )
                   }
                   onPress={canViewShiftSummary ? () => openSummary(row) : undefined}
-                  showChevron={canViewShiftSummary}
                 />
               ))}
           </View>

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Pressable, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppIcon, AppInput, AppSelect } from '@/components/ui';
+import { AppSkeletonList } from '@/components/feedback';
 import { PosOrderTypeSegment, PosSheetSection, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { PosCustomerPickerTrigger } from './PosCustomerPickerTrigger';
 import { customersAPI } from '@/api/customers';
@@ -451,7 +451,7 @@ export function PosPaymentDeliverySection({
       {(
         <View style={{ gap: spacing.sm }}>
           <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
-            <MaterialIcons name="search" size={18} color={c.primary} />
+            <AppIcon name="search" size={18} color={c.primary} />
             <Text style={{ ...textStart, fontSize: typography.small, fontFamily: fonts.bold, color: c.primary }}>
               بحث برقم الهاتف
             </Text>
@@ -482,10 +482,7 @@ export function PosPaymentDeliverySection({
           </InputRow>
 
           {lookupLoading ? (
-            <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
-              <ActivityIndicator size="small" color={c.primary} />
-              <Text style={{ fontSize: typography.tiny, color: c.textMuted, fontFamily: fonts.medium }}>جاري البحث...</Text>
-            </View>
+            <AppSkeletonList rows={1} />
           ) : null}
 
           {lookupData?.duplicate_phone_warning ? (
@@ -631,10 +628,7 @@ export function PosPaymentDeliverySection({
           }}
         />
       ) : addressesLoading ? (
-        <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
-          <ActivityIndicator size="small" color={c.primary} />
-          <Text style={{ fontSize: typography.tiny, color: c.textMuted }}>جاري تحميل العناوين...</Text>
-        </View>
+        <AppSkeletonList rows={1} />
       ) : null}
 
       {selectedCustomer && isOnline ? (
@@ -818,7 +812,7 @@ export function PosPaymentDeliverySection({
                   }}
                   accessibilityRole="button"
                 >
-                  <MaterialIcons
+                  <AppIcon
                     name={opt.icon}
                     size={16}
                     color={activeMode ? c.primary : c.textMuted}
@@ -841,7 +835,7 @@ export function PosPaymentDeliverySection({
 
       {!selectedCustomer && !offlineCustomerSnapshot ? (
         <View style={s.warningBanner}>
-          <MaterialIcons name="info-outline" size={18} color={c.warning} />
+          <AppIcon name="info-outline" size={18} color={c.warning} />
           <Text style={s.warningText}>اختر عميلاً أو أضف عميلاً جديداً قبل إتمام التوصيل.</Text>
         </View>
       ) : !deliveryAddress.trim() ? (

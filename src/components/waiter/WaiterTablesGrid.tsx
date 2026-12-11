@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -9,10 +8,10 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { diningAPI } from '@/api/dining';
 import { TablePosCard, type MergedTableSource } from '@/components/pos/TablePosCard';
-import { AppEmptyState } from '@/components/feedback';
+import { AppEmptyState, AppSkeletonPosCatalog } from '@/components/feedback';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useTableCardDragDrop } from '@/hooks/useTableCardDragDrop';
 import { useNetworkStore } from '@/store/networkStore';
@@ -298,15 +297,15 @@ export function WaiterTablesGrid({
   return (
     <View style={s.root}>
       <View style={s.hintRow}>
-        <MaterialIcons name="swap-horiz" size={16} color={c.primary} />
+        <AppIcon name="swap-horiz" size={16} color={c.accent} />
         <Text style={s.hintText}>اسحب أيقونة النقل لطاولة فارغة</Text>
-        <MaterialIcons name="link" size={16} color={c.primary} />
+        <AppIcon name="link" size={16} color={c.accent} />
         <Text style={s.hintText}>اسحب الدمج لدمج طاولتين</Text>
       </View>
 
       {!isOnline ? (
         <View style={s.warningBanner}>
-          <MaterialIcons name="cloud-off" size={18} color={c.warning} />
+          <AppIcon name="cloud-off" size={18} color={c.warning} weight="fill" />
           <Text style={s.warningText}>بدون اتصال — الدمج والنقل غير متاحين</Text>
         </View>
       ) : null}
@@ -364,10 +363,7 @@ export function WaiterTablesGrid({
       ) : null}
 
       {loading && tables.length === 0 ? (
-        <View style={s.loadingBox}>
-          <ActivityIndicator size="large" color={c.primary} />
-          <Text style={s.loadingText}>جاري تحميل الطاولات...</Text>
-        </View>
+        <AppSkeletonPosCatalog columns={3} count={6} />
       ) : null}
 
       {!loading && visibleTables.length === 0 ? (
@@ -495,7 +491,7 @@ export function WaiterTablesGrid({
                 },
               ]}
             >
-              <MaterialIcons
+              <AppIcon
                 name={session.mode === 'transfer' ? 'swap-horiz' : 'link'}
                 size={18}
                 color={c.primary}

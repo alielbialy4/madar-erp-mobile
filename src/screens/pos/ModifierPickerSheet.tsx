@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
 import type { CartLineSelectedOption, Product } from '@/types/api';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton } from '@/components/ui';
+import { AppButton, AppIcon } from '@/components/ui';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart, appWritingDirection } from '@/constants/layout';
@@ -179,7 +178,7 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, salesCh
                   justifyContent: 'center',
                 }}
               >
-                <MaterialIcons name="fastfood" size={28} color={c.textCaption} />
+                <AppIcon name="fastfood" size={28} color={c.textCaption} />
               </View>
             )}
             <View style={{ flex: 1, gap: 2 }}>
@@ -303,10 +302,11 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, salesCh
                               </Text>
                             ) : null}
                           </View>
-                          <MaterialIcons
+                          <AppIcon
                             name={isSelected ? 'check-circle' : 'radio-button-unchecked'}
                             size={20}
                             color={isSelected ? c.accent : c.textCaption}
+                            weight={isSelected ? 'fill' : 'regular'}
                           />
                         </Pressable>
                       );
@@ -326,11 +326,11 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, salesCh
               {hasRequiredPriceSelection ? 'سعر الوحدة قبل الخصم والضريبة' : 'اختر السعر أولاً'}
             </Text>
             {hasRequiredPriceSelection ? (
-              <Text style={{ color: c.text, fontSize: typography.body, fontFamily: fonts.bold }}>{money(previewUnitPrice)}</Text>
+              <Text numeric style={{ color: c.text, fontSize: typography.body, fontFamily: fonts.bold }}>{money(previewUnitPrice)}</Text>
             ) : null}
           </View>
           <AppButton title="إضافة إلى السلة" onPress={handleConfirm} size="lg" fullWidth />
-          <AppButton title="إلغاء" variant="outline" onPress={handleClose} fullWidth />
+          <AppButton title="إلغاء" variant="secondary" onPress={handleClose} fullWidth />
         </View>
       </View>
     </AppBottomSheet>

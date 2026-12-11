@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { warehousesAPI } from '@/api/inventory';
 import { FormScreenLayout } from '@/components/layout';
-import { FormSection , FormError } from '@/components/forms';
-import { useToast } from '@/components/feedback';
+import { FormSection, FormError } from '@/components/forms';
+import { AppSkeletonFormSection, useToast } from '@/components/feedback';
 import { AppInput, AppSelect } from '@/components/ui';
 import { AppText as UiText, Text } from '@/components/ui/AppText';
 import { extractData } from '@/utils/data';
@@ -125,9 +124,7 @@ export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; ro
       saveLabel={isEdit ? 'حفظ التعديلات' : 'إنشاء المخزن'}
     >
       {loading ? (
-        <View style={{ padding: spacing.xxl, alignItems: 'center' }}>
-          <ActivityIndicator />
-        </View>
+        <AppSkeletonFormSection />
       ) : (
         <>
           <FormSection title="بيانات المخزن" subtitle="الاسم والكود والموقع" icon="warehouse">

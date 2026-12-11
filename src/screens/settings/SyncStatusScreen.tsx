@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppInput, AppListItem } from '@/components/ui';
-import { AttentionBand, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { AppBadge, AppButton, AppInput } from '@/components/ui';
+import { AttentionBand, DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppBanner } from '@/components/feedback';
 import { AppBottomSheet } from '@/components/layout';
@@ -228,10 +228,11 @@ export function SyncStatusScreen() {
       />
       <MadarSection title="حالة الاتصال">
         <MadarSurface padded={false}>
-          <AppListItem
-            title="الاتصال"
-            subtitle={isOnline ? 'يمكن مزامنة الطلبات المعلقة' : 'المزامنة متوقفة حتى يعود الاتصال'}
-            badge={<AppBadge label={isOnline ? 'متصل' : 'غير متصل'} tone={isOnline ? 'success' : 'warning'} />}
+          <DenseRow
+            primary="الاتصال"
+            secondary={isOnline ? 'يمكن مزامنة الطلبات المعلقة' : 'المزامنة متوقفة حتى يعود الاتصال'}
+            status={<AppBadge label={isOnline ? 'متصل' : 'غير متصل'} tone={isOnline ? 'success' : 'warning'} />}
+            showDivider={false}
           />
         </MadarSurface>
       </MadarSection>
@@ -253,7 +254,7 @@ export function SyncStatusScreen() {
                 onPress={() => setRecoverySheetOpen(true)}
               />
             ) : null}
-            <AppButton title="إعادة محاولة المسموح بها" variant="outline" onPress={handleRetryFailed} loading={syncing} disabled={!isOnline || failedCount === 0} />
+            <AppButton title="إعادة محاولة المسموح بها" variant="secondary" onPress={handleRetryFailed} loading={syncing} disabled={!isOnline || failedCount === 0} />
             {canSuperviseRecovery ? (
               <AppButton
                 title="استبعاد الطلبات الفاشلة (بإشراف)"
@@ -345,7 +346,7 @@ export function SyncStatusScreen() {
             placeholder="أدخل سبب الاستبعاد (3 أحرف على الأقل)"
           />
           <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="إلغاء" variant="outline" style={{ flex: 1 }} onPress={() => setClearConfirm(false)} disabled={clearing} />
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setClearConfirm(false)} disabled={clearing} />
             <AppButton
               title="تأكيد الاستبعاد"
               variant="danger"
@@ -375,7 +376,7 @@ export function SyncStatusScreen() {
             placeholder="أدخل سبب الاستبعاد (3 أحرف على الأقل)"
           />
           <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="إلغاء" variant="outline" style={{ flex: 1 }} onPress={() => setClearOrderId(null)} disabled={clearing} />
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setClearOrderId(null)} disabled={clearing} />
             <AppButton
               title="تأكيد الاستبعاد"
               variant="danger"

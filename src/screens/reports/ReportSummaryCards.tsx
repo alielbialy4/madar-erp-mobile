@@ -80,18 +80,20 @@ export function ReportSummaryCards({ definition, metrics, comparison }: Props) {
       {definition.metrics.map((metric, idx) => {
         const rawVal = metricValue(metrics, metric.key);
         const hint = extractComparisonHint(comparison, metric.key);
+        const isMoney = metric.format === 'money' && rawVal !== null && Number.isFinite(Number(rawVal));
         return (
           <MetricBlock
             key={metric.key}
             label={metric.label}
-            value={formatMetric(rawVal, metric.format, unavailableLabel)}
+            value={isMoney ? Number(rawVal) : formatMetric(rawVal, metric.format, unavailableLabel)}
+            currency={isMoney ? 'ج.م' : undefined}
             hint={hint}
             level={idx === 0 && count === 1 ? 'A' : 'C'}
             tone={toneFor(metric.tone, rawVal, metric.format)}
             style={{
               flexBasis: cellBasis as `${number}%`,
               flexGrow: 1,
-              minWidth: isTablet ? 164 : 140,
+              minWidth: isTablet ? 164 : 136,
             }}
           />
         );

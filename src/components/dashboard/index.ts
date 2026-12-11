@@ -1,7 +1,5 @@
 export { BranchDashboardView } from './BranchDashboardView';
-export { BranchPerformanceChart } from './BranchPerformanceChart';
 export { CashierDashboardView } from './CashierDashboardView';
-export { DashboardAlerts } from './DashboardAlerts';
 export { DashboardBarChart } from './DashboardBarChart';
 export { DashboardDataTable, StockStatusBadge } from './DashboardDataTable';
 export { DashboardDiningPanel } from './DashboardDiningPanel';
@@ -9,7 +7,6 @@ export { DashboardDonutChart } from './DashboardDonutChart';
 export { DashboardHero } from './DashboardHero';
 export { DashboardKpiCard } from './DashboardKpiCard';
 export { DashboardListCard } from './DashboardListCard';
-export { DashboardQuickActions } from './DashboardQuickActions';
 export { DashboardScopePill } from './DashboardScopePill';
 export { DashboardSection } from './DashboardSection';
 export { DashboardShiftPanel } from './DashboardShiftPanel';

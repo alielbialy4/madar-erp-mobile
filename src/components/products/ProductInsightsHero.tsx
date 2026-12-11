@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
 import { HeroRefreshFooter } from '@/components/layout/HeroRefreshFooter';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { flexRow } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
@@ -71,7 +71,7 @@ export function ProductInsightsHero({
 
   const badges = (
     <>
-      <AppBadge label={modeLabel} tone={viewMode === 'global' ? 'info' : 'neutral'} />
+      <AppBadge label={modeLabel} tone={viewMode === 'global' ? 'info' : 'neutral'} dot />
       {product.category?.name ? (
         <HeroStatPill label="التصنيف" value={product.category.name} compact />
       ) : null}
@@ -105,11 +105,11 @@ export function ProductInsightsHero({
         <View style={[styles.thumbWrap, styles.thumbSkeleton]} />
       ) : thumb ? (
         <View style={styles.thumbWrap}>
-          <Image source={{ uri: thumb }} style={styles.thumb} resizeMode="cover" />
+          <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
         </View>
       ) : (
         <View style={[styles.thumbWrap, styles.thumbPlaceholder]}>
-          <MaterialIcons name="inventory-2" size={isTablet ? 36 : 32} color={c.textMuted} />
+          <AppIcon name="inventory-2" size={isTablet ? 34 : 28} color={c.accent} weight="duotone" />
         </View>
       )}
       <View style={styles.panel}>

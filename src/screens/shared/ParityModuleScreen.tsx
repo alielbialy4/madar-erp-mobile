@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { ListScreenLayout } from '@/components/layout';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
-import { AppBadge, AppCard, AppDomainCard, AppSectionHeader, AppText as Text } from '@/components/ui';
+import { AppBadge, AppCard, AppDomainCard, AppIcon, AppSectionHeader, AppText as Text } from '@/components/ui';
 import { get } from '@/api/client';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
@@ -199,7 +198,7 @@ export function ParityModuleScreen({ route, navigation }: Props) {
         <AppCard style={styles.statusCard}>
           <View style={styles.statusHeader}>
             <View style={styles.statusIcon}>
-              <MaterialIcons name={disabled ? 'lock-outline' : 'fact-check'} size={20} color={disabled ? c.warning : c.accent} />
+              <AppIcon name={disabled ? 'lock-outline' : 'fact-check'} size={20} color={disabled ? c.warning : c.accent} />
             </View>
             <View style={styles.statusTextCol}>
               <Text style={styles.statusTitle}>{disabled ? 'مسار معطل بأمان' : 'مسار مطابقة للويب'}</Text>

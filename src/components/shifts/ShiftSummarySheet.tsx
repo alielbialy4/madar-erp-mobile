@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppBadge, AppButton, AppListItem } from '@/components/ui';
+import { AppBadge, AppButton } from '@/components/ui';
+import { DenseRow, FinancialRow } from '@/components/madar';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { shiftsAPI } from '@/api/shifts';
 import { printShiftSummaryForShift } from '@/services/printing/shiftSummaryPrint';
@@ -46,16 +47,6 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
-
-  const listDivider = useMemo(
-    () => ({
-      borderTopWidth: 1,
-      borderTopColor: c.borderSubtle,
-      paddingTop: spacing.sm,
-      marginTop: spacing.xs,
-    }),
-    [c.borderSubtle],
-  );
 
   const fetchData = useCallback(async () => {
     if (!shiftId) return;
@@ -190,19 +181,20 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
               <AppText style={{ ...textStart, color: c.textMuted }}>لا توجد فواتير في هذه الوردية.</AppText>
             ) : (
               data.invoices.slice(0, 30).map((inv, index) => (
-                <View key={inv.id} style={index > 0 ? listDivider : undefined}>
-                  <AppListItem
-                    title={inv.invoice_number || String(inv.print_sequence ?? inv.id)}
-                    subtitle={`${dateText(inv.created_at)} · ${paymentTypeLabel(inv.payment_type)}`}
-                    meta={fmt(inv.total)}
-                    badge={
-                      <AppBadge
-                        label={saleStatusLabel(inv.status)}
-                        tone={saleStatusBadgeTone(inv.status)}
-                      />
-                    }
-                  />
-                </View>
+                <FinancialRow
+                  key={inv.id}
+                  primary={inv.invoice_number || String(inv.print_sequence ?? inv.id)}
+                  secondary={`${dateText(inv.created_at)} · ${paymentTypeLabel(inv.payment_type)}`}
+                  amount={fmt(inv.total)}
+                  status={
+                    <AppBadge
+                      label={saleStatusLabel(inv.status)}
+                      tone={saleStatusBadgeTone(inv.status)}
+                    />
+                  }
+                  showDivider={index < Math.min(data.invoices.length, 30) - 1}
+                  style={{ paddingHorizontal: 0 }}
+                />
               ))
             )}
           </ShiftSectionCard>
@@ -210,13 +202,14 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
           {data.sold_products.length > 0 ? (
             <ShiftSectionCard title={`المنتجات المباعة (${data.sold_products.length})`} icon="inventory-2">
               {data.sold_products.slice(0, 25).map((p, index) => (
-                <View key={p.product_id} style={index > 0 ? listDivider : undefined}>
-                  <AppListItem
-                    title={p.product_name}
-                    subtitle={p.category_name ?? undefined}
-                    meta={fmt(p.net_amount)}
-                  />
-                </View>
+                <FinancialRow
+                  key={p.product_id}
+                  primary={p.product_name}
+                  secondary={p.category_name ?? undefined}
+                  amount={fmt(p.net_amount)}
+                  showDivider={index < Math.min(data.sold_products.length, 25) - 1}
+                  style={{ paddingHorizontal: 0 }}
+                />
               ))}
             </ShiftSectionCard>
           ) : null}
@@ -224,14 +217,16 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
           {data.refunds.length > 0 ? (
             <ShiftSectionCard title={`المرتجعات (${data.refunds.length})`} icon="undo">
               {data.refunds.map((r, index) => (
-                <View key={r.id} style={index > 0 ? listDivider : undefined}>
-                  <AppListItem
-                    title={r.invoice_number || String(r.sale_id)}
-                    subtitle={dateText(r.created_at)}
-                    meta={fmt(r.amount)}
-                    badge={<AppBadge label="مرتجع" tone="warning" />}
-                  />
-                </View>
+                <FinancialRow
+                  key={r.id}
+                  primary={r.invoice_number || String(r.sale_id)}
+                  secondary={dateText(r.created_at)}
+                  amount={fmt(r.amount)}
+                  amountTone="negative"
+                  status={<AppBadge label="مرتجع" tone="warning" />}
+                  showDivider={index < data.refunds.length - 1}
+                  style={{ paddingHorizontal: 0 }}
+                />
               ))}
             </ShiftSectionCard>
           ) : null}
@@ -240,13 +235,15 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
             <ShiftSectionCard title={`المصروفات (${data.expenses.length})`} icon="receipt">
               <ShiftKpiRow label="إجمالي المصروفات" value={fmt(data.totals.total_expenses)} tone="danger" />
               {data.expenses.map((e, index) => (
-                <View key={e.id} style={index > 0 ? listDivider : undefined}>
-                  <AppListItem
-                    title={e.category_name ?? 'مصروف'}
-                    subtitle={e.note ?? undefined}
-                    meta={fmt(e.amount)}
-                  />
-                </View>
+                <FinancialRow
+                  key={e.id}
+                  primary={e.category_name ?? 'مصروف'}
+                  secondary={e.note ?? undefined}
+                  amount={fmt(e.amount)}
+                  amountTone="negative"
+                  showDivider={index < data.expenses.length - 1}
+                  style={{ paddingHorizontal: 0 }}
+                />
               ))}
             </ShiftSectionCard>
           ) : null}
@@ -256,42 +253,45 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
             <ShiftKpiRow label="مسحوبات نقدية" value={fmt(data.totals.cash_withdrawals)} tone="warning" />
             <ShiftKpiRow label="مصروفات نقدية" value={fmt(data.totals.cash_expenses)} tone="warning" />
             {data.cash_movements.map((cm, index) => (
-              <View key={String(cm.id)} style={index > 0 ? listDivider : undefined}>
-                <AppListItem
-                  title={cm.type === 'cash_in' ? 'إيداع' : 'سحب'}
-                  subtitle={cm.note ?? undefined}
-                  meta={fmt(cm.amount)}
-                  badge={
-                    <AppBadge
-                      label={cm.direction === 'in' ? 'داخل' : 'خارج'}
-                      tone={cm.direction === 'in' ? 'success' : 'warning'}
-                    />
-                  }
-                />
-              </View>
+              <FinancialRow
+                key={String(cm.id)}
+                primary={cm.type === 'cash_in' ? 'إيداع' : 'سحب'}
+                secondary={cm.note ?? undefined}
+                amount={fmt(cm.amount)}
+                amountTone={cm.direction === 'in' ? 'positive' : 'negative'}
+                status={
+                  <AppBadge
+                    label={cm.direction === 'in' ? 'داخل' : 'خارج'}
+                    tone={cm.direction === 'in' ? 'success' : 'warning'}
+                  />
+                }
+                showDivider={index < data.cash_movements.length - 1}
+                style={{ paddingHorizontal: 0 }}
+              />
             ))}
           </ShiftSectionCard>
 
           {(data.sessions ?? []).length > 0 ? (
             <ShiftSectionCard title={`جلسات الأدراج (${data.sessions?.length ?? 0})`} icon="point-of-sale">
               {(data.sessions ?? []).map((sess, index) => (
-                <View key={sess.id} style={index > 0 ? listDivider : undefined}>
-                  <AppListItem
-                    title={`${sess.register?.code ?? 'درج'} · ${sess.register?.name ?? ''}`}
-                    subtitle={[
-                      sess.cashier?.name ? `الكاشير: ${sess.cashier.name}` : null,
-                      `المتوقع: ${fmt(sess.expected_cash)}`,
-                      sess.counted_cash != null ? `المعدود: ${fmt(sess.counted_cash)}` : 'بانتظار الجرد',
-                    ].filter(Boolean).join(' · ')}
-                    meta={sess.variance != null ? `الفرق ${fmt(sess.variance)}` : '—'}
-                    badge={
-                      <AppBadge
-                        label={sess.status === 'open' ? 'مفتوحة' : 'مغلقة'}
-                        tone={sess.status === 'open' ? 'info' : 'success'}
-                      />
-                    }
-                  />
-                </View>
+                <DenseRow
+                  key={sess.id}
+                  primary={`${sess.register?.code ?? 'درج'} · ${sess.register?.name ?? ''}`}
+                  secondary={[
+                    sess.cashier?.name ? `الكاشير: ${sess.cashier.name}` : null,
+                    `المتوقع: ${fmt(sess.expected_cash)}`,
+                    sess.counted_cash != null ? `المعدود: ${fmt(sess.counted_cash)}` : 'بانتظار الجرد',
+                  ].filter(Boolean).join(' · ')}
+                  meta={sess.variance != null ? `الفرق ${fmt(sess.variance)}` : '—'}
+                  status={
+                    <AppBadge
+                      label={sess.status === 'open' ? 'مفتوحة' : 'مغلقة'}
+                      tone={sess.status === 'open' ? 'info' : 'success'}
+                    />
+                  }
+                  showDivider={index < (data.sessions?.length ?? 0) - 1}
+                  style={{ paddingHorizontal: 0 }}
+                />
               ))}
             </ShiftSectionCard>
           ) : null}

@@ -173,6 +173,8 @@ function createStyles(c: AppColors, opts: StyleOpts) {
       paddingTop: spacing.xxs,
     },
     badgesRow: {
+      flexShrink: 1,
+      minWidth: 0,
       gap: spacing.xs + 2,
       flexDirection: 'row',
       flexWrap: 'wrap',

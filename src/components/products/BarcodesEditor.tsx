@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppButton, AppInput } from '@/components/ui';
+import { AppButton, AppIcon, AppInput } from '@/components/ui';
 import { FormSection } from '@/components/forms/FormSection';
 import { generateEan13Barcode } from './productFormUtils';
 import { createEditorStyles } from '@/styles/createEditorStyles';
@@ -54,13 +53,13 @@ export function BarcodesEditor({ value, onChange, embedded }: Props) {
             accessibilityRole="button"
             accessibilityLabel="توليد باركود"
           >
-            <MaterialIcons name="refresh" size={20} color={c.accent} />
+            <AppIcon name="refresh" size={19} color={c.accent} />
           </Pressable>
           {rows.length > 1 ? (
             <AppButton
               title="حذف"
               size="sm"
-              variant="outline"
+              variant="dangerGhost"
               onPress={() => onChange(rows.filter((_, i) => i !== index))}
             />
           ) : null}

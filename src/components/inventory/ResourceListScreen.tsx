@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { InventoryHero } from '@/components/inventory/InventoryHero';
 import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { InventoryListShell } from '@/components/inventory/InventoryListShell';
@@ -32,7 +31,7 @@ type Props = {
     meta?: string;
     badgeLabel?: string;
     badgeTone?: 'default' | 'success' | 'warning' | 'danger' | 'info';
-    icon?: React.ComponentProps<typeof MaterialIcons>['name'];
+    icon?: string;
   };
   emptyTitle: string;
   emptyMessage?: string;

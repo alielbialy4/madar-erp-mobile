@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { productsAPI } from '@/api/products';
-import { AppButton, AppDecimalValueInput, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppDecimalValueInput, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { extractArray, extractData } from '@/utils/data';
 import { money } from '@/utils/format';
@@ -264,16 +263,16 @@ export function ProductRecipeBuilder({
             style={{
               gap: spacing.sm,
               borderWidth: 1,
-              borderColor: isDup ? c.danger : c.borderSubtle,
+              borderColor: isDup ? c.softDangerBorder : c.borderSubtle,
               borderRadius: radius.lg,
               padding: spacing.md,
-              backgroundColor: isDup ? c.danger + '08' : c.surface,
+              backgroundColor: isDup ? c.softDanger : c.surface,
             }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: isDup ? c.danger : c.textMuted }}>مكون #{idx + 1}</Text>
+              <Text style={{ color: isDup ? c.danger : c.textMuted }}>مكون رقم {idx + 1}</Text>
               {rowCost > 0 ? (
-                <Text style={{ color: c.textMuted, fontSize: 12 }}>≈ {money(rowCost)}</Text>
+                <Text numeric style={{ color: c.textMuted, fontSize: 12 }}>≈ {money(rowCost)}</Text>
               ) : null}
             </View>
             {isDup ? (
@@ -322,9 +321,9 @@ export function ProductRecipeBuilder({
                   style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                 >
                   <Text style={{ color: c.accent, fontSize: 13 }}>تفاصيل النطاق (متغير / إضافة / مخزن)</Text>
-                  <MaterialIcons
+                  <AppIcon
                     name={expandedDetails.has(idx) ? 'expand-less' : 'expand-more'}
-                    size={20}
+                    size={18}
                     color={c.textMuted}
                   />
                 </Pressable>
@@ -360,7 +359,7 @@ export function ProductRecipeBuilder({
             ) : null}
             <AppButton
               title="حذف المكون"
-              variant="outline"
+              variant="dangerGhost"
               onPress={() => onChange(recipes.filter((_, i) => i !== idx))}
             />
           </View>
@@ -370,7 +369,7 @@ export function ProductRecipeBuilder({
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <AppButton title="إضافة مكون" variant="secondary" onPress={() => onChange([...recipes, emptyRow()])} />
         {onAddRawMaterial ? (
-          <AppButton title="إضافة خامة جديدة" variant="outline" onPress={onAddRawMaterial} />
+          <AppButton title="إضافة خامة جديدة" variant="secondary" onPress={onAddRawMaterial} />
         ) : null}
       </View>
     </View>

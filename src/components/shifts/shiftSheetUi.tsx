@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
@@ -11,7 +11,7 @@ import { fonts } from '@/constants/fonts';
 
 type KpiTone = 'default' | 'success' | 'warning' | 'danger' | 'info';
 
-const KPI_TONE_ICON: Record<KpiTone, keyof typeof MaterialIcons.glyphMap> = {
+const KPI_TONE_ICON: Record<KpiTone, string> = {
   default: 'insights',
   success: 'trending-up',
   warning: 'warning-amber',
@@ -34,7 +34,7 @@ export function ShiftKpiRow({
   return (
     <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs }}>
       <AppText style={{ ...textStart, color: c.textMuted, fontSize: typography.small, flex: 1 }}>{label}</AppText>
-      <AppText style={{ fontWeight: '800', color, fontFamily: fonts.bold }}>{value}</AppText>
+      <AppText numeric style={{ fontWeight: '800', color, fontFamily: fonts.bold }}>{value}</AppText>
     </View>
   );
 }
@@ -63,12 +63,12 @@ export function ShiftKpiTile({
   return (
     <View style={[styles.kpiTile, { backgroundColor: c.surface, borderColor: c.border }]}>
       <View style={[styles.kpiIcon, { backgroundColor: c.surfaceMuted }]}>
-        <MaterialIcons name={KPI_TONE_ICON[tone]} size={18} color={toneFg} />
+        <AppIcon name={KPI_TONE_ICON[tone]} size={18} color={toneFg} weight="duotone" />
       </View>
       <AppText style={[styles.kpiLabel, { color: c.textMuted }]} numberOfLines={1}>
         {label}
       </AppText>
-      <AppText style={[styles.kpiValue, { color: toneFg }]} numberOfLines={1}>
+      <AppText numeric style={[styles.kpiValue, { color: toneFg }]} numberOfLines={1}>
         {value}
       </AppText>
     </View>
@@ -97,18 +97,18 @@ export function ShiftHighlightCard({
 }: {
   label: string;
   value: string;
-  icon?: keyof typeof MaterialIcons.glyphMap;
+  icon?: string;
 }) {
   const c = useColors();
   const styles = useMemo(() => createHighlightStyles(c), [c]);
   return (
     <View style={styles.highlight}>
       <View style={styles.highlightIcon}>
-        <MaterialIcons name={icon} size={24} color={c.primary} />
+        <AppIcon name={icon} size={22} color={c.accent} weight="duotone" />
       </View>
       <View style={styles.highlightText}>
         <AppText style={styles.highlightLabel}>{label}</AppText>
-        <AppText style={styles.highlightValue}>{value}</AppText>
+        <AppText numeric style={styles.highlightValue}>{value}</AppText>
       </View>
     </View>
   );
@@ -121,7 +121,7 @@ export function ShiftSectionCard({
   style,
 }: {
   title: string;
-  icon?: keyof typeof MaterialIcons.glyphMap;
+  icon?: string;
   children: React.ReactNode;
   style?: ViewStyle;
 }) {
@@ -132,7 +132,7 @@ export function ShiftSectionCard({
       <View style={styles.sectionHeader}>
         {icon ? (
           <View style={styles.sectionIcon}>
-            <MaterialIcons name={icon} size={18} color={c.primary} />
+            <AppIcon name={icon} size={18} color={c.accent} weight="duotone" />
           </View>
         ) : null}
         <AppText style={styles.sectionTitle}>{title}</AppText>

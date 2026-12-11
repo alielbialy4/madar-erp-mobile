@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { createCategoryStyles } from '@/components/categories/categoryStyles';
 import { chevronForwardIcon } from '@/utils/rtl';
@@ -15,7 +14,7 @@ import { fonts } from '@/constants/fonts';
 type CardVariant = 'compact' | 'grid';
 
 type Props = InventoryCardModel & {
-  icon?: React.ComponentProps<typeof MaterialIcons>['name'];
+  icon?: string;
   onPress?: () => void;
   variant?: CardVariant;
 };
@@ -43,7 +42,7 @@ export function InventoryListCard({
           style={({ pressed }) => [extra.gridPressable, pressed && onPress && { opacity: 0.92 }]}
         >
           <View style={extra.gridIconWrap}>
-            <MaterialIcons name={icon} size={28} color={c.textCaption} />
+            <AppIcon name={icon} size={26} color={c.accent} weight="duotone" />
           </View>
           <Text style={extra.gridTitle} numberOfLines={2}>
             {title}
@@ -54,7 +53,7 @@ export function InventoryListCard({
             </Text>
           ) : null}
           <View style={extra.gridFooter}>
-            {badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone ?? 'default'} /> : <View />}
+            {badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone ?? 'default'} dot /> : <View />}
             {meta ? <Text style={extra.gridMeta}>{meta}</Text> : null}
           </View>
         </Pressable>
@@ -71,14 +70,14 @@ export function InventoryListCard({
       >
         <View style={styles.cardTop}>
           <View style={styles.thumbPlaceholder}>
-            <MaterialIcons name={icon} size={28} color={c.textCaption} />
+            <AppIcon name={icon} size={24} color={c.accent} weight="duotone" />
           </View>
           <View style={styles.cardBody}>
             <View style={extra.titleRow}>
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {title}
               </Text>
-              {badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone ?? 'default'} /> : null}
+              {badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone ?? 'default'} dot /> : null}
             </View>
             {subtitle ? (
               <Text style={styles.cardDesc} numberOfLines={2}>
@@ -89,7 +88,7 @@ export function InventoryListCard({
           </View>
           {onPress ? (
             <View style={styles.cardChevron}>
-              <MaterialIcons name={chevronForwardIcon()} size={22} color={c.textCaption} />
+              <AppIcon name={chevronForwardIcon()} size={18} color={c.textCaption} />
             </View>
           ) : null}
         </View>

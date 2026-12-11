@@ -12,9 +12,9 @@ import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { driversAPI } from '@/api/drivers';
 import { shiftsAPI } from '@/api/shifts';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppInput, AppSelect, AppListItem } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AttentionBand, MadarSurface } from '@/components/madar';
+import { AttentionBand, FinancialRow, MadarSurface } from '@/components/madar';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
@@ -402,7 +402,8 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
       headerRight={
         <AppButton
           title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
-          variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+          variant="secondary"
+          leftIcon="tune"
           size="sm"
           onPress={() => setFilterOpen(true)}
         />
@@ -445,30 +446,34 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
           const destBadgeLabel =
             destType === 'register_drawer' ? 'درج كاشير' : destType === 'vault' ? 'خزنة' : null;
           return (
-            <AppListItem
-              title={`مندوب ${asText((item.driver as Record<string, unknown>)?.name, String(item.driver_id ?? ''))}`}
-              subtitle={[
-                dateText(asText(item.created_at ?? item.settled_at, '')),
-                asText(item.deposit_destination_name ?? (item.vault as Record<string, unknown>)?.name, ''),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              meta={money(item.amount_received ?? 0)}
-              badge={
-                <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'center' }}>
-                  {destBadgeLabel ? (
-                    <AppBadge label={destBadgeLabel} tone={destType === 'register_drawer' ? 'info' : 'neutral'} />
-                  ) : null}
-                  <AppBadge label={`${asText(item.deliveries_count, '0')} طلب`} tone="neutral" />
-                  <AppButton
-                    title="طباعة"
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => void printOrShareSettlementReceipt(item)}
-                  />
-                </View>
-              }
-            />
+            <MadarSurface padded={false}>
+              <FinancialRow
+                primary={`مندوب ${asText((item.driver as Record<string, unknown>)?.name, String(item.driver_id ?? ''))}`}
+                secondary={[
+                  dateText(asText(item.created_at ?? item.settled_at, '')),
+                  asText(item.deposit_destination_name ?? (item.vault as Record<string, unknown>)?.name, ''),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                amount={Number(item.amount_received ?? 0)}
+                currency="ج.م"
+                showDivider={false}
+                status={
+                  <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'center' }}>
+                    {destBadgeLabel ? (
+                      <AppBadge label={destBadgeLabel} tone={destType === 'register_drawer' ? 'info' : 'neutral'} />
+                    ) : null}
+                    <AppBadge label={`${asText(item.deliveries_count, '0')} طلب`} tone="neutral" />
+                    <AppButton
+                      title="طباعة"
+                      size="sm"
+                      variant="ghost"
+                      onPress={() => void printOrShareSettlementReceipt(item)}
+                    />
+                  </View>
+                }
+              />
+            </MadarSurface>
           );
         }}
       />
@@ -578,7 +583,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
             <AppButton
               title="مطابقة المستحق"
               size="sm"
-              variant="outline"
+              variant="secondary"
               onPress={() => setAmountReceived(String(Number(dueTotal.toFixed(2))))}
             />
           </View>
@@ -687,7 +692,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title="مسح الفلاتر"
-              variant="outline"
+              variant="secondary"
               style={{ flex: 1 }}
               onPress={() => {
                 setFilterBranchId('');

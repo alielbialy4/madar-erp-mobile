@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { AppScreen } from '@/components/layout';
-import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
-import { MadarSurface } from '@/components/madar';
+import { AppButton, AppSectionHeader } from '@/components/ui';
+import { DenseRow, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { kitchenAPI } from '@/api/kitchen';
@@ -270,29 +270,34 @@ export function KitchenTicketPreviewScreen({ route, navigation }: { route: any; 
       {!loading && !error && !ticket ? <AppEmptyState title="تعذر تحميل التذكرة" /> : null}
       {ticket && order ? (
         <View style={{ gap: spacing.md }}>
-          <MadarSurface>
-            <AppSectionHeader title={ticket.store?.name ?? 'تذكرة مطبخ'} />
-            <AppListItem title="الفاتورة" subtitle={String(order.invoice_number ?? order.id ?? '—')} />
-            <AppListItem title="تسلسل الطباعة" subtitle={String(order.print_sequence ?? '—')} />
-            <AppListItem
-              title="نوع الطلب"
-              subtitle={
+          <MadarSurface padded={false}>
+            <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+              <AppSectionHeader title={ticket.store?.name ?? 'تذكرة مطبخ'} />
+            </View>
+            <DenseRow primary="الفاتورة" secondary={String(order.invoice_number ?? order.id ?? '—')} />
+            <DenseRow primary="تسلسل الطباعة" secondary={String(order.print_sequence ?? '—')} />
+            <DenseRow
+              primary="نوع الطلب"
+              secondary={
                 ({ dine_in: 'صالة', takeaway: 'تيك أواي', delivery: 'توصيل', external: 'طلب خارجي' } as Record<string, string>)[
                   String(order.order_type ?? '')
                 ] ?? String(order.order_type ?? '—')
               }
             />
-            <AppListItem title="الطاولة" subtitle={String(order.dining_table?.name ?? order.dining_table?.number ?? '—')} />
-            <AppListItem title="الوقت" subtitle={dateText(order.created_at ?? undefined)} />
+            <DenseRow primary="الطاولة" secondary={String(order.dining_table?.name ?? order.dining_table?.number ?? '—')} />
+            <DenseRow primary="الوقت" secondary={dateText(order.created_at ?? undefined)} showDivider={false} />
           </MadarSurface>
-          <MadarSurface>
-            <AppSectionHeader title="الأصناف" />
-            {(order.items ?? []).map((item, index) => (
-              <AppListItem
+          <MadarSurface padded={false}>
+            <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+              <AppSectionHeader title="الأصناف" />
+            </View>
+            {(order.items ?? []).map((item, index, arr) => (
+              <DenseRow
                 key={String(item.id ?? index)}
-                title={item.product?.name ?? 'صنف'}
-                subtitle={`× ${numberText(item.quantity ?? 1)}${item.notes ? ` • ${item.notes}` : ''}`}
-                meta={item.options?.flatMap((group) => group.options?.map((option) => option.name).filter(Boolean) ?? []).join(', ')}
+                primary={item.product?.name ?? 'صنف'}
+                secondary={`× ${numberText(item.quantity ?? 1)}${item.notes ? ` • ${item.notes}` : ''}`}
+                meta={item.options?.flatMap((group) => group.options?.map((option) => option.name).filter(Boolean) ?? []).join(', ') || undefined}
+                showDivider={index < arr.length - 1}
               />
             ))}
           </MadarSurface>
@@ -305,7 +310,7 @@ export function KitchenTicketPreviewScreen({ route, navigation }: { route: any; 
           <View style={{ gap: spacing.sm }}>
             <AppButton title="طباعة / إعادة طباعة" onPress={() => void printTicket()} loading={printing} />
             <AppButton title="قائمة انتظار الطباعة" variant="secondary" onPress={() => navigation.navigate('PrintQueue')} />
-            <AppButton title="ملفات طابعات المطبخ" variant="outline" onPress={() => {
+            <AppButton title="ملفات طابعات المطبخ" variant="secondary" onPress={() => {
               if (activeBranchId) navigation.navigate('PrinterProfiles', { branchId: activeBranchId });
               else navigation.navigate('BranchesList');
             }} />

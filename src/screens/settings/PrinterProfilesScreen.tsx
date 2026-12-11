@@ -205,7 +205,7 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
       onRefresh={load}
       refreshing={loading}
       fab={canManage ? { onPress: () => navigation.navigate('PrinterProfileForm', { branchId }), label: t('printerManagement.add') } : undefined}
-      hero={{ eyebrow: activeBranch?.name ?? '', title: t('printerManagement.title'), stats: [{ label: t('printerManagement.add'), value: profiles.length }], compact: true }}
+      hero={{ eyebrow: activeBranch?.name ?? '', title: t('printerManagement.title'), stats: [{ label: t('printerManagement.title'), value: profiles.length }], compact: true }}
     >
       {branchMismatch ? <AppInlineAlert tone="warning" message={t('printerManagement.branchMismatch')} /> : null}
       {canRecoverLegacy && reviewedLegacyScope !== legacyReviewScope ? (

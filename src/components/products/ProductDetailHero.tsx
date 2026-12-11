@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -88,8 +88,8 @@ export function ProductDetailHero({
 
   const badges = (
     <>
-      <AppBadge label={badge.label} tone={badgeTone} />
-      {product.featured ? <AppBadge label="مميز" tone="info" /> : null}
+      <AppBadge label={badge.label} tone={badgeTone} dot />
+      {product.featured ? <AppBadge label="مميز" tone="info" dot /> : null}
       {product.category?.name ? (
         <HeroStatPill label="التصنيف" value={product.category.name} compact />
       ) : null}
@@ -121,11 +121,11 @@ export function ProductDetailHero({
           <View style={[styles.thumbWrap, styles.thumbSkeleton]} />
         ) : thumb ? (
           <View style={styles.thumbWrap}>
-            <Image source={{ uri: thumb }} style={styles.thumb} resizeMode="cover" />
+            <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
           </View>
         ) : (
           <View style={[styles.thumbWrap, styles.thumbPlaceholder]}>
-            <MaterialIcons name="inventory-2" size={isTablet ? 36 : 32} color={c.textMuted} />
+            <AppIcon name="inventory-2" size={isTablet ? 34 : 28} color={c.accent} weight="duotone" />
           </View>
         )}
         <View style={styles.panel}>
@@ -166,7 +166,7 @@ export function ProductDetailHero({
                 {isLoading ? (
                   <ActivityIndicator size="small" color={c.sidebarForeground} />
                 ) : (
-                  <MaterialIcons name="refresh" size={20} color={c.sidebarForeground} />
+                  <AppIcon name="refresh" size={18} color={c.sidebarForeground} />
                 )}
               </Pressable>
             ) : null}

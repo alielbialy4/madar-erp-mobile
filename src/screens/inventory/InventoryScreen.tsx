@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { inventoryAPI, warehousesAPI } from '@/api/inventory';
 import { AppScreen, ModuleHeader } from '@/components/layout';
+import { AppIcon } from '@/components/ui';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
 import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { InventoryScopeBanner } from '@/components/inventory/InventoryScopeBanner';
@@ -35,8 +35,8 @@ type HubScreen =
   | 'ProductionOrders';
 
 type HubLink =
-  | { preset: InventoryListPresetKey; label: string; icon: React.ComponentProps<typeof MaterialIcons>['name'] }
-  | { screen: HubScreen; label: string; icon: React.ComponentProps<typeof MaterialIcons>['name'] };
+  | { preset: InventoryListPresetKey; label: string; icon: string }
+  | { screen: HubScreen; label: string; icon: string };
 
 const HUB_LINKS: HubLink[] = [
   { screen: 'InventoryProducts', label: 'منتجات المخزون', icon: 'category' },
@@ -147,7 +147,7 @@ export function InventoryScreen({ navigation }: { navigation: Nav }) {
                     onPress={() => openHubLink(link)}
                     style={[cs.filterPill, ui.filterPillWithIcon]}
                   >
-                    <MaterialIcons name={link.icon} size={16} color={c.accent} />
+                    <AppIcon name={link.icon} size={16} color={c.accent} />
                     <Text style={[cs.filterText, { color: c.text }]}>{link.label}</Text>
                   </Pressable>
                 ))}

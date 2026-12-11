@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, ViewStyle } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from './AppIcon';
 import { elevation } from '@/constants/elevation';
 import { radius, spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
@@ -8,7 +8,7 @@ import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 
 type Props = {
   onPress: () => void;
-  icon?: keyof typeof MaterialIcons.glyphMap;
+  icon?: string;
   accessibilityLabel?: string;
   style?: ViewStyle;
 };
@@ -38,7 +38,7 @@ export function AppFAB({ onPress, icon = 'add', accessibilityLabel = 'إضافة
         style,
       ]}
     >
-      <MaterialIcons name={icon} size={24} color={c.primaryForeground} />
+      <AppIcon name={icon} size={22} color={c.primaryForeground} weight="bold" />
     </Pressable>
   );
 }

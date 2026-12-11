@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppInput, AppListItem } from '@/components/ui';
-import { ConfirmDialog } from '@/components/feedback';
+import { AppButton, AppInput } from '@/components/ui';
+import { AppEmptyState, AppSkeletonList, ConfirmDialog } from '@/components/feedback';
+import { FinancialRow } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import {
   deleteHeldCart,
@@ -163,7 +164,7 @@ export function HoldCartsSheet({
               />
               {customer ? <Text style={textStart}>العميل: {customer.name}</Text> : null}
               <AppButton title="حفظ" onPress={() => void handleSave()} loading={saving} disabled={!canHoldCurrentCart} />
-              <AppButton title="رجوع للقائمة" variant="outline" onPress={() => setMode('list')} />
+              <AppButton title="رجوع للقائمة" variant="secondary" onPress={() => setMode('list')} />
             </>
           ) : (
             <>
@@ -178,16 +179,18 @@ export function HoldCartsSheet({
                 disabled={!canHoldCurrentCart}
               />
               {loading && items.length === 0 ? (
-                <Text style={textStart}>جاري التحميل...</Text>
+                <AppSkeletonList rows={3} />
               ) : items.length === 0 ? (
-                <Text style={textStart}>لا توجد سلات محفوظة</Text>
+                <AppEmptyState title="لا توجد سلات محفوظة" />
               ) : (
                 items.map((item) => (
                   <View key={item.id} style={{ gap: spacing.xs }}>
-                    <AppListItem
-                      title={item.name}
-                      subtitle={`${item.items_count} صنف • ${item.source === 'local' ? 'محلي' : 'خادم'}`}
-                      meta={`${money(item.total)} • ${dateText(item.created_at)}`}
+                    <FinancialRow
+                      primary={item.name}
+                      secondary={`${item.items_count} صنف • ${item.source === 'local' ? 'محلي' : 'خادم'}`}
+                      meta={dateText(item.created_at)}
+                      amount={Number(item.total ?? 0)}
+                      currency="ج.م"
                       onPress={() => handleRestorePress(item)}
                     />
                     <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md }}>
@@ -197,7 +200,7 @@ export function HoldCartsSheet({
                   </View>
                 ))
               )}
-              <AppButton title="إغلاق" variant="outline" onPress={onClose} />
+              <AppButton title="إغلاق" variant="secondary" onPress={onClose} />
             </>
           )}
         </View>

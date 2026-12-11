@@ -4,7 +4,8 @@ import type { RouteProp } from '@react-navigation/native';
 import { purchasesAPI, type PurchasePayload } from '@/api/purchases';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppDatePicker, AppInput, AppListItem } from '@/components/ui';
+import { AppDatePicker, AppInput } from '@/components/ui';
+import { DenseRow, FinancialRow, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
@@ -151,8 +152,10 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       />
 
       <FormSection title="بيانات المستند" subtitle="الحقول المسموح تعديلها بعد الترحيل" icon="edit-note">
-        <AppListItem title="مرجع الشراء" meta={purchaseNumber || `#${purchaseId}`} showChevron={false} />
-        <AppListItem title="المورد" meta={supplierName} showChevron={false} />
+        <MadarSurface padded={false}>
+          <DenseRow primary="مرجع الشراء" meta={purchaseNumber || String(purchaseId)} />
+          <DenseRow primary="المورد" meta={supplierName} showDivider={false} />
+        </MadarSurface>
         <AppInput
           label="رقم فاتورة المورد"
           value={invoiceNumber}
@@ -164,18 +167,32 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       </FormSection>
 
       <FormSection title="التسوية المالية" subtitle="للقراءة فقط — استخدم تدفق دفعات المورد لأي حركة جديدة" icon="payments">
-        <AppListItem title="إجمالي الفاتورة" meta={money(effectiveTotal)} showChevron={false} />
-        <AppListItem title="المدفوع المسجل" meta={money(Number(paid) || 0)} showChevron={false} />
-        <AppListItem title="المتبقي" meta={money(Math.max(0, effectiveTotal - (Number(paid) || 0)))} showChevron={false} />
+        <MadarSurface padded={false}>
+          <FinancialRow primary="إجمالي الفاتورة" amount={effectiveTotal} currency="ج.م" />
+          <FinancialRow primary="المدفوع المسجل" amount={Number(paid) || 0} currency="ج.م" amountTone="positive" />
+          <FinancialRow
+            primary="المتبقي"
+            amount={Math.max(0, effectiveTotal - (Number(paid) || 0))}
+            currency="ج.م"
+            amountTone={effectiveTotal - (Number(paid) || 0) > 0.01 ? 'negative' : 'default'}
+            showDivider={false}
+          />
+        </MadarSurface>
       </FormSection>
 
       <FormSection title="الأصناف المرحّلة" subtitle={`${numberText(lines.length)} سطر — للقراءة فقط`} icon="inventory-2">
         {lines.map((line, index) => (
           <View key={`${line.product_id}-${index}`} style={styles.line}>
-            <AppListItem title={line.product_name} meta={money(line.quantity * line.cost_price)} />
+            <FinancialRow
+              primary={line.product_name}
+              amount={line.quantity * line.cost_price}
+              currency="ج.م"
+              showDivider={false}
+              style={{ paddingHorizontal: 0 }}
+            />
             <View style={styles.lineMeta}>
-              <Text style={styles.meta}>الكمية: {numberText(line.quantity)}</Text>
-              <Text style={styles.meta}>تكلفة الوحدة: {money(line.cost_price)}</Text>
+              <Text numeric style={styles.meta}>الكمية: {numberText(line.quantity)}</Text>
+              <Text numeric style={styles.meta}>تكلفة الوحدة: {money(line.cost_price)}</Text>
             </View>
             {line.batch_number || line.production_date || line.expiry_date ? (
               <Text style={styles.batch}>

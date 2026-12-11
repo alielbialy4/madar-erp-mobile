@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { tenantAPI } from '@/api/tenant';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
-import { AppButton } from '@/components/ui';
+import { AppButton, AppIcon } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppSkeletonFormSection, ConfirmDialog, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { spacing } from '@/constants/spacing';
-import { textStart } from '@/constants/layout';
+import { TENANT_THEME_PRESETS } from '@/constants/colors';
+import { radius, spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { useThemeStore } from '@/store/themeStore';
 import { useLocaleStore } from '@/store/localeStore';
@@ -30,6 +31,8 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const { t } = useTranslation();
   const toast = useToast();
+  const primaryHex = useThemeStore((s) => s.primaryHex);
+  const setPrimaryHex = useThemeStore((s) => s.setPrimaryHex);
   const { can } = usePermissions();
   const canManageBranches = can(['manage_branches', 'access_admin_routes']);
 
@@ -76,7 +79,12 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
       subtitle={t('Settings page description', { defaultValue: 'بيانات المنشأة وتفضيلات الواجهة' })}
       onBack={navigation.goBack}
     >
-      {loading && !info ? <AppLoadingState /> : null}
+      {loading && !info ? (
+        <View style={{ gap: spacing.md }}>
+          <AppSkeletonFormSection />
+          <AppSkeletonFormSection />
+        </View>
+      ) : null}
       {error ? <AppErrorState message={error} onRetry={load} /> : null}
       {info ? (
         <>
@@ -114,6 +122,61 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
           ) : null}
 
           <FormSection
+            title={t('settings.branding.title', { defaultValue: 'الهوية اللونية للمنشأة (MADAR SIGNATURE)' })}
+            icon="palette"
+          >
+            <Text style={{ ...textStart, color: c.textMuted, fontSize: 13 }}>
+              {t('settings.branding.description', {
+                defaultValue: 'اختر لون التمييز الرسمي لمنشأتك مع الحفاظ على تباين الوضعين الفاتح والداكن.',
+              })}
+            </Text>
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              {TENANT_THEME_PRESETS.map((preset) => {
+                const selected = (primaryHex ?? TENANT_THEME_PRESETS[0].hex).toUpperCase() === preset.hex.toUpperCase();
+                return (
+                  <Pressable
+                    key={preset.name}
+                    onPress={() => {
+                      setPrimaryHex(preset.hex === TENANT_THEME_PRESETS[0].hex ? null : preset.hex);
+                      toast.success(`${preset.name}`);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={preset.name}
+                    accessibilityState={{ selected }}
+                    style={{
+                      ...flexRow,
+                      alignItems: 'center',
+                      gap: spacing.xs + 2,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.xs + 4,
+                      borderRadius: radius.pill,
+                      borderWidth: selected ? 1.5 : 1,
+                      borderColor: selected ? c.accent : c.borderSubtle,
+                      backgroundColor: selected ? c.selectedSurface : c.surfaceMuted,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: radius.pill,
+                        backgroundColor: preset.hex,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {selected ? <AppIcon name="check" size={11} color={c.onPrimary} weight="bold" /> : null}
+                    </View>
+                    <Text style={{ fontSize: 12, fontWeight: selected ? '700' : '600', color: selected ? c.accent : c.text }} translate={false}>
+                      {preset.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </FormSection>
+
+          <FormSection
             title={t('settings.preferences.resetTitle', { defaultValue: 'إعادة تعيين تفضيلات الواجهة' })}
             icon="restore"
           >
@@ -124,7 +187,7 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
             </Text>
             <AppButton
               title={t('settings.preferences.resetAction', { defaultValue: 'إعادة تعيين التفضيلات' })}
-              variant="outline"
+              variant="secondary"
               onPress={() => setResetPrefsOpen(true)}
             />
           </FormSection>

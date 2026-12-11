@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
-import { AppButton, AppListItem, AppSearchField } from '@/components/ui';
+import { AppButton, AppIcon, AppSearchField } from '@/components/ui';
 import { AppEmptyState } from '@/components/feedback';
+import { EntityRow } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import type { Customer } from '@/types/api';
 import { money } from '@/utils/format';
@@ -81,10 +81,11 @@ export function PosCustomerPickerTrigger({ customers, selectedCustomer, onSelect
             justifyContent: 'center',
           }}
         >
-          <MaterialIcons
+          <AppIcon
             name={selectedCustomer ? 'person' : 'person-outline'}
             size={20}
             color={selectedCustomer ? c.primaryForeground : c.textMuted}
+            weight={selectedCustomer ? 'fill' : 'regular'}
           />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -122,10 +123,10 @@ export function PosCustomerPickerTrigger({ customers, selectedCustomer, onSelect
             }}
             accessibilityLabel="مسح العميل"
           >
-            <MaterialIcons name="close" size={18} color={c.textMuted} />
+            <AppIcon name="close" size={18} color={c.textMuted} />
           </Pressable>
         ) : (
-          <MaterialIcons name={chevronForwardIcon()} size={24} color={c.textCaption} />
+          <AppIcon name={chevronForwardIcon()} size={20} color={c.textCaption} />
         )}
       </Pressable>
 
@@ -142,13 +143,14 @@ export function PosCustomerPickerTrigger({ customers, selectedCustomer, onSelect
             style={{ flex: 1, minHeight: 0, maxHeight: 400 }}
             ListEmptyComponent={<AppEmptyState title="لا يوجد عملاء مطابقون" />}
             ListFooterComponent={
-              <AppButton title="بيع بدون عميل" variant="outline" fullWidth onPress={handleClear} style={{ marginTop: spacing.sm }} />
+              <AppButton title="بيع بدون عميل" variant="secondary" fullWidth onPress={handleClear} style={{ marginTop: spacing.sm }} />
             }
             renderItem={({ item }) => (
-              <AppListItem
-                title={item.name}
-                subtitle={item.phone ?? undefined}
+              <EntityRow
+                primary={item.name}
+                secondary={item.phone ?? undefined}
                 meta={item.wallet_balance != null ? `محفظة: ${money(item.wallet_balance)}` : undefined}
+                fallback={<AppIcon name="person" size={18} color={c.primary} />}
                 onPress={() => handleSelect(item)}
               />
             )}

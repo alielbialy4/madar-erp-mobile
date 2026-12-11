@@ -5,8 +5,8 @@ import { driversAPI } from '@/api/drivers';
 import { AppBottomSheet, DetailScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import { AppBanner, ConfirmDialog } from '@/components/feedback';
-import { AppBadge, AppButton, AppInput, AppListItem, AppSelect, AppSwitch } from '@/components/ui';
-import { FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
+import { AppBadge, AppButton, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import { DenseRow, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { DELIVERY_NEXT_STATUS, deliveryStatusLabel, deliveryStatusTone } from '@/utils/deliveryStatus';
 import { extractArray } from '@/utils/data';
@@ -280,13 +280,14 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
           <>
             {notice ? <AppBanner tone="danger" message={notice} onDismiss={() => setNotice(null)} /> : null}
 
-            <View style={styles.statusBand}>
-              <AppListItem
-                title="المسار التشغيلي"
-                subtitle="نفّذ الخطوة التالية فقط بعد حدوثها فعليًا"
-                badge={<AppBadge label={deliveryStatusLabel(status)} tone={deliveryStatusTone(status)} />}
+            <MadarSurface padded={false}>
+              <DenseRow
+                primary="المسار التشغيلي"
+                secondary="نفّذ الخطوة التالية فقط بعد حدوثها فعليًا"
+                status={<AppBadge label={deliveryStatusLabel(status)} tone={deliveryStatusTone(status)} />}
+                showDivider={false}
               />
-            </View>
+            </MadarSurface>
 
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
               {customerPhone ? (
@@ -301,7 +302,7 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
                 <AppButton
                   title={`فتح الفاتورة ${invoiceNo}`}
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onPress={() => navigation.navigate('SaleDetail', { id: saleId, invoice: invoiceNo })}
                 />
               ) : null}
@@ -385,10 +386,11 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
               <MadarSection title="خط التتبع الزمني">
                 <MadarSurface padded={false}>
                   {timelineRows.map((row, idx) => (
-                    <AppListItem
+                    <DenseRow
                       key={`${row.label}-${idx}`}
-                      title={row.label}
+                      primary={row.label}
                       meta={dateText(asText(row.value, ''))}
+                      showDivider={idx < timelineRows.length - 1}
                     />
                   ))}
                 </MadarSurface>
@@ -422,10 +424,22 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
               subtitle="راجع المبلغ قبل إغلاق الطلب"
               size="form"
             >
-              <AppListItem title="المبلغ المطلوب من العميل" meta={money(expectedCollect)} />
-              {driverEarning > 0 ? (
-                <AppListItem title="توريد متوقع للخزنة بعد أجر المندوب" meta={money(handoverPreview)} />
-              ) : null}
+              <MadarSurface padded={false}>
+                <FinancialRow
+                  primary="المبلغ المطلوب من العميل"
+                  amount={expectedCollect}
+                  currency="ج.م"
+                  showDivider={driverEarning > 0}
+                />
+                {driverEarning > 0 ? (
+                  <FinancialRow
+                    primary="توريد متوقع للخزنة بعد أجر المندوب"
+                    amount={handoverPreview}
+                    currency="ج.م"
+                    showDivider={false}
+                  />
+                ) : null}
+              </MadarSurface>
               <AppInput
                 label="المبلغ المحصّل من العميل"
                 value={collectedAmount}

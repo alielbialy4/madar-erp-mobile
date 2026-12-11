@@ -16,6 +16,7 @@ export type FinancialValueProps = {
   currency?: string;
   level?: FinancialValueLevel;
   tone?: 'default' | 'positive' | 'negative' | 'muted' | 'accent';
+  inverse?: boolean;
   align?: 'start' | 'end' | 'center';
   prefix?: string;
   showSign?: boolean;
@@ -36,6 +37,7 @@ export function FinancialValue({
   currency,
   level = 'value',
   tone = 'default',
+  inverse = false,
   align = 'end',
   prefix,
   showSign = false,
@@ -68,16 +70,18 @@ export function FinancialValue({
         : 'default';
 
   const color = isUnavailable
-    ? c.textMuted
+    ? (inverse ? c.surfaceSignatureMuted : c.textMuted)
     : autoTone === 'positive'
       ? c.financialInflow
       : autoTone === 'negative'
         ? c.financialOutflow
         : autoTone === 'muted'
-          ? c.textMuted
+          ? (inverse ? c.surfaceSignatureMuted : c.textMuted)
           : autoTone === 'accent'
             ? c.accent
-            : c.text;
+            : inverse
+              ? c.surfaceSignatureFg
+              : c.text;
 
   const signPrefix =
     prefix !== undefined
@@ -103,6 +107,14 @@ export function FinancialValue({
         : level === 'value' ? typography.metadata
           : typography.caption;
 
+  const basePreset = textStyle(LEVEL_PRESET[level]);
+  const compactValueStyle =
+    level === 'value' && display.length >= 9
+      ? { fontSize: 17, lineHeight: 22 }
+      : level === 'large' && display.length >= 10
+        ? { fontSize: 21, lineHeight: 26 }
+        : undefined;
+
   return (
     <View
       style={[
@@ -113,7 +125,7 @@ export function FinancialValue({
       ]}
     >
       {signPrefix && !isUnavailable ? (
-        <AppText numeric translate={false} style={[textStyle(LEVEL_PRESET[level]), { color, marginEnd: 2 }]}>
+        <AppText numeric translate={false} style={[basePreset, compactValueStyle, { color, marginEnd: 2 }]}>
           {signPrefix}
         </AppText>
       ) : null}
@@ -122,8 +134,8 @@ export function FinancialValue({
         translate={false}
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.75}
-        style={[textStyle(LEVEL_PRESET[level]), { color, flexShrink: 1 }]}
+        minimumFontScale={0.72}
+        style={[basePreset, compactValueStyle, { color, flexShrink: 1 }]}
       >
         {display}
       </AppText>
@@ -133,11 +145,16 @@ export function FinancialValue({
           translate={false}
           style={{
             ...textLtr,
-            color: autoTone === 'muted' ? c.textCaption : c.textMuted,
+            color: inverse
+              ? c.surfaceSignatureMuted
+              : autoTone === 'muted'
+                ? c.textCaption
+                : c.textMuted,
             fontSize: currencySize,
             fontFamily: fonts.medium,
             fontWeight: '600',
             marginStart: spacing.xs,
+            flexShrink: 0,
           }}
         >
           {normalizedCurrency}

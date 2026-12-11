@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppButton, AppInput, AppListItem } from '@/components/ui';
+import { AppButton, AppInput } from '@/components/ui';
 import { SwitchRow } from '@/components/forms/FormSection';
-import { MadarSection, MadarSurface } from '@/components/madar';
+import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { reportsAPI } from '@/api/reports';
@@ -366,22 +366,24 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
                     : 'كل الفروع');
                 return (
                   <View key={id} style={{ gap: spacing.sm }}>
-                    <AppListItem
-                      title={String(row.name ?? 'تقرير محفوظ')}
-                      subtitle={`${localizedReportTypeLabel(row)} • ${resolvedBranchName}${row.is_shared ? ' • مشترك' : ''} • ${dateText(row.created_at ?? undefined)}`}
+                    <DenseRow
+                      primary={String(row.name ?? 'تقرير محفوظ')}
+                      secondary={`${localizedReportTypeLabel(row)} • ${resolvedBranchName}${row.is_shared ? ' • مشترك' : ''} • ${dateText(row.created_at ?? undefined)}`}
+                      showDivider={false}
+                      style={{ paddingHorizontal: 0 }}
                     />
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                       <AppButton
                         title="تشغيل"
                         size="sm"
-                        variant="secondary"
+                        variant="primary"
                         disabled={!resolvedTarget}
                         onPress={() => openSavedRow(row)}
                       />
                       <AppButton
                         title={t('reports.saved.editAction', { defaultValue: 'تعديل' })}
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         disabled={!id}
                         onPress={() => {
                           setEditingRow(row);
@@ -408,13 +410,13 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
           <AppButton
             title={t('reports.common.previous', { defaultValue: 'السابق' })}
-            variant="outline"
+            variant="secondary"
             disabled={page <= 1 || loading}
             onPress={() => void load(page - 1)}
           />
           <AppButton
             title={t('reports.common.next', { defaultValue: 'التالي' })}
-            variant="outline"
+            variant="secondary"
             disabled={page >= totalPages || loading}
             onPress={() => void load(page + 1)}
           />

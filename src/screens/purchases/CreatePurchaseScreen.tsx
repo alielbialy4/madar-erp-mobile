@@ -10,7 +10,8 @@ import { productsAPI } from '@/api/products';
 import { inventoryAPI } from '@/api/inventory';
 import { useBranchStore } from '@/store/branchStore';
 import { FormScreenLayout, AppBottomSheet } from '@/components/layout';
-import { AppButton, AppInput, AppListItem, AppPicker, AppAmountInput, AppDatePicker, AppDecimalValueInput } from '@/components/ui';
+import { AppButton, AppInput, AppPicker, AppAmountInput, AppDatePicker, AppDecimalValueInput } from '@/components/ui';
+import { FinancialRow } from '@/components/madar';
 import { FormSection } from '@/components/forms/FormSection';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
@@ -647,13 +648,14 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
             keyExtractor={(item) => String(item.id)}
             style={styles.sheetList}
             renderItem={({ item }) => (
-              <AppListItem
-                title={String(item.name ?? '')}
-                subtitle={[itemRoleLabel(item.product_role), item.barcode ? String(item.barcode) : '']
+              <FinancialRow
+                primary={String(item.name ?? '')}
+                secondary={[itemRoleLabel(item.product_role), item.barcode ? String(item.barcode) : '']
                   .filter(Boolean)
                   .join(' - ') || undefined}
-                meta={money(item.cost_price ?? 0)}
-                onPress={() => addItem(item)}
+                amount={Number(item.cost_price ?? 0)}
+                currency="ج.م"
+                onPress={() => void addItem(item)}
               />
             )}
           />

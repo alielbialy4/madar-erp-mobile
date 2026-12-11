@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { expensesAPI } from '@/api/expenses';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
@@ -10,6 +9,7 @@ import {
   AppBadge,
   AppButton,
   AppDatePicker,
+  AppIcon,
   AppInput,
   AppPicker,
   AppSectionHeader,
@@ -327,7 +327,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                   return (
                     <View key={line.id} style={[styles.paymentRow, { borderTopColor: c.borderSubtle }]}>
                       <View style={[styles.paymentIcon, { backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: reversed ? c.danger : c.success }]}>
-                        <MaterialIcons name={reversed ? 'undo' : 'south-west'} size={18} color={reversed ? c.danger : c.success} />
+                        <AppIcon name={reversed ? 'undo' : 'south-west'} size={18} color={reversed ? c.danger : c.success} />
                       </View>
                       <View style={styles.paymentCopy}>
                         <View style={styles.paymentHeading}>
@@ -342,7 +342,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                         ) : null}
                       </View>
                       <View style={styles.paymentTrailing}>
-                        <AppText style={[styles.paymentAmount, { color: reversed ? c.textMuted : c.text }]}>{money(line.amount)}</AppText>
+                        <AppText numeric style={[styles.paymentAmount, { color: reversed ? c.textMuted : c.text }]}>{money(line.amount)}</AppText>
                         {!reversed && canPay && expense.status !== 'cancelled' ? (
                           <AppButton title="عكس" size="sm" variant="dangerGhost" onPress={() => openReverse(line, refresh)} />
                         ) : null}

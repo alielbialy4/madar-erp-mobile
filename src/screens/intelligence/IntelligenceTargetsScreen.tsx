@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet, AppScreen, ModuleHeader } from '@/components/layout';
 import {
   AppBadge,
   AppButton,
   AppDatePicker,
+  AppIcon,
   AppIconButton,
   AppInput,
   AppSegmentedControl,
@@ -295,13 +295,7 @@ export function IntelligenceTargetsScreen({
                   ? t('intelligence.targets.reviseTarget')
                   : t('intelligence.targets.createTarget')
               }
-              icon={
-                <MaterialIcons
-                  name={performance.target ? 'edit' : 'add'}
-                  size={16}
-                  color={c.onPrimary}
-                />
-              }
+              leftIcon={performance.target ? 'edit' : 'add'}
               size="sm"
               variant="primary"
               onPress={() => {
@@ -473,7 +467,7 @@ export function IntelligenceTargetsScreen({
                   ]}
                 >
                   <View style={[flexRow, { flex: 1, alignItems: 'center', gap: spacing.sm }]}>
-                    <MaterialIcons name="track-changes" size={20} color={c.primary} />
+                    <AppIcon name="track-changes" size={20} color={c.primary} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={{ fontFamily: fonts.bold, color: c.text, ...textStart }}>
                         {t('intelligence.targets.noTarget')}

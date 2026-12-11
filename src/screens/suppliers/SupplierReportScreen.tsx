@@ -4,8 +4,8 @@ import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { purchasesAPI } from '@/api/purchases';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppDatePicker, AppInput, AppListItem, AppSectionHeader, AppSelect } from '@/components/ui';
-import { MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
+import { AppBadge, AppButton, AppDatePicker, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
+import { DenseRow, FinancialRow, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { AppErrorState, AppLoadingState, AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -292,7 +292,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
         <MadarSection title="فواتير الشراء">
           <MadarSurface padded={false}>
           {purchases.length === 0 ? (
-            <AppListItem title="لا توجد فواتير شراء" showChevron={false} />
+            <DenseRow primary="لا توجد فواتير شراء" showDivider={false} />
           ) : purchases.map((purchase, index) => {
             const balance = purchaseRemainingAmount(purchase);
             const branchCredit = Number(purchase.supplier_available_credit ?? 0);
@@ -303,17 +303,19 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
             );
             return (
               <View key={String(purchase.id ?? index)} style={{ gap: spacing.xs, marginBottom: spacing.md }}>
-                <AppListItem
-                  title={String(purchase.invoice_number ?? '—')}
-                  subtitle={calendarDateText(String(purchase.purchase_date ?? ''))}
-                  meta={`إجمالي ${money(purchase.total ?? 0)} • متبقي ${money(balance)}`}
-                  badge={
+                <FinancialRow
+                  primary={String(purchase.invoice_number ?? '—')}
+                  secondary={calendarDateText(String(purchase.purchase_date ?? ''))}
+                  meta={`متبقي ${money(balance)}`}
+                  amount={Number(purchase.total ?? 0)}
+                  currency="ج.م"
+                  showDivider={false}
+                  status={
                     <AppBadge
                       label={purchaseStatusLabel(payStatus)}
                       tone={statusTone(payStatus)}
                     />
                   }
-                  showChevron={false}
                 />
                 <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: spacing.lg }}>
                   <AppButton title="تعديل" size="sm" variant="secondary" onPress={() => navigation.navigate('EditPurchase', { id: purchase.id })} />
@@ -321,7 +323,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
                     <>
                       <AppButton title="دفع" size="sm" onPress={() => void openSheet('vault', purchase)} />
                       {canSettleCredit ? (
-                        <AppButton title="رصيد دائن" size="sm" variant="outline" onPress={() => void openSheet('credit', purchase)} />
+                        <AppButton title="رصيد دائن" size="sm" variant="secondary" onPress={() => void openSheet('credit', purchase)} />
                       ) : null}
                     </>
                   ) : null}
@@ -331,7 +333,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
           })}
           {purchasesPage < purchasesLastPage ? (
             <View style={{ padding: spacing.md }}>
-              <AppButton title="تحميل المزيد من الفواتير" variant="outline" size="sm" onPress={() => void loadReport(purchasesPage + 1, 1)} />
+              <AppButton title="تحميل المزيد من الفواتير" variant="secondary" size="sm" onPress={() => void loadReport(purchasesPage + 1, 1)} />
             </View>
           ) : null}
           </MadarSurface>
@@ -340,14 +342,16 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
         <MadarSection title="سجل المدفوعات">
           <MadarSurface padded={false}>
           {payments.length === 0 ? (
-            <AppListItem title="لا توجد مدفوعات مسجلة" showChevron={false} />
+            <DenseRow primary="لا توجد مدفوعات مسجلة" showDivider={false} />
           ) : payments.map((payment, index) => (
-            <AppListItem
+            <FinancialRow
               key={String(payment.id ?? index)}
-              title={supplierVoucherTypeLabel(payment)}
-              subtitle={calendarDateText(String(payment.payment_date ?? ''))}
-              meta={money(payment.amount ?? 0)}
-              badge={
+              primary={supplierVoucherTypeLabel(payment)}
+              secondary={calendarDateText(String(payment.payment_date ?? ''))}
+              amount={Number(payment.amount ?? 0)}
+              currency="ج.م"
+              showDivider={index < payments.length - 1}
+              status={
                 <AppBadge
                   label={String(
                     (payment.financial_account as Record<string, unknown> | undefined)?.name ??
@@ -358,12 +362,11 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
                   tone="default"
                 />
               }
-              showChevron={false}
             />
           ))}
           {paymentsPage < paymentsLastPage ? (
             <View style={{ padding: spacing.md }}>
-              <AppButton title="تحميل المزيد من المدفوعات" variant="outline" size="sm" onPress={() => void loadReport(1, paymentsPage + 1)} />
+              <AppButton title="تحميل المزيد من المدفوعات" variant="secondary" size="sm" onPress={() => void loadReport(1, paymentsPage + 1)} />
             </View>
           ) : null}
           </MadarSurface>

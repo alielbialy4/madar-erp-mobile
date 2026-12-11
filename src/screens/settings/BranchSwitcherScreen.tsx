@@ -1,9 +1,10 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface } from '@/components/madar';
+import { AppBadge, AppButton, AppIcon } from '@/components/ui';
+import { EntityRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppEmptyState } from '@/components/feedback';
+import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { canUseGlobalView } from '@/utils/permissions';
@@ -11,6 +12,7 @@ import { spacing } from '@/constants/spacing';
 import { normalizeApiError } from '@/utils/errors';
 
 export function BranchSwitcherScreen({ onDone }: { onDone?: () => void }) {
+  const c = useColors();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
   const activeBranch = useBranchStore((state) => state.activeBranch);
@@ -40,13 +42,17 @@ export function BranchSwitcherScreen({ onDone }: { onDone?: () => void }) {
       <MadarSection title="الفروع المتاحة">
         <MadarSurface style={styles.card} padded={false}>
         {branches.length === 0 ? <AppEmptyState title="لا توجد فروع متاحة" message="تأكد من صلاحيات المستخدم أو إعدادات الفروع." /> : null}
-        {branches.map((branch) => (
-          <AppListItem
+        {branches.map((branch, idx) => (
+          <EntityRow
             key={branch.id}
-            title={branch.name}
-            subtitle={branch.code ? `الكود: ${branch.code}` : undefined}
-            badge={activeBranch?.id === branch.id && viewMode === 'branch' ? <AppBadge label="نشط" tone="success" /> : undefined}
-            onPress={() => handleSwitch(branch.id)}
+            primary={branch.name}
+            secondary={branch.code ? `الكود: ${branch.code}` : undefined}
+            fallback={<AppIcon name="store" size={18} color={c.primary} />}
+            badgeLabel={activeBranch?.id === branch.id && viewMode === 'branch' ? 'نشط' : undefined}
+            badgeTone="success"
+            selected={activeBranch?.id === branch.id && viewMode === 'branch'}
+            showDivider={idx < branches.length - 1}
+            onPress={() => void handleSwitch(branch.id)}
           />
         ))}
         </MadarSurface>

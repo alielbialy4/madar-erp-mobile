@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Print from 'expo-print';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { categoriesAPI } from '@/api/categories';
 import { diningAPI } from '@/api/dining';
 import { branchesManageAPI } from '@/api/branchesManage';
@@ -11,6 +10,7 @@ import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
 import {
   AppBadge,
   AppButton,
+  AppIcon,
   AppInput,
   AppSectionHeader,
   AppSelect,
@@ -420,7 +420,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
           />
           <AppButton
             title={tx('معاينة القائمة الحية')}
-            variant="outline"
+            variant="secondary"
             size="sm"
             loading={previewBusy}
             onPress={() => void handleOpenPreview()}
@@ -526,13 +526,13 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
               <AppButton
                 title={pickedLogo ? `${tx('شعار جديد')}: ${pickedLogo.name}` : logoUrl ? tx('تغيير الشعار') : tx('رفع الشعار')}
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onPress={() => void pickImageAsset('logo')}
               />
               <AppButton
                 title={pickedCover ? `${tx('غلاف جديد')}: ${pickedCover.name}` : coverUrl ? tx('تغيير صورة الغلاف') : tx('رفع صورة الغلاف')}
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onPress={() => void pickImageAsset('cover')}
               />
@@ -556,7 +556,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                           onPress={() => moveCategory(cat.id, -1)}
                           style={{ opacity: idx === 0 ? 0.3 : 1, padding: 4 }}
                         >
-                          <MaterialIcons name="arrow-upward" size={18} color={c.text} />
+                          <AppIcon name="arrow-upward" size={18} color={c.text} />
                         </Pressable>
                         <Pressable
                           accessibilityRole="button"
@@ -564,7 +564,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                           onPress={() => moveCategory(cat.id, 1)}
                           style={{ opacity: idx === orderedCategories.length - 1 ? 0.3 : 1, padding: 4 }}
                         >
-                          <MaterialIcons name="arrow-downward" size={18} color={c.text} />
+                          <AppIcon name="arrow-downward" size={18} color={c.text} />
                         </Pressable>
                       </View>
                     }
@@ -627,7 +627,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                     <AppButton
                       title={tx('مشاركة الرابط')}
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onPress={() => void Share.share({ message: issuedShareText })}
                     />
                     <AppButton
@@ -682,7 +682,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                         ) : null}
                         <AppButton
                           title={tx('تجديد')}
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           disabled={tokenBusy}
                           onPress={() => void handleRegenerate(tok)}

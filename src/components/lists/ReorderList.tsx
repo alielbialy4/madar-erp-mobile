@@ -1,6 +1,6 @@
 import React from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
@@ -50,7 +50,7 @@ export function ReorderList<T>({ items, keyExtractor, title, subtitle, onChange,
               style={({ pressed }) => [styles.btn, pressed && { opacity: 0.7 }, index === 0 && styles.btnDisabled]}
               accessibilityLabel="تحريك لأعلى"
             >
-              <MaterialIcons name="keyboard-arrow-up" size={24} color={index === 0 ? c.textCaption : c.accent} />
+              <AppIcon name="keyboard-arrow-up" size={20} color={index === 0 ? c.textCaption : c.accent} weight="bold" />
             </Pressable>
             <Pressable
               onPress={() => onChange(moveItem(items, index, 1))}
@@ -62,10 +62,11 @@ export function ReorderList<T>({ items, keyExtractor, title, subtitle, onChange,
               ]}
               accessibilityLabel="تحريك لأسفل"
             >
-              <MaterialIcons
+              <AppIcon
                 name="keyboard-arrow-down"
-                size={24}
+                size={20}
                 color={index === items.length - 1 ? c.textCaption : c.accent}
+                weight="bold"
               />
             </Pressable>
           </View>

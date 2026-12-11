@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppEmptyState, useAppDialog } from '@/components/feedback';
-import { AppBadge, AppButton, AppText as Text } from '@/components/ui';
+import { AppEmptyState, AppSkeletonList, useAppDialog } from '@/components/feedback';
+import { AppBadge, AppButton, AppIcon, AppText as Text } from '@/components/ui';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import type { PendingTakeawaySale } from '@/api/pendingTakeaway';
 import { pendingTakeawayItemCount, pendingTakeawayOrderRef } from '@/services/pos/pendingTakeawayPayload';
@@ -122,7 +121,7 @@ export function PendingTakeawaysSheet({
           <Text style={localStyles.metaText}>الإجمالي: {numberText(orders.length)} طلب</Text>
           <AppButton
             title="تحديث"
-            variant="outline"
+            variant="secondary"
             size="sm"
             loading={loading}
             disabled={!online}
@@ -131,9 +130,7 @@ export function PendingTakeawaysSheet({
         </View>
 
         {loading && orders.length === 0 ? (
-          <View style={{ paddingVertical: spacing.xl, alignItems: 'center' }}>
-            <ActivityIndicator size="small" color={c.primary} />
-          </View>
+          <AppSkeletonList rows={3} />
         ) : orders.length === 0 ? (
           <AppEmptyState
             title="لا توجد طلبات تيك أواي معلقة"
@@ -155,7 +152,7 @@ export function PendingTakeawaysSheet({
                 <View key={String(id)} style={[localStyles.card, isCurrent && localStyles.cardActive]}>
                   <View style={localStyles.cardTop}>
                     <Text style={localStyles.refText}>{pendingTakeawayOrderRef(sale)}</Text>
-                    <Text style={localStyles.amountText}>{money(due)}</Text>
+                    <Text numeric style={localStyles.amountText}>{money(due)}</Text>
                   </View>
 
                   <View style={localStyles.metaRow}>
@@ -196,7 +193,7 @@ export function PendingTakeawaysSheet({
                       accessibilityRole="button"
                       accessibilityLabel="إلغاء الطلب"
                     >
-                      <MaterialIcons name="close" size={16} color={c.danger} />
+                      <AppIcon name="close" size={16} color={c.danger} />
                       <Text style={{ fontSize: typography.caption, fontFamily: fonts.bold, color: c.danger }}>إلغاء</Text>
                     </Pressable>
                   </View>

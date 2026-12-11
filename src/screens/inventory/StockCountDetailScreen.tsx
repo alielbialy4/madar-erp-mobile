@@ -8,7 +8,8 @@ import { stockCountsAPI } from '@/api/stockCounts';
 import { inventoryAPI } from '@/api/inventory';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppButton, AppInput, AppListItem } from '@/components/ui';
+import { AppBadge, AppButton, AppInput } from '@/components/ui';
+import { DenseRow, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, ConfirmDialog } from '@/components/feedback';
 import { dateText, numberText, asText } from '@/utils/format';
@@ -285,24 +286,27 @@ function StockCountBody({
   if (!isDraft) {
     return (
       <FormSection title="بنود الجرد المرحّل" subtitle="سجل للقراءة فقط بعد تحديث المخزون" icon="fact-check">
-        {serverItems.map((item, index) => {
-          const variantObj = item.variant as Record<string, unknown> | undefined;
-          const batchObj = item.batch as Record<string, unknown> | undefined;
-          const variantLabel = variantObj?.sku ?? variantObj?.name ?? item.variant_id;
-          const batchLabel = batchObj?.batch_number ?? item.batch_id;
-          return (
-            <AppListItem
-              key={String(item.id ?? index)}
-              title={asText((item.product as Record<string, unknown>)?.name, 'منتج')}
-              subtitle={[
-                variantLabel ? `متغير: ${String(variantLabel)}` : null,
-                batchLabel ? `دفعة: ${String(batchLabel)}` : null,
-                `دفتري: ${numberText(item.system_quantity)}`,
-              ].filter(Boolean).join(' · ')}
-              meta={`فعلي: ${numberText(item.counted_quantity)}`}
-            />
-          );
-        })}
+        <MadarSurface padded={false}>
+          {serverItems.map((item, index) => {
+            const variantObj = item.variant as Record<string, unknown> | undefined;
+            const batchObj = item.batch as Record<string, unknown> | undefined;
+            const variantLabel = variantObj?.sku ?? variantObj?.name ?? item.variant_id;
+            const batchLabel = batchObj?.batch_number ?? item.batch_id;
+            return (
+              <DenseRow
+                key={String(item.id ?? index)}
+                primary={asText((item.product as Record<string, unknown>)?.name, 'منتج')}
+                secondary={[
+                  variantLabel ? `متغير: ${String(variantLabel)}` : null,
+                  batchLabel ? `دفعة: ${String(batchLabel)}` : null,
+                  `دفتري: ${numberText(item.system_quantity)}`,
+                ].filter(Boolean).join(' · ')}
+                trailing={<AppBadge label={`فعلي: ${numberText(item.counted_quantity)}`} tone="info" />}
+                showDivider={index < serverItems.length - 1}
+              />
+            );
+          })}
+        </MadarSurface>
       </FormSection>
     );
   }
@@ -411,7 +415,7 @@ function StockCountBody({
             {lines.length > changedLines.length ? (
               <AppButton
                 title={changedOnlyReview ? `عرض كل البنود (${numberText(lines.length)})` : `عرض الفروقات فقط (${numberText(changedLines.length)})`}
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onPress={() => setChangedOnlyReview((prev) => !prev)}
               />
@@ -419,19 +423,27 @@ function StockCountBody({
             {changedLines.length === 0 ? (
               <AppBanner tone="info" message="كل الكميات مطابقة للأرصدة الدفترية؛ لن تنشأ فروقات كمية." />
             ) : null}
-            {(changedOnlyReview ? changedLines : lines).map((line) => {
-              const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
-              const counted = parsed.ok ? parsed.value : 0;
-              const difference = Math.round((counted - line.system_quantity) * 10000) / 10000;
-              return (
-                <AppListItem
-                  key={line.key}
-                  title={line.product_name}
-                  subtitle={`دفتري ${numberText(line.system_quantity)} · فعلي ${numberText(counted)}`}
-                  meta={`الفرق ${difference > 0 ? '+' : ''}${numberText(difference)}`}
-                />
-              );
-            })}
+            <MadarSurface padded={false}>
+              {(changedOnlyReview ? changedLines : lines).map((line, idx, arr) => {
+                const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
+                const counted = parsed.ok ? parsed.value : 0;
+                const difference = Math.round((counted - line.system_quantity) * 10000) / 10000;
+                return (
+                  <DenseRow
+                    key={line.key}
+                    primary={line.product_name}
+                    secondary={`دفتري ${numberText(line.system_quantity)} · فعلي ${numberText(counted)}`}
+                    trailing={
+                      <AppBadge
+                        label={`الفرق ${difference > 0 ? '+' : ''}${numberText(difference)}`}
+                        tone={difference > 0 ? 'success' : difference < 0 ? 'danger' : 'neutral'}
+                      />
+                    }
+                    showDivider={idx < arr.length - 1}
+                  />
+                );
+              })}
+            </MadarSurface>
             <View style={styles.actions}>
               <AppButton title="العودة لتعديل الكميات" variant="secondary" onPress={() => setStage('entry')} disabled={posting} />
               <AppButton title="ترحيل فروقات الجرد" onPress={() => setConfirmPost(true)} loading={posting} disabled={dirty || posting || !canOperateDocuments} />

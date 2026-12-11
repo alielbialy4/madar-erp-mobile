@@ -3,8 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productionOrdersAPI, type ProductionOrder } from '@/api/productionOrders';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import { AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { DenseRow, FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { hasPermission } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
@@ -79,14 +78,17 @@ export function ProductionOrderDetailScreen({ navigation, route }: { navigation:
             <MadarSection title={`مكونات الوصفة المستهلكة (${items.length})`}>
               <MadarSurface padded={false}>
                 {items.length === 0 ? (
-                  <AppListItem title="لا توجد مكونات مسجلة" />
+                  <DenseRow primary="لا توجد مكونات مسجلة" showDivider={false} />
                 ) : (
                   items.map((row, idx) => (
-                    <AppListItem
+                    <FinancialRow
                       key={String(row.id ?? idx)}
-                      title={asText(row.ingredient?.name, `مادة خام #${row.ingredient_product_id}`)}
-                      subtitle={`الكمية المطلوبة: ${numberText(row.required_base_quantity)} ${row.ingredient?.unit ?? row.unit?.name ?? ''}`.trim()}
-                      meta={`${money(row.total_cost)} (${money(row.unit_cost)} / وحدة)`}
+                      primary={asText(row.ingredient?.name, `مادة خام ${row.ingredient_product_id}`)}
+                      secondary={`الكمية المطلوبة: ${numberText(row.required_base_quantity)} ${row.ingredient?.unit ?? row.unit?.name ?? ''}`.trim()}
+                      meta={`${money(row.unit_cost)} / وحدة`}
+                      amount={Number(row.total_cost ?? 0)}
+                      currency="ج.م"
+                      showDivider={idx < items.length - 1}
                     />
                   ))
                 )}

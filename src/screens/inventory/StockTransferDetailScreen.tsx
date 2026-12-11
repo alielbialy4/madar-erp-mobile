@@ -3,8 +3,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { stockTransfersAPI } from '@/api/stockTransfers';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import { AppListItem } from '@/components/ui';
-import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { AppBadge } from '@/components/ui';
+import { DenseRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { dateText, money, numberText, asText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -107,15 +107,16 @@ export function StockTransferDetailScreen({ navigation, route }: { navigation: N
             <MadarSection title="الأصناف">
               <MadarSurface padded={false}>
                 {items.map((item, index) => (
-                  <AppListItem
+                  <DenseRow
                     key={String(item.id ?? index)}
-                    title={asText((item.product as Record<string, unknown>)?.name ?? item.product_name, 'صنف')}
-                    subtitle={
+                    primary={asText((item.product as Record<string, unknown>)?.name ?? item.product_name, 'صنف')}
+                    secondary={
                       (item.batch as Record<string, unknown> | undefined)?.batch_number
                         ? `دفعة: ${String((item.batch as Record<string, unknown>).batch_number)}`
                         : undefined
                     }
-                    meta={`× ${numberText(item.quantity)}`}
+                    trailing={<AppBadge label={`× ${numberText(item.quantity)}`} tone="info" />}
+                    showDivider={index < items.length - 1}
                   />
                 ))}
               </MadarSurface>

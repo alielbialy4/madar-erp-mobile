@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet, AppScreen, ModuleHeader } from '@/components/layout';
 import {
@@ -8,6 +7,7 @@ import {
   AppButton,
   AppChip,
   AppDateRangePicker,
+  AppIcon,
   AppInput,
   AppTabs,
   AppText as Text,
@@ -373,7 +373,7 @@ function RecommendationActionCard({
               justifyContent: 'center',
             }}
           >
-            <MaterialIcons name="lightbulb-outline" size={18} color={c.primary} />
+            <AppIcon name="lightbulb-outline" size={18} color={c.primary} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: typography.body, color: c.text, ...textStart }}>
@@ -821,7 +821,7 @@ export function IntelligenceScreen({
           canViewTargets ? (
             <AppButton
               title={t('intelligence.targets.title')}
-              icon={<MaterialIcons name="track-changes" size={16} color={c.text} />}
+              leftIcon="track-changes"
               size="sm"
               variant="secondary"
               onPress={() => navigation.navigate('IntelligenceTargets')}
@@ -845,7 +845,7 @@ export function IntelligenceScreen({
             ]}
           >
             <View style={[flexRow, { alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }]}>
-              <MaterialIcons name="domain" size={17} color={c.primary} />
+              <AppIcon name="domain" size={17} color={c.primary} />
               <Text style={{ fontSize: typography.caption, color: c.textMuted }}>
                 {t('intelligence.scope.selectBranches')}:
               </Text>
@@ -864,7 +864,7 @@ export function IntelligenceScreen({
 
             <AppButton
               title={t('intelligence.period.customizeComparison')}
-              icon={<MaterialIcons name="date-range" size={16} color={c.text} />}
+              leftIcon="date-range"
               size="sm"
               variant={compareDatesOpen || period === 'CUSTOM' ? 'secondary' : 'ghost'}
               onPress={() => setCompareDatesOpen((v) => !v)}
@@ -957,11 +957,11 @@ export function IntelligenceScreen({
                 <View
                   style={{
                     borderRadius: radius.xl,
-                    backgroundColor: c.sidebar,
+                    backgroundColor: c.surfaceSignature,
                     padding: spacing.lg,
                     gap: spacing.md,
                     borderWidth: 1,
-                    borderColor: c.sidebarBorder,
+                    borderColor: c.surfaceSignatureBorder,
                   }}
                 >
                   <View
@@ -2144,10 +2144,11 @@ export function IntelligenceScreen({
                   },
                 ]}
               >
-                <MaterialIcons
+                <AppIcon
                   name={checked ? 'check-box' : 'check-box-outline-blank'}
                   size={20}
                   color={checked ? c.primary : c.textMuted}
+                  weight={checked ? 'fill' : 'regular'}
                 />
                 <Text style={{ flex: 1, fontFamily: fonts.medium, color: c.text, ...textStart }}>
                   {branch.name}

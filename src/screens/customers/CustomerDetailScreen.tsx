@@ -11,10 +11,10 @@ import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccount
 import { shiftsAPI } from '@/api/shifts';
 import { useBranchStore } from '@/store/branchStore';
 import { useCustomerPhoneLookup } from '@/hooks/useCustomerPhoneLookup';
-import { AppBadge, AppButton, AppInput, AppListItem, AppSectionHeader, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
 import { AppErrorState, AppInlineAlert, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { DenseRow, FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import type { Customer, CustomerAddress, DeliveryZone } from '@/types/api';
 import { extractArray, extractData } from '@/utils/data';
@@ -963,7 +963,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                         <AppButton
                           title="تعديل"
                           size="sm"
-                          variant="outline"
+                          variant="secondary"
                           onPress={() => {
                             setPhoneTarget(ph);
                             setPhoneForm({
@@ -980,7 +980,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                             <AppButton
                               title="تعيين كأساسي"
                               size="sm"
-                              variant="outline"
+                              variant="secondary"
                               onPress={() => void makePrimaryPhone(String(ph.id))}
                             />
                             <AppButton
@@ -998,7 +998,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 {canManageCustomers ? (
                   <AppButton
                     title={t('customers.create.addAnotherPhone')}
-                    variant="outline"
+                    variant="secondary"
                     onPress={() => {
                       setPhoneTarget(null);
                       setPhoneForm({ phone: '', label: 'whatsapp', notes: '' });
@@ -1031,11 +1031,11 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                     {address.notes ? <Text style={styles.note}>{address.notes}</Text> : null}
                     {canManageCustomers ? (
                       <View style={{ gap: spacing.xs }}>
-                        <AppButton title={t('customers.addresses.editTitle')} variant="outline" onPress={() => openAddressEditor(item, address)} />
+                        <AppButton title={t('customers.addresses.editTitle')} variant="secondary" onPress={() => openAddressEditor(item, address)} />
                         {!address.is_default ? (
                           <AppButton
                             title={t('customers.addresses.setDefault')}
-                            variant="outline"
+                            variant="secondary"
                             onPress={() => { setAddressDefaultTarget(address); setAddressDefaultOpen(true); }}
                           />
                         ) : null}
@@ -1055,12 +1055,15 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
               <MadarSurface padded={false}>
                 {paymentsLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
                 {!paymentsLoading && paymentRows.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>لا توجد حركات مسجلة.</Text> : null}
-                {!paymentsLoading && paymentRows.slice(0, 25).map((row) => (
-                  <AppListItem
+                {!paymentsLoading && paymentRows.slice(0, 25).map((row, idx, arr) => (
+                  <FinancialRow
                     key={String(row.id)}
-                    title={paymentEntryLabel(row.entry_type)}
-                    subtitle={row.payment_date ? calendarDateText(row.payment_date) : dateText(row.created_at)}
-                    meta={`${money(row.amount)}${row.invoice_number ? ` • ${row.invoice_number}` : ''}${row.vault_name ? ` • ${row.vault_name}` : ''}`}
+                    primary={paymentEntryLabel(row.entry_type)}
+                    secondary={row.payment_date ? calendarDateText(row.payment_date) : dateText(row.created_at)}
+                    meta={[row.invoice_number, row.vault_name].filter(Boolean).join(' • ') || undefined}
+                    amount={Number(row.amount ?? 0)}
+                    currency="ج.م"
+                    showDivider={idx < arr.length - 1}
                   />
                 ))}
               </MadarSurface>
@@ -1069,16 +1072,17 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
               <MadarSurface padded={false}>
                 {loyaltyLoading ? <Text style={[styles.note, { padding: spacing.md }]}>جاري التحميل...</Text> : null}
                 {!loyaltyLoading && loyaltyRows.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>لا توجد حركات ولاء مسجلة.</Text> : null}
-                {!loyaltyLoading && loyaltyRows.map((row) => {
+                {!loyaltyLoading && loyaltyRows.map((row, idx) => {
                   const earned = Number(row.points_earned ?? 0);
                   const redeemed = Number(row.points_redeemed ?? 0);
                   const deltaLabel = earned > 0 ? `+${earned} نقطة` : `-${redeemed} نقطة`;
                   return (
-                    <AppListItem
+                    <DenseRow
                       key={String(row.id)}
-                      title={loyaltyEntryTitle(row)}
-                      subtitle={dateText(row.created_at)}
-                      meta={deltaLabel}
+                      primary={loyaltyEntryTitle(row)}
+                      secondary={dateText(row.created_at)}
+                      trailing={<AppBadge label={deltaLabel} tone={earned > 0 ? 'success' : 'warning'} />}
+                      showDivider={idx < loyaltyRows.length - 1}
                     />
                   );
                 })}
@@ -1094,13 +1098,15 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 {!activityLoading &&
                   customerSales.map((sale, sIdx) => {
                     const sId = Number(sale.id ?? 0);
-                    const inv = String(sale.invoice_number ?? `#${sId}`);
+                    const inv = String(sale.invoice_number ?? sId);
                     return (
-                      <AppListItem
+                      <FinancialRow
                         key={`csale-${sId || sIdx}`}
-                        title={`فاتورة ${inv}`}
-                        subtitle={`${saleStatusLabel(String(sale.status ?? ''))} · ${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
-                        meta={money(sale.total ?? 0)}
+                        primary={`فاتورة ${inv}`}
+                        secondary={`${saleStatusLabel(String(sale.status ?? ''))} · ${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
+                        amount={Number(sale.total ?? 0)}
+                        currency="ج.م"
+                        showDivider={sIdx < customerSales.length - 1}
                         onPress={
                           sId
                             ? () => navigation.navigate('SaleDetail', { id: sId, invoice: inv })
@@ -1123,11 +1129,13 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                     const dId = String(deliv.id ?? '');
                     const saleObj = deliv.sale as { invoice_number?: string } | undefined;
                     return (
-                      <AppListItem
+                      <FinancialRow
                         key={`cdeliv-${dId || dIdx}`}
-                        title={saleObj?.invoice_number ? `توصيل فاتورة ${saleObj.invoice_number}` : `طلب توصيل #${dId.slice(0, 8)}`}
-                        subtitle={`${deliveryStatusLabel(String(deliv.status ?? ''))} · ${dateText(String(deliv.created_at ?? ''))}`}
-                        meta={money(deliv.delivery_fee ?? 0)}
+                        primary={saleObj?.invoice_number ? `توصيل فاتورة ${saleObj.invoice_number}` : `طلب توصيل ${dId.slice(0, 8)}`}
+                        secondary={`${deliveryStatusLabel(String(deliv.status ?? ''))} · ${dateText(String(deliv.created_at ?? ''))}`}
+                        amount={Number(deliv.delivery_fee ?? 0)}
+                        currency="ج.م"
+                        showDivider={dIdx < customerDeliveries.length - 1}
                         onPress={
                           dId
                             ? () => navigation.navigate('DeliveryDetail', { id: dId })
@@ -1366,13 +1374,16 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           ) : null}
           <MadarSection title="آخر عمليات المحفظة">
             <MadarSurface padded={false}>
-              {walletTransactions.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>{walletLoading ? 'جاري التحميل...' : 'لا توجد عمليات'}</Text> : walletTransactions.map((tx) => (
-                <AppListItem
+              {walletTransactions.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>{walletLoading ? 'جاري التحميل...' : 'لا توجد عمليات'}</Text> : walletTransactions.map((tx, idx) => (
+                <FinancialRow
                   key={String(tx.id)}
-                  title={walletTypeLabel(tx.type)}
-                  subtitle={dateText(tx.created_at)}
-                  meta={`${money(tx.amount ?? 0)} • الرصيد بعد: ${money(tx.balance_after ?? 0)}`}
-                  badge={<AppBadge label={walletTypeLabel(tx.type)} tone={tx.type === 'deposit' || tx.type === 'refund' ? 'success' : 'warning'} />}
+                  primary={walletTypeLabel(tx.type)}
+                  secondary={dateText(tx.created_at)}
+                  meta={`الرصيد بعد: ${money(tx.balance_after ?? 0)}`}
+                  amount={Number(tx.amount ?? 0)}
+                  currency="ج.م"
+                  status={<AppBadge label={walletTypeLabel(tx.type)} tone={tx.type === 'deposit' || tx.type === 'refund' ? 'success' : 'warning'} />}
+                  showDivider={idx < walletTransactions.length - 1}
                 />
               ))}
             </MadarSurface>

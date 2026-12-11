@@ -3,9 +3,9 @@ import { View } from 'react-native';
 import { giftCardsAPI } from '@/api/giftCards';
 import { AppScreen } from '@/components/layout';
 import { AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppBadge, AppButton, AppListItem } from '@/components/ui';
+import { AppBadge, AppButton } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { DocumentHeader, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { DenseRow, DocumentHeader, FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { hasPermission } from '@/utils/permissions';
@@ -102,12 +102,12 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
           />
           <MadarSection title="تفاصيل البطاقة">
             <MadarSurface padded={false}>
-              <AppListItem title="الكود" subtitle={String(card.code)} badge={<AppBadge label={cardStatusLabel(status)} tone={tone} />} />
-              <AppListItem title="الرصيد المتبقي" meta={money(curBalance)} subtitle={`الأصلي: ${money(card.initial_balance ?? 0)}`} />
-              <AppListItem title="الصلاحية" subtitle={card.expires_at ? calendarDateText(String(card.expires_at)) : 'غير محدد'} />
-              <AppListItem title="الفرع" subtitle={branch?.name ?? 'كل الفروع'} />
-              {purchasedBy?.name ? <AppListItem title="العميل المشتري" subtitle={purchasedBy.name} /> : null}
-              {card.notes ? <AppListItem title="ملاحظات" subtitle={String(card.notes)} /> : null}
+              <DenseRow primary="الكود" secondary={String(card.code)} status={<AppBadge label={cardStatusLabel(status)} tone={tone} />} />
+              <FinancialRow primary="الرصيد المتبقي" secondary={`الأصلي: ${money(card.initial_balance ?? 0)}`} amount={curBalance} currency="ج.م" />
+              <DenseRow primary="الصلاحية" secondary={card.expires_at ? calendarDateText(String(card.expires_at)) : 'غير محدد'} />
+              <DenseRow primary="الفرع" secondary={branch?.name ?? 'كل الفروع'} showDivider={Boolean(purchasedBy?.name || card.notes)} />
+              {purchasedBy?.name ? <DenseRow primary="العميل المشتري" secondary={purchasedBy.name} showDivider={Boolean(card.notes)} /> : null}
+              {card.notes ? <DenseRow primary="ملاحظات" secondary={String(card.notes)} showDivider={false} /> : null}
             </MadarSurface>
           </MadarSection>
           {sale?.id ? (

@@ -67,6 +67,9 @@ const salesDetailFields = [
   { key: 'sale_date', label: 'التاريخ', format: 'date' as const },
 ];
 
+// The product detail endpoint does not include category_name on its line rows.
+const salesProductDetailFields = salesDetailFields.filter((field) => field.key !== 'category_name');
+
 const categoryReturnFields = [
   { key: 'category_name', label: 'التصنيف', format: 'text' as const, primary: true },
   { key: 'product_count', label: 'عدد المنتجات', format: 'number' as const },
@@ -343,7 +346,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         title: 'أسطر المبيعات',
         extractRows: (p) => reportRows(p, ['lines']),
         drillDown: (row) => (row.sale_id ? { screen: 'SaleDetail', params: { id: Number(row.sale_id) } } : null),
-        fields: salesDetailFields,
+        fields: salesProductDetailFields,
         titleKey: 'invoice_number',
         metaKey: 'line_total',
       },
@@ -354,8 +357,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         drillDown: (row) => (row.customer_id ? { screen: 'CustomerDetail', params: { id: Number(row.customer_id) } } : null),
         fields: [
           { key: 'customer_name', label: 'العميل', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'qty', label: 'الكمية', format: 'number' },
+          { key: 'revenue', label: 'الإيراد', format: 'money' },
         ],
       },
       {
@@ -364,8 +367,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'qty', label: 'الكمية', format: 'number' },
+          { key: 'net', label: 'صافي المبيعات', format: 'money' },
         ],
       },
     ],

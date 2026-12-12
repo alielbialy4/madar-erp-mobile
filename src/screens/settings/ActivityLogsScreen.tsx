@@ -189,6 +189,9 @@ function activityVisualMeta(rawAct: string): {
 export function ActivityLogsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const { t, i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const lx = (ar: string, en: string, fr: string) =>
+    lang.startsWith('fr') ? fr : lang.startsWith('en') ? en : ar;
   const toast = useToast();
   const { can } = usePermissions();
   const canView = can('view_activity_logs');
@@ -206,9 +209,7 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [userOptions, setUserOptions] = useState<{ label: string; value: string }[]>([
-    { label: 'كل المستخدمين', value: '' },
-  ]);
+  const [rawUsers, setRawUsers] = useState<{ label: string; value: string }[]>([]);
 
   useEffect(() => {
     if (!canView) return;
@@ -216,36 +217,43 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
       .list({ limit: 200 } as never)
       .then((res) => {
         const list = extractArray<{ id?: number | string; name?: string }>(res);
-        setUserOptions([
-          { label: 'كل المستخدمين', value: '' },
-          ...list
+        setRawUsers(
+          list
             .filter((u) => u.id != null)
             .map((u) => ({ label: String(u.name ?? u.id), value: String(u.id) })),
-        ]);
+        );
       })
       .catch(() => {});
   }, [canView]);
 
+  const userOptions = useMemo(
+    () => [{ label: lx('كل المستخدمين', 'All users', 'Tous les utilisateurs'), value: '' }, ...rawUsers],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lang, rawUsers],
+  );
+
   const actionOptions = useMemo(
     () => [
-      { label: 'كل الإجراءات', value: '' },
+      { label: lx('كل الإجراءات', 'All actions', 'Toutes les actions'), value: '' },
       ...ACTIVITY_ACTION_KEYS.map((k) => ({
         label: activityActionLabel(k, t, i18n),
         value: k,
       })),
     ],
-    [i18n, i18n.language, t],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [i18n, lang, t],
   );
 
   const modelOptions = useMemo(
     () => [
-      { label: 'كل النماذج', value: '' },
+      { label: lx('كل النماذج', 'All models', 'Tous les modèles'), value: '' },
       ...ACTIVITY_MODEL_KEYS.map((k) => ({
         label: activityModelLabel(k, t, i18n),
         value: k,
       })),
     ],
-    [i18n, i18n.language, t],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [i18n, lang, t],
   );
 
   const activeFilterCount = useMemo(
@@ -320,37 +328,53 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
   return (
     <>
       <ListScreenLayout
-        title={t('nav.activityLogs', { defaultValue: 'سجل النشاط' })}
-        subtitle="تتبع الإجراءات الإدارية والتشغيلية والمالية عبر النظام"
+        title={t('nav.activityLogs', { defaultValue: lx('سجل النشاط', 'Activity Logs', "Journal d'activité") })}
+        subtitle={lx(
+          'تتبع الإجراءات الإدارية والتشغيلية والمالية عبر النظام',
+          'Track administrative, operational, and financial actions across the system',
+          'Suivi des actions administratives, opérationnelles et financières',
+        )}
         noHeader
         onBack={navigation.goBack}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="بحث في الوصف أو المستخدم..."
+        searchPlaceholder={lx('بحث في الوصف أو المستخدم...', 'Search description or user...', 'Rechercher par description ou utilisateur...')}
         commandsInlineOnPhone
         onRefresh={refresh}
         refreshing={refreshing}
         filters={
           <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2 }}>
             <AppButton
-              title={activeFilterCount > 0 ? `الفلاتر (\u2066${numberText(activeFilterCount)}\u2069)` : 'الفلاتر'}
+              title={
+                activeFilterCount > 0
+                  ? `${lx('الفلاتر', 'Filters', 'Filtres')} (\u2066${numberText(activeFilterCount)}\u2069)`
+                  : lx('الفلاتر', 'Filters', 'Filtres')
+              }
               variant="secondary"
               size="sm"
               leftIcon="filter-list"
               onPress={() => setFiltersOpen(true)}
             />
             {activeFilterCount > 0 ? (
-              <AppButton title="إعادة ضبط" variant="ghost" size="sm" onPress={resetFilters} />
+              <AppButton title={lx('إعادة ضبط', 'Reset', 'Réinitialiser')} variant="ghost" size="sm" onPress={resetFilters} />
             ) : null}
           </View>
         }
         hero={{
-          eyebrow: 'الإدارة والرقابة',
-          title: t('nav.activityLogs', { defaultValue: 'سجل النشاط' }),
-          subtitle: 'مراجعة عمليات الإنشاء والتعديل والحذف وتسجيل الدخول',
-          stats: [{ label: 'السجلات المعروضة', value: numberText(items.length) }],
+          eyebrow: lx('الإدارة والرقابة', 'Administration & Audit', 'Administration & Audit'),
+          title: t('nav.activityLogs', { defaultValue: lx('سجل النشاط', 'Activity Logs', "Journal d'activité") }),
+          subtitle: lx(
+            'مراجعة عمليات الإنشاء والتعديل والحذف وتسجيل الدخول',
+            'Review create, update, delete, and sign-in events',
+            'Consulter les créations, modifications, suppressions et connexions',
+          ),
+          stats: [{ label: lx('السجلات المعروضة', 'Displayed logs', 'Entrées affichées'), value: numberText(items.length) }],
           actions: canClear && items.length > 0 ? (
-            <HeroActionChip label="مسح السجل" icon="delete-outline" onPress={() => setClearConfirmOpen(true)} />
+            <HeroActionChip
+              label={lx('مسح السجل', 'Clear Log', 'Vider le journal')}
+              icon="delete-outline"
+              onPress={() => setClearConfirmOpen(true)}
+            />
           ) : undefined,
           compact: true,
         }}
@@ -414,62 +438,61 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
       <AppBottomSheet
         visible={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        title="تصفية سجل النشاط"
+        title={lx('تصفية سجل النشاط', 'Filter Activity Logs', "Filtrer le journal d'activité")}
         size="form"
         footer={
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
-              title="مسح الفلاتر"
+              title={lx('مسح الفلاتر', 'Clear Filters', 'Effacer les filtres')}
               variant="secondary"
               style={{ flex: 1 }}
               onPress={resetFilters}
             />
-            <AppButton title="تطبيق" style={{ flex: 1.4 }} onPress={() => setFiltersOpen(false)} />
+            <AppButton title={lx('تطبيق', 'Apply', 'Appliquer')} style={{ flex: 1.4 }} onPress={() => setFiltersOpen(false)} />
           </View>
         }
       >
         <View style={{ gap: spacing.md }}>
-          <AppSelect label="المستخدم" value={userId} options={userOptions} onChange={setUserId} />
-          <AppSelect label="الإجراء" value={action} options={actionOptions} onChange={setAction} />
-          <AppSelect label="النموذج" value={modelType} options={modelOptions} onChange={setModelType} />
+          <AppSelect label={lx('المستخدم', 'User', 'Utilisateur')} value={userId} options={userOptions} onChange={setUserId} />
+          <AppSelect label={lx('الإجراء', 'Action', 'Action')} value={action} options={actionOptions} onChange={setAction} />
+          <AppSelect label={lx('النموذج', 'Model', 'Modèle')} value={modelType} options={modelOptions} onChange={setModelType} />
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <AppSelect
-                label="ترتيب حسب"
+                label={lx('ترتيب حسب', 'Sort by', 'Trier par')}
                 value={sortBy}
                 options={[
-                  { label: 'التاريخ والوقت', value: 'created_at' },
-                  { label: 'الإجراء', value: 'action' },
-                  { label: 'المستخدم', value: 'user' },
-                  { label: 'رقم السجل', value: 'id' },
+                  { label: lx('التاريخ والوقت', 'Date & time', 'Date et heure'), value: 'created_at' },
+                  { label: lx('الإجراء', 'Action', 'Action'), value: 'action' },
+                  { label: lx('المستخدم', 'User', 'Utilisateur'), value: 'user' },
+                  { label: lx('رقم السجل', 'Log ID', 'ID entrée'), value: 'id' },
                 ]}
                 onChange={setSortBy}
               />
             </View>
             <View style={{ flex: 1 }}>
               <AppSelect
-                label="الاتجاه"
+                label={lx('الاتجاه', 'Direction', 'Ordre')}
                 value={sortDir}
                 options={[
-                  { label: 'الأحدث / تنازلي', value: 'desc' },
-                  { label: 'الأقدم / تصاعدي', value: 'asc' },
+                  { label: lx('الأحدث / تنازلي', 'Newest / Desc', 'Plus récent / Décroissant'), value: 'desc' },
+                  { label: lx('الأقدم / تصاعدي', 'Oldest / Asc', 'Plus ancien / Croissant'), value: 'asc' },
                 ]}
                 onChange={(v) => setSortDir(v === 'asc' ? 'asc' : 'desc')}
               />
             </View>
           </View>
           <AppSelect
-            label="عدد السجلات لكل صفحة"
+            label={lx('عدد السجلات لكل صفحة', 'Rows per page', 'Entrées par page')}
             value={perPage}
             options={[
-              { label: '15 سجل', value: '15' },
-              { label: '40 سجل', value: '40' },
-              { label: '100 سجل', value: '100' },
+              { label: lx('15 سجل', '15 rows', '15 entrées'), value: '15' },
+              { label: lx('40 سجل', '40 rows', '40 entrées'), value: '40' },
+              { label: lx('100 سجل', '100 rows', '100 entrées'), value: '100' },
             ]}
             onChange={setPerPage}
           />
           <AppDateRangePicker
-            title="الفترة الزمنية"
             fromDate={fromDate}
             toDate={toDate}
             onChangeFrom={setFromDate}
@@ -484,9 +507,13 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
 
       <ConfirmDialog
         visible={clearConfirmOpen}
-        title="مسح سجل النشاط"
-        message="هل أنت متأكد من مسح جميع سجلات النشاط الحالية؟ لا يمكن التراجع عن هذا الإجراء."
-        confirmLabel="مسح الكل"
+        title={lx('مسح سجل النشاط', 'Clear Activity Log', "Vider le journal d'activité")}
+        message={lx(
+          'هل أنت متأكد من مسح جميع سجلات النشاط الحالية؟ لا يمكن التراجع عن هذا الإجراء.',
+          'Are you sure you want to clear all activity logs? This action cannot be undone.',
+          "Voulez-vous vraiment vider toutes les entrées du journal d'activité ? Cette action est irréversible.",
+        )}
+        confirmLabel={lx('مسح الكل', 'Clear All', 'Tout effacer')}
         loading={clearing}
         onConfirm={() => void handleClearLogs()}
         onCancel={() => setClearConfirmOpen(false)}

@@ -187,12 +187,22 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
           ) : null}
 
           <FormSection
-            title={t('settings.branding.title', { defaultValue: 'الهوية اللونية للمنشأة' })}
+            title={t('settings.branding.title', {
+              defaultValue: lang.startsWith('fr')
+                ? "Couleur d'accentuation de l'entreprise"
+                : lang.startsWith('en')
+                  ? 'Organization Brand Color'
+                  : 'الهوية اللونية للمنشأة',
+            })}
             icon="palette"
           >
             <Text style={[styles.sectionCopy, { color: c.textMuted }]}>
               {t('settings.branding.description', {
-                defaultValue: 'اختر لون التمييز الرسمي لمنشأتك مع الحفاظ على تباين الوضعين الفاتح والداكن.',
+                defaultValue: lang.startsWith('fr')
+                  ? 'Choisissez la couleur officielle de votre établissement tout en préservant le contraste en mode clair et sombre.'
+                  : lang.startsWith('en')
+                    ? 'Choose your official organization accent color while maintaining contrast in Light and Dark modes.'
+                    : 'اختر لون التمييز الرسمي لمنشأتك مع الحفاظ على تباين الوضعين الفاتح والداكن.',
               })}
             </Text>
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>

@@ -714,8 +714,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_category']),
         fields: [
           { key: 'category_name', label: 'التصنيف', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
       {
@@ -724,8 +724,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
     ],
@@ -771,8 +771,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_supplier']),
         fields: [
           { key: 'supplier_name', label: 'المورد', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
       {
@@ -781,8 +781,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
     ],
@@ -827,8 +827,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         drillDown: (row) => (row.product_id ? { screen: 'ProductInsights', params: { productId: Number(row.product_id) } } : null),
         fields: [
           { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
       {
@@ -837,8 +837,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
     ],
@@ -952,8 +952,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         drillDown: (row) => (row.product_id ? { screen: 'ProductInsights', params: { productId: Number(row.product_id) } } : null),
         fields: [
           { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
       {
@@ -962,8 +962,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
     ],

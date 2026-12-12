@@ -23,13 +23,13 @@ export const ALERT_BANNER = {
 
 /** Shared proportions for ConfirmDialog / alert cards. */
 export const ALERT_DIALOG = {
-  maxWidth: 460,
-  iconWell: 52,
-  glyphSize: 28,
-  /** Extra-roomy inner padding. */
-  padding: spacing.massive,
-  gap: spacing.xxxl,
-  screenInset: spacing.huge,
+  maxWidth: 420,
+  iconWell: 46,
+  glyphSize: 24,
+  /** Balanced Apple HIG / Stripe modal inner padding (24px). */
+  padding: spacing.xxl,
+  gap: spacing.xl,
+  screenInset: spacing.xl,
   titleSize: typography.sectionTitle,
   messageSize: typography.body,
   messageLineHeight: 24,

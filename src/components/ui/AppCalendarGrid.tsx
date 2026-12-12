@@ -290,13 +290,21 @@ export function AppCalendarGrid({
                       {hasCompleteMultiDayRange && isRangeStart ? (
                         <View
                           pointerEvents="none"
-                          style={[styles.bandStartHalf, { backgroundColor: c.selectedSurface }]}
+                          style={[
+                            styles.bandHalfBase,
+                            isRtl ? styles.bandLeftHalf : styles.bandRightHalf,
+                            { backgroundColor: c.selectedSurface },
+                          ]}
                         />
                       ) : null}
                       {hasCompleteMultiDayRange && isRangeEnd ? (
                         <View
                           pointerEvents="none"
-                          style={[styles.bandEndHalf, { backgroundColor: c.selectedSurface }]}
+                          style={[
+                            styles.bandHalfBase,
+                            isRtl ? styles.bandRightHalf : styles.bandLeftHalf,
+                            { backgroundColor: c.selectedSurface },
+                          ]}
                         />
                       ) : null}
 
@@ -437,22 +445,21 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 3,
     bottom: 3,
-    start: 0,
-    end: 0,
+    left: 0,
+    right: 0,
   },
-  bandStartHalf: {
+  bandHalfBase: {
     position: 'absolute',
     top: 3,
     bottom: 3,
-    start: '50%',
-    end: 0,
   },
-  bandEndHalf: {
-    position: 'absolute',
-    top: 3,
-    bottom: 3,
-    start: 0,
-    end: '50%',
+  bandLeftHalf: {
+    left: 0,
+    right: '50%',
+  },
+  bandRightHalf: {
+    left: '50%',
+    right: 0,
   },
   weekdayText: {
     fontSize: typography.caption,

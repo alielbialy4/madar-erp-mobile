@@ -65,6 +65,11 @@ export function AppPicker({
       ? 'No matching options'
       : 'لا توجد خيارات مطابقة';
   const clearText = lang.startsWith('fr') ? 'Effacer' : lang.startsWith('en') ? 'Clear' : 'مسح';
+  const clearSelectionText = lang.startsWith('fr')
+    ? 'Effacer la sélection'
+    : lang.startsWith('en')
+      ? 'Clear selection'
+      : 'مسح الاختيار';
   const retryText = lang.startsWith('fr') ? 'Réessayer' : lang.startsWith('en') ? 'Retry' : 'إعادة المحاولة';
 
   const [open, setOpen] = useState(false);
@@ -188,8 +193,41 @@ export function AppPicker({
           setQuery('');
         }}
         title={label ?? fallbackPlaceholder}
+        subtitle={
+          options.length > 0
+            ? query.trim()
+              ? lang.startsWith('fr')
+                ? `${filtered.length} sur ${options.length}`
+                : lang.startsWith('en')
+                  ? `${filtered.length} of ${options.length}`
+                  : `\u2066${filtered.length}\u2069 من \u2066${options.length}\u2069`
+              : lang.startsWith('fr')
+                ? `${options.length} options`
+                : lang.startsWith('en')
+                  ? `${options.length} options`
+                  : `\u2066${options.length}\u2069 خيارات متاحة`
+            : undefined
+        }
         size="default"
         scrollable={false}
+        footer={
+          canInlineClear ? (
+            <View style={{ ...flexRow, justifyContent: 'flex-start' }}>
+              <AppButton
+                title={clearSelectionText}
+                variant="secondary"
+                size="sm"
+                leftIcon="close"
+                onPress={() => {
+                  haptics.selection();
+                  onChange('');
+                  setOpen(false);
+                  setQuery('');
+                }}
+              />
+            </View>
+          ) : undefined
+        }
       >
         <View style={styles.sheetBody}>
           {searchable ? (

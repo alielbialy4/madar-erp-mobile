@@ -216,9 +216,22 @@ export function AppDatePicker({
             ]}
           >
             <View style={[styles.dialogHeader, { borderBottomColor: c.borderSubtle }]}>
-              <AppText style={[styles.dialogTitle, { color: c.text }]} numberOfLines={1}>
-                {label || placeholder || copy.placeholder}
-              </AppText>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <AppText style={[styles.dialogTitle, { color: c.text }]} numberOfLines={1}>
+                  {label || placeholder || copy.placeholder}
+                </AppText>
+                <AppText
+                  style={{
+                    ...textStart,
+                    fontSize: typography.tiny,
+                    fontFamily: normalizedValue ? fonts.bold : fonts.medium,
+                    color: normalizedValue ? c.accent : c.textMuted,
+                  }}
+                  numberOfLines={1}
+                >
+                  {formattedDisplay || copy.placeholder}
+                </AppText>
+              </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={copy.close}
@@ -254,7 +267,7 @@ export function AppDatePicker({
                 {(clearable ?? !required) && normalizedValue ? (
                   <AppButton
                     title={copy.clear}
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     onPress={() => {
                       onChange('');

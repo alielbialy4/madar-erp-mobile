@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
 import { AppButton } from './AppButton';
@@ -37,6 +37,10 @@ function parseHm(raw: string): { hour: number; minute: number } | null {
 function formatHm(hour: number, minute: number): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
+
+const SLOT_HEIGHT = 40;
+const SLOT_GAP = 4;
+const SLOT_STRIDE = SLOT_HEIGHT + SLOT_GAP;
 
 export function AppTimePicker({
   label,
@@ -92,6 +96,8 @@ export function AppTimePicker({
   const [open, setOpen] = useState(false);
   const [draftHour, setDraftHour] = useState(parsed?.hour ?? 9);
   const [draftMinute, setDraftMinute] = useState(parsed?.minute ?? 0);
+  const hourScrollRef = useRef<ScrollView>(null);
+  const minuteScrollRef = useRef<ScrollView>(null);
 
   const hours = useMemo(() => Array.from({ length: 24 }, (_, i) => i), []);
   const minutes = useMemo(() => {
@@ -112,6 +118,19 @@ export function AppTimePicker({
     setDraftMinute(parsed?.minute ?? Math.floor(now.getMinutes() / minuteStep) * minuteStep);
     setOpen(true);
   };
+
+  useEffect(() => {
+    if (!open) return;
+    const hIdx = Math.max(0, hours.indexOf(draftHour));
+    const mIdx = Math.max(0, minutes.indexOf(draftMinute));
+    const timer = setTimeout(() => {
+      hourScrollRef.current?.scrollTo({ y: Math.max(0, hIdx * SLOT_STRIDE - 80), animated: false });
+      minuteScrollRef.current?.scrollTo({ y: Math.max(0, mIdx * SLOT_STRIDE - 80), animated: false });
+    }, 35);
+    return () => clearTimeout(timer);
+    // Only center on initial sheet open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   return (
     <View style={styles.fieldWrap}>
@@ -181,7 +200,6 @@ export function AppTimePicker({
         visible={open}
         onClose={() => setOpen(false)}
         title={label || placeholder || copy.placeholder}
-        subtitle={formatHm(draftHour, draftMinute)}
         size="compact"
         scrollable={false}
         footer={
@@ -199,6 +217,18 @@ export function AppTimePicker({
               }}
             />
             <View style={styles.footerEnd}>
+              {canClear ? (
+                <AppButton
+                  title={copy.clear}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    haptics.selection();
+                    onChange('');
+                    setOpen(false);
+                  }}
+                />
+              ) : null}
               <AppButton title={copy.cancel} variant="secondary" size="sm" onPress={() => setOpen(false)} />
               <AppButton
                 title={copy.apply}
@@ -214,10 +244,32 @@ export function AppTimePicker({
           </View>
         }
       >
-        <View style={styles.columns}>
-          <View style={styles.column}>
-            <AppText style={[styles.colHeader, { color: c.textMuted }]}>{copy.hour}</AppText>
-            <ScrollView style={styles.colScroll} contentContainerStyle={styles.colContent} showsVerticalScrollIndicator={false}>
+        <View style={{ gap: spacing.md }}>
+          <View
+            style={[
+              styles.digitalDisplay,
+              { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+            ]}
+          >
+            <AppIcon name="clock" size={18} color={c.accent} weight="duotone" />
+            <AppText
+              numeric
+              translate={false}
+              style={[styles.digitalTimeText, { color: c.text }]}
+            >
+              {`\u2066${String(draftHour).padStart(2, '0')} : ${String(draftMinute).padStart(2, '0')}\u2069`}
+            </AppText>
+          </View>
+
+          <View style={styles.columns}>
+            <View style={styles.column}>
+              <AppText style={[styles.colHeader, { color: c.textMuted }]}>{copy.hour}</AppText>
+              <ScrollView
+                ref={hourScrollRef}
+                style={styles.colScroll}
+                contentContainerStyle={styles.colContent}
+                showsVerticalScrollIndicator={false}
+              >
               {hours.map((h) => {
                 const selected = h === draftHour;
                 return (
@@ -252,9 +304,14 @@ export function AppTimePicker({
             </ScrollView>
           </View>
 
-          <View style={styles.column}>
-            <AppText style={[styles.colHeader, { color: c.textMuted }]}>{copy.minute}</AppText>
-            <ScrollView style={styles.colScroll} contentContainerStyle={styles.colContent} showsVerticalScrollIndicator={false}>
+            <View style={styles.column}>
+              <AppText style={[styles.colHeader, { color: c.textMuted }]}>{copy.minute}</AppText>
+              <ScrollView
+                ref={minuteScrollRef}
+                style={styles.colScroll}
+                contentContainerStyle={styles.colContent}
+                showsVerticalScrollIndicator={false}
+              >
               {minutes.map((m) => {
                 const selected = m === draftMinute;
                 return (
@@ -286,7 +343,8 @@ export function AppTimePicker({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+              </ScrollView>
+            </View>
           </View>
         </View>
       </AppBottomSheet>
@@ -318,13 +376,30 @@ const styles = StyleSheet.create({
   triggerText: { ...textStart, flex: 1, fontSize: typography.body },
   clearBtn: { width: 28, height: 28, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   errorText: { ...textStart, fontSize: typography.tiny, fontFamily: fonts.medium },
-  columns: { ...flexRow, gap: spacing.md, maxHeight: 248 },
+  digitalDisplay: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignSelf: 'center',
+  },
+  digitalTimeText: {
+    fontSize: typography.sectionTitle,
+    fontFamily: fonts.bold,
+    fontVariant: ['tabular-nums'],
+    writingDirection: 'ltr',
+  },
+  columns: { ...flexRow, gap: spacing.md, maxHeight: 236 },
   column: { flex: 1, gap: spacing.xs },
   colHeader: { fontSize: typography.caption, fontFamily: fonts.bold, textAlign: 'center' },
-  colScroll: { maxHeight: 212 },
-  colContent: { gap: spacing.xs, paddingBottom: spacing.xs },
+  colScroll: { maxHeight: 204 },
+  colContent: { gap: SLOT_GAP, paddingBottom: spacing.xs },
   slotBtn: {
-    minHeight: 40,
+    height: SLOT_HEIGHT,
     borderRadius: radius.control,
     borderWidth: 1,
     alignItems: 'center',

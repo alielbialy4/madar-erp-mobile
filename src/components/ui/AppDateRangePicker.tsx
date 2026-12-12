@@ -320,27 +320,44 @@ export function AppDateRangePicker({
                 <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
                   {draftFrom ? (
                     <>
-                      <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
-                        {`${resolvedFromLabel}:`}
-                      </AppText>
-                      <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text }]}>
-                        {draftFrom}
-                      </AppText>
+                      <View
+                        style={[
+                          styles.draftChip,
+                          { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                        ]}
+                      >
+                        <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                          {`${resolvedFromLabel}:`}
+                        </AppText>
+                        <AppText style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                          {formatCalendarDateLabel(draftFrom, language)}
+                        </AppText>
+                      </View>
                       <AppText translate={false} style={[styles.rangeDraftText, { color: c.textCaption }]}>
-                        →
+                        {language === 'ar' ? '←' : '→'}
                       </AppText>
-                      <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
-                        {`${resolvedToLabel}:`}
-                      </AppText>
-                      {draftTo ? (
-                        <AppText numeric translate={false} style={[styles.rangeDraftText, { color: c.text }]}>
-                          {draftTo}
+                      <View
+                        style={[
+                          styles.draftChip,
+                          {
+                            backgroundColor: draftTo ? c.surfaceMuted : c.selectedSurface,
+                            borderColor: draftTo ? c.borderSubtle : c.selectedBorder,
+                          },
+                        ]}
+                      >
+                        <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                          {`${resolvedToLabel}:`}
                         </AppText>
-                      ) : (
-                        <AppText style={[styles.rangeDraftText, { color: c.accent, fontFamily: fonts.bold }]}>
-                          {`(${copy.pickEndHint})`}
-                        </AppText>
-                      )}
+                        {draftTo ? (
+                          <AppText style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                            {formatCalendarDateLabel(draftTo, language)}
+                          </AppText>
+                        ) : (
+                          <AppText style={[styles.rangeDraftText, { color: c.accent, fontFamily: fonts.bold }]}>
+                            {copy.pickEndHint}
+                          </AppText>
+                        )}
+                      </View>
                     </>
                   ) : (
                     <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
@@ -451,7 +468,7 @@ export function AppDateRangePicker({
                 {clearable && (draftFrom || draftTo) ? (
                   <AppButton
                     title={copy.clear}
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     onPress={() => {
                       setDraftFrom('');
@@ -583,6 +600,15 @@ const styles = StyleSheet.create({
     ...textStart,
     fontSize: typography.tiny,
     fontVariant: ['tabular-nums'],
+  },
+  draftChip: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.control,
+    borderWidth: 1,
   },
   closeBtn: {
     width: 34,

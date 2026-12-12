@@ -220,10 +220,9 @@ const styles = StyleSheet.create({
   actions: {
     ...flexRow,
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm + 2,
     justifyContent: 'flex-end',
     flexWrap: 'nowrap',
-    marginTop: spacing.sm,
   },
   actionsSingle: {
     justifyContent: 'flex-end',

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -12,8 +12,10 @@ import { fonts } from '@/constants/fonts';
 import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
 import { backArrowIcon } from '@/utils/rtl';
 import {
+  PosActionMenuModal,
   PosOnlineChip,
   PosShiftChip,
+  type PosMenuActionItem,
   posHeaderElevation,
   usePosHeaderBarStyle,
 } from '@/components/pos/posHeaderUi';
@@ -40,13 +42,6 @@ type Props = {
   openDrawerBusy?: boolean;
   onOpenPendingTakeaways?: () => void;
   pendingTakeawaysCount?: number;
-};
-
-type MenuAction = {
-  key: string;
-  label: string;
-  icon: string;
-  onPress?: () => void;
 };
 
 function QuickAction({
@@ -136,16 +131,28 @@ export function PosTabletTopBar({
   }, [menuOpen]);
 
   const menuActions = useMemo(() => {
-    const items: MenuAction[] = [];
+    const items: PosMenuActionItem[] = [];
     if (onCashMovement) items.push({ key: 'cash', label: L('حركة نقدية', 'Cash movement', 'Mouvement espèces'), icon: 'payments', onPress: onCashMovement });
     if (compactToolbar && onShiftSummary) {
       items.push({ key: 'summary', label: L('ملخص الوردية', 'Shift summary', 'Résumé du service'), icon: 'summarize', onPress: onShiftSummary });
     }
-    if (compactToolbar && onCloseRegisterSession) {
-      items.push({ key: 'close-register', label: L('إغلاق الصندوق', 'Close register', 'Fermer la caisse'), icon: 'point-of-sale', onPress: onCloseRegisterSession });
-    }
     if (compactToolbar && onCloseShift) {
-      items.push({ key: 'close', label: L('إغلاق الوردية', 'Close shift', 'Fermer le service'), icon: 'logout', onPress: onCloseShift });
+      items.push({
+        key: 'close',
+        label: L('إغلاق الوردية', 'Close shift', 'Fermer le service'),
+        icon: 'logout',
+        tone: 'danger',
+        onPress: onCloseShift,
+      });
+    }
+    if (compactToolbar && onCloseRegisterSession) {
+      items.push({
+        key: 'close-register',
+        label: L('إغلاق الصندوق', 'Close register', 'Fermer la caisse'),
+        icon: 'point-of-sale',
+        tone: 'danger',
+        onPress: onCloseRegisterSession,
+      });
     }
     return items;
   }, [compactToolbar, lang, onCashMovement, onCloseRegisterSession, onCloseShift, onShiftSummary]);
@@ -284,26 +291,12 @@ export function PosTabletTopBar({
         ) : null}
       </View>
 
-      <Modal visible={menuOpen} transparent animationType="none" onRequestClose={() => setMenuOpen(false)}>
-        <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
-          <View style={[styles.menuSheet, rtlDirection]}>
-            <Text style={styles.menuTitle}>{L('إجراءات إضافية', 'More actions', 'Plus d’actions')}</Text>
-            {menuActions.map((action) => (
-              <Pressable
-                key={action.key}
-                style={styles.menuRow}
-                onPress={() => {
-                  setMenuOpen(false);
-                  action.onPress?.();
-                }}
-              >
-                <AppIcon name={action.icon} size={20} color={c.accent} weight="duotone" />
-                <Text style={styles.menuRowLabel}>{action.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+      <PosActionMenuModal
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={L('إجراءات الوردية', 'Shift actions', 'Actions du service')}
+        actions={menuActions}
+      />
     </>
   );
 }
@@ -419,38 +412,5 @@ function createStyles(c: AppColors) {
       borderColor: c.surfaceHeaderBorder,
       flexShrink: 0,
     },
-    menuBackdrop: {
-      flex: 1,
-      backgroundColor: c.overlay,
-      justifyContent: 'flex-start',
-      alignItems: 'flex-end',
-      paddingTop: 64,
-      paddingHorizontal: spacing.lg,
-    },
-    menuSheet: {
-      minWidth: 220,
-      backgroundColor: c.surface,
-      borderRadius: radius.sheet,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
-      paddingVertical: spacing.sm,
-      gap: spacing.xs,
-      ...Platform.select({
-        ios: { shadowColor: c.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 24 },
-        android: { elevation: 8 },
-        default: {},
-      }),
-    },
-    menuTitle: {
-      ...textStart,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      color: c.textMuted,
-      fontSize: typography.tiny,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-    },
-    menuRow: { ...flexRow, alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-    menuRowLabel: { ...textStart, color: c.text, fontSize: typography.body, fontFamily: fonts.medium, fontWeight: '600' },
   });
 }

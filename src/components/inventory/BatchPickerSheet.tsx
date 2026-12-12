@@ -67,7 +67,7 @@ export function BatchPickerSheet({
       title="اختيار الدفعة / المتغير"
       subtitle={productName ? `أرصدة «${productName}» في المخزن المحدد` : undefined}
       size="form"
-      footer={<AppButton title="إغلاق" variant="outline" onPress={onClose} />}
+      footer={<AppButton title="إغلاق" variant="secondary" onPress={onClose} />}
     >
       <View style={{ gap: spacing.sm }}>
         {loading ? <AppLoadingState /> : null}

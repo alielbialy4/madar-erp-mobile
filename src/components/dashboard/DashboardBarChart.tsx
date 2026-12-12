@@ -8,6 +8,7 @@ import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { numberText } from '@/utils/format';
 import { DashboardSection } from './DashboardSection';
 import type { KpiTone } from './dashboardStyles';
@@ -45,94 +46,96 @@ export function DashboardBarChart({
       badge={`${data.length}`}
       badgeTone="neutral"
     >
-      <View
-        style={[
-          styles.surface,
-          { backgroundColor: c.surface, borderColor: c.borderSubtle },
-          elevation(c, 'sm'),
-        ]}
-      >
-        {data.map((item, index) => {
-          const pct = total > 0 && item.value > 0 ? (item.value / total) * 100 : 0;
-          const isTop = index === 0 && item.value > 0;
-          return (
-            <View
-              key={`${item.label}-${index}`}
-              style={[
-                styles.row,
-                index < data.length - 1 && {
-                  borderBottomColor: c.borderSubtle,
-                  borderBottomWidth: 1,
-                },
-              ]}
-            >
+      <SurfaceProvider tier="light">
+        <View
+          style={[
+            styles.surface,
+            { backgroundColor: c.surface, borderColor: c.borderSubtle },
+            elevation(c, 'sm'),
+          ]}
+        >
+          {data.map((item, index) => {
+            const pct = total > 0 && item.value > 0 ? (item.value / total) * 100 : 0;
+            const isTop = index === 0 && item.value > 0;
+            return (
               <View
+                key={`${item.label}-${index}`}
                 style={[
-                  styles.rankPill,
-                  {
-                    backgroundColor: isTop ? c.softPrimary : c.surfaceMuted,
-                    borderColor: isTop ? c.softPrimaryBorder : c.borderSubtle,
+                  styles.row,
+                  index < data.length - 1 && {
+                    borderBottomColor: c.borderSubtle,
+                    borderBottomWidth: 1,
                   },
                 ]}
               >
-                <Text
-                  numeric
-                  translate={false}
-                  style={[styles.rankText, { color: isTop ? c.accent : c.textMuted }]}
+                <View
+                  style={[
+                    styles.rankPill,
+                    {
+                      backgroundColor: isTop ? c.softPrimary : c.surfaceMuted,
+                      borderColor: isTop ? c.softPrimaryBorder : c.borderSubtle,
+                    },
+                  ]}
                 >
-                  {index + 1}
-                </Text>
-              </View>
-
-              <View style={styles.copy}>
-                <View style={styles.labelRow}>
-                  <Text style={[styles.label, { color: c.text }]} numberOfLines={1}>
-                    {item.label}
+                  <Text
+                    numeric
+                    translate={false}
+                    style={[styles.rankText, { color: isTop ? c.accent : c.textMuted }]}
+                  >
+                    {index + 1}
                   </Text>
-                  <View style={styles.valueCluster}>
-                    {pct > 0 ? (
-                      <Text
-                        numeric
-                        translate={false}
-                        style={[styles.shareText, { color: c.textMuted }]}
-                      >
-                        {`${numberText(Number(pct.toFixed(1)))}%`}
-                      </Text>
-                    ) : null}
-                    <FinancialValue
-                      amount={item.value}
-                      currency={currency}
-                      level="inline"
-                      tone={item.value < 0 ? 'negative' : 'default'}
-                      align="end"
+                </View>
+
+                <View style={styles.copy}>
+                  <View style={styles.labelRow}>
+                    <Text style={[styles.label, { color: c.text }]} numberOfLines={1}>
+                      {item.label}
+                    </Text>
+                    <View style={styles.valueCluster}>
+                      {pct > 0 ? (
+                        <Text
+                          numeric
+                          translate={false}
+                          style={[styles.shareText, { color: c.textMuted }]}
+                        >
+                          {`${numberText(Number(pct.toFixed(1)))}%`}
+                        </Text>
+                      ) : null}
+                      <FinancialValue
+                        amount={item.value}
+                        currency={currency}
+                        level="inline"
+                        tone={item.value < 0 ? 'negative' : 'default'}
+                        align="end"
+                      />
+                    </View>
+                  </View>
+
+                  <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}>
+                    <View
+                      style={[
+                        styles.fill,
+                        {
+                          width: `${Math.max(
+                            item.value !== 0 ? 4 : 0,
+                            (Math.abs(item.value) / max) * 100,
+                          )}%`,
+                          backgroundColor:
+                            item.value < 0
+                              ? c.danger
+                              : isTop
+                                ? c.chartPrimary
+                                : c.accent,
+                        },
+                      ]}
                     />
                   </View>
                 </View>
-
-                <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}>
-                  <View
-                    style={[
-                      styles.fill,
-                      {
-                        width: `${Math.max(
-                          item.value !== 0 ? 4 : 0,
-                          (Math.abs(item.value) / max) * 100,
-                        )}%`,
-                        backgroundColor:
-                          item.value < 0
-                            ? c.danger
-                            : isTop
-                              ? c.chartPrimary
-                              : c.accent,
-                      },
-                    ]}
-                  />
-                </View>
               </View>
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
+      </SurfaceProvider>
     </DashboardSection>
   );
 }

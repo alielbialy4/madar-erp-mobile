@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { AppColors } from '@/constants/colors';
 import {
+  HERO_CHIP_BG,
   HERO_CHIP_BG_SUBTLE,
   HERO_CHIP_BORDER,
   HERO_CHIP_BORDER_STRONG,
@@ -30,20 +31,20 @@ export const TOAST_ICON_CIRCLE = {
   borderColor: HERO_CHIP_BORDER_STRONG,
 } as const;
 
-export const TOAST_MESSAGE_COLOR = designColors.slate50;
-export const TOAST_ACTION_BG = HERO_CHIP_BG_SUBTLE;
+export const TOAST_MESSAGE_COLOR = designColors.white;
+export const TOAST_ACTION_BG = HERO_CHIP_BG;
 export const TOAST_ACTION_BORDER = HERO_CHIP_BORDER_STRONG;
 export const TOAST_ACTION_FG = HERO_MUTED_FG;
 
 export function toastToneStyle(c: AppColors, tone: ToastTone): { accent: string; icon: IconName } {
   switch (tone) {
     case 'success':
-      return { accent: c.success, icon: 'check-circle' };
+      return { accent: c.onDarkSuccess, icon: 'check-circle' };
     case 'error':
-      return { accent: c.danger, icon: 'error-outline' };
+      return { accent: c.onDarkDanger, icon: 'error-outline' };
     case 'warning':
-      return { accent: c.warning, icon: 'warning-amber' };
+      return { accent: c.onDarkWarning, icon: 'warning-amber' };
     default:
-      return { accent: c.info, icon: 'info-outline' };
+      return { accent: c.onDarkInfo, icon: 'info-outline' };
   }
 }

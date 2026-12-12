@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { flexRow, appWritingDirection } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
@@ -22,6 +23,7 @@ export function AppChip({
   icon?: React.ReactNode;
 }) {
   const c = useColors();
+  const s = useSurface();
 
   return (
     <Pressable
@@ -40,12 +42,18 @@ export function AppChip({
       style={({ pressed }: { pressed?: boolean }) => [
         styles.chip,
         {
-          borderColor: active ? c.primary : c.border,
+          borderColor: active
+            ? c.primary
+            : s.isDark
+              ? s.actionSecondaryBorder
+              : c.border,
           backgroundColor: active
             ? c.primary
             : pressed
-              ? c.pressedSurface
-              : c.surface,
+              ? s.pressedBg
+              : s.isDark
+                ? s.actionSecondaryBg
+                : c.surface,
         },
       ]}
     >
@@ -55,8 +63,8 @@ export function AppChip({
           fontSize: typography.controlLabel,
           lineHeight: 18,
           fontFamily: active ? fonts.bold : fonts.medium,
-          fontWeight: active ? '700' : '500',
-          color: active ? c.primaryForeground : c.textSecondary,
+          fontWeight: active ? '700' : '600',
+          color: active ? c.primaryForeground : s.textSecondary,
           writingDirection: appWritingDirection,
         }}
         numberOfLines={1}
@@ -68,7 +76,11 @@ export function AppChip({
           style={[
             styles.countPill,
             {
-              backgroundColor: active ? c.dockActivePill : c.surfaceSecondary,
+              backgroundColor: active
+                ? c.primaryPressed
+                : s.isDark
+                  ? c.surfaceSignature
+                  : c.surfaceSecondary,
             },
           ]}
         >
@@ -77,7 +89,7 @@ export function AppChip({
             style={{
               fontSize: 11,
               fontFamily: fonts.numericBold,
-              color: active ? c.onPrimary : c.textSecondary,
+              color: active ? c.primaryForeground : s.textSecondary,
             }}
           >
             {count}

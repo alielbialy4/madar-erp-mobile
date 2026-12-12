@@ -3,6 +3,7 @@ import { I18nManager, Platform, StyleSheet, TextInputProps, View } from 'react-n
 import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -39,6 +40,7 @@ export function AppInput({
   ...props
 }: Props) {
   const c = useColors();
+  const s = useSurface();
   const tx = useTu();
   const language = useLocaleStore((s) => s.language);
   const rtl = Platform.OS === 'web' ? isRtlLanguage(language) : I18nManager.isRTL;
@@ -88,9 +90,9 @@ export function AppInput({
     <View style={styles.container}>
       {label ? (
         <View style={styles.labelRow}>
-          <AppText style={[styles.label, { color: c.text }]}>{label}</AppText>
+          <AppText style={[styles.label, { color: s.text }]}>{label}</AppText>
           {required ? (
-            <AppText style={[styles.required, { color: c.danger }]} translate={false}>
+            <AppText style={[styles.required, { color: s.danger }]} translate={false}>
               *
             </AppText>
           ) : null}
@@ -100,8 +102,11 @@ export function AppInput({
       <View
         style={[
           styles.fieldShell,
-          focused && !error && { backgroundColor: c.selectedSurface, borderColor: c.selectedSurface },
-          error ? { backgroundColor: c.softDanger, borderColor: c.softDanger } : undefined,
+          focused && !error && {
+            backgroundColor: s.isDark ? c.surfaceNavyElevated : c.selectedSurface,
+            borderColor: s.isDark ? c.surfaceNavyAccent : c.selectedSurface,
+          },
+          error ? { backgroundColor: s.softDangerBg, borderColor: s.softDangerBg } : undefined,
         ]}
       >
         <View style={styles.inputWrap}>
@@ -110,14 +115,14 @@ export function AppInput({
               <AppIcon
                 name={String(prefixIcon)}
                 size={18}
-                color={error ? c.danger : focused ? c.accent : c.textCaption}
+                color={error ? s.danger : focused ? s.iconAccent : s.iconMuted}
               />
             </View>
           ) : null}
           <AppTextInput
             numeric={isDecimalPad}
             placeholder={resolvedPlaceholder}
-            placeholderTextColor={c.placeholder}
+            placeholderTextColor={s.inputPlaceholder}
             textAlign={resolvedAlign}
             onFocus={(e) => {
               setFocused(true);
@@ -131,12 +136,17 @@ export function AppInput({
               {
                 minHeight: controlHeight.input,
                 borderWidth: focused || Boolean(error) ? 1.5 : 1,
-                borderColor: error ? c.danger : focused ? c.focusRing : c.border,
+                borderColor: error ? s.danger : focused ? c.focusRing : s.inputBorder,
                 borderRadius: radius.input,
                 paddingVertical: spacing.sm + 2,
                 ...directionalPadding,
-                color: c.text,
-                backgroundColor: props.editable === false ? c.surfaceSecondary : c.surface,
+                color: s.text,
+                backgroundColor:
+                  props.editable === false
+                    ? s.isDark
+                      ? s.pressedBg
+                      : c.surfaceSecondary
+                    : s.inputBg,
                 fontSize: typography.body,
                 fontFamily: isDecimalPad ? fonts.numericMedium : fonts.medium,
                 fontVariant: isDecimalPad ? ['tabular-nums'] : undefined,
@@ -155,11 +165,11 @@ export function AppInput({
 
       {error ? (
         <View style={styles.feedbackRow}>
-          <AppIcon name="warning" size={14} color={c.danger} weight="fill" />
-          <AppText style={[styles.errorText, { color: c.danger }]}>{error}</AppText>
+          <AppIcon name="warning" size={14} color={s.danger} weight="fill" />
+          <AppText style={[styles.errorText, { color: s.danger }]}>{error}</AppText>
         </View>
       ) : helperText ? (
-        <AppText style={[styles.helperText, { color: c.textMuted }]}>{helperText}</AppText>
+        <AppText style={[styles.helperText, { color: s.textMuted }]}>{helperText}</AppText>
       ) : null}
     </View>
   );

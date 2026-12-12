@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { useLocaleStore } from '@/store/localeStore';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
@@ -85,6 +86,7 @@ export function AppCalendarGrid({
   onSelectDay,
 }: CalendarGridProps) {
   const c = useColors();
+  const s = useSurface();
   const language = useLocaleStore((s) => s.language);
   const isRtl = language === 'ar';
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -323,8 +325,8 @@ export function AppCalendarGrid({
                         }}
                         style={({ pressed }) => [
                           styles.dayBtn,
-                          isPrimaryCap && { backgroundColor: c.accent },
-                          !isPrimaryCap && isToday && { borderWidth: 1.5, borderColor: c.accent },
+                          isPrimaryCap && { backgroundColor: c.primary },
+                          !isPrimaryCap && isToday && { borderWidth: 1.5, borderColor: c.primary },
                           !isPrimaryCap && pressed && !isDisabled && { backgroundColor: c.surfaceHover },
                           !cell.inCurrentMonth && !isPrimaryCap && { opacity: 0.36 },
                           isDisabled && { opacity: 0.25 },
@@ -337,12 +339,14 @@ export function AppCalendarGrid({
                             styles.dayText,
                             {
                               color: isPrimaryCap
-                                ? c.onPrimary
+                                ? c.primaryForeground
                                 : isRangeMiddle
-                                  ? c.accent
+                                  ? s.isDark
+                                    ? c.surfaceNavyFg
+                                    : c.primary
                                   : isToday
                                     ? c.accent
-                                    : c.text,
+                                    : s.text,
                               fontWeight: isPrimaryCap || isToday ? '700' : '500',
                             },
                           ]}

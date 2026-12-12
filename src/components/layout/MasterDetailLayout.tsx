@@ -41,7 +41,7 @@ export function MasterDetailLayout({
   }
 
   return (
-    <View style={[styles.split, { backgroundColor: c.surfaceMuted }]}>
+    <View style={[styles.split, { backgroundColor: c.canvas }]}>
       <View
         style={[
           styles.master,
@@ -49,7 +49,7 @@ export function MasterDetailLayout({
             width: masterWidth,
             maxWidth: Math.min(masterWidth, Math.round(width * 0.42)),
             backgroundColor: c.background,
-            borderEndColor: c.borderSubtle,
+            borderEndColor: c.border,
           },
         ]}
       >
@@ -58,8 +58,8 @@ export function MasterDetailLayout({
       <View style={[styles.detail, { backgroundColor: c.background }]}>
         {detail ?? (
           <View style={styles.empty}>
-            <View style={[styles.emptyIconWell, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-              <AppIcon name="touch-app" size={24} color={c.accent} weight="duotone" />
+            <View style={[styles.emptyIconWell, { backgroundColor: c.surfaceNavy, borderColor: c.surfaceNavyBorder }]}>
+              <AppIcon name="touch-app" size={24} color={c.surfaceNavyFg} weight="duotone" />
             </View>
             <AppText align="center" style={[styles.emptyTitle, { color: c.text }]}>{emptyTitle}</AppText>
             <AppText align="center" style={[styles.emptyMessage, { color: c.textMuted }]}>{emptyMessage}</AppText>

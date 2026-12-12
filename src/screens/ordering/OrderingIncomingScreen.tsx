@@ -631,7 +631,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
             {selected.sale_id ? (
               <AppButton
                 title={`${tx('عرض الفاتورة')} #${selected.sale_id}`}
-                variant="outline"
+                variant="secondary"
                 onPress={() => {
                   const sid = Number(selected.sale_id);
                   setSelected(null);
@@ -710,7 +710,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                           {selected.fulfillment_status === 'ready' ? (
                             <AppButton
                               title={tx('خرج للتوصيل')}
-                              variant="outline"
+                              variant="primary"
                               disabled={busy}
                               onPress={() =>
                                 void runSimpleAction(
@@ -732,7 +732,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
                       ) : selected.channel === 'pickup' && selected.fulfillment_status === 'ready' ? (
                         <AppButton
                           title={tx('تم الاستلام')}
-                          variant="outline"
+                          variant="primary"
                           disabled={busy}
                           onPress={() =>
                             void runSimpleAction(() => orderingAPI.markCollected(selected.id), 'تم تأكيد استلام الطلب')

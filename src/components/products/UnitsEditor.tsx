@@ -96,7 +96,7 @@ export function UnitsEditor({ value, onChange, embedded }: Props) {
             onValueChange={(is_base) => update(index, { is_base })}
           />
           {rows.length > 1 ? (
-            <AppButton title="حذف الوحدة" size="sm" variant="outline" onPress={() => removeRow(index)} />
+            <AppButton title="حذف الوحدة" size="sm" variant="dangerGhost" onPress={() => removeRow(index)} />
           ) : null}
         </View>
       ))}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider, type SurfaceTier } from '@/providers/SurfaceContext';
 import { elevation } from '@/constants/elevation';
 import { radius, spacing } from '@/constants/spacing';
 
@@ -9,7 +10,7 @@ type Props = {
   elevated?: boolean;
   padded?: boolean;
   bordered?: boolean;
-  variant?: 'default' | 'secondary' | 'signature';
+  variant?: 'default' | 'secondary' | 'signature' | 'navy' | 'navyElevated' | 'light';
   style?: ViewStyle;
 };
 
@@ -23,12 +24,33 @@ export function MadarSurface({
 }: Props) {
   const c = useColors();
   const isSignature = variant === 'signature';
+  const isNavy = variant === 'navy';
+  const isNavyElevated = variant === 'navyElevated';
+  const tier: SurfaceTier = isSignature
+    ? 'signature'
+    : isNavy
+      ? 'navy'
+      : isNavyElevated
+        ? 'navyElevated'
+        : variant === 'secondary'
+          ? 'lightSubtle'
+          : 'light';
+
   const bg = isSignature
     ? c.surfaceSignature
-    : variant === 'secondary' || elevated
-      ? c.surfaceSecondary
-      : c.surface;
-  const borderCol = isSignature ? c.surfaceSignatureBorder : c.borderSubtle;
+    : isNavy
+      ? c.surfaceNavy
+      : isNavyElevated
+        ? c.surfaceNavyElevated
+        : variant === 'secondary' || elevated
+          ? c.surfaceSecondary
+          : c.surface;
+
+  const borderCol = isSignature
+    ? c.surfaceSignatureBorder
+    : isNavy || isNavyElevated
+      ? c.surfaceNavyBorder
+      : c.borderSubtle;
 
   return (
     <View
@@ -41,11 +63,11 @@ export function MadarSurface({
           padding: padded ? spacing.lg : 0,
           overflow: 'hidden',
         },
-        !elevated && bordered ? elevation(c, isSignature ? 'md' : 'sm') : undefined,
+        !elevated && bordered ? elevation(c, isSignature || isNavy ? 'md' : 'sm') : undefined,
         style,
       ]}
     >
-      {children}
+      <SurfaceProvider tier={tier}>{children}</SurfaceProvider>
     </View>
   );
 }

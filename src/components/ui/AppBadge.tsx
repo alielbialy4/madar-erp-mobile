@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { radius, spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
@@ -22,26 +23,38 @@ export type AppBadgeProps = {
  * MADAR SIGNATURE Unified Status Badge
  * Restrained semantic surfaces with optional status dot or icon for non-color-only clarity.
  */
-export function AppBadge({ label, tone = 'default', dot = false, solid = false, icon }: AppBadgeProps) {
+export function AppBadge({ label, tone = 'default', dot = false, solid, icon }: AppBadgeProps) {
   const c = useColors();
-  const toneStyles: Record<BadgeTone, { bg: string; fg: string; border: string; dotColor: string }> = solid
+  const s = useSurface();
+  const useSolid = solid ?? s.isDark;
+  const toneStyles: Record<BadgeTone, { bg: string; fg: string; border: string; dotColor: string }> = useSolid
     ? {
-        default: { bg: c.primary, fg: c.primaryForeground, border: c.primary, dotColor: c.primaryForeground },
-        neutral: { bg: c.actionSecondaryBg, fg: c.text, border: c.border, dotColor: c.textMuted },
-        success: { bg: c.success, fg: c.onPrimary, border: c.success, dotColor: c.onPrimary },
-        warning: { bg: c.warning, fg: c.onPrimary, border: c.warning, dotColor: c.onPrimary },
-        danger: { bg: c.danger, fg: c.onPrimary, border: c.danger, dotColor: c.onPrimary },
-        info: { bg: c.info, fg: c.onPrimary, border: c.info, dotColor: c.onPrimary },
-        outline: { bg: 'transparent', fg: c.text, border: c.borderStrong, dotColor: c.textMuted },
+        default: { bg: c.solidInfo, fg: c.primaryForeground, border: c.solidInfo, dotColor: c.iceBlue },
+        neutral: {
+          bg: s.isDark ? c.surfaceNavyElevated : c.actionSecondaryBg,
+          fg: c.primaryForeground,
+          border: s.isDark ? c.actionDarkSecondaryBorder : c.actionSecondaryBg,
+          dotColor: c.iceSilver,
+        },
+        success: { bg: c.solidSuccess, fg: c.primaryForeground, border: c.solidSuccess, dotColor: c.onDarkSuccess },
+        warning: { bg: c.solidWarning, fg: c.primaryForeground, border: c.solidWarning, dotColor: c.onDarkWarning },
+        danger: { bg: c.solidDanger, fg: c.primaryForeground, border: c.solidDanger, dotColor: c.onDarkDanger },
+        info: { bg: c.solidInfo, fg: c.primaryForeground, border: c.solidInfo, dotColor: c.iceBlue },
+        outline: {
+          bg: 'transparent',
+          fg: s.text,
+          border: s.isDark ? c.actionDarkSecondaryBorder : c.borderStrong,
+          dotColor: s.textSecondary,
+        },
       }
     : {
-        default: { bg: c.softPrimary, fg: c.accent, border: c.softPrimaryBorder, dotColor: c.accent },
-        neutral: { bg: c.softNeutral, fg: c.textSecondary, border: c.softNeutralBorder, dotColor: c.textMuted },
-        success: { bg: c.softSuccess, fg: c.success, border: c.softSuccessBorder, dotColor: c.success },
-        warning: { bg: c.softWarning, fg: c.warning, border: c.softWarningBorder, dotColor: c.warning },
-        danger: { bg: c.softDanger, fg: c.danger, border: c.softDangerBorder, dotColor: c.danger },
-        info: { bg: c.softInfo, fg: c.info, border: c.softInfoBorder, dotColor: c.info },
-        outline: { bg: 'transparent', fg: c.text, border: c.borderStrong, dotColor: c.textMuted },
+        default: { bg: s.softInfoBg, fg: s.softInfoFg, border: s.softInfoBorder, dotColor: s.info },
+        neutral: { bg: s.softNeutralBg, fg: s.softNeutralFg, border: s.softNeutralBorder, dotColor: s.textMuted },
+        success: { bg: s.softSuccessBg, fg: s.softSuccessFg, border: s.softSuccessBorder, dotColor: s.success },
+        warning: { bg: s.softWarningBg, fg: s.softWarningFg, border: s.softWarningBorder, dotColor: s.warning },
+        danger: { bg: s.softDangerBg, fg: s.softDangerFg, border: s.softDangerBorder, dotColor: s.danger },
+        info: { bg: s.softInfoBg, fg: s.softInfoFg, border: s.softInfoBorder, dotColor: s.info },
+        outline: { bg: 'transparent', fg: s.text, border: c.borderStrong, dotColor: s.textMuted },
       };
 
   const t = toneStyles[tone];

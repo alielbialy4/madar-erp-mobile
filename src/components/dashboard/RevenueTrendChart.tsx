@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { useLocaleStore } from '@/store/localeStore';
 import { normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { contentAreaRtl, flexRow, isRtl, textLtr, textStart } from '@/constants/layout';
@@ -65,8 +66,12 @@ function visibleLabelIndices(count: number, step: number): Set<number> {
   if (count <= 0) return new Set();
   const indices = new Set<number>();
   indices.add(0);
-  for (let i = step; i < count; i += step) indices.add(i);
-  if (count > 1) indices.add(count - 1);
+  const lastIndex = count - 1;
+  const minGapToLast = step <= 1 ? 1 : Math.max(2, Math.ceil(step * 0.5));
+  for (let i = step; i < lastIndex; i += step) {
+    if (lastIndex - i >= minGapToLast) indices.add(i);
+  }
+  if (count > 1) indices.add(lastIndex);
   return indices;
 }
 
@@ -185,12 +190,21 @@ export function RevenueTrendChart({
   const pointCount = Math.max(values.length, 1);
   const chartHeight = compact ? 140 : isPortrait ? 156 : 180;
   const yAxisWidth = isPortrait ? 50 : 46;
-  const availablePlotWidth = Math.max(containerWidth - yAxisWidth - spacing.xs, 0);
-  const minSlotWidth = compact ? 24 : 28;
+  const edgePadding = spacing.lg;
+  const availablePlotWidth = Math.max(containerWidth - yAxisWidth - spacing.xs - edgePadding * 2, 0);
+  const minSlotWidth = variant === 'line' ? 10 : compact ? 22 : 24;
   const fittedSlotWidth = availablePlotWidth > 0 ? availablePlotWidth / pointCount : minSlotWidth;
-  const slotWidth = pointCount <= 14 ? Math.max(minSlotWidth, fittedSlotWidth) : minSlotWidth;
-  const barWidth = Math.max(10, Math.min(compact ? 16 : 20, slotWidth * 0.56));
-  const labelStep = labelStepForCount(pointCount, compact);
+  const fitAllPoints =
+    availablePlotWidth > 0 &&
+    (variant === 'line' ? pointCount <= 45 && fittedSlotWidth >= 6 : pointCount <= 14 || fittedSlotWidth >= minSlotWidth);
+  const slotWidth = fitAllPoints ? fittedSlotWidth : Math.max(minSlotWidth, fittedSlotWidth);
+  const barWidth = Math.max(8, Math.min(compact ? 16 : 20, slotWidth * 0.56));
+  const maxVisibleLabels = availablePlotWidth > 0 ? Math.max(3, Math.floor(availablePlotWidth / (compact ? 56 : 50))) : 5;
+  const baseStep = labelStepForCount(pointCount, compact);
+  const labelStep =
+    fitAllPoints && pointCount > maxVisibleLabels
+      ? Math.max(baseStep, Math.ceil((pointCount - 1) / (maxVisibleLabels - 1)))
+      : baseStep;
   const labeledIndices = useMemo(() => visibleLabelIndices(pointCount, labelStep), [pointCount, labelStep]);
   const plotWidth = Math.max(pointCount * slotWidth, availablePlotWidth);
   const scrollable = plotWidth > availablePlotWidth + 1;
@@ -323,87 +337,89 @@ export function RevenueTrendChart({
         badge={badge ?? `${days.length} يوم`}
         badgeTone="info"
       >
-        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-          {empty ? (
-            <View style={styles.empty}>
-              <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد بيانات اتجاه للعرض</Text>
-              <Text style={[styles.emptyText, { color: c.textMuted }]}>ستظهر الإيرادات عند تسجيل مبيعات.</Text>
-            </View>
-          ) : (
-            <>
-              {selectedIdx != null && values[selectedIdx] != null ? (
-                <View
-                  style={[
-                    styles.tooltipPill,
-                    { backgroundColor: c.selectedSurface, borderColor: c.selectedBorder },
-                  ]}
-                >
-                  <Text style={[styles.tooltipDate, { color: c.accent }]}>
-                    {formatAxisRangeLabel(days[selectedIdx] ?? '', language)}
-                  </Text>
-                  <FooterValue value={values[selectedIdx]} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
-                </View>
-              ) : null}
-              <View style={styles.chartShell} onLayout={onLayout}>
-                <View style={[styles.chartRow, contentAreaRtl]}>
-                  <View style={[styles.yAxis, { width: yAxisWidth, height: chartHeight }]}>
-                    {yTicks.map((tick) =>
-                      valueKind === 'qty' ? (
-                        <Text
-                          key={`y-${tick}`}
-                          numeric
-                          style={{
-                            fontSize: typography.micro,
-                            fontFamily: fonts.bold,
-                            color: c.textCaption,
-                            ...textLtr,
-                          }}
-                        >
-                          {formatCompactAmount(tick)}
-                        </Text>
-                      ) : (
-                        <CurrencyAmount
-                          key={`y-${tick}`}
-                          value={tick}
-                          compact
-                          color={c.textCaption}
-                          mutedColor={c.textCaption}
-                        />
-                      ),
+        <SurfaceProvider tier="light">
+          <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+            {empty ? (
+              <View style={styles.empty}>
+                <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد بيانات اتجاه للعرض</Text>
+                <Text style={[styles.emptyText, { color: c.textMuted }]}>ستظهر الإيرادات عند تسجيل مبيعات.</Text>
+              </View>
+            ) : (
+              <>
+                {selectedIdx != null && values[selectedIdx] != null ? (
+                  <View
+                    style={[
+                      styles.tooltipPill,
+                      { backgroundColor: c.selectedSurface, borderColor: c.selectedBorder },
+                    ]}
+                  >
+                    <Text style={[styles.tooltipDate, { color: c.accent }]}>
+                      {formatAxisRangeLabel(days[selectedIdx] ?? '', language)}
+                    </Text>
+                    <FooterValue value={values[selectedIdx]} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
+                  </View>
+                ) : null}
+                <View style={styles.chartShell} onLayout={onLayout}>
+                  <View style={[styles.chartRow, contentAreaRtl]}>
+                    <View style={[styles.yAxis, { width: yAxisWidth, height: chartHeight }]}>
+                      {yTicks.map((tick) =>
+                        valueKind === 'qty' ? (
+                          <Text
+                            key={`y-${tick}`}
+                            numeric
+                            style={{
+                              fontSize: typography.micro,
+                              fontFamily: fonts.bold,
+                              color: c.textCaption,
+                              ...textLtr,
+                            }}
+                          >
+                            {formatCompactAmount(tick)}
+                          </Text>
+                        ) : (
+                          <CurrencyAmount
+                            key={`y-${tick}`}
+                            value={tick}
+                            compact
+                            color={c.textCaption}
+                            mutedColor={c.textCaption}
+                          />
+                        ),
+                      )}
+                    </View>
+                    {scrollable ? (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.plotScroll}
+                        contentContainerStyle={styles.plotScrollContent}
+                      >
+                        {plot}
+                      </ScrollView>
+                    ) : (
+                      <View style={styles.plotScroll}>{plot}</View>
                     )}
                   </View>
-                  {scrollable ? (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      style={styles.plotScroll}
-                      contentContainerStyle={styles.plotScrollContent}
-                    >
-                      {plot}
-                    </ScrollView>
-                  ) : (
-                    <View style={styles.plotScroll}>{plot}</View>
-                  )}
                 </View>
-              </View>
-              {dateRangeLabel ? (
-                <Text translate={false} style={[styles.rangeHint, { color: c.textMuted }]}>{dateRangeLabel}</Text>
-              ) : null}
-              <View style={[styles.footer, { borderTopColor: c.borderSubtle }]}>
-                <View style={styles.footerItem}>
-                  <Text style={[styles.footerLabel, { color: c.textMuted }]}>الإجمالي</Text>
-                  <FooterValue value={total} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
+                {dateRangeLabel ? (
+                  <Text translate={false} style={[styles.rangeHint, { color: c.textMuted }]}>{dateRangeLabel}</Text>
+                ) : null}
+                <View style={[styles.footer, { borderTopColor: c.borderSubtle }]}>
+                  <View style={styles.footerItem}>
+                    <Text style={[styles.footerLabel, { color: c.textMuted }]}>الإجمالي</Text>
+                    <FooterValue value={total} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
+                  </View>
+                  <View style={[styles.footerDivider, { backgroundColor: c.borderSubtle }]} />
+                  <View style={styles.footerItem}>
+                    <Text style={[styles.footerLabel, { color: c.textMuted }]}>أعلى يوم</Text>
+                    <FooterValue value={peak} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
+                  </View>
                 </View>
-                <View style={[styles.footerDivider, { backgroundColor: c.borderSubtle }]} />
-                <View style={styles.footerItem}>
-                  <Text style={[styles.footerLabel, { color: c.textMuted }]}>أعلى يوم</Text>
-                  <FooterValue value={peak} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
-                </View>
-              </View>
-              {sparseHint ? <Text style={[styles.sparseHint, { color: c.textMuted }]}>{sparseHint}</Text> : null}
-            </>
-          )}
-        </View>
+                {sparseHint ? <Text style={[styles.sparseHint, { color: c.textMuted }]}>{sparseHint}</Text> : null}
+              </>
+            )}
+          </View>
+        </SurfaceProvider>
       </DashboardSection>
     </View>
   );
@@ -453,7 +469,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   plotScrollContent: {
-    paddingEnd: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
   plotWrap: {
     minWidth: 0,
@@ -500,12 +516,13 @@ const styles = StyleSheet.create({
   dateSlot: {
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingHorizontal: 1,
+    paddingHorizontal: 2,
+    overflow: 'visible',
   },
   dateStack: {
     alignItems: 'center',
     gap: 1,
-    minWidth: 32,
+    minWidth: 36,
   },
   dateDay: {
     ...textLtr,

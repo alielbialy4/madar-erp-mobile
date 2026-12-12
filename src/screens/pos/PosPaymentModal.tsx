@@ -787,7 +787,7 @@ export function PosPaymentModal({
                   </View>
                 ))}
               </View>
-              <AppButton title="إضافة خط دفع" variant="outline" size="sm" onPress={addSplitLine} fullWidth />
+              <AppButton title="إضافة خط دفع" variant="secondary" size="sm" onPress={addSplitLine} fullWidth />
             </>
           )}
         </View>
@@ -1094,7 +1094,7 @@ export function PosPaymentModal({
                     <View style={{ paddingTop: 22 }}>
                       <AppButton
                         title="تحقق"
-                        variant="outline"
+                        variant="secondary"
                         onPress={onValidateGiftCard}
                         disabled={!giftCardCode.trim()}
                         size="sm"
@@ -1232,7 +1232,7 @@ export function PosPaymentModal({
                       <View style={{ paddingTop: 22 }}>
                         <AppButton
                           title="تحقق"
-                          variant="outline"
+                          variant="secondary"
                           onPress={onValidateCoupon}
                           disabled={!couponCode.trim()}
                           size="sm"

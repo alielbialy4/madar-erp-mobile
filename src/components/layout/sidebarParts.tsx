@@ -92,7 +92,7 @@ export function SidebarNavItem({
         <AppIcon
           name={icon}
           size={nested ? 15 : 18}
-          color={active ? accent : muted}
+          color={active ? (nested ? accent : fg) : muted}
           weight={active ? 'fill' : 'regular'}
         />
       </View>

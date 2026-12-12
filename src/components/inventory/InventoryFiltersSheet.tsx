@@ -54,7 +54,7 @@ export function InventoryFiltersSheet({
       size="form"
       footer={
         <View style={{ ...flexRow, gap: spacing.sm }}>
-          <AppButton title="مسح الفلاتر" variant="outline" onPress={handleClear} style={{ flex: 1 }} />
+          <AppButton title="مسح الفلاتر" variant="secondary" onPress={handleClear} style={{ flex: 1 }} />
           <AppButton
             title="تطبيق الفلاتر"
             onPress={() => {

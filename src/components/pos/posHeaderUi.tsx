@@ -30,12 +30,12 @@ export function PosBranchMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
         borderRadius: radius.control,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: c.surface,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: c.border,
+        backgroundColor: c.surfaceHeaderControlBg,
+        borderWidth: 1,
+        borderColor: c.surfaceHeaderBorder,
       }}
     >
-      <AppIcon name="storefront" size={icon} color={c.text} />
+      <AppIcon name="storefront" size={icon} color={c.surfaceHeaderFg} />
     </View>
   );
 }
@@ -107,7 +107,7 @@ export function usePosHeaderBarStyle() {
         bar: {
           backgroundColor: c.surfaceHeader ?? c.surface,
           borderBottomWidth: 1,
-          borderBottomColor: c.borderSubtle,
+          borderBottomColor: c.surfaceHeaderBorder,
           paddingHorizontal: spacing.md,
           paddingTop: spacing.sm,
           paddingBottom: spacing.sm,
@@ -119,7 +119,7 @@ export function usePosHeaderBarStyle() {
           fontSize: typography.caption,
           fontFamily: fonts.bold,
           fontWeight: '700',
-          color: c.textCaption,
+          color: c.surfaceHeaderMuted,
           letterSpacing: 0.3,
         },
         branchName: {
@@ -127,13 +127,13 @@ export function usePosHeaderBarStyle() {
           fontSize: typography.body,
           fontFamily: fonts.extraBold,
           fontWeight: '800',
-          color: c.text,
+          color: c.surfaceHeaderFg,
         },
         meta: {
           ...textStart,
           fontSize: typography.tiny,
           fontFamily: fonts.medium,
-          color: c.textMuted,
+          color: c.surfaceHeaderMuted,
         },
       }),
     [c],

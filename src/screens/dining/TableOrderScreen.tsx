@@ -19,6 +19,7 @@ import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { extractArray } from '@/utils/data';
+import { tableStatusLabel, tableStatusTone } from '@/utils/diningTableStatus';
 import { money, normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { availablePaymentAccounts, buildCanonicalPaymentLine, defaultPaymentAccount, resolvePosCashTarget } from '@/utils/paymentAccounts';
 import { removeTableCartEntry } from '@/services/pos/tableCarts';
@@ -545,8 +546,8 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
                 secondary={`السعة: ${item.capacity ?? '—'}`}
                 status={
                   <AppBadge
-                    label={item.status === 'available' ? 'فارغة' : item.status === 'occupied' ? 'مزدحمة' : String(item.status ?? '—')}
-                    tone={item.status === 'available' ? 'success' : item.status === 'occupied' ? 'warning' : 'default'}
+                    label={tableStatusLabel(item.status)}
+                    tone={tableStatusTone(item.status)}
                     dot
                   />
                 }

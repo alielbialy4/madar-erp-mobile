@@ -5,6 +5,7 @@ import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { tu } from '@/i18n/tu';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { elevation } from '@/constants/elevation';
 import { motion } from '@/constants/motion';
@@ -68,6 +69,7 @@ export function AppButton({
   allowRapidPress = false,
 }: Props) {
   const c = useColors();
+  const s = useSurface();
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const lastPressAtRef = useRef(0);
@@ -107,73 +109,85 @@ export function AppButton({
   }, [allowRapidPress, isDisabled, onPress, variant]);
 
   const isSolidVariant =
-    variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'success';
+    variant === 'primary' ||
+    variant === 'accent' ||
+    variant === 'danger' ||
+    variant === 'success' ||
+    variant === 'secondary';
 
   const backgroundColor =
     disabled && !loading
-      ? variant === 'ghost'
+      ? variant === 'ghost' || variant === 'dangerGhost'
         ? 'transparent'
-        : c.disabledBg
+        : s.isDark
+          ? c.surfaceNavyElevated
+          : c.disabledBg
       : loading && isSolidVariant
         ? variant === 'danger'
-          ? c.danger
+          ? c.solidDanger
           : variant === 'success'
-            ? c.success
-            : variant === 'accent'
-              ? c.accent
+            ? c.solidSuccess
+            : variant === 'secondary'
+              ? s.actionSecondaryBg
               : c.primary
-        : variant === 'primary'
+        : variant === 'primary' || variant === 'accent'
           ? c.primary
-          : variant === 'accent'
-            ? c.accent
-            : variant === 'danger'
-              ? c.danger
-              : variant === 'success'
-                ? c.success
-                : variant === 'secondary'
-                  ? c.actionSecondaryBg
-                  : variant === 'outline'
-                    ? c.surfaceElevated
-                    : variant === 'dangerGhost'
-                      ? c.softDanger
-                      : 'transparent';
+          : variant === 'danger'
+            ? c.solidDanger
+            : variant === 'success'
+              ? c.solidSuccess
+              : variant === 'secondary'
+                ? s.actionSecondaryBg
+                : variant === 'outline'
+                  ? s.isDark
+                    ? s.actionSecondaryBg
+                    : c.surfaceElevated
+                  : variant === 'dangerGhost'
+                    ? s.softDangerBg
+                    : 'transparent';
 
   const pressedBackgroundColor =
-    variant === 'primary'
+    variant === 'primary' || variant === 'accent'
       ? c.primaryPressed
-      : variant === 'accent'
-        ? c.accentPressed
-        : variant === 'secondary'
-          ? c.actionSecondaryPressed
-          : variant === 'outline'
-            ? c.actionSecondaryBg
-            : variant === 'ghost'
-              ? c.actionSecondaryBg
+      : variant === 'secondary'
+        ? s.actionSecondaryPressed
+        : variant === 'outline'
+          ? s.pressedBg
+          : variant === 'ghost'
+            ? s.isDark
+              ? c.surfaceNavyElevated
+              : c.softPrimary
+            : variant === 'dangerGhost'
+              ? s.softDangerBg
               : backgroundColor;
 
   const foregroundColor =
     disabled && !loading
-      ? c.disabledFg
-      : variant === 'primary'
+      ? s.isDark
+        ? c.surfaceNavyMutedFg
+        : c.disabledFg
+      : variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'success'
         ? c.primaryForeground
-        : variant === 'accent' || variant === 'danger' || variant === 'success'
-          ? c.onPrimary
-          : variant === 'secondary'
-            ? c.actionSecondaryFg
-            : variant === 'dangerGhost'
-              ? c.danger
-              : variant === 'ghost'
-                ? c.accent
-                : c.text;
+        : variant === 'secondary'
+          ? s.actionSecondaryFg
+          : variant === 'dangerGhost'
+            ? s.danger
+            : variant === 'ghost'
+              ? s.iconAccent
+              : s.text;
 
   const borderColor =
     disabled && !loading && variant !== 'ghost'
-      ? c.borderSubtle
+      ? s.divider
       : variant === 'outline'
-        ? c.borderStrong
-        : variant === 'dangerGhost'
-          ? c.softDangerBorder
-          : 'transparent';
+        ? s.isDark
+          ? s.actionSecondaryBorder
+          : c.borderStrong
+        : variant === 'secondary' && s.isDark
+          ? s.actionSecondaryBorder
+          : variant === 'dangerGhost'
+            ? s.softDangerBorder
+            : 'transparent';
 
   const hasShadow =
     !isDisabled &&

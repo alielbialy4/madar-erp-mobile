@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { normalizeCurrencyLabel } from '@/utils/format';
 import { textLtr, flexRow } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
@@ -45,6 +46,7 @@ export function FinancialValue({
   style,
 }: FinancialValueProps) {
   const c = useColors();
+  const s = useSurface();
   const { width } = useWindowDimensions();
 
   const isUnavailable =
@@ -71,18 +73,18 @@ export function FinancialValue({
         : 'default';
 
   const color = isUnavailable
-    ? (inverse ? c.surfaceSignatureMuted : c.textMuted)
+    ? (inverse ? c.surfaceSignatureMuted : s.textMuted)
     : autoTone === 'positive'
-      ? c.financialInflow
+      ? inverse ? c.onDarkSuccess : s.inflow
       : autoTone === 'negative'
-        ? c.financialOutflow
+        ? inverse ? c.onDarkDanger : s.outflow
         : autoTone === 'muted'
-          ? (inverse ? c.surfaceSignatureMuted : c.textMuted)
+          ? (inverse ? c.surfaceSignatureMuted : s.textMuted)
           : autoTone === 'accent'
-            ? c.accent
+            ? (inverse ? c.surfaceNavyAccent : s.iconAccent)
             : inverse
               ? c.surfaceSignatureFg
-              : c.text;
+              : s.text;
 
   const signPrefix =
     prefix !== undefined
@@ -154,8 +156,8 @@ export function FinancialValue({
               color: inverse
                 ? c.surfaceSignatureMuted
                 : autoTone === 'muted'
-                  ? c.textCaption
-                  : c.textMuted,
+                  ? s.textMuted
+                  : s.textSecondary,
               fontSize: currencySize,
               fontFamily: fonts.bold,
               flexShrink: 0,

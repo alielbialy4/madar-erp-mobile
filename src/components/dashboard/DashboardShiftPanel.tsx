@@ -5,6 +5,7 @@ import { AppBadge, AppButton, AppIcon } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
 import { FinancialValue } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { dateText } from '@/utils/format';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
 import { elevation } from '@/constants/elevation';

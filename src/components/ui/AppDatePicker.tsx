@@ -6,6 +6,7 @@ import { AppButton } from './AppButton';
 import { AppCalendarGrid } from './AppCalendarGrid';
 import { RtlModalRoot } from '@/components/layout/RtlModalRoot';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { useLocaleStore } from '@/store/localeStore';
 import { elevation } from '@/constants/elevation';
 import { fonts } from '@/constants/fonts';
@@ -51,6 +52,7 @@ export function AppDatePicker({
   clearable,
 }: AppDatePickerProps) {
   const c = useColors();
+  const s = useSurface();
   const language = useLocaleStore((s) => s.language);
   const { width } = useWindowDimensions();
   const isCompact = width < 640;
@@ -150,8 +152,16 @@ export function AppDatePicker({
         style={[
           styles.triggerShell,
           {
-            backgroundColor: disabled ? c.surfaceMuted : c.surface,
-            borderColor: error ? c.danger : open ? c.focusRing : normalizedValue ? c.softPrimaryBorder : c.border,
+            backgroundColor: disabled ? (s.isDark ? s.pressedBg : c.surfaceMuted) : s.inputBg,
+            borderColor: error
+              ? s.danger
+              : open
+                ? c.focusRing
+                : normalizedValue
+                  ? s.isDark
+                    ? c.surfaceNavyAccent
+                    : c.softPrimaryBorder
+                  : s.inputBorder,
             opacity: disabled ? 0.6 : 1,
           },
           open && { borderWidth: 1.5 },
@@ -165,13 +175,13 @@ export function AppDatePicker({
           onPress={openPicker}
           style={styles.triggerMain}
         >
-          <AppIcon name="calendar-month" size={17} color={normalizedValue ? c.accent : c.textMuted} />
+          <AppIcon name="calendar-month" size={17} color={normalizedValue ? s.iconAccent : s.iconMuted} />
           <AppText
             numberOfLines={1}
             style={[
               styles.triggerText,
               {
-                color: normalizedValue ? c.text : c.placeholder,
+                color: normalizedValue ? s.text : s.inputPlaceholder,
                 fontFamily: normalizedValue ? fonts.bold : fonts.medium,
               },
             ]}
@@ -191,15 +201,15 @@ export function AppDatePicker({
             }}
             style={({ pressed }) => [
               styles.clearBtn,
-              pressed && { backgroundColor: c.surfaceHover },
+              pressed && { backgroundColor: s.pressedBg },
             ]}
           >
-            <AppIcon name="close" size={14} color={c.textMuted} />
+            <AppIcon name="close" size={14} color={s.iconMuted} />
           </Pressable>
         ) : null}
       </View>
 
-      {error ? <AppText style={[styles.errorText, { color: c.danger }]}>{error}</AppText> : null}
+      {error ? <AppText style={[styles.errorText, { color: s.danger }]}>{error}</AppText> : null}
 
       <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)}>
         <RtlModalRoot style={StyleSheet.flatten([styles.modalRoot, isCompact ? styles.modalRootBottom : styles.modalRootCenter])}>
@@ -215,9 +225,17 @@ export function AppDatePicker({
               elevation(c, 'xl'),
             ]}
           >
-            <View style={[styles.dialogHeader, { borderBottomColor: c.borderSubtle }]}>
+            <View
+              style={[
+                styles.dialogHeader,
+                {
+                  backgroundColor: c.surfaceSignature,
+                  borderBottomColor: c.surfaceSignatureBorder,
+                },
+              ]}
+            >
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <AppText style={[styles.dialogTitle, { color: c.text }]} numberOfLines={1}>
+                <AppText style={[styles.dialogTitle, { color: c.surfaceSignatureFg }]} numberOfLines={1}>
                   {label || placeholder || copy.placeholder}
                 </AppText>
                 <AppText
@@ -225,7 +243,7 @@ export function AppDatePicker({
                     ...textStart,
                     fontSize: typography.tiny,
                     fontFamily: normalizedValue ? fonts.bold : fonts.medium,
-                    color: normalizedValue ? c.accent : c.textMuted,
+                    color: normalizedValue ? c.surfaceNavyAccent : c.surfaceSignatureMuted,
                   }}
                   numberOfLines={1}
                 >
@@ -236,9 +254,9 @@ export function AppDatePicker({
                 accessibilityRole="button"
                 accessibilityLabel={copy.close}
                 onPress={() => setOpen(false)}
-                style={[styles.closeIconBtn, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
+                style={[styles.closeIconBtn, { backgroundColor: c.surfaceNavyElevated, borderColor: c.surfaceNavyBorder }]}
               >
-                <AppIcon name="close" size={16} color={c.textMuted} />
+                <AppIcon name="close" size={16} color={c.surfaceSignatureFg} />
               </Pressable>
             </View>
 

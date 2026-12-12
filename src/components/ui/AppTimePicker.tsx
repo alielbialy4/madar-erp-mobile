@@ -5,6 +5,7 @@ import { AppButton } from './AppButton';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { useLocaleStore } from '@/store/localeStore';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -54,6 +55,7 @@ export function AppTimePicker({
   minuteStep = 5,
 }: AppTimePickerProps) {
   const c = useColors();
+  const s = useSurface();
   const language = useLocaleStore((s) => s.language);
   const parsed = useMemo(() => parseHm(value), [value]);
   const normalizedValue = parsed ? formatHm(parsed.hour, parsed.minute) : '';
@@ -149,8 +151,16 @@ export function AppTimePicker({
         style={[
           styles.triggerShell,
           {
-            backgroundColor: disabled ? c.surfaceMuted : c.surface,
-            borderColor: error ? c.danger : open ? c.focusRing : normalizedValue ? c.softPrimaryBorder : c.border,
+            backgroundColor: disabled ? (s.isDark ? s.pressedBg : c.surfaceMuted) : s.inputBg,
+            borderColor: error
+              ? s.danger
+              : open
+                ? c.focusRing
+                : normalizedValue
+                  ? s.isDark
+                    ? c.surfaceNavyAccent
+                    : c.softPrimaryBorder
+                  : s.inputBorder,
             opacity: disabled ? 0.6 : 1,
           },
           open && { borderWidth: 1.5 },
@@ -163,13 +173,13 @@ export function AppTimePicker({
           onPress={openSheet}
           style={styles.triggerMain}
         >
-          <AppIcon name="clock" size={17} color={normalizedValue ? c.accent : c.textMuted} />
+          <AppIcon name="clock" size={17} color={normalizedValue ? s.iconAccent : s.iconMuted} />
           <AppText
             numeric={Boolean(normalizedValue)}
             style={[
               styles.triggerText,
               {
-                color: normalizedValue ? c.text : c.placeholder,
+                color: normalizedValue ? s.text : s.inputPlaceholder,
                 fontFamily: normalizedValue ? fonts.bold : fonts.medium,
               },
             ]}
@@ -187,14 +197,14 @@ export function AppTimePicker({
               haptics.selection();
               onChange('');
             }}
-            style={({ pressed }) => [styles.clearBtn, pressed && { backgroundColor: c.surfaceHover }]}
+            style={({ pressed }) => [styles.clearBtn, pressed && { backgroundColor: s.pressedBg }]}
           >
-            <AppIcon name="close" size={14} color={c.textMuted} />
+            <AppIcon name="close" size={14} color={s.iconMuted} />
           </Pressable>
         ) : null}
       </View>
 
-      {error ? <AppText style={[styles.errorText, { color: c.danger }]}>{error}</AppText> : null}
+      {error ? <AppText style={[styles.errorText, { color: s.danger }]}>{error}</AppText> : null}
 
       <AppBottomSheet
         visible={open}
@@ -248,14 +258,14 @@ export function AppTimePicker({
           <View
             style={[
               styles.digitalDisplay,
-              { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+              { backgroundColor: c.surfaceSignature, borderColor: c.surfaceSignatureBorder },
             ]}
           >
-            <AppIcon name="clock" size={18} color={c.accent} weight="duotone" />
+            <AppIcon name="clock" size={18} color={c.surfaceNavyAccent} weight="duotone" />
             <AppText
               numeric
               translate={false}
-              style={[styles.digitalTimeText, { color: c.text }]}
+              style={[styles.digitalTimeText, { color: c.surfaceSignatureFg }]}
             >
               {`\u2066${String(draftHour).padStart(2, '0')} : ${String(draftMinute).padStart(2, '0')}\u2069`}
             </AppText>
@@ -282,8 +292,8 @@ export function AppTimePicker({
                     style={[
                       styles.slotBtn,
                       {
-                        backgroundColor: selected ? c.accent : c.surfaceMuted,
-                        borderColor: selected ? c.accent : c.borderSubtle,
+                        backgroundColor: selected ? c.primary : c.surfaceMuted,
+                        borderColor: selected ? c.primary : c.borderSubtle,
                       },
                     ]}
                   >
@@ -291,7 +301,7 @@ export function AppTimePicker({
                       numeric
                       translate={false}
                       style={{
-                        color: selected ? c.onPrimary : c.text,
+                        color: selected ? c.primaryForeground : c.text,
                         fontWeight: selected ? '700' : '500',
                         fontSize: typography.body,
                       }}
@@ -324,8 +334,8 @@ export function AppTimePicker({
                     style={[
                       styles.slotBtn,
                       {
-                        backgroundColor: selected ? c.accent : c.surfaceMuted,
-                        borderColor: selected ? c.accent : c.borderSubtle,
+                        backgroundColor: selected ? c.primary : c.surfaceMuted,
+                        borderColor: selected ? c.primary : c.borderSubtle,
                       },
                     ]}
                   >
@@ -333,7 +343,7 @@ export function AppTimePicker({
                       numeric
                       translate={false}
                       style={{
-                        color: selected ? c.onPrimary : c.text,
+                        color: selected ? c.primaryForeground : c.text,
                         fontWeight: selected ? '700' : '500',
                         fontSize: typography.body,
                       }}

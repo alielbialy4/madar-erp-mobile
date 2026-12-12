@@ -6,6 +6,7 @@ import { DenseRow, type DenseRowProps } from './DenseRow';
 import { FinancialValue } from './FinancialValue';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { radius, rowHeight } from '@/constants/spacing';
 
 type Props = Omit<DenseRowProps, 'trailing' | 'height' | 'leading'> & {
@@ -28,13 +29,20 @@ export function EntityRow({
   ...rest
 }: Props) {
   const c = useColors();
+  const s = useSurface();
   const { width } = useWindowDimensions();
   const compactPhone = width < 520;
   const resolvedBadge = status ?? (badgeLabel ? <AppBadge label={badgeLabel} tone={badgeTone} /> : undefined);
   const leading = imageUri ? (
     <Image
       source={{ uri: imageUri }}
-      style={[styles.image, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
+      style={[
+        styles.image,
+        {
+          backgroundColor: s.isDark ? s.nestedBg : c.surfaceMuted,
+          borderColor: s.borderSubtle,
+        },
+      ]}
       contentFit="cover"
       transition={140}
       cachePolicy="memory-disk"
@@ -44,8 +52,8 @@ export function EntityRow({
       style={[
         styles.image,
         {
-          backgroundColor: c.surfaceMuted,
-          borderColor: c.borderSubtle,
+          backgroundColor: s.isDark ? s.nestedBg : c.surfaceMuted,
+          borderColor: s.borderSubtle,
           alignItems: 'center',
           justifyContent: 'center',
         },

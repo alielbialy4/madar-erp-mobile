@@ -3,6 +3,7 @@ import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { AppBadge, AppText as Text } from '@/components/ui';
 import { elevation } from '@/constants/elevation';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { contentAreaRtl, flexRow, textCenter, textEnd, textLtr, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -228,7 +229,7 @@ export function DashboardDataTable({
 
   const tableBody = (
     <View style={[styles.table, { width: tableWidth }]}>
-      <View style={[styles.headerRow, { borderBottomColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
+      <View style={[styles.headerRow, { borderBottomColor: c.border, backgroundColor: c.surfaceSecondary }]}>
         {columns.map((col, idx) => renderCell(col, columnWidths[idx], col.label, true))}
       </View>
       {rows.length === 0 ? (

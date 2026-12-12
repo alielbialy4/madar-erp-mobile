@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { elevation } from '@/constants/elevation';
 import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -32,6 +33,7 @@ export function AppSegmentedControl<T extends string>({
   style,
 }: Props<T>) {
   const c = useColors();
+  const s = useSurface();
 
   return (
     <View
@@ -39,8 +41,8 @@ export function AppSegmentedControl<T extends string>({
       style={[
         styles.track,
         {
-          backgroundColor: c.surfaceSecondary,
-          borderColor: c.border,
+          backgroundColor: s.isDark ? c.surfaceSignature : c.surfaceSecondary,
+          borderColor: s.isDark ? c.surfaceNavyBorder : c.border,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
         style,
@@ -62,11 +64,11 @@ export function AppSegmentedControl<T extends string>({
               fullWidth && styles.segmentFlex,
               {
                 backgroundColor: active
-                  ? c.surfaceElevated
+                  ? c.primary
                   : pressed
-                    ? c.pressedSurface
+                    ? s.pressedBg
                     : 'transparent',
-                borderColor: active ? c.borderSubtle : 'transparent',
+                borderColor: active ? c.primary : 'transparent',
               },
               active ? elevation(c, 'sm') : undefined,
             ]}
@@ -76,8 +78,12 @@ export function AppSegmentedControl<T extends string>({
                 fontSize: typography.controlLabel,
                 lineHeight: 18,
                 fontFamily: active ? fonts.bold : fonts.medium,
-                fontWeight: active ? '700' : '500',
-                color: active ? c.text : c.textMuted,
+                fontWeight: active ? '700' : '600',
+                color: active
+                  ? c.primaryForeground
+                  : s.isDark
+                    ? c.surfaceNavySecondaryFg
+                    : c.textSecondary,
                 textAlign: 'center',
               }}
               numberOfLines={1}

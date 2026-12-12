@@ -132,8 +132,6 @@ export function PosTopBar({
     ]).start();
   }, [cartPulse, cartScale]);
 
-  if (immersive) return null;
-
   const isUuidLike = (val?: string | null) =>
     Boolean(val && /^[0-9a-f]{8}-[0-9a-f-]{12,}$/i.test(val.trim()));
 
@@ -156,6 +154,8 @@ export function PosTopBar({
       : null;
   }, [L, lastSyncedLabel, width]);
 
+  if (immersive) return null;
+
   const metaParts = [
     cashierName,
     formattedRegLabel ? `${L('صندوق', 'Reg', 'Caisse')} ${formattedRegLabel}` : null,
@@ -168,7 +168,7 @@ export function PosTopBar({
       <View style={styles.mainRow}>
         {onExit ? (
           <Pressable onPress={onExit} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel={L('خروج', 'Exit', 'Quitter')}>
-            <AppIcon name={backArrowIcon()} size={20} color={c.text} />
+            <AppIcon name={backArrowIcon()} size={20} color={c.surfaceHeaderFg} />
           </Pressable>
         ) : null}
 
@@ -222,7 +222,7 @@ export function PosTopBar({
             style={styles.menuBtn}
             accessibilityLabel={L('إجراءات الوردية', 'Shift actions', 'Actions du service')}
           >
-            <AppIcon name="more-vert" size={20} color={c.text} weight="bold" />
+            <AppIcon name="more-vert" size={20} color={c.surfaceHeaderFg} weight="bold" />
           </Pressable>
         ) : null}
       </View>
@@ -251,7 +251,7 @@ export function PosTopBar({
             onPress={() => onMobileTabChange('catalog')}
             style={[styles.segmentItem, mobileTab === 'catalog' && styles.segmentItemActive]}
           >
-            <AppIcon name="grid-view" size={18} color={mobileTab === 'catalog' ? c.primary : c.textMuted} weight={mobileTab === 'catalog' ? 'fill' : 'regular'} />
+            <AppIcon name="grid-view" size={18} color={mobileTab === 'catalog' ? c.primaryForeground : c.surfaceHeaderMuted} weight={mobileTab === 'catalog' ? 'fill' : 'regular'} />
             <Text style={[styles.segmentLabel, mobileTab === 'catalog' && styles.segmentLabelActive]}>{L('الكتالوج', 'Catalog', 'Catalogue')}</Text>
           </Pressable>
 
@@ -260,11 +260,11 @@ export function PosTopBar({
             style={[styles.segmentItem, mobileTab === 'cart' && styles.segmentItemActive]}
           >
             <Animated.View style={[styles.cartTabInner, { transform: [{ scale: cartScale }] }]}>
-              <AppIcon name="shopping-cart" size={18} color={mobileTab === 'cart' ? c.primary : c.textMuted} weight={mobileTab === 'cart' ? 'fill' : 'regular'} />
+              <AppIcon name="shopping-cart" size={18} color={mobileTab === 'cart' ? c.primaryForeground : c.surfaceHeaderMuted} weight={mobileTab === 'cart' ? 'fill' : 'regular'} />
               <Text style={[styles.segmentLabel, mobileTab === 'cart' && styles.segmentLabelActive]}>{L('السلة', 'Cart', 'Panier')}</Text>
               {cartCount > 0 ? (
-                <View style={styles.cartBadge}>
-                  <Text numeric style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
+                <View style={[styles.cartBadge, mobileTab === 'cart' && styles.cartBadgeOnActive]}>
+                  <Text numeric style={[styles.cartBadgeText, mobileTab === 'cart' && styles.cartBadgeTextOnActive]}>{cartCount > 99 ? '99+' : cartCount}</Text>
                 </View>
               ) : null}
             </Animated.View>
@@ -310,9 +310,9 @@ function createStyles(c: AppColors) {
       width: 36,
       height: 36,
       borderRadius: radius.lg,
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.surfaceHeaderControlBg,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.surfaceHeaderBorder,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -326,10 +326,10 @@ function createStyles(c: AppColors) {
     },
     segment: {
       ...flexRow,
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.surfaceHeaderControlBg,
       borderRadius: radius.xl,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.surfaceHeaderBorder,
       padding: 3,
       gap: 3,
     },
@@ -343,19 +343,19 @@ function createStyles(c: AppColors) {
       borderRadius: radius.lg,
     },
     segmentItemActive: {
-      backgroundColor: c.surface,
+      backgroundColor: c.primary,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.primary,
       ...segmentShadow,
     },
     segmentLabel: {
       fontSize: typography.small,
       fontFamily: fonts.medium,
       fontWeight: '600',
-      color: c.textMuted,
+      color: c.surfaceHeaderMuted,
     },
     segmentLabelActive: {
-      color: c.primary,
+      color: c.primaryForeground,
       fontFamily: fonts.bold,
       fontWeight: '700',
     },
@@ -370,6 +370,9 @@ function createStyles(c: AppColors) {
       justifyContent: 'center',
       marginStart: -2,
     },
+    cartBadgeOnActive: {
+      backgroundColor: c.primaryForeground,
+    },
     cartBadgeText: {
       fontSize: 10,
       fontFamily: fonts.bold,
@@ -377,15 +380,18 @@ function createStyles(c: AppColors) {
       color: c.primaryForeground,
       writingDirection: 'ltr',
     },
+    cartBadgeTextOnActive: {
+      color: c.primary,
+    },
     menuBtn: {
       width: 36,
       height: 36,
       borderRadius: radius.lg,
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.surfaceHeaderControlBg,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.surfaceHeaderBorder,
       flexShrink: 0,
     },
     menuBackdrop: {

@@ -17,7 +17,7 @@ type Props = {
   icon?: string;
   iconTone?: KpiTone;
   badge?: string;
-  badgeTone?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+  badgeTone?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'outline';
   action?: React.ReactNode;
   children: React.ReactNode;
 };

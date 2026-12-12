@@ -3,7 +3,13 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { FinancialValue } from './FinancialValue';
-import { useColors } from '@/hooks/useColors';
+import { useColorScheme, useColors } from '@/hooks/useColors';
+import {
+  SurfaceProvider,
+  resolveSurfaceTokens,
+  useSurfaceTier,
+  type SurfaceTier,
+} from '@/providers/SurfaceContext';
 import { elevation } from '@/constants/elevation';
 import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
@@ -11,6 +17,8 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 
 export type MetricBlockLevel = 'A' | 'B' | 'C' | 'D';
+
+export type MetricBlockSurface = 'navy' | 'signature' | 'navyElevated' | 'light';
 
 export type MetricBlockProps = {
   label: string;
@@ -21,6 +29,7 @@ export type MetricBlockProps = {
   deltaUp?: boolean;
   level?: MetricBlockLevel;
   tone?: 'neutral' | 'positive' | 'negative' | 'warning' | 'info';
+  surface?: MetricBlockSurface;
   icon?: string;
   style?: ViewStyle;
 };
@@ -34,112 +43,120 @@ export function MetricBlock({
   deltaUp,
   level = 'B',
   tone = 'neutral',
+  surface,
   icon,
   style,
 }: MetricBlockProps) {
   const c = useColors();
+  const scheme = useColorScheme();
+  useSurfaceTier();
+  const resolvedTier: SurfaceTier = surface ?? 'light';
+  const s = resolveSurfaceTokens(c, scheme, resolvedTier);
+
   const cue =
     tone === 'positive'
-      ? c.success
+      ? s.success
       : tone === 'negative'
-        ? c.danger
+        ? s.danger
         : tone === 'warning'
-          ? c.warning
+          ? s.warning
           : tone === 'info'
-            ? c.info
-            : c.accent;
+            ? s.info
+            : s.iconAccent;
   const softBg =
     tone === 'positive'
-      ? c.softSuccess
+      ? s.softSuccessBg
       : tone === 'negative'
-        ? c.softDanger
+        ? s.softDangerBg
         : tone === 'warning'
-          ? c.softWarning
+          ? s.softWarningBg
           : tone === 'info'
-            ? c.softInfo
-            : c.softPrimary;
+            ? s.softInfoBg
+            : s.nestedBg;
   const softBorder =
     tone === 'positive'
-      ? c.softSuccessBorder
+      ? s.softSuccessBorder
       : tone === 'negative'
-        ? c.softDangerBorder
+        ? s.softDangerBorder
         : tone === 'warning'
-          ? c.softWarningBorder
+          ? s.softWarningBorder
           : tone === 'info'
-            ? c.softInfoBorder
-            : c.softPrimaryBorder;
+            ? s.softInfoBorder
+            : s.border;
 
   const financialLevel = level === 'A' ? 'hero' : level === 'B' ? 'large' : level === 'C' ? 'value' : 'mini';
   const isCompact = level === 'C' || level === 'D';
 
   return (
-    <View
-      style={[
-        styles.root,
-        elevation(c, 'sm'),
-        {
-          backgroundColor: c.surface,
-          borderColor: c.borderSubtle,
-          padding: isCompact ? spacing.md : spacing.lg,
-          minHeight: level === 'A' ? 118 : level === 'B' ? 96 : level === 'C' ? 74 : 58,
-        },
-        style,
-      ]}
-    >
-      <View style={styles.labelRow}>
-        <View style={[styles.cue, { backgroundColor: cue }]} />
-        <AppText style={[styles.label, { color: c.textMuted }]} numberOfLines={2}>
-          {label}
-        </AppText>
-        {delta ? (
-          <View
-            style={[
-              styles.deltaPill,
-              {
-                backgroundColor: deltaUp !== false ? c.softSuccess : c.softDanger,
-                borderColor: deltaUp !== false ? c.softSuccessBorder : c.softDangerBorder,
-              },
-            ]}
-          >
-            <AppIcon
-              name={deltaUp !== false ? 'trending-up' : 'trending-down'}
-              size={12}
-              color={deltaUp !== false ? c.success : c.danger}
-              weight="bold"
-            />
-            <AppText
-              numeric
-              translate={false}
-              style={{
-                fontSize: 11,
-                fontFamily: fonts.bold,
-                color: deltaUp !== false ? c.success : c.danger,
-              }}
+    <SurfaceProvider tier={resolvedTier}>
+      <View
+        style={[
+          styles.root,
+          elevation(c, resolvedTier === 'light' ? 'sm' : 'md'),
+          {
+            backgroundColor: s.bg,
+            borderColor: s.border,
+            padding: isCompact ? spacing.md : spacing.lg,
+            minHeight: level === 'A' ? 118 : level === 'B' ? 96 : level === 'C' ? 74 : 58,
+          },
+          style,
+        ]}
+      >
+        <View style={styles.labelRow}>
+          <View style={[styles.cue, { backgroundColor: cue }]} />
+          <AppText style={[styles.label, { color: s.textSecondary }]} numberOfLines={3}>
+            {label}
+          </AppText>
+          {delta ? (
+            <View
+              style={[
+                styles.deltaPill,
+                {
+                  backgroundColor: deltaUp !== false ? s.softSuccessBg : s.softDangerBg,
+                  borderColor: deltaUp !== false ? s.softSuccessBorder : s.softDangerBorder,
+                },
+              ]}
             >
-              {delta}
-            </AppText>
-          </View>
-        ) : icon ? (
-          <View style={[styles.iconWell, { backgroundColor: softBg, borderColor: softBorder }]}>
-            <AppIcon name={icon} size={16} color={cue} weight="duotone" />
-          </View>
+              <AppIcon
+                name={deltaUp !== false ? 'trending-up' : 'trending-down'}
+                size={12}
+                color={deltaUp !== false ? s.softSuccessFg : s.softDangerFg}
+                weight="bold"
+              />
+              <AppText
+                numeric
+                translate={false}
+                style={{
+                  fontSize: 11,
+                  fontFamily: fonts.bold,
+                  color: deltaUp !== false ? s.softSuccessFg : s.softDangerFg,
+                }}
+              >
+                {delta}
+              </AppText>
+            </View>
+          ) : icon ? (
+            <View style={[styles.iconWell, { backgroundColor: softBg, borderColor: softBorder }]}>
+              <AppIcon name={icon} size={16} color={cue} weight="duotone" />
+            </View>
+          ) : null}
+        </View>
+
+        <FinancialValue
+          amount={value}
+          currency={currency}
+          level={financialLevel}
+          align="start"
+          tone={tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'default'}
+        />
+
+        {hint ? (
+          <AppText style={[styles.hint, { color: s.textMuted }]} numberOfLines={4}>
+            {hint}
+          </AppText>
         ) : null}
       </View>
-
-      <FinancialValue
-        amount={value}
-        currency={currency}
-        level={financialLevel}
-        align="start"
-        tone={tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'default'}
-      />
-
-      {hint ? (
-        <AppText style={[styles.hint, { color: c.textCaption }]} numberOfLines={3}>
-          {hint}
-        </AppText>
-      ) : null}
-    </View>
+    </SurfaceProvider>
   );
 }
 

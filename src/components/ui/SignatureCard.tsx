@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { elevation } from '@/constants/elevation';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -69,9 +70,11 @@ export function SignatureCard({
           {headerRight ? <View style={styles.headerRight}>{headerRight}</View> : null}
         </View>
       ) : null}
-      {children}
+      {children ? <SurfaceProvider tier="signature">{children}</SurfaceProvider> : null}
       {footer ? (
-        <View style={[styles.footer, { borderTopColor: c.surfaceSignatureBorder }]}>{footer}</View>
+        <View style={[styles.footer, { borderTopColor: c.surfaceSignatureBorder }]}>
+          <SurfaceProvider tier="signature">{footer}</SurfaceProvider>
+        </View>
       ) : null}
     </View>
   );

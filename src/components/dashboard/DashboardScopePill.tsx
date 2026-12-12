@@ -13,9 +13,10 @@ type Props = {
   variant?: 'default' | 'hero';
 };
 
-export function DashboardScopePill({ label, dotColor }: Props) {
+export function DashboardScopePill({ label, dotColor, variant = 'default' }: Props) {
   const c = useColors();
-  const styles = useMemo(() => createStyles(c, dotColor), [c, dotColor]);
+  const isHero = variant === 'hero';
+  const styles = useMemo(() => createStyles(c, dotColor, isHero), [c, dotColor, isHero]);
 
   return (
     <View style={styles.pill}>
@@ -25,7 +26,7 @@ export function DashboardScopePill({ label, dotColor }: Props) {
   );
 }
 
-function createStyles(c: ReturnType<typeof useColors>, dotColor?: string) {
+function createStyles(c: ReturnType<typeof useColors>, dotColor: string | undefined, isHero: boolean) {
   return StyleSheet.create({
     pill: {
       flexDirection: 'row',
@@ -34,20 +35,20 @@ function createStyles(c: ReturnType<typeof useColors>, dotColor?: string) {
       paddingHorizontal: spacing.md,
       paddingVertical: 6,
       borderRadius: radius.md,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      backgroundColor: isHero ? c.surfaceNavyElevated : c.surfaceNavy,
+      borderWidth: 1,
+      borderColor: c.surfaceNavyBorder,
     },
     dot: {
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: dotColor ?? c.accent,
+      backgroundColor: dotColor ?? c.surfaceNavyAccent,
     },
     text: {
       fontSize: typography.tiny,
       fontFamily: fonts.bold,
-      color: c.text,
+      color: c.surfaceNavyFg,
       writingDirection: appWritingDirection,
     },
   });

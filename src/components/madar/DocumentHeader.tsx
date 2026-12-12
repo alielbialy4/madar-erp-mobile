@@ -3,9 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { FinancialValue } from './FinancialValue';
+import { elevation } from '@/constants/elevation';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { textStyle } from '@/constants/textStyles';
 import type { ComponentProps } from 'react';
 
@@ -33,34 +35,56 @@ export function DocumentHeader({
 }: Props) {
   const c = useColors();
   return (
-    <View style={styles.root}>
-      <View style={styles.top}>
-        <View style={styles.identity}>
-          <AppText style={[textStyle('entityTitle'), { color: c.text }]} numberOfLines={2}>
-            {title}
-          </AppText>
-          {subtitle ? (
-            <AppText style={[textStyle('rowSecondary'), { color: c.textMuted }]} numberOfLines={1}>
-              {subtitle}
+    <SurfaceProvider tier="light">
+      <View
+        style={[
+          styles.root,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.borderSubtle,
+          },
+          elevation(c, 'sm'),
+        ]}
+      >
+        <View style={styles.top}>
+          <View style={styles.identity}>
+            <AppText style={[textStyle('entityTitle'), { color: c.text }]} numberOfLines={2}>
+              {title}
             </AppText>
-          ) : null}
-          {meta ? (
-            <AppText style={[textStyle('metadata'), { color: c.textCaption }]} numberOfLines={1}>
-              {meta}
-            </AppText>
-          ) : null}
+            {subtitle ? (
+              <AppText style={[textStyle('rowSecondary'), { color: c.textMuted }]} numberOfLines={1}>
+                {subtitle}
+              </AppText>
+            ) : null}
+            {meta ? (
+              <AppText style={[textStyle('metadata'), { color: c.textCaption }]} numberOfLines={1}>
+                {meta}
+              </AppText>
+            ) : null}
+          </View>
+          {statusLabel ? <AppBadge label={statusLabel} tone={statusTone} dot /> : null}
         </View>
-        {statusLabel ? <AppBadge label={statusLabel} tone={statusTone} dot /> : null}
+        {amount != null ? (
+          <View style={[styles.amountRow, { borderTopColor: c.borderSubtle }]}>
+            <FinancialValue amount={amount} currency={currency} level="large" align="start" />
+          </View>
+        ) : null}
       </View>
-      {amount != null ? (
-        <FinancialValue amount={amount} currency={currency} level="large" align="start" />
-      ) : null}
-    </View>
+    </SurfaceProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.md },
+  root: {
+    gap: spacing.md,
+    borderRadius: radius.feature,
+    borderWidth: 1,
+    padding: spacing.xl,
+  },
   top: { ...flexRow, alignItems: 'flex-start', gap: spacing.md },
   identity: { flex: 1, gap: 4 },
+  amountRow: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });

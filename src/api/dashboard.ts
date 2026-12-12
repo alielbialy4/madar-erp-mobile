@@ -49,7 +49,15 @@ export type DashboardHomeData = {
     branch_performance?: Array<{ branch_id?: string; branch_name?: string; orders_count?: number; gross_revenue?: number | string; net_revenue?: number | string; total_refunds?: number | string; avg_order_value?: number | string; gross_profit?: number | string; contribution_pct?: number }>;
     open_shifts?: Array<{ id: string; branch_name?: string; cashier_name?: string; opened_at?: string; shift_no?: number }>;
     low_stock_products?: Array<{ id: string; name: string; stock_quantity?: number | string; min_stock_alert?: number | string; out_of_stock?: boolean }>;
-    recent_sales?: Array<{ id: string; invoice_number?: string | null; branch_name?: string; customer_name?: string; total?: number | string; sale_date?: string }>;
+    recent_sales?: Array<{
+      id: string;
+      invoice_number?: string | null;
+      branch_name?: string;
+      customer_name?: string;
+      total?: number | string;
+      payment_type?: string | null;
+      sale_date?: string;
+    }>;
     alerts?: { open_shifts?: number; low_stock_products?: number; out_of_stock_products?: number; reconciliation_issues?: number | null };
   };
   financial?: {

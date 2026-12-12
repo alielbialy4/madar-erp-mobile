@@ -252,24 +252,18 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         wellTransparent
           ? { backgroundColor: 'transparent', borderColor: 'transparent' }
           : {
-              backgroundColor: isGlobal ? c.surfaceMuted : c.primarySoftStrong,
-              borderColor: isGlobal ? c.borderSubtle : c.primarySoftBorder,
+              backgroundColor: isGlobal ? c.surfaceNavy : c.primary,
+              borderColor: isGlobal ? c.surfaceHeaderBorder : c.primary,
             },
       ]}
     >
       {busy ? (
-        <ActivityIndicator size="small" color={c.icon} />
+        <ActivityIndicator size="small" color={c.surfaceHeaderFg} />
       ) : (
         <AppIcon
           name={iconName}
           size={iconOnly ? HEADER_CHROME.actionIconSize - 1 : HEADER_CHROME.pillIconSize}
-          color={
-            wellTransparent
-              ? c.icon
-              : isGlobal
-                ? c.accent
-                : c.primarySoftForeground
-          }
+          color={c.surfaceHeaderFg}
           weight={isGlobal ? 'regular' : 'fill'}
         />
       )}
@@ -283,19 +277,19 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
       {iconWell}
       <View style={styles.pillCopy}>
         <View style={styles.pillTitleRow}>
-          <AppText style={[styles.pillTitle, { color: c.text }]} numberOfLines={1}>
+          <AppText style={[styles.pillTitle, { color: c.surfaceHeaderFg }]} numberOfLines={1}>
             {branchName}
           </AppText>
           {branchCode && width >= 1220 ? (
-            <View style={[styles.codeChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
-              <AppText style={[styles.codeChipText, { color: c.textMuted }]} numberOfLines={1}>
+            <View style={[styles.codeChip, { backgroundColor: c.surfaceNavy, borderColor: c.surfaceHeaderBorder }]}>
+              <AppText style={[styles.codeChipText, { color: c.surfaceHeaderMuted }]} numberOfLines={1}>
                 {branchCode}
               </AppText>
             </View>
           ) : null}
         </View>
         {showSubtitle ? (
-          <AppText style={[styles.pillSubtitle, { color: c.textMuted }]} numberOfLines={1}>
+          <AppText style={[styles.pillSubtitle, { color: c.surfaceHeaderMuted }]} numberOfLines={1}>
             {subtitle}
           </AppText>
         ) : null}
@@ -304,7 +298,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         <AppIcon
           name={open ? 'expand-less' : 'expand-more'}
           size={14}
-          color={c.textCaption}
+          color={c.surfaceHeaderMuted}
         />
       ) : null}
     </>
@@ -316,8 +310,8 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
     !iconOnly && pillMaxWidth ? { maxWidth: pillMaxWidth, minWidth: pillMinWidth } : null,
     !iconOnly && showSubtitle ? styles.pillTwoLine : styles.pillSingleLine,
     {
-      backgroundColor: isGlobal ? c.softPrimary : c.surfaceMuted,
-      borderColor: open ? c.accent : isGlobal ? c.softPrimaryBorder : c.border,
+      backgroundColor: isGlobal ? c.surfaceNavy : c.surfaceHeaderControlBg,
+      borderColor: open ? c.primary : c.surfaceHeaderBorder,
       opacity: branchLoading ? 0.75 : 1,
       zIndex: 1,
     },
@@ -332,7 +326,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
           disabled={busy}
           style={({ pressed }) => [
             ...pillStyle,
-            pressed && { backgroundColor: isGlobal ? c.surfaceMuted : c.primarySoftMuted },
+            pressed && { backgroundColor: c.surfaceHeaderControlPressed },
           ]}
           accessibilityRole="button"
           accessibilityLabel={a11yLabel}

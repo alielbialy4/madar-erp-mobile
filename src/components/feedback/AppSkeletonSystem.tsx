@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppSkeleton, AppSkeletonCard } from '@/components/ui/AppSkeleton';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 
@@ -9,18 +10,20 @@ import { radius, spacing } from '@/constants/spacing';
 export function AppSkeletonKpiRow({ count = 3 }: { count?: number }) {
   const c = useColors();
   return (
-    <View style={styles.kpiRow}>
-      {Array.from({ length: count }).map((_, i) => (
-        <View
-          key={`kpi-sk-${i}`}
-          style={[styles.kpiCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
-        >
-          <AppSkeleton height={11} width="54%" />
-          <AppSkeleton height={24} width="78%" />
-          <AppSkeleton height={10} width="42%" />
-        </View>
-      ))}
-    </View>
+    <SurfaceProvider tier="light">
+      <View style={styles.kpiRow}>
+        {Array.from({ length: count }).map((_, i) => (
+          <View
+            key={`kpi-sk-${i}`}
+            style={[styles.kpiCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
+          >
+            <AppSkeleton height={11} width="54%" />
+            <AppSkeleton height={24} width="78%" />
+            <AppSkeleton height={10} width="42%" />
+          </View>
+        ))}
+      </View>
+    </SurfaceProvider>
   );
 }
 
@@ -28,24 +31,26 @@ export function AppSkeletonKpiRow({ count = 3 }: { count?: number }) {
 export function AppSkeletonFormSection() {
   const c = useColors();
   return (
-    <View style={styles.formWrap}>
-      {[0, 1].map((sec) => (
-        <View
-          key={`form-sk-${sec}`}
-          style={[styles.formCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
-        >
-          <AppSkeleton height={16} width="36%" />
-          <View style={styles.fieldBlock}>
-            <AppSkeleton height={12} width="28%" />
-            <AppSkeleton height={48} width="100%" />
+    <SurfaceProvider tier="light">
+      <View style={styles.formWrap}>
+        {[0, 1].map((sec) => (
+          <View
+            key={`form-sk-${sec}`}
+            style={[styles.formCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
+          >
+            <AppSkeleton height={16} width="36%" />
+            <View style={styles.fieldBlock}>
+              <AppSkeleton height={12} width="28%" />
+              <AppSkeleton height={48} width="100%" />
+            </View>
+            <View style={styles.fieldBlock}>
+              <AppSkeleton height={12} width="34%" />
+              <AppSkeleton height={48} width="100%" />
+            </View>
           </View>
-          <View style={styles.fieldBlock}>
-            <AppSkeleton height={12} width="34%" />
-            <AppSkeleton height={48} width="100%" />
-          </View>
-        </View>
-      ))}
-    </View>
+        ))}
+      </View>
+    </SurfaceProvider>
   );
 }
 
@@ -54,19 +59,21 @@ export function AppSkeletonDetailHero() {
   const c = useColors();
   return (
     <View style={styles.detailWrap}>
-      <View style={[styles.detailCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-        <View style={styles.detailTop}>
-          <View style={{ flex: 1, gap: spacing.xs + 2 }}>
-            <AppSkeleton height={20} width={72} rounded />
-            <AppSkeleton height={24} width="64%" />
+      <SurfaceProvider tier="light">
+        <View style={[styles.detailCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+          <View style={styles.detailTop}>
+            <View style={{ flex: 1, gap: spacing.xs + 2 }}>
+              <AppSkeleton height={20} width={72} rounded />
+              <AppSkeleton height={24} width="64%" />
+            </View>
+            <AppSkeleton height={28} width={108} />
           </View>
-          <AppSkeleton height={28} width={108} />
+          <View style={styles.detailActions}>
+            <AppSkeleton height={40} width={110} />
+            <AppSkeleton height={40} width={110} />
+          </View>
         </View>
-        <View style={styles.detailActions}>
-          <AppSkeleton height={40} width={110} />
-          <AppSkeleton height={40} width={110} />
-        </View>
-      </View>
+      </SurfaceProvider>
       <AppSkeletonCard />
     </View>
   );
@@ -77,20 +84,24 @@ export function AppSkeletonDashboard() {
   const c = useColors();
   return (
     <View style={styles.dashboardWrap}>
-      <View style={[styles.heroBannerSk, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-        <AppSkeleton height={13} width="32%" />
-        <AppSkeleton height={32} width="54%" />
-        <View style={styles.chipRow}>
-          <AppSkeleton height={32} width={68} rounded />
-          <AppSkeleton height={32} width={68} rounded />
-          <AppSkeleton height={32} width={86} rounded />
+      <SurfaceProvider tier="signature">
+        <View style={[styles.heroBannerSk, { backgroundColor: c.surfaceSignature, borderColor: c.surfaceSignatureBorder }]}>
+          <AppSkeleton height={13} width="32%" />
+          <AppSkeleton height={32} width="54%" />
+          <View style={styles.chipRow}>
+            <AppSkeleton height={32} width={68} rounded />
+            <AppSkeleton height={32} width={68} rounded />
+            <AppSkeleton height={32} width={86} rounded />
+          </View>
         </View>
-      </View>
+      </SurfaceProvider>
       <AppSkeletonKpiRow count={3} />
-      <View style={[styles.chartSk, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-        <AppSkeleton height={16} width="40%" />
-        <AppSkeleton height={148} width="100%" />
-      </View>
+      <SurfaceProvider tier="light">
+        <View style={[styles.chartSk, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+          <AppSkeleton height={16} width="40%" />
+          <AppSkeleton height={148} width="100%" />
+        </View>
+      </SurfaceProvider>
     </View>
   );
 }
@@ -138,10 +149,12 @@ export function AppSkeletonReport() {
   return (
     <View style={styles.dashboardWrap}>
       <AppSkeletonKpiRow count={3} />
-      <View style={[styles.chartSk, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-        <AppSkeleton height={16} width="44%" />
-        <AppSkeleton height={132} width="100%" />
-      </View>
+      <SurfaceProvider tier="light">
+        <View style={[styles.chartSk, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+          <AppSkeleton height={16} width="44%" />
+          <AppSkeleton height={132} width="100%" />
+        </View>
+      </SurfaceProvider>
       <AppSkeletonCard />
       <AppSkeletonCard />
     </View>
@@ -152,22 +165,24 @@ export function AppSkeletonReport() {
 export function AppSkeletonKitchenTickets({ count = 4 }: { count?: number }) {
   const c = useColors();
   return (
-    <View style={styles.kitchenGrid}>
-      {Array.from({ length: count }).map((_, i) => (
-        <View
-          key={`kds-sk-${i}`}
-          style={[styles.kitchenCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
-        >
-          <View style={styles.posPriceRow}>
-            <AppSkeleton height={18} width="42%" />
-            <AppSkeleton height={22} width={64} rounded />
+    <SurfaceProvider tier="light">
+      <View style={styles.kitchenGrid}>
+        {Array.from({ length: count }).map((_, i) => (
+          <View
+            key={`kds-sk-${i}`}
+            style={[styles.kitchenCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
+          >
+            <View style={styles.posPriceRow}>
+              <AppSkeleton height={18} width="42%" />
+              <AppSkeleton height={22} width={64} rounded />
+            </View>
+            <AppSkeleton height={14} width="84%" />
+            <AppSkeleton height={14} width="68%" />
+            <AppSkeleton height={44} width="100%" />
           </View>
-          <AppSkeleton height={14} width="84%" />
-          <AppSkeleton height={14} width="68%" />
-          <AppSkeleton height={44} width="100%" />
-        </View>
-      ))}
-    </View>
+        ))}
+      </View>
+    </SurfaceProvider>
   );
 }
 

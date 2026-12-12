@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet, Text as RNText, TextProps, TextStyle, type StyleProp } from 'react-native';
 import { appWritingDirection, textAlignEnd, textAlignStart, textCenter, textLtr } from '@/constants/layout';
 import { fonts, resolveTajawalFontOnly } from '@/constants/fonts';
+import { useSurface } from '@/providers/SurfaceContext';
 import { useTu } from '@/i18n/useTu';
 
 type TextAlignProp = 'start' | 'end' | 'center';
@@ -41,6 +42,7 @@ function translateNode(
 }
 
 export function AppText({ style, numeric, align, translate = true, children, ...props }: AppTextProps) {
+  const s = useSurface();
   const tx = useTu();
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
   const fallbackFont = numeric ? fonts.numericSemiBold : fonts.regular;
@@ -70,7 +72,7 @@ export function AppText({ style, numeric, align, translate = true, children, ...
     <RNText
       {...props}
       {...webNumericAttrs}
-      style={[fontStyle, numericTabularStyle, { writingDirection }, trailingStyle]}
+      style={[{ color: s.text }, fontStyle, numericTabularStyle, { writingDirection }, trailingStyle]}
     >
       {content}
     </RNText>

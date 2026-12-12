@@ -1221,125 +1221,157 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 </MadarSurface>
               </MadarSection>
 
-              <MadarSection title={L('سجل الديون والرصيد', 'Debt & balance ledger', 'Historique des dettes et soldes')}>
-                <MadarSurface padded={false}>
-                  {paymentsLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
-                  {!paymentsLoading && paymentRows.length === 0 ? (
-                    <DenseRow
-                      primary={L('لا توجد حركات مسجلة.', 'No recorded transactions.', 'Aucune transaction enregistrée.')}
-                      showDivider={false}
-                    />
-                  ) : null}
-                  {!paymentsLoading && paymentRows.slice(0, 25).map((row, idx, arr) => (
-                    <FinancialRow
-                      key={String(row.id)}
-                      primary={paymentEntryLabel(row.entry_type)}
-                      secondary={row.payment_date ? calendarDateText(row.payment_date) : dateText(row.created_at)}
-                      meta={
-                        [
-                          row.invoice_number ? `\u2066${row.invoice_number}\u2069` : null,
-                          row.vault_name ? `\u2066${row.vault_name}\u2069` : null,
-                        ]
-                          .filter(Boolean)
-                          .join('\u200F • \u200F') || undefined
-                      }
-                      amount={Number(row.amount ?? 0)}
-                      currency="ج.م"
-                      showDivider={idx < arr.length - 1}
-                    />
-                  ))}
-                </MadarSurface>
-              </MadarSection>
-
-              <MadarSection title={L('سجل نقاط الولاء', 'Loyalty points history', 'Historique des points de fidélité')}>
-                <MadarSurface padded={false}>
-                  {loyaltyLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
-                  {!loyaltyLoading && loyaltyRows.length === 0 ? (
-                    <DenseRow
-                      primary={L('لا توجد حركات ولاء مسجلة.', 'No loyalty transactions recorded.', 'Aucune transaction de fidélité enregistrée.')}
-                      showDivider={false}
-                    />
-                  ) : null}
-                  {!loyaltyLoading && loyaltyRows.map((row, idx) => {
-                    const earned = Number(row.points_earned ?? 0);
-                    const redeemed = Number(row.points_redeemed ?? 0);
-                    const deltaLabel = earned > 0 ? `\u2066+${earned}\u2069 ${L('نقطة', 'pts', 'pts')}` : `\u2066-${redeemed}\u2069 ${L('نقطة', 'pts', 'pts')}`;
-                    return (
-                      <DenseRow
+              {(paymentsLoading || paymentRows.length > 0) ? (
+                <MadarSection title={L('سجل الديون والرصيد', 'Debt & balance ledger', 'Historique des dettes et soldes')}>
+                  <MadarSurface padded={false}>
+                    {paymentsLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                    {!paymentsLoading && paymentRows.slice(0, 25).map((row, idx, arr) => (
+                      <FinancialRow
                         key={String(row.id)}
-                        primary={loyaltyEntryTitle(row)}
-                        secondary={dateText(row.created_at)}
-                        trailing={<AppBadge label={deltaLabel} tone={earned > 0 ? 'success' : 'warning'} />}
-                        showDivider={idx < loyaltyRows.length - 1}
+                        primary={paymentEntryLabel(row.entry_type)}
+                        secondary={row.payment_date ? calendarDateText(row.payment_date) : dateText(row.created_at)}
+                        meta={
+                          [
+                            row.invoice_number ? `\u2066${row.invoice_number}\u2069` : null,
+                            row.vault_name ? `\u2066${row.vault_name}\u2069` : null,
+                          ]
+                            .filter(Boolean)
+                            .join('\u200F • \u200F') || undefined
+                        }
+                        amount={Number(row.amount ?? 0)}
+                        currency="ج.م"
+                        showDivider={idx < arr.length - 1}
                       />
-                    );
-                  })}
-                </MadarSurface>
-              </MadarSection>
+                    ))}
+                  </MadarSurface>
+                </MadarSection>
+              ) : null}
 
-              <MadarSection title={`${L('فواتير العميل', 'Customer invoices', 'Factures client')} (${customerSales.length})`}>
-                <MadarSurface padded={false}>
-                  {activityLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
-                  {!activityLoading && customerSales.length === 0 ? (
-                    <DenseRow
-                      primary={L('لا توجد فواتير مبيعات مسجلة لهذا العميل.', 'No sales invoices recorded for this customer.', 'Aucune facture de vente enregistrée pour ce client.')}
-                      showDivider={false}
-                    />
-                  ) : null}
-                  {!activityLoading &&
-                    customerSales.map((sale, sIdx) => {
-                      const sId = Number(sale.id ?? 0);
-                      const inv = String(sale.invoice_number ?? sId);
+              {(loyaltyLoading || loyaltyRows.length > 0) ? (
+                <MadarSection title={L('سجل نقاط الولاء', 'Loyalty points history', 'Historique des points de fidélité')}>
+                  <MadarSurface padded={false}>
+                    {loyaltyLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                    {!loyaltyLoading && loyaltyRows.map((row, idx) => {
+                      const earned = Number(row.points_earned ?? 0);
+                      const redeemed = Number(row.points_redeemed ?? 0);
+                      const deltaLabel = earned > 0 ? `\u2066+${earned}\u2069 ${L('نقطة', 'pts', 'pts')}` : `\u2066-${redeemed}\u2069 ${L('نقطة', 'pts', 'pts')}`;
                       return (
-                        <FinancialRow
-                          key={`csale-${sId || sIdx}`}
-                          primary={`${L('فاتورة', 'Invoice', 'Facture')} \u2066${inv}\u2069`}
-                          secondary={`${saleStatusLabel(String(sale.status ?? ''))}\u200F · \u200F${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
-                          amount={Number(sale.total ?? 0)}
-                          currency="ج.م"
-                          showDivider={sIdx < customerSales.length - 1}
-                          onPress={
-                            sId
-                              ? () => navigation.navigate('SaleDetail', { id: sId, invoice: inv })
-                              : undefined
-                          }
+                        <DenseRow
+                          key={String(row.id)}
+                          primary={loyaltyEntryTitle(row)}
+                          secondary={dateText(row.created_at)}
+                          trailing={<AppBadge label={deltaLabel} tone={earned > 0 ? 'success' : 'warning'} />}
+                          showDivider={idx < loyaltyRows.length - 1}
                         />
                       );
                     })}
-                </MadarSurface>
-              </MadarSection>
+                  </MadarSurface>
+                </MadarSection>
+              ) : null}
 
-              <MadarSection title={`${L('طلبات التوصيل', 'Delivery orders', 'Commandes de livraison')} (${customerDeliveries.length})`}>
-                <MadarSurface padded={false}>
-                  {activityLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
-                  {!activityLoading && customerDeliveries.length === 0 ? (
-                    <DenseRow
-                      primary={L('لا توجد طلبات توصيل مسجلة لهذا العميل.', 'No delivery orders recorded for this customer.', 'Aucune commande de livraison enregistrée pour ce client.')}
-                      showDivider={false}
-                    />
-                  ) : null}
-                  {!activityLoading &&
-                    customerDeliveries.map((deliv, dIdx) => {
-                      const dId = String(deliv.id ?? '');
-                      const saleObj = deliv.sale as { invoice_number?: string } | undefined;
-                      return (
-                        <FinancialRow
-                          key={`cdeliv-${dId || dIdx}`}
-                          primary={saleObj?.invoice_number ? `توصيل فاتورة \u2066${saleObj.invoice_number}\u2069` : `طلب توصيل \u2066#${dId.slice(0, 8).toUpperCase()}\u2069`}
-                          secondary={`${deliveryStatusLabel(String(deliv.status ?? ''))}\u200F · \u200F${dateText(String(deliv.created_at ?? ''))}`}
-                          amount={Number(deliv.delivery_fee ?? 0)}
-                          currency="ج.م"
-                          showDivider={dIdx < customerDeliveries.length - 1}
-                          onPress={
-                            dId
-                              ? () => navigation.navigate('DeliveryDetail', { id: dId })
-                              : undefined
-                          }
+              {(activityLoading || customerSales.length > 0) ? (
+                <MadarSection title={`${L('فواتير العميل', 'Customer invoices', 'Factures client')} (${customerSales.length})`}>
+                  <MadarSurface padded={false}>
+                    {activityLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                    {!activityLoading &&
+                      customerSales.map((sale, sIdx) => {
+                        const sId = Number(sale.id ?? 0);
+                        const inv = String(sale.invoice_number ?? sId);
+                        return (
+                          <FinancialRow
+                            key={`csale-${sId || sIdx}`}
+                            primary={`${L('فاتورة', 'Invoice', 'Facture')} \u2066${inv}\u2069`}
+                            secondary={`${saleStatusLabel(String(sale.status ?? ''))}\u200F · \u200F${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
+                            amount={Number(sale.total ?? 0)}
+                            currency="ج.م"
+                            showDivider={sIdx < customerSales.length - 1}
+                            onPress={
+                              sId
+                                ? () => navigation.navigate('SaleDetail', { id: sId, invoice: inv })
+                                : undefined
+                            }
+                          />
+                        );
+                      })}
+                  </MadarSurface>
+                </MadarSection>
+              ) : null}
+
+              {(activityLoading || customerDeliveries.length > 0) ? (
+                <MadarSection title={`${L('طلبات التوصيل', 'Delivery orders', 'Commandes de livraison')} (${customerDeliveries.length})`}>
+                  <MadarSurface padded={false}>
+                    {activityLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                    {!activityLoading &&
+                      customerDeliveries.map((deliv, dIdx) => {
+                        const dId = String(deliv.id ?? '');
+                        const saleObj = deliv.sale as { invoice_number?: string } | undefined;
+                        return (
+                          <FinancialRow
+                            key={`cdeliv-${dId || dIdx}`}
+                            primary={saleObj?.invoice_number ? `توصيل فاتورة \u2066${saleObj.invoice_number}\u2069` : `طلب توصيل \u2066#${dId.slice(0, 8).toUpperCase()}\u2069`}
+                            secondary={`${deliveryStatusLabel(String(deliv.status ?? ''))}\u200F · \u200F${dateText(String(deliv.created_at ?? ''))}`}
+                            amount={Number(deliv.delivery_fee ?? 0)}
+                            currency="ج.م"
+                            showDivider={dIdx < customerDeliveries.length - 1}
+                            onPress={
+                              dId
+                                ? () => navigation.navigate('DeliveryDetail', { id: dId })
+                                : undefined
+                            }
+                          />
+                        );
+                      })}
+                  </MadarSurface>
+                </MadarSection>
+              ) : null}
+
+              {(() => {
+                const emptySections: { key: string; title: string; subtitle: string }[] = [];
+                if (!paymentsLoading && paymentRows.length === 0) {
+                  emptySections.push({
+                    key: 'payments',
+                    title: L('سجل الديون والرصيد', 'Debt & balance ledger', 'Historique des dettes et soldes'),
+                    subtitle: L('لا توجد حركات مسجلة.', 'No recorded transactions.', 'Aucune transaction enregistrée.'),
+                  });
+                }
+                if (!loyaltyLoading && loyaltyRows.length === 0) {
+                  emptySections.push({
+                    key: 'loyalty',
+                    title: L('سجل نقاط الولاء', 'Loyalty points history', 'Historique des points de fidélité'),
+                    subtitle: L('لا توجد حركات ولاء مسجلة.', 'No loyalty transactions recorded.', 'Aucune transaction de fidélité enregistrée.'),
+                  });
+                }
+                if (!activityLoading && customerSales.length === 0) {
+                  emptySections.push({
+                    key: 'sales',
+                    title: L('فواتير العميل', 'Customer invoices', 'Factures client'),
+                    subtitle: L('لا توجد فواتير مبيعات مسجلة لهذا العميل.', 'No sales invoices recorded for this customer.', 'Aucune facture de vente enregistrée pour ce client.'),
+                  });
+                }
+                if (!activityLoading && customerDeliveries.length === 0) {
+                  emptySections.push({
+                    key: 'deliveries',
+                    title: L('طلبات التوصيل', 'Delivery orders', 'Commandes de livraison'),
+                    subtitle: L('لا توجد طلبات توصيل مسجلة لهذا العميل.', 'No delivery orders recorded for this customer.', 'Aucune commande de livraison enregistrée pour ce client.'),
+                  });
+                }
+                if (emptySections.length === 0) return null;
+                return (
+                  <MadarSection title={L('السجلات الإضافية', 'Additional History', 'Historique complémentaire')}>
+                    <MadarSurface padded={false}>
+                      {emptySections.map((sec, idx) => (
+                        <DenseRow
+                          key={sec.key}
+                          primary={sec.title}
+                          secondary={sec.subtitle}
+                          trailing={<AppBadge label="0" tone="default" />}
+                          showDivider={idx < emptySections.length - 1}
                         />
-                      );
-                    })}
-                </MadarSurface>
-              </MadarSection>
+                      ))}
+                    </MadarSurface>
+                  </MadarSection>
+                );
+              })()}
             </>
           );
         }}

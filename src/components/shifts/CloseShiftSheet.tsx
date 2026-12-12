@@ -697,7 +697,7 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
                 <AppButton
                   title="اعتماد المراجعة"
                   size="sm"
-                  variant="outline"
+                  variant="primary"
                   loading={resolvingAdjId === adj.id}
                   onPress={() => void handleResolveInlineAdjustment(adj)}
                 />

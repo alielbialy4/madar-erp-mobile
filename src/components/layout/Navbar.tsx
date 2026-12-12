@@ -62,7 +62,7 @@ export function Navbar({
             ? HEADER_CHROME.horizontalPaddingTablet
             : HEADER_CHROME.horizontalPaddingPhone,
           backgroundColor: c.surfaceHeader,
-          borderBottomColor: c.border,
+          borderBottomColor: c.surfaceHeaderBorder,
         },
       ]}
     >
@@ -82,17 +82,17 @@ export function Navbar({
                 styles.quickSearchTrigger,
                 availableWidth < 860 && styles.quickSearchTriggerCompact,
                 {
-                  backgroundColor: pressed ? c.surfaceHover : c.surfaceMuted,
-                  borderColor: c.border,
+                  backgroundColor: pressed ? c.surfaceHeaderControlPressed : c.surfaceHeaderControlBg,
+                  borderColor: c.surfaceHeaderBorder,
                 },
               ]}
             >
-              <AppIcon name="search" size={15} color={c.textMuted} />
-              <AppText style={[styles.quickSearchText, { color: c.textMuted }]} numberOfLines={1}>
+              <AppIcon name="search" size={15} color={c.surfaceHeaderMuted} />
+              <AppText style={[styles.quickSearchText, { color: c.surfaceHeaderMuted }]} numberOfLines={1}>
                 {quickSearchLabel}
               </AppText>
-              <View style={[styles.kbdPill, { backgroundColor: c.surface, borderColor: c.border }]}>
-                <AppText translate={false} style={[styles.kbdText, { color: c.textCaption }]}>
+              <View style={[styles.kbdPill, { backgroundColor: c.surfaceNavy, borderColor: c.surfaceHeaderBorder }]}>
+                <AppText translate={false} style={[styles.kbdText, { color: c.surfaceHeaderFg }]}>
                   ⌘K
                 </AppText>
               </View>

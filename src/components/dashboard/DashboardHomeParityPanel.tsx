@@ -357,7 +357,12 @@ export function DashboardHomeParityPanel({
         <View style={[styles.filterBarRow, isTablet && styles.filterBarRowTablet]}>
           <View style={styles.presetCluster}>
             {isTablet ? (
-              <View style={[styles.periodLeadBadge, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <View
+                style={[
+                  styles.periodLeadBadge,
+                  { backgroundColor: c.surfaceSecondary, borderColor: c.borderSubtle },
+                ]}
+              >
                 <AppIcon name="today" size={14} color={c.accent} />
                 <AppText style={[styles.periodLeadText, { color: c.textSecondary }]}>
                   {langPrefix === 'fr' ? 'Période' : langPrefix === 'en' ? 'Period' : 'الفترة'}
@@ -975,17 +980,72 @@ export function DashboardHomeParityPanel({
                 hint={t('dashboard.home.recentActivityHint')}
                 sectionIcon="receipt"
                 badge={`${recentSales.length}`}
-                items={recentSales.map((sale) => ({
-                  id: String(sale.id),
-                  title: sale.invoice_number || `#${sale.id}`,
-                  subtitle: [sale.branch_name, sale.customer_name].filter(Boolean).join(' · ') || '—',
-                  meta: money(apiNumber(sale.total)),
-                  icon: 'receipt',
-                  iconTone: 'accent',
-                  onPress: navigation
-                    ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(sale.id) } })
-                    : undefined,
-                }))}
+                headerAction={
+                  navigation ? (
+                    <AppButton
+                      title={langPrefix === 'fr' ? 'Toutes les ventes' : langPrefix === 'en' ? 'All Sales' : 'كل المبيعات'}
+                      variant="secondary"
+                      size="sm"
+                      leftIcon="receipt-long"
+                      onPress={() => navigation.navigate('SalesTab')}
+                    />
+                  ) : undefined
+                }
+                summaryFooter={
+                  recentSales.length > 0
+                    ? (() => {
+                        const listedTotal = recentSales.reduce((acc, s) => acc + apiNumber(s.total), 0);
+                        const listedAvg = listedTotal / recentSales.length;
+                        return [
+                          {
+                            label:
+                              langPrefix === 'fr'
+                                ? `Total (${numberText(recentSales.length)})`
+                                : langPrefix === 'en'
+                                  ? `Total (${numberText(recentSales.length)} shown)`
+                                  : `الإجمالي (${numberText(recentSales.length)} فواتير)`,
+                            value: money(listedTotal),
+                          },
+                          {
+                            label:
+                              langPrefix === 'fr'
+                                ? 'Moyenne facture'
+                                : langPrefix === 'en'
+                                  ? 'Average bill'
+                                  : 'متوسط الفاتورة',
+                            value: money(listedAvg),
+                          },
+                        ];
+                      })()
+                    : undefined
+                }
+                items={recentSales.map((sale) => {
+                  const pm = paymentMethodMeta(sale.payment_type);
+                  const currencyLabel = langPrefix === 'ar' ? 'ج.م' : 'EGP';
+                  const customerLabel =
+                    sale.customer_name?.trim() ||
+                    t('sales.walkInCustomer', { defaultValue: langPrefix === 'fr' ? 'Client comptoir' : langPrefix === 'en' ? 'Walk-in customer' : 'عميل نقدي' });
+                  return {
+                    id: String(sale.id),
+                    title: sale.invoice_number ? `\u2066${sale.invoice_number}\u2069` : `#${sale.id}`,
+                    inlineBadge: sale.payment_type ? paymentLabel(sale.payment_type, t) : undefined,
+                    inlineBadgeTone: pm.badgeTone,
+                    subtitle: [customerLabel, sale.branch_name].filter(Boolean).join(' · ') || '—',
+                    detail: sale.sale_date ? dateText(sale.sale_date) : undefined,
+                    amount: apiNumber(sale.total),
+                    currency: currencyLabel,
+                    icon: pm.icon,
+                    iconTone:
+                      pm.badgeTone === 'success'
+                        ? 'success'
+                        : pm.badgeTone === 'neutral'
+                          ? 'neutral'
+                          : 'info',
+                    onPress: navigation
+                      ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(sale.id) } })
+                      : undefined,
+                  };
+                })}
                 emptyMessage={t('dashboard.home.noPeriodData', { defaultValue: 'لا توجد مبيعات حديثة في هذه الفترة' })}
               />
             </View>

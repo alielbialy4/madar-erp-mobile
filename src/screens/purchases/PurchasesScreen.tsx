@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { purchasesAPI } from '@/api/purchases';
 import { suppliersAPI } from '@/api/suppliers';
@@ -168,8 +168,8 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        filterRow: { ...flexRow, alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
-        heroActions: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+        filterRow: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
+        heroActions: { ...flexRow, flexWrap: 'wrap', width: '100%', minWidth: 0, alignItems: 'center', gap: spacing.xs },
         sheetLabel: {
           ...textStart,
           color: c.textMuted,
@@ -232,7 +232,7 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
       onSearchChange={setQuery}
       searchPlaceholder="بحث برقم الفاتورة أو المورد..."
       filters={
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+        <View style={styles.filterRow}>
           {PAYMENT_STATUS_PILLS.map((pill) => (
             <AppChip
               key={pill.key || 'all'}
@@ -250,7 +250,7 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
           {hasAnyFilter ? (
             <AppChip label="مسح الفلاتر" active={false} onPress={clearFilters} />
           ) : null}
-        </ScrollView>
+        </View>
       }
       onRefresh={refresh}
       refreshing={refreshing}
@@ -343,7 +343,7 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
                     />
                   </View>
                   <View style={styles.purchaseBottomLine}>
-                    <Text style={styles.purchaseSub} numberOfLines={1}>
+                    <Text style={styles.purchaseSub} numberOfLines={2}>
                       {`${dateLabel} · ${supplierLabel}`}
                     </Text>
                     <AppBadge label={badge.label} tone={statusTone(badge.toneKey)} dot />

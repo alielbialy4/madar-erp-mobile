@@ -173,7 +173,7 @@ export function PendingTakeawaysSheet({
                   <View style={localStyles.actionsRow}>
                     <AppButton
                       title="فتح للتعديل"
-                      variant={isCurrent ? 'secondary' : 'outline'}
+                      variant="secondary"
                       size="sm"
                       disabled={!online || isBusy}
                       loading={isBusy}

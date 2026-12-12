@@ -135,32 +135,32 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
           style={({ pressed }) => [
             styles.compactSyncButton,
             {
-              backgroundColor: pressed ? c.surfaceHover : c.surfaceMuted,
-              borderColor: attention.hasFailuresOrConflicts ? c.softWarningBorder : c.borderSubtle,
+              backgroundColor: pressed ? c.surfaceHeaderControlPressed : c.surfaceHeaderControlBg,
+              borderColor: attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderBorder,
             },
           ]}
         >
           {syncing ? (
-            <ActivityIndicator size="small" color={c.textMuted} />
+            <ActivityIndicator size="small" color={c.surfaceHeaderFg} />
           ) : (
             <AppIcon
               name={syncIcon}
               size={17}
-              color={attention.hasFailuresOrConflicts ? c.warning : c.icon}
+              color={attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderFg}
             />
           )}
           <View
             style={[
               styles.compactCornerDot,
               {
-                backgroundColor: isOnline ? c.success : c.danger,
+                backgroundColor: isOnline ? c.onDarkSuccess : c.onDarkDanger,
                 borderColor: c.surfaceHeader,
               },
             ]}
           />
           {attention.attentionCount > 0 ? (
-            <View style={[styles.compactCountBadge, { backgroundColor: c.warning }]}>
-              <AppText numeric style={[styles.compactCountText, { color: c.surface }]}>
+            <View style={[styles.compactCountBadge, { backgroundColor: c.solidWarning }]}>
+              <AppText numeric style={[styles.compactCountText, { color: c.primaryForeground }]}>
                 {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
               </AppText>
             </View>
@@ -171,24 +171,24 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
           style={[
             styles.card,
             {
-              backgroundColor: c.surface,
-              borderColor: c.borderSubtle,
+              backgroundColor: c.surfaceHeaderControlBg,
+              borderColor: c.surfaceHeaderBorder,
             },
             elevation(c, 'sm'),
           ]}
         >
           <View style={styles.status}>
-            <View style={[styles.dot, { backgroundColor: isOnline ? c.success : c.danger }]} />
+            <View style={[styles.dot, { backgroundColor: isOnline ? c.onDarkSuccess : c.onDarkDanger }]} />
             {!compact ? (
               <AppText
-                style={[styles.statusLabel, { color: isOnline ? c.success : c.danger }]}
+                style={[styles.statusLabel, { color: isOnline ? c.onDarkSuccess : c.onDarkDanger }]}
                 numberOfLines={1}
               >
                 {isOnline ? t('header.online') : t('header.offline')}
               </AppText>
             ) : null}
           </View>
-          <View style={[styles.divider, { backgroundColor: c.borderSubtle }]} />
+          <View style={[styles.divider, { backgroundColor: c.surfaceHeaderBorder }]} />
 
           {showLabels ? (
             <>
@@ -200,31 +200,31 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
                 style={({ pressed }) => [styles.syncBtn, pressed && { opacity: 0.75 }]}
               >
                 {syncing ? (
-                  <ActivityIndicator size="small" color={c.textMuted} />
+                  <ActivityIndicator size="small" color={c.surfaceHeaderMuted} />
                 ) : (
                   <AppIcon
                     name={syncIcon}
                     size={17}
-                    color={attention.hasFailuresOrConflicts ? c.warning : c.text}
+                    color={attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderFg}
                   />
                 )}
-                <AppText style={[styles.syncLabel, { color: c.text }]} numberOfLines={1}>
+                <AppText style={[styles.syncLabel, { color: c.surfaceHeaderFg }]} numberOfLines={1}>
                   {syncing ? '…' : t('header.syncNow')}
                 </AppText>
                 {attention.attentionCount > 0 ? (
-                  <AppText numeric style={[styles.count, { color: c.warning }]}>
+                  <AppText numeric style={[styles.count, { color: c.onDarkWarning }]}>
                     {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
                   </AppText>
                 ) : null}
               </Pressable>
-              <View style={[styles.divider, { backgroundColor: c.borderSubtle }]} />
+              <View style={[styles.divider, { backgroundColor: c.surfaceHeaderBorder }]} />
               <Pressable
                 onPress={openMenu}
                 accessibilityRole="button"
                 accessibilityLabel={t('header.syncMenuAriaLabel')}
-                style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: c.surfaceMuted }]}
+                style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: c.surfaceHeaderControlPressed }]}
               >
-                <AppIcon name="expand-more" size={15} color={c.textMuted} />
+                <AppIcon name="expand-more" size={15} color={c.surfaceHeaderMuted} />
               </Pressable>
             </>
           ) : (
@@ -236,16 +236,16 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
               style={({ pressed }) => [styles.syncBtn, pressed && { opacity: 0.75 }]}
             >
               {syncing ? (
-                <ActivityIndicator size="small" color={c.textMuted} />
+                <ActivityIndicator size="small" color={c.surfaceHeaderMuted} />
               ) : (
                 <AppIcon
                   name={syncIcon}
                   size={17}
-                  color={attention.hasFailuresOrConflicts ? c.warning : c.text}
+                  color={attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderFg}
                 />
               )}
               {attention.attentionCount > 0 ? (
-                <AppText numeric style={[styles.count, { color: c.warning }]}>
+                <AppText numeric style={[styles.count, { color: c.onDarkWarning }]}>
                   {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
                 </AppText>
               ) : null}

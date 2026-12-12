@@ -186,11 +186,11 @@ export function GlobalDashboardView({
 
   const scopeBadges = (
     <>
-      <DashboardScopePill variant="hero" label={copy.globalScope} dotColor={c.info} />
+      <DashboardScopePill variant="hero" label={copy.globalScope} dotColor={c.onDarkInfo} />
       <DashboardScopePill
         variant="hero"
         label={`${numberText(activeBranchesCount)} ${copy.activeBranches}`}
-        dotColor={c.accent}
+        dotColor={c.onDarkSuccess}
       />
     </>
   );

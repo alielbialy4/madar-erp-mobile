@@ -6,7 +6,9 @@ import { HeroActionChip } from '@/components/layout/HeroActionChip';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
 import { HeroRefreshFooter } from '@/components/layout/HeroRefreshFooter';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
+import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 
 type Props = {
   totalCount: number;
@@ -143,16 +145,28 @@ export function ProductsHero({
 
   if (statsOnly) {
     const metaSuffix = statLabels?.metaSuffix ?? copy.metaSuffix;
+    const c = useColors();
     return (
-      <View style={{ gap: spacing.sm }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-          {stats.map((item) => (
-            <HeroStatPill key={item.label} label={item.label} value={item.value} tone={item.tone} compact />
-          ))}
-        </ScrollView>
-        {showActions ? <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>{actionNodes}</View> : null}
-        <HeroRefreshFooter metaText={`${totalCount} ${metaSuffix}`} onRefresh={onRefresh} isLoading={isLoading} />
-      </View>
+      <SurfaceProvider tier="light">
+        <View
+          style={{
+            gap: spacing.sm,
+            backgroundColor: c.surface,
+            borderColor: c.borderSubtle,
+            borderWidth: 1,
+            borderRadius: radius.card,
+            padding: spacing.md,
+          }}
+        >
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+            {stats.map((item) => (
+              <HeroStatPill key={item.label} label={item.label} value={item.value} tone={item.tone} compact />
+            ))}
+          </ScrollView>
+          {showActions ? <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>{actionNodes}</View> : null}
+          <HeroRefreshFooter metaText={`${totalCount} ${metaSuffix}`} onRefresh={onRefresh} isLoading={isLoading} />
+        </View>
+      </SurfaceProvider>
     );
   }
 

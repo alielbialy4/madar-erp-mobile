@@ -120,41 +120,93 @@ export function ConfirmDialog({
               ? { type: 'timing', duration: 0 }
               : { type: 'spring', ...motion.spring.snappy }
           }
-          style={[cardStyle, styles.card]}
+          style={[cardStyle, styles.card, { overflow: 'hidden', padding: 0 }]}
         >
-          <View accessibilityRole="alert" style={styles.content}>
-            <View style={styles.headerRow}>
-              <View style={[styles.iconCircle, { backgroundColor: toneStyle.softBg, borderColor: toneStyle.softBorder }]}>
-                <AppIcon name={iconName} size={DIALOG_GLYPH_SIZE} color={toneStyle.accent} weight="duotone" />
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.content,
+              {
+                backgroundColor: c.surface,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.headerRow,
+                {
+                  backgroundColor: c.surfaceSignature,
+                  borderBottomWidth: 1,
+                  borderBottomColor: c.surfaceSignatureBorder,
+                  paddingHorizontal: spacing.xl,
+                  paddingVertical: spacing.lg,
+                  alignItems: 'center',
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconCircle,
+                  {
+                    backgroundColor:
+                      resolvedTone === 'danger'
+                        ? c.onDarkSoftDanger
+                        : resolvedTone === 'warning'
+                          ? c.onDarkSoftWarning
+                          : c.onDarkSoftInfo,
+                    borderColor:
+                      resolvedTone === 'danger'
+                        ? c.onDarkSoftDangerBorder
+                        : resolvedTone === 'warning'
+                          ? c.onDarkSoftWarningBorder
+                          : c.onDarkSoftInfoBorder,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name={iconName}
+                  size={DIALOG_GLYPH_SIZE}
+                  color={
+                    resolvedTone === 'danger'
+                      ? c.onDarkDanger
+                      : resolvedTone === 'warning'
+                        ? c.onDarkWarning
+                        : c.onDarkInfo
+                  }
+                  weight="duotone"
+                />
               </View>
-              <View style={styles.copy}>
-                <AppText style={[styles.title, { color: c.text }]}>{title}</AppText>
-                <ScrollView style={{ maxHeight: maxBodyHeight }} bounces={false} showsVerticalScrollIndicator={false}>
-                  <AppText style={[styles.message, { color: c.textMuted }]}>{message}</AppText>
-                </ScrollView>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <AppText style={[styles.title, { color: c.surfaceSignatureFg }]}>{title}</AppText>
               </View>
             </View>
 
-            <View style={[styles.actions, !showCancel && styles.actionsSingle]}>
-              {showCancel ? (
+            <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.xs, paddingBottom: spacing.xl, gap: ALERT_DIALOG.gap }}>
+              <ScrollView style={{ maxHeight: maxBodyHeight }} bounces={false} showsVerticalScrollIndicator={false}>
+                <AppText style={[styles.message, { color: c.textSecondary }]}>{message}</AppText>
+              </ScrollView>
+
+              <View style={[styles.actions, !showCancel && styles.actionsSingle]}>
+                {showCancel ? (
+                  <AppButton
+                    title={cancelLabel}
+                    onPress={handleCancel}
+                    variant="secondary"
+                    size="default"
+                    disabled={busy}
+                    style={styles.actionBtn}
+                  />
+                ) : null}
                 <AppButton
-                  title={cancelLabel}
-                  onPress={handleCancel}
-                  variant="secondary"
+                  title={confirmLabel}
+                  onPress={onConfirm}
+                  variant={toneStyle.confirmVariant}
                   size="default"
+                  loading={busy}
                   disabled={busy}
                   style={styles.actionBtn}
                 />
-              ) : null}
-              <AppButton
-                title={confirmLabel}
-                onPress={onConfirm}
-                variant={toneStyle.confirmVariant}
-                size="default"
-                loading={busy}
-                disabled={busy}
-                style={styles.actionBtn}
-              />
+              </View>
             </View>
           </View>
         </MotiView>

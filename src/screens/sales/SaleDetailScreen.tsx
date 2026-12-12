@@ -543,7 +543,7 @@ export function SaleDetail({
             ) : null}
             <QuickActionBar
               actions={[
-                { id: 'preview', label: 'معاينة الإيصال', icon: 'receipt', onPress: () => void openReceiptPreview() },
+                { id: 'preview', label: 'معاينة الإيصال', icon: 'receipt', tone: !canCollectPayment ? 'accent' : undefined, onPress: () => void openReceiptPreview() },
                 { id: 'print', label: 'طباعة', icon: 'printer', onPress: () => void printReceipt() },
                 ...(canCollectPayment
                   ? [{

@@ -30,8 +30,8 @@ export function AppHeader({ title, subtitle, breadcrumb, onBack, right }: Props)
       style={[
         styles.header,
         {
-          backgroundColor: c.surface,
-          borderBottomColor: c.border,
+          backgroundColor: c.surfaceHeader,
+          borderBottomColor: c.surfaceHeaderBorder,
           paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
         },
       ]}
@@ -43,27 +43,27 @@ export function AppHeader({ title, subtitle, breadcrumb, onBack, right }: Props)
             style={({ pressed }) => [
               styles.backBtn,
               {
-                backgroundColor: pressed ? c.surfaceElement : c.surfaceMuted,
-                borderColor: c.border,
+                backgroundColor: pressed ? c.surfaceHeaderControlPressed : c.surfaceHeaderControlBg,
+                borderColor: c.surfaceHeaderBorder,
               },
             ]}
             accessibilityRole="button"
             accessibilityLabel={tx('رجوع')}
           >
-            <AppIcon name={backArrowIcon()} size={18} color={c.text} />
+            <AppIcon name={backArrowIcon()} size={18} color={c.surfaceHeaderFg} />
           </Pressable>
         ) : null}
         <View style={styles.copy}>
           {breadcrumb ? (
-            <Text style={[styles.breadcrumb, { color: c.accent }]} numberOfLines={1}>
+            <Text style={[styles.breadcrumb, { color: c.surfaceNavyAccent }]} numberOfLines={1}>
               {breadcrumb}
             </Text>
           ) : null}
-          <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
+          <Text style={[styles.title, { color: c.surfaceHeaderFg }]} numberOfLines={2}>
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: c.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.subtitle, { color: c.surfaceHeaderMuted }]} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
@@ -81,11 +81,13 @@ const styles = StyleSheet.create({
   },
   inner: {
     ...flexRow,
+    flexWrap: 'wrap',
     width: '100%',
     maxWidth: 1280,
     alignSelf: 'center',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+    rowGap: spacing.sm,
   },
   backBtn: {
     width: 36,
@@ -98,8 +100,8 @@ const styles = StyleSheet.create({
   },
   copy: {
     flex: 1,
-    minWidth: 0,
-    gap: 1,
+    minWidth: 180,
+    gap: 2,
   },
   breadcrumb: {
     ...textStart,

@@ -38,7 +38,7 @@ export function AppSearchField({ value, onChangeText, compact, loading, ...props
       accessibilityRole="button"
       accessibilityLabel={t('Clear')}
     >
-      <AppIcon name="x" size={12} color={c.textSecondary} weight="bold" />
+      <AppIcon name="x" size={12} color={c.actionSecondaryFg} weight="bold" />
     </Pressable>
   ) : undefined;
 

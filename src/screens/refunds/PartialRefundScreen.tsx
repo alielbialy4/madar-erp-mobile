@@ -308,8 +308,8 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
     },
     itemRowSelected: {
       borderColor: c.refund,
-      borderStartWidth: 3,
-      backgroundColor: c.surface,
+      borderWidth: 1.5,
+      backgroundColor: c.softDanger,
     },
     itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
     itemInfo: { flex: 1, gap: 2 },
@@ -604,7 +604,7 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
             <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
               <AppButton title="تحديد الكل" size="sm" variant="secondary" onPress={selectAllAvailable} />
               {hasItems ? (
-                <AppButton title="مسح التحديد" size="sm" variant="outline" onPress={clearAllSelected} />
+                <AppButton title="مسح التحديد" size="sm" variant="secondary" onPress={clearAllSelected} />
               ) : null}
             </View>
           ) : null}

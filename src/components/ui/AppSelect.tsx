@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -37,6 +38,7 @@ export function AppSelect({
   error,
 }: Props) {
   const c = useColors();
+  const s = useSurface();
 
   if (mode === 'dropdown') {
     return (
@@ -56,7 +58,7 @@ export function AppSelect({
   return (
     <View style={{ gap: 5 }}>
       {label ? (
-        <AppText style={{ color: c.text, fontFamily: fonts.bold, fontSize: typography.controlLabel, ...textStart }}>
+        <AppText style={{ color: s.text, fontFamily: fonts.bold, fontSize: typography.controlLabel, ...textStart }}>
           {label}
         </AppText>
       ) : null}
@@ -72,25 +74,21 @@ export function AppSelect({
                 minHeight: 36,
                 borderRadius: radius.button,
                 borderWidth: 1,
-                borderColor: selected ? c.accent : c.border,
+                borderColor: selected ? c.primary : s.border,
                 paddingHorizontal: spacing.md,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: selected
-                  ? variant === 'solid'
-                    ? c.accent
-                    : c.softPrimary
-                  : c.surface,
+                  ? c.primary
+                  : s.isDark
+                    ? s.actionSecondaryBg
+                    : c.surface,
               }}
             >
               <AppText
                 style={{
                   fontSize: typography.controlLabel,
-                  color: selected
-                    ? variant === 'solid'
-                      ? c.onPrimary
-                      : c.accent
-                    : c.text,
+                  color: selected ? c.primaryForeground : s.text,
                   fontFamily: selected ? fonts.bold : fonts.medium,
                 }}
               >

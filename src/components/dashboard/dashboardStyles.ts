@@ -27,9 +27,9 @@ export function createDashboardStyles(c: AppColors) {
     heroOuter: {
       borderRadius: radius.xxxl,
       overflow: 'hidden',
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceSignature,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.surfaceSignatureBorder,
     },
     heroGradientBand: {
       position: 'absolute',
@@ -37,8 +37,7 @@ export function createDashboardStyles(c: AppColors) {
       left: 0,
       right: 0,
       height: 120,
-      backgroundColor: c.primarySoftMuted,
-      opacity: 0.55,
+      backgroundColor: c.surfaceSignature,
     },
     heroAccent: {
       height: 5,
@@ -50,7 +49,7 @@ export function createDashboardStyles(c: AppColors) {
       fontSize: typography.tiny,
       fontFamily: fonts.bold,
       fontWeight: '700',
-      color: c.accent,
+      color: c.surfaceNavyAccent,
       letterSpacing: 0.3,
     },
     heroTitle: {
@@ -58,7 +57,7 @@ export function createDashboardStyles(c: AppColors) {
       fontSize: 22,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      color: c.text,
+      color: c.surfaceSignatureFg,
       letterSpacing: -0.5,
       lineHeight: 30,
     },
@@ -66,7 +65,7 @@ export function createDashboardStyles(c: AppColors) {
       ...textStart,
       fontSize: typography.small,
       fontFamily: fonts.regular,
-      color: c.textMuted,
+      color: c.surfaceSignatureMuted,
       lineHeight: 22,
     },
     heroMetaRow: {
@@ -377,7 +376,7 @@ export function createDashboardStyles(c: AppColors) {
     },
 
     skeleton: {
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.skeletonBase,
       borderRadius: radius.lg,
     },
   });

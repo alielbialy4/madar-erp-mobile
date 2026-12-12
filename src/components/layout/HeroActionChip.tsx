@@ -7,6 +7,7 @@ import { flexRow } from '@/constants/layout';
 import { controlHeight, spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 
 type IconName = string;
 
@@ -20,8 +21,9 @@ type Props = {
 
 export function HeroActionChip({ label, icon, variant = 'secondary', fill, onPress }: Props) {
   const c = useColors();
+  const s = useSurface();
   const isPrimary = variant === 'primary';
-  const styles = useMemo(() => createStyles(c, isPrimary, fill), [c, isPrimary, fill]);
+  const styles = useMemo(() => createStyles(c, s.isDark, isPrimary, fill), [c, s.isDark, isPrimary, fill]);
 
   return (
     <Pressable
@@ -31,7 +33,12 @@ export function HeroActionChip({ label, icon, variant = 'secondary', fill, onPre
       accessibilityLabel={label}
     >
       {icon ? (
-        <AppIcon name={icon} size={17} color={isPrimary ? c.primaryForeground : c.accent} weight={isPrimary ? 'bold' : 'duotone'} />
+        <AppIcon
+          name={icon}
+          size={17}
+          color={isPrimary ? c.primaryForeground : s.actionSecondaryFg}
+          weight={isPrimary ? 'bold' : 'duotone'}
+        />
       ) : null}
       <AppText style={styles.label} numberOfLines={1}>
         {label}
@@ -40,7 +47,17 @@ export function HeroActionChip({ label, icon, variant = 'secondary', fill, onPre
   );
 }
 
-function createStyles(c: ReturnType<typeof useColors>, isPrimary: boolean, fill?: boolean) {
+function createStyles(
+  c: ReturnType<typeof useColors>,
+  onDarkSurface: boolean,
+  isPrimary: boolean,
+  fill?: boolean,
+) {
+  const secBg = onDarkSurface ? c.actionDarkSecondaryBg : c.actionSecondaryBg;
+  const secPressed = onDarkSurface ? c.actionDarkSecondaryPressed : c.actionSecondaryPressed;
+  const secFg = onDarkSurface ? c.actionDarkSecondaryFg : c.actionSecondaryFg;
+  const secBorder = onDarkSurface ? c.actionDarkSecondaryBorder : c.actionSecondaryBg;
+
   return StyleSheet.create({
     chip: {
       ...flexRow,
@@ -55,16 +72,16 @@ function createStyles(c: ReturnType<typeof useColors>, isPrimary: boolean, fill?
       ...(isPrimary
         ? { backgroundColor: c.primary, borderWidth: 1, borderColor: c.primary }
         : {
-            backgroundColor: c.surface,
+            backgroundColor: secBg,
             borderWidth: 1,
-            borderColor: c.border,
+            borderColor: secBorder,
           }),
     },
-    pressed: { backgroundColor: isPrimary ? c.primaryPressed : c.surfaceMuted },
+    pressed: { backgroundColor: isPrimary ? c.primaryPressed : secPressed },
     label: {
       fontSize: 13,
       fontFamily: fonts.bold,
-      color: isPrimary ? c.primaryForeground : c.text,
+      color: isPrimary ? c.primaryForeground : secFg,
     },
   });
 }

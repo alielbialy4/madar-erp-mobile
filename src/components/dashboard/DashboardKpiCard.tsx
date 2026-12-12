@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { spacing } from '@/constants/spacing';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -48,30 +49,38 @@ export function DashboardKpiCard({ label, value, hint, icon, wide, tier = 'prima
       ]}
       accessibilityLabel={`${label}، ${value}${hint ? `، ${hint}` : ''}`}
     >
-      <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <View style={styles.heading}>
-          <Text style={[styles.label, { color: c.textMuted }, dense && { fontSize: sizing.label }]} numberOfLines={2}>
-            {label}
-          </Text>
-          <View style={[styles.icon, dense && { width: sizing.iconBox, height: sizing.iconBox }]}>
-            <AppIcon
-              name={(phosphorIconMap[icon as keyof typeof phosphorIconMap] ?? icon) as IconName}
-              size={dense ? sizing.icon : 18}
-              weight="regular"
-              color={c.textMuted}
-            />
+      <SurfaceProvider tier="light">
+        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+          <View style={styles.heading}>
+            <Text style={[styles.label, { color: c.textMuted }, dense && { fontSize: sizing.label }]} numberOfLines={2}>
+              {label}
+            </Text>
+            <View
+              style={[
+                styles.icon,
+                { backgroundColor: c.softPrimary, borderRadius: radius.md },
+                dense && { width: sizing.iconBox, height: sizing.iconBox },
+              ]}
+            >
+              <AppIcon
+                name={(phosphorIconMap[icon as keyof typeof phosphorIconMap] ?? icon) as IconName}
+                size={dense ? sizing.icon : 18}
+                weight="duotone"
+                color={c.accent}
+              />
+            </View>
           </View>
+          <Text
+            style={[styles.value, { color: c.text }, dense && { fontSize: sizing.value }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.68}
+          >
+            {value}
+          </Text>
+          {hint ? <Text style={[styles.hint, { color: c.textCaption }]} numberOfLines={1}>{hint}</Text> : null}
         </View>
-        <Text
-          style={[styles.value, { color: c.text }, dense && { fontSize: sizing.value }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.68}
-        >
-          {value}
-        </Text>
-        {hint ? <Text style={[styles.hint, { color: c.textCaption }]} numberOfLines={1}>{hint}</Text> : null}
-      </View>
+      </SurfaceProvider>
     </View>
   );
 }

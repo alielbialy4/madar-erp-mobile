@@ -4,6 +4,7 @@ import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { AppIcon, type IconWeight } from './AppIcon';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { motion } from '@/constants/motion';
 import { controlHeight, radius } from '@/constants/spacing';
@@ -33,6 +34,7 @@ export function AppIconButton({
   style,
 }: Props) {
   const c = useColors();
+  const s = useSurface();
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
@@ -64,40 +66,46 @@ export function AppIconButton({
     color ??
     (variant === 'solidPrimary'
       ? c.primaryForeground
-      : variant === 'primary'
-        ? c.accent
-        : variant === 'danger'
-          ? c.danger
-          : c.textSecondary);
+      : variant === 'secondary'
+        ? s.actionSecondaryFg
+        : variant === 'primary'
+          ? s.iconAccent
+          : variant === 'danger'
+            ? s.danger
+            : s.iconPrimary);
 
   const bg =
     variant === 'solidPrimary'
       ? c.primary
       : variant === 'primary'
-        ? c.selectedSurface
+        ? s.softInfoBg
         : variant === 'danger'
-          ? c.softDanger
+          ? s.softDangerBg
           : variant === 'secondary'
-            ? c.actionSecondaryBg
+            ? s.actionSecondaryBg
             : variant === 'default'
-              ? c.surfaceElevated
+              ? s.isDark
+                ? s.actionSecondaryBg
+                : c.surfaceElevated
               : 'transparent';
 
   const pressedBg =
     variant === 'solidPrimary'
       ? c.primaryPressed
       : variant === 'secondary'
-        ? c.actionSecondaryPressed
-        : c.pressedSurface;
+        ? s.actionSecondaryPressed
+        : s.pressedBg;
 
   const border =
     variant === 'solidPrimary' || variant === 'secondary' || variant === 'ghost'
-      ? 'transparent'
+      ? variant === 'secondary' && s.isDark
+        ? s.actionSecondaryBorder
+        : 'transparent'
       : variant === 'primary'
-        ? c.softPrimaryBorder
+        ? s.softInfoBorder
         : variant === 'danger'
-          ? c.softDangerBorder
-          : c.border;
+          ? s.softDangerBorder
+          : s.border;
 
   return (
     <Animated.View style={animatedStyle}>

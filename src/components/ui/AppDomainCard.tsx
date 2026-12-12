@@ -6,6 +6,7 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import { useSurface, type SurfaceTokens } from '@/providers/SurfaceContext';
 import { AppText } from './AppText';
 import { AppBadge } from './AppBadge';
 import { AppIcon } from './AppIcon';
@@ -44,14 +45,15 @@ export function AppDomainCard({
   style,
 }: Props) {
   const c = useColors();
+  const s = useSurface();
   const styles = useMemo(
     () =>
       StyleSheet.create({
         card: {
           borderRadius: 0,
           borderBottomWidth: 1,
-          borderBottomColor: c.borderSubtle,
-          backgroundColor: c.surface,
+          borderBottomColor: s.divider,
+          backgroundColor: s.isDark ? s.bg : c.surface,
           paddingHorizontal: spacing.lg,
           paddingVertical: variant === 'compact' ? spacing.sm + 2 : spacing.md + 2,
           gap: spacing.sm,
@@ -63,33 +65,33 @@ export function AppDomainCard({
           borderRadius: radius.control,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: c.selectedSurface,
+          backgroundColor: s.isDark ? s.actionSecondaryBg : c.selectedSurface,
           borderWidth: 1,
-          borderColor: c.softPrimaryBorder,
+          borderColor: s.isDark ? s.actionSecondaryBorder : c.softPrimaryBorder,
         },
         body: { flex: 1, gap: 2, minWidth: 0 },
         title: {
           ...textStart,
-          color: c.text,
+          color: s.text,
           fontSize: variant === 'compact' ? typography.body : typography.rowPrimary,
           lineHeight: 22,
           fontFamily: fonts.bold,
           fontWeight: '700',
         },
-        subtitle: { ...textStart, color: c.textMuted, fontSize: typography.rowSecondary, lineHeight: 19 },
-        meta: { ...textStart, color: c.textCaption, fontSize: typography.metadata, lineHeight: 18 },
+        subtitle: { ...textStart, color: s.textSecondary, fontSize: typography.rowSecondary, lineHeight: 19 },
+        meta: { ...textStart, color: s.textMuted, fontSize: typography.metadata, lineHeight: 18 },
         metricRow: { ...flexRow, alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
         metricValue: {
-          color: c.text,
+          color: s.text,
           fontSize: variant === 'metric' ? typography.financialValue : typography.rowPrimary,
           fontFamily: fonts.numericBold,
           fontWeight: '700',
           fontVariant: ['tabular-nums'],
         },
-        metricLabel: { ...textStart, color: c.textMuted, fontSize: typography.tiny },
+        metricLabel: { ...textStart, color: s.textMuted, fontSize: typography.tiny },
         trailing: { alignItems: 'flex-end', gap: spacing.xs, flexShrink: 0 },
       }),
-    [c, variant],
+    [c.selectedSurface, c.softPrimaryBorder, c.surface, s, variant],
   );
 
   const inner = (

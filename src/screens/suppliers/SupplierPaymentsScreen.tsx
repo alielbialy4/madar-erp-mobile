@@ -546,7 +546,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
         size="form"
         footer={
           <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="إلغاء" variant="outline" disabled={busy} onPress={() => setCreateOpen(false)} style={{ flex: 1 }} />
+            <AppButton title="إلغاء" variant="secondary" disabled={busy} onPress={() => setCreateOpen(false)} style={{ flex: 1 }} />
             <AppButton title="حفظ الدفعة" loading={busy} onPress={() => void submitCreate()} style={{ flex: 1.4 }} />
           </View>
         }
@@ -615,7 +615,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title="إلغاء"
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onPress={() => {
                 setReverseTarget(null);
@@ -678,7 +678,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title="مسح الفلاتر"
-              variant="outline"
+              variant="secondary"
               style={{ flex: 1 }}
               onPress={() => {
                 setFilterSupplierId('');

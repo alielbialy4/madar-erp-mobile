@@ -19,6 +19,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { elevation } from '@/constants/elevation';
 import { motion } from '@/constants/motion';
@@ -273,6 +274,7 @@ export function AppBottomSheet({
                     paddingTop: spacing.sm + 2,
                     paddingBottom: spacing.xs,
                     alignItems: 'center',
+                    backgroundColor: title || subtitle ? c.surfaceSignature : c.surface,
                   }}
                 >
                   <View
@@ -280,7 +282,7 @@ export function AppBottomSheet({
                       width: 40,
                       height: 4,
                       borderRadius: radius.pill,
-                      backgroundColor: c.borderStrong,
+                      backgroundColor: title || subtitle ? c.surfaceSignatureBorder : c.borderStrong,
                     }}
                   />
                 </View>
@@ -299,8 +301,9 @@ export function AppBottomSheet({
                   paddingHorizontal: padX,
                   paddingTop: isCenteredDialog ? spacing.lg : spacing.sm + 2,
                   paddingBottom: spacing.md,
+                  backgroundColor: c.surfaceSignature,
                   borderBottomWidth: 1,
-                  borderBottomColor: c.borderSubtle,
+                  borderBottomColor: c.surfaceSignatureBorder,
                 }}
               >
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -311,7 +314,7 @@ export function AppBottomSheet({
                         fontFamily: fonts.bold,
                         fontWeight: '700',
                         fontSize: typography.h4,
-                        color: c.text,
+                        color: c.surfaceSignatureFg,
                       }}
                     >
                       {title}
@@ -323,7 +326,7 @@ export function AppBottomSheet({
                         ...textStart,
                         fontFamily: fonts.regular,
                         fontSize: typography.small,
-                        color: c.textMuted,
+                        color: c.surfaceSignatureMuted,
                       }}
                     >
                       {subtitle}
@@ -342,12 +345,12 @@ export function AppBottomSheet({
                       borderRadius: radius.control,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: pressed ? c.surfaceElement : c.surfaceMuted,
+                      backgroundColor: pressed ? c.surfaceNavyPressed : c.surfaceNavyElevated,
                       borderWidth: 1,
-                      borderColor: c.borderSubtle,
+                      borderColor: c.surfaceNavyBorder,
                     })}
                   >
-                    <AppIcon name="close" size={16} color={c.textMuted} />
+                    <AppIcon name="close" size={16} color={c.surfaceSignatureFg} />
                   </Pressable>
                 ) : null}
               </View>
@@ -381,61 +384,63 @@ export function AppBottomSheet({
               </View>
             ) : null}
 
-            {scrollable ? (
-              <ScrollView
-                style={{
-                  flex: isFullscreen ? 1 : undefined,
-                  flexGrow: isFullscreen || fillHeight || Boolean(footer) ? 1 : 0,
-                  flexShrink: 1,
-                  minHeight: 0,
-                }}
-                contentContainerStyle={{
-                  paddingHorizontal: padX,
-                  paddingTop: spacing.lg,
-                  paddingBottom: footer
-                    ? spacing.md
-                    : bottomPadding ?? (isCenteredDialog ? spacing.lg : Math.max(spacing.xl, safeBottom + spacing.sm)),
-                  gap: spacing.md,
-                  flexGrow: isFullscreen ? 1 : undefined,
-                }}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                showsVerticalScrollIndicator={isFullscreen || isCenteredDialog}
-                bounces={isFullscreen}
-                nestedScrollEnabled
-              >
-                {children}
-              </ScrollView>
-            ) : (
-              <View
-                style={{
-                  flex: isFullscreen || fillHeight ? 1 : undefined,
-                  minHeight: 0,
-                  paddingHorizontal: padX,
-                  paddingTop: spacing.lg,
-                  paddingBottom: footer
-                    ? spacing.md
-                    : bottomPadding ?? (isCenteredDialog ? spacing.lg : Math.max(spacing.xl, safeBottom + spacing.sm)),
-                }}
-              >
-                {children}
-              </View>
-            )}
+            <SurfaceProvider tier="light">
+              {scrollable ? (
+                <ScrollView
+                  style={{
+                    flex: isFullscreen ? 1 : undefined,
+                    flexGrow: isFullscreen || fillHeight || Boolean(footer) ? 1 : 0,
+                    flexShrink: 1,
+                    minHeight: 0,
+                  }}
+                  contentContainerStyle={{
+                    paddingHorizontal: padX,
+                    paddingTop: spacing.lg,
+                    paddingBottom: footer
+                      ? spacing.md
+                      : bottomPadding ?? (isCenteredDialog ? spacing.lg : Math.max(spacing.xl, safeBottom + spacing.sm)),
+                    gap: spacing.md,
+                    flexGrow: isFullscreen ? 1 : undefined,
+                  }}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  showsVerticalScrollIndicator={isFullscreen || isCenteredDialog}
+                  bounces={isFullscreen}
+                  nestedScrollEnabled
+                >
+                  {children}
+                </ScrollView>
+              ) : (
+                <View
+                  style={{
+                    flex: isFullscreen || fillHeight ? 1 : undefined,
+                    minHeight: 0,
+                    paddingHorizontal: padX,
+                    paddingTop: spacing.lg,
+                    paddingBottom: footer
+                      ? spacing.md
+                      : bottomPadding ?? (isCenteredDialog ? spacing.lg : Math.max(spacing.xl, safeBottom + spacing.sm)),
+                  }}
+                >
+                  {children}
+                </View>
+              )}
 
-            {footer ? (
-              <View
-                style={{
-                  paddingHorizontal: padX,
-                  paddingTop: spacing.md,
-                  paddingBottom: bottomPadding ?? (isCenteredDialog ? spacing.lg : Math.max(spacing.lg, safeBottom + spacing.xs)),
-                  borderTopWidth: 1,
-                  borderTopColor: c.borderSubtle,
-                  backgroundColor: c.surface,
-                }}
-              >
-                {footer}
-              </View>
-            ) : null}
+              {footer ? (
+                <View
+                  style={{
+                    paddingHorizontal: padX,
+                    paddingTop: spacing.md,
+                    paddingBottom: bottomPadding ?? (isCenteredDialog ? spacing.lg : Math.max(spacing.lg, safeBottom + spacing.xs)),
+                    borderTopWidth: 1,
+                    borderTopColor: c.borderSubtle,
+                    backgroundColor: c.surface,
+                  }}
+                >
+                  {footer}
+                </View>
+              ) : null}
+            </SurfaceProvider>
           </Animated.View>
         </KeyboardAvoidingView>
       </RtlModalRoot>

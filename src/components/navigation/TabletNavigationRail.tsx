@@ -282,7 +282,7 @@ export function TabletNavigationRail({
               },
             ]}
           >
-            <AppIcon name="search" size={18} color={c.navDot} />
+            <AppIcon name="search" size={18} color={c.iceBlue} />
           </Pressable>
         ) : null}
       </View>
@@ -316,7 +316,7 @@ export function TabletNavigationRail({
                   styles.destPill,
                   active && {
                     backgroundColor: c.dockActivePill,
-                    borderColor: 'rgba(255, 255, 255, 0.16)',
+                    borderColor: c.primaryPressed,
                     borderWidth: 1,
                   },
                 ]}

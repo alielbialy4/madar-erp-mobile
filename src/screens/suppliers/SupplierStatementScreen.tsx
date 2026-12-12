@@ -234,14 +234,14 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
                 <View style={{ ...flexRow, gap: spacing.sm }}>
                   <AppButton
                     title="السابق"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={page <= 1}
                     onPress={() => setPage((p) => Math.max(1, p - 1))}
                   />
                   <AppButton
                     title="التالي"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={page >= lastPage}
                     onPress={() => setPage((p) => p + 1)}

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import type { AppColors } from '@/constants/colors';
 import { elevation } from '@/constants/elevation';
 import { flexRow } from '@/constants/layout';
@@ -20,7 +21,8 @@ type Props = {
 
 export function AppTabs({ tabs, activeKey, onChange }: Props) {
   const c = useColors();
-  const styles = useMemo(() => createStyles(c), [c]);
+  const s = useSurface();
+  const styles = useMemo(() => createStyles(c, s.isDark), [c, s.isDark]);
 
   return (
     <View style={styles.trackWrap} accessibilityRole="tablist">
@@ -41,7 +43,7 @@ export function AppTabs({ tabs, activeKey, onChange }: Props) {
                 active
                   ? [styles.tabActive, elevation(c, 'sm')]
                   : pressed
-                    ? { backgroundColor: c.pressedSurface }
+                    ? { backgroundColor: s.pressedBg }
                     : undefined,
               ]}
             >
@@ -49,8 +51,31 @@ export function AppTabs({ tabs, activeKey, onChange }: Props) {
                 {tab.label}
               </Text>
               {tab.count != null ? (
-                <View style={[styles.badge, { backgroundColor: active ? c.selectedSurface : c.surface }]}>
-                  <Text numeric style={[styles.badgeText, { color: active ? c.accent : c.textMuted }]}>
+                <View
+                  style={[
+                    styles.badge,
+                    {
+                      backgroundColor: active
+                        ? c.primaryPressed
+                        : s.isDark
+                          ? c.surfaceNavyElevated
+                          : c.surface,
+                    },
+                  ]}
+                >
+                  <Text
+                    numeric
+                    style={[
+                      styles.badgeText,
+                      {
+                        color: active
+                          ? c.primaryForeground
+                          : s.isDark
+                            ? c.surfaceNavySecondaryFg
+                            : c.textSecondary,
+                      },
+                    ]}
+                  >
                     {tab.count}
                   </Text>
                 </View>
@@ -63,15 +88,15 @@ export function AppTabs({ tabs, activeKey, onChange }: Props) {
   );
 }
 
-function createStyles(c: AppColors) {
+function createStyles(c: AppColors, isDark: boolean) {
   return StyleSheet.create({
     trackWrap: {
       alignSelf: 'flex-start',
       maxWidth: '100%',
-      backgroundColor: c.surfaceSecondary,
+      backgroundColor: isDark ? c.surfaceSignature : c.surfaceSecondary,
       borderRadius: radius.control,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: isDark ? c.surfaceNavyBorder : c.border,
       padding: 3,
     },
     row: {
@@ -91,18 +116,18 @@ function createStyles(c: AppColors) {
       backgroundColor: 'transparent',
     },
     tabActive: {
-      backgroundColor: c.surfaceElevated,
+      backgroundColor: c.primary,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.primary,
     },
     label: {
       fontSize: typography.controlLabel,
       lineHeight: 18,
       fontFamily: fonts.medium,
-      color: c.textMuted,
+      color: isDark ? c.surfaceNavySecondaryFg : c.textSecondary,
     },
     labelActive: {
-      color: c.text,
+      color: c.primaryForeground,
       fontFamily: fonts.bold,
       fontWeight: '700',
     },

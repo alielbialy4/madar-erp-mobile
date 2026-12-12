@@ -6,6 +6,7 @@ import { AppButton } from './AppButton';
 import { AppCalendarGrid } from './AppCalendarGrid';
 import { RtlModalRoot } from '@/components/layout/RtlModalRoot';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { useLocaleStore } from '@/store/localeStore';
 import { elevation } from '@/constants/elevation';
 import { fonts } from '@/constants/fonts';
@@ -59,6 +60,7 @@ export function AppDateRangePicker({
   onSelectAllTime,
 }: AppDateRangePickerProps) {
   const c = useColors();
+  const s = useSurface();
   const language = useLocaleStore((s) => s.language);
   const { width } = useWindowDimensions();
   const isTabletModal = width >= 700;
@@ -233,15 +235,21 @@ export function AppDateRangePicker({
   return (
     <View style={styles.root}>
       {!hideTitle && resolvedTitle ? (
-        <AppText style={[styles.labelText, { color: c.text }]}>{resolvedTitle}</AppText>
+        <AppText style={[styles.labelText, { color: s.text }]}>{resolvedTitle}</AppText>
       ) : null}
 
       <View
         style={[
           styles.triggerShell,
           {
-            backgroundColor: disabled ? c.surfaceMuted : c.surface,
-            borderColor: open ? c.focusRing : hasValue || allTime ? c.softPrimaryBorder : c.border,
+            backgroundColor: disabled ? (s.isDark ? s.pressedBg : c.surfaceMuted) : s.inputBg,
+            borderColor: open
+              ? c.focusRing
+              : hasValue || allTime
+                ? s.isDark
+                  ? c.surfaceNavyAccent
+                  : c.softPrimaryBorder
+                : s.inputBorder,
             opacity: disabled ? 0.6 : 1,
           },
           open && { borderWidth: 1.5 },
@@ -258,14 +266,14 @@ export function AppDateRangePicker({
           <AppIcon
             name="date-range"
             size={17}
-            color={hasValue || allTime ? c.accent : c.textMuted}
+            color={hasValue || allTime ? s.iconAccent : s.iconMuted}
           />
           <AppText
             numberOfLines={1}
             style={[
               styles.triggerText,
               {
-                color: summaryText ? c.text : c.placeholder,
+                color: summaryText ? s.text : s.inputPlaceholder,
                 fontFamily: summaryText ? fonts.bold : fonts.medium,
               },
             ]}
@@ -273,8 +281,16 @@ export function AppDateRangePicker({
             {summaryText || placeholder || copy.placeholder}
           </AppText>
           {activePreset && width >= 400 ? (
-            <View style={[styles.presetTag, { backgroundColor: c.selectedSurface, borderColor: c.selectedBorder }]}>
-              <AppText style={[styles.presetTagText, { color: c.accent }]}>{activePreset}</AppText>
+            <View
+              style={[
+                styles.presetTag,
+                {
+                  backgroundColor: s.softInfoBg,
+                  borderColor: s.softInfoBorder,
+                },
+              ]}
+            >
+              <AppText style={[styles.presetTagText, { color: s.softInfoFg }]}>{activePreset}</AppText>
             </View>
           ) : null}
         </Pressable>
@@ -290,10 +306,10 @@ export function AppDateRangePicker({
             }}
             style={({ pressed }) => [
               styles.clearBtn,
-              pressed && { backgroundColor: c.surfaceHover },
+              pressed && { backgroundColor: s.pressedBg },
             ]}
           >
-            <AppIcon name="close" size={14} color={c.textMuted} />
+            <AppIcon name="close" size={14} color={s.iconMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -312,9 +328,17 @@ export function AppDateRangePicker({
               elevation(c, 'xl'),
             ]}
           >
-            <View style={[styles.dialogHeader, { borderBottomColor: c.borderSubtle }]}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText style={[styles.dialogTitle, { color: c.text }]}>
+            <View
+              style={[
+                styles.dialogHeader,
+                {
+                  backgroundColor: c.surfaceSignature,
+                  borderBottomColor: c.surfaceSignatureBorder,
+                },
+              ]}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <AppText style={[styles.dialogTitle, { color: c.surfaceSignatureFg }]}>
                   {resolvedTitle || copy.defaultTitle}
                 </AppText>
                 <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
@@ -323,44 +347,54 @@ export function AppDateRangePicker({
                       <View
                         style={[
                           styles.draftChip,
-                          { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                          { backgroundColor: c.surfaceNavy, borderColor: c.surfaceNavyBorder },
                         ]}
                       >
-                        <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                        <AppText style={[styles.rangeDraftText, { color: c.surfaceNavyMutedFg }]}>
                           {`${resolvedFromLabel}:`}
                         </AppText>
-                        <AppText style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                        <AppText style={[styles.rangeDraftText, { color: c.surfaceNavyFg, fontFamily: fonts.bold }]}>
                           {formatCalendarDateLabel(draftFrom, language)}
                         </AppText>
                       </View>
-                      <AppText translate={false} style={[styles.rangeDraftText, { color: c.textCaption }]}>
+                      <AppText translate={false} style={[styles.rangeDraftText, { color: c.surfaceNavyAccent }]}>
                         {language === 'ar' ? '←' : '→'}
                       </AppText>
                       <View
                         style={[
                           styles.draftChip,
                           {
-                            backgroundColor: draftTo ? c.surfaceMuted : c.selectedSurface,
-                            borderColor: draftTo ? c.borderSubtle : c.selectedBorder,
+                            backgroundColor: draftTo ? c.surfaceNavy : c.primary,
+                            borderColor: draftTo ? c.surfaceNavyBorder : c.primary,
                           },
                         ]}
                       >
-                        <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                        <AppText
+                          style={[
+                            styles.rangeDraftText,
+                            { color: draftTo ? c.surfaceNavyMutedFg : c.primaryForeground },
+                          ]}
+                        >
                           {`${resolvedToLabel}:`}
                         </AppText>
                         {draftTo ? (
-                          <AppText style={[styles.rangeDraftText, { color: c.text, fontFamily: fonts.bold }]}>
+                          <AppText style={[styles.rangeDraftText, { color: c.surfaceNavyFg, fontFamily: fonts.bold }]}>
                             {formatCalendarDateLabel(draftTo, language)}
                           </AppText>
                         ) : (
-                          <AppText style={[styles.rangeDraftText, { color: c.accent, fontFamily: fonts.bold }]}>
+                          <AppText
+                            style={[
+                              styles.rangeDraftText,
+                              { color: c.primaryForeground, fontFamily: fonts.bold },
+                            ]}
+                          >
                             {copy.pickEndHint}
                           </AppText>
                         )}
                       </View>
                     </>
                   ) : (
-                    <AppText style={[styles.rangeDraftText, { color: c.textMuted }]}>
+                    <AppText style={[styles.rangeDraftText, { color: c.surfaceSignatureMuted }]}>
                       {copy.placeholder}
                     </AppText>
                   )}
@@ -370,9 +404,9 @@ export function AppDateRangePicker({
                 accessibilityRole="button"
                 accessibilityLabel={copy.cancel}
                 onPress={() => setOpen(false)}
-                style={[styles.closeBtn, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
+                style={[styles.closeBtn, { backgroundColor: c.surfaceNavyElevated, borderColor: c.surfaceNavyBorder }]}
               >
-                <AppIcon name="close" size={16} color={c.textMuted} />
+                <AppIcon name="close" size={16} color={c.surfaceSignatureFg} />
               </Pressable>
             </View>
 

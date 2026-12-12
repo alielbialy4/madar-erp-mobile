@@ -48,8 +48,6 @@ export function HubGrid({ items, columns, toneSeed = 0, onItemPress }: Props) {
       {items.map((item, index) => {
         const icon = resolveSidebarIcon(item.icon);
         const disabled = !item.nav || item.disabled;
-        const tone = ITEM_TONES[(toneSeed + index) % ITEM_TONES.length];
-        const tc = resolveTone(c, tone);
 
         return (
           <Pressable
@@ -60,8 +58,8 @@ export function HubGrid({ items, columns, toneSeed = 0, onItemPress }: Props) {
               {
                 width: itemWidth as `${number}%`,
                 maxWidth: itemWidth as `${number}%`,
-                borderColor: pressed && !disabled ? c.softPrimaryBorder : c.borderSubtle,
-                backgroundColor: pressed && !disabled ? c.softPrimary : c.surface,
+                borderColor: pressed && !disabled ? c.selectedBorder : c.borderSubtle,
+                backgroundColor: pressed && !disabled ? c.selectedSurface : c.surface,
               },
               disabled && styles.cardDisabled,
               elevation(c, 'sm'),
@@ -74,8 +72,8 @@ export function HubGrid({ items, columns, toneSeed = 0, onItemPress }: Props) {
               style={[
                 styles.iconBox,
                 {
-                  backgroundColor: disabled ? c.surfaceMuted : tc.bg,
-                  borderColor: disabled ? c.borderSubtle : tc.border,
+                  backgroundColor: disabled ? c.surfaceMuted : c.softPrimary,
+                  borderColor: disabled ? c.borderSubtle : c.softPrimaryBorder,
                 },
               ]}
             >
@@ -83,7 +81,7 @@ export function HubGrid({ items, columns, toneSeed = 0, onItemPress }: Props) {
                 name={icon as IconName}
                 size={19}
                 weight="duotone"
-                color={disabled ? c.textCaption : tc.icon}
+                color={disabled ? c.textCaption : c.accent}
               />
             </View>
             <View style={styles.copy}>

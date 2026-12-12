@@ -263,7 +263,7 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title="مسح الفلاتر"
-              variant="outline"
+              variant="secondary"
               onPress={() => {
                 clearFilters();
                 setFiltersOpen(false);
@@ -304,7 +304,7 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
         title="إنشاء مرتجع شراء"
         subtitle="اختر فاتورة الشراء المراد إرجاع أصناف منها"
         size="form"
-        footer={<AppButton title="إغلاق" variant="outline" onPress={() => setCreateOpen(false)} />}
+        footer={<AppButton title="إغلاق" variant="secondary" onPress={() => setCreateOpen(false)} />}
       >
         <View style={{ gap: spacing.md }}>
           <AppInput

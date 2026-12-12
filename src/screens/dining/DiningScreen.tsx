@@ -234,15 +234,14 @@ export function DiningScreen({ navigation }: { navigation: any }) {
         tableTile: {
           minWidth: 145,
           borderWidth: 1,
-          borderStartWidth: 4,
           borderRadius: radius.lg,
           padding: spacing.md,
-          gap: 6,
+          gap: 8,
           alignItems: 'flex-start',
         },
         tileTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: spacing.xs },
         tableName: { ...textStart, fontFamily: fonts.bold, fontSize: typography.body, flex: 1 },
-        tileFooter: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 2 },
+        tileFooter: { ...flexRow, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.xs, width: '100%', marginTop: 2 },
       }),
     [c],
   );
@@ -450,8 +449,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                             {
                               width: tileBasis,
                               maxWidth: tileMaxWidth,
-                              borderColor: c.borderSubtle,
-                              borderStartColor: tableStatusColor(c, table.status),
+                              borderColor: c.border,
                               backgroundColor: c.surface,
                               opacity: pressed ? 0.92 : 1,
                             },

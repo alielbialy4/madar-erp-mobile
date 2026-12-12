@@ -8,16 +8,18 @@ export function drawerWidthForScreen(screenWidth: number): number {
   return Math.min(288, Math.max(252, screenWidth - SIDEBAR_DRAWER_PEEK));
 }
 
-export const SIDEBAR_MUTED = 'rgba(248, 250, 252, 0.66)';
+import { designColors } from '@/constants/colors';
 
-export const SIDEBAR_BORDER = 'rgba(255, 255, 255, 0.09)';
+export const SIDEBAR_MUTED = designColors.mutedLight;
 
-export const SIDEBAR_FOOTER_BTN_BG = 'rgba(255, 255, 255, 0.06)';
+export const SIDEBAR_BORDER = designColors.darkSurfaceDivider;
 
-export const SIDEBAR_ICON_ACTIVE_BG = 'rgba(22, 119, 237, 0.24)';
+export const SIDEBAR_FOOTER_BTN_BG = designColors.deepRoyalNavy;
 
-export const SIDEBAR_ICON_IDLE_BG = 'rgba(255, 255, 255, 0.04)';
+export const SIDEBAR_ICON_ACTIVE_BG = designColors.cobalt;
 
-export const SIDEBAR_ITEM_ACTIVE_BG = 'rgba(22, 119, 237, 0.16)';
+export const SIDEBAR_ICON_IDLE_BG = designColors.elevated;
 
-export const SIDEBAR_ITEM_PRESSED_BG = 'rgba(255, 255, 255, 0.07)';
+export const SIDEBAR_ITEM_ACTIVE_BG = designColors.elevated;
+
+export const SIDEBAR_ITEM_PRESSED_BG = designColors.interactive;

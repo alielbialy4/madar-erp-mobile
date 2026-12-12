@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useColors } from '@/hooks/useColors';
+import { useSurface, SurfaceProvider } from '@/providers/SurfaceContext';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { motion } from '@/constants/motion';
 import { radius, spacing } from '@/constants/spacing';
@@ -21,7 +22,7 @@ type Props = {
 };
 
 export function AppSkeleton({ width = '100%', height = 16, style, rounded }: Props) {
-  const c = useColors();
+  const s = useSurface();
   const reducedMotion = useReducedMotion();
   const opacity = useSharedValue(reducedMotion ? 0.85 : 0.52);
 
@@ -50,7 +51,7 @@ export function AppSkeleton({ width = '100%', height = 16, style, rounded }: Pro
     <Animated.View
       style={[
         styles.base,
-        { backgroundColor: c.skeletonBase },
+        { backgroundColor: s.skeletonBase },
         rounded ? styles.rounded : undefined,
         { width, height },
         animatedStyle,
@@ -60,26 +61,29 @@ export function AppSkeleton({ width = '100%', height = 16, style, rounded }: Pro
   );
 }
 
-export function AppSkeletonCard() {
+export function AppSkeletonCard({ tone = 'light' }: { tone?: 'navy' | 'light' } = {}) {
   const c = useColors();
+  const isNavy = tone === 'navy';
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: c.surface,
-          borderColor: c.borderSubtle,
-        },
-      ]}
-    >
-      <View style={styles.cardHeader}>
-        <AppSkeleton height={13} width="38%" />
-        <AppSkeleton height={22} width={56} rounded />
+    <SurfaceProvider tier={isNavy ? 'navy' : 'light'}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: isNavy ? c.surfaceNavy : c.surface,
+            borderColor: isNavy ? c.surfaceNavyBorder : c.borderSubtle,
+          },
+        ]}
+      >
+        <View style={styles.cardHeader}>
+          <AppSkeleton height={13} width="38%" />
+          <AppSkeleton height={22} width={56} rounded />
+        </View>
+        <AppSkeleton height={26} width="62%" />
+        <AppSkeleton height={12} width="82%" />
       </View>
-      <AppSkeleton height={26} width="62%" />
-      <AppSkeleton height={12} width="82%" />
-    </View>
+    </SurfaceProvider>
   );
 }
 

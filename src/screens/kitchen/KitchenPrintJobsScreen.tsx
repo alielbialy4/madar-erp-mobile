@@ -334,7 +334,7 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
                 />
                 <AppButton
                   title="إعادة جدولة المهام العالقة"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   loading={bulkBusy}
                   onPress={() => void handleRequeueStuck()}
@@ -362,7 +362,7 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
                                     : 'فتح إعدادات المحطات')
                               }
                               size="sm"
-                              variant="outline"
+                              variant="secondary"
                               loading={bulkBusy}
                               onPress={() => handleAlertAction(alert.action?.kind)}
                             />

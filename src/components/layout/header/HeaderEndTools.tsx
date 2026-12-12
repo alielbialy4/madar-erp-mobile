@@ -135,15 +135,17 @@ export function HeaderEndTools({
             style={({ pressed }) => [
               styles.userBtn,
               {
-                backgroundColor: pressed ? c.surfaceMuted : 'transparent',
+                backgroundColor: pressed ? c.surfaceHeaderControlPressed : c.surfaceHeaderControlBg,
+                borderWidth: 1,
+                borderColor: c.surfaceHeaderBorder,
               },
             ]}
           >
             <View style={[styles.avatar, { backgroundColor: c.primary }]}>
-              <AppText translate={false} align="center" style={[styles.avatarText, { color: c.onPrimary }]}>{initial}</AppText>
+              <AppText translate={false} align="center" style={[styles.avatarText, { color: c.primaryForeground }]}>{initial}</AppText>
             </View>
             {showLabels ? (
-              <AppText style={[styles.userName, { color: c.text }]} numberOfLines={1}>
+              <AppText style={[styles.userName, { color: c.surfaceHeaderFg }]} numberOfLines={1}>
                 {userName}
               </AppText>
             ) : null}

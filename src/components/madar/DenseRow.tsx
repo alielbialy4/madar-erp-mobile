@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { flexRow } from '@/constants/layout';
 import { rowHeight, spacing } from '@/constants/spacing';
 import { textStyle } from '@/constants/textStyles';
@@ -42,6 +43,7 @@ export function DenseRow({
   primaryNumberOfLines = 2,
 }: DenseRowProps) {
   const c = useColors();
+  const s = useSurface();
   const isInteractive = Boolean(onPress || onLongPress);
 
   const renderBody = (pressed = false) => (
@@ -51,11 +53,15 @@ export function DenseRow({
         {
           minHeight: height,
           backgroundColor: selected
-            ? c.selectedSurface
+            ? s.isDark
+              ? c.surfaceNavyElevated
+              : c.selectedSurface
             : pressed
-              ? c.pressedSurface
-              : c.surface,
-          borderBottomColor: showDivider ? c.divider : 'transparent',
+              ? s.pressedBg
+              : s.isDark
+                ? s.bg
+                : c.surface,
+          borderBottomColor: showDivider ? s.divider : 'transparent',
           borderBottomWidth: showDivider ? 1 : 0,
           borderStartWidth: selected ? 3 : 0,
           borderStartColor: selected ? c.selectedBorder : 'transparent',
@@ -65,21 +71,21 @@ export function DenseRow({
     >
       {leading}
       <View style={styles.body}>
-        <AppText style={[textStyle('rowPrimary'), { color: c.text }]} numberOfLines={primaryNumberOfLines}>
+        <AppText style={[textStyle('rowPrimary'), { color: s.text }]} numberOfLines={primaryNumberOfLines}>
           {primary}
         </AppText>
         {inlineStatus || secondary ? (
           <View style={styles.secondaryLine}>
             {inlineStatus}
             {secondary ? (
-              <AppText style={[textStyle('rowSecondary'), { color: c.textMuted, flexShrink: 1 }]} numberOfLines={2}>
+              <AppText style={[textStyle('rowSecondary'), { color: s.textSecondary, flexShrink: 1 }]} numberOfLines={2}>
                 {secondary}
               </AppText>
             ) : null}
           </View>
         ) : null}
         {meta ? (
-          <AppText style={[textStyle('metadata'), { color: c.textCaption }]} numberOfLines={1}>
+          <AppText style={[textStyle('metadata'), { color: s.textMuted }]} numberOfLines={1}>
             {meta}
           </AppText>
         ) : null}
@@ -87,7 +93,7 @@ export function DenseRow({
       {status}
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       {isInteractive && !trailing ? (
-        <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} weight="bold" />
+        <AppIcon name={chevronForwardIcon()} size={16} color={s.iconMuted} weight="bold" />
       ) : null}
     </View>
   );

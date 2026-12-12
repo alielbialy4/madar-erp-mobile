@@ -119,10 +119,10 @@ function FinancialAccountRow({
             dot
           />
         </View>
-        <AppText style={styles.identity} numberOfLines={1}>
+        <AppText style={styles.identity} numberOfLines={2}>
           {[account.provider_name, account.masked_identifier, paymentMethodLabel(account.payment_method)].filter(Boolean).join(' · ') || 'حساب مالي'}
         </AppText>
-        <AppText style={styles.scope} numberOfLines={1}>
+        <AppText style={styles.scope} numberOfLines={2}>
           {accountScope(account)}{capabilities ? ` · ${capabilities}` : ''}
         </AppText>
         {(account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true ? (

@@ -31,11 +31,11 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
         styles.btn,
         {
           backgroundColor: selected
-            ? c.softPrimary
+            ? c.primary
             : pressed
-              ? c.surfaceMuted
+              ? c.surfaceHeaderControlBg
               : 'transparent',
-          borderColor: selected ? c.softPrimaryBorder : 'transparent',
+          borderColor: selected ? c.primary : 'transparent',
           opacity: disabled ? 0.45 : 1,
         },
       ]}
@@ -43,12 +43,12 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
       <AppIcon
         name={icon}
         size={HEADER_CHROME.actionIconSize - 1}
-        color={selected ? c.accent : c.textMuted}
+        color={selected ? c.primaryForeground : c.surfaceHeaderMuted}
         weight={selected ? 'fill' : 'regular'}
       />
       {badge ? (
-        <View style={[styles.badge, { backgroundColor: c.danger, borderColor: c.surfaceHeader }]}>
-          <AppText numeric style={[styles.badgeText, { color: c.onPrimary }]}>
+        <View style={[styles.badge, { backgroundColor: c.solidDanger, borderColor: c.surfaceHeader }]}>
+          <AppText numeric style={[styles.badgeText, { color: c.primaryForeground }]}>
             {badge > 99 ? '99+' : badge}
           </AppText>
         </View>

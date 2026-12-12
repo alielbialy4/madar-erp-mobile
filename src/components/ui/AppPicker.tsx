@@ -11,6 +11,7 @@ import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { haptics } from '@/utils/haptics';
 
 export type PickerOption = {
@@ -54,6 +55,7 @@ export function AppPicker({
   disabled = false,
 }: Props) {
   const c = useColors();
+  const s = useSurface();
   const { i18n } = useTranslation();
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const fallbackPlaceholder =
@@ -99,11 +101,11 @@ export function AppPicker({
     <View style={styles.root}>
       {label ? (
         <View style={styles.labelRow}>
-          <AppText style={[styles.label, { color: c.text }]} numberOfLines={1}>
+          <AppText style={[styles.label, { color: s.text }]} numberOfLines={1}>
             {label}
           </AppText>
           {required ? (
-            <AppText translate={false} style={[styles.required, { color: c.danger }]}>
+            <AppText translate={false} style={[styles.required, { color: s.danger }]}>
               *
             </AppText>
           ) : null}
@@ -115,13 +117,15 @@ export function AppPicker({
           styles.triggerShell,
           {
             borderColor: error
-              ? c.danger
+              ? s.danger
               : open
                 ? c.focusRing
                 : hasRealSelection
-                  ? c.softPrimaryBorder
-                  : c.border,
-            backgroundColor: disabled ? c.surfaceMuted : c.surface,
+                  ? s.isDark
+                    ? c.surfaceNavyAccent
+                    : c.softPrimaryBorder
+                  : s.inputBorder,
+            backgroundColor: disabled ? (s.isDark ? s.pressedBg : c.surfaceMuted) : s.inputBg,
             opacity: disabled ? 0.55 : 1,
           },
           open && { borderWidth: 1.5 },
@@ -142,13 +146,13 @@ export function AppPicker({
           ]}
         >
           {selected?.icon ? (
-            <AppIcon name={selected.icon} size={17} color={c.accent} />
+            <AppIcon name={selected.icon} size={17} color={s.iconAccent} />
           ) : null}
           <AppText
             style={[
               styles.triggerText,
               {
-                color: selected || normalizedVal !== '' ? c.text : c.placeholder,
+                color: selected || normalizedVal !== '' ? s.text : s.inputPlaceholder,
                 fontFamily: hasRealSelection ? fonts.bold : fonts.medium,
               },
             ]}
@@ -157,9 +161,9 @@ export function AppPicker({
             {resolvedDisplayLabel}
           </AppText>
           {loading ? (
-            <ActivityIndicator size="small" color={c.accent} />
+            <ActivityIndicator size="small" color={s.iconAccent} />
           ) : (
-            <AppIcon name="unfold-more" size={16} color={c.textMuted} />
+            <AppIcon name="unfold-more" size={16} color={s.iconMuted} />
           )}
         </Pressable>
 
@@ -174,16 +178,16 @@ export function AppPicker({
             accessibilityLabel={clearText}
             style={({ pressed }) => [
               styles.clearBtn,
-              pressed && { backgroundColor: c.surfaceMuted },
+              pressed && { backgroundColor: s.pressedBg },
             ]}
           >
-            <AppIcon name="close" size={14} color={c.textMuted} />
+            <AppIcon name="close" size={14} color={s.iconMuted} />
           </Pressable>
         ) : null}
       </View>
 
       {error ? (
-        <AppText style={[styles.error, { color: c.danger }]}>{error}</AppText>
+        <AppText style={[styles.error, { color: s.danger }]}>{error}</AppText>
       ) : null}
 
       <AppBottomSheet

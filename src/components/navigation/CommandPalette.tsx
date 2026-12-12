@@ -98,19 +98,19 @@ export function CommandPalette({ visible, onClose, entries, onSelect }: Props) {
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.dialog, elevation(c, 'lg')]}>
           <View style={styles.searchHeader}>
-            <AppIcon name="search" size={19} color={c.accent} />
+            <AppIcon name="search" size={19} color={c.surfaceNavyAccent} />
             <AppTextInput
               value={query}
               onChangeText={setQuery}
               placeholder={copy.placeholder}
-              placeholderTextColor={c.textCaption}
+              placeholderTextColor={c.surfaceSignatureMuted}
               autoFocus
               returnKeyType="search"
               style={styles.searchInput}
             />
             {query.length > 0 ? (
               <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button">
-                <AppIcon name="cancel" size={17} color={c.textCaption} weight="fill" />
+                <AppIcon name="cancel" size={17} color={c.surfaceSignatureMuted} weight="fill" />
               </Pressable>
             ) : null}
             <Pressable
@@ -226,32 +226,32 @@ function createStyles(c: AppColors) {
       alignItems: 'center',
       gap: spacing.sm + 2,
       paddingHorizontal: spacing.lg,
-      height: 52,
+      height: 56,
       borderBottomWidth: 1,
-      borderBottomColor: c.borderSubtle,
-      backgroundColor: c.surface,
+      borderBottomColor: c.surfaceSignatureBorder,
+      backgroundColor: c.surfaceSignature,
     },
     searchInput: {
       flex: 1,
       minWidth: 0,
       fontSize: typography.body,
       fontFamily: fonts.medium,
-      color: c.text,
+      color: c.surfaceSignatureFg,
       paddingVertical: 0,
       textAlign: inputTextAlign,
     },
     escBadge: {
-      paddingHorizontal: 7,
-      paddingVertical: 3,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
       borderRadius: radius.xs,
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.surfaceNavyElevated,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.surfaceNavyBorder,
     },
     escText: {
       fontSize: 10,
       fontFamily: fonts.bold,
-      color: c.textMuted,
+      color: c.surfaceSignatureFg,
     },
     list: {
       flexShrink: 1,

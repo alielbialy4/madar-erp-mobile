@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { fonts } from '@/constants/fonts';
 import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -38,6 +39,7 @@ export function AppQuantityStepper({
   style,
 }: AppQuantityStepperProps) {
   const c = useColors();
+  const s = useSurface();
   const canDecrement = !disabled && value - step >= min - 1e-9;
   const canIncrement = !disabled && value + step <= max + 1e-9;
   const btnSize = size === 'sm' ? 34 : 40;
@@ -61,8 +63,8 @@ export function AppQuantityStepper({
       style={[
         styles.shell,
         {
-          backgroundColor: c.surfaceSecondary,
-          borderColor: c.border,
+          backgroundColor: s.isDark ? s.nestedBg : c.surfaceSecondary,
+          borderColor: s.border,
           opacity: disabled ? 0.52 : 1,
         },
         style,
@@ -79,20 +81,20 @@ export function AppQuantityStepper({
           {
             width: btnSize,
             height: btnSize,
-            backgroundColor: pressed && canDecrement ? c.actionSecondaryPressed : c.surfaceElevated,
+            backgroundColor: pressed && canDecrement ? s.actionSecondaryPressed : s.actionSecondaryBg,
             opacity: canDecrement ? 1 : 0.42,
           },
         ]}
       >
-        <AppIcon name="minus" size={15} color={c.text} weight="bold" />
+        <AppIcon name="minus" size={15} color={s.actionSecondaryFg} weight="bold" />
       </Pressable>
 
       <View style={styles.valueWrap}>
-        <AppText numeric style={[styles.valueText, { color: c.text }]}>
+        <AppText numeric style={[styles.valueText, { color: s.text }]}>
           {Number.isFinite(value) ? value.toLocaleString('en-US', { maximumFractionDigits: 3 }) : '0'}
         </AppText>
         {unit ? (
-          <AppText style={[styles.unitText, { color: c.textMuted }]} numberOfLines={1}>
+          <AppText style={[styles.unitText, { color: s.textMuted }]} numberOfLines={1}>
             {unit}
           </AppText>
         ) : null}

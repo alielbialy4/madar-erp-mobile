@@ -20,10 +20,12 @@ import { DashboardDiningPanel } from './DashboardDiningPanel';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useLocaleStore } from '@/store/localeStore';
 import { useBranchStore } from '@/store/branchStore';
-import { money, numberText } from '@/utils/format';
+import { dateText, money, numberText } from '@/utils/format';
+import { paymentTypeBadgeTone, paymentTypeIcon, paymentTypeLabel } from '@/utils/paymentLabels';
 import { flexRow, textStart } from '@/constants/layout';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
@@ -295,91 +297,93 @@ export function BranchDashboardView({
       <AttentionBand items={attentionItems} />
 
       {isInventorySpecialist ? (
-        <View
-          style={[
-            {
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: spacing.md,
-              padding: spacing.lg,
-              borderRadius: radius.xxl,
-              borderWidth: 1,
-              backgroundColor: c.surface,
-              borderColor: c.softPrimaryBorder,
-            },
-            elevation(c, 'sm'),
-          ]}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 220 }}>
-            <View
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                backgroundColor: c.softPrimary,
-                borderColor: c.softPrimaryBorder,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+        <SurfaceProvider tier="light">
+          <View
+              style={[
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: spacing.md,
+                  padding: spacing.lg,
+                  borderRadius: radius.xxl,
+                  borderWidth: 1,
+                  backgroundColor: c.surface,
+                  borderColor: c.borderSubtle,
+                },
+                elevation(c, 'sm'),
+              ]}
             >
-              <AppIcon name="inventory-2" size={20} color={c.accent} weight="duotone" />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 220 }}>
+                <View
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: radius.lg,
+                    borderWidth: 1,
+                    backgroundColor: c.softPrimary,
+                    borderColor: c.softPrimaryBorder,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppIcon name="inventory-2" size={20} color={c.accent} weight="duotone" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={{ ...textStart, fontSize: typography.cardTitle, fontFamily: fonts.extraBold, color: c.text }}>
+                    {language === 'en'
+                      ? 'Inventory & Warehouse Operations'
+                      : language === 'fr'
+                        ? 'Opérations de stock & entrepôts'
+                        : 'عمليات المخزون والمستودعات السريعة'}
+                  </Text>
+                  <Text style={{ ...textStart, fontSize: typography.caption, fontFamily: fonts.regular, color: c.textMuted }}>
+                    {language === 'en'
+                      ? 'Manage stock counts, warehouse transfers, adjustments, and purchase receipts.'
+                      : language === 'fr'
+                        ? 'Gérez les inventaires, transferts, ajustements et réceptions.'
+                        : 'وصول مباشر للجرد المخزني والتحويلات والتسويات والمستودعات.'}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
+                <AppButton
+                  title={language === 'en' ? 'Inventory Hub' : language === 'fr' ? 'Centre de stock' : 'مركز المخزون'}
+                  variant="primary"
+                  size="sm"
+                  leftIcon="inventory-2"
+                  onPress={() => navigation.navigate('MoreTab', { screen: 'Inventory' })}
+                />
+                <AppButton
+                  title={language === 'en' ? 'Stock Counts' : language === 'fr' ? 'Inventaires' : 'الجرد المخزني'}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => navigation.navigate('MoreTab', { screen: 'StockCountsList' })}
+                />
+                <AppButton
+                  title={language === 'en' ? 'Transfers' : language === 'fr' ? 'Transferts' : 'التحويلات'}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => navigation.navigate('MoreTab', { screen: 'StockTransfersList' })}
+                />
+                {hasPermission(user, 'manage_purchases') ? (
+                  <AppButton
+                    title={language === 'en' ? 'Purchases' : language === 'fr' ? 'Achats' : 'فواتير الشراء'}
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => navigation.navigate('MoreTab', { screen: 'Purchases' })}
+                  />
+                ) : null}
+                <AppButton
+                  title={language === 'en' ? 'Warehouses' : language === 'fr' ? 'Entrepôts' : 'المستودعات'}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => navigation.navigate('MoreTab', { screen: 'Warehouses' })}
+                />
+              </View>
             </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={{ ...textStart, fontSize: typography.cardTitle, fontFamily: fonts.extraBold, color: c.text }}>
-                {language === 'en'
-                  ? 'Inventory & Warehouse Operations'
-                  : language === 'fr'
-                    ? 'Opérations de stock & entrepôts'
-                    : 'عمليات المخزون والمستودعات السريعة'}
-              </Text>
-              <Text style={{ ...textStart, fontSize: typography.caption, fontFamily: fonts.regular, color: c.textMuted }}>
-                {language === 'en'
-                  ? 'Manage stock counts, warehouse transfers, adjustments, and purchase receipts.'
-                  : language === 'fr'
-                    ? 'Gérez les inventaires, transferts, ajustements et réceptions.'
-                    : 'وصول مباشر للجرد المخزني والتحويلات والتسويات والمستودعات.'}
-              </Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
-            <AppButton
-              title={language === 'en' ? 'Inventory Hub' : language === 'fr' ? 'Centre de stock' : 'مركز المخزون'}
-              variant="primary"
-              size="sm"
-              leftIcon="inventory-2"
-              onPress={() => navigation.navigate('MoreTab', { screen: 'Inventory' })}
-            />
-            <AppButton
-              title={language === 'en' ? 'Stock Counts' : language === 'fr' ? 'Inventaires' : 'الجرد المخزني'}
-              variant="secondary"
-              size="sm"
-              onPress={() => navigation.navigate('MoreTab', { screen: 'StockCountsList' })}
-            />
-            <AppButton
-              title={language === 'en' ? 'Transfers' : language === 'fr' ? 'Transferts' : 'التحويلات'}
-              variant="secondary"
-              size="sm"
-              onPress={() => navigation.navigate('MoreTab', { screen: 'StockTransfersList' })}
-            />
-            {hasPermission(user, 'manage_purchases') ? (
-              <AppButton
-                title={language === 'en' ? 'Purchases' : language === 'fr' ? 'Achats' : 'فواتير الشراء'}
-                variant="secondary"
-                size="sm"
-                onPress={() => navigation.navigate('MoreTab', { screen: 'Purchases' })}
-              />
-            ) : null}
-            <AppButton
-              title={language === 'en' ? 'Warehouses' : language === 'fr' ? 'Entrepôts' : 'المستودعات'}
-              variant="secondary"
-              size="sm"
-              onPress={() => navigation.navigate('MoreTab', { screen: 'Warehouses' })}
-            />
-          </View>
-        </View>
+          </SurfaceProvider>
       ) : null}
 
       <DashboardHomeParityPanel
@@ -456,19 +460,55 @@ export function BranchDashboardView({
                 hint="أحدث العمليات على الفرع"
                 sectionIcon="receipt"
                 badge={`${recentSales.length} سجل`}
-                items={recentSales.map((s, i) => ({
-                  id: String(s.id ?? i),
-                  title: String(s.invoice_number ?? s.id ?? '—'),
-                  subtitle: String(s.customer_name ?? 'عميل نقدي'),
-                  meta: money(s.total ?? 0),
-                  badge: s.status === 'completed' ? 'مكتملة' : 'معلقة',
-                  badgeTone: s.status === 'completed' ? 'success' : 'warning',
-                  icon: 'receipt',
-                  iconTone: 'accent',
-                  onPress: s.id
-                    ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(s.id) } })
-                    : undefined,
-                }))}
+                headerAction={
+                  <AppButton
+                    title={language === 'fr' ? 'Toutes' : language === 'en' ? 'All Sales' : 'كل الفواتير'}
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => navigation.navigate('SalesTab')}
+                  />
+                }
+                summaryFooter={
+                  recentSales.length > 0
+                    ? (() => {
+                        const listedTotal = recentSales.reduce((acc, s) => acc + Number(s.total ?? 0), 0);
+                        return [
+                          {
+                            label: `الإجمالي (${numberText(recentSales.length)} فواتير)`,
+                            value: money(listedTotal),
+                          },
+                          {
+                            label: 'متوسط الفاتورة',
+                            value: money(listedTotal / recentSales.length),
+                          },
+                        ];
+                      })()
+                    : undefined
+                }
+                items={recentSales.map((s, i) => {
+                  const pt = s.payment_type ? String(s.payment_type) : undefined;
+                  const ts = s.sale_date ? String(s.sale_date) : s.created_at ? String(s.created_at) : undefined;
+                  const tone = paymentTypeBadgeTone(pt);
+                  return {
+                    id: String(s.id ?? i),
+                    title: s.invoice_number ? `\u2066${String(s.invoice_number)}\u2069` : `#${String(s.id ?? i)}`,
+                    inlineBadge: pt ? paymentTypeLabel(pt) : undefined,
+                    inlineBadgeTone: tone,
+                    subtitle: [String(s.customer_name ?? 'عميل نقدي'), s.branch_name ? String(s.branch_name) : null]
+                      .filter(Boolean)
+                      .join(' · '),
+                    detail: ts ? dateText(ts) : undefined,
+                    amount: Number(s.total ?? 0),
+                    currency: language === 'ar' ? 'ج.م' : 'EGP',
+                    badge: s.status === 'completed' ? 'مكتملة' : 'معلقة',
+                    badgeTone: s.status === 'completed' ? 'success' : 'warning',
+                    icon: paymentTypeIcon(pt),
+                    iconTone: tone === 'success' ? 'success' : tone === 'warning' ? 'warning' : 'info',
+                    onPress: s.id
+                      ? () => navigation.navigate('SalesTab', { screen: 'SaleDetail', params: { id: Number(s.id) } })
+                      : undefined,
+                  };
+                })}
                 emptyMessage="لا توجد مبيعات حديثة."
               />
             </View>

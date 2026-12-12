@@ -97,7 +97,7 @@ export function OpeningStockEditor({ value, onChange, warehouses, units, embedde
                 <AppButton
                   title="حذف الصف"
                   size="sm"
-                  variant="outline"
+                  variant="dangerGhost"
                   onPress={() => {
                     const next = value.filter((_, i) => i !== index);
                     onChange(next);

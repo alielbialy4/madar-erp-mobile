@@ -94,7 +94,7 @@ export function SplitPaymentSheet({ visible, totalDue, financialAccounts, hasCus
       footer={
         <View style={{ ...flexRow, gap: spacing.sm }}>
           <AppButton title="إلغاء" variant="secondary" onPress={onClose} style={{ flex: 0.9 }} />
-          <AppButton title="إضافة خط" variant="outline" onPress={addLine} style={{ flex: 1 }} />
+          <AppButton title="إضافة خط" variant="secondary" onPress={addLine} style={{ flex: 1 }} />
           <AppButton
             title="تأكيد التوزيع"
             onPress={handleConfirm}

@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { elevation } from '@/constants/elevation';
-import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -61,61 +62,90 @@ export function ModuleHeader({
       disabled={refreshing}
       accessibilityRole="button"
       accessibilityLabel={refreshText}
-      style={({ pressed }) => [styles.refreshAction, pressed && styles.pressed, refreshing && styles.disabled]}
+      style={({ pressed }) => [
+        styles.refreshAction,
+        {
+          backgroundColor: pressed ? c.surfaceHover : c.surfaceSecondary,
+          borderColor: c.border,
+        },
+        refreshing && styles.disabled,
+      ]}
     >
       {refreshing ? (
-        <ActivityIndicator size="small" color={c.textMuted} />
+        <ActivityIndicator size="small" color={c.accent} />
       ) : (
-        <AppIcon name="refresh" size={16} color={c.textMuted} />
+        <AppIcon name="refresh" size={16} color={c.textSecondary} />
       )}
-      {tablet ? <AppText style={styles.refreshLabel}>{refreshText}</AppText> : null}
+      {tablet ? <AppText style={[styles.refreshLabel, { color: c.text }]}>{refreshText}</AppText> : null}
     </Pressable>
   ) : null;
 
   return (
-    <View style={styles.root}>
-      <View style={styles.headingRow}>
-        <View style={styles.titleCluster}>
-          {onBack ? (
-            <Pressable
-              onPress={onBack}
-              accessibilityRole="button"
-              accessibilityLabel={backText}
-              style={({ pressed }) => [
-                styles.backBtn,
-                { backgroundColor: pressed ? c.surfaceElement : c.surface, borderColor: c.border },
-              ]}
-            >
-              <AppIcon name={backArrowIcon()} size={18} color={c.text} />
-            </Pressable>
-          ) : null}
-          <View style={styles.copy}>
-            {eyebrow ? <AppText style={styles.eyebrow}>{eyebrow}</AppText> : null}
-            <AppText style={styles.title} numberOfLines={2}>
-              {title}
-            </AppText>
-            {subtitle ? (
-              <AppText style={styles.subtitle} numberOfLines={dense ? 1 : 2}>
-                {subtitle}
-              </AppText>
+    <SurfaceProvider tier="light">
+      <View
+        style={[
+          styles.root,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.borderSubtle,
+          },
+          elevation(c, 'sm'),
+        ]}
+      >
+        <View style={styles.headingRow}>
+          <View style={styles.titleCluster}>
+            {onBack ? (
+              <Pressable
+                onPress={onBack}
+                accessibilityRole="button"
+                accessibilityLabel={backText}
+                style={({ pressed }) => [
+                  styles.backBtn,
+                  {
+                    backgroundColor: pressed ? c.surfaceHover : c.surfaceSecondary,
+                    borderColor: c.border,
+                  },
+                ]}
+              >
+                <AppIcon name={backArrowIcon()} size={18} color={c.text} />
+              </Pressable>
             ) : null}
+            <View style={styles.copy}>
+              {eyebrow ? (
+                <AppText style={[styles.eyebrow, { color: c.accent }]}>{eyebrow}</AppText>
+              ) : null}
+              <AppText style={[styles.title, { color: c.text }]} numberOfLines={2}>
+                {title}
+              </AppText>
+              {subtitle ? (
+                <AppText style={[styles.subtitle, { color: c.textMuted }]} numberOfLines={dense ? 2 : 3}>
+                  {subtitle}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+
+          <View style={styles.rightCluster}>
+            {inlineHeaderActions && actions ? <View style={styles.inlineActions}>{actions}</View> : null}
+            {headerRight}
+            {refreshAction}
           </View>
         </View>
 
-        <View style={styles.rightCluster}>
-          {inlineHeaderActions && actions ? <View style={styles.inlineActions}>{actions}</View> : null}
-          {headerRight}
-          {refreshAction}
-        </View>
-      </View>
+        {!inlineHeaderActions && actions ? <View style={styles.actionRail}>{actions}</View> : null}
 
-      {!inlineHeaderActions && actions ? <View style={styles.actionRail}>{actions}</View> : null}
-
-      {stats?.length ? (
-        <View style={[styles.summaryRail, stats.length === 1 && styles.summaryRailSingle, elevation(c, 'sm')]}>
-          {stats.map((stat, index) => (
-            <View key={`${stat.label}-${index}`} style={[styles.stat, stats.length === 1 && styles.statSingle, index > 0 && styles.statDivider]}>
-              <AppText style={styles.statLabel} numberOfLines={2}>
+        {stats?.length ? (() => {
+          const twoColStats = !tablet && stats.length >= 4;
+          const renderStatCell = (stat: ModuleHeaderStat, index: number) => (
+            <View
+              key={`${stat.label}-${index}`}
+              style={[
+                styles.stat,
+                stats.length === 1 && styles.statSingle,
+                twoColStats && styles.statTwoCol,
+              ]}
+            >
+              <AppText style={[styles.statLabel, { color: c.textMuted }]} numberOfLines={2}>
                 {stat.label}
               </AppText>
               <AppText
@@ -126,10 +156,65 @@ export function ModuleHeader({
                 {stat.value}
               </AppText>
             </View>
-          ))}
-        </View>
-      ) : null}
-    </View>
+          );
+
+          if (twoColStats) {
+            const rows: ModuleHeaderStat[][] = [];
+            for (let i = 0; i < stats.length; i += 2) {
+              rows.push(stats.slice(i, i + 2));
+            }
+            return (
+              <View
+                style={[
+                  styles.summaryRail,
+                  styles.summaryRailStacked,
+                  { backgroundColor: c.surface, borderColor: c.borderSubtle },
+                ]}
+              >
+                {rows.map((pair, rowIdx) => (
+                  <React.Fragment key={`stat-row-${rowIdx}`}>
+                    {rowIdx > 0 ? (
+                      <View style={[styles.statHDivider, { backgroundColor: c.borderSubtle }]} />
+                    ) : null}
+                    <View style={styles.statGridRow}>
+                      {renderStatCell(pair[0], rowIdx * 2)}
+                      {pair[1] ? (
+                        <>
+                          <View style={[styles.statVDivider, { backgroundColor: c.borderSubtle }]} />
+                          {renderStatCell(pair[1], rowIdx * 2 + 1)}
+                        </>
+                      ) : (
+                        <View style={[styles.stat, styles.statTwoCol]} />
+                      )}
+                    </View>
+                  </React.Fragment>
+                ))}
+              </View>
+            );
+          }
+
+          return (
+            <View
+              style={[
+                styles.summaryRail,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: c.borderSubtle,
+                },
+                stats.length === 1 && styles.summaryRailSingle,
+              ]}
+            >
+              {stats.map((stat, index) => (
+                <React.Fragment key={`${stat.label}-${index}`}>
+                  {index > 0 ? <View style={[styles.statVDivider, { backgroundColor: c.border }]} /> : null}
+                  {renderStatCell(stat, index)}
+                </React.Fragment>
+              ))}
+            </View>
+          );
+        })() : null}
+      </View>
+    </SurfaceProvider>
   );
 }
 
@@ -158,7 +243,7 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
     titleCluster: {
       ...flexRow,
       flex: 1,
-      minWidth: opts.tablet ? 200 : 140,
+      minWidth: opts.tablet ? 220 : 185,
       alignItems: 'center',
       gap: opts.tablet ? spacing.md : spacing.sm,
     },
@@ -224,6 +309,13 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
       paddingHorizontal: spacing.xs,
       rowGap: spacing.xs,
     },
+    summaryRailStacked: {
+      flexDirection: 'column',
+      flexWrap: 'nowrap',
+      paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.xs,
+      rowGap: 0,
+    },
     summaryRailSingle: {
       alignSelf: 'flex-start',
       minHeight: 42,
@@ -232,10 +324,20 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
     },
     stat: {
       flex: 1,
-      minWidth: opts.tablet ? 120 : 104,
+      minWidth: opts.tablet ? 120 : 96,
       justifyContent: 'center',
       gap: 2,
       paddingHorizontal: opts.tablet ? spacing.md : spacing.sm,
+    },
+    statTwoCol: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: spacing.xs + 2,
+    },
+    statGridRow: {
+      ...flexRow,
+      alignItems: 'stretch',
+      width: '100%',
     },
     statSingle: {
       flexGrow: 0,
@@ -260,14 +362,21 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
       fontSize: opts.tablet ? 18 : 16,
       lineHeight: 22,
     },
-    statDivider: {
-      borderStartWidth: 1,
-      borderStartColor: c.borderSubtle,
+    statVDivider: {
+      width: 1,
+      alignSelf: 'stretch',
+      marginVertical: 4,
+    },
+    statHDivider: {
+      height: 1,
+      width: '100%',
     },
     actionRail: {
       ...flexRow,
       alignItems: 'center',
       flexWrap: 'wrap',
+      width: '100%',
+      minWidth: 0,
       gap: spacing.sm,
     },
     refreshAction: {

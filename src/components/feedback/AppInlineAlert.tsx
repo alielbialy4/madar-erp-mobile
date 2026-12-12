@@ -7,6 +7,7 @@ import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 
 type Props = {
   message: string;
@@ -15,7 +16,39 @@ type Props = {
 
 export function AppInlineAlert({ message, tone = 'warning' }: Props) {
   const c = useColors();
+  const s = useSurface();
   const palette = alertTonePalette(c, tone);
+  const bg =
+    s.isDark
+      ? tone === 'danger'
+        ? c.onDarkSoftDanger
+        : tone === 'info'
+          ? c.onDarkSoftInfo
+          : tone === 'success'
+            ? c.onDarkSoftSuccess
+            : c.onDarkSoftWarning
+      : palette.bg;
+  const border =
+    s.isDark
+      ? tone === 'danger'
+        ? c.onDarkSoftDangerBorder
+        : tone === 'info'
+          ? c.onDarkSoftInfoBorder
+          : tone === 'success'
+            ? c.onDarkSoftSuccessBorder
+            : c.onDarkSoftWarningBorder
+      : palette.border;
+  const fg =
+    s.isDark
+      ? tone === 'danger'
+        ? c.onDarkSoftDangerFg
+        : tone === 'info'
+          ? c.onDarkSoftInfoFg
+          : tone === 'success'
+            ? c.onDarkSoftSuccessFg
+            : c.onDarkSoftWarningFg
+      : palette.fg;
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
@@ -27,8 +60,8 @@ export function AppInlineAlert({ message, tone = 'warning' }: Props) {
           paddingVertical: ALERT_BANNER.paddingY,
           borderRadius: ALERT_BANNER.radius,
           borderWidth: ALERT_BANNER.borderWidth,
-          borderColor: palette.border,
-          backgroundColor: palette.bg,
+          borderColor: border,
+          backgroundColor: bg,
         },
         iconWell: {
           width: ALERT_BANNER.iconWell,
@@ -36,28 +69,28 @@ export function AppInlineAlert({ message, tone = 'warning' }: Props) {
           borderRadius: radius.md,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: c.surface,
+          backgroundColor: s.isDark ? c.surfaceSignature : c.surface,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: palette.border,
+          borderColor: border,
           marginTop: 1,
         },
         text: {
           ...textStart,
           flex: 1,
           minWidth: 0,
-          color: c.text,
+          color: s.text,
           fontFamily: fonts.medium,
           fontSize: ALERT_BANNER.messageSize,
           lineHeight: ALERT_BANNER.lineHeight,
         },
       }),
-    [c.surface, c.text, palette],
+    [bg, border, c.surface, c.surfaceSignature, s.isDark, s.text],
   );
 
   return (
     <View style={styles.root} accessibilityRole="alert">
       <View style={styles.iconWell}>
-        <AppIcon name={palette.icon} size={ALERT_BANNER.iconSize} color={palette.fg} weight="duotone" />
+        <AppIcon name={palette.icon} size={ALERT_BANNER.iconSize} color={fg} weight="duotone" />
       </View>
       <AppText style={styles.text}>{message}</AppText>
     </View>

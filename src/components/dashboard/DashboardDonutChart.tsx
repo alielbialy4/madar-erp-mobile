@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -19,32 +20,34 @@ export function DashboardDonutChart({ title, hint, data, centerLabel, centerValu
 
   return (
     <DashboardSection title={title} hint={hint} icon="chart-pie" iconTone="info">
-      <View style={[styles.surface, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}> 
-        {centerValue || centerLabel ? (
-          <View style={[styles.summary, { borderBottomColor: c.borderSubtle }]}> 
-            {centerValue ? <Text numeric style={[styles.summaryValue, { color: c.text }]}>{centerValue}</Text> : null}
-            {centerLabel ? <Text style={[styles.summaryLabel, { color: c.textMuted }]}>{centerLabel}</Text> : null}
+      <SurfaceProvider tier="light">
+        <View style={[styles.surface, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+          {centerValue || centerLabel ? (
+            <View style={[styles.summary, { borderBottomColor: c.borderSubtle }]}>
+              {centerValue ? <Text numeric style={[styles.summaryValue, { color: c.text }]}>{centerValue}</Text> : null}
+              {centerLabel ? <Text style={[styles.summaryLabel, { color: c.textMuted }]}>{centerLabel}</Text> : null}
+            </View>
+          ) : null}
+          <View style={[styles.composition, { backgroundColor: c.surfaceMuted }]}>
+            {data.filter((item) => item.value > 0).map((item, index) => (
+              <View key={`${item.label}-${index}`} style={{ flex: item.value, minWidth: 2, backgroundColor: item.color }} />
+            ))}
           </View>
-        ) : null}
-        <View style={[styles.composition, { backgroundColor: c.surfaceMuted }]}> 
-          {data.filter((item) => item.value > 0).map((item, index) => (
-            <View key={`${item.label}-${index}`} style={{ flex: item.value, minWidth: 2, backgroundColor: item.color }} />
-          ))}
+          <View>
+            {data.map((item, index) => {
+              const percent = Math.round((item.value / total) * 100);
+              return (
+                <View key={`${item.label}-${index}`} style={[styles.row, index < data.length - 1 && { borderBottomColor: c.borderSubtle, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                  <View style={[styles.dot, { backgroundColor: item.color }]} />
+                  <Text style={[styles.label, { color: c.text }]} numberOfLines={1}>{item.label}</Text>
+                  <Text numeric style={[styles.rawValue, { color: c.textMuted }]}>{item.value}</Text>
+                  <Text numeric style={[styles.percent, { color: c.text }]}>{percent}%</Text>
+                </View>
+              );
+            })}
+          </View>
         </View>
-        <View>
-          {data.map((item, index) => {
-            const percent = Math.round((item.value / total) * 100);
-            return (
-              <View key={`${item.label}-${index}`} style={[styles.row, index < data.length - 1 && { borderBottomColor: c.borderSubtle, borderBottomWidth: StyleSheet.hairlineWidth }]}> 
-                <View style={[styles.dot, { backgroundColor: item.color }]} />
-                <Text style={[styles.label, { color: c.text }]} numberOfLines={1}>{item.label}</Text>
-                <Text numeric style={[styles.rawValue, { color: c.textMuted }]}>{item.value}</Text>
-                <Text numeric style={[styles.percent, { color: c.text }]}>{percent}%</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
+      </SurfaceProvider>
     </DashboardSection>
   );
 }

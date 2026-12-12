@@ -69,7 +69,7 @@ function QuickAction({
       accessibilityRole="button"
     >
       <View style={[styles.quickActionIcon, accent && styles.quickActionIconAccent]}>
-        <AppIcon name={icon} size={15} color={accent ? c.accent : c.text} weight={accent ? 'duotone' : 'regular'} />
+        <AppIcon name={icon} size={15} color={accent ? c.primaryForeground : c.surfaceHeaderFg} weight={accent ? 'duotone' : 'regular'} />
       </View>
       <Text style={[styles.quickActionLabel, accent && styles.quickActionLabelAccent]} numberOfLines={1}>
         {label}
@@ -205,7 +205,7 @@ export function PosTabletTopBar({
           accessibilityRole="button"
           accessibilityLabel={L('خروج من نقطة البيع', 'Exit POS', 'Quitter la caisse')}
         >
-          <AppIcon name={backArrowIcon()} size={20} color={c.danger} />
+          <AppIcon name={backArrowIcon()} size={20} color={c.surfaceHeaderFg} />
         </Pressable>
 
         <View style={styles.branchSlot}>
@@ -274,11 +274,11 @@ export function PosTabletTopBar({
             accessibilityRole="button"
             accessibilityLabel={L('إجراءات الوردية والصندوق', 'Shift & register actions', 'Actions service & caisse')}
           >
-            <AppIcon name="tune" size={16} color={c.text} weight="duotone" />
+            <AppIcon name="tune" size={16} color={c.surfaceHeaderFg} weight="duotone" />
             <Text style={styles.quickActionLabel} numberOfLines={1}>
               {L('الوردية', 'Shift', 'Service')}
             </Text>
-            <AppIcon name="expand-more" size={14} color={c.textMuted} />
+            <AppIcon name="expand-more" size={14} color={c.surfaceHeaderMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -317,7 +317,7 @@ function createStyles(c: AppColors) {
       paddingVertical: spacing.sm + 2,
       backgroundColor: c.surfaceHeader ?? c.surface,
       borderBottomWidth: 1,
-      borderBottomColor: c.border,
+      borderBottomColor: c.surfaceHeaderBorder,
       minHeight: 58,
       ...posHeaderElevation(c),
     },
@@ -351,9 +351,9 @@ function createStyles(c: AppColors) {
       borderRadius: radius.control,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.danger,
+      backgroundColor: c.surfaceHeaderControlBg,
+      borderWidth: 1,
+      borderColor: c.surfaceHeaderBorder,
       flexShrink: 0,
     },
     center: { flexShrink: 0, maxWidth: 220, gap: 2, overflow: 'hidden' },
@@ -365,14 +365,14 @@ function createStyles(c: AppColors) {
       paddingHorizontal: spacing.sm,
       paddingVertical: 5,
       borderRadius: radius.button,
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceHeaderControlBg,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.surfaceHeaderBorder,
       flexShrink: 0,
     },
     quickActionAccent: {
-      backgroundColor: c.softPrimary,
-      borderColor: c.softPrimaryBorder,
+      backgroundColor: c.primary,
+      borderColor: c.primary,
     },
     quickActionIcon: {
       width: 24,
@@ -380,20 +380,20 @@ function createStyles(c: AppColors) {
       borderRadius: radius.sm,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.surfaceHeader,
     },
     quickActionIconAccent: {
-      borderColor: c.accent,
+      backgroundColor: c.primaryPressed,
     },
     quickActionLabel: {
       ...textStart,
       fontSize: typography.tiny,
       fontFamily: fonts.bold,
       fontWeight: '700',
-      color: c.text,
+      color: c.surfaceHeaderFg,
     },
     quickActionLabelAccent: {
-      color: c.accent,
+      color: c.primaryForeground,
     },
     shiftMenuPill: {
       ...flexRow,
@@ -402,20 +402,20 @@ function createStyles(c: AppColors) {
       height: 36,
       paddingHorizontal: spacing.sm,
       borderRadius: radius.button,
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.surfaceHeaderControlBg,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.surfaceHeaderBorder,
       flexShrink: 0,
     },
     menuBtn: {
       width: 40,
       height: 40,
       borderRadius: radius.control,
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceHeaderControlBg,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
+      borderWidth: 1,
+      borderColor: c.surfaceHeaderBorder,
       flexShrink: 0,
     },
     menuBackdrop: {

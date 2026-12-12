@@ -327,6 +327,8 @@ function createStyles(c: ReturnType<typeof useColors>, isTablet: boolean) {
     actionsRow: {
       ...flexRow,
       flexWrap: 'wrap',
+      flex: 1,
+      minWidth: 200,
       gap: spacing.xs,
       alignItems: 'center',
     },

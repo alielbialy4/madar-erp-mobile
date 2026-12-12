@@ -131,7 +131,7 @@ export function PremiumBottomNav({ state, navigation }: BottomTabBarProps) {
               accessibilityState={{ selected: focused }}
               style={({ pressed }) => [
                 styles.tab,
-                pressed && !focused && { backgroundColor: 'rgba(255, 255, 255, 0.06)' },
+                pressed && !focused && { backgroundColor: c.surfaceNavyElevated },
               ]}
             >
               <View
@@ -139,7 +139,7 @@ export function PremiumBottomNav({ state, navigation }: BottomTabBarProps) {
                   styles.iconPill,
                   focused && {
                     backgroundColor: c.dockActivePill,
-                    borderColor: 'rgba(255, 255, 255, 0.14)',
+                    borderColor: c.primaryPressed,
                     borderWidth: 1,
                   },
                 ]}
@@ -155,7 +155,7 @@ export function PremiumBottomNav({ state, navigation }: BottomTabBarProps) {
                     style={[
                       styles.attentionDot,
                       {
-                        backgroundColor: c.warning,
+                        backgroundColor: c.solidDanger,
                         borderColor: c.dockBg,
                       },
                     ]}

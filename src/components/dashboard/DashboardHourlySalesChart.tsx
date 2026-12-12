@@ -9,6 +9,7 @@ import { contentAreaRtl, flexRow, textLtr, textStart } from '@/constants/layout'
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { useLocaleStore } from '@/store/localeStore';
 import { numberText } from '@/utils/format';
 import { DashboardSection } from './DashboardSection';
@@ -213,103 +214,105 @@ export function DashboardHourlySalesChart({
       badge={badgeText}
       badgeTone={stats.activeCount > 0 ? 'info' : 'neutral'}
     >
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: c.surface, borderColor: c.borderSubtle },
-          elevation(c, 'sm'),
-        ]}
-      >
-        {/* Summary KPI Strip */}
+      <SurfaceProvider tier="light">
         <View
           style={[
-            styles.summaryStrip,
-            { backgroundColor: c.surfaceMuted, borderBottomColor: c.borderSubtle },
+            styles.card,
+            { backgroundColor: c.surface, borderColor: c.borderSubtle },
+            elevation(c, 'sm'),
           ]}
         >
-          <View style={styles.summaryTile}>
-            <View style={styles.summaryLabelRow}>
-              <AppIcon name="trending-up" size={14} color={c.accent} />
-              <Text style={[styles.summaryLabel, { color: c.textMuted }]}>
-                {selectedIdx != null
-                  ? L('الساعة المحددة', 'Selected hour', 'Heure sélectionnée')
-                  : L('ساعة الذروة', 'Peak hour', 'Heure de pointe')}
-              </Text>
-            </View>
-            {activePoint && (selectedIdx != null || stats.peakVal > 0) ? (
-              <View style={styles.peakValueRow}>
-                <View
-                  style={[
-                    styles.hourPill,
-                    { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
-                  ]}
-                >
-                  <Text translate={false} style={[styles.hourPillText, { color: c.accent }]}>
-                    {activePoint.label}
-                  </Text>
-                </View>
-                <FinancialValue
-                  amount={activePoint.value}
-                  currency={currency}
-                  level="inline"
-                  align="start"
-                />
-                {activePoint.orders != null && Number(activePoint.orders) > 0 ? (
-                  <Text style={[styles.ordersHint, { color: c.textMuted }]}>
-                    {`· ${numberText(Number(activePoint.orders))} ${L('طلب', 'orders', 'cmd')}`}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <Text style={[styles.emptyMetric, { color: c.textMuted }]}>—</Text>
-            )}
-          </View>
-
-          <View style={[styles.summaryDivider, { backgroundColor: c.borderSubtle }]} />
-
-          <View style={styles.summaryTileEnd}>
-            <Text style={[styles.summaryLabel, { color: c.textMuted }]}>
-              {L('إجمالي الفترة', 'Period total', 'Total période')}
-            </Text>
-            <FinancialValue
-              amount={stats.total}
-              currency={currency}
-              level="inline"
-              align="end"
-            />
-          </View>
-        </View>
-
-        {/* 24-Hour Vertical Column Plot */}
-        <View style={styles.chartBody} onLayout={onLayout}>
-          <View style={[styles.chartRow, contentAreaRtl]}>
-            <View style={[styles.yAxis, { width: Y_AXIS_WIDTH, height: CHART_HEIGHT }]}>
-              {yTicks.map((tick, idx) => (
-                <Text
-                  key={`ytick-${idx}`}
-                  numeric
-                  translate={false}
-                  style={[styles.yTickLabel, { color: c.textCaption }]}
-                >
-                  {formatCompactTick(stats.peakVal > 0 ? tick : 0)}
+          {/* Summary KPI Strip */}
+          <View
+            style={[
+              styles.summaryStrip,
+              { backgroundColor: c.surfaceMuted, borderBottomColor: c.borderSubtle },
+            ]}
+          >
+            <View style={styles.summaryTile}>
+              <View style={styles.summaryLabelRow}>
+                <AppIcon name="trending-up" size={14} color={c.accent} />
+                <Text style={[styles.summaryLabel, { color: c.textMuted }]}>
+                  {selectedIdx != null
+                    ? L('الساعة المحددة', 'Selected hour', 'Heure sélectionnée')
+                    : L('ساعة الذروة', 'Peak hour', 'Heure de pointe')}
                 </Text>
-              ))}
+              </View>
+              {activePoint && (selectedIdx != null || stats.peakVal > 0) ? (
+                <View style={styles.peakValueRow}>
+                  <View
+                    style={[
+                      styles.hourPill,
+                      { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+                    ]}
+                  >
+                    <Text translate={false} style={[styles.hourPillText, { color: c.accent }]}>
+                      {activePoint.label}
+                    </Text>
+                  </View>
+                  <FinancialValue
+                    amount={activePoint.value}
+                    currency={currency}
+                    level="inline"
+                    align="start"
+                  />
+                  {activePoint.orders != null && Number(activePoint.orders) > 0 ? (
+                    <Text style={[styles.ordersHint, { color: c.textMuted }]}>
+                      {`· ${numberText(Number(activePoint.orders))} ${L('طلب', 'orders', 'cmd')}`}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={[styles.emptyMetric, { color: c.textMuted }]}>—</Text>
+              )}
             </View>
 
-            {scrollable ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-              >
-                {plotView}
-              </ScrollView>
-            ) : (
-              plotView
-            )}
+            <View style={[styles.summaryDivider, { backgroundColor: c.borderSubtle }]} />
+
+            <View style={styles.summaryTileEnd}>
+              <Text style={[styles.summaryLabel, { color: c.textMuted }]}>
+                {L('إجمالي الفترة', 'Period total', 'Total période')}
+              </Text>
+              <FinancialValue
+                amount={stats.total}
+                currency={currency}
+                level="inline"
+                align="end"
+              />
+            </View>
+          </View>
+
+          {/* 24-Hour Vertical Column Plot */}
+          <View style={styles.chartBody} onLayout={onLayout}>
+            <View style={[styles.chartRow, contentAreaRtl]}>
+              <View style={[styles.yAxis, { width: Y_AXIS_WIDTH, height: CHART_HEIGHT }]}>
+                {yTicks.map((tick, idx) => (
+                  <Text
+                    key={`ytick-${idx}`}
+                    numeric
+                    translate={false}
+                    style={[styles.yTickLabel, { color: c.textCaption }]}
+                  >
+                    {formatCompactTick(stats.peakVal > 0 ? tick : 0)}
+                  </Text>
+                ))}
+              </View>
+
+              {scrollable ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.scrollContent}
+                >
+                  {plotView}
+                </ScrollView>
+              ) : (
+                plotView
+              )}
+            </View>
           </View>
         </View>
-      </View>
+      </SurfaceProvider>
     </DashboardSection>
   );
 }

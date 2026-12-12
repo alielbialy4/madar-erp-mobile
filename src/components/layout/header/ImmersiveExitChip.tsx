@@ -27,14 +27,14 @@ export function ImmersiveExitChip() {
         styles.chip,
         {
           top: Math.max(insets.top, spacing.sm) + spacing.xs,
-          backgroundColor: c.surface,
-          borderColor: c.borderSubtle,
+          backgroundColor: c.surfaceSignature,
+          borderColor: c.surfaceSignatureBorder,
           opacity: pressed ? 0.85 : 1,
         },
         elevation(c, 'md'),
       ]}
     >
-      <AppIcon name="fullscreen-exit" size={20} color={c.text} />
+      <AppIcon name="fullscreen-exit" size={20} color={c.surfaceSignatureFg} />
     </Pressable>
   );
 }

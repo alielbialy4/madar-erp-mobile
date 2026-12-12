@@ -554,7 +554,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         size="form"
         footer={
           <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="إلغاء" variant="outline" onPress={() => setCreateOpen(false)} style={{ flex: 1 }} />
+            <AppButton title="إلغاء" variant="secondary" onPress={() => setCreateOpen(false)} style={{ flex: 1 }} />
             <AppButton title="حفظ المورد" onPress={submitCreate} loading={createForm.formState.isSubmitting} style={{ flex: 1.4 }} />
           </View>
         }
@@ -643,7 +643,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
             ) : null}
             <AppButton
               title="تقرير المورد"
-              variant="outline"
+              variant="secondary"
               onPress={() => {
                 if (!selected?.id) return;
                 setEditOpen(false);

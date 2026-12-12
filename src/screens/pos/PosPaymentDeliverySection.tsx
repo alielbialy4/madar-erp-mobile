@@ -513,7 +513,7 @@ export function PosPaymentDeliverySection({
                     <AppButton
                       title={selectedCustomer?.id === row.id ? 'محدد' : 'اختيار'}
                       size="sm"
-                      variant={selectedCustomer?.id === row.id ? 'primary' : 'outline'}
+                      variant={selectedCustomer?.id === row.id ? 'primary' : 'secondary'}
                       onPress={() => applyLookupCustomer(row)}
                     />
                   </View>
@@ -543,7 +543,7 @@ export function PosPaymentDeliverySection({
               {!showNewCustomer ? (
                 <AppButton
                   title="إضافة عميل جديد"
-                  variant="outline"
+                  variant="secondary"
                   onPress={() => {
                     setShowNewCustomer(true);
                     setNewPhone(lookupPhone.trim());
@@ -554,7 +554,7 @@ export function PosPaymentDeliverySection({
           ) : null}
 
           {!showNewCustomer && !lookupData ? (
-            <AppButton title="إضافة عميل سريع" variant="outline" onPress={openQuickAdd} />
+            <AppButton title="إضافة عميل سريع" variant="secondary" onPress={openQuickAdd} />
           ) : null}
 
           {showNewCustomer ? (
@@ -636,7 +636,7 @@ export function PosPaymentDeliverySection({
           <AppButton
             title="+ حفظ عنوان جديد للعميل"
             size="sm"
-            variant="outline"
+            variant="secondary"
             onPress={() => {
               setAddrLine(deliveryAddress);
               setAddrZoneId(deliveryZoneId);

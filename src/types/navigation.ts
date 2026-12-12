@@ -55,7 +55,7 @@ export type MoreStackParamList = {
   Customers: undefined;
   CustomerDetail: { id: number; name?: string; embedded?: boolean };
   Refunds: { sale_id?: number } | undefined;
-  SaleDetail: { id: number; invoice?: string; embedded?: boolean };
+  SaleDetail: { id: number; invoice?: string; embedded?: boolean; branchId?: string };
   PartialRefund: { saleId: number };
   SalesByProduct: undefined;
   Layaway: undefined;

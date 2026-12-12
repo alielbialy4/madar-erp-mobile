@@ -60,8 +60,14 @@ export const posAPI = {
   createSale: (data: SalePayload) => post<Sale>('/pos/sales', data),
   getSales: (params?: Record<string, unknown>) => get<Sale[]>('/pos/sales', params),
   soldItems: (params?: Record<string, unknown>) => get<Record<string, unknown>[]>('/pos/sales/sold-items', params),
-  getSale: (id: number) => get<Sale>(`/pos/sales/${id}`),
-  timeline: (id: number) => get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/pos/sales/${id}/timeline`),
+  getSale: (id: number, branchId?: string) =>
+    get<Sale>(`/pos/sales/${id}`, undefined, branchId ? { 'X-Branch-Id': branchId } : undefined),
+  timeline: (id: number, branchId?: string) =>
+    get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(
+      `/pos/sales/${id}/timeline`,
+      undefined,
+      branchId ? { 'X-Branch-Id': branchId } : undefined,
+    ),
   settlePendingSale: (
     saleId: number,
     data: {

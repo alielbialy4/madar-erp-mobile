@@ -47,6 +47,7 @@ export function SaleDetailScreen({ route, navigation }: { route: any; navigation
     <SaleDetail
       id={Number(rawId)}
       invoice={route.params?.invoice}
+      routeBranchId={route.params?.branchId}
       navigation={navigation}
       onBack={navigation.goBack}
       embedded={Boolean(route.params?.embedded)}
@@ -116,12 +117,14 @@ function orderTypeLabel(type?: string | null): string {
 export function SaleDetail({
   id,
   invoice,
+  routeBranchId,
   navigation,
   onBack,
   embedded = false,
 }: {
   id: number;
   invoice?: string;
+  routeBranchId?: string;
   navigation: any;
   onBack?: () => void;
   embedded?: boolean;
@@ -136,7 +139,8 @@ export function SaleDetail({
   const refundClientUuidRef = useRef<string | null>(null);
   const detailRefreshRef = useRef<(() => void) | null>(null);
   const currentSaleRef = useRef<(Sale & Record<string, unknown>) | null>(null);
-  const branchId = useBranchStore((s) => s.activeBranch?.id);
+  const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
+  const branchId = routeBranchId || activeBranchId;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [refundSourceOpen, setRefundSourceOpen] = useState(false);
   const [refundSourceMode, setRefundSourceMode] = useState<'original' | 'drawer' | 'source'>('original');
@@ -167,10 +171,10 @@ export function SaleDetail({
   const [timeline, setTimeline] = useState<Record<string, unknown>[]>([]);
   const [timelineError, setTimelineError] = useState<string | null>(null);
 
-  const loadSale = useCallback(() => salesAPI.getById(id), [id]);
+  const loadSale = useCallback(() => salesAPI.getById(id, branchId), [id, branchId]);
 
   const loadTimeline = useCallback(() => {
-    return salesAPI.timeline(id)
+    return salesAPI.timeline(id, branchId)
       .then((response) => {
         setTimeline(saleTimelineEvents(extractData(response)));
         setTimelineError(null);
@@ -178,17 +182,17 @@ export function SaleDetail({
       .catch((err) => {
         setTimelineError(normalizeApiError(err).message);
       });
-  }, [id]);
+  }, [id, branchId]);
 
   useEffect(() => {
     let mounted = true;
-    void salesAPI.timeline(id)
+    void salesAPI.timeline(id, branchId)
       .then((response) => {
         if (mounted) setTimeline(saleTimelineEvents(extractData(response)));
       })
       .catch((err) => { if (mounted) setTimelineError(normalizeApiError(err).message); });
     return () => { mounted = false; };
-  }, [id]);
+  }, [id, branchId]);
 
   useFocusEffect(
     useCallback(() => {

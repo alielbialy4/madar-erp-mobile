@@ -15,6 +15,7 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { dateText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { notificationActionToNav } from '@/navigation/notificationAction';
 
 type FilterTab = 'all' | 'unread' | 'read';
 
@@ -75,7 +76,7 @@ function parseNotificationFields(item: Record<string, unknown>) {
   return { title, body: distinctBody, icon, tone };
 }
 
-export function NotificationsScreen() {
+export function NotificationsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const toast = useToast();
   const { i18n } = useTranslation();
@@ -115,6 +116,19 @@ export function NotificationsScreen() {
       toast.error(normalizeApiError(err).message);
     } finally {
       setMarkingAll(false);
+    }
+  };
+
+  const openAction = (actionUrl: unknown, branchId?: unknown) => {
+    const action = notificationActionToNav(actionUrl, branchId);
+    if (!action) return;
+
+    if (action.kind === 'tab') {
+      navigation.getParent()?.navigate(action.tab);
+    } else if (action.kind === 'products') {
+      navigation.getParent()?.navigate('ProductsTab', { screen: action.screen, params: action.params });
+    } else {
+      navigation.push(action.screen, action.params);
     }
   };
 
@@ -213,6 +227,7 @@ export function NotificationsScreen() {
                     .then(refresh)
                     .catch(() => undefined);
                 }
+                openAction(item.action_url, item.branch_id);
               }}
               accessibilityRole="button"
               accessibilityLabel={parsed.title}

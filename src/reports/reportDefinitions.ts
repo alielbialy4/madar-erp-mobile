@@ -169,9 +169,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         drillDown: (row) => (row.product_id ? { screen: 'ProductInsights', params: { productId: Number(row.product_id) } } : null),
         fields: [
           { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي الإيراد', format: 'money' },
-          { key: 'revenue', label: 'الإجمالي', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'revenue', label: 'الإيراد الإجمالي', format: 'money' },
         ],
       },
       {
@@ -197,8 +196,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['top_categories']),
         fields: [
           { key: 'category_name', label: 'التصنيف', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي الإيراد', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'revenue', label: 'الإيراد الإجمالي', format: 'money' },
         ],
       },
       {
@@ -208,8 +207,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         drillDown: (row) => (row.customer_id ? { screen: 'CustomerDetail', params: { id: Number(row.customer_id) } } : null),
         fields: [
           { key: 'customer_name', label: 'العميل', format: 'text', primary: true },
-          { key: 'orders_count', label: 'الطلبات', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'orders', label: 'الطلبات', format: 'number' },
+          { key: 'revenue', label: 'الإيراد الإجمالي', format: 'money' },
         ],
       },
       {
@@ -218,9 +217,9 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_branch']),
         fields: [
           { key: 'branch_name', label: 'الفرع', format: 'text', primary: true },
-          { key: 'orders', label: 'الطلبات', format: 'number' },
+          { key: 'orders_count', label: 'الطلبات', format: 'number' },
           { key: 'gross_revenue', label: 'الإجمالي', format: 'money' },
-          { key: 'refunds', label: 'المرتجعات', format: 'money' },
+          { key: 'total_refunds', label: 'المرتجعات', format: 'money' },
           { key: 'net_revenue', label: 'الصافي', format: 'money' },
         ],
       },
@@ -254,7 +253,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     exportFormats: ['xlsx', 'csv', 'pdf'],
     chart: { sectionId: 'items', labelKey: 'product_name', valueKey: 'net_revenue', valueFormat: 'money' },
     metrics: [
-      { key: 'product_count', label: 'عدد المنتجات', format: 'number', tone: 'info' },
+      { key: 'product_count', label: 'عدد المنتجات المباعة', format: 'number', tone: 'info' },
       { key: 'sale_count', label: 'عدد الفواتير', format: 'number', tone: 'info' },
       { key: 'qty_sold', label: 'الكمية المباعة', format: 'number', tone: 'primary' },
       { key: 'gross_revenue', label: 'الإيراد الإجمالي', format: 'money', tone: 'primary' },
@@ -281,14 +280,17 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_category']),
         fields: [
           { key: 'category_name', label: 'التصنيف', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'qty', label: 'الكمية', format: 'number' },
+          { key: 'revenue', label: 'الإيراد الإجمالي', format: 'money' },
         ],
       },
       {
         id: 'by-branch',
         title: 'حسب الفرع',
-        extractRows: (p) => reportRows(p, ['by_branch']),
+        extractRows: (p) => {
+          const data = extractData<Record<string, unknown>>(p as never) ?? {};
+          return Array.isArray(data.by_branch) ? reportRows(data.by_branch, ['by_branch']) : [];
+        },
         fields: [
           { key: 'branch_name', label: 'الفرع', format: 'text', primary: true },
           { key: 'qty_sold', label: 'الكمية', format: 'number' },
@@ -301,8 +303,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'qty', label: 'الكمية', format: 'number' },
+          { key: 'net', label: 'صافي المبيعات', format: 'money' },
         ],
       },
     ],

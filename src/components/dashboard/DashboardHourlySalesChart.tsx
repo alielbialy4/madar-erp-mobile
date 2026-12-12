@@ -33,11 +33,17 @@ const CHART_HEIGHT = 172;
 const Y_AXIS_WIDTH = 48;
 
 function formatCompactTick(value: number): string {
-  if (value <= 0) return '0';
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 10_000) return `${Math.round(value / 1_000)}k`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return numberText(Math.round(value));
+  if (value === 0) return '0';
+  const absolute = Math.abs(value);
+  const formatted =
+    absolute >= 1_000_000
+      ? `${(absolute / 1_000_000).toFixed(1)}M`
+      : absolute >= 10_000
+        ? `${Math.round(absolute / 1_000)}k`
+        : absolute >= 1_000
+          ? `${(absolute / 1_000).toFixed(1)}k`
+          : numberText(Math.round(absolute));
+  return value < 0 ? `−${formatted}` : formatted;
 }
 
 export function DashboardHourlySalesChart({
@@ -58,13 +64,15 @@ export function DashboardHourlySalesChart({
   const stats = useMemo(() => {
     let peakVal = 0;
     let peakIdx = -1;
+    let minVal = 0;
     let total = 0;
     let activeCount = 0;
 
     data.forEach((pt, idx) => {
-      const v = Math.max(0, Number(pt.value) || 0);
+      const v = Number(pt.value) || 0;
       total += v;
-      if (v > 0) activeCount += 1;
+      if (v !== 0) activeCount += 1;
+      if (v < minVal) minVal = v;
       if (v > peakVal) {
         peakVal = v;
         peakIdx = idx;
@@ -73,6 +81,7 @@ export function DashboardHourlySalesChart({
 
     return {
       peakVal,
+      minVal,
       peakIdx,
       peakPoint: peakIdx >= 0 ? data[peakIdx] : null,
       total,
@@ -82,10 +91,13 @@ export function DashboardHourlySalesChart({
 
   if (!data.length) return null;
 
-  const maxScale = stats.peakVal > 0 ? stats.peakVal * 1.14 : 1;
+  const maxScale = stats.peakVal > 0 ? stats.peakVal * 1.14 : 0;
+  const minScale = stats.minVal < 0 ? stats.minVal * 1.14 : 0;
+  const scaleRange = maxScale - minScale || 1;
+  const zeroY = (maxScale / scaleRange) * CHART_HEIGHT;
   const yTicks = Array.from(
     { length: Y_STEPS + 1 },
-    (_, i) => (maxScale / Y_STEPS) * (Y_STEPS - i),
+    (_, i) => maxScale - (scaleRange / Y_STEPS) * i,
   );
 
   const availablePlotWidth = Math.max(containerWidth - Y_AXIS_WIDTH - spacing.sm, 0);
@@ -110,8 +122,8 @@ export function DashboardHourlySalesChart({
   const plotView = (
     <View style={{ width: plotWidth }}>
       <View style={[styles.plotArea, { height: CHART_HEIGHT, borderBottomColor: c.borderSubtle }]}>
-        {yTicks.slice(0, -1).map((tick, idx) => {
-          const top = ((maxScale - tick) / maxScale) * CHART_HEIGHT;
+        {yTicks.slice(1, -1).map((tick, idx) => {
+          const top = ((maxScale - tick) / scaleRange) * CHART_HEIGHT;
           return (
             <View
               key={`grid-${idx}`}
@@ -119,16 +131,23 @@ export function DashboardHourlySalesChart({
             />
           );
         })}
+        <View
+          style={[
+            styles.zeroLine,
+            { top: zeroY, backgroundColor: c.border },
+          ]}
+        />
 
         <View style={[styles.barsRow, { height: CHART_HEIGHT }]}>
           {data.map((pt, idx) => {
-            const val = Math.max(0, Number(pt.value) || 0);
+            const val = Number(pt.value) || 0;
             const isZero = val === 0;
             const isPeak = idx === stats.peakIdx && val > 0;
             const isSelected = selectedIdx === idx;
             const barHeight = isZero
-              ? 4
-              : Math.max(8, Math.round((val / maxScale) * (CHART_HEIGHT - 8)));
+              ? 3
+              : Math.max(6, Math.round((Math.abs(val) / scaleRange) * CHART_HEIGHT));
+            const barTop = val > 0 ? zeroY - barHeight : val < 0 ? zeroY : zeroY - 1.5;
 
             return (
               <Pressable
@@ -143,20 +162,29 @@ export function DashboardHourlySalesChart({
                 ]}
               >
                 {isPeak && !isSelected ? (
-                  <View style={[styles.peakDot, { backgroundColor: c.chartPrimary }]} />
+                  <View
+                    style={[
+                      styles.peakDot,
+                      { top: Math.max(0, barTop - 6), backgroundColor: c.chartPrimary },
+                    ]}
+                  />
                 ) : null}
                 <View
                   style={[
                     styles.bar,
+                    val < 0 && styles.negativeBar,
                     {
                       width: barWidth,
                       height: barHeight,
+                      top: barTop,
                       backgroundColor: isZero
                         ? c.border
+                        : val < 0
+                          ? c.danger
                         : isSelected || isPeak
                           ? c.chartPrimary
                           : c.accent,
-                      opacity: isZero ? 0.55 : isSelected || isPeak ? 1 : 0.72,
+                      opacity: isZero ? 0.55 : val < 0 || isSelected || isPeak ? 1 : 0.72,
                     },
                   ]}
                 />
@@ -254,6 +282,7 @@ export function DashboardHourlySalesChart({
                     amount={activePoint.value}
                     currency={currency}
                     level="inline"
+                    tone={activePoint.value < 0 ? 'negative' : 'default'}
                     align="start"
                   />
                   {activePoint.orders != null && Number(activePoint.orders) > 0 ? (
@@ -293,7 +322,7 @@ export function DashboardHourlySalesChart({
                     translate={false}
                     style={[styles.yTickLabel, { color: c.textCaption }]}
                   >
-                    {formatCompactTick(stats.peakVal > 0 ? tick : 0)}
+                    {formatCompactTick(tick)}
                   </Text>
                 ))}
               </View>
@@ -416,12 +445,19 @@ const styles = StyleSheet.create({
     right: 0,
     height: StyleSheet.hairlineWidth,
   },
+  zeroLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+  },
   barsRow: {
     ...flexRow,
     alignItems: 'flex-end',
   },
   barSlot: {
     height: '100%',
+    position: 'relative',
     alignItems: 'center',
     justifyContent: 'flex-end',
     borderTopLeftRadius: radius.sm,
@@ -434,8 +470,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   bar: {
+    position: 'absolute',
+    alignSelf: 'center',
     borderTopLeftRadius: 5,
     borderTopRightRadius: 5,
+  },
+  negativeBar: {
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   xAxisRow: {
     ...flexRow,

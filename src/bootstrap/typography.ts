@@ -1,7 +1,6 @@
 /**
- * Apply MADAR SIGNATURE Typography Pairing:
- * - Tajawal for Arabic & general UI copy
- * - Inter (with OpenType tabular-nums) for financial values & numeric metrics
+ * Apply MADAR Unified Tajawal Typography across all prose, controls, inputs,
+ * financial values, and numeric metrics.
  * Direction defaults follow APP_IS_RTL (ar → rtl, en/fr → ltr).
  */
 import { Platform, Text, TextInput, type TextStyle } from 'react-native';
@@ -14,9 +13,7 @@ let directionDefaultsApplied = false;
 let fontsApplied = false;
 
 const WEB_FONT_FAMILY =
-  'Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Tajawal, Inter, system-ui, -apple-system, sans-serif';
-const WEB_NUMERIC_FONT_FAMILY =
-  'Inter_600SemiBold, Inter_700Bold, Inter_500Medium, Inter, Tajawal_700Bold, system-ui, -apple-system, sans-serif';
+  "'Tajawal', Tajawal_500Medium, Tajawal_400Regular, Tajawal_700Bold, sans-serif";
 const WEB_FONT_ID = 'madar-signature-typography-global';
 
 type WithDefaultProps = { defaultProps?: { style?: TextStyle } };
@@ -38,11 +35,12 @@ function applyWebTypography() {
   const root = document.getElementById('root');
   if (root) root.style.fontFamily = WEB_FONT_FAMILY;
 
-  const existing = document.getElementById(WEB_FONT_ID);
-  if (existing) return;
-
-  const style = document.createElement('style');
-  style.id = WEB_FONT_ID;
+  let style = document.getElementById(WEB_FONT_ID) as HTMLStyleElement | null;
+  if (!style) {
+    style = document.createElement('style');
+    style.id = WEB_FONT_ID;
+    document.head.appendChild(style);
+  }
   style.textContent = `
     html, body, #root {
       font-family: ${WEB_FONT_FAMILY};
@@ -59,26 +57,24 @@ function applyWebTypography() {
     [data-numeric="true"] {
       direction: ltr;
       unicode-bidi: isolate;
-      font-family: ${WEB_NUMERIC_FONT_FAMILY};
       font-variant-numeric: tabular-nums lining-nums;
     }
   `;
-  document.head.appendChild(style);
 }
 
 export function applyEarlyRtlDefaults() {
+  applyWebTypography();
   if (directionDefaultsApplied) return;
   directionDefaultsApplied = true;
 
   const dirStyle = defaultDirectionTextStyle();
   T.defaultProps = { ...(T.defaultProps ?? {}), style: dirStyle };
   I.defaultProps = { ...(I.defaultProps ?? {}), style: { ...dirStyle, fontSize: typography.body } };
-
-  applyWebTypography();
 }
 
 export function applyGlobalTypography() {
   applyEarlyRtlDefaults();
+  applyWebTypography();
   if (fontsApplied) return;
   fontsApplied = true;
 

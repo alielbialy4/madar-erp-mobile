@@ -1,25 +1,26 @@
 import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 
 /**
- * MADAR SIGNATURE Typography Pairing:
- * - Arabic & UI Prose: Tajawal (matches MADAR Web brand identity)
- * - Financial Amounts & Tabular Metrics: Inter (true OpenType `tnum` tabular figures)
+ * MADAR Unified Typography System — 100% Tajawal across all UI prose, controls,
+ * financial amounts, KPIs, and numeric metrics.
  */
 export const fonts = {
+  light: 'Tajawal_300Light',
   regular: 'Tajawal_400Regular',
   medium: 'Tajawal_500Medium',
   bold: 'Tajawal_700Bold',
   extraBold: 'Tajawal_800ExtraBold',
   black: 'Tajawal_900Black',
-  numericRegular: 'Inter_400Regular',
-  numericMedium: 'Inter_500Medium',
-  numericSemiBold: 'Inter_600SemiBold',
-  numericBold: 'Inter_700Bold',
+  numericRegular: 'Tajawal_400Regular',
+  numericMedium: 'Tajawal_500Medium',
+  numericSemiBold: 'Tajawal_700Bold',
+  numericBold: 'Tajawal_700Bold',
 } as const;
 
 export type FontWeightKey = keyof typeof fonts;
 
 const NAMED_WEIGHTS: Record<string, number> = {
+  light: 300,
   normal: 400,
   regular: 400,
   medium: 500,
@@ -29,11 +30,13 @@ const NAMED_WEIGHTS: Record<string, number> = {
   black: 900,
 };
 
-const INTER_FAMILIES = new Set<string>([
-  fonts.numericRegular,
-  fonts.numericMedium,
-  fonts.numericSemiBold,
-  fonts.numericBold,
+const TAJAWAL_FAMILIES = new Set<string>([
+  fonts.light,
+  fonts.regular,
+  fonts.medium,
+  fonts.bold,
+  fonts.extraBold,
+  fonts.black,
 ]);
 
 function parseWeight(fontWeight?: string | number): number | undefined {
@@ -47,18 +50,13 @@ function parseWeight(fontWeight?: string | number): number | undefined {
 
 export function fontFamilyForWeight(fontWeight?: string | number, numeric = false): string {
   const w = parseWeight(fontWeight);
-  if (numeric) {
-    if (w == null) return fonts.numericSemiBold;
-    if (w >= 700) return fonts.numericBold;
-    if (w >= 600) return fonts.numericSemiBold;
-    if (w >= 500) return fonts.numericMedium;
-    return fonts.numericRegular;
-  }
-  if (w == null) return fonts.medium;
+  if (w == null) return numeric ? fonts.bold : fonts.medium;
   if (w >= 900) return fonts.black;
   if (w >= 800) return fonts.extraBold;
   if (w >= 700) return fonts.bold;
+  if (numeric && w >= 600) return fonts.bold;
   if (w >= 500) return fonts.medium;
+  if (w <= 300) return fonts.light;
   return fonts.regular;
 }
 
@@ -69,20 +67,28 @@ export function appFont(weight: FontWeightKey = 'medium') {
 function resolveFontFamily(flat: TextStyle | undefined, fallback: string): string {
   if (!flat) return fallback;
   const { fontWeight, fontFamily } = flat;
-  const isInterRequested =
-    (typeof fontFamily === 'string' && INTER_FAMILIES.has(fontFamily)) || INTER_FAMILIES.has(fallback);
-  if (isInterRequested) {
-    return fontWeight != null ? fontFamilyForWeight(fontWeight, true) : (fontFamily ?? fallback);
+  if (typeof fontFamily === 'string' && TAJAWAL_FAMILIES.has(fontFamily) && fontWeight == null) {
+    return fontFamily;
   }
-  if (fontWeight != null) return fontFamilyForWeight(fontWeight, false);
-  return fontFamily ?? fallback;
+  if (fontWeight != null) {
+    // If caller already specified an explicit heavier Tajawal family (e.g. extraBold) with a matching weight, keep it
+    const byWeight = fontFamilyForWeight(fontWeight, false);
+    if (typeof fontFamily === 'string' && TAJAWAL_FAMILIES.has(fontFamily)) {
+      return fontFamily === fonts.extraBold || fontFamily === fonts.black ? fontFamily : byWeight;
+    }
+    return byWeight;
+  }
+  if (typeof fontFamily === 'string' && TAJAWAL_FAMILIES.has(fontFamily)) {
+    return fontFamily;
+  }
+  return fallback;
 }
 
 export function resolveTajawalStyle(style?: StyleProp<TextStyle>, fallback: string = fonts.regular): TextStyle {
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
   if (!flat) return { fontFamily: fallback };
 
-  const { fontWeight, fontFamily, ...rest } = flat;
+  const { fontWeight: _fw, fontFamily: _ff, ...rest } = flat;
   return {
     ...rest,
     fontFamily: resolveFontFamily(flat, fallback),
@@ -93,7 +99,7 @@ export function resolveTajawalFontOnly(style?: StyleProp<TextStyle>, fallback: s
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
   if (!flat) return { fontFamily: fallback };
 
-  const { fontWeight, fontFamily, textAlign: _ta, writingDirection: _wd, ...rest } = flat;
+  const { fontWeight: _fw, fontFamily: _ff, textAlign: _ta, writingDirection: _wd, ...rest } = flat;
   return {
     ...rest,
     fontFamily: resolveFontFamily(flat, fallback),

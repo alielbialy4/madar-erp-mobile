@@ -45,7 +45,7 @@ export function moneyMeta(value: unknown): React.ReactNode {
 export function barcodeMeta(value: unknown): React.ReactNode {
   const text = value == null || value === '' ? '—' : String(value);
   return (
-    <AppText translate={false} style={[textLtr, { fontFamily: 'monospace' }]}>
+    <AppText translate={false} style={[textLtr, { fontFamily: fonts.medium }]}>
       {text === '—' ? '—' : `\u2066${text}\u2069`}
     </AppText>
   );

@@ -324,7 +324,7 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
 <title>طباعة الباركود</title>
 <style>
   @page { margin: 4mm; size: auto; }
-  body { margin: 0; padding: 8px; background: white; color: black; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 8px; background: white; color: black; font-family: 'Tajawal', system-ui, -apple-system, sans-serif; }
   .grid { display: flex; flex-wrap: wrap; gap: 6px; }
   .label-card {
     width: ${sizeConfig.widthMm}mm;

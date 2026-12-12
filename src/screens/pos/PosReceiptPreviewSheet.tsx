@@ -55,7 +55,7 @@ function buildWebReceiptHtml(receipt: ReceiptPrintPayload): string {
 <title>Receipt ${escapeHtml(receipt.server_invoice_number ?? '')}</title>
 <style>
   @page { size: 80mm auto; margin: 4mm; }
-  body { font-family: system-ui, -apple-system, sans-serif; width: 72mm; margin: 0 auto; color: black; font-size: 12px; line-height: 1.45; }
+  body { font-family: 'Tajawal', system-ui, -apple-system, sans-serif; width: 72mm; margin: 0 auto; color: black; font-size: 12px; line-height: 1.45; }
   .center { text-align: center; }
   .title { font-size: 15px; font-weight: 800; margin-bottom: 2px; }
   .muted { color: dimgray; font-size: 11px; }

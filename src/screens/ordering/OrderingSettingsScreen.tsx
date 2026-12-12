@@ -378,7 +378,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
   const handlePrintQrCard = async (url: string, label?: string | null) => {
     const brandTitle = displayNameAr.trim() || displayNameEn.trim() || 'قائمة الطلب الذاتي';
     const sub = label?.trim() || tx('امسح الرمز أو افتح الرابط للطلب المباشر');
-    const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><style>body{font-family:sans-serif;text-align:center;padding:32px;direction:rtl}.card{border:2px solid ${c.text};border-radius:16px;padding:24px;max-width:420px;margin:0 auto}h1{margin:0 0 8px}p{color:${c.textMuted}}.url{direction:ltr;word-break:break-all;font-family:monospace;background:${c.surfaceMuted};padding:12px;border-radius:8px;margin-top:16px}</style></head><body><div class="card"><h1>${brandTitle}</h1><p>${sub}</p><div class="url">${url}</div></div></body></html>`;
+    const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><style>body{font-family:'Tajawal',sans-serif;text-align:center;padding:32px;direction:rtl}.card{border:2px solid ${c.text};border-radius:16px;padding:24px;max-width:420px;margin:0 auto}h1{margin:0 0 8px}p{color:${c.textMuted}}.url{direction:ltr;word-break:break-all;font-family:'Tajawal',sans-serif;background:${c.surfaceMuted};padding:12px;border-radius:8px;margin-top:16px}</style></head><body><div class="card"><h1>${brandTitle}</h1><p>${sub}</p><div class="url">${url}</div></div></body></html>`;
     try {
       await Print.printAsync({ html });
     } catch {

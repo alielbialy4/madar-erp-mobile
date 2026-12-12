@@ -148,7 +148,6 @@ export function FinancialValue({
         </View>
         {normalizedCurrency ? (
           <AppText
-            numeric
             translate={false}
             style={{
               ...textLtr,
@@ -158,8 +157,7 @@ export function FinancialValue({
                   ? c.textCaption
                   : c.textMuted,
               fontSize: currencySize,
-              fontFamily: fonts.medium,
-              fontWeight: '600',
+              fontFamily: fonts.bold,
               flexShrink: 0,
             }}
           >

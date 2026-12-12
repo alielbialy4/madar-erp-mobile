@@ -22,6 +22,10 @@ type VaultTransaction = Record<string, unknown> & {
   transaction_date?: string | null;
   created_at?: string | null;
   vault_name?: string | null;
+  financial_account_id?: string | null;
+  financial_account_name?: string | null;
+  financial_account?: { name?: string | null } | null;
+  financialAccount?: { name?: string | null } | null;
   branch_name?: string | null;
   shift_id?: string | null;
   shift_no?: number | null;
@@ -95,7 +99,16 @@ export function VaultTransactionDetailScreen({ route, navigation }: { route: any
           label: 'الاتجاه',
           value: (item) => (item.direction === 'out' ? 'صادر' : item.direction === 'in' ? 'وارد' : '—'),
         },
-        { label: 'الخزنة / الحساب', value: (item) => item.vault?.name ?? item.vault_name ?? '—' },
+        {
+          label: 'الخزنة / الحساب',
+          value: (item) =>
+            item.financial_account?.name ??
+            item.financialAccount?.name ??
+            item.financial_account_name ??
+            item.vault?.name ??
+            item.vault_name ??
+            '—',
+        },
         { label: 'الفرع', value: (item) => item.branch_name ?? '—' },
         {
           label: 'الوردية',

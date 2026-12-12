@@ -1,22 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { hrAPI, type AttendanceStatus, type HrEmployee } from '@/api/hr';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner, AppEmptyState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppDatePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
+import { AppButton, AppChip, AppDatePicker, AppIcon, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
-import { MadarSection } from '@/components/madar';
+import { MadarSurface, MetricBlock } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { todayLocalDateString } from '@/utils/dateLocal';
+import { calendarDateText, numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
-import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 
-const STATUSES: AttendanceStatus[] = ['present', 'absent', 'late', 'half_day', 'leave', 'holiday'];
+const STATUSES: AttendanceStatus[] = ['present', 'late', 'absent', 'half_day', 'leave', 'holiday'];
 
 type RowState = {
   user_id: number;
@@ -36,6 +40,15 @@ const STATUS_LABELS: Record<AttendanceStatus, string> = {
   holiday: 'عطلة',
 };
 
+const STATUS_TONES: Record<AttendanceStatus, 'success' | 'danger' | 'warning' | 'info' | 'neutral'> = {
+  present: 'success',
+  absent: 'danger',
+  late: 'warning',
+  half_day: 'info',
+  leave: 'neutral',
+  holiday: 'neutral',
+};
+
 const statusOptions: SelectOption[] = STATUSES.map((s) => ({ label: STATUS_LABELS[s], value: s }));
 
 type ExistingRecord = {
@@ -47,6 +60,9 @@ type ExistingRecord = {
 const HH_MM_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 export function AttendanceTodayScreen({ navigation }: { navigation?: any }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const wideRow = width >= 640;
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -175,80 +191,188 @@ export function AttendanceTodayScreen({ navigation }: { navigation?: any }) {
       hero={{
         eyebrow: 'الموارد البشرية',
         title: 'حضور اليوم',
-        subtitle: 'حدد الفرع والتاريخ ثم سجل الحضور',
-        stats: [{ label: 'العاملون', value: rows.length }],
-        compact: true,
-      }}
-      filters={
-        <>
-          {!isBranchView ? (
-            <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} required />
-          ) : null}
-          <AppDatePicker label="التاريخ" value={date} onChange={(v) => setDate(v || todayLocalDateString())} clearable={false} required />
+        subtitle: `تسجيل ومراجعة حضور ${calendarDateText(date)}`,
+        stats: [
+          { label: 'العاملون', value: numberText(rows.length) },
+          { label: 'حاضر', value: numberText(counts.present), tone: 'success' },
+          { label: 'غائب / متأخر', value: numberText(counts.absent + counts.late), tone: counts.absent + counts.late > 0 ? 'warning' : 'default' },
+        ],
+        actions: rows.length > 0 ? (
           <View style={styles.actionsRow}>
-            <AppButton title="اليوم" size="sm" variant="secondary" onPress={() => setDate(todayLocalDateString())} />
-          </View>
-        </>
-      }
-    >
-      {error ? <AppBanner tone="danger" message={error} /> : null}
-
-      {rows.length > 0 ? (
-        <View style={{ gap: spacing.sm }}>
-          <View style={styles.badgeRow}>
-            <AppBadge label={`${rows.length} عامل`} tone="default" />
-            <AppBadge label={`${STATUS_LABELS.present}: ${counts.present}`} tone="success" />
-            <AppBadge label={`${STATUS_LABELS.absent}: ${counts.absent}`} tone="danger" />
-            <AppBadge label={`${STATUS_LABELS.late}: ${counts.late}`} tone="warning" />
-          </View>
-          <View style={styles.actionsRow}>
-            <AppButton title="الكل حاضر" variant="outline" onPress={markAllPresent} disabled={saving || loading} />
+            <AppButton
+              title="الكل حاضر"
+              variant="secondary"
+              size="sm"
+              leftIcon="done-all"
+              onPress={markAllPresent}
+              disabled={saving || loading}
+            />
             <AppButton
               title="حفظ الحضور"
+              size="sm"
+              leftIcon="save"
               onPress={() => setConfirmSave(true)}
               disabled={saving || loading || rows.length === 0}
               loading={saving}
             />
           </View>
-        </View>
-      ) : null}
-
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.sm }} showsVerticalScrollIndicator={false}>
-        {rows.map((row) => (
-          <MadarSection key={row.user_id} title={row.name}>
-            <View style={styles.rowBody}>
-              <AppSelect
-                label="الحالة"
-                value={row.status}
-                options={statusOptions}
-                onChange={(value) =>
-                  updateRow(row.user_id, {
-                    status: (value || 'present') as AttendanceStatus,
-                    check_in: needsCheckIn((value as AttendanceStatus) || 'present') ? row.check_in : '',
-                  })
-                }
-              />
-              <AppInput
-                label="وقت الحضور (HH:mm)"
-                value={row.check_in}
-                onChangeText={(v) => updateRow(row.user_id, { check_in: v })}
-                autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
-                placeholder="08:30"
-                editable={needsCheckIn(row.status)}
-              />
+        ) : undefined,
+        compact: true,
+      }}
+      filters={
+        <View style={styles.filterToolbar}>
+          {!isBranchView ? (
+            <View style={{ flex: 1, minWidth: 200 }}>
+              <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} required />
             </View>
-          </MadarSection>
-        ))}
+          ) : null}
+          <View style={{ flex: 1, minWidth: 220 }}>
+            <AppDatePicker label="التاريخ" value={date} onChange={(v) => setDate(v || todayLocalDateString())} clearable={false} required />
+          </View>
+          <AppButton
+            title="اليوم"
+            size="sm"
+            variant="secondary"
+            leftIcon="today"
+            onPress={() => setDate(todayLocalDateString())}
+          />
+          {navigation?.navigate ? (
+            <AppButton
+              title="سجل الحضور"
+              size="sm"
+              variant="secondary"
+              leftIcon="event-note"
+              onPress={() => navigation.navigate('AttendanceRecords')}
+            />
+          ) : null}
+        </View>
+      }
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
+
+        {rows.length > 0 ? (
+          <View style={styles.kpiGrid}>
+            <MetricBlock label="إجمالي العاملين" value={numberText(rows.length)} level="B" style={styles.kpiTile} />
+            <MetricBlock label="حاضر" value={numberText(counts.present)} level="B" tone="positive" style={styles.kpiTile} />
+            <MetricBlock
+              label="متأخر"
+              value={numberText(counts.late)}
+              level="B"
+              tone={counts.late > 0 ? 'warning' : 'neutral'}
+              style={styles.kpiTile}
+            />
+            <MetricBlock
+              label="غائب"
+              value={numberText(counts.absent)}
+              level="B"
+              tone={counts.absent > 0 ? 'negative' : 'neutral'}
+              style={styles.kpiTile}
+            />
+          </View>
+        ) : null}
+
+        {rows.map((row) => {
+          const isPresent = row.status === 'present';
+          const isAbsent = row.status === 'absent';
+          const isLate = row.status === 'late';
+          return (
+            <MadarSurface key={row.user_id} style={{ gap: spacing.md }}>
+              <View style={styles.employeeHeader}>
+                <View style={styles.employeeIdentity}>
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isAbsent ? c.softDanger : isLate ? c.softWarning : isPresent ? c.softSuccess : c.softInfo,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: isAbsent ? c.softDangerBorder : isLate ? c.softWarningBorder : isPresent ? c.softSuccessBorder : c.softInfoBorder,
+                    }}
+                  >
+                    <AppIcon
+                      name={isAbsent ? 'person-off' : isLate ? 'schedule' : 'person-outline'}
+                      size={20}
+                      color={isAbsent ? c.danger : isLate ? c.warning : isPresent ? c.success : c.info}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.employeeName, { color: c.text }]}>{row.name}</Text>
+                    <Text style={[styles.employeeHint, { color: c.textMuted }]}>
+                      {needsCheckIn(row.status)
+                        ? row.check_in.trim()
+                          ? `وقت الحضور المسجل: \u2066${row.check_in.trim()}\u2069`
+                          : 'اختياري: أدخل وقت الحضور لحساب التأخير تلقائياً'
+                        : 'لا يتطلب إدخال وقت حضور لهذه الحالة'}
+                    </Text>
+                  </View>
+                </View>
+                <AppBadge label={STATUS_LABELS[row.status]} tone={STATUS_TONES[row.status]} />
+              </View>
+
+              <View style={styles.badgeRow}>
+                {STATUSES.map((st) => (
+                  <AppChip
+                    key={st}
+                    label={STATUS_LABELS[st]}
+                    active={row.status === st}
+                    onPress={() =>
+                      updateRow(row.user_id, {
+                        status: st,
+                        check_in: needsCheckIn(st) ? row.check_in : '',
+                      })
+                    }
+                  />
+                ))}
+              </View>
+
+              <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+                <View style={wideRow ? styles.col : undefined}>
+                  <AppSelect
+                    label="الحالة"
+                    value={row.status}
+                    options={statusOptions}
+                    onChange={(value) =>
+                      updateRow(row.user_id, {
+                        status: (value || 'present') as AttendanceStatus,
+                        check_in: needsCheckIn((value as AttendanceStatus) || 'present') ? row.check_in : '',
+                      })
+                    }
+                  />
+                </View>
+                <View style={wideRow ? styles.col : undefined}>
+                  <AppInput
+                    label="وقت الحضور (HH:mm)"
+                    value={row.check_in}
+                    onChangeText={(v) => updateRow(row.user_id, { check_in: v })}
+                    autoCapitalize="none"
+                    keyboardType="numbers-and-punctuation"
+                    placeholder="08:30"
+                    editable={needsCheckIn(row.status)}
+                  />
+                </View>
+              </View>
+            </MadarSurface>
+          );
+        })}
+
         {!loading && rows.length === 0 ? (
-          <AppEmptyState title="لا يوجد عاملون مؤهلون لتسجيل الحضور في هذا الفرع" />
+          <MadarSurface>
+            <AppEmptyState title="لا يوجد عاملون مؤهلون لتسجيل الحضور في هذا الفرع" />
+          </MadarSurface>
         ) : null}
       </ScrollView>
 
       <ConfirmDialog
         visible={confirmSave}
         title="حفظ الحضور"
-        message={`سيتم حفظ حالة حضور ${rows.length} عامل ليوم ${date}.`}
+        message={`سيتم حفظ حالة حضور ${rows.length} عامل ليوم ${calendarDateText(date)}.`}
         confirmLabel="حفظ"
         loading={saving}
         onCancel={() => setConfirmSave(false)}
@@ -259,7 +383,50 @@ export function AttendanceTodayScreen({ navigation }: { navigation?: any }) {
 }
 
 const styles = StyleSheet.create({
+  filterToolbar: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+    maxWidth: 1120,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  scrollContent: {
+    maxWidth: 1120,
+    width: '100%',
+    alignSelf: 'center',
+    gap: spacing.md,
+    paddingBottom: spacing.xxl,
+  },
+  kpiGrid: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+  kpiTile: { flex: 1, minWidth: 150 },
+  employeeHeader: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  employeeIdentity: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+  },
+  employeeName: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontSize: typography.entityTitle,
+  },
+  employeeHint: {
+    ...textStart,
+    fontFamily: fonts.regular,
+    fontSize: typography.tiny,
+  },
+  twoColRow: { ...flexRow, gap: spacing.md },
+  oneColRow: { gap: spacing.sm },
+  col: { flex: 1 },
   badgeRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
-  actionsRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
-  rowBody: { gap: spacing.sm },
+  actionsRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
 });

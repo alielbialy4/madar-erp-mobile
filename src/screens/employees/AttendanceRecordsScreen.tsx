@@ -1,20 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { hrAPI, type AttendanceDaySummary, type AttendanceRecord, type AttendanceStatus } from '@/api/hr';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
+import { flexRow } from '@/constants/layout';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { AppButton, AppDateRangePicker, AppIcon, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
-import { DenseRow } from '@/components/madar';
+import { DenseRow, MetricBlock } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { todayLocalDateString } from '@/utils/dateLocal';
-import { calendarDateText } from '@/utils/format';
+import { calendarDateText, numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
 
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
@@ -36,6 +38,7 @@ const STATUS_TONES: Record<AttendanceStatus, 'success' | 'danger' | 'warning' | 
 };
 
 export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
+  const c = useColors();
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -103,6 +106,17 @@ export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
     }
   };
 
+  const totals = useMemo(() => {
+    return days.reduce(
+      (acc, d) => ({
+        present: acc.present + Number(d.present ?? 0),
+        late: acc.late + Number(d.late ?? 0),
+        absent: acc.absent + Number(d.absent ?? 0),
+      }),
+      { present: 0, late: 0, absent: 0 },
+    );
+  }, [days]);
+
   if (!canView) {
     return (
       <ListScreenLayout title="سجل الحضور" subtitle="سجل الحضور التاريخي">
@@ -114,14 +128,24 @@ export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
   if (selectedDate) {
     return (
       <ListScreenLayout
-        title={`حضور يوم ${selectedDate}`}
+        title={`حضور ${calendarDateText(selectedDate)}`}
         subtitle="سجلات الحضور لليوم المحدد"
         onBack={() => setSelectedDate(null)}
         onRefresh={() => void openDay(selectedDate)}
         refreshing={dayLoading}
-        headerRight={
-          <AppButton title="عودة للأيام" variant="outline" onPress={() => setSelectedDate(null)} />
-        }
+        hero={{
+          eyebrow: 'تفاصيل يوم الحضور',
+          title: calendarDateText(selectedDate),
+          subtitle: 'مراجعة حالة كل موظف وساعة الحضور المسجلة',
+          stats: [
+            { label: 'الإجمالي', value: numberText(dayRows.length) },
+            { label: 'حاضر', value: numberText(dayRows.filter((r) => r.status === 'present').length), tone: 'success' },
+          ],
+          actions: (
+            <AppButton title="عودة للأيام" variant="secondary" size="sm" leftIcon="arrow-forward" onPress={() => setSelectedDate(null)} />
+          ),
+          compact: true,
+        }}
       >
         <ResourceList
           data={dayRows}
@@ -130,14 +154,41 @@ export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
           onRefresh={() => void openDay(selectedDate)}
           emptyTitle="لا توجد سجلات حضور لهذا اليوم"
           keyExtractor={(item, index) => String(item.id ?? `${item.user_id}-${index}`)}
-          renderItem={({ item }) => (
-            <DenseRow
-              primary={item.user?.name ?? `#${item.user_id}`}
-              secondary={`${STATUS_LABELS[item.status] ?? item.status}${item.late_minutes ? ` · تأخير ${item.late_minutes} د` : ''}`}
-              meta={item.check_in ? `حضور ${String(item.check_in).slice(0, 5)}` : undefined}
-              status={<AppBadge label={STATUS_LABELS[item.status] ?? item.status} tone={STATUS_TONES[item.status] ?? 'neutral'} />}
-            />
-          )}
+          renderItem={({ item }) => {
+            const isAbsent = item.status === 'absent';
+            const isLate = item.status === 'late';
+            return (
+              <DenseRow
+                leading={(
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isAbsent ? c.softDanger : isLate ? c.softWarning : c.softSuccess,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: isAbsent ? c.softDangerBorder : isLate ? c.softWarningBorder : c.softSuccessBorder,
+                    }}
+                  >
+                    <AppIcon
+                      name={isAbsent ? 'person-off' : isLate ? 'schedule' : 'person-outline'}
+                      size={18}
+                      color={isAbsent ? c.danger : isLate ? c.warning : c.success}
+                    />
+                  </View>
+                )}
+                primary={item.user?.name ?? `\u2066#${item.user_id}\u2069`}
+                secondary={[
+                  STATUS_LABELS[item.status] ?? item.status,
+                  item.late_minutes ? `تأخير ${numberText(item.late_minutes)} د` : null,
+                ].filter(Boolean).join('\u200F · \u200F')}
+                meta={item.check_in ? `وقت الحضور \u2066${String(item.check_in).slice(0, 5)}\u2069` : undefined}
+                status={<AppBadge label={STATUS_LABELS[item.status] ?? item.status} tone={STATUS_TONES[item.status] ?? 'neutral'} />}
+              />
+            );
+          }}
         />
       </ListScreenLayout>
     );
@@ -153,7 +204,20 @@ export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
       hero={{
         eyebrow: 'الموارد البشرية',
         title: 'أيام الحضور',
-        subtitle: `${days.length} يوم مسجل في الفترة`,
+        subtitle: `${numberText(days.length)} يوم مسجل في الفترة المحددة`,
+        stats: [
+          { label: 'أيام مسجلة', value: numberText(days.length) },
+          { label: 'حضور', value: numberText(totals.present), tone: 'success' },
+          { label: 'غياب', value: numberText(totals.absent), tone: totals.absent > 0 ? 'danger' : 'default' },
+        ],
+        actions: navigation?.navigate ? (
+          <AppButton
+            title="حضور اليوم"
+            size="sm"
+            leftIcon="today"
+            onPress={() => navigation.navigate('AttendanceToday')}
+          />
+        ) : undefined,
         compact: true,
       }}
       filters={
@@ -180,14 +244,15 @@ export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
           <AppButton
             title="إعادة ضبط"
             size="sm"
-            variant="outline"
+            variant="secondary"
+            leftIcon="refresh"
             onPress={() => {
               setDateFrom(`${new Date().getFullYear()}-01-01`);
               setDateTo(todayLocalDateString());
               if (!isBranchView && branches[0]?.id) setBranchId(String(branches[0].id));
             }}
           />
-          <AppButton title="تحديث" size="sm" variant="outline" onPress={() => void loadDays()} loading={loading} />
+          <AppButton title="تحديث" size="sm" variant="secondary" onPress={() => void loadDays()} loading={loading} />
         </View>
       }
     >
@@ -200,11 +265,64 @@ export function AttendanceRecordsScreen({ navigation }: { navigation?: any }) {
         onRefresh={() => void loadDays()}
         emptyTitle="لا توجد أيام حضور في هذه الفترة"
         keyExtractor={(item) => item.date}
+        header={
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm }}>
+            <MetricBlock label="أيام مسجلة" value={numberText(days.length)} level="B" style={{ flex: 1, minWidth: 140 }} />
+            <MetricBlock label="إجمالي الحضور" value={numberText(totals.present)} level="B" tone="positive" style={{ flex: 1, minWidth: 140 }} />
+            <MetricBlock
+              label="حالات التأخير"
+              value={numberText(totals.late)}
+              level="B"
+              tone={totals.late > 0 ? 'warning' : 'neutral'}
+              style={{ flex: 1, minWidth: 140 }}
+            />
+            <MetricBlock
+              label="حالات الغياب"
+              value={numberText(totals.absent)}
+              level="B"
+              tone={totals.absent > 0 ? 'negative' : 'neutral'}
+              style={{ flex: 1, minWidth: 140 }}
+            />
+          </View>
+        }
         renderItem={({ item }) => (
           <DenseRow
+            leading={(
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: radius.md,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: item.absent > 0 ? c.softWarning : c.softSuccess,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: item.absent > 0 ? c.softWarningBorder : c.softSuccessBorder,
+                }}
+              >
+                <AppIcon
+                  name="event-available"
+                  size={18}
+                  color={item.absent > 0 ? c.warning : c.success}
+                />
+              </View>
+            )}
             primary={calendarDateText(item.date)}
-            secondary={`${STATUS_LABELS.present}: ${item.present} · ${STATUS_LABELS.absent}: ${item.absent} · ${STATUS_LABELS.late}: ${item.late}${item.half_day ? ` · نصف يوم: ${item.half_day}` : ''}${item.leave ? ` · إجازة: ${item.leave}` : ''}${item.holiday ? ` · عطلة: ${item.holiday}` : ''}`}
-            meta={`الإجمالي: ${item.total}`}
+            secondary={[
+              `${STATUS_LABELS.present}: ${numberText(item.present)}`,
+              `${STATUS_LABELS.absent}: ${numberText(item.absent)}`,
+              `${STATUS_LABELS.late}: ${numberText(item.late)}`,
+              item.half_day ? `نصف يوم: ${numberText(item.half_day)}` : null,
+              item.leave ? `إجازة: ${numberText(item.leave)}` : null,
+              item.holiday ? `عطلة: ${numberText(item.holiday)}` : null,
+            ].filter(Boolean).join('\u200F · \u200F')}
+            meta={`إجمالي المسجلين: ${numberText(item.total)}`}
+            status={(
+              <View style={{ ...flexRow, gap: spacing.xs }}>
+                <AppBadge label={`حاضر ${numberText(item.present)}`} tone="success" />
+                {item.absent > 0 ? <AppBadge label={`غائب ${numberText(item.absent)}`} tone="danger" /> : null}
+              </View>
+            )}
             onPress={() => void openDay(item.date)}
           />
         )}

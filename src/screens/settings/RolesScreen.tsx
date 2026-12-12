@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { settingsAPI } from '@/api/settings';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppSegmentedControl } from '@/components/ui';
+import { AppBadge, AppIcon, AppSegmentedControl } from '@/components/ui';
 import { DenseRow, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { numberText } from '@/utils/format';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
@@ -148,7 +148,15 @@ export function RolesScreen({ navigation }: { navigation: any }) {
       {error && roles.length === 0 ? <AppErrorState message={error} onRetry={load} /> : null}
 
       {!loading && !error ? (
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }}>
+        <ScrollView
+          contentContainerStyle={{
+            maxWidth: 1120,
+            width: '100%',
+            alignSelf: 'center',
+            gap: spacing.md,
+            paddingBottom: spacing.xxl,
+          }}
+        >
           {tab === 'catalog' ? (
             filteredRoles.length === 0 ? (
               <AppEmptyState title="لا توجد أدوار مطابقة" />
@@ -159,8 +167,28 @@ export function RolesScreen({ navigation }: { navigation: any }) {
                 return (
                   <MadarSurface key={role.name} padded={false}>
                     <DenseRow
+                      leading={(
+                        <View
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: radius.md,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: isExpanded ? c.softInfo : c.softSuccess,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            borderColor: isExpanded ? c.softInfoBorder : c.softSuccessBorder,
+                          }}
+                        >
+                          <AppIcon
+                            name="admin-panel-settings"
+                            size={18}
+                            color={isExpanded ? c.info : c.success}
+                          />
+                        </View>
+                      )}
                       primary={getRoleLabel(role.name, role.label)}
-                      secondary={`${numberText(role.permissions.length)} صلاحية`}
+                      secondary={`${numberText(role.permissions.length)} صلاحية معتمدة\u200F · \u200F\u2066${role.name}\u2069`}
                       trailing={
                         <AppBadge
                           label={isExpanded ? 'إخفاء الصلاحيات' : 'عرض الصلاحيات'}
@@ -171,7 +199,7 @@ export function RolesScreen({ navigation }: { navigation: any }) {
                       showDivider={isExpanded && sortedPerms.length > 0}
                     />
                     {isExpanded && sortedPerms.length > 0 ? (
-                      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, padding: spacing.md }}>
+                      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, padding: spacing.md, backgroundColor: c.surfaceMuted }}>
                         {sortedPerms.map((perm) => (
                           <AppBadge key={perm} label={getPermLabel(perm)} tone="info" />
                         ))}
@@ -191,19 +219,37 @@ export function RolesScreen({ navigation }: { navigation: any }) {
                   <View
                     key={perm}
                     style={{
+                      ...flexRow,
+                      alignItems: 'flex-start',
                       padding: spacing.md,
-                      gap: spacing.xs,
-                      borderBottomWidth: idx < filteredPermissions.length - 1 ? 1 : 0,
+                      gap: spacing.md,
+                      borderBottomWidth: idx < filteredPermissions.length - 1 ? StyleSheet.hairlineWidth : 0,
                       borderBottomColor: c.borderSubtle,
                     }}
                   >
-                    <Text style={{ ...textStart, color: c.text, fontWeight: '700' }}>
-                      {getPermLabel(perm)}
-                    </Text>
-                    <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-                      {holders.map((h) => (
-                        <AppBadge key={h.name} label={getRoleLabel(h.name, h.label)} tone="success" />
-                      ))}
+                    <View
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: radius.md,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: c.softInfo,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: c.softInfoBorder,
+                      }}
+                    >
+                      <AppIcon name="vpn-key" size={17} color={c.info} />
+                    </View>
+                    <View style={{ flex: 1, gap: spacing.xs }}>
+                      <Text style={{ ...textStart, color: c.text, fontWeight: '700' }}>
+                        {getPermLabel(perm)}
+                      </Text>
+                      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                        {holders.map((h) => (
+                          <AppBadge key={h.name} label={getRoleLabel(h.name, h.label)} tone="success" />
+                        ))}
+                      </View>
                     </View>
                   </View>
                 );

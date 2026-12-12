@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { employeesAPI } from '@/api/employees';
 import { settingsAPI } from '@/api/settings';
 import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppAmountInput, AppButton, AppDatePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
+import { AppAmountInput, AppBadge, AppButton, AppChip, AppDatePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
@@ -49,6 +49,8 @@ const HH_MM_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 export function UserFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const { t, i18n } = useTranslation();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const wideRow = width >= 640;
   const id = route.params?.id as number | undefined;
   const routeMode = (route.params?.mode as 'employee' | 'user' | undefined) ?? 'employee';
   const user = useAuthStore((s) => s.user);
@@ -502,16 +504,33 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
     <FormScreenLayout
       title={screenTitle}
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      cancelLabel="إلغاء"
       onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
       onDelete={id && canManageUsers ? () => setDeleteConfirm(true) : undefined}
+      heroTitle={name.trim() || (hasHrProfile ? 'ملف موظف جديد' : 'مستخدم نظام جديد')}
+      heroSubtitle={
+        [
+          email.trim() ? `\u2066${email.trim()}\u2069` : null,
+          hasHrProfile && jobTitle.trim() ? jobTitle.trim() : null,
+        ].filter(Boolean).join('\u200F · \u200F') ||
+        (hasHrProfile ? 'إعداد ملف الموارد البشرية، الدوام، والراتب' : 'إعداد حساب الدخول، الفروع، والأدوار')
+      }
+      heroBadge={<AppBadge label={isActive ? 'نشط' : 'معطل'} tone={isActive ? 'success' : 'danger'} />}
     >
-      {error ? <AppErrorState message={error} /> : null}
+      {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
 
       <FormSection title="البيانات الأساسية" icon="person">
-        <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} />
+        <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} />
+          </View>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppInput label="رقم الهاتف *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={canManage} />
+          </View>
+        </View>
         <AppInput label="البريد الإلكتروني *" value={email} onChangeText={setEmail} keyboardType="email-address" editable={canManage} />
-        <AppInput label="رقم الهاتف *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={canManage} />
         {canManageUsers && !loadedHadHrProfile ? (
           <SwitchRow
             label="إرفاق ملف موارد بشرية (حضور، دوام، ورواتب)"
@@ -542,11 +561,10 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
             const bId = String(b.id);
             const selected = branchIds.includes(bId);
             return (
-              <AppButton
+              <AppChip
                 key={bId}
-                title={b.name}
-                size="sm"
-                variant={selected ? 'primary' : 'outline'}
+                label={b.name}
+                active={selected}
                 onPress={canManage ? () => toggleBranch(bId) : undefined}
               />
             );
@@ -574,22 +592,42 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
       {hasHrProfile ? (
         <>
           <FormSection title="البيانات الوظيفية" icon="badge">
-            <AppInput label="المسمى الوظيفي" value={jobTitle} onChangeText={setJobTitle} editable={canManage} placeholder="كاشير / طباخ / مدير فرع" />
-            <AppInput label="القسم" value={department} onChangeText={setDepartment} editable={canManage} />
-            <AppSelect label="حالة التوظيف" value={employmentStatus} options={EMP_STATUS_OPTIONS} onChange={setEmploymentStatus} />
-            <AppDatePicker label="تاريخ التعيين" value={hireDate} onChange={setHireDate} />
+            <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+              <View style={wideRow ? styles.col : undefined}>
+                <AppInput label="المسمى الوظيفي" value={jobTitle} onChangeText={setJobTitle} editable={canManage} placeholder="كاشير / طباخ / مدير فرع" />
+              </View>
+              <View style={wideRow ? styles.col : undefined}>
+                <AppInput label="القسم" value={department} onChangeText={setDepartment} editable={canManage} />
+              </View>
+            </View>
+            <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+              <View style={wideRow ? styles.col : undefined}>
+                <AppSelect label="حالة التوظيف" value={employmentStatus} options={EMP_STATUS_OPTIONS} onChange={setEmploymentStatus} />
+              </View>
+              <View style={wideRow ? styles.col : undefined}>
+                <AppDatePicker label="تاريخ التعيين" value={hireDate} onChange={setHireDate} />
+              </View>
+            </View>
             <AppDatePicker label="تاريخ انتهاء الخدمة (اختياري)" value={terminationDate} onChange={setTerminationDate} />
           </FormSection>
 
           <FormSection title="الراتب والعمولة" icon="payments">
             <AppSelect label="نوع التعاقد والأجر" value={employeeType} options={EMP_TYPE_OPTIONS} onChange={setEmployeeType} />
-            {employeeType === 'salary' || employeeType === 'hybrid' ? (
-              <AppAmountInput label="الراتب الأساسي" value={baseSalary} onChangeText={setBaseSalary} editable={canManage} />
-            ) : null}
-            {employeeType === 'commission' || employeeType === 'hybrid' ? (
-              <AppInput label="نسبة العمولة (%)" value={commission} onChangeText={setCommission} keyboardType="decimal-pad" editable={canManage} />
-            ) : null}
-            <AppAmountInput label="مبلغ التحويل البنكي الثابت" value={bankTransfer} onChangeText={setBankTransfer} editable={canManage} />
+            <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+              {employeeType === 'salary' || employeeType === 'hybrid' ? (
+                <View style={wideRow ? styles.col : undefined}>
+                  <AppAmountInput label="الراتب الأساسي" value={baseSalary} onChangeText={setBaseSalary} editable={canManage} />
+                </View>
+              ) : null}
+              {employeeType === 'commission' || employeeType === 'hybrid' ? (
+                <View style={wideRow ? styles.col : undefined}>
+                  <AppInput label="نسبة العمولة (%)" value={commission} onChangeText={setCommission} keyboardType="decimal-pad" editable={canManage} />
+                </View>
+              ) : null}
+              <View style={wideRow ? styles.col : undefined}>
+                <AppAmountInput label="مبلغ التحويل البنكي الثابت" value={bankTransfer} onChangeText={setBankTransfer} editable={canManage} />
+              </View>
+            </View>
           </FormSection>
 
           <FormSection title="قواعد وأيام الدوام والتأخير" icon="schedule">
@@ -598,11 +636,10 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
               {WORK_DAY_OPTIONS.map((wd) => {
                 const selected = workDays.includes(wd.day);
                 return (
-                  <AppButton
+                  <AppChip
                     key={wd.day}
-                    title={wd.label}
-                    size="sm"
-                    variant={selected ? 'primary' : 'outline'}
+                    label={wd.label}
+                    active={selected}
                     onPress={canManage ? () => toggleWorkDay(wd.day) : undefined}
                   />
                 );
@@ -616,8 +653,14 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
                 <AppInput label="نهاية الدوام (HH:mm)" value={shiftEnd} onChangeText={setShiftEnd} placeholder="17:00" editable={canManage} />
               </View>
             </View>
-            <AppInput label="فترة السماح للتأخير (دقيقة)" value={lateGrace} onChangeText={setLateGrace} keyboardType="number-pad" editable={canManage} />
-            <AppAmountInput label="خصم التأخير / دقيقة" value={lateDeduction} onChangeText={setLateDeduction} editable={canManage} />
+            <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+              <View style={wideRow ? styles.col : undefined}>
+                <AppInput label="فترة السماح للتأخير (دقيقة)" value={lateGrace} onChangeText={setLateGrace} keyboardType="number-pad" editable={canManage} />
+              </View>
+              <View style={wideRow ? styles.col : undefined}>
+                <AppAmountInput label="خصم التأخير / دقيقة" value={lateDeduction} onChangeText={setLateDeduction} editable={canManage} />
+              </View>
+            </View>
             <AppAmountInput label="خصم يوم الغياب" value={absenceDeduction} onChangeText={setAbsenceDeduction} editable={canManage} />
           </FormSection>
         </>
@@ -637,11 +680,10 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
                 {roleChoices.map((rc) => {
                   const activeRole = selectedRoles.includes(rc.value);
                   return (
-                    <AppButton
+                    <AppChip
                       key={rc.value}
-                      title={rc.label}
-                      size="sm"
-                      variant={activeRole ? 'primary' : 'outline'}
+                      label={rc.label}
+                      active={activeRole}
                       onPress={canManage ? () => toggleRole(rc.value) : undefined}
                     />
                   );
@@ -671,6 +713,7 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
               <AppButton
                 title="تغيير كلمة المرور"
                 size="sm"
+                leftIcon="lock-reset"
                 variant="secondary"
                 onPress={() => {
                   setNewPassword('');
@@ -681,17 +724,28 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
             <AppButton
               title={isActive ? 'حظر / تعطيل الحساب' : 'فك حظر الحساب'}
               size="sm"
-              variant={isActive ? 'danger' : 'outline'}
+              leftIcon={isActive ? 'block' : 'check-circle'}
+              variant={isActive ? 'dangerGhost' : 'secondary'}
               onPress={() => setBlockConfirm(true)}
             />
           </View>
         ) : null}
       </FormSection>
 
-      <AppBottomSheet visible={passwordSheetOpen} onClose={() => setPasswordSheetOpen(false)} title="تغيير كلمة المرور" size="default">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={passwordSheetOpen}
+        onClose={() => setPasswordSheetOpen(false)}
+        title="تغيير كلمة المرور"
+        size="form"
+        footer={(
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setPasswordSheetOpen(false)} disabled={passwordBusy} />
+            <AppButton title="حفظ كلمة المرور" style={{ flex: 2 }} loading={passwordBusy} onPress={() => void submitPasswordChange()} />
+          </View>
+        )}
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           <AppInput label="كلمة المرور الجديدة (6 أحرف فأكثر)" value={newPassword} onChangeText={setNewPassword} secureTextEntry />
-          <AppButton title="حفظ كلمة المرور" loading={passwordBusy} onPress={() => void submitPasswordChange()} />
         </View>
       </AppBottomSheet>
 
@@ -719,6 +773,9 @@ export function UserFormScreen({ route, navigation }: { route: any; navigation: 
 }
 
 const styles = StyleSheet.create({
+  twoColRow: { ...flexRow, gap: spacing.md },
+  oneColRow: { gap: spacing.md },
+  col: { flex: 1 },
   chipWrap: {
     ...flexRow,
     flexWrap: 'wrap',

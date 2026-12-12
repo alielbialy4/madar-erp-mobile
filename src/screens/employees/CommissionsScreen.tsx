@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   commissionsAPI,
   type MyCommissionHistoryRow,
@@ -9,19 +9,30 @@ import {
   type TeamMonthlyCommissionsPayload,
 } from '@/api/commissions';
 import { ListScreenLayout } from '@/components/layout';
-import { AppButton, AppSegmentedControl } from '@/components/ui';
+import { AppButton, AppIcon, AppSegmentedControl } from '@/components/ui';
 import { DashboardBarChart } from '@/components/dashboard/DashboardBarChart';
 import { DashboardDonutChart } from '@/components/dashboard/DashboardDonutChart';
-import { EntityRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { FinancialRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useTu } from '@/i18n/useTu';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { money, numberText } from '@/utils/format';
-import { spacing } from '@/constants/spacing';
+import { calendarDateText, money, numberText } from '@/utils/format';
+import { radius, spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
+
+const MONTH_NAMES_AR = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+];
+
+function formatMonthAr(ym: string): string {
+  const [y, m] = ym.split('-').map((n) => Number.parseInt(n, 10));
+  if (!y || !m || m < 1 || m > 12) return ym;
+  return `${MONTH_NAMES_AR[m - 1]} ${y}`;
+}
 
 function currentMonthString(): string {
   const d = new Date();
@@ -94,12 +105,21 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
   return (
     <ListScreenLayout
       title={tx('العمولات')}
-      subtitle={tab === 'team' ? `${tx('ملخص عمولات الفريق')} · ${month}` : tx('عمولاتي اليومية والشهرية')}
+      subtitle={tab === 'team' ? `${tx('ملخص عمولات الفريق')}\u200F · \u200F${formatMonthAr(month)}` : tx('عمولاتي اليومية والشهرية')}
       onBack={navigation.goBack}
       onRefresh={() => void load()}
       refreshing={loading}
+      hero={{
+        eyebrow: 'الموارد البشرية والحوافز',
+        title: tx('العمولات'),
+        subtitle: tab === 'team' ? `متابعة عمولات الفريق لشهر ${formatMonthAr(month)}` : tx('عمولاتي اليومية والشهرية وسجل الخدمات'),
+        stats: tab === 'team'
+          ? [{ label: 'الموظفون', value: numberText(teamMonthlyRows.length || teamTodayRows.length) }]
+          : [{ label: 'الأيام المسجلة', value: numberText(myHistory.length) }],
+        compact: true,
+      }}
       filters={canViewTeam ? (
-        <View style={{ gap: spacing.xs }}>
+        <View style={styles.filterWrap}>
           <AppSegmentedControl
             value={tab}
             onChange={(v) => setTab(v as 'my' | 'team')}
@@ -110,9 +130,9 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
           />
           {tab === 'team' ? (
             <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'center' }}>
-              <AppButton title="←" variant="outline" onPress={() => setMonth((m) => shiftMonth(m, -1))} />
-              <AppButton title={month} variant="secondary" style={{ flex: 1 }} onPress={() => setMonth(currentMonthString())} />
-              <AppButton title="→" variant="outline" onPress={() => setMonth((m) => shiftMonth(m, 1))} />
+              <AppButton title="الشهر السابق" size="sm" variant="secondary" onPress={() => setMonth((m) => shiftMonth(m, -1))} />
+              <AppButton title={formatMonthAr(month)} size="sm" variant="secondary" style={{ flex: 1 }} onPress={() => setMonth(currentMonthString())} />
+              <AppButton title="الشهر التالي" size="sm" variant="secondary" onPress={() => setMonth((m) => shiftMonth(m, 1))} />
             </View>
           ) : null}
         </View>
@@ -122,14 +142,37 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
       {error && !loading ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
 
       {!loading && !error && tab === 'my' ? (
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-            <MetricBlock label={tx('عمولة اليوم')} value={money(myToday?.today_commission ?? 0)} tone="positive" level="B" style={{ flex: 1 }} />
-            <MetricBlock label={tx('عمولة الشهر')} value={money(myMonthly?.commission_amount ?? 0)} level="B" style={{ flex: 1 }} />
-          </View>
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-            <MetricBlock label={tx('خدمات الشهر')} value={money(myMonthly?.total_services ?? 0)} level="C" style={{ flex: 1 }} />
-            <MetricBlock label={tx('النسبة')} value={`${numberText(myMonthly?.commission_rate ?? 0)}%`} level="C" style={{ flex: 1 }} />
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={styles.kpiGrid}>
+            <MetricBlock
+              label={tx('عمولة اليوم')}
+              value={Number(myToday?.today_commission ?? 0)}
+              currency="ج.م"
+              tone="positive"
+              level="B"
+              style={styles.kpiCard}
+            />
+            <MetricBlock
+              label={tx('عمولة الشهر')}
+              value={Number(myMonthly?.commission_amount ?? 0)}
+              currency="ج.م"
+              level="B"
+              style={styles.kpiCard}
+            />
+            <MetricBlock
+              label={tx('خدمات الشهر')}
+              value={Number(myMonthly?.total_services ?? 0)}
+              currency="ج.م"
+              level="B"
+              tone="info"
+              style={styles.kpiCard}
+            />
+            <MetricBlock
+              label={tx('النسبة')}
+              value={`${numberText(myMonthly?.commission_rate ?? 0)}%`}
+              level="B"
+              style={styles.kpiCard}
+            />
           </View>
 
           {myHistory.length > 0 ? (
@@ -140,7 +183,7 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
                 .slice(0, 14)
                 .reverse()
                 .map((row) => ({
-                  label: String(row.date ?? '').slice(5) || String(row.date ?? '—'),
+                  label: calendarDateText(String(row.date ?? '')) || String(row.date ?? '—'),
                   value: Number(row.daily_commission ?? 0),
                 }))}
             />
@@ -148,15 +191,39 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
 
           <MadarSection title={tx('السجل اليومي')}>
             {myHistory.length === 0 ? (
-              <AppEmptyState title={tx('لا يوجد سجل عمولات يومي')} />
+              <MadarSurface>
+                <AppEmptyState title={tx('لا يوجد سجل عمولات يومي')} />
+              </MadarSurface>
             ) : (
               <MadarSurface padded={false}>
                 {myHistory.map((row, idx) => (
-                  <EntityRow
+                  <FinancialRow
                     key={row.date}
-                    primary={row.date}
-                    secondary={`${tx('الخدمات')}: ${money(row.daily_services ?? 0)} (${numberText(row.service_count ?? 0)})`}
-                    meta={money(row.daily_commission ?? 0)}
+                    leading={(
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: radius.md,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: Number(row.daily_commission ?? 0) > 0 ? c.softSuccess : c.softInfo,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: Number(row.daily_commission ?? 0) > 0 ? c.softSuccessBorder : c.softInfoBorder,
+                        }}
+                      >
+                        <AppIcon
+                          name="percent"
+                          size={18}
+                          color={Number(row.daily_commission ?? 0) > 0 ? c.success : c.info}
+                        />
+                      </View>
+                    )}
+                    primary={calendarDateText(row.date)}
+                    secondary={`${tx('إجمالي الخدمات')}: ${money(row.daily_services ?? 0)}\u200F · \u200F${numberText(row.service_count ?? 0)} طلب`}
+                    amount={Number(row.daily_commission ?? 0)}
+                    currency="ج.م"
+                    amountTone={Number(row.daily_commission ?? 0) > 0 ? 'positive' : 'default'}
                     showDivider={idx < myHistory.length - 1}
                   />
                 ))}
@@ -167,32 +234,34 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
       ) : null}
 
       {!loading && !error && tab === 'team' ? (
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={styles.kpiGrid}>
             <MetricBlock
               label={tx('عمولات اليوم')}
-              value={money(teamToday?.current_day_total ?? teamToday?.total_commissions ?? 0)}
+              value={Number(teamToday?.current_day_total ?? teamToday?.total_commissions ?? 0)}
+              currency="ج.م"
               tone="positive"
               level="B"
-              style={{ flex: 1 }}
+              style={styles.kpiCard}
             />
             <MetricBlock
               label={tx('عمولات الشهر')}
-              value={money(teamMonthly?.summary?.total_commissions ?? teamMonthly?.total_commissions ?? 0)}
+              value={Number(teamMonthly?.summary?.total_commissions ?? teamMonthly?.total_commissions ?? 0)}
+              currency="ج.م"
               level="B"
-              style={{ flex: 1 }}
+              style={styles.kpiCard}
             />
-          </View>
-          {teamMonthly?.summary?.total_services != null || teamMonthly?.total_services != null ? (
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+            {(teamMonthly?.summary?.total_services != null || teamMonthly?.total_services != null) ? (
               <MetricBlock
                 label={tx('إجمالي خدمات الشهر')}
-                value={money(teamMonthly?.summary?.total_services ?? teamMonthly?.total_services ?? 0)}
-                level="C"
-                style={{ flex: 1 }}
+                value={Number(teamMonthly?.summary?.total_services ?? teamMonthly?.total_services ?? 0)}
+                currency="ج.م"
+                level="B"
+                tone="info"
+                style={styles.kpiCard}
               />
-            </View>
-          ) : null}
+            ) : null}
+          </View>
 
           {teamTodayRows.length > 0 ? (
             <DashboardDonutChart
@@ -208,15 +277,35 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
 
           <MadarSection title={tx('عمولات اليوم للموظفين')}>
             {teamTodayRows.length === 0 ? (
-              <AppEmptyState title={tx('لم تُسجل عمولات لليوم')} />
+              <MadarSurface>
+                <AppEmptyState title={tx('لم تُسجل عمولات لليوم')} />
+              </MadarSurface>
             ) : (
               <MadarSurface padded={false}>
                 {teamTodayRows.map((row, idx) => (
-                  <EntityRow
+                  <FinancialRow
                     key={`${row.employee_id ?? row.employee_name ?? idx}`}
+                    leading={(
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: radius.md,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: c.softSuccess,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: c.softSuccessBorder,
+                        }}
+                      >
+                        <AppIcon name="person-outline" size={18} color={c.success} />
+                      </View>
+                    )}
                     primary={row.employee_name ?? '—'}
-                    secondary={`${tx('الخدمات')}: ${numberText(row.service_count ?? 0)} · ${money(row.total_services ?? row.today_services ?? 0)}`}
-                    meta={money(row.today_commission ?? row.commission_amount ?? 0)}
+                    secondary={`${tx('الخدمات')}: ${numberText(row.service_count ?? 0)}\u200F · \u200F${money(row.total_services ?? row.today_services ?? 0)}`}
+                    amount={Number(row.today_commission ?? row.commission_amount ?? 0)}
+                    currency="ج.م"
+                    amountTone="positive"
                     showDivider={idx < teamTodayRows.length - 1}
                   />
                 ))}
@@ -226,7 +315,7 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
 
           {teamMonthlyRows.length > 0 ? (
             <DashboardBarChart
-              title={`${tx('مقارنة عمولات الموظفين')} (${month})`}
+              title={`${tx('مقارنة عمولات الموظفين')} (${formatMonthAr(month)})`}
               hint={tx('إجمالي عمولات الشهر حسب الموظف')}
               data={teamMonthlyRows.map((row, index) => ({
                 label: row.employee_name ?? `#${index + 1}`,
@@ -235,17 +324,36 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
             />
           ) : null}
 
-          <MadarSection title={`${tx('عمولات الشهر')} (${month})`}>
+          <MadarSection title={`${tx('عمولات الشهر')} (${formatMonthAr(month)})`}>
             {teamMonthlyRows.length === 0 ? (
-              <AppEmptyState title={tx('لا توجد عمولات موظفين لهذا الشهر')} />
+              <MadarSurface>
+                <AppEmptyState title={tx('لا توجد عمولات موظفين لهذا الشهر')} />
+              </MadarSurface>
             ) : (
               <MadarSurface padded={false}>
                 {teamMonthlyRows.map((row, idx) => (
-                  <EntityRow
+                  <FinancialRow
                     key={`${row.employee_name ?? idx}`}
+                    leading={(
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: radius.md,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: c.softInfo,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: c.softInfoBorder,
+                        }}
+                      >
+                        <AppIcon name="person-outline" size={18} color={c.info} />
+                      </View>
+                    )}
                     primary={row.employee_name ?? '—'}
-                    secondary={`${tx('الخدمات')}: ${money(row.total_services ?? 0)} (${numberText(row.commission_rate ?? 0)}%)`}
-                    meta={money(row.commission_amount ?? 0)}
+                    secondary={`${tx('الخدمات')}: ${money(row.total_services ?? 0)}\u200F · \u200Fالنسبة ${numberText(row.commission_rate ?? 0)}%`}
+                    amount={Number(row.commission_amount ?? 0)}
+                    currency="ج.م"
                     showDivider={idx < teamMonthlyRows.length - 1}
                   />
                 ))}
@@ -257,3 +365,21 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
     </ListScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  filterWrap: {
+    maxWidth: 1120,
+    width: '100%',
+    alignSelf: 'center',
+    gap: spacing.xs,
+  },
+  scrollContent: {
+    maxWidth: 1120,
+    width: '100%',
+    alignSelf: 'center',
+    gap: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  kpiGrid: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+  kpiCard: { flex: 1, minWidth: 180 },
+});

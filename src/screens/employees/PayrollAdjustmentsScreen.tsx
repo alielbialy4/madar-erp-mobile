@@ -6,19 +6,20 @@ import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppDatePicker, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppAmountInput, AppButton, AppChip, AppDatePicker, AppDateRangePicker, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
-import { FinancialRow } from '@/components/madar';
+import { FinancialRow, MetricBlock } from '@/components/madar';
 import { AppSwipeRow } from '@/components/ui/AppSwipeRow';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { normalizeYmd, todayLocalDateString } from '@/utils/dateLocal';
-import { calendarDateText, money, normalizeCurrencyLabel } from '@/utils/format';
+import { calendarDateText, normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 
 const statusLabel = (status: string) =>
   ({ pending: 'معلق', applied: 'مطبق', approved: 'معتمد', cancelled: 'ملغي' })[status] ?? status;
@@ -71,6 +72,7 @@ const TYPE_FILTER_OPTIONS: SelectOption[] = [
 type PendingCancel = { adjustment: PayrollAdjustment } | null;
 
 export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
+  const c = useColors();
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const viewMode = useBranchStore((state) => state.viewMode);
@@ -266,6 +268,18 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
     setToDate('');
   };
 
+  const summaryTotals = useMemo(() => {
+    let incentives = 0;
+    let penalties = 0;
+    for (const item of items) {
+      if (item.status === 'cancelled') continue;
+      const amt = Number(item.amount ?? 0);
+      if (item.type === 'incentive') incentives += amt;
+      else penalties += amt;
+    }
+    return { incentives, penalties };
+  }, [items]);
+
   if (!canManage) {
     return (
       <ListScreenLayout title="تسويات الرواتب" subtitle="الحوافز والخصومات">
@@ -284,14 +298,40 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
       fab={{ label: 'تسوية جديدة', icon: 'add', onPress: openCreateSheet }}
       filters={
         <View style={styles.filterRow}>
+          <AppChip
+            label="الكل"
+            active={filterType === '' && filterStatus === ''}
+            onPress={() => { setFilterType(''); setFilterStatus(''); }}
+          />
+          <AppChip
+            label="حوافز وإضافات"
+            active={filterType === 'incentive'}
+            onPress={() => setFilterType((prev) => (prev === 'incentive' ? '' : 'incentive'))}
+          />
+          <AppChip
+            label="خصومات وسلف"
+            active={filterType === 'penalty'}
+            onPress={() => setFilterType((prev) => (prev === 'penalty' ? '' : 'penalty'))}
+          />
+          <AppChip
+            label="معلّق"
+            active={filterStatus === 'pending'}
+            onPress={() => setFilterStatus((prev) => (prev === 'pending' ? '' : 'pending'))}
+          />
+          <AppChip
+            label="مطبّق"
+            active={filterStatus === 'applied'}
+            onPress={() => setFilterStatus((prev) => (prev === 'applied' ? '' : 'applied'))}
+          />
           <AppButton
-            title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
+            title={activeFilterCount > 0 ? `تصفية (${numberText(activeFilterCount)})` : 'تصفية'}
+            leftIcon="filter-list"
             size="sm"
-            variant={activeFilterCount > 0 ? 'primary' : 'outline'}
+            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
             onPress={() => setFiltersOpen(true)}
           />
           {activeFilterCount > 0 ? (
-            <AppButton title="مسح الفلاتر" size="sm" variant="outline" onPress={clearFilters} />
+            <AppButton title="مسح" size="sm" variant="ghost" leftIcon="close" onPress={clearFilters} />
           ) : null}
         </View>
       }
@@ -299,9 +339,12 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
         eyebrow: 'الموارد البشرية',
         title: 'التسويات المالية',
         subtitle: 'حافز أو سلفة أو خصم يُطبق على مسير الرواتب',
-        stats: [{ label: 'المعروض', value: items.length }],
+        stats: [
+          { label: 'المعروض', value: numberText(items.length) },
+          { label: 'معلّق', value: numberText(items.filter((it) => it.status === 'pending').length), tone: 'warning' },
+        ],
         compact: true,
-        actions: <AppButton title="+ تسوية جديدة" size="sm" onPress={openCreateSheet} />,
+        actions: <AppButton title="تسوية جديدة" leftIcon="add" size="sm" onPress={openCreateSheet} />,
       }}
     >
       {error ? <AppBanner tone="danger" message={error} /> : null}
@@ -316,8 +359,29 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
         emptyCtaLabel="تسوية جديدة"
         onEmptyCta={openCreateSheet}
         keyExtractor={(item) => String(item.id)}
+        header={
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm }}>
+            <MetricBlock
+              label="إجمالي الحوافز والإضافات"
+              value={summaryTotals.incentives}
+              currency={currencyLabel}
+              level="B"
+              tone="positive"
+              style={{ flex: 1, minWidth: 180 }}
+            />
+            <MetricBlock
+              label="إجمالي الخصومات والسلف"
+              value={summaryTotals.penalties}
+              currency={currencyLabel}
+              level="B"
+              tone={summaryTotals.penalties > 0 ? 'negative' : 'neutral'}
+              style={{ flex: 1, minWidth: 180 }}
+            />
+          </View>
+        }
         renderItem={({ item }) => {
           const catLabel = item.category ? CATEGORY_LABELS[item.category] ?? item.category : null;
+          const isIncentive = item.type === 'incentive';
           return (
             <AppSwipeRow
               rightActions={[
@@ -340,17 +404,36 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
               ]}
             >
               <FinancialRow
-                primary={item.user?.name ?? `#${item.user_id ?? '—'}`}
+                leading={(
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isIncentive ? c.softSuccess : c.softDanger,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: isIncentive ? c.softSuccessBorder : c.softDangerBorder,
+                    }}
+                  >
+                    <AppIcon
+                      name={isIncentive ? 'trending-up' : 'trending-down'}
+                      size={18}
+                      color={isIncentive ? c.success : c.danger}
+                    />
+                  </View>
+                )}
+                primary={item.user?.name ?? `\u2066#${item.user_id ?? '—'}\u2069`}
                 secondary={[
-                  item.type === 'incentive' ? 'حافز' : 'خصم',
+                  isIncentive ? 'حافز' : 'خصم',
                   catLabel,
                   calendarDateText(item.effective_date ? String(item.effective_date) : ''),
-                  item.reason || null,
-                ].filter(Boolean).join(' · ')}
-                meta={money(item.amount)}
-                amount={item.type === 'incentive' ? Number(item.amount ?? 0) : -Number(item.amount ?? 0)}
+                ].filter(Boolean).join('\u200F · \u200F')}
+                meta={item.reason?.trim() || undefined}
+                amount={isIncentive ? Number(item.amount ?? 0) : -Number(item.amount ?? 0)}
                 currency={currencyLabel}
-                amountTone={item.type === 'incentive' ? 'positive' : 'negative'}
+                amountTone={isIncentive ? 'positive' : 'negative'}
                 status={<AppBadge label={statusLabel(item.status)} tone={statusTone(item.status)} />}
                 onPress={item.status === 'pending' ? () => openEditSheet(item) : undefined}
               />
@@ -364,8 +447,14 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
         onClose={() => setFiltersOpen(false)}
         title="تصفية التسويات"
         size="form"
+        footer={(
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 2 }} />
+          </View>
+        )}
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           <AppSelect
             label="العامل"
             value={filterUserId}
@@ -393,10 +482,6 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
               setToDate(to);
             }}
           />
-          <View style={styles.filterRow}>
-            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
-            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
-          </View>
         </View>
       </AppBottomSheet>
 
@@ -410,10 +495,11 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
         title={editingItem ? 'تعديل تسوية معلقة' : 'تسوية جديدة'}
         size="form"
         footer={(
-          <View style={styles.modalFooter}>
+          <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
-              title="إغلاق"
-              variant="outline"
+              title="إلغاء"
+              variant="secondary"
+              style={{ flex: 1 }}
               onPress={() => {
                 resetForm();
                 setSheetOpen(false);
@@ -421,7 +507,8 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
               disabled={saving}
             />
             <AppButton
-              title={editingItem ? 'حفظ التعديلات' : 'إضافة'}
+              title={editingItem ? 'حفظ التعديلات' : 'إضافة التسوية'}
+              style={{ flex: 2 }}
               onPress={() => void submitForm()}
               disabled={saving || (!editingItem && !userId) || !Number(amount)}
               loading={saving}
@@ -429,37 +516,49 @@ export function PayrollAdjustmentsScreen({ navigation }: { navigation?: any }) {
           </View>
         )}
       >
-        <AppSelect
-          label="العامل"
-          value={userId}
-          options={employeeOptions}
-          onChange={setUserId}
-          disabled={Boolean(editingItem)}
-          required
-        />
-        <AppSelect
-          label="النوع"
-          value={type}
-          options={typeOptions}
-          onChange={(v) => handleTypeChange((v as AdjustmentType) || 'incentive')}
-        />
-        <AppSelect
-          label="التصنيف"
-          value={category}
-          options={CATEGORY_OPTIONS}
-          onChange={(v) => setCategory(v || 'other')}
-        />
-        <AppInput
-          label="المبلغ"
-          value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
-          required
-          placeholder="0.00"
-        />
-        <AppDatePicker label="تاريخ السريان" value={effectiveDate} onChange={setEffectiveDate} required />
-        <AppInput label="السبب" value={reason} onChangeText={setReason} placeholder="سبب التسوية أو السلفة أو الخصم" multiline />
-        {error ? <AppBanner tone="danger" message={error} /> : null}
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
+          <AppSelect
+            label="العامل"
+            value={userId}
+            options={employeeOptions}
+            onChange={setUserId}
+            disabled={Boolean(editingItem)}
+            required
+          />
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+            <View style={{ flex: 1, minWidth: 180 }}>
+              <AppSelect
+                label="النوع"
+                value={type}
+                options={typeOptions}
+                onChange={(v) => handleTypeChange((v as AdjustmentType) || 'incentive')}
+              />
+            </View>
+            <View style={{ flex: 1, minWidth: 180 }}>
+              <AppSelect
+                label="التصنيف"
+                value={category}
+                options={CATEGORY_OPTIONS}
+                onChange={(v) => setCategory(v || 'other')}
+              />
+            </View>
+          </View>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+            <View style={{ flex: 1, minWidth: 180 }}>
+              <AppAmountInput
+                label="المبلغ"
+                value={amount}
+                onChangeText={setAmount}
+                required
+              />
+            </View>
+            <View style={{ flex: 1, minWidth: 180 }}>
+              <AppDatePicker label="تاريخ السريان" value={effectiveDate} onChange={setEffectiveDate} required />
+            </View>
+          </View>
+          <AppInput label="السبب" value={reason} onChangeText={setReason} placeholder="سبب التسوية أو السلفة أو الخصم" multiline />
+          {error ? <AppBanner tone="danger" message={error} /> : null}
+        </View>
       </AppBottomSheet>
 
       <ConfirmDialog

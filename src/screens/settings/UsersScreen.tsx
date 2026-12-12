@@ -1,21 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { employeesAPI, type McpEmployee } from '@/api/employees';
 import { settingsAPI } from '@/api/settings';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppButton, AppSegmentedControl, AppSelect } from '@/components/ui';
+import { AppButton, AppIcon, AppSegmentedControl, AppSelect } from '@/components/ui';
 import { EntityRow } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { hasPermission } from '@/utils/permissions';
 import { asText, money } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 
 const STATUS_OPTIONS = [
   { label: 'كل حالات التوظيف', value: '' },
@@ -66,6 +67,7 @@ const SORT_OPTIONS = [
 ];
 
 export function UsersScreen({ navigation, route }: { navigation: any; route?: any }) {
+  const c = useColors();
   const { t, i18n } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -159,6 +161,25 @@ export function UsersScreen({ navigation, route }: { navigation: any; route?: an
     return slug && i18n.exists(key) ? String(t(key)) : slug;
   };
 
+  const activeCount = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          item.active !== false &&
+          item.is_active !== 0 &&
+          item.is_active !== false &&
+          item.approved !== 0,
+      ).length,
+    [items],
+  );
+  const loginOrGlobalCount = useMemo(
+    () =>
+      isUsersTab
+        ? items.filter((item) => item.has_global_view || item.can_use_global_view).length
+        : items.filter((item) => item.can_login).length,
+    [isUsersTab, items],
+  );
+
   return (
     <ListScreenLayout
       title={isUsersTab ? 'حسابات المستخدمين والصلاحيات' : 'الموظفون والموارد البشرية'}
@@ -195,11 +216,11 @@ export function UsersScreen({ navigation, route }: { navigation: any; route?: an
             />
           ) : null}
           <View style={styles.actions}>
-            {canManageUsers ? <AppButton title="الأدوار" size="sm" variant="outline" onPress={() => navigation.navigate('Roles')} /> : null}
-            {canAttendance ? <AppButton title="حضور اليوم" size="sm" variant="outline" onPress={() => navigation.navigate('AttendanceToday')} /> : null}
-            {canAttendance ? <AppButton title="سجلات الحضور" size="sm" variant="outline" onPress={() => navigation.navigate('AttendanceRecords')} /> : null}
-            {canAdjustments ? <AppButton title="التعديلات المالية" size="sm" variant="outline" onPress={() => navigation.navigate('PayrollAdjustments')} /> : null}
-            {canPayroll ? <AppButton title="مسيرات الرواتب" size="sm" variant="outline" onPress={() => navigation.navigate('PayrollRuns')} /> : null}
+            {canManageUsers ? <AppButton title="الأدوار" size="sm" leftIcon="admin-panel-settings" variant="secondary" onPress={() => navigation.navigate('Roles')} /> : null}
+            {canAttendance ? <AppButton title="حضور اليوم" size="sm" leftIcon="today" variant="secondary" onPress={() => navigation.navigate('AttendanceToday')} /> : null}
+            {canAttendance ? <AppButton title="سجلات الحضور" size="sm" leftIcon="event-note" variant="secondary" onPress={() => navigation.navigate('AttendanceRecords')} /> : null}
+            {canAdjustments ? <AppButton title="التعديلات المالية" size="sm" leftIcon="tune" variant="secondary" onPress={() => navigation.navigate('PayrollAdjustments')} /> : null}
+            {canPayroll ? <AppButton title="مسيرات الرواتب" size="sm" leftIcon="payments" variant="secondary" onPress={() => navigation.navigate('PayrollRuns')} /> : null}
           </View>
         </View>
       }
@@ -210,18 +231,24 @@ export function UsersScreen({ navigation, route }: { navigation: any; route?: an
           ? 'إدارة حسابات الدخول، الأدوار المتعددة، الفروع المسموحة، والعرض العام بدون إنشاء ملفات رواتب وهمية.'
           : 'إدارة ملفات العمل، الرواتب، أيام الدوام، والدخول للنظام.',
         compact: true,
-        stats: [{ label: isUsersTab ? 'المستخدمون' : 'الموظفون', value: items.length }],
+        stats: [
+          { label: isUsersTab ? 'المستخدمون' : 'الموظفون', value: items.length },
+          { label: 'نشط', value: activeCount, tone: 'success' },
+          { label: isUsersTab ? 'عرض عام' : 'يمتلك دخول', value: loginOrGlobalCount },
+        ],
         actions: (
           <View style={styles.actions}>
             {canCreateCurrent ? (
               <AppButton
-                title={isUsersTab ? '+ مستخدم جديد' : '+ موظف جديد'}
+                title={isUsersTab ? 'مستخدم جديد' : 'موظف جديد'}
+                leftIcon="add"
                 size="sm"
                 onPress={() => navigation.navigate('UserForm', { mode: isUsersTab ? 'user' : 'employee' })}
               />
             ) : null}
             <AppButton
               title={filterCount > 0 ? `تصفية (${filterCount})` : 'تصفية'}
+              leftIcon="filter-list"
               size="sm"
               variant={filterCount > 0 ? 'primary' : 'secondary'}
               onPress={() => setFiltersOpen(true)}
@@ -265,11 +292,36 @@ export function UsersScreen({ navigation, route }: { navigation: any; route?: an
                 ? 'كل الفروع'
                 : `${assignedBranches.length} فرع`;
             const globalTag = item.has_global_view || item.can_use_global_view ? 'العرض العام مفعّل' : null;
+            const emailStr = asText(item.email, '');
+            const phoneStr = asText(item.phone, '');
             return (
               <EntityRow
+                fallback={(
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isActive ? c.softInfo : c.softDanger,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: isActive ? c.softInfoBorder : c.softDangerBorder,
+                    }}
+                  >
+                    <AppIcon
+                      name="person-outline"
+                      size={18}
+                      color={isActive ? c.info : c.danger}
+                    />
+                  </View>
+                )}
                 primary={asText(item.name)}
-                secondary={[asText(item.email, ''), asText(item.phone, '')].filter(Boolean).join(' · ') || undefined}
-                meta={[`الأدوار: ${roleLabels}`, branchSummary, globalTag].filter(Boolean).join(' · ')}
+                secondary={[
+                  emailStr ? `\u2066${emailStr}\u2069` : '',
+                  phoneStr ? `\u2066${phoneStr}\u2069` : '',
+                ].filter(Boolean).join('\u200F · \u200F') || undefined}
+                meta={[`الأدوار: ${roleLabels}`, branchSummary, globalTag].filter(Boolean).join('\u200F · \u200F')}
                 badgeLabel={isActive ? 'نشط' : 'معطل'}
                 badgeTone={isActive ? 'success' : 'danger'}
                 showDivider={index < items.length - 1}
@@ -282,25 +334,47 @@ export function UsersScreen({ navigation, route }: { navigation: any; route?: an
             empTypeLabel(item.employee_type),
             Number(item.base_salary ?? 0) > 0 ? `راتب ${money(item.base_salary)}` : null,
             Number(item.commission ?? item.commission_rate ?? 0) > 0 ? `عمولة ${item.commission ?? item.commission_rate}%` : null,
-          ].filter(Boolean).join(' · ');
+          ].filter(Boolean).join('\u200F · \u200F');
+          const contactVal = asText(item.phone || item.email, '');
           const secondary = [
             item.job_title,
             item.department,
-            asText(item.phone || item.email, ''),
-          ].filter(Boolean).join(' · ');
+            contactVal ? `\u2066${contactVal}\u2069` : '',
+          ].filter(Boolean).join('\u200F · \u200F');
           const roleSlug = String(item.user_type ?? '').trim();
           const roleLabel = roleSlug ? translateRoleLabel(roleSlug) : 'مستخدم';
           const meta = [
             item.can_login ? `دخول: ${roleLabel}` : 'بدون دخول للنظام',
             comp || null,
-          ].filter(Boolean).join(' · ');
+          ].filter(Boolean).join('\u200F · \u200F');
+          const badEmp = !isActive || item.employment_status === 'terminated';
           return (
             <EntityRow
+              fallback={(
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: radius.md,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: badEmp ? c.softDanger : c.softSuccess,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: badEmp ? c.softDangerBorder : c.softSuccessBorder,
+                  }}
+                >
+                  <AppIcon
+                    name="badge"
+                    size={18}
+                    color={badEmp ? c.danger : c.success}
+                  />
+                </View>
+              )}
               primary={asText(item.name)}
               secondary={secondary || undefined}
               meta={meta}
               badgeLabel={empStatusLabel(item.employment_status, isActive)}
-              badgeTone={!isActive || item.employment_status === 'terminated' ? 'danger' : item.employment_status === 'active' || !item.employment_status ? 'success' : 'warning'}
+              badgeTone={badEmp ? 'danger' : item.employment_status === 'active' || !item.employment_status ? 'success' : 'warning'}
               showDivider={index < items.length - 1}
               onPress={() => navigation.navigate('UserForm', { id: Number(item.id), mode: 'employee' })}
             />
@@ -308,8 +382,19 @@ export function UsersScreen({ navigation, route }: { navigation: any; route?: an
         }}
       />
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title={isUsersTab ? 'تصفية المستخدمين' : 'تصفية الموظفين'} size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title={isUsersTab ? 'تصفية المستخدمين' : 'تصفية الموظفين'}
+        size="form"
+        footer={(
+          <View style={styles.actions}>
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 2 }} />
+          </View>
+        )}
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           {!isUsersTab ? (
             <>
               <AppSelect label="حالة التوظيف" value={employmentStatus} options={STATUS_OPTIONS} onChange={setEmploymentStatus} />
@@ -329,10 +414,6 @@ export function UsersScreen({ navigation, route }: { navigation: any; route?: an
               onChange={setBranchFilter}
             />
           ) : null}
-          <View style={styles.actions}>
-            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
-            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
-          </View>
         </View>
       </AppBottomSheet>
     </ListScreenLayout>

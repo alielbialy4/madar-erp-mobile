@@ -15412,6 +15412,7 @@
   "registerReconciliation.markReviewed": "تسجيل المراجعة",
   "reports.supplierAging.openInvoiceBalance": "رصيد الفواتير غير المسددة",
   "reports.supplierAging.creditNote": "لا تخصم الأرصدة الدائنة غير المخصصة من هذا التقرير؛ راجع كشف المورد لمعرفة الرصيد الدائن وصافي المستحق.",
+  "reports.supplierAging.searchNote": "البحث يضيّق قائمة الموردين فقط؛ بطاقات الإجماليات تشمل كامل نطاق التقرير. والأرصدة الدائنة غير المخصصة لا تخصم هنا؛ راجع كشف المورد لمعرفة الرصيد الدائن وصافي المستحق.",
   "financialReports.columns.financial_event_type": "نوع الحدث المالي",
   "financialReports.columns.direction": "الاتجاه",
   "financialReports.columns.branch": "الفرع",

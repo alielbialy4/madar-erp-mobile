@@ -1438,6 +1438,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     filters: ['branch', 'search'],
     searchPlaceholder: 'suppliers.list.searchPlaceholder',
     clientFilter: true,
+    clientSearchNotice: 'reports.supplierAging.searchNote',
     extractBanner: () => 'reports.supplierAging.creditNote',
     metrics: [
       { key: 'total_balance', label: 'reports.supplierAging.openInvoiceBalance', format: 'money', tone: 'danger' },

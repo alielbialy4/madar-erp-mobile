@@ -198,6 +198,8 @@ export type ReportDefinition = {
   extractBanner?: (payload: unknown) => string | null;
   /** Client-side row search filter when Backend endpoint ignores `search` / `status` */
   clientFilter?: boolean;
+  /** Optional replacement notice shown while a client-side search narrows detail rows. */
+  clientSearchNotice?: string;
   lockedReason?: string;
 };
 

@@ -12452,6 +12452,7 @@
   "reports.supplierAging.summaryNote": "Les totaux du résumé couvrent tous les fournisseurs correspondants. La liste détaillée est paginée.",
   "reports.supplierAging.openInvoiceBalance": "Solde des factures ouvertes",
   "reports.supplierAging.creditNote": "Les crédits fournisseur non affectés sont exclus de ce rapport d’ancienneté. Consultez le relevé fournisseur pour voir le crédit disponible et le net à payer.",
+  "reports.supplierAging.searchNote": "La recherche réduit uniquement la liste des fournisseurs ; les cartes de synthèse couvrent tout le périmètre du rapport. Les crédits non affectés restent exclus ; consultez le relevé fournisseur pour connaître le crédit disponible et le net à payer.",
   "reports.supplierAging.morePages": "D’autres pages sont disponibles.",
   "reports.supplierAging.previousPage": "Précédent",
   "reports.supplierAging.pageIndicator": "Page {{current}} sur {{total}}",

@@ -15412,6 +15412,7 @@
   "registerReconciliation.markReviewed": "Record review",
   "reports.supplierAging.openInvoiceBalance": "Open invoice balance",
   "reports.supplierAging.creditNote": "Unallocated supplier credits are excluded from this aging report. See the supplier statement for available credit and net payable.",
+  "reports.supplierAging.searchNote": "Search narrows the supplier list only; summary cards cover the full report scope. Unallocated credits are excluded; see the supplier statement for available credit and net payable.",
   "financialReports.columns.financial_event_type": "Financial event type",
   "financialReports.columns.direction": "Direction",
   "financialReports.columns.branch": "Branch",

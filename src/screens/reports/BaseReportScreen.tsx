@@ -303,7 +303,11 @@ function BaseReportScreenContent({
           </View>
         ) : (
           <>
-            {bannerMessage ? <AppBanner tone="info" message={bannerMessage} /> : null}
+            {definition.clientFilter && filters.search.trim() && definition.clientSearchNotice ? (
+              <AppBanner tone="info" message={definition.clientSearchNotice} />
+            ) : bannerMessage ? (
+              <AppBanner tone="info" message={bannerMessage} />
+            ) : null}
             <ReportSummaryCards definition={definition} metrics={metrics} comparison={comparisonPayload} />
             {definition.chart && payload
               ? (() => {

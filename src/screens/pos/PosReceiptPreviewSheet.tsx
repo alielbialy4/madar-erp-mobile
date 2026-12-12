@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppText as Text } from '@/components/ui';
+import { AppButton, AppIcon, AppText as Text } from '@/components/ui';
+import { FinancialValue } from '@/components/madar';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import type { ReceiptPrintPayload } from '@/types/printing';
-import { flexRow, textStart } from '@/constants/layout';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -84,7 +85,7 @@ function buildWebReceiptHtml(receipt: ReceiptPrintPayload): string {
   </table>
   <div class="hr"></div>
   <div class="row"><span>المجموع الفرعي</span><span>${money(receipt.subtotal)}</span></div>
-  ${receipt.discount > 0 ? `<div class="row"><span>الخصم</span><span>-${money(receipt.discount)}</span></div>` : ''}
+  ${receipt.discount > 0 ? `<div class="row"><span>الخصم</span><span dir="ltr">-${money(receipt.discount)}</span></div>` : ''}
   ${receipt.tax > 0 ? `<div class="row"><span>الضريبة</span><span>${money(receipt.tax)}</span></div>` : ''}
   ${(receipt.delivery_fee ?? 0) > 0 ? `<div class="row"><span>التوصيل</span><span>${money(receipt.delivery_fee ?? 0)}</span></div>` : ''}
   <div class="row total"><span>الإجمالي</span><span>${money(receipt.total)}</span></div>
@@ -124,7 +125,12 @@ export function PosReceiptPreviewSheet({ visible, receipt, onClose }: Props) {
           marginVertical: spacing.xs,
         },
         seqText: { fontSize: typography.sectionTitle, fontFamily: fonts.extraBold, color: c.primary },
-        divider: { height: 1, backgroundColor: c.borderSubtle, marginVertical: spacing.xs },
+        divider: {
+          borderTopWidth: 1,
+          borderStyle: 'dashed',
+          borderColor: c.border,
+          marginVertical: spacing.xs + 2,
+        },
         row: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
         itemLeft: { flex: 1, minWidth: 0 },
         itemName: { ...textStart, fontSize: typography.small, fontFamily: fonts.bold, color: c.text },
@@ -163,20 +169,53 @@ export function PosReceiptPreviewSheet({ visible, receipt, onClose }: Props) {
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} size="form">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      size="form"
+      footer={
+        <View style={localStyles.footerRow}>
+          <View style={{ flex: 1 }}>
+            <AppButton title="إغلاق" variant="secondary" onPress={onClose} fullWidth />
+          </View>
+          {Platform.OS === 'web' ? (
+            <View style={{ flex: 2 }}>
+              <AppButton title="طباعة الإيصال" leftIcon="print" onPress={handleWebPrint} fullWidth />
+            </View>
+          ) : null}
+        </View>
+      }
+    >
       <View style={s.root}>
         <PosSheetHeader
           title="معاينة الإيصال"
           subtitle={receipt.server_invoice_number ? `فاتورة ${receipt.server_invoice_number}` : undefined}
         />
 
-        <ScrollView style={{ maxHeight: 420 }}>
+        <ScrollView style={{ maxHeight: 440 }}>
           <View style={localStyles.paper}>
-            {receipt.branch_name ? <Text style={localStyles.centerText}>{receipt.branch_name}</Text> : null}
-            <Text style={localStyles.mutedCenter}>{receipt.date}</Text>
-            {receipt.server_invoice_number ? (
-              <Text style={localStyles.mutedCenter}>فاتورة: {receipt.server_invoice_number}</Text>
-            ) : null}
+            <View style={{ alignItems: 'center', gap: 2, marginBottom: 4 }}>
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: radius.pill,
+                  backgroundColor: c.softPrimary,
+                  borderWidth: 1,
+                  borderColor: c.softPrimaryBorder,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 2,
+                }}
+              >
+                <AppIcon name="receipt" size={18} color={c.accent} weight="duotone" />
+              </View>
+              {receipt.branch_name ? <Text style={localStyles.centerText}>{receipt.branch_name}</Text> : null}
+              <Text style={localStyles.mutedCenter}>{receipt.date}</Text>
+              {receipt.server_invoice_number ? (
+                <Text style={localStyles.mutedCenter}>فاتورة: {receipt.server_invoice_number}</Text>
+              ) : null}
+            </View>
             {receipt.print_sequence != null ? (
               <View style={localStyles.seqBox}>
                 <Text style={localStyles.seqText}>#{String(receipt.print_sequence)}</Text>
@@ -201,7 +240,7 @@ export function PosReceiptPreviewSheet({ visible, receipt, onClose }: Props) {
                     ))}
                     {item.notes ? <Text style={localStyles.itemMeta}>ملاحظة: {item.notes}</Text> : null}
                   </View>
-                  <Text style={localStyles.itemVal}>{money(item.line_total)}</Text>
+                  <FinancialValue amount={item.line_total} currency="ج.م" level="inline" />
                 </View>
               </View>
             ))}
@@ -210,62 +249,61 @@ export function PosReceiptPreviewSheet({ visible, receipt, onClose }: Props) {
 
             <View style={localStyles.row}>
               <Text style={localStyles.itemMeta}>المجموع الفرعي</Text>
-              <Text style={localStyles.itemVal}>{money(receipt.subtotal)}</Text>
+              <FinancialValue amount={receipt.subtotal} currency="ج.م" level="inline" />
             </View>
             {receipt.discount > 0 ? (
               <View style={localStyles.row}>
-                <Text style={localStyles.itemMeta}>الخصم</Text>
-                <Text style={localStyles.itemVal}>-{money(receipt.discount)}</Text>
+                <Text style={[localStyles.itemMeta, { color: c.danger }]}>الخصم</Text>
+                <FinancialValue amount={-Math.abs(receipt.discount)} currency="ج.م" level="inline" tone="negative" />
               </View>
             ) : null}
             {receipt.tax > 0 ? (
               <View style={localStyles.row}>
                 <Text style={localStyles.itemMeta}>الضريبة</Text>
-                <Text style={localStyles.itemVal}>{money(receipt.tax)}</Text>
+                <FinancialValue amount={receipt.tax} currency="ج.م" level="inline" />
               </View>
             ) : null}
             {(receipt.delivery_fee ?? 0) > 0 ? (
               <View style={localStyles.row}>
                 <Text style={localStyles.itemMeta}>رسوم التوصيل</Text>
-                <Text style={localStyles.itemVal}>{money(receipt.delivery_fee ?? 0)}</Text>
+                <FinancialValue amount={receipt.delivery_fee ?? 0} currency="ج.م" level="inline" />
               </View>
             ) : null}
 
             <View style={localStyles.divider} />
 
-            <View style={localStyles.row}>
+            <View
+              style={[
+                localStyles.row,
+                {
+                  paddingVertical: spacing.xs + 2,
+                  paddingHorizontal: spacing.sm,
+                  borderRadius: radius.md,
+                  backgroundColor: c.surfaceMuted,
+                },
+              ]}
+            >
               <Text style={localStyles.totalText}>الإجمالي</Text>
-              <Text style={localStyles.totalText}>{money(receipt.total)}</Text>
+              <FinancialValue amount={receipt.total} currency="ج.م" level="large" />
             </View>
             <View style={localStyles.row}>
               <Text style={localStyles.itemMeta}>المدفوع ({receipt.payment_type})</Text>
-              <Text style={localStyles.itemVal}>{money(receipt.paid)}</Text>
+              <FinancialValue amount={receipt.paid} currency="ج.م" level="inline" />
             </View>
             {(receipt.change ?? 0) > 0 ? (
               <View style={localStyles.row}>
-                <Text style={[localStyles.itemMeta, { color: c.success }]}>الباقي للعميل</Text>
-                <Text style={[localStyles.itemVal, { color: c.success }]}>{money(receipt.change ?? 0)}</Text>
+                <Text style={[localStyles.itemMeta, { color: c.success, fontFamily: fonts.bold }]}>الباقي للعميل</Text>
+                <FinancialValue amount={receipt.change ?? 0} currency="ج.م" level="inline" tone="positive" />
               </View>
             ) : null}
             {(receipt.balance ?? 0) > 0 ? (
               <View style={localStyles.row}>
-                <Text style={[localStyles.itemMeta, { color: c.warning }]}>المتبقي آجل</Text>
-                <Text style={[localStyles.itemVal, { color: c.warning }]}>{money(receipt.balance ?? 0)}</Text>
+                <Text style={[localStyles.itemMeta, { color: c.warning, fontFamily: fonts.bold }]}>المتبقي آجل</Text>
+                <FinancialValue amount={receipt.balance ?? 0} currency="ج.م" level="inline" />
               </View>
             ) : null}
           </View>
         </ScrollView>
-
-        <View style={localStyles.footerRow}>
-          <View style={{ flex: 1 }}>
-            <AppButton title="إغلاق" variant="outline" onPress={onClose} fullWidth />
-          </View>
-          {Platform.OS === 'web' ? (
-            <View style={{ flex: 2 }}>
-              <AppButton title="طباعة HTML" onPress={handleWebPrint} fullWidth />
-            </View>
-          ) : null}
-        </View>
       </View>
     </AppBottomSheet>
   );

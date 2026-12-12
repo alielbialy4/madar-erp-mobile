@@ -87,13 +87,13 @@ export function FinancialValue({
   const signPrefix =
     prefix !== undefined
       ? prefix
-      : showSign && Number.isFinite(parsed) && parsed !== 0
-        ? parsed > 0
+      : Number.isFinite(parsed) && parsed < 0
+        ? '-'
+        : showSign && Number.isFinite(parsed) && parsed > 0
           ? '+'
-          : '−'
-        : undefined;
+          : undefined;
 
-  const numericForFormat = showSign && Number.isFinite(parsed) ? Math.abs(parsed) : parsed;
+  const numericForFormat = Number.isFinite(parsed) ? Math.abs(parsed) : parsed;
   const hasFraction = Number.isFinite(numericForFormat) && Math.abs(Math.round(numericForFormat * 100) % 100) > 0;
   const display = isUnavailable
     ? unavailableLabel
@@ -103,6 +103,8 @@ export function FinancialValue({
           maximumFractionDigits: 2,
         })
       : String(amount);
+  const signedDisplay =
+    !isUnavailable && signPrefix ? `\u2066${signPrefix}${display}\u2069` : !isUnavailable ? `\u2066${display}\u2069` : display;
 
   const normalizedCurrency = !isUnavailable && currency ? normalizeCurrencyLabel(currency) : undefined;
 
@@ -133,20 +135,15 @@ export function FinancialValue({
     >
       <View style={styles.valuePair}>
         <View style={styles.numberGroup}>
-          {signPrefix && !isUnavailable ? (
-            <AppText numeric translate={false} style={[basePreset, compactValueStyle, { color }]}>
-              {signPrefix}
-            </AppText>
-          ) : null}
           <AppText
             numeric
             translate={false}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.68}
-            style={[basePreset, compactValueStyle, { color, flexShrink: 1 }]}
+            style={[basePreset, compactValueStyle, textLtr, { color, flexShrink: 1 }]}
           >
-            {display}
+            {signedDisplay}
           </AppText>
         </View>
         {normalizedCurrency ? (

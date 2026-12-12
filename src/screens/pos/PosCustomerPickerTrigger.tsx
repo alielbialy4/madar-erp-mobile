@@ -131,30 +131,77 @@ export function PosCustomerPickerTrigger({ customers, selectedCustomer, onSelect
         )}
       </Pressable>
 
-      <AppBottomSheet visible={open} onClose={closeSheet} title="اختيار عميل" size="form" scrollable={false}>
-        <View style={{ flex: 1, minHeight: 0, gap: spacing.md }}>
-          <AppSearchField value={query} onChangeText={setQuery} compact placeholder="بحث بالاسم أو الهاتف..." />
-          {onQuickAdd ? (
-            <AppButton title="إضافة عميل سريع" variant="secondary" fullWidth onPress={() => { closeSheet(); onQuickAdd(); }} />
-          ) : null}
+      <AppBottomSheet
+        visible={open}
+        onClose={closeSheet}
+        title="اختيار عميل"
+        subtitle="ابحث بالاسم أو رقم الهاتف أو أضف عميلاً سريعاً للطلب الحالي"
+        size="form"
+        scrollable={false}
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <AppButton title="بيع بدون عميل" variant="secondary" fullWidth onPress={handleClear} />
+            </View>
+            {onQuickAdd ? (
+              <View style={{ flex: 1.25 }}>
+                <AppButton
+                  title="إضافة عميل سريع"
+                  variant="primary"
+                  leftIcon="person-add"
+                  fullWidth
+                  onPress={() => {
+                    closeSheet();
+                    onQuickAdd();
+                  }}
+                />
+              </View>
+            ) : null}
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
+          <View style={{ flexShrink: 0 }}>
+            <AppSearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder="بحث بالاسم أو رقم الهاتف..."
+            />
+          </View>
           <FlatList
             data={filtered}
             keyExtractor={(item) => String(item.id)}
             keyboardShouldPersistTaps="handled"
-            style={{ flex: 1, minHeight: 0, maxHeight: 400 }}
-            ListEmptyComponent={<AppEmptyState title="لا يوجد عملاء مطابقون" />}
-            ListFooterComponent={
-              <AppButton title="بيع بدون عميل" variant="secondary" fullWidth onPress={handleClear} style={{ marginTop: spacing.sm }} />
-            }
-            renderItem={({ item }) => (
-              <EntityRow
-                primary={item.name}
-                secondary={item.phone ?? undefined}
-                meta={item.wallet_balance != null ? `محفظة: ${money(item.wallet_balance)}` : undefined}
-                fallback={<AppIcon name="person" size={18} color={c.primary} />}
-                onPress={() => handleSelect(item)}
-              />
-            )}
+            style={{ maxHeight: 360 }}
+            contentContainerStyle={{ gap: spacing.xs }}
+            ListEmptyComponent={<AppEmptyState title="لا يوجد عملاء مطابقون" message="جرّب اسماً آخر أو أضف عميلاً سريعاً." />}
+            renderItem={({ item }) => {
+              const isSelected = selectedCustomer?.id != null && String(selectedCustomer.id) === String(item.id);
+              return (
+                <EntityRow
+                  primary={item.name}
+                  secondary={item.phone ?? 'بدون هاتف مسجّل'}
+                  meta={item.wallet_balance != null ? `محفظة: ${money(item.wallet_balance)}` : undefined}
+                  fallback={
+                    <View
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: isSelected ? c.softPrimaryBorder : c.borderSubtle,
+                        backgroundColor: isSelected ? c.softPrimary : c.surfaceMuted,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <AppIcon name="person" size={18} color={isSelected ? c.accent : c.textMuted} weight="duotone" />
+                    </View>
+                  }
+                  onPress={() => handleSelect(item)}
+                />
+              );
+            }}
           />
         </View>
       </AppBottomSheet>

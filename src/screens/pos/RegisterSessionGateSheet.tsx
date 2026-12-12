@@ -24,6 +24,7 @@ import {
   setSelectedPosRegisterId,
 } from '@/services/storage/registerSessionContext';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
 type Props = {
@@ -291,10 +292,45 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={() => onExit?.()} dismissable={Boolean(onExit)}>
-      <PosSheetHeader title={t('pos.registerGate.title')} />
-      <View style={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
-        <Text style={s.sheetSubtitle}>{t('pos.registerGate.pairingNote')}</Text>
+    <AppBottomSheet
+      visible={visible}
+      onClose={() => onExit?.()}
+      dismissable={Boolean(onExit)}
+      size="form"
+      footer={
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          {onExit ? (
+            <View style={{ flex: 1 }}>
+              <AppButton
+                title={
+                  lang === 'fr'
+                    ? 'Retour'
+                    : lang === 'en'
+                      ? 'Back to home'
+                      : 'رجوع للرئيسية'
+                }
+                variant="secondary"
+                disabled={busy || forceBusy}
+                onPress={onExit}
+                fullWidth
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1.8 }}>
+            <AppButton
+              title={selectedIsOwnOpen ? t('pos.registerGate.resumeSession') : t('pos.registerGate.openSession')}
+              leftIcon="point-of-sale"
+              loading={busy}
+              disabled={selectedOccupiedByOther || busy || forceBusy}
+              onPress={() => void submit()}
+              fullWidth
+            />
+          </View>
+        </View>
+      }
+    >
+      <PosSheetHeader title={t('pos.registerGate.title')} subtitle={t('pos.registerGate.pairingNote')} />
+      <View style={{ gap: spacing.sm, paddingTop: spacing.xs }}>
         {pairingWarning ? <AppBanner tone="warning" message={pairingWarning} /> : null}
         <AppSelect
           label={t('pos.registerGate.register')}
@@ -389,27 +425,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
             <Text style={s.sheetSubtitle}>{t('pos.registerGate.openingCashIndependent')}</Text>
           </>
         ) : null}
-        {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
-        <AppButton
-          title={selectedIsOwnOpen ? t('pos.registerGate.resumeSession') : t('pos.registerGate.openSession')}
-          loading={busy}
-          disabled={selectedOccupiedByOther || busy || forceBusy}
-          onPress={() => void submit()}
-        />
-        {onExit ? (
-          <AppButton
-            title={
-              lang === 'fr'
-                ? 'Retour au tableau de bord'
-                : lang === 'en'
-                  ? 'Back to dashboard'
-                  : 'رجوع إلى الرئيسية'
-            }
-            variant="outline"
-            disabled={busy || forceBusy}
-            onPress={onExit}
-          />
-        ) : null}
+        {error ? <AppBanner tone="danger" message={error} /> : null}
       </View>
     </AppBottomSheet>
   );

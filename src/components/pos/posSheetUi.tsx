@@ -16,7 +16,7 @@ export function usePosSheetStyles() {
 
 function createPosSheetStyles(c: AppColors) {
   return StyleSheet.create({
-    root: { gap: spacing.md, paddingBottom: spacing.sm },
+    root: { gap: spacing.sm + 2, paddingBottom: spacing.xs },
     sheetHeader: { gap: spacing.xs },
     sheetTitle: {
       ...textStart,
@@ -40,9 +40,9 @@ function createPosSheetStyles(c: AppColors) {
       borderColor: c.border,
       borderStartWidth: 3,
       borderStartColor: c.accent,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.lg,
-      gap: spacing.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
+      gap: spacing.sm,
       alignItems: 'center',
       justifyContent: 'space-between',
     },
@@ -71,7 +71,7 @@ function createPosSheetStyles(c: AppColors) {
       writingDirection: appWritingDirection,
       textAlign: appTextAlignStart,
     },
-    section: { gap: spacing.sm },
+    section: { gap: spacing.xs + 2 },
     sectionLabel: {
       ...textStart,
       fontSize: typography.caption,
@@ -85,13 +85,13 @@ function createPosSheetStyles(c: AppColors) {
       borderRadius: radius.surface,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.borderSubtle,
-      padding: spacing.md,
-      gap: spacing.sm,
+      padding: spacing.sm + 2,
+      gap: spacing.xs + 2,
     },
     lineCard: {
       backgroundColor: c.surface,
       borderRadius: radius.md,
-      padding: spacing.md,
+      padding: spacing.sm + 2,
       gap: spacing.xs,
       borderWidth: 1,
       borderColor: c.borderSubtle,
@@ -114,9 +114,9 @@ function createPosSheetStyles(c: AppColors) {
     paymentCard: {
       flexGrow: 1,
       flexShrink: 1,
-      minWidth: 92,
+      minWidth: 88,
       maxWidth: 180,
-      paddingVertical: spacing.sm,
+      paddingVertical: spacing.xs + 2,
       paddingHorizontal: spacing.sm,
       borderRadius: radius.md,
       borderWidth: 1,
@@ -124,8 +124,8 @@ function createPosSheetStyles(c: AppColors) {
       backgroundColor: c.surface,
       alignItems: 'flex-start',
       justifyContent: 'center',
-      gap: 4,
-      minHeight: 62,
+      gap: 3,
+      minHeight: 50,
     },
     paymentCardActive: {
       borderWidth: 1.5,

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppInput, AppText as Text } from '@/components/ui';
-import { PosSheetHeader, PosSheetSection, usePosSheetStyles } from '@/components/pos/posSheetUi';
+import { AppButton, AppIcon, AppInput, AppText as Text } from '@/components/ui';
+import { FinancialValue } from '@/components/madar';
+import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import type { CartLine } from '@/store/posStore';
 import type { Product } from '@/types/api';
 import { flexRow, textStart } from '@/constants/layout';
@@ -107,6 +108,29 @@ export function CartLineEditorSheet({
   const localStyles = useMemo(
     () =>
       StyleSheet.create({
+        stepperRow: {
+          ...flexRow,
+          alignItems: 'center',
+          gap: spacing.sm,
+        },
+        stepperBtn: {
+          width: 44,
+          height: 44,
+          borderRadius: radius.control,
+          borderWidth: 1,
+          borderColor: c.border,
+          backgroundColor: c.surfaceMuted,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        fieldBlock: {
+          padding: spacing.md,
+          borderRadius: radius.surface,
+          borderWidth: 1,
+          borderColor: c.borderSubtle,
+          backgroundColor: c.surface,
+          gap: spacing.xs + 2,
+        },
         unitGrid: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
         unitChip: {
           paddingHorizontal: spacing.md,
@@ -197,26 +221,66 @@ export function CartLineEditorSheet({
     onClose();
   };
 
+  const stepQty = (delta: number) => {
+    const next = Math.max(1, parsedQuantity + delta);
+    setQuantityInput(String(next));
+  };
+
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} size="form">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      size="form"
+      footer={
+        <View style={localStyles.footerRow}>
+          <View style={{ flex: 1 }}>
+            <AppButton title="إلغاء" variant="secondary" onPress={onClose} fullWidth />
+          </View>
+          <View style={{ flex: 2 }}>
+            <AppButton title="حفظ التعديلات" onPress={handleConfirm} fullWidth />
+          </View>
+        </View>
+      }
+    >
       <View style={s.root}>
         <PosSheetHeader
           title={line.product_name}
           subtitle={`${numberText(parsedQuantity)} × ${money(effectiveUnitTotal)}${line.variant_name ? ` · ${line.variant_name}` : ''}`}
         />
 
-        <PosSheetSection label="الكمية">
-          <AppInput
-            label="الكمية"
-            keyboardType="number-pad"
-            value={quantityInput}
-            onChangeText={(v) => setQuantityInput(v.replace(/\D/g, ''))}
-            placeholder="1"
-          />
-        </PosSheetSection>
+        <View style={localStyles.fieldBlock}>
+          <View style={localStyles.stepperRow}>
+            <Pressable
+              onPress={() => stepQty(-1)}
+              style={localStyles.stepperBtn}
+              accessibilityRole="button"
+              accessibilityLabel="إنقاص الكمية"
+            >
+              <AppIcon name="remove" size={18} color={c.text} weight="bold" />
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <AppInput
+                label="الكمية"
+                keyboardType="number-pad"
+                value={quantityInput}
+                onChangeText={(v) => setQuantityInput(v.replace(/\D/g, ''))}
+                placeholder="1"
+              />
+            </View>
+            <Pressable
+              onPress={() => stepQty(1)}
+              style={[localStyles.stepperBtn, { borderColor: c.softPrimaryBorder, backgroundColor: c.softPrimary }]}
+              accessibilityRole="button"
+              accessibilityLabel="زيادة الكمية"
+            >
+              <AppIcon name="add" size={18} color={c.accent} weight="bold" />
+            </Pressable>
+          </View>
+        </View>
 
         {units.length > 1 ? (
-          <PosSheetSection label="وحدة البيع">
+          <View style={localStyles.fieldBlock}>
+            <Text style={localStyles.unitName}>وحدة البيع</Text>
             <View style={localStyles.unitGrid}>
               {units.map((u) => {
                 const active = Number(selectedUnitMeta?.id) === Number(u.id);
@@ -237,12 +301,12 @@ export function CartLineEditorSheet({
                 );
               })}
             </View>
-          </PosSheetSection>
+          </View>
         ) : null}
 
-        <PosSheetSection label="ملاحظة الصنف للمطبخ">
+        <View style={localStyles.fieldBlock}>
           <AppInput
-            label="ملاحظة الصنف"
+            label="ملاحظة الصنف للمطبخ"
             value={notes}
             onChangeText={setNotes}
             placeholder="مثال: بدون بصل / شطة زيادة / بدون ثلج"
@@ -261,32 +325,23 @@ export function CartLineEditorSheet({
               </Pressable>
             ))}
           </View>
-        </PosSheetSection>
+        </View>
 
         {allowManualDiscount ? (
-          <PosSheetSection label="خصم على الصنف">
+          <View style={localStyles.fieldBlock}>
             <AppInput
-              label={`خصم مبلغ (الحد الأقصى ${money(maxAllowedDiscount)})`}
+              label={`خصم على الصنف (الحد الأقصى ${money(maxAllowedDiscount)})`}
               keyboardType="decimal-pad"
               value={discountInput}
               onChangeText={setDiscountInput}
               placeholder="0.00"
             />
-          </PosSheetSection>
+          </View>
         ) : null}
 
         <View style={localStyles.totalBar}>
           <Text style={localStyles.totalLabel}>صافي السطر</Text>
-          <Text numeric style={localStyles.totalValue}>{money(Math.max(0, grossBeforeDiscount - parsedDiscount))}</Text>
-        </View>
-
-        <View style={localStyles.footerRow}>
-          <View style={{ flex: 1 }}>
-            <AppButton title="إلغاء" variant="secondary" onPress={onClose} fullWidth />
-          </View>
-          <View style={{ flex: 2 }}>
-            <AppButton title="حفظ التعديلات" onPress={handleConfirm} fullWidth />
-          </View>
+          <FinancialValue amount={Math.max(0, grossBeforeDiscount - parsedDiscount)} currency="ج.م" level="large" />
         </View>
       </View>
     </AppBottomSheet>

@@ -6,7 +6,8 @@ import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppIcon } from '@/components/ui';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { useColors } from '@/hooks/useColors';
-import { flexRow, textStart, appWritingDirection } from '@/constants/layout';
+import { FinancialValue } from '@/components/madar';
+import { flexRow, textLtr, textStart, appWritingDirection } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -148,7 +149,30 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, salesCh
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={handleClose}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={handleClose}
+      footer={
+        <View style={{ gap: spacing.sm }}>
+          <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small, fontFamily: fonts.medium }}>
+              {hasRequiredPriceSelection ? 'سعر الوحدة قبل الخصم والضريبة' : 'اختر السعر أولاً'}
+            </Text>
+            {hasRequiredPriceSelection ? (
+              <FinancialValue amount={previewUnitPrice} currency="ج.م" level="value" />
+            ) : null}
+          </View>
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <AppButton title="إلغاء" variant="secondary" onPress={handleClose} fullWidth />
+            </View>
+            <View style={{ flex: 2 }}>
+              <AppButton title="إضافة إلى السلة" onPress={handleConfirm} fullWidth />
+            </View>
+          </View>
+        </View>
+      }
+    >
       <View style={{ gap: spacing.md }}>
         {product ? (
           <View
@@ -297,9 +321,20 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, salesCh
                               {opt.name}
                             </Text>
                             {(priceDelta > 0 || group.price_behavior === 'defines_base_price') && group.pricing_type !== 'group_price' ? (
-                              <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.tiny, fontFamily: fonts.medium }}>
-                                {group.price_behavior === 'defines_base_price' ? `سعر ${money(choiceUnitPrice)}` : `+${money(priceDelta)}`}
-                              </Text>
+                              group.price_behavior === 'defines_base_price' ? (
+                                <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.tiny, fontFamily: fonts.medium }}>
+                                  {`سعر ${money(choiceUnitPrice)}`}
+                                </Text>
+                              ) : (
+                                <FinancialValue
+                                  amount={priceDelta}
+                                  currency="ج.م"
+                                  level="mini"
+                                  tone="muted"
+                                  showSign
+                                  align="start"
+                                />
+                              )
                             ) : null}
                           </View>
                           <AppIcon
@@ -318,19 +353,6 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, salesCh
           ) : (
             <Text style={{ ...textStart, color: c.textMuted, paddingVertical: spacing.lg }}>لا توجد خيارات لهذا المنتج</Text>
           )}
-        </View>
-
-        <View style={s.stickyFooter}>
-          <View style={{ ...flexRow, justifyContent: 'space-between', paddingVertical: spacing.xs }}>
-            <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small, fontFamily: fonts.medium }}>
-              {hasRequiredPriceSelection ? 'سعر الوحدة قبل الخصم والضريبة' : 'اختر السعر أولاً'}
-            </Text>
-            {hasRequiredPriceSelection ? (
-              <Text numeric style={{ color: c.text, fontSize: typography.body, fontFamily: fonts.bold }}>{money(previewUnitPrice)}</Text>
-            ) : null}
-          </View>
-          <AppButton title="إضافة إلى السلة" onPress={handleConfirm} size="lg" fullWidth />
-          <AppButton title="إلغاء" variant="secondary" onPress={handleClose} fullWidth />
         </View>
       </View>
     </AppBottomSheet>

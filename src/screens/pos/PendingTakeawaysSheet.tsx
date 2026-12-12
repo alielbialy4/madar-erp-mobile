@@ -3,7 +3,8 @@ import { tu } from '@/i18n/tu';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppEmptyState, AppSkeletonList, useAppDialog } from '@/components/feedback';
-import { AppBadge, AppButton, AppIcon, AppText as Text } from '@/components/ui';
+import { AppBadge, AppButton, AppText as Text } from '@/components/ui';
+import { FinancialValue } from '@/components/madar';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import type { PendingTakeawaySale } from '@/api/pendingTakeaway';
 import { pendingTakeawayItemCount, pendingTakeawayOrderRef } from '@/services/pos/pendingTakeawayPayload';
@@ -119,11 +120,15 @@ export function PendingTakeawaysSheet({
         ) : null}
 
         <View style={localStyles.toolbar}>
-          <Text style={localStyles.metaText}>الإجمالي: {numberText(orders.length)} طلب</Text>
+          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+            <AppBadge label={`${numberText(orders.length)} طلب`} tone={orders.length > 0 ? 'warning' : 'neutral'} />
+            <Text style={localStyles.metaText}>بانتظار التحصيل أو الاستكمال</Text>
+          </View>
           <AppButton
             title="تحديث"
             variant="secondary"
             size="sm"
+            leftIcon="refresh"
             loading={loading}
             disabled={!online}
             onPress={() => void onRefresh()}
@@ -153,7 +158,7 @@ export function PendingTakeawaysSheet({
                 <View key={String(id)} style={[localStyles.card, isCurrent && localStyles.cardActive]}>
                   <View style={localStyles.cardTop}>
                     <Text style={localStyles.refText}>{pendingTakeawayOrderRef(sale)}</Text>
-                    <Text numeric style={localStyles.amountText}>{money(due)}</Text>
+                    <FinancialValue amount={due} currency="ج.م" level="value" />
                   </View>
 
                   <View style={localStyles.metaRow}>
@@ -181,22 +186,15 @@ export function PendingTakeawaysSheet({
                       disabled={!online || isBusy}
                       onPress={() => void handleOpen(sale, true)}
                     />
-                    <Pressable
-                      onPress={() => handleCancel(sale)}
-                      disabled={!online || isBusy}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                        paddingHorizontal: spacing.sm,
-                        paddingVertical: spacing.xs,
-                      }}
-                      accessibilityRole="button"
+                    <AppButton
+                      title="إلغاء"
+                      variant="dangerGhost"
+                      size="sm"
+                      leftIcon="close"
                       accessibilityLabel={tu('إلغاء الطلب')}
-                    >
-                      <AppIcon name="close" size={16} color={c.danger} />
-                      <Text style={{ fontSize: typography.caption, fontFamily: fonts.bold, color: c.danger }}>إلغاء</Text>
-                    </Pressable>
+                      disabled={!online || isBusy}
+                      onPress={() => handleCancel(sale)}
+                    />
                   </View>
                 </View>
               );

@@ -16,7 +16,7 @@ import type { CartLine } from '@/store/posStore';
 import type { Coupon, Customer } from '@/types/api';
 import { money, dateText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
-import { textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 
 type Props = {
@@ -145,7 +145,38 @@ export function HoldCartsSheet({
 
   return (
     <>
-      <AppBottomSheet visible={visible} onClose={onClose} title={mode === 'save' ? 'حفظ السلة' : 'السلات المحفوظة'}>
+      <AppBottomSheet
+        visible={visible}
+        onClose={onClose}
+        title={mode === 'save' ? 'حفظ السلة' : 'السلات المحفوظة'}
+        subtitle={mode === 'save' ? 'احفظ الأصناف الحالية لاستعادتها لاحقاً' : 'استعد أي سلة محفوظة أو احذفها'}
+        footer={
+          mode === 'save' ? (
+            <View style={{ ...flexRow, gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppButton title="رجوع للقائمة" variant="secondary" onPress={() => setMode('list')} fullWidth />
+              </View>
+              <View style={{ flex: 2 }}>
+                <AppButton title="حفظ السلة" onPress={() => void handleSave()} loading={saving} disabled={!canHoldCurrentCart} fullWidth />
+              </View>
+            </View>
+          ) : (
+            <View style={{ ...flexRow, gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppButton title="إغلاق" variant="secondary" onPress={onClose} fullWidth />
+              </View>
+              <View style={{ flex: 2 }}>
+                <AppButton
+                  title="حفظ السلة الحالية"
+                  onPress={() => setMode('save')}
+                  disabled={!canHoldCurrentCart}
+                  fullWidth
+                />
+              </View>
+            </View>
+          )
+        }
+      >
         <View style={{ gap: spacing.md }}>
           {message ? <Text style={{ ...textStart, color: c.warning }}>{message}</Text> : null}
 
@@ -154,7 +185,7 @@ export function HoldCartsSheet({
               <Text style={textStart}>
                 السلة الحالية: {cart.length} صنف — الإجمالي {money(cartTotal)}
               </Text>
-              <AppInput label="اسم السلة (اختياري)" value={cartName} onChangeText={setCartName} placeholder="مثال: طاولة 5" />
+              <AppInput label="اسم السلة (اختياري)" value={cartName} onChangeText={setCartName} placeholder="مثال: طلب هاتف" />
               <AppInput
                 label="مدفوع مقدماً"
                 keyboardType="numeric"
@@ -163,8 +194,6 @@ export function HoldCartsSheet({
                 placeholder="0"
               />
               {customer ? <Text style={textStart}>العميل: {customer.name}</Text> : null}
-              <AppButton title="حفظ" onPress={() => void handleSave()} loading={saving} disabled={!canHoldCurrentCart} />
-              <AppButton title="رجوع للقائمة" variant="secondary" onPress={() => setMode('list')} />
             </>
           ) : (
             <>
@@ -173,15 +202,10 @@ export function HoldCartsSheet({
                   تعليق السلة الحالية متاح لطلبات التيك أواي فقط (بدون طاولة أو توصيل).
                 </Text>
               ) : null}
-              <AppButton
-                title="حفظ السلة الحالية"
-                onPress={() => setMode('save')}
-                disabled={!canHoldCurrentCart}
-              />
               {loading && items.length === 0 ? (
                 <AppSkeletonList rows={3} />
               ) : items.length === 0 ? (
-                <AppEmptyState title="لا توجد سلات محفوظة" />
+                <AppEmptyState title="لا توجد سلات محفوظة" message="يمكنك تعليق سلة تيك أواي نشطة واستعادتها لاحقاً." />
               ) : (
                 items.map((item) => (
                   <View key={item.id} style={{ gap: spacing.xs }}>
@@ -193,14 +217,13 @@ export function HoldCartsSheet({
                       currency="ج.م"
                       onPress={() => handleRestorePress(item)}
                     />
-                    <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md }}>
+                    <View style={{ ...flexRow, gap: spacing.sm, paddingHorizontal: spacing.md }}>
                       <AppButton title="استعادة" size="sm" onPress={() => handleRestorePress(item)} />
-                      <AppButton title="حذف" size="sm" variant="danger" onPress={() => setConfirmDelete(item)} />
+                      <AppButton title="حذف" size="sm" variant="dangerGhost" onPress={() => setConfirmDelete(item)} />
                     </View>
                   </View>
                 ))
               )}
-              <AppButton title="إغلاق" variant="secondary" onPress={onClose} />
             </>
           )}
         </View>

@@ -109,10 +109,17 @@ export function PosTabletTopBar({
   const { i18n } = useTranslation();
   const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
   const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
-  const metaParts = [
-    cashierName,
-    lastSyncedLabel ? `${L('آخر مزامنة', 'Last sync', 'Dernière synchro')} ${lastSyncedLabel}` : null,
-  ].filter(Boolean);
+  const compactToolbar = width < 1440;
+  const compactMetaSync = useMemo(() => {
+    if (!lastSyncedLabel) return null;
+    if (width >= 1360) return `${L('آخر مزامنة', 'Last sync', 'Dernière synchro')} ${lastSyncedLabel}`;
+    const timeMatch = lastSyncedLabel.match(/(\d{1,2}:\d{2}\s*(?:ص|م|AM|PM)?)/i);
+    return timeMatch
+      ? `${L('مزامنة', 'Sync', 'Sync')} ${timeMatch[1]}`
+      : `${L('مزامنة', 'Sync', 'Sync')} ${lastSyncedLabel}`;
+  }, [L, lastSyncedLabel, width]);
+
+  const metaParts = [cashierName, compactMetaSync].filter(Boolean);
 
   useEffect(() => {
     if (!menuOpen || Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -129,8 +136,17 @@ export function PosTabletTopBar({
   const menuActions = useMemo(() => {
     const items: MenuAction[] = [];
     if (onCashMovement) items.push({ key: 'cash', label: L('حركة نقدية', 'Cash movement', 'Mouvement espèces'), icon: 'payments', onPress: onCashMovement });
+    if (compactToolbar && onShiftSummary) {
+      items.push({ key: 'summary', label: L('ملخص الوردية', 'Shift summary', 'Résumé du service'), icon: 'summarize', onPress: onShiftSummary });
+    }
+    if (compactToolbar && onCloseRegisterSession) {
+      items.push({ key: 'close-register', label: L('إغلاق الصندوق', 'Close register', 'Fermer la caisse'), icon: 'point-of-sale', onPress: onCloseRegisterSession });
+    }
+    if (compactToolbar && onCloseShift) {
+      items.push({ key: 'close', label: L('إغلاق الوردية', 'Close shift', 'Fermer le service'), icon: 'logout', onPress: onCloseShift });
+    }
     return items;
-  }, [lang, onCashMovement]);
+  }, [compactToolbar, lang, onCashMovement, onCloseRegisterSession, onCloseShift, onShiftSummary]);
 
   const toolbarActions = useMemo(() => {
     const items: {
@@ -140,19 +156,6 @@ export function PosTabletTopBar({
       onPress?: () => void;
       accent?: boolean;
     }[] = [];
-    if (onShiftSummary) items.push({ key: 'summary', label: L('ملخص الوردية', 'Shift summary', 'Résumé du service'), icon: 'summarize', onPress: onShiftSummary });
-    if (onOpenDrawer) {
-      items.push({
-        key: 'drawer',
-        label: L('فتح الدرج', 'Open drawer', 'Ouvrir tiroir'),
-        icon: 'account-balance-wallet',
-        onPress: openDrawerBusy ? undefined : onOpenDrawer,
-      });
-    }
-    if (onCloseRegisterSession) {
-      items.push({ key: 'close-register', label: L('إغلاق الصندوق', 'Close register', 'Fermer la caisse'), icon: 'point-of-sale', onPress: onCloseRegisterSession });
-    }
-    if (onCloseShift) items.push({ key: 'close', label: L('إغلاق الوردية', 'Close shift', 'Fermer le service'), icon: 'logout', onPress: onCloseShift });
     if (onOpenTables) items.push({ key: 'tables', label: L('الطاولات', 'Tables', 'Tables'), icon: 'table-restaurant', onPress: onOpenTables, accent: tablesActive });
     if (onOpenPendingTakeaways) {
       items.push({
@@ -169,8 +172,25 @@ export function PosTabletTopBar({
     if (onSaveHoldCart && POS_HOLD_CARTS_ENABLED) {
       items.push({ key: 'hold-save', label: L('حفظ', 'Hold', 'Mettre en attente'), icon: 'pause-circle-outline', onPress: onSaveHoldCart });
     }
+    if (onOpenDrawer) {
+      items.push({
+        key: 'drawer',
+        label: L('فتح الدرج', 'Open drawer', 'Ouvrir tiroir'),
+        icon: 'account-balance-wallet',
+        onPress: openDrawerBusy ? undefined : onOpenDrawer,
+      });
+    }
+    if (!compactToolbar && onShiftSummary) {
+      items.push({ key: 'summary', label: L('ملخص الوردية', 'Shift summary', 'Résumé du service'), icon: 'summarize', onPress: onShiftSummary });
+    }
+    if (!compactToolbar && onCloseRegisterSession) {
+      items.push({ key: 'close-register', label: L('إغلاق الصندوق', 'Close register', 'Fermer la caisse'), icon: 'point-of-sale', onPress: onCloseRegisterSession });
+    }
+    if (!compactToolbar && onCloseShift) {
+      items.push({ key: 'close', label: L('إغلاق الوردية', 'Close shift', 'Fermer le service'), icon: 'logout', onPress: onCloseShift });
+    }
     return items;
-  }, [lang, onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseRegisterSession, onCloseShift, onOpenTables, tablesActive, onOpenPendingTakeaways, pendingTakeawaysCount, onOpenHoldCarts, onSaveHoldCart]);
+  }, [compactToolbar, lang, onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseRegisterSession, onCloseShift, onOpenTables, tablesActive, onOpenPendingTakeaways, pendingTakeawaysCount, onOpenHoldCarts, onSaveHoldCart]);
 
   if (immersive) return null;
 
@@ -231,14 +251,14 @@ export function PosTabletTopBar({
           showLabels={false}
           showSeparators={false}
           include={
-            width < 1240
+            width < 1380
               ? {
                   search: false,
                   sync: false,
                   fullscreen: false,
                   language: false,
                   theme: false,
-                  user: false,
+                  user: true,
                   notifications: true,
                 }
               : { search: false, sync: false, notifications: true }
@@ -248,10 +268,15 @@ export function PosTabletTopBar({
         {menuActions.length > 0 ? (
           <Pressable
             onPress={() => setMenuOpen(true)}
-            style={styles.menuBtn}
-            accessibilityLabel={L('إجراءات إضافية', 'More actions', 'Plus d’actions')}
+            style={styles.shiftMenuPill}
+            accessibilityRole="button"
+            accessibilityLabel={L('إجراءات الوردية والصندوق', 'Shift & register actions', 'Actions service & caisse')}
           >
-            <AppIcon name="more-vert" size={20} color={c.text} weight="bold" />
+            <AppIcon name="tune" size={16} color={c.text} weight="duotone" />
+            <Text style={styles.quickActionLabel} numberOfLines={1}>
+              {L('الوردية', 'Shift', 'Service')}
+            </Text>
+            <AppIcon name="expand-more" size={14} color={c.textMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -329,7 +354,7 @@ function createStyles(c: AppColors) {
       borderColor: c.danger,
       flexShrink: 0,
     },
-    center: { flexShrink: 0, maxWidth: 286, gap: 2, overflow: 'hidden' },
+    center: { flexShrink: 0, maxWidth: 220, gap: 2, overflow: 'hidden' },
     chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
     quickActionBtn: {
       ...flexRow,
@@ -367,6 +392,18 @@ function createStyles(c: AppColors) {
     },
     quickActionLabelAccent: {
       color: c.accent,
+    },
+    shiftMenuPill: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 4,
+      height: 36,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.button,
+      backgroundColor: c.surfaceMuted,
+      borderWidth: 1,
+      borderColor: c.border,
+      flexShrink: 0,
     },
     menuBtn: {
       width: 40,

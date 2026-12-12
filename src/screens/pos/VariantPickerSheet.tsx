@@ -11,7 +11,7 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import type { Product } from '@/types/api';
-import { money } from '@/utils/format';
+import { FinancialValue } from '@/components/madar';
 
 type ProductVariant = NonNullable<Product['variants']>[number];
 
@@ -47,7 +47,11 @@ export function VariantPickerSheet({ visible, product, onClose, onSelect }: Prop
   const variants = useMemo(() => product?.variants ?? [], [product?.variants]);
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      footer={<AppButton title="إلغاء" variant="secondary" onPress={onClose} fullWidth />}
+    >
       <View style={{ gap: spacing.md }}>
         <PosSheetHeader
           title="اختيار المتغير"
@@ -64,13 +68,27 @@ export function VariantPickerSheet({ visible, product, onClose, onSelect }: Prop
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: spacing.md,
-                borderRadius: radius.xxl,
+                borderRadius: radius.xl,
                 borderWidth: 1,
                 borderColor: c.borderSubtle,
-                backgroundColor: c.surfaceMuted,
+                backgroundColor: c.surface,
                 padding: spacing.md,
               }}
             >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: c.softPrimaryBorder,
+                  backgroundColor: c.softPrimary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <AppIcon name="category" size={18} color={c.accent} weight="duotone" />
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ ...textStart, fontSize: typography.cardTitle, fontFamily: fonts.bold, color: c.text }}>
                   {label}
@@ -97,10 +115,12 @@ export function VariantPickerSheet({ visible, product, onClose, onSelect }: Prop
                   </Text>
                 ) : null}
               </View>
-              <Text numeric style={{ fontFamily: fonts.extraBold, fontWeight: '800', color: c.primary }}>
-                {product ? money(variantPrice(product, variant)) : money(0)}
-              </Text>
-              <AppIcon name={chevronForwardIcon()} size={20} color={c.textMuted} />
+              <FinancialValue
+                amount={product ? variantPrice(product, variant) : 0}
+                currency="ج.م"
+                level="value"
+              />
+              <AppIcon name={chevronForwardIcon()} size={18} color={c.textMuted} />
             </Pressable>
           );
         })}
@@ -111,7 +131,6 @@ export function VariantPickerSheet({ visible, product, onClose, onSelect }: Prop
             </Text>
           </View>
         ) : null}
-        <AppButton title="إلغاء" variant="secondary" onPress={onClose} fullWidth />
       </View>
     </AppBottomSheet>
   );

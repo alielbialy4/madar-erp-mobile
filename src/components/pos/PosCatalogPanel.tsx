@@ -329,23 +329,26 @@ function PosCatalogPanelInner({
     <View style={styles.headerBlock}>
       {searchHeader}
       {sectionHeading(browseTitle, products.length)}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
-        <View style={[styles.chipsRow, rtlDirection]}>
-          {chipItems.map((item) => {
-            const active = categoryId === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => onCategoryChange(item.id)}
-                style={[styles.chip, active && styles.chipActive]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{item.name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        nestedScrollEnabled
+        contentContainerStyle={[styles.chipsRow, rtlDirection]}
+      >
+        {chipItems.map((item) => {
+          const active = categoryId === item.id;
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() => onCategoryChange(item.id)}
+              style={[styles.chip, active && styles.chipActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>{item.name}</Text>
+            </Pressable>
+          );
+        })}
       </ScrollView>
     </View>
   );

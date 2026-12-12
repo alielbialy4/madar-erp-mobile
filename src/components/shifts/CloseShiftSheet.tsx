@@ -310,11 +310,12 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
     pendingOfflineCount === 0 &&
     (!isMultiRegister || multiOpenSessions === 0) &&
     (summary?.can_close ?? preview?.can_close ?? closeBlockers.length === 0);
-  const closeBlockerMessage = [
+  const closeBlockerItems = [
     pendingOfflineCount > 0 ? `توجد ${pendingOfflineCount} طلبات أوفلاين معلقة على هذا الجهاز؛ زامنها قبل إغلاق الوردية.` : '',
     isMultiRegister && multiOpenSessions > 0 ? `توجد ${multiOpenSessions} جلسات أدراج لا تزال مفتوحة؛ أغلق جلسات الكاشيرية أولاً.` : '',
     ...closeBlockers.map((b) => b.message),
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean);
+  const closeBlockerMessage = closeBlockerItems.join(' ');
   const expectedCashNum = Number(closeTotals?.expected_cash ?? preview?.expected_cash ?? NaN);
   const countedCashNum = actualCash.trim() === '' ? null : Number(actualCash.replace(',', '.'));
   const liveDifference =
@@ -548,20 +549,50 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
       onClose={onClose}
       title="إغلاق الوردية"
       subtitle="أدخل النقد الفعلي وأكمل إغلاق الوردية"
-      size="form"
+      size="wide"
+      footer={
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={submitting} fullWidth />
+          </View>
+          {!closedShiftId ? (
+            <View style={{ flex: 2 }}>
+              <AppButton
+                title="إغلاق الوردية"
+                variant="danger"
+                loading={submitting}
+                disabled={!canCloseShift}
+                fullWidth
+                onPress={() => void handleClose()}
+              />
+            </View>
+          ) : null}
+        </View>
+      }
     >
       <View style={styles.content}>
         {shift?.shift_no != null ? (
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-            <AppBadge label={`وردية #${shift.shift_no}`} tone="info" />
+            <AppBadge label={`وردية رقم ${shift.shift_no}`} tone="info" />
             {shift.vault?.name ? <AppBadge label={shift.vault.name} tone="neutral" /> : null}
           </View>
         ) : null}
-        {(errorMsg || (!canCloseShift && closeBlockerMessage)) ? (
+        {(errorMsg || (!canCloseShift && closeBlockerItems.length > 0)) ? (
           <View style={[styles.alertBox, { backgroundColor: c.shiftAlertBg, borderColor: c.shiftAlertBorder, gap: spacing.xs }]}>
-            <AppText style={{ ...textStart, color: c.shiftAlertFg, fontWeight: '700' }}>
-              {errorMsg || closeBlockerMessage}
-            </AppText>
+            {errorMsg ? (
+              <AppText style={{ ...textStart, color: c.shiftAlertFg, fontWeight: '700' }}>
+                {errorMsg}
+              </AppText>
+            ) : (
+              closeBlockerItems.map((msg, idx) => (
+                <View key={idx} style={{ ...flexRow, alignItems: 'flex-start', gap: spacing.xs }}>
+                  <AppText style={{ color: c.shiftAlertFg, fontWeight: '800' }}>•</AppText>
+                  <AppText style={{ ...textStart, flex: 1, color: c.shiftAlertFg, fontWeight: '700', fontSize: 13 }}>
+                    {msg}
+                  </AppText>
+                </View>
+              ))
+            )}
             {pendingOfflineCount > 0 ? (
               <AppButton
                 title="مزامنة الطلبات المعلقة الآن"
@@ -575,20 +606,78 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
         ) : null}
         {isMultiRegister && multiRollup ? (
           <ShiftSectionCard title="تجميع جلسات الأدراج المتعددة" icon="point-of-sale">
-            <ShiftKpiRow label="جلسات مفتوحة" value={String(multiOpenSessions)} tone={multiOpenSessions > 0 ? 'danger' : 'success'} />
-            <ShiftKpiRow label="إجمالي المتوقع" value={money(multiRollup.expected_cash ?? 0)} />
-            <ShiftKpiRow label="إجمالي المعدود" value={multiRollup.is_count_complete ? money(multiRollup.counted_cash ?? 0) : 'بانتظار إغلاق الجلسات'} />
-            <ShiftKpiRow label="إجمالي العجز" value={money(multiRollup.total_shortage ?? 0)} tone={Number(multiRollup.total_shortage ?? 0) > 0 ? 'danger' : 'default'} />
-            <ShiftKpiRow label="إجمالي الزيادة" value={money(multiRollup.total_overage ?? 0)} tone={Number(multiRollup.total_overage ?? 0) > 0 ? 'warning' : 'default'} />
-            <ShiftKpiRow label="صافي الفرق" value={money(multiNetVariance)} tone={multiNetVariance < 0 ? 'danger' : multiNetVariance > 0 ? 'warning' : 'success'} />
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              <MetricBlock
+                label="جلسات مفتوحة"
+                value={String(multiOpenSessions)}
+                level="C"
+                tone={multiOpenSessions > 0 ? 'negative' : 'positive'}
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+              <MetricBlock
+                label="إجمالي المتوقع"
+                value={Number(multiRollup.expected_cash ?? 0)}
+                currency="ج.م"
+                level="C"
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+              <MetricBlock
+                label="إجمالي المعدود"
+                value={multiRollup.is_count_complete ? Number(multiRollup.counted_cash ?? 0) : 'بانتظار الإغلاق'}
+                currency={multiRollup.is_count_complete ? 'ج.م' : undefined}
+                level="C"
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+              <MetricBlock
+                label="إجمالي العجز"
+                value={Number(multiRollup.total_shortage ?? 0)}
+                currency="ج.م"
+                level="C"
+                tone={Number(multiRollup.total_shortage ?? 0) > 0 ? 'negative' : 'neutral'}
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+              <MetricBlock
+                label="إجمالي الزيادة"
+                value={Number(multiRollup.total_overage ?? 0)}
+                currency="ج.م"
+                level="C"
+                tone={Number(multiRollup.total_overage ?? 0) > 0 ? 'warning' : 'neutral'}
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+              <MetricBlock
+                label="صافي الفرق"
+                value={multiNetVariance}
+                currency="ج.م"
+                level="C"
+                tone={multiNetVariance < 0 ? 'negative' : multiNetVariance > 0 ? 'warning' : 'positive'}
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+            </View>
             {(multiRollup.sessions ?? []).map((sess) => (
-              <View key={sess.uuid} style={{ paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.borderSubtle }}>
-                <AppText style={{ ...textStart, fontWeight: '700' }}>
-                  {sess.register?.code ?? 'درج'} · {sess.cashier?.name ?? 'كاشير'} ({sess.status === 'open' ? 'مفتوحة' : 'مغلقة'})
-                </AppText>
-                <AppText style={{ ...textStart, fontSize: 12, color: c.textMuted }}>
-                  متوقع {money(sess.expected_cash ?? 0)} · معدود {sess.status === 'open' ? '—' : money(sess.counted_cash ?? 0)} · فرق {sess.status === 'open' ? '—' : money(sess.effective_variance ?? sess.variance ?? 0)}
-                </AppText>
+              <View
+                key={sess.uuid}
+                style={{
+                  ...flexRow,
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: spacing.sm,
+                  paddingVertical: spacing.xs + 2,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: c.borderSubtle,
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <AppText style={{ ...textStart, fontWeight: '700' }} numberOfLines={1}>
+                    {sess.register?.code ?? 'درج'} · {sess.cashier?.name ?? 'كاشير'}
+                  </AppText>
+                  <AppText style={{ ...textStart, fontSize: 12, color: c.textMuted }}>
+                    متوقع {money(sess.expected_cash ?? 0)} · معدود {sess.status === 'open' ? '—' : money(sess.counted_cash ?? 0)} · فرق {sess.status === 'open' ? '—' : money(sess.effective_variance ?? sess.variance ?? 0)}
+                  </AppText>
+                </View>
+                <AppBadge
+                  label={sess.status === 'open' ? 'مفتوحة' : 'مغلقة'}
+                  tone={sess.status === 'open' ? 'warning' : 'neutral'}
+                />
               </View>
             ))}
           </ShiftSectionCard>
@@ -801,21 +890,6 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
             <AppButton title="طباعة تقرير الوردية" variant="secondary" loading={submitting} onPress={() => void handleReprint()} />
           </ShiftSectionCard>
         ) : null}
-
-        <ShiftSheetFooter>
-          {!closedShiftId ? (
-            <AppButton
-              title="إغلاق الوردية"
-              variant="danger"
-              loading={submitting}
-              disabled={!canCloseShift}
-              style={{ flex: 1 }}
-              onPress={() => void handleClose()}
-            />
-          ) : (
-            <AppButton title="إغلاق" variant="secondary" style={{ flex: 1 }} onPress={onClose} />
-          )}
-        </ShiftSheetFooter>
       </View>
     </AppBottomSheet>
   );

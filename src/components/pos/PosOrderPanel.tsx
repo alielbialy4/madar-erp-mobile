@@ -83,13 +83,14 @@ function formatCartLineSummary(item: CartLine): string {
 
 function PosCartIconBtn({
   icon,
+  label,
   onPress,
   disabled,
   tone = 'default',
   accessibilityLabel,
-  size = 'md',
 }: {
   icon: string;
+  label: string;
   onPress: () => void;
   disabled?: boolean;
   tone?: 'default' | 'danger' | 'accent';
@@ -97,11 +98,9 @@ function PosCartIconBtn({
   size?: 'md' | 'lg';
 }) {
   const c = useColors();
-  const dim = size === 'lg' ? 44 : 40;
-  const iconSize = size === 'lg' ? 20 : 18;
   const bg = tone === 'danger' ? c.softDanger : tone === 'accent' ? c.selectedSurface : c.surfaceMuted;
   const border = tone === 'danger' ? c.softDangerBorder : tone === 'accent' ? c.softPrimaryBorder : c.borderSubtle;
-  const iconColor = tone === 'danger' ? c.danger : tone === 'accent' ? c.accent : c.text;
+  const fg = tone === 'danger' ? c.danger : tone === 'accent' ? c.accent : c.text;
 
   return (
     <Pressable
@@ -109,21 +108,28 @@ function PosCartIconBtn({
       disabled={disabled}
       style={({ pressed }) => [
         {
-          width: dim,
-          height: dim,
+          flex: 1,
+          minWidth: 52,
+          minHeight: 42,
+          paddingHorizontal: 6,
+          paddingVertical: 4,
           borderRadius: radius.control,
           borderWidth: 1,
           borderColor: border,
           backgroundColor: bg,
           alignItems: 'center',
           justifyContent: 'center',
+          gap: 2,
           opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
         },
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <AppIcon name={icon} size={iconSize} color={iconColor} weight={tone !== 'default' ? 'duotone' : 'regular'} />
+      <AppIcon name={icon} size={17} color={fg} weight={tone !== 'default' ? 'duotone' : 'regular'} />
+      <Text style={{ fontSize: 10, lineHeight: 12, fontFamily: fonts.bold, color: fg }} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -427,15 +433,20 @@ export function PosOrderPanelInner({
         <View style={styles.checkoutRow}>
           <View style={styles.checkoutIcons}>
             <PosCartIconBtn
-              size="lg"
               icon="person-outline"
+              label={selectedCustomerName ? L('عميل ✓', 'Customer', 'Client') : L('العميل', 'Customer', 'Client')}
               accessibilityLabel={L('اختيار عميل', 'Select customer', 'Choisir un client')}
               onPress={onSelectCustomer}
+              tone={selectedCustomerName ? 'accent' : 'default'}
             />
             {onOpenPendingTakeaways ? (
               <PosCartIconBtn
-                size="lg"
                 icon="schedule"
+                label={
+                  pendingTakeawaysCount > 0
+                    ? `${L('معلق', 'Pending', 'Attente')} (${numberText(pendingTakeawaysCount)})`
+                    : L('معلق', 'Pending', 'Attente')
+                }
                 accessibilityLabel={L('التيك أواي المعلق', 'Pending takeaways', 'À emporter en attente')}
                 onPress={onOpenPendingTakeaways}
                 tone={pendingTakeawaysCount > 0 ? 'accent' : 'default'}
@@ -443,33 +454,25 @@ export function PosOrderPanelInner({
             ) : null}
             {POS_HOLD_CARTS_ENABLED && onOpenHoldCarts ? (
               <PosCartIconBtn
-                size="lg"
                 icon="inventory-2"
+                label={L('السلات', 'Held', 'Paniers')}
                 accessibilityLabel={L('السلات المحفوظة', 'Held carts', 'Paniers en attente')}
                 onPress={onOpenHoldCarts}
               />
             ) : null}
             {POS_HOLD_CARTS_ENABLED && onSaveHoldCart ? (
               <PosCartIconBtn
-                size="lg"
                 icon="pause-circle-outline"
+                label={L('تعليق', 'Hold', 'Pause')}
                 accessibilityLabel={L('حفظ السلة', 'Hold cart', 'Mettre en attente')}
                 onPress={onSaveHoldCart}
                 disabled={cart.length === 0}
               />
             ) : null}
-            <PosCartIconBtn
-              size="lg"
-              icon="delete-outline"
-              accessibilityLabel={L('مسح السلة', 'Clear cart', 'Vider le panier')}
-              onPress={handleClearCart}
-              disabled={cart.length === 0}
-              tone="danger"
-            />
             {showTableInvoice ? (
               <PosCartIconBtn
-                size="lg"
                 icon="receipt"
+                label={L('فاتورة', 'Bill', 'Addition')}
                 accessibilityLabel={L('طباعة فاتورة الطاولة', 'Print table bill', 'Imprimer l’addition')}
                 onPress={onPrintTableInvoice!}
                 disabled={cart.length === 0}
@@ -478,8 +481,8 @@ export function PosOrderPanelInner({
             ) : null}
             {showTakeawayKitchenSend ? (
               <PosCartIconBtn
-                size="lg"
                 icon="soup-kitchen"
+                label={L('للمطبخ', 'Kitchen', 'Cuisine')}
                 accessibilityLabel={L('حفظ وإرسال للمطبخ', 'Save & send to kitchen', 'Enregistrer et envoyer en cuisine')}
                 onPress={onSendTakeawayToKitchen!}
                 disabled={cart.length === 0 || pendingTakeawayBusy}
@@ -488,8 +491,8 @@ export function PosOrderPanelInner({
             ) : null}
             {showKitchenPrint ? (
               <PosCartIconBtn
-                size="lg"
                 icon="print"
+                label={L('مطبخ', 'Kitchen', 'Cuisine')}
                 accessibilityLabel={L('طباعة للمطبخ', 'Print kitchen ticket', 'Imprimer bon cuisine')}
                 onPress={onPrintKitchen!}
                 disabled={cart.length === 0}
@@ -497,13 +500,21 @@ export function PosOrderPanelInner({
               />
             ) : onCashMovement ? (
               <PosCartIconBtn
-                size="lg"
                 icon="payments"
+                label={L('نقدية', 'Cash', 'Espèces')}
                 accessibilityLabel={L('حركة نقدية', 'Cash movement', 'Mouvement espèces')}
                 onPress={onCashMovement}
                 tone="accent"
               />
             ) : null}
+            <PosCartIconBtn
+              icon="delete-outline"
+              label={L('مسح', 'Clear', 'Vider')}
+              accessibilityLabel={L('مسح السلة', 'Clear cart', 'Vider le panier')}
+              onPress={handleClearCart}
+              disabled={cart.length === 0}
+              tone="danger"
+            />
           </View>
           <AppButton
             title={`${
@@ -537,13 +548,13 @@ function createStyles(c: AppColors, isTablet: boolean) {
       minHeight: 0,
     },
     header: {
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.md,
+      paddingHorizontal: isTablet ? spacing.lg : spacing.md,
+      paddingTop: isTablet ? spacing.md : spacing.sm,
+      paddingBottom: isTablet ? spacing.md : spacing.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.border,
       backgroundColor: c.surface,
-      gap: spacing.sm,
+      gap: isTablet ? spacing.sm : spacing.xs + 2,
     },
     headerTop: {
       ...flexRow,
@@ -704,13 +715,14 @@ function createStyles(c: AppColors, isTablet: boolean) {
     footer: {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
-      padding: spacing.md,
-      gap: spacing.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: isTablet ? spacing.md : spacing.sm,
+      gap: isTablet ? spacing.md : spacing.xs + 2,
       backgroundColor: c.surface,
     },
     totalsSection: {
-      gap: spacing.xs,
-      paddingVertical: spacing.sm,
+      gap: 2,
+      paddingVertical: isTablet ? spacing.xs : 2,
       backgroundColor: c.surface,
     },
     summaryRow: {
@@ -752,10 +764,10 @@ function createStyles(c: AppColors, isTablet: boolean) {
       ...flexRow,
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginTop: spacing.sm,
-      paddingTop: spacing.md,
+      marginTop: isTablet ? spacing.sm : spacing.xs,
+      paddingTop: isTablet ? spacing.md : spacing.xs + 2,
       paddingHorizontal: 0,
-      paddingBottom: spacing.md,
+      paddingBottom: isTablet ? spacing.sm : spacing.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
     },
@@ -809,8 +821,8 @@ function createStyles(c: AppColors, isTablet: boolean) {
     },
     checkoutIcons: {
       ...flexRow,
-      flexWrap: 'wrap',
-      alignItems: 'center',
+      flexWrap: 'nowrap',
+      alignItems: 'stretch',
       gap: spacing.xs,
     },
   });

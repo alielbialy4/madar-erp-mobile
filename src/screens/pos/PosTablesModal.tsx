@@ -82,12 +82,10 @@ const STATUS_FILTER_LABELS: Record<StatusKey, string> = {
 };
 
 function gridColumns(width: number): number {
-  if (width >= 1280) return 8;
-  if (width >= 1024) return 7;
-  if (width >= 768) return 6;
-  if (width >= 640) return 5;
-  if (width >= 480) return 4;
-  return 3;
+  if (width >= 1200) return 5;
+  if (width >= 960) return 4;
+  if (width >= 680) return 3;
+  return 2;
 }
 
 function isMergedSource(entry: unknown): entry is MergedTableSource {
@@ -622,21 +620,50 @@ export function PosTablesModal({
       <SafeAreaView style={s.overlay} edges={['top', 'bottom']}>
         <View style={s.headerCard}>
           <View style={s.headerTop}>
-            <Pressable onPress={onClose} style={s.backBtn} accessibilityLabel={tu('رجوع')}>
-              <AppIcon name={backArrowIcon()} size={20} color={c.text} />
-            </Pressable>
             <View style={s.headerIcon}>
               <AppIcon name="table-restaurant" size={22} color={c.accent} weight="duotone" />
             </View>
             <View style={s.headerText}>
-              <Text style={s.headerTitle}>الطاولات</Text>
+              <Text style={s.headerTitle}>خريطة الطاولات والصالات</Text>
               <Text style={s.headerSubtitle}>
-                {numberText(rootTables.length)} الكل
+                {numberText(counts.available)} متاحة · {numberText(counts.occupied)} مشغولة · الإجمالي {numberText(rootTables.length)}
                 {!isOnline ? ' · غير متصل' : ''}
               </Text>
             </View>
+            <Pressable
+              onPress={onClose}
+              style={s.closePillBtn}
+              accessibilityRole="button"
+              accessibilityLabel={tu('إغلاق')}
+            >
+              <AppIcon name="close" size={18} color={c.text} />
+              <Text style={s.closePillText}>إغلاق</Text>
+            </Pressable>
           </View>
-          {halls.length > 1 ? (
+          {halls.length > 1 && halls.length <= 8 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.hallPillsRow}>
+              {hallOptions.map((opt) => {
+                const active = hallFilter === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => setHallFilter(opt.value)}
+                    style={[s.hallPill, active && s.hallPillActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <AppIcon
+                      name={opt.value === 'all' ? 'apps' : 'store'}
+                      size={14}
+                      color={active ? c.accent : c.textMuted}
+                      weight={active ? 'duotone' : 'regular'}
+                    />
+                    <Text style={[s.hallPillText, active && s.hallPillTextActive]}>{opt.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : halls.length > 8 ? (
             <AppSelect label="الصالة" value={hallFilter} options={hallOptions} onChange={setHallFilter} variant="soft" />
           ) : null}
         </View>
@@ -765,6 +792,51 @@ function createStyles(c: AppColors) {
       gap: spacing.sm,
     },
     headerTop: { ...flexRow, alignItems: 'center', gap: spacing.sm },
+    closePillBtn: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 4,
+      height: 38,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
+    },
+    closePillText: {
+      fontSize: typography.small,
+      fontFamily: fonts.bold,
+      color: c.text,
+    },
+    hallPillsRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingTop: 2,
+    },
+    hallPill: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 6,
+      height: 34,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
+    },
+    hallPillActive: {
+      borderColor: c.softPrimaryBorder,
+      backgroundColor: c.softPrimary,
+    },
+    hallPillText: {
+      fontSize: typography.caption,
+      fontFamily: fonts.bold,
+      color: c.textMuted,
+    },
+    hallPillTextActive: {
+      color: c.accent,
+    },
     backBtn: {
       width: 40,
       height: 40,
@@ -833,17 +905,17 @@ function createStyles(c: AppColors) {
     filterChipLabel: { ...textStart, fontSize: typography.caption, fontFamily: fonts.bold, color: c.textMuted },
     filterChipLabelActive: { color: c.primaryForeground },
     filterChipCount: {
-      minWidth: 16,
-      height: 16,
-      paddingHorizontal: 4,
+      minWidth: 18,
+      height: 18,
+      paddingHorizontal: 5,
       borderRadius: radius.pill,
       backgroundColor: c.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    filterChipCountActive: { backgroundColor: `${c.primaryForeground}33` },
-    filterChipCountText: { fontSize: 9, fontFamily: fonts.bold, color: c.textMuted },
-    filterChipCountTextActive: { color: c.primaryForeground },
+    filterChipCountActive: { backgroundColor: c.accent },
+    filterChipCountText: { fontSize: 10, fontFamily: fonts.bold, color: c.textMuted },
+    filterChipCountTextActive: { color: c.onPrimary },
     loadingBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     loadingText: { fontSize: typography.small, fontFamily: fonts.medium, color: c.textMuted },
     emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl },

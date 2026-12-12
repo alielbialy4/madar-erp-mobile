@@ -565,8 +565,8 @@ export function PosPaymentModal({
           alignItems: 'center',
           gap: spacing.md,
           paddingHorizontal: spacing.lg,
-          paddingTop: spacing.md,
-          paddingBottom: spacing.md,
+          paddingTop: spacing.sm + 2,
+          paddingBottom: spacing.sm + 2,
           borderTopLeftRadius: radius.xl,
           borderTopRightRadius: radius.xl,
           borderBottomWidth: 1,
@@ -613,19 +613,21 @@ export function PosPaymentModal({
         body: { flex: 1, minHeight: 0, overflow: 'hidden' },
         bodyRow: { flex: 1, minHeight: 0, ...flexRow, alignItems: 'stretch' },
         asideCol: {
-          width: isWideLayout ? Math.min(360, modalWidth * 0.38) : undefined,
+          width: isWideLayout ? Math.min(420, modalWidth * 0.44) : undefined,
           flex: isWideLayout ? 0 : undefined,
           minHeight: 0,
+          borderStartWidth: isWideLayout ? 1 : 0,
+          borderStartColor: c.borderSubtle,
         },
         mainCol: { flex: 1, minWidth: 0, minHeight: 0 },
         scroll: { flex: 1, minHeight: 0 },
-        scrollContent: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.lg },
+        scrollContent: { padding: spacing.md, gap: spacing.sm + 2, paddingBottom: spacing.lg },
         footer: {
           flexShrink: 0,
           zIndex: 2,
-          gap: spacing.sm,
+          gap: spacing.xs + 2,
           paddingHorizontal: spacing.lg,
-          paddingTop: spacing.md,
+          paddingTop: spacing.sm + 2,
           paddingBottom: footerSafeBottom,
           borderTopWidth: 1,
           borderTopColor: c.borderSubtle,
@@ -678,7 +680,7 @@ export function PosPaymentModal({
         </>
       )}
       {!isDriverCod && requiresAccount ? (
-        <PosSheetSection label="حساب التحصيل">
+        <View style={s.sectionCard}>
           {accountsForMethod(paymentType).length === 0 ? (
             <Text style={s.errorText}>لا يوجد حساب نشط متاح لهذه الطريقة في الفرع الحالي.</Text>
           ) : (
@@ -701,7 +703,94 @@ export function PosPaymentModal({
               maxLength={255}
             />
           ) : null}
-        </PosSheetSection>
+        </View>
+      ) : null}
+      {paymentType === 'split' ? (
+        <View style={s.sectionCard}>
+          {accountsEmpty ? (
+            <Text style={s.errorText}>لا توجد حسابات دفع متاحة للدفع المقسم.</Text>
+          ) : (
+            <>
+              <View style={s.splitMeter}>
+                <View style={s.meterBox}>
+                  <Text style={[s.meterValue, s.meterDue]}>{money(amountDue)}</Text>
+                  <Text style={s.meterLabel}>المستحق</Text>
+                </View>
+                <View style={s.meterBox}>
+                  <Text style={[s.meterValue, s.meterPaid]}>{money(splitTotalPaid)}</Text>
+                  <Text style={s.meterLabel}>المدفوع</Text>
+                </View>
+                <View style={s.meterBox}>
+                  <Text style={[s.meterValue, s.meterRemain]}>{money(Math.max(0, amountDue - splitTotalPaid))}</Text>
+                  <Text style={s.meterLabel}>المتبقي</Text>
+                </View>
+              </View>
+              {splitMismatch && splitTotalPaid > 0 ? (
+                <View style={s.errorBanner}>
+                  <Text style={s.errorText}>فرق: {money(amountDue - splitTotalPaid)} — عدّل المبالغ</Text>
+                </View>
+              ) : null}
+              <View style={{ gap: spacing.xs + 2 }}>
+                {splitLines.map((item, index) => (
+                  <View key={index} style={s.lineCard}>
+                    <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
+                      <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.small, color: c.text }}>
+                        خط دفع {index + 1}
+                      </Text>
+                      {splitLines.length > 2 ? (
+                        <Pressable onPress={() => removeSplitLine(index)} hitSlop={8}>
+                          <AppIcon name="delete-outline" size={18} color={c.danger} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    <InputRow>
+                      <InputCol flex={1.15}>
+                        <AppSelect
+                          label="الطريقة"
+                          value={item.payment_method}
+                          onChange={(v) => updateSplitLine(index, 'payment_method', v)}
+                          options={paymentOptions
+                            .filter((option) => ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway', 'wallet'].includes(option.key))
+                            .map((option) => ({ label: option.label, value: option.key }))}
+                        />
+                      </InputCol>
+                      <InputCol flex={0.9}>
+                        <AppInput
+                          label="المبلغ"
+                          keyboardType="decimal-pad"
+                          value={item.amount}
+                          onChangeText={(v) => updateSplitLine(index, 'amount', v)}
+                          placeholder="0.00"
+                        />
+                      </InputCol>
+                    </InputRow>
+                    {['card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(item.payment_method) ? (
+                      <AppInput
+                        label="رقم المرجع (اختياري)"
+                        value={item.reference ?? ''}
+                        onChangeText={(v) => updateSplitLine(index, 'reference', v)}
+                        placeholder="مرجع العملية"
+                        maxLength={255}
+                      />
+                    ) : null}
+                    {item.payment_method !== 'wallet' ? (
+                      <AppSelect
+                        label="حساب الدفع"
+                        value={item.financial_account_id}
+                        onChange={(v) => updateSplitLine(index, 'financial_account_id', v)}
+                        options={accountsForMethod(item.payment_method).map((account) => ({
+                          label: [account.name, account.provider_name, account.masked_identifier].filter(Boolean).join(' · '),
+                          value: account.id,
+                        }))}
+                      />
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+              <AppButton title="إضافة خط دفع" variant="outline" size="sm" onPress={addSplitLine} fullWidth />
+            </>
+          )}
+        </View>
       ) : null}
       {walletText ? (
         <View style={s.walletBanner}>
@@ -709,7 +798,7 @@ export function PosPaymentModal({
         </View>
       ) : null}
       {hasCustomer || showPaidField ? (
-        <PosSheetSection label="نقاط ودفع">
+        <View style={s.sectionCard}>
           <InputRow>
             {hasCustomer ? (
               <InputCol>
@@ -817,7 +906,7 @@ export function PosPaymentModal({
               مبلغ الدفع الإلكتروني يجب أن يساوي المستحق ({money(cashDue)})
             </Text>
           ) : null}
-        </PosSheetSection>
+        </View>
       ) : null}
     </>
   );
@@ -1081,88 +1170,6 @@ export function PosPaymentModal({
                 <Text style={local.hint}>
                   الإجمالي بعد الزيادة: {money(layawayFinalTotal)} — المتبقي: {money(layawayRemaining)}
                 </Text>
-              </>
-            )}
-          </PosSheetSection>
-        ) : null}
-
-        {paymentType === 'split' ? (
-          <PosSheetSection label="الدفع المقسم">
-            {accountsEmpty ? (
-              <Text style={s.errorText}>لا توجد حسابات دفع متاحة للدفع المقسم.</Text>
-            ) : (
-              <>
-                <View style={s.splitMeter}>
-                  <View style={s.meterBox}>
-                    <Text style={[s.meterValue, s.meterDue]}>{money(amountDue)}</Text>
-                    <Text style={s.meterLabel}>المستحق</Text>
-                  </View>
-                  <View style={s.meterBox}>
-                    <Text style={[s.meterValue, s.meterPaid]}>{money(splitTotalPaid)}</Text>
-                    <Text style={s.meterLabel}>المدفوع</Text>
-                  </View>
-                  <View style={s.meterBox}>
-                    <Text style={[s.meterValue, s.meterRemain]}>{money(Math.max(0, amountDue - splitTotalPaid))}</Text>
-                    <Text style={s.meterLabel}>المتبقي</Text>
-                  </View>
-                </View>
-                {splitMismatch && splitTotalPaid > 0 ? (
-                  <View style={s.errorBanner}>
-                    <Text style={s.errorText}>فرق: {money(amountDue - splitTotalPaid)} — عدّل المبالغ</Text>
-                  </View>
-                ) : null}
-                <View style={{ gap: spacing.md }}>
-                  {splitLines.map((item, index) => (
-                    <View key={index} style={s.lineCard}>
-                      <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
-                        <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.body, color: c.text }}>
-                          خط دفع {index + 1}
-                        </Text>
-                        {splitLines.length > 2 ? (
-                          <Pressable onPress={() => removeSplitLine(index)} hitSlop={8}>
-                            <AppIcon name="delete-outline" size={20} color={c.danger} />
-                          </Pressable>
-                        ) : null}
-                      </View>
-                      <AppSelect
-                        label="طريقة الدفع"
-                        value={item.payment_method}
-                        onChange={(v) => updateSplitLine(index, 'payment_method', v)}
-                        options={paymentOptions
-                          .filter((option) => ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway', 'wallet'].includes(option.key))
-                          .map((option) => ({ label: option.label, value: option.key }))}
-                      />
-                      <AppInput
-                        label="المبلغ"
-                        keyboardType="decimal-pad"
-                        value={item.amount}
-                        onChangeText={(v) => updateSplitLine(index, 'amount', v)}
-                        placeholder="0.00"
-                      />
-                      {['card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(item.payment_method) ? (
-                        <AppInput
-                          label="رقم المرجع (اختياري)"
-                          value={item.reference ?? ''}
-                          onChangeText={(v) => updateSplitLine(index, 'reference', v)}
-                          placeholder="مرجع العملية"
-                          maxLength={255}
-                        />
-                      ) : null}
-                      {item.payment_method !== 'wallet' ? (
-                        <AppSelect
-                          label="حساب الدفع"
-                          value={item.financial_account_id}
-                          onChange={(v) => updateSplitLine(index, 'financial_account_id', v)}
-                          options={accountsForMethod(item.payment_method).map((account) => ({
-                            label: [account.name, account.provider_name, account.masked_identifier].filter(Boolean).join(' · '),
-                            value: account.id,
-                          }))}
-                        />
-                      ) : null}
-                    </View>
-                  ))}
-                </View>
-                <AppButton title="إضافة خط" variant="outline" onPress={addSplitLine} fullWidth />
               </>
             )}
           </PosSheetSection>

@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppBadge } from '@/components/ui';
+import { AppBadge, AppIcon } from '@/components/ui';
 import { flexRow, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
-import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useNetworkStore } from '@/store/networkStore';
 import { usePosStore } from '@/store/posStore';
@@ -32,37 +33,75 @@ export function OfflinePrintIndicators({ compact }: { compact?: boolean }) {
 
   if (!showOffline && !showSync && !showPrint) return null;
 
+  const hasError = syncCounts.failed > 0 || printFailed > 0 || Boolean(lastError);
+
   return (
-    <View style={[styles.wrap, compact && styles.compact, { backgroundColor: c.softWarning }]}>
-      {showOffline ? (
-        <Text style={[styles.line, { color: c.warning }, textStart]}>غير متصل — وضع نقطة البيع المحلي متاح عند وجود كتالوج مخزّن</Text>
-      ) : null}
-      {syncCounts.pending > 0 ? (
-        <Text style={[styles.line, { color: c.text }, textStart]}>مزامنة معلقة: {numberText(syncCounts.pending)}</Text>
-      ) : null}
-      {syncCounts.failed > 0 ? (
-        <View style={[flexRow, styles.row]}>
+    <View
+      style={[
+        styles.wrap,
+        compact && styles.compact,
+        {
+          backgroundColor: hasError ? c.softDanger : c.softWarning,
+          borderColor: hasError ? c.softDangerBorder : c.softWarningBorder,
+        },
+      ]}
+    >
+      <View style={styles.pillRow}>
+        <AppIcon
+          name={showOffline ? 'cloud-off' : 'print'}
+          size={15}
+          color={hasError ? c.danger : c.warning}
+          weight="duotone"
+        />
+        {showOffline ? (
+          <Text style={[styles.line, { color: c.warning }, textStart]} numberOfLines={1}>
+            غير متصل — وضع نقطة البيع المحلي نشط
+          </Text>
+        ) : null}
+        {syncCounts.pending > 0 ? (
+          <AppBadge label={`مزامنة معلقة: ${numberText(syncCounts.pending)}`} tone="warning" />
+        ) : null}
+        {syncCounts.failed > 0 ? (
           <AppBadge label={`فشلت المزامنة: ${numberText(syncCounts.failed)}`} tone="danger" />
-        </View>
-      ) : null}
-      {printPending > 0 ? (
-        <Text style={[styles.line, { color: c.text }, textStart]}>طباعة معلقة: {numberText(printPending)}</Text>
-      ) : null}
-      {printFailed > 0 ? (
-        <Text style={[styles.line, { color: c.danger }, textStart]}>فشلت الطباعة: {numberText(printFailed)} — يمكنك إعادة المحاولة</Text>
-      ) : null}
-      {lastError ? (
-        <Text style={[styles.line, { color: c.danger }, textStart]} numberOfLines={compact ? 1 : 3}>
-          {lastError}
-        </Text>
-      ) : null}
+        ) : null}
+        {printPending > 0 ? (
+          <AppBadge label={`طباعة معلقة: ${numberText(printPending)}`} tone="info" />
+        ) : null}
+        {printFailed > 0 ? (
+          <Text style={[styles.line, { color: c.danger }, textStart]} numberOfLines={1}>
+            طابور الطباعة: {numberText(printFailed)} مهمة فاشلة بانتظار إعادة المحاولة
+          </Text>
+        ) : null}
+        {lastError && printFailed === 0 ? (
+          <Text style={[styles.line, { color: c.danger }, textStart]} numberOfLines={1}>
+            {lastError}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.xs },
-  compact: { paddingVertical: spacing.xs },
-  line: { fontSize: typography.small, fontWeight: '700' },
-  row: { gap: spacing.sm, alignItems: 'center' },
+  wrap: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+  },
+  compact: {
+    marginTop: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  pillRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  line: {
+    fontSize: typography.caption,
+    fontFamily: fonts.bold,
+    flexShrink: 1,
+  },
 });

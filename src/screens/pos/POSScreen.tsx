@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppSectionHeader } from '@/components/ui';
+import { AppButton, AppIcon, AppSearchField, AppSectionHeader } from '@/components/ui';
 import { EntityRow } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppSkeletonPosCatalog, useAppDialog, useToast } from '@/components/feedback';
@@ -2378,26 +2378,46 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onSelect={handleVariantSelect}
       />
 
-      <AppBottomSheet visible={customerOpen} onClose={() => setCustomerOpen(false)}>
+      <AppBottomSheet
+        visible={customerOpen}
+        onClose={() => setCustomerOpen(false)}
+        title="اختيار عميل"
+        subtitle="ابحث بالاسم أو رقم الهاتف أو أضف عميلاً سريعاً للطلب الحالي"
+        size="form"
+        footer={
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <AppButton
+                title="بيع بدون عميل"
+                variant="secondary"
+                onPress={() => {
+                  setCustomer(null);
+                  setCustomerOpen(false);
+                }}
+                fullWidth
+              />
+            </View>
+            <View style={{ flex: 1.3 }}>
+              <AppButton
+                title="إضافة عميل سريع"
+                variant="primary"
+                leftIcon="person-add"
+                onPress={() => {
+                  setCustomerOpen(false);
+                  setQuickCustomerOpen(true);
+                }}
+                fullWidth
+              />
+            </View>
+          </View>
+        }
+      >
         <View style={styles.sheet}>
-          <AppSectionHeader title="اختيار عميل" />
-          <AppButton
-            title="إضافة عميل سريع"
-            variant="secondary"
-            onPress={() => {
-              setCustomerOpen(false);
-              setQuickCustomerOpen(true);
-            }}
-            fullWidth
-          />
           <PosCustomerList
             customers={customers}
-            onSelect={(c) => {
-              setCustomer(c);
-              setCustomerOpen(false);
-            }}
-            onClear={() => {
-              setCustomer(null);
+            selectedCustomerId={selectedCustomer?.id ?? null}
+            onSelect={(cust) => {
+              setCustomer(cust);
               setCustomerOpen(false);
             }}
           />
@@ -2521,25 +2541,64 @@ export function POSScreen({ navigation }: { navigation: any }) {
   );
 }
 
-function PosCustomerList({ customers, onSelect, onClear }: { customers: Customer[]; onSelect: (c: Customer) => void; onClear: () => void }) {
+function PosCustomerList({
+  customers,
+  selectedCustomerId,
+  onSelect,
+}: {
+  customers: Customer[];
+  selectedCustomerId?: string | number | null;
+  onSelect: (c: Customer) => void;
+}) {
   const tx = useTu();
-  const visibleCustomers = customers.slice(0, 80);
+  const c = useColors();
+  const [searchQuery, setSearchQuery] = useState('');
+  const visibleCustomers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return customers.slice(0, 80);
+    return customers
+      .filter((cust) => [cust.name, cust.phone].filter(Boolean).join(' ').toLowerCase().includes(q))
+      .slice(0, 80);
+  }, [customers, searchQuery]);
   return (
     <View style={{ gap: spacing.sm }}>
+      <AppSearchField
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="بحث بالاسم أو رقم الهاتف..."
+      />
       {visibleCustomers.length > 0 ? (
-        visibleCustomers.map((item) => (
-          <EntityRow
-            key={String(item.id)}
-            primary={item.name}
-            secondary={item.phone ?? undefined}
-            meta={item.wallet_balance != null ? `${tx('محفظة:')} ${money(item.wallet_balance)}` : undefined}
-            onPress={() => onSelect(item)}
-          />
-        ))
+        visibleCustomers.map((item) => {
+          const isSelected = selectedCustomerId != null && String(selectedCustomerId) === String(item.id);
+          return (
+            <EntityRow
+              key={String(item.id)}
+              primary={item.name}
+              secondary={item.phone ?? 'بدون هاتف مسجّل'}
+              meta={item.wallet_balance != null ? `${tx('محفظة:')} ${money(item.wallet_balance)}` : undefined}
+              fallback={
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: isSelected ? c.softPrimaryBorder : c.borderSubtle,
+                    backgroundColor: isSelected ? c.softPrimary : c.surfaceMuted,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppIcon name="person" size={18} color={isSelected ? c.accent : c.textMuted} weight="duotone" />
+                </View>
+              }
+              onPress={() => onSelect(item)}
+            />
+          );
+        })
       ) : (
-        <AppEmptyState title="لا يوجد عملاء في الكاش" />
+        <AppEmptyState title="لا يوجد عملاء مطابقون" message="جرّب اسماً آخر أو أضف عميلاً سريعاً." />
       )}
-      <AppButton title="بيع بدون عميل" variant="secondary" onPress={onClear} size="sm" fullWidth />
     </View>
   );
 }

@@ -15,6 +15,8 @@ import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { MetricBlock } from '@/components/madar';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
 type Props = {
@@ -139,24 +141,87 @@ export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props)
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose}>
-      <PosSheetHeader title="إغلاق جلسة نقطة البيع" />
-      <View style={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      size="form"
+      footer={
+        closedResult ? (
+          <AppButton title="تم" onPress={onClose} fullWidth />
+        ) : (
+          <View style={{ gap: spacing.xs }}>
+            <View style={{ ...flexRow, gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={busy} fullWidth />
+              </View>
+              {!isOtherCashierSession ? (
+                <View style={{ flex: 2 }}>
+                  <AppButton
+                    title="إغلاق الجلسة"
+                    loading={busy}
+                    disabled={pendingLocal > 0 || counted.trim() === ''}
+                    onPress={() => void close(false)}
+                    fullWidth
+                  />
+                </View>
+              ) : null}
+            </View>
+            {canForceClose && (isOtherCashierSession || pendingLocal > 0) ? (
+              <AppButton
+                title="إغلاق قسري (صلاحية المشرف)"
+                variant="danger"
+                loading={busy}
+                disabled={counted.trim() === '' || reason.trim().length < 3}
+                onPress={() => void close(true)}
+                fullWidth
+              />
+            ) : null}
+          </View>
+        )
+      }
+    >
+      <PosSheetHeader
+        title="إغلاق جلسة نقطة البيع"
+        subtitle={
+          canViewExpected && expected != null
+            ? 'أدخل النقد المعدود الفعلي لإغلاق جلسة الدرج ومطابقة الرصيد.'
+            : 'جرد أعمى — عدّ النقد الفعلي في الدرج وأدخله أدناه.'
+        }
+      />
+      <View style={{ gap: spacing.sm + 2, paddingTop: spacing.xs }}>
         {closedResult ? (
           <>
             <AppBanner tone="success" message="تم إغلاق جلسة الدرج بنجاح." />
-            <Text style={s.sheetSubtitle}>النقد المعدود: {money(closedResult.counted_cash ?? closedResult.closing_counted_cash ?? counted)}</Text>
-            <Text style={s.sheetSubtitle}>النقد المتوقع: {money(closedResult.expected_cash ?? closedResult.expected_cash_snapshot ?? 0)}</Text>
-            <Text style={s.sheetSubtitle}>الفرق: {money(closedResult.effective_variance ?? closedResult.variance ?? 0)}</Text>
-            <AppButton title="تم" onPress={onClose} />
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <MetricBlock
+                label="المعدود"
+                value={Number(closedResult.counted_cash ?? closedResult.closing_counted_cash ?? counted) || 0}
+                currency="ج.م"
+                level="C"
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+              <MetricBlock
+                label="المتوقع"
+                value={Number(closedResult.expected_cash ?? closedResult.expected_cash_snapshot ?? 0) || 0}
+                currency="ج.م"
+                level="C"
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+              <MetricBlock
+                label="الفرق"
+                value={Number(closedResult.effective_variance ?? closedResult.variance ?? 0) || 0}
+                currency="ج.م"
+                level="C"
+                tone={Math.abs(Number(closedResult.effective_variance ?? closedResult.variance ?? 0)) < 0.01 ? 'positive' : 'warning'}
+                style={{ flex: 1, minWidth: '30%' }}
+              />
+            </View>
           </>
         ) : (
           <>
             {canViewExpected && expected != null ? (
-              <Text style={s.sheetSubtitle}>المتوقع: {money(expected)}</Text>
-            ) : (
-              <Text style={s.sheetSubtitle}>جرد أعمى — عدّ النقد الفعلي في الدرج وأدخله أدناه.</Text>
-            )}
+              <MetricBlock label="النقد المتوقع في الدرج" value={Number(expected) || 0} currency="ج.م" level="C" tone="info" />
+            ) : null}
             {pendingLocal > 0 ? (
               <AppBanner tone="danger" message={`عمليات أوفلاين معلّقة: ${pendingLocal}. زامن الطلبات قبل الإغلاق العادي.`} />
             ) : null}
@@ -171,26 +236,10 @@ export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props)
               label={isOtherCashierSession ? 'سبب الإغلاق القسري *' : 'ملاحظة'}
               value={reason}
               onChangeText={setReason}
+              placeholder="ملاحظة اختيارية لتسوية الصندوق"
             />
             <Text style={s.sheetSubtitle}>إغلاق الجلسة تسوية فقط ولا يختلق تسوية درج فرع موحّدة.</Text>
             {error ? <AppBanner tone="danger" message={error} /> : null}
-            {!isOtherCashierSession ? (
-              <AppButton
-                title="إغلاق الجلسة"
-                loading={busy}
-                disabled={pendingLocal > 0 || counted.trim() === ''}
-                onPress={() => void close(false)}
-              />
-            ) : null}
-            {canForceClose && (isOtherCashierSession || pendingLocal > 0) ? (
-              <AppButton
-                title="إغلاق قسري (صلاحية المشرف)"
-                variant="danger"
-                loading={busy}
-                disabled={counted.trim() === '' || reason.trim().length < 3}
-                onPress={() => void close(true)}
-              />
-            ) : null}
           </>
         )}
       </View>

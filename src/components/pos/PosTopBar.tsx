@@ -134,17 +134,33 @@ export function PosTopBar({
 
   if (immersive) return null;
 
-  const formattedRegLabel = registerLabel
-    ? /^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(registerLabel.trim())
-      ? `#${registerLabel.trim().slice(0, 8)}`
-      : registerLabel.trim()
-    : null;
+  const isUuidLike = (val?: string | null) =>
+    Boolean(val && /^[0-9a-f]{8}-[0-9a-f-]{12,}$/i.test(val.trim()));
+
+  const formattedRegLabel =
+    registerLabel && !isUuidLike(registerLabel) ? registerLabel.trim() : null;
+
+  const formattedSessionLabel =
+    sessionLabel && !isUuidLike(sessionLabel)
+      ? sessionLabel.trim()
+      : sessionLabel
+        ? L('جلسة نشطة', 'Session active', 'Session active')
+        : null;
+
+  const compactSyncedLabel = useMemo(() => {
+    if (!lastSyncedLabel) return null;
+    if (width >= 560) return `${L('مزامنة', 'Sync', 'Sync')} ${lastSyncedLabel}`;
+    const timeMatch = lastSyncedLabel.match(/(\d{1,2}:\d{2}\s*(?:ص|م|AM|PM)?)/i);
+    return timeMatch
+      ? `${L('مزامنة', 'Sync', 'Sync')} ${timeMatch[1]}`
+      : null;
+  }, [L, lastSyncedLabel, width]);
 
   const metaParts = [
     cashierName,
-    formattedRegLabel ? `${L('نقطة', 'Reg', 'Caisse')} ${formattedRegLabel}` : null,
-    sessionLabel ? `${L('جلسة', 'Session', 'Session')} #${sessionLabel.slice(0, 8)}` : null,
-    lastSyncedLabel ? `${L('مزامنة', 'Sync', 'Sync')} ${lastSyncedLabel}` : null,
+    formattedRegLabel ? `${L('صندوق', 'Reg', 'Caisse')} ${formattedRegLabel}` : null,
+    formattedSessionLabel,
+    compactSyncedLabel,
   ].filter(Boolean);
 
   return (

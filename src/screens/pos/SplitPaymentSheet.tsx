@@ -87,7 +87,23 @@ export function SplitPaymentSheet({ visible, totalDue, financialAccounts, hasCus
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      size="wide"
+      footer={
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <AppButton title="إلغاء" variant="secondary" onPress={onClose} style={{ flex: 0.9 }} />
+          <AppButton title="إضافة خط" variant="outline" onPress={addLine} style={{ flex: 1 }} />
+          <AppButton
+            title="تأكيد التوزيع"
+            onPress={handleConfirm}
+            disabled={financialAccounts.length === 0 || mismatch || activeLines.length < 2}
+            style={{ flex: 1.4 }}
+          />
+        </View>
+      }
+    >
       <View style={s.root}>
         <PosSheetHeader title="دفع مقسم" subtitle="وزّع المبلغ على أكثر من طريقة دفع وخزنة" />
         <PosTotalHero label="المستحق" amount={money(totalDue)} hint={mismatch && totalPaid > 0 ? `فرق ${money(Math.abs(totalDue - totalPaid))}` : `متبقي ${money(remaining)}`} />
@@ -130,27 +146,33 @@ export function SplitPaymentSheet({ visible, totalDue, financialAccounts, hasCus
                   </Pressable>
                 ) : null}
               </View>
-              <AppSelect
-                label="طريقة الدفع"
-                value={item.payment_method}
-                onChange={(v) => updateLine(index, 'payment_method', v)}
-                options={[
-                  { label: 'نقدي', value: 'cash' },
-                  { label: 'بطاقة', value: 'card' },
-                  { label: 'محافظ إلكترونية', value: 'electronic_wallet' },
-                  { label: 'إنستا باي', value: 'instapay' },
-                  { label: 'تحويل بنكي', value: 'bank_transfer' },
-                  { label: 'بوابة دفع', value: 'payment_gateway' },
-                  ...(hasCustomer ? [{ label: 'محفظة', value: 'wallet' }] : []),
-                ]}
-              />
-              <AppInput
-                label="المبلغ"
-                keyboardType="decimal-pad"
-                value={item.amount}
-                onChangeText={(v) => updateLine(index, 'amount', v)}
-                placeholder="0.00"
-              />
+              <View style={{ ...flexRow, gap: spacing.sm, alignItems: 'flex-start' }}>
+                <View style={{ flex: 1.1 }}>
+                  <AppSelect
+                    label="طريقة الدفع"
+                    value={item.payment_method}
+                    onChange={(v) => updateLine(index, 'payment_method', v)}
+                    options={[
+                      { label: 'نقدي', value: 'cash' },
+                      { label: 'بطاقة', value: 'card' },
+                      { label: 'محافظ إلكترونية', value: 'electronic_wallet' },
+                      { label: 'إنستا باي', value: 'instapay' },
+                      { label: 'تحويل بنكي', value: 'bank_transfer' },
+                      { label: 'بوابة دفع', value: 'payment_gateway' },
+                      ...(hasCustomer ? [{ label: 'محفظة', value: 'wallet' }] : []),
+                    ]}
+                  />
+                </View>
+                <View style={{ flex: 0.9 }}>
+                  <AppInput
+                    label="المبلغ"
+                    keyboardType="decimal-pad"
+                    value={item.amount}
+                    onChangeText={(v) => updateLine(index, 'amount', v)}
+                    placeholder="0.00"
+                  />
+                </View>
+              </View>
               {item.payment_method !== 'wallet' ? (
                 <AppSelect
                   label="حساب الدفع"
@@ -173,19 +195,6 @@ export function SplitPaymentSheet({ visible, totalDue, financialAccounts, hasCus
             <Text style={s.errorText}>{error}</Text>
           </View>
         ) : null}
-
-        <View style={s.stickyFooter}>
-          <View style={[flexRow, { gap: spacing.sm }]}>
-            <AppButton title="إضافة خط" variant="secondary" onPress={addLine} style={{ flex: 1 }} />
-            <AppButton
-              title="تأكيد التوزيع"
-              onPress={handleConfirm}
-              disabled={financialAccounts.length === 0 || mismatch || activeLines.length < 2}
-              style={{ flex: 1 }}
-            />
-          </View>
-          <AppButton title="إلغاء" variant="ghost" onPress={onClose} fullWidth />
-        </View>
       </View>
     </AppBottomSheet>
   );

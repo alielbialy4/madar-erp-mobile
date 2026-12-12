@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppInput, AppSectionHeader } from '@/components/ui';
+import { AppButton, AppInput } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppLoadingState } from '@/components/feedback';
 import { PosCatalogPanel } from '@/components/pos/PosCatalogPanel';
@@ -223,10 +223,25 @@ export function WaiterOrderPickerSheet({
 
   return (
     <>
-      <AppBottomSheet visible={visible} onClose={onClose} size="wide">
-        <View style={{ gap: spacing.md, minHeight: Math.min(height * 0.78, 720) }}>
-          <AppSectionHeader title={title} />
-
+      <AppBottomSheet
+        visible={visible}
+        onClose={onClose}
+        title={title}
+        size="wide"
+        footer={
+          <View style={[flexRow, { gap: spacing.sm }]}>
+            <AppButton title="إلغاء" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
+            <AppButton
+              title={mode === 'create' ? 'إنشاء وإرسال للمطبخ' : 'إضافة للطلب'}
+              onPress={onSubmit}
+              loading={busy}
+              disabled={cart.length === 0}
+              style={{ flex: 2 }}
+            />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, minHeight: Math.min(height * 0.62, 560) }}>
           <View style={[flexRow, styles.tabs, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
             <Pressable
               onPress={() => setMobileTab('catalog')}
@@ -304,17 +319,6 @@ export function WaiterOrderPickerSheet({
               ) : null}
             </View>
           )}
-
-          <View style={[flexRow, { gap: spacing.sm }]}>
-            <AppButton title="إلغاء" variant="outline" onPress={onClose} style={{ flex: 1 }} />
-            <AppButton
-              title={mode === 'create' ? 'إنشاء وإرسال للمطبخ' : 'إضافة للطلب'}
-              onPress={onSubmit}
-              loading={busy}
-              disabled={cart.length === 0}
-              style={{ flex: 2 }}
-            />
-          </View>
         </View>
       </AppBottomSheet>
 

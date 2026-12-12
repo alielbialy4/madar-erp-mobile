@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppTextInput as TextInput } from '@/components/ui/AppTextInput';
@@ -8,9 +8,9 @@ import type { RefundPreview } from '@/api/pos';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { AppScreen, FormScreenLayout, ListScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppBadge, AppButton, AppDateRangePicker, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker, AppIcon, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { AppBanner, ConfirmDialog, AppLoadingState, AppErrorState, AppEmptyState, useToast } from '@/components/feedback';
-import { FinancialRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { FinancialRow, FinancialValue, MadarSection, MadarSurface } from '@/components/madar';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -20,6 +20,7 @@ import { normalizeApiError } from '@/utils/errors';
 import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
 import type { Sale } from '@/types/api';
 import { createUuid } from '@/utils/uuid';
@@ -144,7 +145,8 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
                 return (
                   <FinancialRow
                     key={`pick-sale-${sid || idx}`}
-                    primary={`فاتورة ${inv}`}
+                    primary={`فاتورة \u2066${inv}\u2069`}
+                    primaryNumberOfLines={1}
                     secondary={[cust, dt].filter(Boolean).join(' · ')}
                     amount={Number(row.total ?? row.grand_total ?? 0)}
                     currency="ج.م"
@@ -519,54 +521,78 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
     <FormScreenLayout
       title="استرداد جزئي"
       onBack={navigation.goBack}
-      heroTitle={`فاتورة #${sale.invoice_number ?? saleId}`}
-      heroSubtitle={`${sale.customer?.name ?? 'بيع مباشر'} · سير عمل رد مالي على خطوات`}
-      heroAmount={money(totalRefund)}
+      heroTitle={`فاتورة \u2066${sale.invoice_number ?? `#${saleId}`}\u2069`}
+      heroSubtitle={`${sale.customer?.name ?? 'بيع مباشر'} · ${paymentTypeLabel(sale.payment_type)} · الإجمالي الأصلي: ${money(sale.total ?? 0)}`}
       footer={
-        <AppButton
-          title={
-            !hasItems
-              ? 'اختر أصنافًا للاسترداد'
-              : usesDrawerSession && drawerBlocked
-                ? 'افتح جلسة درج أو اختر حسابًا بديلًا'
-                : `مراجعة رد ${money(totalRefund)}`
-          }
-          variant="danger"
-          onPress={openSubmitConfirm}
-          disabled={!hasItems || submitting || previewLoading || !currentRefundPreview || Boolean(previewError) || (usesDrawerSession && drawerBlocked)}
-          loading={submitting}
-          fullWidth
-        />
+        <View style={{ ...flexRow, gap: spacing.sm, flex: 1 }}>
+          <AppButton
+            title="إلغاء"
+            variant="secondary"
+            onPress={navigation.goBack}
+            disabled={submitting}
+            style={{ minWidth: 96 }}
+          />
+          <AppButton
+            title={
+              !hasItems
+                ? 'اختر أصنافًا للاسترداد'
+                : usesDrawerSession && drawerBlocked
+                  ? 'افتح جلسة درج أو اختر حسابًا بديلًا'
+                  : `مراجعة رد ${money(totalRefund)}`
+            }
+            variant="danger"
+            onPress={openSubmitConfirm}
+            disabled={!hasItems || submitting || previewLoading || !currentRefundPreview || Boolean(previewError) || (usesDrawerSession && drawerBlocked)}
+            loading={submitting}
+            style={{ flex: 1 }}
+          />
+        </View>
       }
     >
       {submitNotice ? (
         <AppBanner message={submitNotice.message} tone={submitNotice.tone} onDismiss={() => setSubmitNotice(null)} />
       ) : null}
 
-      <MadarSection title="الأثر المالي المتوقع">
-        <MetricBlock
-          label="مبلغ الاسترداد من معاينة الخادم"
-          value={money(totalRefund)}
-          hint={previewLoading ? 'جارٍ احتساب المبلغ من بيانات الفاتورة المحفوظة…' : hasItems ? 'يعاد الاحتساب عند تنفيذ الاسترداد' : 'اختر أصنافًا وكمية ليظهر الأثر'}
-          level="A"
-          tone={hasItems ? 'negative' : 'neutral'}
-        />
+      <MadarSurface style={{ gap: spacing.sm, backgroundColor: hasItems ? c.softDanger : c.surfaceMuted, borderColor: hasItems ? c.softDangerBorder : c.borderSubtle }}>
+        <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+            <View style={{ ...flexRow, alignItems: 'center', gap: 6 }}>
+              <AppIcon name="assignment-return" size={16} color={hasItems ? c.danger : c.textMuted} weight="duotone" />
+              <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.small, color: c.text }}>
+                الأثر المالي المتوقع للاسترداد
+              </Text>
+            </View>
+            <Text style={styles.sourceHint}>
+              {previewLoading
+                ? 'جارٍ احتساب المبلغ من الخادم…'
+                : hasItems
+                  ? 'تقدير مباشر من الخادم · إعادة الصنف للمخزون مستقلة لكل سطر'
+                  : 'حدّد الكميات المرتجعة أدناه لاحتساب مبلغ الاسترداد'}
+            </Text>
+          </View>
+          <FinancialValue
+            amount={totalRefund}
+            currency="ج.م"
+            level="large"
+            tone={hasItems ? 'negative' : 'muted'}
+          />
+        </View>
         {previewError ? <Text style={[styles.sourceHint, { color: c.danger }]}>{previewError}</Text> : null}
         {currentRefundPreview ? (
-          <View style={styles.itemDetails}>
-            <View style={styles.itemHeader}><Text style={styles.sourceHint}>ضريبة مرتجعة</Text><Text style={styles.sourceHint}>{money(currentRefundPreview.tax)}</Text></View>
-            <View style={styles.itemHeader}><Text style={styles.sourceHint}>رسوم توصيل مرتجعة</Text><Text style={styles.sourceHint}>{money(currentRefundPreview.delivery_fee)}</Text></View>
-            <View style={styles.itemHeader}><Text style={styles.sourceHint}>قيمة ولاء مستعادة ({currentRefundPreview.loyalty_points_restored} نقطة)</Text><Text style={styles.sourceHint}>{money(currentRefundPreview.loyalty_value_restored)}</Text></View>
-            <View style={styles.itemHeader}><Text style={styles.sourceHint}>رسوم خدمة محتفظ بها</Text><Text style={styles.sourceHint}>{money(currentRefundPreview.service_charge_retained)}</Text></View>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.borderSubtle }}>
+            <AppBadge label={`ضريبة مرتجعة: ${money(currentRefundPreview.tax)}`} tone="neutral" />
+            {Number(currentRefundPreview.delivery_fee ?? 0) > 0 ? (
+              <AppBadge label={`رسوم توصيل: ${money(currentRefundPreview.delivery_fee)}`} tone="neutral" />
+            ) : null}
+            {Number(currentRefundPreview.loyalty_points_restored ?? 0) > 0 ? (
+              <AppBadge label={`ولاء مستعاد: ${currentRefundPreview.loyalty_points_restored} نقطة`} tone="info" />
+            ) : null}
+            {Number(currentRefundPreview.service_charge_retained ?? 0) > 0 ? (
+              <AppBadge label={`خدمة محتفظ بها: ${money(currentRefundPreview.service_charge_retained)}`} tone="warning" />
+            ) : null}
           </View>
         ) : null}
-      </MadarSection>
-
-      <AppBanner
-        tone="warning"
-        icon="account-balance"
-        message="القيمة تقديرية. إعادة الصنف للمخزون اختيار مستقل لكل سطر."
-      />
+      </MadarSurface>
 
       <MadarSection title="١ · الأصناف والكميات">
         <FormSection
@@ -602,10 +628,15 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
                     <View style={styles.itemInfo}>
                       <Text style={styles.itemName}>{productName}</Text>
                       <Text style={styles.itemMeta}>
-                        {`السعر: ${money(unitPrice)}`}
+                        {`سعر الوحدة: ${money(unitPrice)}`}
                       </Text>
                     </View>
-                    <Text style={styles.itemTotal}>{money(line.quantity * unitPrice)}</Text>
+                    <FinancialValue
+                      amount={line.quantity * unitPrice}
+                      currency="ج.م"
+                      level="inline"
+                      tone={line.quantity > 0 ? 'negative' : 'muted'}
+                    />
                   </View>
                   <View style={styles.itemDetails}>
                     <Text style={styles.qtyInfo}>

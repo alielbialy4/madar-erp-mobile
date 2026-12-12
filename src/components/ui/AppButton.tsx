@@ -208,8 +208,60 @@ export function AppButton({
         ? typography.sectionTitle
         : typography.buttonLabel;
 
+  const flatStyle = StyleSheet.flatten(style);
+  const outerLayoutStyle: ViewStyle | undefined = flatStyle
+    ? {
+        ...(flatStyle.flex !== undefined ? { flex: flatStyle.flex } : {}),
+        ...(flatStyle.flexGrow !== undefined ? { flexGrow: flatStyle.flexGrow } : {}),
+        ...(flatStyle.flexShrink !== undefined ? { flexShrink: flatStyle.flexShrink } : {}),
+        ...(flatStyle.flexBasis !== undefined ? { flexBasis: flatStyle.flexBasis } : {}),
+        ...(flatStyle.width !== undefined ? { width: flatStyle.width } : {}),
+        ...(flatStyle.minWidth !== undefined ? { minWidth: flatStyle.minWidth } : {}),
+        ...(flatStyle.maxWidth !== undefined ? { maxWidth: flatStyle.maxWidth } : {}),
+        ...(flatStyle.alignSelf !== undefined ? { alignSelf: flatStyle.alignSelf } : {}),
+        ...(flatStyle.margin !== undefined ? { margin: flatStyle.margin } : {}),
+        ...(flatStyle.marginTop !== undefined ? { marginTop: flatStyle.marginTop } : {}),
+        ...(flatStyle.marginBottom !== undefined ? { marginBottom: flatStyle.marginBottom } : {}),
+        ...(flatStyle.marginLeft !== undefined ? { marginLeft: flatStyle.marginLeft } : {}),
+        ...(flatStyle.marginRight !== undefined ? { marginRight: flatStyle.marginRight } : {}),
+        ...(flatStyle.marginStart !== undefined ? { marginStart: flatStyle.marginStart } : {}),
+        ...(flatStyle.marginEnd !== undefined ? { marginEnd: flatStyle.marginEnd } : {}),
+        ...(flatStyle.marginHorizontal !== undefined ? { marginHorizontal: flatStyle.marginHorizontal } : {}),
+        ...(flatStyle.marginVertical !== undefined ? { marginVertical: flatStyle.marginVertical } : {}),
+      }
+    : undefined;
+  const shouldFillWrapperWidth = Boolean(
+    fullWidth ||
+      flatStyle?.flex !== undefined ||
+      (typeof flatStyle?.flexGrow === 'number' && flatStyle.flexGrow > 0) ||
+      flatStyle?.width !== undefined,
+  );
+  const innerVisualStyle: ViewStyle | undefined = flatStyle
+    ? (() => {
+        const {
+          flex: _flex,
+          flexGrow: _fg,
+          flexShrink: _fs,
+          flexBasis: _fb,
+          width: _w,
+          alignSelf: _as,
+          margin: _m,
+          marginTop: _mt,
+          marginBottom: _mb,
+          marginLeft: _ml,
+          marginRight: _mr,
+          marginStart: _ms,
+          marginEnd: _me,
+          marginHorizontal: _mh,
+          marginVertical: _mv,
+          ...rest
+        } = flatStyle;
+        return rest;
+      })()
+    : undefined;
+
   return (
-    <Animated.View style={[animatedStyle, fullWidth && styles.fullWidth]}>
+    <Animated.View style={[animatedStyle, fullWidth && styles.fullWidth, outerLayoutStyle]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={tu(accessibilityLabel ?? title)}
@@ -230,8 +282,8 @@ export function AppButton({
             borderWidth: borderColor === 'transparent' ? 0 : 1,
             opacity: pressed && !isDisabled ? 0.94 : 1,
           },
-          fullWidth && styles.fullWidth,
-          style,
+          shouldFillWrapperWidth && styles.fullWidth,
+          innerVisualStyle,
         ]}
       >
         <View style={[styles.contentRow, loading && styles.contentHidden]}>

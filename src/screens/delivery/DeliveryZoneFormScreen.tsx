@@ -1,17 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import { deliveryZonesAPI } from '@/api/deliveryZones';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms';
 import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppInput, AppSelect } from '@/components/ui';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
+import { spacing } from '@/constants/spacing';
 
 export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = route.params?.id as string | undefined;
+  const { width } = useWindowDimensions();
+  const twoCol = width >= 720;
   const branches = useBranchStore((s) => s.branches);
   const branch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -135,32 +139,59 @@ export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navi
     );
   }
 
+  const showBranchSelect = viewMode === 'global' || branchOptions.length > 1;
+
   return (
     <FormScreenLayout
       title={id ? 'تعديل منطقة' : 'منطقة جديدة'}
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      saveLabel={id ? 'حفظ التغييرات' : 'حفظ المنطقة'}
       onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
       onDelete={canManage && id ? () => setDeleteConfirm(true) : undefined}
+      heroTitle={id ? (name.trim() || 'تعديل منطقة التوصيل') : 'إضافة منطقة توصيل جديدة'}
+      heroSubtitle="تحديد النطاق الجغرافي ورسوم التوصيل الافتراضية المرتبطة بالفرع"
+      heroBadge={
+        <AppBadge
+          label={isActive ? 'منطقة نشطة' : 'منطقة معطلة'}
+          tone={isActive ? 'success' : 'warning'}
+          dot
+        />
+      }
     >
-      <FormSection title="بيانات المنطقة" icon="map">
+      <FormSection title="بيانات المنطقة والتسعير" subtitle="تُطبق رسوم المنطقة تلقائياً عند اختيارها في طلبات التوصيل" icon="map">
         {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
-        {viewMode === 'global' || branchOptions.length > 1 ? (
-          <AppSelect
-            label="الفرع *"
-            value={branchId || null}
-            onChange={(v) => setBranchId(v ?? '')}
-            options={branchOptions}
-            disabled={Boolean(id)}
-          />
-        ) : null}
-        <AppInput label="اسم المنطقة *" value={name} onChangeText={setName} />
-        <AppInput label="رسوم التوصيل" value={fee} onChangeText={setFee} keyboardType="decimal-pad" />
-        <AppInput label="ترتيب العرض" value={sortOrder} onChangeText={setSortOrder} keyboardType="number-pad" />
-        <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline />
-        <SwitchRow label="المنطقة نشطة" value={isActive} onValueChange={setIsActive} />
+        <View style={{ flexDirection: twoCol && showBranchSelect ? 'row' : 'column', gap: spacing.sm }}>
+          {showBranchSelect ? (
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الفرع *"
+                value={branchId || null}
+                onChange={(v) => setBranchId(v ?? '')}
+                options={branchOptions}
+                disabled={Boolean(id)}
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <AppInput label="اسم المنطقة *" value={name} onChangeText={setName} placeholder="مثال: وسط البلد / المعادي" />
+          </View>
+        </View>
+
+        <View style={{ flexDirection: twoCol ? 'row' : 'column', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppInput label="رسوم التوصيل (ج.م)" value={fee} onChangeText={setFee} keyboardType="decimal-pad" placeholder="0.00" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppInput label="ترتيب العرض" value={sortOrder} onChangeText={setSortOrder} keyboardType="number-pad" placeholder="0" />
+          </View>
+        </View>
+
+        <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline placeholder="حدود التغطية أو تعليمات التوصيل..." />
+        <SwitchRow label="المنطقة نشطة ومتاحة للاختيار في الطلبات" value={isActive} onValueChange={setIsActive} />
       </FormSection>
-      <ConfirmDialog visible={deleteConfirm} title="حذف المنطقة" message="حذف منطقة التوصيل؟" confirmLabel="حذف" onConfirm={() => void remove()} onCancel={() => setDeleteConfirm(false)} loading={busy} />
+      <ConfirmDialog visible={deleteConfirm} title="حذف المنطقة" message="هل تريد حذف منطقة التوصيل؟" confirmLabel="حذف" onConfirm={() => void remove()} onCancel={() => setDeleteConfirm(false)} loading={busy} />
     </FormScreenLayout>
   );
 }

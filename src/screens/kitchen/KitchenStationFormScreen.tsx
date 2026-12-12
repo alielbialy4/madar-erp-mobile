@@ -5,7 +5,7 @@ import { kitchenStationsAPI, type KitchenStationPayload } from '@/api/kitchenSta
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms';
 import { AppInlineAlert, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppButton, AppInput, AppSelect, AppText as Text } from '@/components/ui';
+import { AppButton, AppIcon, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { KITCHEN_STATION_COLOR_PRESETS } from '@/constants/colors';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -178,15 +178,19 @@ export function KitchenStationFormScreen({ route, navigation }: { navigation: an
 
   return (
     <FormScreenLayout
-      title={id ? 'تعديل محطة' : 'محطة جديدة'}
+      title={id ? 'تعديل محطة مطبخ' : 'محطة مطبخ جديدة'}
+      heroTitle={id ? `تعديل «${name || 'محطة المطبخ'}»` : 'إضافة محطة تحضير جديدة'}
+      heroSubtitle="اربط المحطة بشاشة KDS أو طابعة حرارية وحدد زمن التحضير المستهدف (SLA)."
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      saveLabel={id ? 'حفظ التغييرات' : 'إنشاء المحطة'}
       onSave={() => void save()}
       saveLoading={busy}
       onDelete={id ? () => setDeleteConfirm(true) : undefined}
     >
       {error ? <AppInlineAlert tone="danger" message={error} /> : null}
 
-      <FormSection title="بيانات المحطة" icon="kitchen">
+      <FormSection title="بيانات المحطة الأساسية" subtitle="الاسم والكود التعريفي ولون التمييز في شاشة KDS" icon="kitchen">
         {!id && viewMode === 'global' && branchOpts.length > 0 ? (
           <AppSelect
             label="الفرع *"
@@ -195,8 +199,14 @@ export function KitchenStationFormScreen({ route, navigation }: { navigation: an
             options={branchOpts}
           />
         ) : null}
-        <AppInput label="اسم المحطة" required value={name} onChangeText={setName} />
-        <AppInput label="الكود (اختياري)" value={code} onChangeText={setCode} />
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+          <View style={{ flex: 2, minWidth: 220 }}>
+            <AppInput label="اسم المحطة" required value={name} onChangeText={setName} placeholder="مثال: المشويات، البيتزا، البار..." />
+          </View>
+          <View style={{ flex: 1, minWidth: 160 }}>
+            <AppInput label="الكود (اختياري)" value={code} onChangeText={setCode} placeholder="GRILL-01" />
+          </View>
+        </View>
 
         <View style={{ gap: spacing.xs }}>
           <Text style={{ ...textStart, fontSize: typography.label, color: c.text }}>
@@ -212,14 +222,18 @@ export function KitchenStationFormScreen({ route, navigation }: { navigation: an
                   accessibilityLabel={preset.id}
                   onPress={() => setColor(selected ? '' : preset.hex)}
                   style={{
-                    width: 32,
-                    height: 32,
+                    width: 34,
+                    height: 34,
                     borderRadius: radius.pill,
                     backgroundColor: preset.hex,
                     borderWidth: selected ? 3 : 1,
                     borderColor: selected ? c.text : c.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
-                />
+                >
+                  {selected ? <AppIcon name="check" size={16} color={c.onPrimary} weight="bold" /> : null}
+                </Pressable>
               );
             })}
             {color ? (
@@ -227,34 +241,50 @@ export function KitchenStationFormScreen({ route, navigation }: { navigation: an
             ) : null}
           </View>
         </View>
+      </FormSection>
 
-        <AppInput label="اسم الطابعة (اختياري)" value={printerName} onChangeText={setPrinterName} />
-        <AppInput
-          label="مدة SLA (1–240 دقيقة)"
-          value={slaMinutes}
-          onChangeText={setSlaMinutes}
-          keyboardType="number-pad"
-          placeholder="15 (افتراضي)"
-        />
-        <AppInput
-          label="عدد النسخ (1-5)"
-          value={copiesCount}
-          onChangeText={setCopiesCount}
-          keyboardType="number-pad"
-        />
-        <AppInput
-          label="الترتيب"
-          value={sortOrder}
-          onChangeText={setSortOrder}
-          keyboardType="number-pad"
-        />
-        <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline />
+      <FormSection title="الطباعة وزمن التحضير (SLA)" subtitle="ربط الطابعة الحرارية وعدد النسخ وترتيب العرض" icon="print">
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+          <View style={{ flex: 1.4, minWidth: 220 }}>
+            <AppInput label="اسم الطابعة (اختياري)" value={printerName} onChangeText={setPrinterName} placeholder="اتركه فارغاً لمحطة شاشة KDS فقط" />
+          </View>
+          <View style={{ flex: 1, minWidth: 160 }}>
+            <AppInput
+              label="مدة SLA (1–240 دقيقة)"
+              value={slaMinutes}
+              onChangeText={setSlaMinutes}
+              keyboardType="number-pad"
+              placeholder="15 (افتراضي)"
+            />
+          </View>
+        </View>
+
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+          <View style={{ flex: 1, minWidth: 150 }}>
+            <AppInput
+              label="عدد النسخ (1-5)"
+              value={copiesCount}
+              onChangeText={setCopiesCount}
+              keyboardType="number-pad"
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: 150 }}>
+            <AppInput
+              label="ترتيب العرض"
+              value={sortOrder}
+              onChangeText={setSortOrder}
+              keyboardType="number-pad"
+            />
+          </View>
+        </View>
+
+        <AppInput label="ملاحظات المحطة (اختياري)" value={notes} onChangeText={setNotes} placeholder="وصف مختصر لوظيفة المحطة..." multiline />
         <SwitchRow
           label="طباعة تلقائية لتذاكر المحطة"
           value={autoPrintEnabled}
           onValueChange={setAutoPrintEnabled}
         />
-        <SwitchRow label="المحطة نشطة" value={isActive} onValueChange={setIsActive} />
+        <SwitchRow label="المحطة نشطة في شاشة المطبخ والتوجيه" value={isActive} onValueChange={setIsActive} />
       </FormSection>
       <ConfirmDialog
         visible={deleteConfirm}

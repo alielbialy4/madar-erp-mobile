@@ -5,7 +5,7 @@ import { customersAPI } from '@/api/customers';
 import { shiftsAPI } from '@/api/shifts';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { AppButton, AppChip, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { SaleInvoiceCard } from '@/components/sales/SaleInvoiceCard';
 import { SaleDetail } from '@/screens/sales/SaleDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -138,7 +138,7 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
             const cashier = (row.user as { name?: string } | undefined)?.name ?? '';
             const opened = row.opened_at ? dateText(String(row.opened_at)) : '';
             return {
-              label: [id ? `#${id.slice(0, 8)}` : 'وردية', cashier, opened].filter(Boolean).join(' · '),
+              label: [id ? `\u2066#${id.slice(0, 8)}\u2069` : 'وردية', cashier, opened].filter(Boolean).join(' · '),
               value: id,
             };
           }),
@@ -233,30 +233,45 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
       title="المبيعات"
       subtitle="فواتير، حالات الدفع، وتفاصيل العملاء"
       noHeader
+      commandsInlineOnPhone
       searchValue={query}
       onSearchChange={setQuery}
       searchPlaceholder="بحث برقم الفاتورة أو العميل..."
       onRefresh={refresh}
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
+      filters={
+        <View style={{ ...flexRow, alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs }}>
+          {[
+            { label: 'الكل', value: '' },
+            { label: 'مكتمل', value: 'completed' },
+            { label: 'معلق', value: 'pending' },
+            { label: 'مسترد', value: 'refunded' },
+          ].map((pill) => (
+            <AppChip
+              key={pill.value || 'all'}
+              label={pill.label}
+              active={statusFilter === pill.value}
+              onPress={() => setStatusFilter(pill.value)}
+            />
+          ))}
+          <AppButton
+            title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
+            size="sm"
+            leftIcon="tune"
+            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {activeFilterCount > 0 ? (
+            <AppButton title="مسح" size="sm" variant="ghost" onPress={clearFilters} />
+          ) : null}
+        </View>
+      }
       hero={{
         eyebrow: 'الإيرادات',
         title: 'المبيعات',
         subtitle: 'فواتير، حالات الدفع، وتفاصيل العملاء',
         stats: heroStats,
-        actions: (
-          <View style={{ ...flexRow, gap: spacing.xs }}>
-            <AppButton
-              title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
-              size="sm"
-              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
-              onPress={() => setFiltersOpen(true)}
-            />
-            {activeFilterCount > 0 ? (
-              <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
-            ) : null}
-          </View>
-        ),
         compact: true,
       }}
     >
@@ -299,8 +314,19 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
         }
       />
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية الفواتير" size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية الفواتير"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق الفلاتر" onPress={() => setFiltersOpen(false)} style={{ flex: 2 }} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
           {isGlobalView ? (
             <AppSelect label="الفرع" value={branchFilterId} options={branchOpts} onChange={setBranchFilterId} />
           ) : null}
@@ -321,10 +347,6 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
               setToDate(to);
             }}
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
-            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
-          </View>
         </View>
       </AppBottomSheet>
     </ListScreenLayout>

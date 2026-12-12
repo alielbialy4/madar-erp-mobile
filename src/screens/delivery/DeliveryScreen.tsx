@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { ListParams } from '@/types/api';
 import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
-import { AppButton, AppChip, AppDateRangePicker, AppSegmentedControl, AppSelect } from '@/components/ui';
+import { AppButton, AppChip, AppDateRangePicker, AppIcon, AppSegmentedControl, AppSelect } from '@/components/ui';
 import { OperationalRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
+import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useListResource } from '@/hooks/useListResource';
@@ -21,7 +22,7 @@ import { extractArray } from '@/utils/data';
 import { deliveryStatusLabel, deliveryStatusTone } from '@/utils/deliveryStatus';
 import { asText, dateText, money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 
 type DeliveryView = 'active' | 'history';
 
@@ -58,6 +59,7 @@ const HISTORY_SORT_OPTS = [
 ];
 
 export function DeliveryScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -214,40 +216,39 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
         title="متابعة التوصيل"
         subtitle="تشغيل حي، تحصيل، وسجل التسليم"
         noHeader
+        commandsInlineOnPhone
         searchValue={query}
         onSearchChange={setQuery}
         searchPlaceholder="فاتورة، عميل، هاتف أو عنوان..."
         onRefresh={refreshActiveView}
         refreshing={view === 'active' ? trackingRefreshing : historyList.refreshing}
         filters={
-          <View style={[flexRow, { gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }]}>
-            <View style={{ minWidth: 210 }}>
+          <View style={[flexRow, { gap: spacing.xs, flexWrap: 'wrap', alignItems: 'center' }]}>
+            <View style={{ minWidth: 196 }}>
               <AppSegmentedControl
                 value={view}
                 onChange={setDeliveryView}
                 options={[
-                  { label: `النشط ${numberText(summary?.active_total ?? 0)}`, value: 'active' },
+                  { label: `النشط (${numberText(summary?.active_total ?? 0)})`, value: 'active' },
                   { label: 'السجل', value: 'history' },
                 ]}
               />
             </View>
-            <View style={[flexRow, { gap: spacing.xs, flexWrap: 'wrap', alignItems: 'center' }]}>
-              <AppButton
-                title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
-                size="sm"
-                leftIcon="filter-list"
-                variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
-                onPress={() => setFiltersOpen(true)}
-              />
-              <AppChip
-                label="بدون مندوب"
-                active={unassignedOnly}
-                onPress={() => setUnassignedOnly((v) => !v)}
-              />
-              {activeFilterCount > 0 || query.trim() ? (
-                <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
-              ) : null}
-            </View>
+            <AppChip
+              label="بدون مندوب"
+              active={unassignedOnly}
+              onPress={() => setUnassignedOnly((v) => !v)}
+            />
+            <AppButton
+              title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+              size="sm"
+              leftIcon="filter-list"
+              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+              onPress={() => setFiltersOpen(true)}
+            />
+            {activeFilterCount > 0 || query.trim() ? (
+              <AppButton title="مسح" size="sm" variant="ghost" onPress={clearFilters} />
+            ) : null}
           </View>
         }
         hero={{
@@ -289,9 +290,45 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
             const collection = item.collection_method === 'driver' && Number(item.amount_to_collect ?? 0) > 0
               ? `تحصيل ${money(item.amount_to_collect ?? 0)}`
               : null;
+            const tone = deliveryStatusTone(item.status);
+            const iconBg =
+              tone === 'success'
+                ? c.softSuccess
+                : tone === 'danger'
+                  ? c.softDanger
+                  : tone === 'warning'
+                    ? c.softWarning
+                    : c.softPrimary;
+            const iconBorder =
+              tone === 'success'
+                ? c.softSuccessBorder
+                : tone === 'danger'
+                  ? c.softDangerBorder
+                  : tone === 'warning'
+                    ? c.softWarningBorder
+                    : c.softPrimaryBorder;
+            const iconColor =
+              tone === 'success'
+                ? c.success
+                : tone === 'danger'
+                  ? c.danger
+                  : tone === 'warning'
+                    ? c.warning
+                    : c.primary;
+            const invoiceLabel = asText(item.sale?.invoice_number ?? item.sale_id ?? item.id);
             return (
               <OperationalRow
-                primary={`فاتورة ${asText(item.sale?.invoice_number ?? item.sale_id ?? item.id)}`}
+                leading={
+                  <View
+                    style={[
+                      styles.iconWell,
+                      { backgroundColor: iconBg, borderColor: iconBorder },
+                    ]}
+                  >
+                    <AppIcon name="local-shipping" size={18} color={iconColor} weight="duotone" />
+                  </View>
+                }
+                primary={`فاتورة \u2066${invoiceLabel}\u2069`}
                 secondary={`${customer} · ${driver}`}
                 meta={[
                   zone,
@@ -302,7 +339,7 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
                 amount={item.sale?.total ?? item.amount_to_collect ?? item.delivery_fee ?? 0}
                 currency="ج.م"
                 statusLabel={deliveryStatusLabel(item.status)}
-                statusTone={deliveryStatusTone(item.status)}
+                statusTone={tone}
                 onPress={() => navigation.navigate('DeliveryDetail', { id: String(item.id) })}
               />
             );
@@ -310,8 +347,19 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
         />
       </ListScreenLayout>
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية طلبات التوصيل" size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية طلبات التوصيل"
+        size="form"
+        footer={
+          <View style={[flexRow, { gap: spacing.sm }]}>
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 2 }} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           {isGlobalView ? (
             <AppSelect
               label="الفرع"
@@ -376,10 +424,6 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
               setToDate(to);
             }}
           />
-          <View style={[flexRow, { gap: spacing.sm }]}>
-            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
-            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
-          </View>
         </View>
       </AppBottomSheet>
     </>
@@ -388,4 +432,12 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
 
 const styles = StyleSheet.create({
   filters: { gap: spacing.sm },
+  iconWell: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

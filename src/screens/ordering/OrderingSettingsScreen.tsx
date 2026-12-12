@@ -18,7 +18,7 @@ import {
 } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { FormSection, SwitchRow } from '@/components/forms';
-import { DenseRow, EntityRow, MadarSection, MadarSurface } from '@/components/madar';
+import { DenseRow, EntityRow, FinancialValue, MadarSection, MadarSurface } from '@/components/madar';
 import {
   AppBanner,
   AppErrorState,
@@ -388,8 +388,28 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
 
   return (
     <FormScreenLayout
-      title={tx('إعدادات الطلب الذاتي QR')}
+      title={tx('إعدادات الطلب الذاتي')}
+      heroTitle={tx('بوابة الطلب الذاتي ورموز QR')}
+      heroSubtitle={tx('تخصيص قنوات الطلب والهوية البصرية وإصدار رموز QR للطاولات والاستلام والتوصيل.')}
+      heroBadge={
+        <AppBadge
+          label={isPublished ? tx('القائمة منشورة') : tx('مسودة غير منشورة')}
+          tone={isPublished ? 'success' : 'warning'}
+          dot
+        />
+      }
+      actions={
+        <AppButton
+          title={tx('معاينة القائمة الحية')}
+          variant="secondary"
+          size="sm"
+          leftIcon="visibility"
+          loading={previewBusy}
+          onPress={() => void handleOpenPreview()}
+        />
+      }
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
       saveLabel={tx('حفظ الإعدادات')}
       onSave={() => void handleSave()}
       saveLoading={saving}
@@ -403,28 +423,27 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
       ) : null}
 
       {branches.length > 0 ? (
-        <FormSection title={tx('نطاق الإعدادات')} icon="settings">
-          <AppSelect
-            label={tx('الفرع')}
-            value={workspaceBranchId}
-            onChange={setWorkspaceBranchId}
-            options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
-          />
-          <AppSegmentedControl
-            value={scope}
-            onChange={(v) => setScope(v as 'branch' | 'tenant')}
-            options={[
-              { value: 'branch', label: tx('الفرع المختار') },
-              { value: 'tenant', label: tx('افتراضي المنشأة') },
-            ]}
-          />
-          <AppButton
-            title={tx('معاينة القائمة الحية')}
-            variant="secondary"
-            size="sm"
-            loading={previewBusy}
-            onPress={() => void handleOpenPreview()}
-          />
+        <FormSection title={tx('نطاق الإعدادات')} subtitle={tx('حدد الفرع ونطاق تطبيق الإعدادات الحالية')} icon="settings">
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1.2, minWidth: 220 }}>
+              <AppSelect
+                label={tx('الفرع')}
+                value={workspaceBranchId}
+                onChange={setWorkspaceBranchId}
+                options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
+              />
+            </View>
+            <View style={{ flex: 1, minWidth: 220 }}>
+              <AppSegmentedControl
+                value={scope}
+                onChange={(v) => setScope(v as 'branch' | 'tenant')}
+                options={[
+                  { value: 'branch', label: tx('الفرع المختار') },
+                  { value: 'tenant', label: tx('افتراضي المنشأة') },
+                ]}
+              />
+            </View>
+          </View>
         </FormSection>
       ) : null}
 
@@ -433,7 +452,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
 
       {!loading && !error ? (
         <>
-          <FormSection title={tx('القنوات والنشر')} icon="storefront">
+          <FormSection title={tx('القنوات والنشر')} subtitle={tx('تفعيل القنوات المتاحة للعملاء عبر القائمة الرقمية')} icon="storefront">
             <SwitchRow
               label={tx('تفعيل القائمة العامة (منشور)')}
               value={isPublished}
@@ -463,8 +482,8 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
               />
             ) : null}
             {deliveryEnabled ? (
-              <View style={{ ...flexRow, gap: spacing.sm }}>
-                <View style={{ flex: 1 }}>
+              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+                <View style={{ flex: 1, minWidth: 180 }}>
                   <AppInput
                     label={tx('مدة تجهيز التوصيل (دقيقة)')}
                     value={deliveryPrepMinutes}
@@ -472,7 +491,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                     keyboardType="number-pad"
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 180 }}>
                   <AppInput
                     label={tx('الحد الأدنى للتوصيل')}
                     value={deliveryMinOrder}
@@ -484,25 +503,37 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
             ) : null}
           </FormSection>
 
-          <FormSection title={tx('الهوية والعلامة التجارية')} icon="palette">
-            <AppInput
-              label={tx('اسم العلامة بالعربية')}
-              value={displayNameAr}
-              onChangeText={setDisplayNameAr}
-            />
-            <AppInput
-              label={tx('اسم العلامة بالإنجليزية')}
-              value={displayNameEn}
-              onChangeText={setDisplayNameEn}
-            />
-            <AppInput label={tx('الشعار النصي')} value={slogan} onChangeText={setSlogan} />
-            <AppInput
-              label={tx('لون العلامة الرئيسي (Hex)')}
-              value={primaryColor}
-              onChangeText={setPrimaryColor}
-              placeholder="Hex RGB"
-            />
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+          <FormSection title={tx('الهوية والعلامة التجارية')} subtitle={tx('الاسم والشعار والألوان المعروضة للعميل')} icon="palette">
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+              <View style={{ flex: 1, minWidth: 220 }}>
+                <AppInput
+                  label={tx('اسم العلامة بالعربية')}
+                  value={displayNameAr}
+                  onChangeText={setDisplayNameAr}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 220 }}>
+                <AppInput
+                  label={tx('اسم العلامة بالإنجليزية')}
+                  value={displayNameEn}
+                  onChangeText={setDisplayNameEn}
+                />
+              </View>
+            </View>
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+              <View style={{ flex: 1.4, minWidth: 220 }}>
+                <AppInput label={tx('الشعار النصي')} value={slogan} onChangeText={setSlogan} />
+              </View>
+              <View style={{ flex: 1, minWidth: 180 }}>
+                <AppInput
+                  label={tx('لون العلامة الرئيسي (Hex)')}
+                  value={primaryColor}
+                  onChangeText={setPrimaryColor}
+                  placeholder="Hex RGB"
+                />
+              </View>
+            </View>
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' }}>
               {TENANT_THEME_PRESETS.slice(0, 8).map((preset) => {
                 const selected = primaryColor.toLowerCase() === preset.hex.toLowerCase();
                 return (
@@ -512,14 +543,18 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                     accessibilityLabel={preset.hex}
                     onPress={() => setPrimaryColor(preset.hex)}
                     style={{
-                      width: 30,
-                      height: 30,
+                      width: 32,
+                      height: 32,
                       borderRadius: radius.pill,
                       backgroundColor: preset.hex,
                       borderWidth: selected ? 3 : 1,
                       borderColor: selected ? c.text : c.border,
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
-                  />
+                  >
+                    {selected ? <AppIcon name="check" size={15} color={c.onPrimary} weight="bold" /> : null}
+                  </Pressable>
                 );
               })}
             </View>
@@ -528,12 +563,14 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                 title={pickedLogo ? `${tx('شعار جديد')}: ${pickedLogo.name}` : logoUrl ? tx('تغيير الشعار') : tx('رفع الشعار')}
                 variant="secondary"
                 size="sm"
+                leftIcon="image"
                 onPress={() => void pickImageAsset('logo')}
               />
               <AppButton
                 title={pickedCover ? `${tx('غلاف جديد')}: ${pickedCover.name}` : coverUrl ? tx('تغيير صورة الغلاف') : tx('رفع صورة الغلاف')}
                 variant="secondary"
                 size="sm"
+                leftIcon="panorama"
                 onPress={() => void pickImageAsset('cover')}
               />
             </View>
@@ -546,7 +583,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                   <DenseRow
                     key={cat.id}
                     primary={cat.name}
-                    secondary={`#${idx + 1}`}
+                    secondary={`\u2066\u200E#${idx + 1}\u2069`}
                     showDivider={idx < orderedCategories.length - 1}
                     trailing={
                       <View style={{ ...flexRow, gap: 4 }}>
@@ -554,7 +591,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                           accessibilityRole="button"
                           disabled={idx === 0}
                           onPress={() => moveCategory(cat.id, -1)}
-                          style={{ opacity: idx === 0 ? 0.3 : 1, padding: 4 }}
+                          style={{ opacity: idx === 0 ? 0.3 : 1, padding: 6 }}
                         >
                           <AppIcon name="arrow-upward" size={18} color={c.text} />
                         </Pressable>
@@ -562,7 +599,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                           accessibilityRole="button"
                           disabled={idx === orderedCategories.length - 1}
                           onPress={() => moveCategory(cat.id, 1)}
-                          style={{ opacity: idx === orderedCategories.length - 1 ? 0.3 : 1, padding: 4 }}
+                          style={{ opacity: idx === orderedCategories.length - 1 ? 0.3 : 1, padding: 6 }}
                         >
                           <AppIcon name="arrow-downward" size={18} color={c.text} />
                         </Pressable>
@@ -586,34 +623,43 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                   { value: 'delivery', label: tx('توصيل') },
                 ]}
               />
-              {tokenChannel === 'dine_in' ? (
-                <AppSelect
-                  label={tx('الطاولة')}
-                  value={selectedTableId}
-                  onChange={setSelectedTableId}
-                  options={[
-                    { label: tx('اختر الطاولة'), value: '' },
-                    ...tables.map((t) => ({ label: t.name || `#${t.number}`, value: String(t.id) })),
-                  ]}
-                />
-              ) : null}
-              <AppInput
-                label={tx('وصف اختياري')}
-                value={tokenLabel}
-                onChangeText={setTokenLabel}
-                placeholder={tx('مثال: مدخل الصالة')}
-              />
+              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+                {tokenChannel === 'dine_in' ? (
+                  <View style={{ flex: 1, minWidth: 200 }}>
+                    <AppSelect
+                      label={tx('الطاولة')}
+                      value={selectedTableId}
+                      onChange={setSelectedTableId}
+                      options={[
+                        { label: tx('اختر الطاولة'), value: '' },
+                        ...tables.map((t) => ({ label: t.name || `\u2066\u200E#${t.number}\u2069`, value: String(t.id) })),
+                      ]}
+                    />
+                  </View>
+                ) : null}
+                <View style={{ flex: 1.2, minWidth: 220 }}>
+                  <AppInput
+                    label={tx('وصف اختياري')}
+                    value={tokenLabel}
+                    onChangeText={setTokenLabel}
+                    placeholder={tx('مثال: مدخل الصالة')}
+                  />
+                </View>
+              </View>
               {!selectedChannelEnabled ? (
                 <Text style={{ ...textStart, color: c.warning, fontSize: 12 }}>
                   {tx('فعّل هذه القناة واحفظ الإعدادات أولاً قبل إصدار رمز QR لها.')}
                 </Text>
               ) : null}
-              <AppButton
-                title={tx('إصدار رمز QR')}
-                loading={tokenBusy}
-                disabled={!canManageOrdering || !selectedChannelEnabled}
-                onPress={() => void handleIssueToken()}
-              />
+              <View style={{ alignSelf: 'flex-start' }}>
+                <AppButton
+                  title={tx('إصدار رمز QR جديد')}
+                  leftIcon="qr-code-2"
+                  loading={tokenBusy}
+                  disabled={!canManageOrdering || !selectedChannelEnabled}
+                  onPress={() => void handleIssueToken()}
+                />
+              </View>
 
               {issuedShareText ? (
                 <MadarSurface style={{ gap: spacing.xs }}>
@@ -688,8 +734,8 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                           onPress={() => void handleRegenerate(tok)}
                         />
                         <AppButton
-                          title={tx('إلغاء')}
-                          variant="danger"
+                          title={tx('إلغاء الرمز')}
+                          variant="dangerGhost"
                           size="sm"
                           disabled={tokenBusy}
                           onPress={() => setRevokeTarget(tok)}
@@ -748,7 +794,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: any }) {
                             key={String(p.id ?? pIdx)}
                             primary={String(p.name ?? 'صنف')}
                             secondary={p.description ? String(p.description) : undefined}
-                            trailing={<AppBadge label={money(p.price ?? p.selling_price ?? 0)} tone="info" />}
+                            trailing={<FinancialValue amount={Number(p.price ?? p.selling_price ?? 0)} currency="ج.م" level="inline" />}
                             showDivider={pIdx < prods.length - 1}
                           />
                         ))

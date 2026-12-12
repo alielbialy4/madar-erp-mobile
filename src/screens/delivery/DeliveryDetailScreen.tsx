@@ -1,12 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { deliveriesAPI } from '@/api/deliveries';
 import { driversAPI } from '@/api/drivers';
 import { AppBottomSheet, DetailScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import { AppBanner, ConfirmDialog } from '@/components/feedback';
-import { AppBadge, AppButton, AppInput, AppSelect, AppSwitch } from '@/components/ui';
-import { DenseRow, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
+import { AppBadge, AppButton, AppIcon, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import {
+  DenseRow,
+  DocumentHeader,
+  FinancialRow,
+  MadarSection,
+  MadarSurface,
+  QuickActionBar,
+} from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { DELIVERY_NEXT_STATUS, deliveryStatusLabel, deliveryStatusTone } from '@/utils/deliveryStatus';
 import { extractArray } from '@/utils/data';
@@ -14,8 +21,9 @@ import { asText, dateText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
+import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
-import { flexRow, textStart } from '@/constants/layout';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { typography } from '@/constants/typography';
 
 type DeliveryDocument = Record<string, unknown>;
@@ -46,6 +54,8 @@ function collectionStatusLabel(value: unknown): string {
 
 export function DeliveryDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = String(route.params?.id ?? '');
+  const { width } = useWindowDimensions();
+  const twoCol = width >= 880;
   const { can } = usePermissions();
   const c = useColors();
   const canManageDeliveries = can(['manage_deliveries', 'access_admin_routes']);
@@ -66,19 +76,87 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
   const [waiverConfirmed, setWaiverConfirmed] = useState(false);
 
   const styles = useMemo(() => StyleSheet.create({
-    actionGroup: { gap: spacing.sm },
-    actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    actionButton: { flexGrow: 1, minWidth: 150 },
-    statusBand: {
-      padding: spacing.md,
-      borderRadius: radius.md,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
-      backgroundColor: c.surface,
+    actionGroup: { ...flexRow, gap: spacing.sm },
+    actionGrid: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+    actionButton: { flexGrow: 1, minWidth: 160 },
+    heroCard: {
+      gap: spacing.md,
+      borderRadius: radius.card,
+    },
+    heroDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.borderSubtle,
+      paddingTop: spacing.sm,
+    },
+    splitGrid: {
+      flexDirection: twoCol ? 'row' : 'column',
+      alignItems: 'stretch',
+      gap: spacing.md,
+    },
+    splitCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    metaGrid: {
+      ...flexRow,
+      flexWrap: 'wrap',
       gap: spacing.sm,
     },
+    metaCell: {
+      flexGrow: 1,
+      flexBasis: '46%',
+      minWidth: 140,
+      padding: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
+      gap: 2,
+    },
+    metaCellWide: {
+      flexBasis: '100%',
+    },
+    metaLabel: {
+      ...textStart,
+      fontFamily: fonts.medium,
+      fontSize: typography.caption,
+      color: c.textMuted,
+    },
+    metaValue: {
+      ...textStart,
+      fontFamily: fonts.bold,
+      fontSize: typography.small,
+      color: c.text,
+    },
+    qtyBadge: {
+      minWidth: 34,
+      height: 28,
+      paddingHorizontal: spacing.xs,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: c.softPrimaryBorder,
+      backgroundColor: c.softPrimary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    qtyBadgeText: {
+      ...textLtr,
+      fontFamily: fonts.extraBold,
+      fontSize: typography.caption,
+      color: c.primary,
+    },
+    timelineDot: {
+      width: 30,
+      height: 30,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: c.softSuccessBorder,
+      backgroundColor: c.softSuccess,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     hint: { ...textStart, color: c.textMuted, fontSize: typography.small, lineHeight: 21 },
-  }), [c]);
+  }), [c, twoCol]);
 
   const loader = useCallback(() => deliveriesAPI.getById(id) as never, [id]);
 
@@ -214,38 +292,8 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
       title="تفاصيل التوصيل"
       onBack={navigation.goBack}
       loader={loader}
-      badge={(doc) => ({
-        label: deliveryStatusLabel(String(doc.status ?? '')),
-        tone: deliveryStatusTone(String(doc.status ?? '')),
-      })}
-      heroTitle={(doc) => `فاتورة ${asText(nested(doc.sale, 'invoice_number') ?? doc.sale_id ?? id)}`}
-      heroAmount={(doc) => money(nested(doc.sale, 'total') ?? doc.amount_to_collect ?? 0)}
-      sections={[
-        {
-          title: 'العميل والتوصيل',
-          fields: [
-            { label: 'العميل', value: (doc) => asText(nested(nested(doc.sale, 'customer'), 'name') ?? nested(doc.customer, 'name'), 'بيع مباشر') },
-            { label: 'الهاتف', value: (doc) => asText(doc.customer_phone ?? nested(nested(doc.sale, 'customer'), 'phone'), '—'), ltr: true },
-            { label: 'العنوان', value: (doc) => asText(doc.delivery_address ?? doc.address, '—') },
-            { label: 'المنطقة', value: (doc) => asText(nested(doc.delivery_zone, 'name'), '—') },
-            { label: 'المندوب', value: (doc) => asText(nested(doc.driver, 'name'), 'لم يُعيّن') },
-            { label: 'الكاشير', value: (doc) => asText(nested(nested(doc.sale, 'user'), 'name'), '—') },
-            { label: 'تاريخ الطلب', value: (doc) => dateText(asText(doc.created_at, '')) },
-            { label: 'ملاحظات', value: (doc) => asText(doc.notes ?? nested(doc.sale, 'notes'), '—') },
-          ],
-        },
-        {
-          title: 'التحصيل المالي',
-          fields: [
-            { label: 'رسوم التوصيل', value: (doc) => money(doc.delivery_fee ?? 0), ltr: true },
-            { label: 'طريقة التحصيل', value: (doc) => collectionMethodLabel(doc.collection_method) },
-            { label: 'المطلوب', value: (doc) => money(doc.amount_to_collect ?? (doc.collection_method === 'driver' ? nested(doc.sale, 'total') : 0) ?? 0), ltr: true },
-            { label: 'حالة التحصيل', value: (doc) => collectionStatusLabel(doc.collection_status) },
-            { label: 'المحصّل', value: (doc) => money(doc.collected_amount ?? 0), ltr: true },
-            { label: 'عهدة المندوب', value: (doc) => money(doc.amount_due_from_driver ?? 0), ltr: true },
-          ],
-        },
-      ]}
+      hideIdentityCard
+      sections={[]}
     >
       {(doc, { refresh }) => {
         const status = String(doc.status ?? '');
@@ -263,9 +311,17 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
         const isValidParsed = collectedAmount.trim() !== '' && Number.isFinite(parsedCollection) && parsedCollection >= 0;
         const isPartialCollection = isValidParsed && parsedCollection + 0.0001 < expectedCollect;
         const handoverPreview = isValidParsed ? Math.max(0, parsedCollection - driverEarning) : 0;
+        const customerName = asText(nested(nested(doc.sale, 'customer'), 'name') ?? nested(doc.customer, 'name'), 'بيع مباشر');
         const customerPhone = String(doc.customer_phone ?? nested(nested(doc.sale, 'customer'), 'phone') ?? '').trim();
+        const zoneName = asText(nested(doc.delivery_zone, 'name'), 'بدون منطقة');
+        const driverName = asText(nested(doc.driver, 'name'), 'لم يُعيّن');
+        const cashierName = asText(nested(nested(doc.sale, 'user'), 'name'), '—');
+        const deliveryAddress = asText(doc.delivery_address ?? doc.address, '—');
+        const orderNotes = asText(doc.notes ?? nested(doc.sale, 'notes'), '');
         const saleId = Number(doc.sale_id ?? nested(doc.sale, 'id') ?? 0);
-        const invoiceNo = asText(nested(doc.sale, 'invoice_number'), saleId ? `#${saleId}` : '');
+        const rawInvoice = asText(nested(doc.sale, 'invoice_number'), saleId ? String(saleId) : id);
+        const invoiceDisplay = rawInvoice.startsWith('#') ? `\u2066\u200E${rawInvoice}\u2069` : `\u2066${rawInvoice}\u2069`;
+        const totalOrderAmount = Number(nested(doc.sale, 'total') ?? doc.amount_to_collect ?? 0);
         const saleItems = Array.isArray(nested(doc.sale, 'items')) ? (nested(doc.sale, 'items') as Record<string, unknown>[]) : [];
         const timelineRows = [
           { label: 'إنشاء الطلب', value: doc.created_at },
@@ -276,53 +332,76 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
           { label: 'فشل التوصيل', value: doc.failed_at },
         ].filter((t) => Boolean(t.value));
 
+        const quickActions: React.ComponentProps<typeof QuickActionBar>['actions'] = [
+          ...(customerPhone
+            ? [
+                {
+                  id: 'call',
+                  label: `اتصال \u2066${customerPhone}\u2069`,
+                  icon: 'phone' as const,
+                  onPress: () => void Linking.openURL(`tel:${customerPhone}`),
+                },
+              ]
+            : []),
+          ...(saleId > 0
+            ? [
+                {
+                  id: 'sale',
+                  label: 'عرض الفاتورة',
+                  icon: 'receipt-long' as const,
+                  tone: 'accent' as const,
+                  onPress: () => navigation.navigate('SaleDetail', { id: saleId, invoice: rawInvoice }),
+                },
+              ]
+            : []),
+        ];
+
         return (
           <>
             {notice ? <AppBanner tone="danger" message={notice} onDismiss={() => setNotice(null)} /> : null}
 
-            <MadarSurface padded={false}>
-              <DenseRow
-                primary="المسار التشغيلي"
-                secondary="نفّذ الخطوة التالية فقط بعد حدوثها فعليًا"
-                status={<AppBadge label={deliveryStatusLabel(status)} tone={deliveryStatusTone(status)} />}
-                showDivider={false}
+            <MadarSurface style={styles.heroCard}>
+              <DocumentHeader
+                title={`فاتورة ${invoiceDisplay}`}
+                subtitle={`${customerName} · ${zoneName} · المندوب: ${driverName}`}
+                meta={dateText(asText(doc.created_at, ''))}
+                statusLabel={deliveryStatusLabel(status)}
+                statusTone={deliveryStatusTone(status)}
+                amount={totalOrderAmount}
+                currency="ج.م"
               />
+              {quickActions.length > 0 ? (
+                <View style={styles.heroDivider}>
+                  <QuickActionBar actions={quickActions} />
+                </View>
+              ) : null}
             </MadarSurface>
 
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-              {customerPhone ? (
-                <AppButton
-                  title={`اتصال (${customerPhone})`}
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => void Linking.openURL(`tel:${customerPhone}`)}
-                />
-              ) : null}
-              {saleId > 0 ? (
-                <AppButton
-                  title={`فتح الفاتورة ${invoiceNo}`}
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => navigation.navigate('SaleDetail', { id: saleId, invoice: invoiceNo })}
-                />
-              ) : null}
-            </View>
-
             {canShowAssignDriver ? (
-              <FormSection title="تعيين مندوب" subtitle="التعيين ينقل الطلب إلى حالة خرج للتوصيل" icon="person-add-alt-1">
+              <FormSection title="تعيين مندوب التوصيل" subtitle="إسناد الطلب ينقله مباشرة إلى مسار التسليم" icon="person-add-alt-1">
                 {canManageDeliveries && canManageDrivers ? (
-                  <>
-                    <AppSelect
-                      label="المندوب المتاح"
-                      value={driverId}
-                      options={driversLoading ? [{ label: 'جاري تحميل المندوبين...', value: '' }] : branchScopedDrivers}
-                      onChange={setDriverId}
-                    />
+                  <View style={{ gap: spacing.sm }}>
+                    <View style={{ flexDirection: twoCol ? 'row' : 'column', gap: spacing.sm, alignItems: twoCol ? 'flex-end' : 'stretch' }}>
+                      <View style={{ flex: 1 }}>
+                        <AppSelect
+                          label="المندوب المتاح"
+                          value={driverId}
+                          options={driversLoading ? [{ label: 'جاري تحميل المندوبين...', value: '' }] : branchScopedDrivers}
+                          onChange={setDriverId}
+                        />
+                      </View>
+                      <AppButton
+                        title="تعيين المندوب"
+                        leftIcon="delivery-dining"
+                        onPress={() => setAssignConfirm(true)}
+                        disabled={!driverId || busy}
+                        style={twoCol ? { minWidth: 180 } : undefined}
+                      />
+                    </View>
                     {branchScopedDrivers.length === 0 && !driversLoading ? (
-                      <Text style={styles.hint}>لا يوجد مندوبون متاحون لهذا الفرع.</Text>
+                      <Text style={styles.hint}>لا يوجد مندوبون متاحون لهذا الفرع حالياً.</Text>
                     ) : null}
-                    <AppButton title="تعيين المندوب" onPress={() => setAssignConfirm(true)} disabled={!driverId || busy} />
-                  </>
+                  </View>
                 ) : (
                   <AppBanner
                     tone="warning"
@@ -333,18 +412,28 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
             ) : null}
 
             {canManageDeliveries && nextStatuses.length > 0 ? (
-              <FormSection title="الخطوة التالية" subtitle="كل انتقال يُسجل في خط التتبع" icon="route">
+              <FormSection title="الخطوة التشغيلية التالية" subtitle="نفّذ الانتقال بعد حدوثه الفعلي لتوثيق وقت التتبع" icon="route">
                 <View style={styles.actionGrid}>
                   {nextStatuses.map((nextStatus) => {
                     const collectBlocked = nextStatus.value === 'delivered'
                       && String(doc.collection_method ?? '') === 'driver'
                       && expectedCollect > 0
                       && !canCollect;
+                    const isPrimaryAdvance =
+                      nextStatus.value === 'delivered' ||
+                      nextStatus.value === 'in_transit' ||
+                      nextStatus.value === 'picked_up';
                     return (
                       <AppButton
                         key={nextStatus.value}
                         title={nextStatus.label}
-                        variant={nextStatus.value === 'failed' ? 'dangerGhost' : 'secondary'}
+                        variant={
+                          nextStatus.value === 'failed' || nextStatus.value === 'cancelled'
+                            ? 'dangerGhost'
+                            : isPrimaryAdvance
+                              ? 'primary'
+                              : 'secondary'
+                        }
                         onPress={() => openStatus(doc, nextStatus)}
                         disabled={busy || collectBlocked}
                         style={styles.actionButton}
@@ -358,21 +447,126 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
                     <AppBanner
                       tone={canCollect ? 'info' : 'warning'}
                       message={canCollect
-                        ? 'تأكيد التسليم سيطلب قيمة التحصيل ويضيف المبلغ المعتمد إلى عهدة المندوب.'
+                        ? 'تأكيد التسليم سيفتح نافذة التحصيل لإثبات المبلغ المستلم وإضافته إلى عهدة المندوب.'
                         : 'تأكيد التسليم والتحصيل غير متاح بدون صلاحية تحصيل التوصيل.'}
                     />
                   ) : null}
               </FormSection>
             ) : null}
 
+            <View style={styles.splitGrid}>
+              <View style={styles.splitCol}>
+                <MadarSection title="بيانات العميل والعنوان">
+                  <MadarSurface>
+                    <View style={styles.metaGrid}>
+                      <View style={styles.metaCell}>
+                        <Text style={styles.metaLabel}>العميل</Text>
+                        <Text style={styles.metaValue}>{customerName}</Text>
+                      </View>
+                      <View style={styles.metaCell}>
+                        <Text style={styles.metaLabel}>الهاتف</Text>
+                        <Text style={[styles.metaValue, textLtr]} translate={false}>
+                          {customerPhone || '—'}
+                        </Text>
+                      </View>
+                      <View style={styles.metaCell}>
+                        <Text style={styles.metaLabel}>المنطقة</Text>
+                        <Text style={styles.metaValue}>{zoneName}</Text>
+                      </View>
+                      <View style={styles.metaCell}>
+                        <Text style={styles.metaLabel}>المندوب</Text>
+                        <Text style={styles.metaValue}>{driverName}</Text>
+                      </View>
+                      <View style={styles.metaCell}>
+                        <Text style={styles.metaLabel}>الكاشير</Text>
+                        <Text style={styles.metaValue}>{cashierName}</Text>
+                      </View>
+                      <View style={styles.metaCell}>
+                        <Text style={styles.metaLabel}>تاريخ الطلب</Text>
+                        <Text style={styles.metaValue}>{dateText(asText(doc.created_at, ''))}</Text>
+                      </View>
+                      <View style={[styles.metaCell, styles.metaCellWide]}>
+                        <Text style={styles.metaLabel}>عنوان التوصيل</Text>
+                        <Text style={styles.metaValue}>{deliveryAddress}</Text>
+                      </View>
+                      {orderNotes ? (
+                        <View style={[styles.metaCell, styles.metaCellWide]}>
+                          <Text style={styles.metaLabel}>ملاحظات</Text>
+                          <Text style={styles.metaValue}>{orderNotes}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </MadarSurface>
+                </MadarSection>
+              </View>
+
+              <View style={styles.splitCol}>
+                <MadarSection title="التحصيل المالي وعهدة المندوب">
+                  <MadarSurface padded={false}>
+                    <DenseRow
+                      primary="طريقة التحصيل"
+                      trailing={<Text style={styles.metaValue}>{collectionMethodLabel(doc.collection_method)}</Text>}
+                    />
+                    <DenseRow
+                      primary="حالة التحصيل"
+                      trailing={
+                        <AppBadge
+                          label={collectionStatusLabel(doc.collection_status)}
+                          tone={
+                            doc.collection_status === 'collected' || doc.collection_status === 'settled'
+                              ? 'success'
+                              : doc.collection_status === 'failed'
+                                ? 'danger'
+                                : doc.collection_status === 'pending'
+                                  ? 'warning'
+                                  : 'neutral'
+                          }
+                        />
+                      }
+                    />
+                    <FinancialRow
+                      primary="رسوم التوصيل"
+                      amount={Number(doc.delivery_fee ?? 0)}
+                      currency="ج.م"
+                    />
+                    <FinancialRow
+                      primary="المبلغ المطلوب تحصيله"
+                      amount={expectedCollect}
+                      currency="ج.م"
+                    />
+                    <FinancialRow
+                      primary="المبلغ المحصّل فعلياً"
+                      amount={Number(doc.collected_amount ?? 0)}
+                      currency="ج.م"
+                      amountTone={Number(doc.collected_amount ?? 0) > 0 ? 'positive' : 'default'}
+                    />
+                    <FinancialRow
+                      primary="صافي عهدة المندوب"
+                      amount={Number(doc.amount_due_from_driver ?? 0)}
+                      currency="ج.م"
+                      amountTone={Number(doc.amount_due_from_driver ?? 0) > 0 ? 'negative' : 'default'}
+                      showDivider={false}
+                    />
+                  </MadarSurface>
+                </MadarSection>
+              </View>
+            </View>
+
             {saleItems.length > 0 ? (
-              <MadarSection title="أصناف الفاتورة">
+              <MadarSection title={`أصناف الفاتورة (${numberText(saleItems.length)})`}>
                 <MadarSurface padded={false}>
                   {saleItems.map((it, idx) => (
                     <FinancialRow
                       key={String(it.id ?? idx)}
+                      leading={
+                        <View style={styles.qtyBadge}>
+                          <Text style={styles.qtyBadgeText} translate={false}>
+                            {`${numberText(it.quantity ?? 0)}×`}
+                          </Text>
+                        </View>
+                      }
                       primary={asText(nested(it.product, 'name') ?? it.product_name, 'صنف')}
-                      secondary={`الكمية: ${numberText(it.quantity ?? 0)}`}
+                      secondary={it.unit_price != null ? `سعر الوحدة: ${money(it.unit_price)}` : undefined}
                       amount={Number(it.subtotal ?? Number(it.quantity ?? 0) * Number(it.unit_price ?? 0))}
                       currency="ج.م"
                       showDivider={idx < saleItems.length - 1}
@@ -388,8 +582,13 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
                   {timelineRows.map((row, idx) => (
                     <DenseRow
                       key={`${row.label}-${idx}`}
+                      leading={
+                        <View style={styles.timelineDot}>
+                          <AppIcon name="check" size={14} color={c.success} weight="bold" />
+                        </View>
+                      }
                       primary={row.label}
-                      meta={dateText(asText(row.value, ''))}
+                      trailing={<Text style={styles.hint}>{dateText(asText(row.value, ''))}</Text>}
                       showDivider={idx < timelineRows.length - 1}
                     />
                   ))}
@@ -423,73 +622,78 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
               title="تأكيد التسليم والتحصيل"
               subtitle="راجع المبلغ قبل إغلاق الطلب"
               size="form"
+              footer={
+                <View style={styles.actionGroup}>
+                  <AppButton title="رجوع" variant="secondary" onPress={resetCodSheet} disabled={busy} style={{ flex: 1 }} />
+                  <AppButton
+                    title="تأكيد التسليم والتحصيل"
+                    onPress={() => void confirmCodCollection(refresh, expectedCollect, driverEarning)}
+                    loading={busy}
+                    disabled={busy || !isValidParsed || (isPartialCollection && (!canWaivePartial || !waiverConfirmed || collectionNote.trim().length < 10))}
+                    style={{ flex: 2 }}
+                  />
+                </View>
+              }
             >
-              <MadarSurface padded={false}>
-                <FinancialRow
-                  primary="المبلغ المطلوب من العميل"
-                  amount={expectedCollect}
-                  currency="ج.م"
-                  showDivider={driverEarning > 0}
-                />
-                {driverEarning > 0 ? (
+              <View style={{ gap: spacing.md }}>
+                <MadarSurface padded={false}>
                   <FinancialRow
-                    primary="توريد متوقع للخزنة بعد أجر المندوب"
-                    amount={handoverPreview}
+                    primary="المبلغ المطلوب من العميل"
+                    amount={expectedCollect}
                     currency="ج.م"
-                    showDivider={false}
+                    showDivider={driverEarning > 0}
                   />
-                ) : null}
-              </MadarSurface>
-              <AppInput
-                label="المبلغ المحصّل من العميل"
-                value={collectedAmount}
-                onChangeText={setCollectedAmount}
-                keyboardType="decimal-pad"
-              />
-              {isPartialCollection ? (
-                <>
-                  <AppBanner
-                    tone={canWaivePartial ? 'warning' : 'danger'}
-                    message={canWaivePartial
-                      ? `يوجد فرق ${money(Math.max(0, expectedCollect - parsedCollection))}. يلزم تأكيد الإعفاء وسبب إداري واضح قبل الاعتماد.`
-                      : 'لا تملك صلاحية اعتماد تحصيل جزئي أو إعفاء.'}
-                  />
-                  {canWaivePartial ? (
-                    <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-                      <Text style={[styles.hint, { flex: 1 }]}>أعتمد الإعفاء عن فرق التحصيل</Text>
-                      <AppSwitch value={waiverConfirmed} onValueChange={setWaiverConfirmed} />
-                    </View>
+                  {driverEarning > 0 ? (
+                    <FinancialRow
+                      primary="توريد متوقع للخزنة بعد أجر المندوب"
+                      amount={handoverPreview}
+                      currency="ج.م"
+                      showDivider={false}
+                    />
                   ) : null}
+                </MadarSurface>
+                <AppInput
+                  label="المبلغ المحصّل من العميل"
+                  value={collectedAmount}
+                  onChangeText={setCollectedAmount}
+                  keyboardType="decimal-pad"
+                />
+                {isPartialCollection ? (
+                  <>
+                    <AppBanner
+                      tone={canWaivePartial ? 'warning' : 'danger'}
+                      message={canWaivePartial
+                        ? `يوجد فرق ${money(Math.max(0, expectedCollect - parsedCollection))}. يلزم تأكيد الإعفاء وسبب إداري واضح قبل الاعتماد.`
+                        : 'لا تملك صلاحية اعتماد تحصيل جزئي أو إعفاء.'}
+                    />
+                    {canWaivePartial ? (
+                      <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+                        <Text style={[styles.hint, { flex: 1 }]}>أعتمد الإعفاء عن فرق التحصيل</Text>
+                        <AppSwitch value={waiverConfirmed} onValueChange={setWaiverConfirmed} />
+                      </View>
+                    ) : null}
+                    <AppInput
+                      label="سبب فرق التحصيل *"
+                      value={collectionNote}
+                      onChangeText={setCollectionNote}
+                      multiline
+                      placeholder="سبب لا يقل عن 10 أحرف"
+                    />
+                  </>
+                ) : (
                   <AppInput
-                    label="سبب فرق التحصيل *"
+                    label="ملاحظة التحصيل"
                     value={collectionNote}
                     onChangeText={setCollectionNote}
                     multiline
-                    placeholder="سبب لا يقل عن 10 أحرف"
+                    placeholder="اختياري"
                   />
-                </>
-              ) : (
-                <AppInput
-                  label="ملاحظة التحصيل"
-                  value={collectionNote}
-                  onChangeText={setCollectionNote}
-                  multiline
-                  placeholder="اختياري"
+                )}
+                <AppBanner
+                  tone="info"
+                  icon="account-balance-wallet"
+                  message="عند التأكيد يثبت الخادم التحصيل وحالة الدين وعهدة المندوب؛ لا تُحسب هذه القيم محليًا."
                 />
-              )}
-              <AppBanner
-                tone="info"
-                icon="account-balance-wallet"
-                message="عند التأكيد يثبت الخادم التحصيل وحالة الدين وعهدة المندوب؛ لا تُحسب هذه القيم محليًا."
-              />
-              <View style={styles.actionGroup}>
-                <AppButton
-                  title="تأكيد التسليم والتحصيل"
-                  onPress={() => void confirmCodCollection(refresh, expectedCollect, driverEarning)}
-                  loading={busy}
-                  disabled={busy || !isValidParsed || (isPartialCollection && (!canWaivePartial || !waiverConfirmed || collectionNote.trim().length < 10))}
-                />
-                <AppButton title="رجوع" variant="secondary" onPress={resetCodSheet} disabled={busy} />
               </View>
             </AppBottomSheet>
           </>

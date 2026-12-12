@@ -1,13 +1,14 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppButton, AppIcon } from '@/components/ui';
+import { FinancialValue } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
-import { money, numberText } from '@/utils/format';
+import { numberText } from '@/utils/format';
 
 import { getOrderStatusStyle } from '@/constants/statusColors';
 
@@ -62,7 +63,7 @@ export function WaiterOrderViewSheet({
   settleBlockedReason,
   canSendKitchen = true,
   canMarkServed = false,
-  onClose,
+  onClose: _onClose,
   onStartAdd,
   onSendKitchen,
   onMarkServed,
@@ -70,8 +71,6 @@ export function WaiterOrderViewSheet({
   onOpenTableOrder,
 }: Props) {
   const c = useColors();
-  const { width } = useWindowDimensions();
-  const isCenteredDialog = width >= 768;
   const items = useMemo(() => (order.items as OrderItem[] | undefined) ?? [], [order.items]);
   const status = String(order.status ?? 'pending');
   const statusTheme = getOrderStatusStyle(c, status);
@@ -82,35 +81,30 @@ export function WaiterOrderViewSheet({
 
   return (
     <View style={styles.root}>
-      <View style={[styles.head, { borderColor: c.borderSubtle, backgroundColor: c.surface }]}>
+      <View style={[styles.head, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
         <View style={styles.headTop}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <View style={styles.headLabel}>
               <AppIcon name="receipt-long" size={14} color={c.accent} weight="duotone" />
-              <Text style={[styles.headLabelText, { color: c.textMuted }]}>تفاصيل الطلب</Text>
+              <Text style={[styles.headLabelText, { color: c.textMuted }]}>إجمالي الطلب الحالي</Text>
             </View>
-            <Text numeric style={[styles.totalValue, { color: c.text }]}>{money(order.total ?? 0)}</Text>
-            <View style={[styles.tableBadge, { backgroundColor: c.primarySoftMuted, borderColor: c.primarySoftBorder }]}>
-              <AppIcon name="table-restaurant" size={12} color={c.primary} />
-              <Text style={[styles.tableBadgeText, { color: c.primary }]} numberOfLines={1}>
-                {tableName}
-              </Text>
-            </View>
+            <FinancialValue amount={Number(order.total ?? 0)} currency="ج.م" level="large" />
           </View>
-          {!isCenteredDialog ? (
-            <Pressable onPress={onClose} style={[styles.closeBtn, { borderColor: c.borderSubtle }]}>
-              <AppIcon name="close" size={18} color={c.textMuted} />
-            </Pressable>
-          ) : null}
+          <View style={[styles.tableBadge, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+            <AppIcon name="table-restaurant" size={13} color={c.accent} />
+            <Text style={[styles.tableBadgeText, { color: c.text }]} numberOfLines={1}>
+              {tableName}
+            </Text>
+          </View>
         </View>
         <View style={[styles.metaRow, { borderTopColor: c.borderSubtle }]}>
-          <Text style={[styles.orderId, { color: c.textMuted }]}>#{numberText(order.id)}</Text>
+          <Text style={[styles.orderId, { color: c.textMuted }]}>{`\u2066\u200E#${numberText(order.id)}\u2069`}</Text>
           <View style={[styles.statusPill, { backgroundColor: statusTheme.bg, borderColor: statusTheme.border }]}>
             <Text style={[styles.statusText, { color: statusTheme.fg }]}>
               {STATUS_LABELS[status] ?? status}
             </Text>
           </View>
-          <View style={[styles.countPill, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+          <View style={[styles.countPill, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
             <Text style={[styles.countText, { color: c.text }]}>{numberText(itemCount)} صنف</Text>
           </View>
         </View>
@@ -140,7 +134,7 @@ export function WaiterOrderViewSheet({
                       {it.unit?.name ? ` (${it.unit.name})` : ''}
                       {it.variant?.name ? ` · ${it.variant.name}` : ''}
                     </Text>
-                    <Text style={[styles.linePrice, { color: c.text }]}>{money(lineTotal)}</Text>
+                    <FinancialValue amount={lineTotal} currency="ج.م" level="inline" />
                   </View>
                   {Array.isArray(it.options) && it.options.length > 0 ? (
                     <Text style={[styles.lineNotes, { color: c.textCaption }]}>
@@ -168,53 +162,49 @@ export function WaiterOrderViewSheet({
         {Number(order.subtotal ?? 0) > 0 && Number(order.subtotal ?? 0) !== Number(order.total ?? 0) ? (
           <View style={styles.summaryRow}>
             <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>المجموع الفرعي</Text>
-            <Text numeric style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
-              {money(order.subtotal)}
-            </Text>
+            <FinancialValue amount={Number(order.subtotal ?? 0)} currency="ج.م" level="inline" />
           </View>
         ) : null}
         {Number(order.promotion_discount ?? 0) > 0 ? (
           <View style={styles.summaryRow}>
             <Text style={{ ...textStart, color: c.success, fontSize: typography.small }}>خصم العروض</Text>
-            <Text numeric style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
-              -{money(order.promotion_discount)}
-            </Text>
+            <FinancialValue amount={Number(order.promotion_discount ?? 0)} currency="ج.م" level="inline" tone="positive" prefix="-" />
           </View>
         ) : null}
         {Number(order.discount ?? 0) - Number(order.promotion_discount ?? 0) > 0.009 ? (
           <View style={styles.summaryRow}>
             <Text style={{ ...textStart, color: c.success, fontSize: typography.small }}>الخصم</Text>
-            <Text numeric style={{ color: c.success, fontSize: typography.small, fontFamily: fonts.bold }}>
-              -{money(Math.max(0, Number(order.discount ?? 0) - Number(order.promotion_discount ?? 0)))}
-            </Text>
+            <FinancialValue
+              amount={Math.max(0, Number(order.discount ?? 0) - Number(order.promotion_discount ?? 0))}
+              currency="ج.م"
+              level="inline"
+              tone="positive"
+              prefix="-"
+            />
           </View>
         ) : null}
         {Number(order.tax ?? 0) > 0 ? (
           <View style={styles.summaryRow}>
             <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>الضريبة</Text>
-            <Text numeric style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
-              {money(order.tax)}
-            </Text>
+            <FinancialValue amount={Number(order.tax ?? 0)} currency="ج.م" level="inline" />
           </View>
         ) : null}
         {Number(order.service_charge ?? 0) > 0 ? (
           <View style={styles.summaryRow}>
             <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>رسوم الخدمة</Text>
-            <Text numeric style={{ color: c.text, fontSize: typography.small, fontFamily: fonts.bold }}>
-              {money(order.service_charge)}
-            </Text>
+            <FinancialValue amount={Number(order.service_charge ?? 0)} currency="ج.م" level="inline" />
           </View>
         ) : null}
-        <View style={styles.summaryRow}>
-          <Text style={{ ...textStart, color: c.textMuted, fontFamily: fonts.medium }}>الإجمالي</Text>
-          <Text numeric style={[styles.summaryTotal, { color: c.text }]}>{money(order.total ?? 0)}</Text>
+        <View style={[styles.summaryRow, { paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.borderSubtle }]}>
+          <Text style={{ ...textStart, color: c.text, fontFamily: fonts.bold }}>الإجمالي</Text>
+          <FinancialValue amount={Number(order.total ?? 0)} currency="ج.م" level="value" />
         </View>
       </View>
 
       <View style={styles.actions}>
         <View style={styles.actionRow}>
           <AppButton
-            title="إضافة أصناف"
+            title="+ إضافة أصناف"
             variant="secondary"
             onPress={onStartAdd}
             disabled={busy}
@@ -233,14 +223,17 @@ export function WaiterOrderViewSheet({
         {canMarkServed && onMarkServed ? (
           <AppButton title="تأكيد التقديم" variant="secondary" onPress={onMarkServed} loading={busy} fullWidth />
         ) : null}
-        {canSettle ? (
-          <AppButton title="تحصيل" onPress={onSettle} loading={busy} fullWidth />
-        ) : settleBlockedReason ? (
+        <View style={styles.actionRow}>
+          <AppButton title="شاشة الطاولة" variant="secondary" onPress={onOpenTableOrder} style={styles.halfBtn} />
+          {canSettle ? (
+            <AppButton title="تحصيل الطلب" onPress={onSettle} loading={busy} style={{ flex: 1.5 }} />
+          ) : null}
+        </View>
+        {!canSettle && settleBlockedReason ? (
           <Text style={{ color: c.textMuted, fontSize: typography.small, textAlign: 'center' }}>
             {settleBlockedReason}
           </Text>
         ) : null}
-        <AppButton title="تسوية من شاشة الطاولة" variant="ghost" onPress={onOpenTableOrder} fullWidth />
       </View>
     </View>
   );
@@ -328,7 +321,7 @@ const styles = StyleSheet.create({
   summary: { width: '100%', borderRadius: radius.lg, borderWidth: 1, padding: spacing.md },
   summaryRow: { width: '100%', ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
   summaryTotal: { fontSize: typography.sectionTitle, fontFamily: fonts.extraBold },
-  actions: { gap: spacing.sm, paddingTop: spacing.xs },
-  actionRow: { ...flexRow, gap: spacing.sm },
+  actions: { width: '100%', gap: spacing.sm, paddingTop: spacing.xs },
+  actionRow: { width: '100%', ...flexRow, gap: spacing.sm },
   halfBtn: { flex: 1 },
 });

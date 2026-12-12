@@ -4,7 +4,7 @@ import { kitchenAPI } from '@/api/kitchen';
 import { kitchenStationsAPI } from '@/api/kitchenStations';
 import { AppBadge, AppButton, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { FormSection, SwitchRow } from '@/components/forms';
-import { DenseRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { DenseRow, DocumentHeader, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
@@ -14,7 +14,7 @@ import { extractArray } from '@/utils/data';
 import { dateText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
@@ -256,40 +256,106 @@ function KitchenOrderInner({
     <>
       <DetailScreen<KitchenOrder & Record<string, unknown>>
         key={refreshKey}
-        title={`طلب مطبخ #${id}`}
+        title={`تذكرة مطبخ \u2066\u200E#${id}\u2069`}
         onBack={navigation.goBack}
+        hideIdentityCard
         loader={loader}
-        fields={[
-          { label: 'الفاتورة', value: (item) => item.invoice_number, ltr: true },
-          { label: 'الحالة', value: (item) => STATUS_LABELS[String(item.kitchen_status ?? item.status ?? '')] ?? String(item.kitchen_status ?? item.status ?? '—') },
-          { label: 'نوع الطلب', value: (item) => ORDER_TYPE_LABELS[String(item.order_type ?? '')] ?? (item.order_type || '—') },
-          { label: 'وقت الإنشاء', value: (item) => dateText(item.created_at) },
-          { label: 'ملاحظات المطبخ', value: (item) => String(item.kitchen_notes ?? item.notes ?? '') || undefined },
-          {
-            label: 'الطاولة',
-            value: (item) => {
-              const t = item.dining_table as Record<string, unknown> | undefined;
-              return t?.name != null ? String(t.name) : t?.number != null ? String(t.number) : undefined;
-            },
-          },
-        ]}
+        fields={[]}
       >
         {(order) => {
-          const orderKitchenStatus = String(order.kitchen_status ?? order.status ?? '');
+          const orderKitchenStatus = String(order.kitchen_status ?? order.status ?? 'pending');
           const isTerminalOrder = orderKitchenStatus === 'served' || orderKitchenStatus === 'cancelled';
+          const statusTone =
+            orderKitchenStatus === 'ready' || orderKitchenStatus === 'served'
+              ? 'success'
+              : orderKitchenStatus === 'preparing'
+                ? 'info'
+                : orderKitchenStatus === 'cancelled'
+                  ? 'danger'
+                  : 'warning';
+          const tbl = order.dining_table as Record<string, unknown> | undefined;
+          const tableLabel = tbl?.name != null ? String(tbl.name) : tbl?.number != null ? `طاولة ${String(tbl.number)}` : null;
+          const kitchenNote = String(order.kitchen_notes ?? order.notes ?? '').trim();
+          const rawInv = order.invoice_number ? String(order.invoice_number) : '';
           return (
           <>
+            <MadarSurface style={{ gap: spacing.md }}>
+              <DocumentHeader
+                title={rawInv ? `\u2066${rawInv}\u2069` : `طلب مطبخ \u2066\u200E#${id}\u2069`}
+                subtitle={[
+                  ORDER_TYPE_LABELS[String(order.order_type ?? '')] ?? (order.order_type || '—'),
+                  tableLabel,
+                  `${numberText((order.items ?? []).length)} أصناف`,
+                ].filter(Boolean).join(' · ')}
+                meta={[dateText(order.created_at), `\u2066\u200E#${id}\u2069`].filter(Boolean).join(' · ')}
+                statusLabel={STATUS_LABELS[orderKitchenStatus] ?? orderKitchenStatus}
+                statusTone={statusTone}
+              />
+              {message ? <Text style={{ ...textStart, color: c.info }}>{message}</Text> : null}
+              {isTerminalOrder ? (
+                <View style={styles.row}>
+                  <AppButton
+                    title="معاينة التذكرة"
+                    size="sm"
+                    variant="secondary"
+                    leftIcon="receipt"
+                    onPress={() => navigation.navigate('KitchenTicketPreview', { id })}
+                  />
+                  <Text style={{ ...textStart, color: c.textMuted, alignSelf: 'center' }}>
+                    اكتمل تقديم هذا الطلب للمطبخ (للقراءة فقط).
+                  </Text>
+                </View>
+              ) : (
+                <QuickActionBar
+                  actions={[
+                    ...(canManageKitchen
+                      ? [
+                          { id: 'preparing', label: 'قيد التحضير', icon: 'timer' as const, onPress: () => setPendingStatus('preparing') },
+                          { id: 'ready', label: 'جاهز للتقديم', icon: 'check-circle' as const, onPress: () => setPendingStatus('ready'), tone: 'accent' as const },
+                          { id: 'served', label: 'تم التقديم', icon: 'restaurant' as const, onPress: () => setPendingStatus('served') },
+                          { id: 'reprint', label: 'إعادة طباعة', icon: 'print' as const, onPress: () => void handleReprint() },
+                        ]
+                      : []),
+                    { id: 'ticket', label: 'معاينة التذكرة', icon: 'receipt' as const, onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
+                  ]}
+                />
+              )}
+            </MadarSurface>
+
+            {kitchenNote ? (
+              <AppBanner tone="warning" message={`ملاحظات المطبخ: ${kitchenNote}`} />
+            ) : null}
+
             {!canManageKitchen ? (
               <AppBanner tone="info" message="وضع القراءة فقط — تعديل حالة الأصناف أو إعادة توجيه المحطة يتطلب صلاحية إدارة المطبخ." />
             ) : null}
-            <MadarSection title={isTerminalOrder || !canManageKitchen ? 'الأصناف' : 'الأصناف (اضغط لتحديث الحالة أو إعادة التوجيه)'}>
+
+            <MadarSection title={isTerminalOrder || !canManageKitchen ? 'أصناف التذكرة' : 'أصناف التذكرة (اضغط لتحديث الحالة أو إعادة التوجيه)'}>
               <MadarSurface padded={false}>
                 {(order.items ?? []).map((item: Record<string, unknown>, index: number) => {
                   const st = String(item.kitchen_status ?? 'pending');
                   const tone = st === 'ready' || st === 'served' ? 'success' : st === 'preparing' ? 'info' : 'warning';
+                  const qty = Number(item.quantity ?? 1);
                   return (
                     <DenseRow
                       key={String(item.id ?? index)}
+                      leading={
+                        <View
+                          style={{
+                            minWidth: 34,
+                            height: 34,
+                            borderRadius: radius.md,
+                            backgroundColor: c.primarySoftMuted,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingHorizontal: 6,
+                          }}
+                        >
+                          <Text style={{ fontFamily: fonts.extraBold, fontSize: typography.small, color: c.accent }}>
+                            {`\u2066${numberText(qty)}×\u2069`}
+                          </Text>
+                        </View>
+                      }
                       primary={String((item.product as Record<string, unknown>)?.name ?? 'صنف')}
                       secondary={formatItemDetails(item)}
                       status={<AppBadge label={STATUS_LABELS[st] ?? st} tone={tone} dot />}
@@ -306,43 +372,31 @@ function KitchenOrderInner({
                 })}
               </MadarSurface>
             </MadarSection>
-            <MadarSection title="حالة الطلب والتذكرة">
-              <MadarSurface>
-                {message ? <Text style={{ ...textStart, marginBottom: 8, color: c.info }}>{message}</Text> : null}
-                {isTerminalOrder ? (
-                  <Text style={{ ...textStart, color: c.textMuted }}>
-                    اكتمل تقديم هذا الطلب للمطبخ (عرض للقراءة فقط).
-                  </Text>
-                ) : (
-                  <QuickActionBar
-                    actions={[
-                      { id: 'ticket', label: 'معاينة تذكرة', icon: 'receipt', onPress: () => navigation.navigate('KitchenTicketPreview', { id }) },
-                      ...(canManageKitchen
-                        ? [
-                            { id: 'reprint', label: 'إعادة طباعة', icon: 'print' as const, onPress: () => void handleReprint() },
-                            { id: 'preparing', label: 'قيد التحضير', icon: 'timer' as const, onPress: () => setPendingStatus('preparing') },
-                            { id: 'ready', label: 'جاهز', icon: 'check-circle' as const, onPress: () => setPendingStatus('ready'), tone: 'accent' as const },
-                            { id: 'served', label: 'تم التقديم', icon: 'restaurant' as const, onPress: () => setPendingStatus('served') },
-                          ]
-                        : []),
-                    ]}
-                  />
-                )}
-              </MadarSurface>
-            </MadarSection>
           </>
           );
         }}
       </DetailScreen>
 
-      <AppBottomSheet visible={Boolean(selectedItem)} onClose={() => setSelectedItem(null)} size="form">
+      <AppBottomSheet
+        visible={Boolean(selectedItem)}
+        onClose={() => setSelectedItem(null)}
+        title={selectedItem ? String((selectedItem.product as Record<string, unknown>)?.name ?? 'تعديل الصنف') : 'تعديل الصنف'}
+        subtitle={selectedItem ? formatItemDetails(selectedItem) : undefined}
+        size="form"
+        footer={
+          <View style={styles.row}>
+            <AppButton title="إغلاق" variant="secondary" onPress={() => setSelectedItem(null)} style={{ flex: 1 }} />
+            <AppButton
+              title="نقل إلى المحطة المحددة"
+              loading={busy}
+              onPress={() => void handleReroute()}
+              style={{ flex: 2 }}
+            />
+          </View>
+        }
+      >
         {selectedItem ? (
-          <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
-            <Text style={styles.sheetTitle}>
-              {String((selectedItem.product as Record<string, unknown>)?.name ?? 'صنف')}
-            </Text>
-            <Text style={styles.sheetSub}>{formatItemDetails(selectedItem)}</Text>
-
+          <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
             <FormSection title="تحديث حالة الصنف" icon="restaurant-menu">
               <View style={styles.row}>
                 {(['pending', 'preparing', 'ready', 'served'] as const).map((st) => (
@@ -378,13 +432,6 @@ function KitchenOrderInner({
                   onValueChange={setAllowReadyOverride}
                 />
               ) : null}
-              <AppButton
-                title="نقل إلى المحطة المحددة"
-                variant="secondary"
-                loading={busy}
-                onPress={() => void handleReroute()}
-                fullWidth
-              />
             </FormSection>
           </View>
         ) : null}

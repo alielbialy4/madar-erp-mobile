@@ -5,7 +5,7 @@ import { AppBottomSheet } from '@/components/layout';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppButton, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { flexRow, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
@@ -177,6 +177,16 @@ export function DiningTableFormSheet({
         onClose={onClose}
         title={editingTable ? `تعديل طاولة: ${editingTable.name}` : 'طاولة جديدة'}
         size="form"
+        footer={
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={busy} fullWidth />
+            </View>
+            <View style={{ flex: 2 }}>
+              <AppButton title={editingTable ? 'حفظ التغييرات' : 'إضافة الطاولة'} onPress={() => void handleSave()} loading={busy} fullWidth />
+            </View>
+          </View>
+        }
       >
         <View style={styles.root}>
           {error ? <Text style={styles.errText}>{error}</Text> : null}
@@ -208,17 +218,8 @@ export function DiningTableFormSheet({
             options={SHAPE_OPTIONS}
           />
 
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <AppButton title="إلغاء" variant="outline" onPress={onClose} fullWidth />
-            </View>
-            <View style={{ flex: 2 }}>
-              <AppButton title={editingTable ? 'حفظ التغييرات' : 'إضافة الطاولة'} onPress={() => void handleSave()} loading={busy} fullWidth />
-            </View>
-          </View>
-
           {editingTable ? (
-            <View style={{ gap: spacing.sm }}>
+            <View style={{ gap: spacing.sm, paddingTop: spacing.xs }}>
               {!isOccupied ? (
                 <AppSelect
                   label="تغيير حالة الطاولة"
@@ -235,14 +236,24 @@ export function DiningTableFormSheet({
                   ]}
                 />
               ) : null}
-              <AppButton
-                title="حذف الطاولة"
-                variant="danger"
-                size="sm"
-                onPress={() => setDeleteConfirm(true)}
-                disabled={busy}
-                fullWidth
-              />
+              <View
+                style={{
+                  padding: spacing.sm,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: c.softDangerBorder,
+                  backgroundColor: c.softDanger,
+                }}
+              >
+                <AppButton
+                  title="حذف الطاولة نهائياً"
+                  variant="dangerGhost"
+                  size="sm"
+                  onPress={() => setDeleteConfirm(true)}
+                  disabled={busy}
+                  fullWidth
+                />
+              </View>
             </View>
           ) : null}
         </View>

@@ -37,6 +37,7 @@ type Props<T extends Record<string, unknown>> = {
   actions?: (item: T, refresh: () => void) => React.ReactNode;
   children?: (item: T, actions: { refresh: () => void }) => React.ReactNode;
   embedded?: boolean;
+  hideIdentityCard?: boolean;
 };
 
 export function DetailScreenLayout<T extends Record<string, unknown>>({
@@ -52,13 +53,16 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
   actions,
   children,
   embedded = false,
+  hideIdentityCard = false,
 }: Props<T>) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
   const tabInset = useTabBarBottomInset(spacing.xxl);
   const { data, loading, error, refresh, refreshing } = useAsyncResource<T>(loader);
-  const allSections = sections ?? (fields ? [{ title: 'البيانات', fields }] : []);
+  const allSections = (sections ?? (fields && fields.length > 0 ? [{ title: 'البيانات', fields }] : [])).filter(
+    (s) => s.fields.length > 0,
+  );
   const actionContent = data ? actions?.(data, refresh) : null;
 
   const body = (
@@ -67,32 +71,34 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
       {error && !data ? <AppErrorState message={error} onRetry={refresh} /> : null}
       {data ? (
         <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 980 : undefined }]}>
-          <View
-            style={[
-              styles.identityCard,
-              { backgroundColor: c.surface, borderColor: c.borderSubtle },
-              elevation(c, 'sm'),
-            ]}
-          >
-            <View style={styles.identityRow}>
-              <View style={styles.identityCopy}>
-                {badge?.(data) ? (
-                  <View style={styles.badgeSlot}>
-                    <AppBadge {...badge(data)!} />
-                  </View>
+          {!hideIdentityCard ? (
+            <View
+              style={[
+                styles.identityCard,
+                { backgroundColor: c.surface, borderColor: c.borderSubtle },
+                elevation(c, 'sm'),
+              ]}
+            >
+              <View style={styles.identityRow}>
+                <View style={styles.identityCopy}>
+                  {badge?.(data) ? (
+                    <View style={styles.badgeSlot}>
+                      <AppBadge {...badge(data)!} />
+                    </View>
+                  ) : null}
+                  <AppText style={[styles.identityTitle, { color: c.text }]}>
+                    {heroTitle?.(data) ?? asText(data.name ?? data.invoice_number ?? data.id)}
+                  </AppText>
+                </View>
+                {heroAmount?.(data) ? (
+                  <AppText numeric style={[styles.primaryValue, { color: c.text }]}>{heroAmount(data)}</AppText>
                 ) : null}
-                <AppText style={[styles.identityTitle, { color: c.text }]}>
-                  {heroTitle?.(data) ?? asText(data.name ?? data.invoice_number ?? data.id)}
-                </AppText>
               </View>
-              {heroAmount?.(data) ? (
-                <AppText numeric style={[styles.primaryValue, { color: c.text }]}>{heroAmount(data)}</AppText>
+              {actionContent ? (
+                <View style={[styles.actions, { borderTopColor: c.borderSubtle }]}>{actionContent}</View>
               ) : null}
             </View>
-            {actionContent ? (
-              <View style={[styles.actions, { borderTopColor: c.borderSubtle }]}>{actionContent}</View>
-            ) : null}
-          </View>
+          ) : null}
 
           {allSections.map((section) => (
             <View
@@ -120,7 +126,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
                   >
                     <AppText style={[styles.fieldLabel, { color: c.textMuted }]}>{field.label}</AppText>
                     <AppText numeric={field.ltr} align="end" style={[styles.fieldValue, { color: c.text }]}>
-                      {asText(field.value(data))}
+                      {field.ltr ? `\u2066${asText(field.value(data))}\u2069` : asText(field.value(data))}
                     </AppText>
                   </View>
                 ))}

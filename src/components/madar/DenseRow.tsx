@@ -22,6 +22,7 @@ export type DenseRowProps = {
   style?: ViewStyle;
   showDivider?: boolean;
   selected?: boolean;
+  primaryNumberOfLines?: number;
 };
 
 export function DenseRow({
@@ -38,6 +39,7 @@ export function DenseRow({
   style,
   showDivider = true,
   selected = false,
+  primaryNumberOfLines = 2,
 }: DenseRowProps) {
   const c = useColors();
   const isInteractive = Boolean(onPress || onLongPress);
@@ -63,7 +65,7 @@ export function DenseRow({
     >
       {leading}
       <View style={styles.body}>
-        <AppText style={[textStyle('rowPrimary'), { color: c.text }]} numberOfLines={2}>
+        <AppText style={[textStyle('rowPrimary'), { color: c.text }]} numberOfLines={primaryNumberOfLines}>
           {primary}
         </AppText>
         {inlineStatus || secondary ? (

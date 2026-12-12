@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { branchesManageAPI } from '@/api/branchesManage';
@@ -15,7 +15,7 @@ import {
   AppSelect,
   AppText as Text,
 } from '@/components/ui';
-import { MadarSection, MadarSurface } from '@/components/madar';
+import { FinancialValue, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppSkeletonPosCatalog } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
 import { useAuthStore } from '@/store/authStore';
@@ -28,6 +28,7 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import { extractArray } from '@/utils/data';
+import { numberText } from '@/utils/format';
 import type { DiningHall, DiningTable } from '@/types/api';
 
 type TableRow = DiningTable & {
@@ -48,6 +49,10 @@ type TableStatusFilter = 'all' | 'available' | 'occupied' | 'reserved' | 'closed
 
 export function DiningScreen({ navigation }: { navigation: any }) {
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const gridCols = width >= 1180 ? 4 : width >= 820 ? 3 : 2;
+  const tileBasis = gridCols === 4 ? '23.5%' : gridCols === 3 ? '31.8%' : '48%';
+  const tileMaxWidth = gridCols >= 3 ? 320 : undefined;
   const viewMode = useBranchStore((s) => s.viewMode);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const user = useAuthStore((s) => s.user);
@@ -224,19 +229,20 @@ export function DiningScreen({ navigation }: { navigation: any }) {
           backgroundColor: c.surface,
         },
         grid: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+        statsGrid: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+        statItem: { flex: 1, minWidth: 130 },
         tableTile: {
-          width: '30%',
-          minWidth: 112,
-          flexGrow: 1,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderStartWidth: 3,
-          borderRadius: radius.md,
-          padding: spacing.sm,
-          gap: 4,
+          minWidth: 145,
+          borderWidth: 1,
+          borderStartWidth: 4,
+          borderRadius: radius.lg,
+          padding: spacing.md,
+          gap: 6,
           alignItems: 'flex-start',
         },
-        tileTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', width: '100%' },
+        tileTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: spacing.xs },
         tableName: { ...textStart, fontFamily: fonts.bold, fontSize: typography.body, flex: 1 },
+        tileFooter: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 2 },
       }),
     [c],
   );
@@ -310,6 +316,21 @@ export function DiningScreen({ navigation }: { navigation: any }) {
 
       {effectiveBranchId && tab === 'halls' ? (
         <>
+          <View style={styles.statsGrid}>
+            <View style={styles.statItem}>
+              <MetricBlock label="إجمالي الطاولات" value={numberText(counts.all)} level="B" icon="table-restaurant" />
+            </View>
+            <View style={styles.statItem}>
+              <MetricBlock label="متاحة الآن" value={numberText(counts.available)} level="B" tone="positive" icon="check-circle" />
+            </View>
+            <View style={styles.statItem}>
+              <MetricBlock label="مشغولة" value={numberText(counts.occupied)} level="B" tone={counts.occupied > 0 ? 'negative' : 'neutral'} icon="restaurant" />
+            </View>
+            <View style={styles.statItem}>
+              <MetricBlock label="محجوزة" value={numberText(counts.reserved)} level="B" tone={counts.reserved > 0 ? 'warning' : 'neutral'} icon="event" />
+            </View>
+          </View>
+
           <MadarSurface style={styles.filterSurface}>
             <AppSearchField
               value={searchQuery}
@@ -427,9 +448,12 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                           style={({ pressed }) => [
                             styles.tableTile,
                             {
-                              borderColor: tableStatusColor(c, table.status),
+                              width: tileBasis,
+                              maxWidth: tileMaxWidth,
+                              borderColor: c.borderSubtle,
+                              borderStartColor: tableStatusColor(c, table.status),
                               backgroundColor: c.surface,
-                              opacity: pressed ? 0.9 : 1,
+                              opacity: pressed ? 0.92 : 1,
                             },
                           ]}
                         >
@@ -451,14 +475,24 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                               </Pressable>
                             ) : null}
                           </View>
-                          <AppBadge label={tableStatusLabel(table.status)} tone={tableStatusTone(table.status)} dot />
-                          <Text style={{ fontSize: 11, color: c.textMuted }}>
-                            {table.capacity ?? '—'} أشخاص{table.number ? ` · رقم ${table.number}` : ''}
-                          </Text>
+                          <View style={styles.tileFooter}>
+                            <AppBadge label={tableStatusLabel(table.status)} tone={tableStatusTone(table.status)} dot />
+                            <View style={{ ...flexRow, alignItems: 'center', gap: 4 }}>
+                              <AppIcon name="people-outline" size={13} color={c.textMuted} />
+                              <Text style={{ fontSize: typography.tiny, color: c.textMuted, fontFamily: fonts.medium }}>
+                                {table.capacity ?? '—'}{table.number ? ` · \u2066#${table.number}\u2069` : ''}
+                              </Text>
+                            </View>
+                          </View>
                           {table.current_order ? (
-                            <Text style={{ fontSize: 11, color: c.accent, fontFamily: fonts.bold }}>
-                              طلب رقم {table.current_order.id}
-                            </Text>
+                            <View style={[styles.tileFooter, { paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.borderSubtle }]}>
+                              <Text style={{ fontSize: typography.tiny, color: c.accent, fontFamily: fonts.bold }}>
+                                {`طلب \u2066#${table.current_order.id}\u2069`}
+                              </Text>
+                              {table.current_order.total != null ? (
+                                <FinancialValue amount={table.current_order.total} currency="ج.م" level="inline" />
+                              ) : null}
+                            </View>
                           ) : null}
                         </Pressable>
                       ))}

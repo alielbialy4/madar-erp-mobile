@@ -5,9 +5,9 @@ import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccount
 import { useBranchStore } from '@/store/branchStore';
 import { AppBottomSheet } from '@/components/layout';
 import { ListScreenLayout } from '@/components/layout/ListScreenLayout';
-import { AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText } from '@/components/ui/AppText';
-import { MadarSurface } from '@/components/madar';
+import { FinancialValue, MadarSurface } from '@/components/madar';
 import { AppEmptyState, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
@@ -17,7 +17,7 @@ import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText, calendarDateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -249,6 +249,28 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       .sort((a, b) => Number(a.installment_no) - Number(b.installment_no))[0];
   }, [installments]);
 
+  const heroStats = useMemo(() => {
+    let activeCount = 0;
+    let totalRemaining = 0;
+    for (const plan of items) {
+      if (plan.status === 'active') activeCount += 1;
+      totalRemaining += remaining(plan);
+    }
+    return [
+      { label: 'إجمالي الخطط', value: items.length },
+      { label: 'نشطة', value: activeCount, tone: 'default' as const },
+      { label: 'إجمالي المتبقي', value: money(totalRemaining), tone: 'warning' as const },
+    ];
+  }, [items]);
+
+  const openPos = useCallback(() => {
+    if (navigation.getParent?.()) {
+      navigation.getParent().navigate('POSTab');
+      return;
+    }
+    navigation.navigate('POS');
+  }, [navigation]);
+
   return (
     <>
     <ListScreenLayout
@@ -258,8 +280,8 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       onRefresh={refresh}
       refreshing={refreshing}
       filters={
-        <View style={{ ...flexRow, gap: spacing.xs, flexWrap: 'wrap' }}>
-          <View style={{ flex: 1, minWidth: 130 }}>
+        <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 160 }}>
             <AppSelect
               label="الحالة"
               value={statusFilter}
@@ -267,7 +289,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
               onChange={setStatusFilter}
             />
           </View>
-          <View style={{ flex: 1, minWidth: 140 }}>
+          <View style={{ flex: 1, minWidth: 160 }}>
             <AppSelect
               label="الترتيب"
               value={sortChoice}
@@ -280,8 +302,11 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
       hero={{
         eyebrow: 'المبيعات',
         title: 'خطط التقسيط',
-        subtitle: 'جدولة الأقساط وتحصيل الدفعات',
-        stats: [{ label: 'خطط', value: items.length }],
+        subtitle: 'متابعة خطط البيع بالتقسيط وتحصيل الأقساط المستحقة للعملاء',
+        stats: heroStats,
+        actions: (
+          <AppButton title="فتح نقطة البيع" size="sm" variant="secondary" leftIcon="point-of-sale" onPress={openPos} />
+        ),
         compact: true,
       }}
     >
@@ -292,28 +317,59 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
         error={error}
         onRefresh={refresh}
         onEndReached={loadMore}
-        emptyTitle="لا توجد خطط تقسيط"
+        emptyTitle="لا توجد خطط تقسيط حالياً"
+        emptyMessage="تُنشأ خطط التقسيط عند إتمام فاتورة بيع بطريقة دفع «تقسيط» لعميل مسجل من شاشة نقطة البيع."
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => {
-          const canPay = item.status === 'active' && remaining(item) > 0.01;
+          const totalVal = amount(item.total_amount);
+          const paidVal = amount(item.paid_amount);
+          const remVal = remaining(item);
+          const progressPct = totalVal > 0 ? Math.min(100, Math.round((paidVal / totalVal) * 100)) : 0;
+          const canPay = item.status === 'active' && remVal > 0.01;
           return (
             <Pressable onPress={() => void openDetails(item)}>
               <MadarSurface style={styles.card}>
                 <View style={styles.cardTop}>
-                  <AppBadge label={layawayStatusLabel(item.status)} tone={statusTone(item.status)} />
-                  <AppText style={styles.customer}>{item.customer?.name ?? `#${item.customer_id ?? item.id}`}</AppText>
+                  <View style={styles.customerHead}>
+                    <View style={styles.iconWell}>
+                      <AppIcon name="person" size={18} color={c.accent} weight="duotone" />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <AppText style={styles.customer} numberOfLines={1}>
+                        {item.customer?.name ?? `\u2066#${item.customer_id ?? item.id}\u2069`}
+                      </AppText>
+                      <AppText style={styles.meta}>
+                        الاستحقاق القادم: {calendarDateText(item.next_due_date)}
+                      </AppText>
+                    </View>
+                  </View>
+                  <AppBadge label={layawayStatusLabel(item.status)} tone={statusTone(item.status)} dot />
                 </View>
-                <View style={styles.metrics}>
-                  <AppText style={styles.metric}>الإجمالي: {money(item.total_amount ?? 0)}</AppText>
-                  <AppText style={styles.metric}>المدفوع: {money(item.paid_amount ?? 0)}</AppText>
-                  <AppText style={styles.remaining}>المتبقي: {money(remaining(item))}</AppText>
+
+                <View style={styles.metricsStrip}>
+                  <View style={styles.metricCell}>
+                    <AppText style={styles.metricLabel}>الإجمالي</AppText>
+                    <FinancialValue amount={totalVal} currency="ج.م" level="inline" />
+                  </View>
+                  <View style={styles.metricCell}>
+                    <AppText style={styles.metricLabel}>المدفوع ({progressPct}%)</AppText>
+                    <FinancialValue amount={paidVal} currency="ج.م" level="inline" tone="positive" />
+                  </View>
+                  <View style={[styles.metricCell, { alignItems: 'flex-end' }]}>
+                    <AppText style={styles.metricLabel}>المتبقي</AppText>
+                    <FinancialValue amount={remVal} currency="ج.م" level="inline" tone={remVal > 0.01 ? 'negative' : 'muted'} />
+                  </View>
                 </View>
-                <AppText style={styles.meta}>الاستحقاق القادم: {calendarDateText(item.next_due_date)}</AppText>
+
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+                </View>
+
                 <View style={styles.actions}>
-                  <AppButton title="الجدول" size="sm" variant="secondary" onPress={() => void openDetails(item)} />
+                  <AppButton title="جدول الأقساط" size="sm" variant="secondary" onPress={() => void openDetails(item)} />
                   <AppButton title="تسجيل دفعة" size="sm" disabled={!canPay} onPress={() => startPlanPayment(item)} />
                   {item.status === 'active' ? (
-                    <AppButton title="إلغاء" size="sm" variant="danger" onPress={() => { setCancelPlan(item); setCancelConfirmOpen(true); }} />
+                    <AppButton title="إلغاء الخطة" size="sm" variant="dangerGhost" onPress={() => { setCancelPlan(item); setCancelConfirmOpen(true); }} />
                   ) : null}
                 </View>
               </MadarSurface>
@@ -327,35 +383,51 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
         visible={Boolean(detailsPlan)}
         onClose={() => { setDetailsPlan(null); setInstallments([]); setDetailsError(null); }}
         title="جدول الأقساط"
+        footer={
+          <View style={styles.actions}>
+            <AppButton
+              title="إغلاق"
+              variant="secondary"
+              onPress={() => { setDetailsPlan(null); setInstallments([]); setDetailsError(null); }}
+              style={{ flex: 1 }}
+            />
+            {detailsPlan?.status === 'active' ? (
+              <AppButton
+                title="إلغاء الخطة"
+                variant="dangerGhost"
+                onPress={() => { if (detailsPlan) { setCancelPlan(detailsPlan); setCancelConfirmOpen(true); } }}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+          </View>
+        }
       >
         {detailsPlan ? (
           <View style={{ gap: spacing.md }}>
-            <MadarSurface>
-              <AppText style={styles.customer}>{detailsPlan.customer?.name ?? `#${detailsPlan.customer_id ?? detailsPlan.id}`}</AppText>
-              <AppText style={styles.metric}>الإجمالي: {money(detailsPlan.total_amount ?? 0)} • المتبقي: {money(remaining(detailsPlan))}</AppText>
-              {nextDue ? <AppText style={styles.remaining}>التالي: {calendarDateText(nextDue.due_date)} بقيمة {money(installmentRemaining(nextDue))}</AppText> : null}
+            <MadarSurface style={{ gap: spacing.xs }}>
+              <AppText style={styles.customer}>{detailsPlan.customer?.name ?? `\u2066#${detailsPlan.customer_id ?? detailsPlan.id}\u2069`}</AppText>
+              <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText style={styles.metric}>الإجمالي: {money(detailsPlan.total_amount ?? 0)}</AppText>
+                <FinancialValue amount={remaining(detailsPlan)} currency="ج.م" level="inline" tone="negative" />
+              </View>
+              {nextDue ? <AppText style={styles.remaining}>القسط القادم: {calendarDateText(nextDue.due_date)} بقيمة {money(installmentRemaining(nextDue))}</AppText> : null}
             </MadarSurface>
             {detailsError ? <AppEmptyState title="تعذر تحميل الجدول" message={detailsError} /> : null}
             {detailsLoading ? <AppEmptyState title="جاري تحميل جدول الأقساط..." /> : null}
             {!detailsLoading && installments.length === 0 && !detailsError ? <AppEmptyState title="لا توجد أقساط مسجلة" /> : null}
-            {detailsPlan.status === 'active' ? (
-              <AppButton
-                title="إلغاء الخطة"
-                variant="danger"
-                onPress={() => { setCancelPlan(detailsPlan); setCancelConfirmOpen(true); }}
-              />
-            ) : null}
             {installments.map((row) => {
               const canPay = detailsPlan.status === 'active' && row.status !== 'paid' && installmentRemaining(row) > 0.01;
               return (
                 <MadarSurface key={row.id} style={styles.installmentCard}>
                   <View style={styles.cardTop}>
-                    <AppBadge label={layawayStatusLabel(row.status)} tone={row.status === 'paid' ? 'success' : 'warning'} />
-                    <AppText style={styles.customer}>القسط #{row.installment_no}</AppText>
+                    <AppText style={styles.customer}>{`القسط \u2066#${row.installment_no}\u2069`}</AppText>
+                    <AppBadge label={layawayStatusLabel(row.status)} tone={row.status === 'paid' ? 'success' : 'warning'} dot />
                   </View>
                   <AppText style={styles.metric}>تاريخ الاستحقاق: {calendarDateText(row.due_date)}</AppText>
-                  <AppText style={styles.metric}>المبلغ: {money(row.amount)} • المدفوع: {money(row.paid_amount ?? 0)}</AppText>
-                  <AppButton title="دفع القسط" size="sm" disabled={!canPay} onPress={() => startInstallmentPayment(detailsPlan, row)} />
+                  <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+                    <AppText style={styles.metric}>المبلغ: {money(row.amount)} · المدفوع: {money(row.paid_amount ?? 0)}</AppText>
+                    <AppButton title="دفع القسط" size="sm" disabled={!canPay} onPress={() => startInstallmentPayment(detailsPlan, row)} />
+                  </View>
                 </MadarSurface>
               );
             })}
@@ -367,6 +439,22 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
         visible={Boolean(paymentTarget)}
         onClose={() => { setPaymentTarget(null); setPayAmount(''); }}
         title={paymentTarget?.type === 'installment' ? 'دفع قسط' : 'تسجيل دفعة'}
+        footer={
+          <View style={styles.actions}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              onPress={() => { setPaymentTarget(null); setPayAmount(''); }}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              title="متابعة للتأكيد"
+              onPress={() => setPaymentConfirmOpen(true)}
+              disabled={!Number(payAmount) || Number(payAmount) <= 0 || !paymentAccountId}
+              style={{ flex: 2 }}
+            />
+          </View>
+        }
       >
         <View style={{ gap: spacing.md }}>
           <AppInput label="المبلغ" value={payAmount} onChangeText={setPayAmount} keyboardType="decimal-pad" />
@@ -413,7 +501,6 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
           ) : (
             <AppText style={styles.meta}>لا يوجد حساب تحصيل متاح لهذا الفرع.</AppText>
           )}
-          <AppButton title="متابعة" onPress={() => setPaymentConfirmOpen(true)} disabled={!Number(payAmount) || Number(payAmount) <= 0 || !paymentAccountId} />
         </View>
       </AppBottomSheet>
 
@@ -445,9 +532,41 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
 function createStyles(c: ReturnType<typeof useColors>) {
   return StyleSheet.create({
     card: { gap: spacing.sm },
-    cardTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+    cardTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
+    customerHead: { ...flexRow, alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 },
+    iconWell: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.md,
+      backgroundColor: c.primarySoftMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
     customer: { ...textStart, color: c.text, fontSize: typography.body, fontFamily: fonts.bold, fontWeight: '700' },
-    metrics: { gap: 4 },
+    metricsStrip: {
+      ...flexRow,
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      backgroundColor: c.surfaceMuted,
+    },
+    metricCell: { flex: 1, gap: 2 },
+    metricLabel: { ...textStart, color: c.textCaption, fontSize: typography.tiny, fontFamily: fonts.medium },
+    progressTrack: {
+      height: 6,
+      borderRadius: radius.pill,
+      backgroundColor: c.surfaceMuted,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: radius.pill,
+      backgroundColor: c.success,
+    },
     metric: { ...textStart, color: c.textMuted, fontSize: typography.small },
     remaining: { ...textStart, color: c.success, fontSize: typography.small, fontFamily: fonts.bold, fontWeight: '700' },
     meta: { ...textStart, color: c.textCaption, fontSize: typography.tiny },

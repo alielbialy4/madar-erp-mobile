@@ -1,19 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { driversAPI, type DriverCompensationType, type DriverPayload } from '@/api/drivers';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
 import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
+import { FinancialValue } from '@/components/madar';
+import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
-import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
+import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 
 const STATUS_OPTIONS = [
   { label: 'متاح', value: 'available' },
@@ -57,6 +60,9 @@ function usesFixedAmountPerOrder(t: DriverCompensationType): boolean {
 
 export function DriverFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = route.params?.id as string | undefined;
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const twoCol = width >= 720;
   const branches = useBranchStore((s) => s.branches);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -252,60 +258,102 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
     );
   }
 
+  const showBranchSelect = viewMode === 'global' || branchOptions.length > 1;
+
   return (
     <FormScreenLayout
       title={id ? 'تعديل مندوب' : 'مندوب جديد'}
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      saveLabel={id ? 'حفظ التغييرات' : 'حفظ المندوب'}
       onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
       onDelete={canManage && id ? () => setDeleteConfirm(true) : undefined}
-    >
-      <FormSection title="بيانات المندوب" icon="delivery-dining">
-        {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
-        {viewMode === 'global' || branchOptions.length > 1 ? (
-          <AppSelect
-            label="الفرع *"
-            value={branchId || null}
-            onChange={(v) => setBranchId(v ?? '')}
-            options={branchOptions}
-          />
-        ) : null}
-        <AppInput label="الاسم *" value={name} onChangeText={setName} />
-        <AppInput label="الهاتف *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
-        <View style={[flexRow, { gap: spacing.sm }]}>
-          <View style={{ flex: 1 }}>
-            <AppInput label="نوع المركبة" value={vehicleInfo} onChangeText={setVehicleInfo} placeholder="دراجة / سيارة" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppInput label="رقم اللوحة" value={vehiclePlate} onChangeText={setVehiclePlate} />
-          </View>
-        </View>
-        <AppSelect
-          label="الحالة التشغيلية"
-          value={status}
-          onChange={(v) => setStatus(v === 'offline' ? 'offline' : v === 'busy' ? 'busy' : 'available')}
-          options={STATUS_OPTIONS}
+      heroTitle={id ? (name.trim() || 'ملف مندوب التوصيل') : 'إضافة مندوب توصيل جديد'}
+      heroSubtitle="تحديد بيانات التواصل والمركبة وسياسة احتساب أجر التوصيل والتسوية"
+      heroBadge={
+        <AppBadge
+          label={!isActive ? 'حساب معطل' : status === 'available' ? 'متاح ونشط' : status === 'busy' ? 'في مهمة' : 'غير متصل'}
+          tone={!isActive ? 'danger' : status === 'available' ? 'success' : status === 'busy' ? 'warning' : 'neutral'}
+          dot
         />
-        {id && canManage ? (
+      }
+      actions={
+        id && canManage ? (
           <AppButton
             title={isActive ? 'تعطيل حساب المندوب' : 'تفعيل حساب المندوب'}
-            variant="outline"
+            variant={isActive ? 'dangerGhost' : 'secondary'}
             size="sm"
             onPress={() => void handleToggleActive()}
             loading={busy}
           />
-        ) : null}
+        ) : undefined
+      }
+    >
+      <FormSection title="بيانات المندوب والمركبة" subtitle="معلومات الهوية والتواصل والحالة التشغيلية" icon="delivery-dining">
+        {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
+        <View style={{ flexDirection: twoCol ? 'row' : 'column', gap: spacing.sm }}>
+          {showBranchSelect ? (
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الفرع *"
+                value={branchId || null}
+                onChange={(v) => setBranchId(v ?? '')}
+                options={branchOptions}
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <AppSelect
+              label="الحالة التشغيلية"
+              value={status}
+              onChange={(v) => setStatus(v === 'offline' ? 'offline' : v === 'busy' ? 'busy' : 'available')}
+              options={STATUS_OPTIONS}
+            />
+          </View>
+        </View>
+
+        <View style={{ flexDirection: twoCol ? 'row' : 'column', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppInput label="الاسم *" value={name} onChangeText={setName} placeholder="مثال: أحمد محمد" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppInput label="الهاتف *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} placeholder="010..." />
+          </View>
+        </View>
+
+        <View style={{ flexDirection: twoCol ? 'row' : 'column', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppInput label="نوع المركبة" value={vehicleInfo} onChangeText={setVehicleInfo} placeholder="دراجة نارية / سيارة" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppInput label="رقم اللوحة" value={vehiclePlate} onChangeText={setVehiclePlate} placeholder="أ ب ج 123" />
+          </View>
+        </View>
       </FormSection>
 
-      <FormSection title="نظام الأجر والتسوية" icon="payments">
-        <AppSelect
-          label="نوع التعويض"
-          value={compType}
-          onChange={(v) => setCompType((v as DriverCompensationType) || 'delivery_fee_only')}
-          options={COMP_TYPE_OPTIONS}
-        />
+      <FormSection title="نظام الأجر والتسوية" subtitle="يُطبق تلقائياً عند احتساب صافي عهدة المندوب" icon="payments">
+        <View style={{ flexDirection: twoCol ? 'row' : 'column', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppSelect
+              label="نوع التعويض"
+              value={compType}
+              onChange={(v) => setCompType((v as DriverCompensationType) || 'delivery_fee_only')}
+              options={COMP_TYPE_OPTIONS}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppInput
+              label="معاينة على طلب رسوم توصيله (ج.م)"
+              value={sampleFee}
+              onChangeText={setSampleFee}
+              keyboardType="decimal-pad"
+            />
+          </View>
+        </View>
+
         {usesSalary(compType) ? (
-          <View style={[flexRow, { gap: spacing.sm }]}>
+          <View style={{ flexDirection: twoCol ? 'row' : 'column', gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <AppInput
                 label="الراتب الثابت *"
@@ -325,6 +373,7 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
             </View>
           </View>
         ) : null}
+
         {usesDeliveryPercentage(compType) ? (
           <AppInput
             label="نسبة من رسوم التوصيل (%) *"
@@ -343,20 +392,28 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
             placeholder="0.00"
           />
         ) : null}
-        <AppInput
-          label="معاينة على طلب رسوم توصيله"
-          value={sampleFee}
-          onChangeText={setSampleFee}
-          keyboardType="decimal-pad"
-        />
-        <Text style={{ ...textStart }}>
-          أجر المندوب للطلب في المعاينة: {money(sampleOrderEarning)}
-        </Text>
+
+        <View
+          style={[
+            styles.previewCard,
+            { backgroundColor: c.softSuccess, borderColor: c.softSuccessBorder },
+          ]}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.previewTitle, { color: c.text }]}>أجر المندوب المتوقع للطلب في المعاينة</Text>
+            <Text style={[styles.previewSub, { color: c.textMuted }]}>
+              يُخصم هذا الأجر تلقائياً من عهدة التحصيل عند التسوية
+            </Text>
+          </View>
+          <FinancialValue amount={sampleOrderEarning} currency="ج.م" level="value" tone="positive" />
+        </View>
+
         <AppInput
           label="ملاحظات التعويض"
           value={compNotes}
           onChangeText={setCompNotes}
           multiline
+          placeholder="أي اتفاقات أو شروط إضافية..."
         />
       </FormSection>
 
@@ -372,3 +429,26 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  previewCard: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  previewTitle: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.small,
+  },
+  previewSub: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
+  },
+});

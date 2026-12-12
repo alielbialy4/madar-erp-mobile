@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import * as Print from 'expo-print';
 import {
   driverSettlementsAPI,
@@ -11,19 +11,20 @@ import {
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { driversAPI } from '@/api/drivers';
 import { shiftsAPI } from '@/api/shifts';
-import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AttentionBand, FinancialRow, MadarSurface } from '@/components/madar';
+import { FinancialRow, FinancialValue, MadarSurface } from '@/components/madar';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
+import { useColors } from '@/hooks/useColors';
 import { useListResource } from '@/hooks/useListResource';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { asText, dateText, money } from '@/utils/format';
+import { asText, dateText, money, numberText } from '@/utils/format';
 import { canCreateDriverSettlement } from '@/utils/driverSettlementPermissions';
 import {
   completeIdempotencyAttempt,
@@ -37,11 +38,16 @@ import {
 import { buildDriverSettlementPayload } from '@/utils/driverSettlementPayload';
 import { tryAcquireSubmitLock } from '@/utils/submitLock';
 import type { ApiEnvelope, ListParams } from '@/types/api';
-import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
+import { typography } from '@/constants/typography';
 
 export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const toast = useToast();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [destChip, setDestChip] = useState<'all' | 'register_drawer' | 'vault'>('all');
   const user = useAuthStore((s) => s.user);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -393,96 +399,198 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     }
   };
 
-  return (
-    <AppScreen
-      title="تسويات السائقين"
-      subtitle="تحصيل COD وإيداع الدرج/الخزنة"
-      onBack={navigation.goBack}
-      scroll={false}
-      headerRight={
-        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-          <AppButton
-            title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
-            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
-            leftIcon="tune"
-            size="sm"
-            onPress={() => setFilterOpen(true)}
-          />
-          <AppButton
-            title="ماليات التوصيل"
-            variant="secondary"
-            size="sm"
-            onPress={() => navigation.navigate('DeliveryFinanceDashboard')}
-          />
-          {canManage ? (
-            <AppButton title="+ تسوية جديدة" size="sm" onPress={() => void openCreate()} />
-          ) : null}
-        </View>
-      }
-    >
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
-        <AttentionBand
-          title="سلامة مالية"
-          items={[
-            {
-              id: 'uuid',
-              title: 'حماية التسوية من التكرار',
-              detail: 'يُختم كل طلب تسوية بمعرف عملية فريد تلقائياً لمنع الإيداع المزدوج عند إعادة المحاولة.',
-              tone: 'info',
-            },
-          ]}
-        />
-      </View>
-      <ResourceList
-        data={items}
-        loading={loading}
-        refreshing={refreshing}
-        error={error}
-        onRefresh={refresh}
-        onEndReached={loadMore}
-        emptyTitle="لا تسويات"
-        emptyCtaLabel={canManage ? 'تسوية جديدة' : undefined}
-        onEmptyCta={canManage ? () => void openCreate() : undefined}
-        keyExtractor={(row, index) => String(row.id ?? index)}
-        renderItem={({ item }) => {
-          const destType = String(item.deposit_destination_type ?? '');
-          const destBadgeLabel =
-            destType === 'register_drawer' ? 'درج كاشير' : destType === 'vault' ? 'خزنة' : null;
-          return (
-            <MadarSurface padded={false}>
-              <FinancialRow
-                primary={`مندوب ${asText((item.driver as Record<string, unknown>)?.name, String(item.driver_id ?? ''))}`}
-                secondary={[
-                  dateText(asText(item.created_at ?? item.settled_at, '')),
-                  asText(item.deposit_destination_name ?? (item.vault as Record<string, unknown>)?.name, ''),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                amount={Number(item.amount_received ?? 0)}
-                currency="ج.م"
-                showDivider={false}
-                status={
-                  <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'center' }}>
-                    {destBadgeLabel ? (
-                      <AppBadge label={destBadgeLabel} tone={destType === 'register_drawer' ? 'info' : 'neutral'} />
-                    ) : null}
-                    <AppBadge label={`${asText(item.deliveries_count, '0')} طلب`} tone="neutral" />
-                    <AppButton
-                      title="طباعة"
-                      size="sm"
-                      variant="ghost"
-                      onPress={() => void printOrShareSettlementReceipt(item)}
-                    />
-                  </View>
-                }
-              />
-            </MadarSurface>
-          );
-        }}
-      />
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      const destType = String(item.deposit_destination_type ?? '');
+      if (destChip !== 'all' && destType !== destChip) return false;
+      if (!q) return true;
+      const driverName = asText((item.driver as Record<string, unknown>)?.name, String(item.driver_id ?? '')).toLowerCase();
+      const code = asText(item.settlement_code, String(item.id ?? '')).toLowerCase();
+      const destName = asText(item.deposit_destination_name ?? (item.vault as Record<string, unknown>)?.name, '').toLowerCase();
+      return driverName.includes(q) || code.includes(q) || destName.includes(q);
+    });
+  }, [destChip, items, searchQuery]);
 
-      <AppBottomSheet visible={createOpen} onClose={() => !busy && setCreateOpen(false)} title="تسوية مندوب">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+  const settlementStats = useMemo(() => {
+    const totalAmount = items.reduce((sum, r) => sum + Number(r.amount_received ?? 0), 0);
+    const totalDeliveries = items.reduce((sum, r) => sum + Number(r.deliveries_count ?? 0), 0);
+    return [
+      { label: 'عدد التسويات', value: numberText(items.length) },
+      { label: 'إجمالي المبالغ المستلمة', value: money(totalAmount), tone: 'success' as const },
+      { label: 'طلبات مسوّاة', value: numberText(totalDeliveries) },
+    ];
+  }, [items]);
+
+  return (
+    <>
+      <ListScreenLayout
+        title="تسويات السائقين"
+        subtitle="تحصيل COD وإيداع الدرج/الخزنة"
+        noHeader
+        onBack={navigation.goBack}
+        commandsInlineOnPhone
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="بحث باسم المندوب أو رقم التسوية أو وجهة الإيداع..."
+        onRefresh={refresh}
+        refreshing={refreshing}
+        filters={
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' }}>
+            <AppChip label="الكل" active={destChip === 'all'} onPress={() => setDestChip('all')} />
+            <AppChip label="درج كاشير" active={destChip === 'register_drawer'} onPress={() => setDestChip('register_drawer')} />
+            <AppChip label="خزنة" active={destChip === 'vault'} onPress={() => setDestChip('vault')} />
+            <AppButton
+              title={activeFilterCount > 0 ? `تصفية (${numberText(activeFilterCount)})` : 'تصفية'}
+              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+              leftIcon="filter-list"
+              size="sm"
+              onPress={() => setFilterOpen(true)}
+            />
+            {activeFilterCount > 0 || searchQuery.trim() || destChip !== 'all' ? (
+              <AppButton
+                title="مسح"
+                variant="ghost"
+                size="sm"
+                onPress={() => {
+                  setSearchQuery('');
+                  setDestChip('all');
+                  setFilterBranchId('');
+                  setFilterDriverId('');
+                  setFilterDateFrom('');
+                  setFilterDateTo('');
+                }}
+              />
+            ) : null}
+          </View>
+        }
+        hero={{
+          eyebrow: 'التوصيل · الخزينة',
+          title: 'تسويات السائقين',
+          subtitle: 'توريد عهد التحصيل النقدي (COD) وإيداعها في الدرج أو الخزنة',
+          stats: settlementStats,
+          actions: (
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              <AppButton
+                title="مالية التوصيل"
+                variant="secondary"
+                leftIcon="account-balance"
+                size="sm"
+                onPress={() => navigation.navigate('DeliveryFinanceDashboard')}
+              />
+              {canManage ? (
+                <AppButton title="تسوية جديدة" leftIcon="add" size="sm" onPress={() => void openCreate()} />
+              ) : null}
+            </View>
+          ),
+          compact: true,
+        }}
+      >
+        <ResourceList
+          data={filteredItems}
+          loading={loading}
+          refreshing={refreshing}
+          error={error}
+          onRefresh={refresh}
+          onEndReached={loadMore}
+          header={
+            <AppBanner
+              tone="info"
+              icon="verified-user"
+              message="حماية التسوية من التكرار: يُختم كل طلب تسوية بمعرف عملية فريد تلقائياً لمنع الإيداع المزدوج عند إعادة المحاولة."
+            />
+          }
+          emptyTitle="لا توجد تسويات مسجلة"
+          emptyMessage="عند استلام عهد التحصيل من مندوبي التوصيل ستظهر التسويات وإيصالاتها هنا."
+          emptyCtaLabel={canManage ? 'تسوية جديدة' : undefined}
+          onEmptyCta={canManage ? () => void openCreate() : undefined}
+          keyExtractor={(row, index) => String(row.id ?? index)}
+          renderItem={({ item }) => {
+            const destType = String(item.deposit_destination_type ?? '');
+            const destBadgeLabel =
+              destType === 'register_drawer' ? 'درج كاشير' : destType === 'vault' ? 'خزنة' : null;
+            const driverLabel = asText((item.driver as Record<string, unknown>)?.name, String(item.driver_id ?? ''));
+            const code = asText(item.settlement_code, '');
+            const isDrawer = destType === 'register_drawer';
+            return (
+              <MadarSurface padded={false}>
+                <FinancialRow
+                  leading={
+                    <View
+                      style={[
+                        styles.iconWell,
+                        {
+                          backgroundColor: isDrawer ? c.softInfo : c.softSuccess,
+                          borderColor: isDrawer ? c.softInfoBorder : c.softSuccessBorder,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name={isDrawer ? 'point-of-sale' : 'account-balance-wallet'}
+                        size={18}
+                        color={isDrawer ? c.info : c.success}
+                        weight="duotone"
+                      />
+                    </View>
+                  }
+                  primary={code ? `مندوب ${driverLabel} · \u2066${code}\u2069` : `مندوب ${driverLabel}`}
+                  secondary={[
+                    dateText(asText(item.created_at ?? item.settled_at, '')),
+                    asText(item.deposit_destination_name ?? (item.vault as Record<string, unknown>)?.name, ''),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  amount={Number(item.amount_received ?? 0)}
+                  currency="ج.م"
+                  amountTone="positive"
+                  showDivider={false}
+                  status={
+                    <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'center' }}>
+                      {destBadgeLabel ? (
+                        <AppBadge label={destBadgeLabel} tone={isDrawer ? 'info' : 'neutral'} />
+                      ) : null}
+                      <AppBadge label={`${numberText(Number(item.deliveries_count ?? 0))} طلب`} tone="neutral" />
+                      <AppButton
+                        title="طباعة"
+                        size="sm"
+                        variant="secondary"
+                        leftIcon="print"
+                        onPress={() => void printOrShareSettlementReceipt(item)}
+                      />
+                    </View>
+                  }
+                />
+              </MadarSurface>
+            );
+          }}
+        />
+      </ListScreenLayout>
+
+      <AppBottomSheet
+        visible={createOpen}
+        onClose={() => !busy && setCreateOpen(false)}
+        title="تسوية مندوب"
+        subtitle="مراجعة الطلبات المستحقة وتحديد وجهة الإيداع النقدي"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              disabled={busy}
+              onPress={() => setCreateOpen(false)}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              title="تسجيل التسوية"
+              loading={busy}
+              onPress={() => void submit(false)}
+              style={{ flex: 2 }}
+            />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           {isGlobalView && branches.length > 0 ? (
             <>
               <AppSelect
@@ -539,8 +647,24 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
             />
           ) : null}
 
+          <View
+            style={[
+              styles.summaryBar,
+              { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+            ]}
+          >
+            <View style={{ gap: 2 }}>
+              <Text style={[styles.summaryLabel, { color: c.textMuted }]}>
+                {`إجمالي المستحق (${numberText(selectedIds.length)} طلب محدد)`}
+              </Text>
+            </View>
+            <FinancialValue amount={dueTotal} currency="ج.م" level="value" />
+          </View>
+
           <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={textStart}>الطلبات غير المسوّاة {loadingUnsettled ? '(جاري التحميل…)' : ''}</Text>
+            <Text style={[textStart, { fontFamily: fonts.bold }]}>
+              الطلبات غير المسوّاة {loadingUnsettled ? '(جاري التحميل…)' : ''}
+            </Text>
             {rows.length > 0 ? (
               <View style={{ ...flexRow, gap: spacing.xs }}>
                 <AppButton
@@ -555,7 +679,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
               </View>
             ) : null}
           </View>
-          <View style={{ gap: spacing.xs }}>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
             {rows.map((row) => {
               const id = String(row.delivery.id);
               const active = selectedIds.includes(id);
@@ -563,14 +687,14 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
               return (
                 <AppChip
                   key={id}
-                  label={`#${invoice} · ${money(row.due_preview ?? row.delivery.amount_due_from_driver ?? 0)}`}
+                  label={`\u2066\u200E#${invoice}\u2069 · ${money(row.due_preview ?? row.delivery.amount_due_from_driver ?? 0)}`}
                   active={active}
                   onPress={() => toggleDelivery(id)}
                 />
               );
             })}
             {!loadingUnsettled && rows.length === 0 ? (
-              <Text style={textStart}>لا طلبات مستحقة لهذا المندوب.</Text>
+              <Text style={[textStart, { color: c.textMuted }]}>لا توجد طلبات مستحقة لهذا المندوب حالياً.</Text>
             ) : null}
           </View>
 
@@ -592,7 +716,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
           </View>
 
           <View style={{ gap: spacing.xs }}>
-            <Text style={{ ...textStart, fontWeight: '700' }}>وجهة الإيداع</Text>
+            <Text style={{ ...textStart, fontFamily: fonts.bold }}>وجهة الإيداع</Text>
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
               {depositContext?.open_shift ? (
                 <AppChip
@@ -609,9 +733,9 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
             </View>
             {depositTarget === 'current_drawer' ? (
               <>
-                <Text style={textStart}>
+                <Text style={[textStart, { color: c.textMuted }]}>
                   {depositContext?.open_shift
-                    ? `وردية #${depositContext.open_shift.shift_no ?? '—'} · ${depositContext.open_shift.vault_name ?? 'درج'}`
+                    ? `وردية \u2066\u200E#${depositContext.open_shift.shift_no ?? '—'}\u2069 · ${depositContext.open_shift.vault_name ?? 'درج'}`
                     : 'لا توجد وردية مفتوحة'}
                 </Text>
                 <RegisterDrawerSessionPicker
@@ -646,9 +770,8 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
             )}
           </View>
 
-          <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} />
+          <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} placeholder="اختياري" />
           {formError ? <AppBanner tone="danger" message={formError} /> : null}
-          <AppButton title="تسجيل التسوية" loading={busy} onPress={() => void submit(false)} />
         </View>
       </AppBottomSheet>
 
@@ -662,8 +785,29 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
         onCancel={() => setVarianceConfirmOpen(false)}
       />
 
-      <AppBottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="تصفية تسويات المندوبين">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="تصفية تسويات المندوبين"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setFilterBranchId('');
+                setFilterDriverId('');
+                setFilterDateFrom('');
+                setFilterDateTo('');
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 2 }} onPress={() => setFilterOpen(false)} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           {isGlobalView ? (
             <AppSelect
               label="الفرع"
@@ -692,22 +836,34 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
               setFilterDateTo(to);
             }}
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title="مسح الفلاتر"
-              variant="secondary"
-              style={{ flex: 1 }}
-              onPress={() => {
-                setFilterBranchId('');
-                setFilterDriverId('');
-                setFilterDateFrom('');
-                setFilterDateTo('');
-              }}
-            />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />
-          </View>
         </View>
       </AppBottomSheet>
-    </AppScreen>
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWell: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summaryBar: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  summaryLabel: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.small,
+  },
+});

@@ -6,6 +6,7 @@ import { AppSearchField } from '@/components/ui/AppSearchField';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppFAB } from '@/components/ui/AppFAB';
 import { elevation } from '@/constants/elevation';
+import { flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import { useOptionalGoBack } from '@/hooks/useOptionalGoBack';
@@ -109,12 +110,18 @@ export function ListScreenLayout({
             <View
               style={[
                 styles.commandCard,
+                tablet && commandsInlineOnPhone && hasSearch && Boolean(filters) && styles.commandCardInline,
                 { backgroundColor: c.surface, borderColor: c.borderSubtle },
                 elevation(c, 'sm'),
               ]}
             >
               {hasSearch ? (
-                <View style={styles.searchSlot}>
+                <View
+                  style={[
+                    styles.searchSlot,
+                    tablet && commandsInlineOnPhone && Boolean(filters) && styles.searchSlotInline,
+                  ]}
+                >
                   <AppSearchField
                     compact
                     value={searchValue}
@@ -123,7 +130,16 @@ export function ListScreenLayout({
                   />
                 </View>
               ) : null}
-              {filters ? <View style={styles.filtersSlot}>{filters}</View> : null}
+              {filters ? (
+                <View
+                  style={[
+                    styles.filtersSlot,
+                    tablet && commandsInlineOnPhone && hasSearch && styles.filtersSlotInline,
+                  ]}
+                >
+                  {filters}
+                </View>
+              ) : null}
             </View>
           </View>
         ) : null}
@@ -182,6 +198,24 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 260,
+  },
+  commandCardInline: {
+    ...flexRow,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  searchSlotInline: {
+    width: 'auto',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 240,
+    minWidth: 200,
+  },
+  filtersSlotInline: {
+    width: 'auto',
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   content: {
     flex: 1,

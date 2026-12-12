@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { salesAPI } from '@/api/sales';
-import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppDateRangePicker, AppIconButton, AppInput, AppSelect } from '@/components/ui';
-import { MadarSurface } from '@/components/madar';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppIcon, AppSelect } from '@/components/ui';
+import { FinancialValue, MadarSurface } from '@/components/madar';
 import { AppText } from '@/components/ui/AppText';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
@@ -12,7 +12,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -82,6 +82,8 @@ function normalizeSoldRow(raw: Record<string, unknown>, idx: number): SoldProduc
 export function SalesByProductScreen({ navigation }: { navigation: any }) {
   const refundClientUuidRef = useRef<string | null>(null);
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const isTwoCol = width >= 960;
   const toast = useToast();
   const { can } = usePermissions();
   const activeBranchId = useBranchStore((s) => s.activeBranch?.id);
@@ -166,31 +168,73 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
     setSortChoice('sale_date:desc');
   };
 
+  const heroStats = useMemo(() => {
+    let totalQty = 0;
+    let totalAmount = 0;
+    for (const row of rows) {
+      totalQty += row.quantity;
+      totalAmount += row.subtotal;
+    }
+    return [
+      { label: 'عدد الأسطر', value: rows.length },
+      { label: 'إجمالي الكميات', value: numberText(totalQty), tone: 'default' as const },
+      { label: 'إجمالي المبيعات', value: money(totalAmount), tone: 'success' as const },
+    ];
+  }, [rows]);
+
   const styles = useMemo(() => createStyles(c), [c]);
 
   return (
-    <AppScreen
+    <ListScreenLayout
       title="مبيعات المنتجات"
       subtitle="أسطر المنتجات المباعة مع بحث وتصفية بالتاريخ والحالة"
-      scroll={false}
+      noHeader
+      commandsInlineOnPhone
       onBack={navigation.goBack}
-      headerRight={(
-        <View style={styles.headerActions}>
+      onRefresh={refresh}
+      refreshing={refreshing}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder="بحث باسم المنتج أو الباركود أو الفاتورة..."
+      filters={
+        <View style={styles.filterBar}>
+          {[
+            { label: 'الكل', value: '' },
+            { label: 'مكتمل', value: 'completed' },
+            { label: 'مسترد', value: 'refunded' },
+          ].map((pill) => (
+            <AppChip
+              key={pill.value || 'all'}
+              label={pill.label}
+              active={statusFilter === pill.value}
+              onPress={() => setStatusFilter(pill.value)}
+            />
+          ))}
           <AppButton
             title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
             size="sm"
-            variant="secondary"
+            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
             leftIcon="tune"
             onPress={() => setFilterOpen(true)}
           />
-          <AppIconButton icon="refresh" accessibilityLabel="تحديث" onPress={() => void refresh()} />
+          {activeFilterCount > 0 ? (
+            <AppButton title="مسح" size="sm" variant="ghost" onPress={clearFilters} />
+          ) : null}
         </View>
-      )}
+      }
+      hero={{
+        eyebrow: 'تحليل المبيعات',
+        title: 'مبيعات المنتجات',
+        subtitle: 'أسطر الأصناف المباعة عبر الفواتير مع الانتقال الفوري للفاتورة الأصلية',
+        stats: heroStats,
+        compact: true,
+      }}
     >
-      <View style={styles.searchWrap}>
-        <AppInput value={query} onChangeText={setQuery} placeholder="بحث باسم المنتج أو الباركود أو الفاتورة..." />
-      </View>
       <ResourceList
+        key={isTwoCol ? 'cols-2' : 'cols-1'}
+        numColumns={isTwoCol ? 2 : 1}
+        columnWrapperStyle={isTwoCol ? { gap: spacing.md } : undefined}
+        itemGap={spacing.sm}
         data={rows}
         loading={loading}
         refreshing={refreshing}
@@ -200,42 +244,79 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
         emptyTitle="لا توجد منتجات مباعة"
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <Pressable onPress={() => openSale(item)}>
+          <Pressable onPress={() => openSale(item)} style={isTwoCol ? { flex: 1 } : undefined}>
             <MadarSurface style={styles.card}>
               <View style={styles.cardTop}>
-                <AppBadge label={saleStatusLabel(item.status)} tone={saleStatusBadgeTone(item.status)} />
-                <AppText style={styles.invoiceText}>{item.invoice_number}</AppText>
+                <View style={styles.productHead}>
+                  <View style={styles.iconWell}>
+                    <AppIcon name="inventory-2" size={18} color={c.accent} weight="duotone" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <AppText style={styles.title} numberOfLines={1}>
+                      {item.product_name}
+                    </AppText>
+                    <AppText style={styles.meta} numberOfLines={1}>
+                      {item.product_barcode !== '-' ? `\u2066${item.product_barcode}\u2069 · ` : ''}
+                      {item.customer_name} · {dateText(item.sale_date)}
+                    </AppText>
+                  </View>
+                </View>
+                <AppBadge label={saleStatusLabel(item.status)} tone={saleStatusBadgeTone(item.status)} dot />
               </View>
-              <AppText style={styles.title}>{item.product_name}</AppText>
-              <AppText style={styles.meta}>
-                {item.product_barcode !== '-' ? `${item.product_barcode} • ` : ''}
-                {item.customer_name} • {dateText(item.sale_date)}
-              </AppText>
-              <View style={styles.metrics}>
-                <AppText numeric style={styles.metric}>الكمية: {numberText(item.quantity)}</AppText>
-                <AppText numeric style={styles.metric}>السعر: {money(item.unit_price)}</AppText>
-                <AppText numeric style={styles.metricStrong}>الإجمالي: {money(item.subtotal)}</AppText>
+
+              <View style={styles.metricsStrip}>
+                <View style={styles.metricCell}>
+                  <AppText style={styles.metricLabel}>الكمية</AppText>
+                  <AppText numeric style={styles.metricVal}>{numberText(item.quantity)}</AppText>
+                </View>
+                <View style={styles.metricCell}>
+                  <AppText style={styles.metricLabel}>سعر الوحدة</AppText>
+                  <FinancialValue amount={item.unit_price} currency="ج.م" level="inline" />
+                </View>
+                <View style={[styles.metricCell, { alignItems: 'flex-end' }]}>
+                  <AppText style={styles.metricLabel}>الإجمالي</AppText>
+                  <FinancialValue amount={item.subtotal} currency="ج.م" level="inline" tone="positive" />
+                </View>
               </View>
-              <View style={styles.actions}>
-                <AppButton title="فتح الفاتورة" size="sm" variant="secondary" onPress={() => openSale(item)} />
-                {canVoid && (item.status === 'completed' || item.status === 'partially_refunded') ? (
-                  <AppButton
-                    title="مرتجع كامل"
-                    size="sm"
-                    variant="danger"
-                    onPress={() => {
-                      refundClientUuidRef.current = null;
-                      setRefundTarget(item);
-                    }}
-                  />
-                ) : null}
+
+              <View style={styles.cardFooter}>
+                <View style={styles.invoicePill}>
+                  <AppIcon name="receipt" size={13} color={c.textMuted} />
+                  <AppText style={styles.invoiceText} numberOfLines={1}>
+                    {`\u2066${item.invoice_number}\u2069`}
+                  </AppText>
+                </View>
+                <View style={styles.actions}>
+                  <AppButton title="فتح الفاتورة" size="sm" variant="secondary" onPress={() => openSale(item)} />
+                  {canVoid && (item.status === 'completed' || item.status === 'partially_refunded') ? (
+                    <AppButton
+                      title="مرتجع كامل"
+                      size="sm"
+                      variant="dangerGhost"
+                      onPress={() => {
+                        refundClientUuidRef.current = null;
+                        setRefundTarget(item);
+                      }}
+                    />
+                  ) : null}
+                </View>
               </View>
             </MadarSurface>
           </Pressable>
         )}
       />
 
-      <AppBottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="تصفية مبيعات المنتجات">
+      <AppBottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="تصفية مبيعات المنتجات"
+        footer={
+          <View style={styles.actions}>
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق الفلاتر" onPress={() => setFilterOpen(false)} style={{ flex: 2 }} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />
           <AppSelect label="الترتيب" value={sortChoice} options={SORT_OPTIONS} onChange={setSortChoice} />
@@ -249,38 +330,64 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
               setToDate(to);
             }}
           />
-          <View style={styles.actions}>
-            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
-            <AppButton title="تطبيق" onPress={() => setFilterOpen(false)} style={{ flex: 1 }} />
-          </View>
         </View>
       </AppBottomSheet>
 
       <ConfirmDialog
         visible={Boolean(refundTarget)}
         title="تأكيد المرتجع"
-        message={`سيتم تنفيذ مرتجع كامل للفاتورة ${refundTarget?.invoice_number ?? ''}. هذه عملية مالية ولا يمكن اعتبارها مراجعة فقط.`}
+        message={`سيتم تنفيذ مرتجع كامل للفاتورة \u2066${refundTarget?.invoice_number ?? ''}\u2069. هذه عملية مالية ولا يمكن اعتبارها مراجعة فقط.`}
         confirmLabel="تنفيذ المرتجع"
         loading={refunding}
         onConfirm={() => void confirmRefund()}
         onCancel={() => setRefundTarget(null)}
       />
-    </AppScreen>
+    </ListScreenLayout>
   );
 }
 
 function createStyles(c: ReturnType<typeof useColors>) {
   return StyleSheet.create({
-    headerActions: { ...flexRow, gap: spacing.md },
-    searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-    card: { gap: spacing.sm },
-    cardTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'center' },
-    invoiceText: { color: c.textMuted, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.label },
+    filterBar: { ...flexRow, alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
+    card: { gap: spacing.sm, flex: 1 },
+    cardTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
+    productHead: { ...flexRow, alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 },
+    iconWell: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.md,
+      backgroundColor: c.primarySoftMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    invoicePill: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      backgroundColor: c.surfaceMuted,
+      maxWidth: '52%',
+    },
+    invoiceText: { color: c.textMuted, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.tiny },
     title: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.body },
-    meta: { ...textStart, color: c.textMuted, fontSize: typography.small },
-    metrics: { gap: 4 },
-    metric: { ...textStart, color: c.textMuted, fontSize: typography.small },
-    metricStrong: { ...textStart, color: c.success, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small },
-    actions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+    meta: { ...textStart, color: c.textMuted, fontSize: typography.tiny },
+    metricsStrip: {
+      ...flexRow,
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      backgroundColor: c.surfaceMuted,
+    },
+    metricCell: { flex: 1, gap: 2 },
+    metricLabel: { ...textStart, color: c.textCaption, fontSize: typography.tiny, fontFamily: fonts.medium },
+    metricVal: { ...textStart, color: c.text, fontSize: typography.body, fontFamily: fonts.bold },
+    cardFooter: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+    actions: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
   });
 }

@@ -4,9 +4,11 @@ import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { billSplitAPI } from '@/api/billSplit';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppChip, AppDecimalValueInput, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
+import { FinancialValue, MadarSurface } from '@/components/madar';
+import { AppBadge, AppButton, AppChip, AppDecimalValueInput, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
-import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -172,9 +174,60 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
     }
   };
 
+  const equalCount = Math.max(2, parseInt(ways, 10) || 2);
+  const equalPerPart = saleTotal > 0 ? Number((saleTotal / equalCount).toFixed(2)) : 0;
+  const remainingDiff = Number((saleTotal - amountSum).toFixed(2));
+
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="تقسيم الفاتورة" size="form">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="تقسيم الفاتورة"
+      size="form"
+      footer={
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={loading} style={{ flex: 1 }} />
+          <AppButton title="تنفيذ التقسيم" onPress={() => void submit()} loading={loading} style={{ flex: 2 }} />
+        </View>
+      }
+    >
       <View style={styles.content}>
+        <MadarSurface style={{ backgroundColor: c.surfaceMuted, gap: spacing.xs }}>
+          <View style={styles.row}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.hint}>إجمالي الفاتورة</Text>
+              <FinancialValue amount={saleTotal} currency="ج.م" level="inline" />
+            </View>
+            {mode === 'equal' ? (
+              <View style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}>
+                <Text style={styles.hint}>{`قيمة الجزء (${numberText(equalCount)} أجزاء)`}</Text>
+                <FinancialValue amount={equalPerPart} currency="ج.م" level="inline" tone="positive" />
+              </View>
+            ) : mode === 'amount' ? (
+              <>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.hint}>الموزع حالياً</Text>
+                  <FinancialValue amount={amountSum} currency="ج.م" level="inline" />
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}>
+                  <Text style={styles.hint}>الفرق المتبقي</Text>
+                  <FinancialValue
+                    amount={Math.abs(remainingDiff)}
+                    currency="ج.م"
+                    level="inline"
+                    tone={Math.abs(remainingDiff) <= 0.01 ? 'positive' : 'negative'}
+                  />
+                </View>
+              </>
+            ) : (
+              <View style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}>
+                <Text style={styles.hint}>الفواتير الفرعية</Text>
+                <AppBadge label={`${numberText(groupCount)} فواتير`} tone="info" />
+              </View>
+            )}
+          </View>
+        </MadarSurface>
+
         <AppSectionHeader title="اختر طريقة التقسيم" />
         <View style={styles.chips}>
           <AppChip label="بالتساوي" active={mode === 'equal'} onPress={() => setMode('equal')} />
@@ -197,15 +250,12 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
 
         {mode === 'amount' ? (
           <View style={{ gap: spacing.sm }}>
-            <Text style={styles.hint}>
-              الإجمالي المطلوب: {money(saleTotal)} · مجموع الأجزاء الحالي: {money(amountSum)}
-            </Text>
             {amounts.map((val, idx) => (
               <View key={`split-amt-${idx}`} style={{ gap: spacing.xs }}>
-                <View style={styles.row}>
+                <View style={[styles.row, { alignItems: 'flex-end' }]}>
                   <View style={{ flex: 1 }}>
                     <AppDecimalValueInput
-                      label={`الجزء #${numberText(idx + 1)}`}
+                      label={`الجزء \u2066#${numberText(idx + 1)}\u2069`}
                       value={val}
                       onChangeValue={(next) =>
                         setAmounts((prev) => prev.map((v, i) => (i === idx ? (next ?? 0) : v)))
@@ -232,7 +282,7 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
                     <AppButton
                       title="حذف"
                       size="sm"
-                      variant="ghost"
+                      variant="dangerGhost"
                       onPress={() => {
                         setAmounts((prev) => prev.filter((_, i) => i !== idx));
                         setAmountPaymentTypes((prev) => prev.filter((_, i) => i !== idx));
@@ -243,9 +293,9 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
               </View>
             ))}
             <AppButton
-              title="إضافة جزء"
+              title="+ إضافة جزء"
               size="sm"
-              variant="outline"
+              variant="secondary"
               onPress={() => {
                 const diff = Math.max(0, Number((saleTotal - amountSum).toFixed(2)));
                 setAmounts((prev) => [...prev, diff]);
@@ -264,14 +314,14 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
                   <AppButton
                     title="−"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onPress={() => setGroupCount((g) => Math.max(2, g - 1))}
                   />
                 ) : null}
                 <AppButton
                   title="+ فاتورة فرعية"
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onPress={() => setGroupCount((g) => Math.min(saleItems.length, g + 1))}
                 />
               </View>
@@ -280,10 +330,23 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
               const itemId = Number(item.id ?? idx);
               const assigned = Math.min(groupCount, itemAssignment[itemId] ?? 1);
               return (
-                <View key={`split-item-${itemId}`} style={{ gap: spacing.xs }}>
-                  <Text style={{ ...textStart, color: c.text, fontWeight: '700' }}>
-                    {String((item.product as { name?: string } | undefined)?.name ?? (item as { product_name?: string }).product_name ?? 'صنف')} ({numberText(item.quantity)})
-                  </Text>
+                <View
+                  key={`split-item-${itemId}`}
+                  style={{
+                    gap: spacing.xs,
+                    padding: spacing.sm,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: c.borderSubtle,
+                    backgroundColor: c.surface,
+                  }}
+                >
+                  <View style={styles.row}>
+                    <Text style={{ ...textStart, color: c.text, fontFamily: fonts.bold, flex: 1 }}>
+                      {String((item.product as { name?: string } | undefined)?.name ?? (item as { product_name?: string }).product_name ?? 'صنف')}
+                    </Text>
+                    <AppBadge label={`× ${numberText(item.quantity)}`} tone="neutral" />
+                  </View>
                   <View style={styles.chips}>
                     {Array.from({ length: groupCount }, (_, gIdx) => gIdx + 1).map((g) => (
                       <AppChip
@@ -301,8 +364,6 @@ export function BillSplitSheet({ visible, saleId, sale, onClose, onSuccess }: Pr
         ) : null}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <AppButton title="تقسيم" onPress={() => void submit()} loading={loading} />
-        <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={loading} />
       </View>
     </AppBottomSheet>
   );

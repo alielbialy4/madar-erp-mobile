@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { BillSplitSheet } from './BillSplitSheet';
-import { textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { salesAPI } from '@/api/sales';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
@@ -27,7 +27,10 @@ import { PosReceiptPreviewSheet } from '@/screens/pos/PosReceiptPreviewSheet';
 import type { ReceiptPrintPayload } from '@/types/printing';
 import { registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { useBranchStore } from '@/store/branchStore';
-import { spacing } from '@/constants/spacing';
+import { useColors } from '@/hooks/useColors';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { createUuid } from '@/utils/uuid';
 import { i18n } from '@/i18n';
 
@@ -123,6 +126,7 @@ export function SaleDetail({
   onBack?: () => void;
   embedded?: boolean;
 }) {
+  const c = useColors();
   const toast = useToast();
   const { can } = usePermissions();
   const canVoidReceipt = can(['void_receipt', 'refund_to_original_account', 'access_admin_routes']);
@@ -474,40 +478,12 @@ export function SaleDetail({
   return (
     <>
       <DetailScreen<Sale & Record<string, unknown>>
-        title={invoice || 'تفاصيل البيع'}
+        title={invoice ? `\u2066${invoice}\u2069` : 'تفاصيل البيع'}
         onBack={onBack}
         embedded={embedded}
+        hideIdentityCard
         loader={loadSale}
-        fields={[
-          { label: 'رقم الفاتورة', value: (item) => item.invoice_number, ltr: true },
-          { label: 'التسلسل', value: (item) => (item.print_sequence != null ? `#${item.print_sequence}` : '—'), ltr: true },
-          { label: 'التاريخ', value: (item) => dateText((item as { sale_date?: string | null }).sale_date ?? item.created_at) },
-          { label: 'العميل', value: (item) => item.customer?.name ?? 'عميل نقدي' },
-          { label: 'نوع الطلب', value: (item) => orderTypeLabel((item as { order_type?: string }).order_type) },
-          { label: 'الفرع', value: (item) => (item as { branch?: { name?: string } }).branch?.name ?? '—' },
-          { label: 'الكاشير', value: (item) => (item as { user?: { name?: string } }).user?.name ?? '—' },
-          { label: 'طريقة الدفع', value: (item) => paymentTypeLabel(item.payment_type) },
-          {
-            label: 'قناة البيع',
-            value: (item) =>
-              String(
-                (item as { sales_channel?: { name?: string | null }; sales_channel_name?: string | null }).sales_channel
-                  ?.name ??
-                  (item as { sales_channel_name?: string | null }).sales_channel_name ??
-                  'بيع مباشر',
-              ),
-          },
-          {
-            label: 'رقم الطلب الخارجي',
-            value: (item) =>
-              String((item as { external_order_reference?: string | null }).external_order_reference || '—'),
-            ltr: true,
-          },
-          { label: 'الحالة', value: (item) => saleStatusLabel(item.status) },
-          { label: 'الإجمالي', value: (item) => money(item.total ?? 0) },
-          { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
-          { label: 'ملاحظات', value: (item) => String((item as { notes?: string | null }).notes || '—') },
-        ]}
+        fields={[]}
       >
         {(sale, actions) => {
           detailRefreshRef.current = actions.refresh;
@@ -526,17 +502,42 @@ export function SaleDetail({
           const serviceAmount = Number((sale as { service_charge?: unknown; service_charge_amount?: unknown }).service_charge ?? (sale as { service_charge_amount?: unknown }).service_charge_amount ?? 0);
           const deliveryAmount = Number((sale as { delivery_fee?: unknown }).delivery_fee ?? 0);
           const saleTimestamp = (sale as { sale_date?: string | null }).sale_date ?? sale.created_at;
+          const rawInvoiceTitle = String(sale.invoice_number || invoice || `#${id}`);
+          const invoiceTitle = sale.invoice_number || invoice ? `\u2066${rawInvoiceTitle}\u2069` : `فاتورة \u2066${rawInvoiceTitle}\u2069`;
+          const printSeq = (sale as { print_sequence?: number | null }).print_sequence;
+          const channelName = String(
+            (sale as { sales_channel?: { name?: string | null }; sales_channel_name?: string | null }).sales_channel
+              ?.name ??
+              (sale as { sales_channel_name?: string | null }).sales_channel_name ??
+              'بيع مباشر',
+          );
+          const extRef = String((sale as { external_order_reference?: string | null }).external_order_reference || '');
+          const saleNotes = String((sale as { notes?: string | null }).notes || '').trim();
+          const metaCells: { label: string; value: string }[] = [
+            { label: 'العميل', value: sale.customer?.name ?? 'عميل نقدي' },
+            { label: 'التاريخ', value: dateText(saleTimestamp) },
+            { label: 'نوع الطلب', value: orderTypeLabel((sale as { order_type?: string }).order_type) },
+            { label: 'طريقة الدفع', value: paymentTypeLabel(sale.payment_type) },
+            { label: 'الفرع', value: (sale as { branch?: { name?: string } }).branch?.name ?? '—' },
+            { label: 'الكاشير', value: (sale as { user?: { name?: string } }).user?.name ?? '—' },
+            { label: 'قناة البيع', value: channelName },
+            { label: 'التسلسل', value: printSeq != null ? `\u2066\u200E#${printSeq}\u2069` : '—' },
+            ...(extRef ? [{ label: 'رقم الطلب الخارجي', value: `\u2066${extRef}\u2069` }] : []),
+            ...(saleNotes ? [{ label: 'ملاحظات', value: saleNotes }] : []),
+          ];
           return (
           <>
-            <DocumentHeader
-              title={String(sale.invoice_number || invoice || `فاتورة #${id}`)}
-              subtitle={[sale.customer?.name ?? 'عميل نقدي', orderTypeLabel((sale as { order_type?: string }).order_type), paymentTypeLabel(sale.payment_type)].filter(Boolean).join(' · ')}
-              meta={[dateText(saleTimestamp), (sale as { print_sequence?: number | null }).print_sequence != null ? `#${(sale as { print_sequence?: number | null }).print_sequence}` : null].filter(Boolean).join(' · ')}
-              statusLabel={saleStatusLabel(sale.status)}
-              statusTone={saleStatusBadgeTone(sale.status)}
-              amount={sale.total ?? 0}
-              currency={normalizeCurrencyLabel((sale as { currency?: string | null }).currency)}
-            />
+            <MadarSurface>
+              <DocumentHeader
+                title={invoiceTitle}
+                subtitle={[sale.customer?.name ?? 'عميل نقدي', orderTypeLabel((sale as { order_type?: string }).order_type), paymentTypeLabel(sale.payment_type)].filter(Boolean).join(' · ')}
+                meta={[dateText(saleTimestamp), printSeq != null ? `\u2066\u200E#${printSeq}\u2069` : null].filter(Boolean).join(' · ')}
+                statusLabel={saleStatusLabel(sale.status)}
+                statusTone={saleStatusBadgeTone(sale.status)}
+                amount={sale.total ?? 0}
+                currency={normalizeCurrencyLabel((sale as { currency?: string | null }).currency)}
+              />
+            </MadarSurface>
             {sale.refund_blocked_by_driver_cash === true ? (
               <AppBanner tone="warning" message="الاسترداد متوقف مؤقتاً حتى تسوية عهدة النقد لدى مندوب التوصيل." />
             ) : null}
@@ -679,6 +680,21 @@ export function SaleDetail({
               </MadarSurface>
             </MadarSection>
 
+            <MadarSection title="بيانات الفاتورة">
+              <MadarSurface>
+                <View style={detailMetaStyles.grid}>
+                  {metaCells.map((cell) => (
+                    <View key={cell.label} style={[detailMetaStyles.cell, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                      <Text style={[detailMetaStyles.cellLabel, { color: c.textMuted }]}>{cell.label}</Text>
+                      <Text style={[detailMetaStyles.cellValue, { color: c.text }]} numberOfLines={2}>
+                        {cell.value}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </MadarSurface>
+            </MadarSection>
+
             <MadarSection title="توزيع المدفوعات">
               <MadarSurface padded={false}>
                 {(sale.payment_lines ?? []).length === 0 ? (
@@ -737,7 +753,28 @@ export function SaleDetail({
         }}
       />
 
-      <AppBottomSheet visible={settleOpen} onClose={() => !settling && setSettleOpen(false)} title="تحصيل دفع الفاتورة">
+      <AppBottomSheet
+        visible={settleOpen}
+        onClose={() => !settling && setSettleOpen(false)}
+        title="تحصيل دفع الفاتورة"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              onPress={() => setSettleOpen(false)}
+              disabled={settling}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              title="تأكيد التحصيل"
+              loading={settling}
+              onPress={() => void submitSettlePending()}
+              style={{ flex: 2 }}
+            />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <AppSelect
             label="طريقة الدفع"
@@ -788,7 +825,6 @@ export function SaleDetail({
           )}
           <AppInput label="المبلغ المحصّل" value={settlePaid} onChangeText={setSettlePaid} keyboardType="decimal-pad" />
           <AppInput label="ملاحظات (اختياري)" value={settleNotes} onChangeText={setSettleNotes} multiline />
-          <AppButton title="تحصيل" loading={settling} onPress={() => void submitSettlePending()} />
         </View>
       </AppBottomSheet>
 
@@ -796,6 +832,45 @@ export function SaleDetail({
         visible={refundSourceOpen}
         onClose={() => !busy && setRefundSourceOpen(false)}
         title="مصدر الاسترداد الكامل"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              onPress={() => setRefundSourceOpen(false)}
+              disabled={busy}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              title="متابعة للتأكيد"
+              style={{ flex: 2 }}
+              onPress={() => {
+                const sale = currentSaleRef.current;
+                const paymentType = String(sale?.payment_type ?? '').toLowerCase();
+                const isElectronic = ['card', 'electronic_wallet', 'instapay', 'vodafone_cash'].includes(paymentType);
+                const requiresCashPayout = sale?.refund_requires_cash_payout === true;
+                const hasCashLeg = saleHasCashPaymentLeg(sale);
+                const refundUsesDrawer =
+                  refundSourceMode === 'drawer' ||
+                  (refundSourceMode === 'original' && !isElectronic && (paymentType === 'cash' || requiresCashPayout || hasCashLeg));
+                if (refundSourceMode === 'source' && !refundAccountId) {
+                  toast.error('اختر الحساب المالي للرد');
+                  return;
+                }
+                if (refundSourceMode === 'source' && !refundReason.trim()) {
+                  toast.error('سبب استخدام الحساب البديل مطلوب');
+                  return;
+                }
+                if (refundUsesDrawer && drawerBlocked) {
+                  toast.error('اختر درجاً مفتوحاً لرد النقد');
+                  return;
+                }
+                setRefundSourceOpen(false);
+                setConfirmOpen(true);
+              }}
+            />
+          </View>
+        }
       >
         <View style={{ gap: spacing.md }}>
           {(() => {
@@ -859,25 +934,6 @@ export function SaleDetail({
                   onChangeText={setRefundReason}
                   multiline
                 />
-                <AppButton
-                  title="متابعة للتأكيد"
-                  onPress={() => {
-                    if (refundSourceMode === 'source' && !refundAccountId) {
-                      toast.error('اختر الحساب المالي للرد');
-                      return;
-                    }
-                    if (refundSourceMode === 'source' && !refundReason.trim()) {
-                      toast.error('سبب استخدام الحساب البديل مطلوب');
-                      return;
-                    }
-                    if (refundUsesDrawer && drawerBlocked) {
-                      toast.error('اختر درجاً مفتوحاً لرد النقد');
-                      return;
-                    }
-                    setRefundSourceOpen(false);
-                    setConfirmOpen(true);
-                  }}
-                />
               </>
             );
           })()}
@@ -902,3 +958,31 @@ export function SaleDetail({
     </>
   );
 }
+
+const detailMetaStyles = StyleSheet.create({
+  grid: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  cell: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    minWidth: 150,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    gap: 2,
+  },
+  cellLabel: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.tiny,
+  },
+  cellValue: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.small,
+  },
+});

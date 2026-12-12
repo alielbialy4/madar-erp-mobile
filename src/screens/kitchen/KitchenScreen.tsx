@@ -176,9 +176,11 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
     <ListScreenLayout
       title="شاشة المطبخ"
       subtitle="KDS — تحديث الحالة والمحطات تلقائياً"
+      noHeader
+      commandsInlineOnPhone
       searchValue={query}
       onSearchChange={setQuery}
-      searchPlaceholder="بحث برقم الفاتورة..."
+      searchPlaceholder="بحث برقم الفاتورة أو الطاولة..."
       onRefresh={() => {
         void loadMeta();
         return refresh();
@@ -186,25 +188,28 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
       refreshing={refreshing}
       filters={
         <View style={kdsStyles.filterRow}>
-          <View style={kdsStyles.filterField}>
-            <AppSelect
-              label="الحالة"
-              value={status || null}
-              onChange={(v) => setStatus(v ?? '')}
-              options={STATUS_COLUMNS.map((col) => ({ label: col.label, value: col.key }))}
-            />
+          <View style={kdsStyles.statusChipsRow}>
+            {STATUS_COLUMNS.map((col) => (
+              <AppChip
+                key={col.key || 'active-all'}
+                label={col.label}
+                active={status === col.key}
+                onPress={() => setStatus(col.key)}
+              />
+            ))}
           </View>
-          <View style={kdsStyles.filterField}>
-            <AppSelect
-              label="المحطة"
-              value={stationId || null}
-              onChange={(v) => setStationId(v ?? '')}
-              options={stations}
-            />
-          </View>
+          {stations.length > 2 ? (
+            <View style={kdsStyles.stationField}>
+              <AppSelect
+                value={stationId || null}
+                onChange={(v) => setStationId(v ?? '')}
+                options={stations}
+              />
+            </View>
+          ) : null}
           <View style={kdsStyles.filterActions}>
             <AppChip
-              label={soundEnabled ? 'تنبيه الطلبات: مفعل' : 'تنبيه الطلبات: صامت'}
+              label={soundEnabled ? 'التنبيه: مفعل' : 'التنبيه: صامت'}
               active={soundEnabled}
               onPress={toggleSoundAlert}
             />
@@ -229,19 +234,31 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
       hero={{
         eyebrow: 'KDS',
         title: 'شاشة المطبخ',
-        subtitle: 'KDS — تحديث مباشر للحالات والمحطات',
+        subtitle: 'متابعة التذاكر الحية وتحديث مراحل التحضير حسب المحطة',
         stats: stats
           ? [
-              { label: 'انتظار', value: numberText(stats.pending ?? 0) },
-              { label: 'تحضير', value: numberText(stats.preparing ?? 0) },
-              { label: 'جاهز', value: numberText(stats.ready ?? 0) },
+              { label: 'في الانتظار', value: numberText(stats.pending ?? 0), tone: 'warning' as const },
+              { label: 'قيد التحضير', value: numberText(stats.preparing ?? 0), tone: 'default' as const },
+              { label: 'جاهز للتقديم', value: numberText(stats.ready ?? 0), tone: 'success' as const },
             ]
-          : [{ label: 'الطلبات', value: items.length }],
+          : [{ label: 'التذاكر النشطة', value: items.length }],
         actions: (
-          <>
-            <AppButton title="محطات" variant="secondary" onPress={() => navigation.navigate('KitchenStationsList')} />
-            <AppButton title="طابور الطباعة" variant="secondary" onPress={() => navigation.navigate('KitchenPrintJobs')} />
-          </>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+            <AppButton
+              title="محطات المطبخ"
+              size="sm"
+              variant="secondary"
+              leftIcon="grid-view"
+              onPress={() => navigation.navigate('KitchenStationsList')}
+            />
+            <AppButton
+              title="طابور الطباعة"
+              size="sm"
+              variant="secondary"
+              leftIcon="print"
+              onPress={() => navigation.navigate('KitchenPrintJobs')}
+            />
+          </View>
         ),
         compact: true,
       }}
@@ -250,17 +267,21 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
         <AppBanner tone="info" message="وضع القراءة فقط — تحديث حالات التحضير يتطلب صلاحية إدارة المطبخ." />
       ) : null}
       {loading && items.length === 0 ? (
-        <AppSkeletonKitchenTickets count={4} />
+        <AppSkeletonKitchenTickets count={6} />
       ) : (
       <ResourceList
         key={`kds-cols-${kdsColumns}`}
+        numColumns={kdsColumns}
+        columnWrapperStyle={kdsColumns > 1 ? { gap: spacing.md } : undefined}
+        itemGap={spacing.md}
         data={items}
         loading={loading}
         refreshing={refreshing}
         error={error}
         onRefresh={refresh}
         onEndReached={loadMore}
-        emptyTitle="لا توجد طلبات مطبخ"
+        emptyTitle="لا توجد طلبات مطبخ نشطة"
+        emptyMessage="ستظهر تذاكر الطلبات الجديدة هنا فور إرسالها من نقطة البيع أو شاشة النادل."
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => {
           const itemSt = String(item.kitchen_status ?? item.status ?? 'pending');
@@ -274,7 +295,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
             waitMins >= 60
               ? `${numberText(Math.floor(waitMins / 60))}س ${numberText(waitMins % 60)}د`
               : `${numberText(waitMins)} د`;
-          const isOverdue = Boolean(item.is_overdue || waitMins >= 20);
+          const isOverdue = Boolean(item.is_overdue || (itemSt !== 'ready' && itemSt !== 'served' && waitMins >= 20));
           const statusTone = isOverdue
             ? 'danger'
             : itemSt === 'ready' || itemSt === 'served'
@@ -282,6 +303,14 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
               : itemSt === 'preparing'
                 ? 'info'
                 : 'warning';
+          const headTint =
+            statusTone === 'danger'
+              ? c.softDanger
+              : statusTone === 'success'
+                ? c.softSuccess
+                : statusTone === 'info'
+                  ? c.softInfo
+                  : c.softWarning;
           const nextAction =
             itemSt === 'pending'
               ? { label: 'بدء التحضير', to: 'preparing', variant: 'primary' as const }
@@ -292,12 +321,15 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
                   : null;
           const orderLines = Array.isArray(item.items) ? (item.items as Record<string, unknown>[]) : [];
           const noteText = String(item.kitchen_notes ?? item.notes ?? '').trim();
+          const rawCode = item.invoice_number ? String(item.invoice_number) : '';
+          const titleDisplay = rawCode ? `\u2066${rawCode}\u2069` : `طلب \u2066\u200E#${item.id}\u2069`;
 
           return (
             <View
               style={[
                 kdsStyles.ticketCard,
                 {
+                  flex: 1,
                   backgroundColor: c.surface,
                   borderColor: isOverdue ? c.softDangerBorder : c.borderSubtle,
                   borderTopColor:
@@ -314,12 +346,12 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
             >
               <Pressable
                 onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
-                style={kdsStyles.ticketHead}
+                style={[kdsStyles.ticketHead, { backgroundColor: headTint }]}
                 accessibilityRole="button"
               >
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                   <AppText style={[kdsStyles.ticketTitle, { color: c.text }]} numberOfLines={1}>
-                    {item.invoice_number || `طلب رقم ${item.id}`}
+                    {titleDisplay}
                   </AppText>
                   <AppText style={[kdsStyles.ticketMeta, { color: c.textMuted }]} numberOfLines={1}>
                     {`${ORDER_TYPE_AR[String(item.order_type ?? '')] ?? (item.order_type ?? '—')}${tableName ? ` · ${String(tableName)}` : ''} · ${dateText(item.created_at)}`}
@@ -330,7 +362,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
                     style={[
                       kdsStyles.timerPill,
                       {
-                        backgroundColor: isOverdue ? c.softDanger : c.surfaceMuted,
+                        backgroundColor: c.surface,
                         borderColor: isOverdue ? c.softDangerBorder : c.borderSubtle,
                       },
                     ]}
@@ -358,9 +390,9 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
                     const lineNote = String(line.notes ?? '').trim();
                     return (
                       <View key={`kds-l-${String(line.id ?? lIdx)}`} style={kdsStyles.lineRow}>
-                        <View style={[kdsStyles.qtyBadge, { backgroundColor: c.selectedSurface }]}>
+                        <View style={[kdsStyles.qtyBadge, { backgroundColor: c.primarySoftMuted }]}>
                           <AppText numeric translate={false} style={[kdsStyles.qtyText, { color: c.accent }]}>
-                            {`${numberText(qty)}×`}
+                            {`\u2066${numberText(qty)}×\u2069`}
                           </AppText>
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
@@ -397,6 +429,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
                   size="sm"
                   variant="secondary"
                   onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
+                  style={!nextAction || !canManageKitchen ? { flex: 1 } : undefined}
                 />
                 {canManageKitchen && nextAction ? (
                   <AppButton
@@ -422,25 +455,29 @@ const kdsStyles = StyleSheet.create({
   filterRow: {
     ...flexRow,
     flexWrap: 'wrap',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.xs,
   },
-  filterField: {
-    flex: 1,
-    minWidth: 168,
+  statusChipsRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  stationField: {
+    minWidth: 165,
   },
   filterActions: {
     ...flexRow,
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingBottom: 2,
   },
   ticketCard: {
     borderRadius: radius.card,
     borderWidth: 1,
-    borderTopWidth: 3,
-    marginBottom: spacing.sm,
+    borderTopWidth: 4,
+    justifyContent: 'space-between',
     overflow: 'hidden',
   },
   ticketHead: {
@@ -448,23 +485,22 @@ const kdsStyles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
   },
   ticketTitle: {
     ...textStart,
     fontFamily: fonts.extraBold,
-    fontSize: typography.cardTitle,
+    fontSize: typography.body,
   },
   ticketMeta: {
     ...textStart,
     fontFamily: fonts.regular,
-    fontSize: typography.caption,
+    fontSize: typography.tiny,
   },
   badgesCluster: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: spacing.xs,
+    alignItems: 'flex-end',
+    gap: 4,
     flexShrink: 0,
   },
   timerPill: {
@@ -472,17 +508,18 @@ const kdsStyles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
   timerText: {
     fontFamily: fonts.bold,
-    fontSize: 11.5,
+    fontSize: 11,
   },
   linesBox: {
+    flex: 1,
     borderTopWidth: 1,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
     gap: spacing.xs + 2,
   },
@@ -492,26 +529,26 @@ const kdsStyles = StyleSheet.create({
     gap: spacing.sm,
   },
   qtyBadge: {
-    minWidth: 28,
-    height: 24,
+    minWidth: 30,
+    height: 26,
     borderRadius: radius.sm,
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   qtyText: {
-    fontFamily: fonts.bold,
+    fontFamily: fonts.extraBold,
     fontSize: 12,
   },
   lineName: {
     ...textStart,
     fontFamily: fonts.bold,
-    fontSize: typography.body,
+    fontSize: typography.small,
   },
   lineNote: {
     ...textStart,
     fontFamily: fonts.medium,
-    fontSize: typography.caption,
+    fontSize: typography.tiny,
   },
   orderNoteBanner: {
     paddingHorizontal: spacing.sm,
@@ -523,9 +560,9 @@ const kdsStyles = StyleSheet.create({
   ticketFooter: {
     ...flexRow,
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     borderTopWidth: 1,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
 });

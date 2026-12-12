@@ -3,13 +3,14 @@ import { tu } from '@/i18n/tu';
 import { Pressable, StyleSheet, View, type GestureResponderEvent, type View as RNView } from 'react-native';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
+import { FinancialValue } from '@/components/madar';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
-import { money, numberText } from '@/utils/format';
+import { numberText } from '@/utils/format';
 import { tableStatusLabel } from '@/utils/diningTableStatus';
 import { buildGroupedTableTitle, collectLinkedTableSources, sumGroupedCapacity } from '@/utils/tableLinkedSources';
 import type { TableDragMode } from '@/utils/tableDropRules';
@@ -393,7 +394,7 @@ export function TablePosCard({
                     <Text style={s.orderMeta}>
                       {numberText(orderPreview.itemCount)} {orderPreview.itemCount >= 3 && orderPreview.itemCount <= 10 ? 'أصناف' : 'صنف'}
                     </Text>
-                    <Text numeric style={s.orderTotal}>{money(orderPreview.total)}</Text>
+                    <FinancialValue amount={orderPreview.total} currency="ج.م" level="inline" />
                   </View>
                   {orderPreview.customerName ? (
                     <Text style={s.customerLine} numberOfLines={1}>

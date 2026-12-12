@@ -14,6 +14,7 @@ import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSess
 import { WaiterOrderViewSheet } from '@/components/waiter/WaiterOrderViewSheet';
 import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
+import { FinancialValue, MadarSurface } from '@/components/madar';
 import { WaiterOrderPickerSheet } from '@/components/waiter/WaiterOrderPickerSheet';
 import { WaiterTablesGrid, type WaiterTableRow } from '@/components/waiter/WaiterTablesGrid';
 import { useWaiterCart } from '@/hooks/useWaiterCart';
@@ -451,7 +452,12 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         onSubmit={() => void (sheetMode === 'create' ? submitCreate() : submitAddItems())}
       />
 
-      <AppBottomSheet visible={sheetMode === 'view'} onClose={closeView} size="form">
+      <AppBottomSheet
+        visible={sheetMode === 'view'}
+        onClose={closeView}
+        title={selected ? `طلب ${tableDisplayName(selected)}` : 'تفاصيل الطلب'}
+        size="form"
+      >
         {sheetMode === 'view' && selected ? (
           !activeOrder ? (
             <AppLoadingState />
@@ -494,12 +500,27 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         ) : null}
       </AppBottomSheet>
 
-      <AppBottomSheet visible={settleConfirm} onClose={() => setSettleConfirm(false)} size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: c.text }}>تحصيل طلب الطاولة</Text>
-          <Text style={{ color: c.textMuted }}>
-            المستحق: {money(activeOrder?.total ?? 0)}
-          </Text>
+      <AppBottomSheet
+        visible={settleConfirm}
+        onClose={() => setSettleConfirm(false)}
+        title="تحصيل طلب الطاولة"
+        size="form"
+        footer={
+          <View style={[flexRow, { gap: spacing.sm }]}>
+            <View style={{ flex: 1 }}>
+              <AppButton title="إلغاء" variant="secondary" onPress={() => setSettleConfirm(false)} fullWidth />
+            </View>
+            <View style={{ flex: 2 }}>
+              <AppButton title="تأكيد التحصيل" onPress={() => void settle()} loading={busy} fullWidth />
+            </View>
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
+          <MadarSurface style={{ backgroundColor: c.surfaceMuted, ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ color: c.textMuted }}>المبلغ المستحق</Text>
+            <FinancialValue amount={Number(activeOrder?.total ?? 0)} currency="ج.م" level="value" />
+          </MadarSurface>
           <AppSelect
             label="طريقة الدفع"
             value={settlePaymentType}
@@ -581,14 +602,6 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
             onChangeText={setSettlePaid}
             placeholder="0.00"
           />
-          <View style={[flexRow, { gap: spacing.sm }]}>
-            <View style={{ flex: 1 }}>
-              <AppButton title="إلغاء" variant="outline" onPress={() => setSettleConfirm(false)} fullWidth />
-            </View>
-            <View style={{ flex: 2 }}>
-              <AppButton title="تأكيد التحصيل" onPress={() => void settle()} loading={busy} fullWidth />
-            </View>
-          </View>
         </View>
       </AppBottomSheet>
     </AppScreen>

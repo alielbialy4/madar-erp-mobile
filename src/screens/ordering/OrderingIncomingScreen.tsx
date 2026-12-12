@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { orderingAPI, type StaffOrderingRequest } from '@/api/ordering';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppInput, AppSegmentedControl, AppTabs } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppInput } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { EntityRow, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
 import {
@@ -22,7 +22,8 @@ import { hasFeature } from '@/utils/permissions';
 import { useTu } from '@/i18n/useTu';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money } from '@/utils/format';
-import { spacing } from '@/constants/spacing';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -40,6 +41,8 @@ function requestTone(status: string): 'default' | 'info' | 'warning' | 'danger' 
 
 export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const tx = useTu();
   const toast = useToast();
   const isFocused = useIsFocused();
@@ -274,6 +277,20 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
     return tx('صالة');
   };
 
+  const heroStats = useMemo(() => {
+    let pendingNew = 0;
+    let accepted = 0;
+    for (const r of rows) {
+      if (r.status === 'submitted' || r.status === 'seen') pendingNew += 1;
+      if (r.status === 'accepted') accepted += 1;
+    }
+    return [
+      { label: tx('إجمالي الطلبات'), value: rows.length },
+      { label: tx('جديدة وبانتظار القبول'), value: pendingNew, tone: pendingNew > 0 ? ('warning' as const) : ('default' as const) },
+      { label: tx('مقبولة'), value: accepted, tone: 'success' as const },
+    ];
+  }, [rows, tx]);
+
   return (
     <ListScreenLayout
       title={tx('طلبات QR والطلب المباشر')}
@@ -286,50 +303,95 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
         title: tx('الطلبات الواردة'),
         subtitle: activeBranch?.name ?? tx('متابعة طلبات الطاولات والاستلام والتوصيل'),
         compact: true,
-        stats: [{ label: tx('الطلبات'), value: rows.length }],
+        stats: heroStats,
         actions: can('manage_ordering') ? (
           <AppButton
-            title={tx('إعدادات QR')}
+            title={tx('إعدادات الطلب الذاتي ورموز QR')}
             variant="secondary"
             size="sm"
+            leftIcon="qr-code-2"
             onPress={() => navigation.navigate('OrderingSettings')}
           />
         ) : undefined,
       }}
       filters={
         <View style={{ width: '100%', gap: spacing.sm }}>
-          <AppSegmentedControl
-            value={channelFilter}
-            onChange={(v) => setChannelFilter(v as (typeof CHANNEL_OPTS)[number])}
-            options={[
-              { value: 'all', label: tx('الكل') },
-              { value: 'dine_in', label: tx('طاولة') },
-              { value: 'pickup', label: tx('استلام') },
-              { value: 'delivery', label: tx('توصيل') },
-            ]}
-          />
-          <AppTabs
-            activeKey={statusFilter}
-            onChange={(v) => setStatusFilter(v as (typeof STATUS_OPTS)[number])}
-            tabs={[
-              { key: 'all', label: tx('الكل') },
-              { key: 'submitted', label: tx('جديد') },
-              { key: 'seen', label: tx('شوهد') },
-              { key: 'accepted', label: tx('مقبول') },
-              { key: 'rejected', label: tx('مرفوض') },
-              { key: 'expired', label: tx('منتهي') },
-            ]}
-          />
+          <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+            <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+              <Text style={{ fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textMuted }}>
+                {tx('القناة:')}
+              </Text>
+              {[
+                { value: 'all', label: tx('الكل') },
+                { value: 'dine_in', label: tx('طاولة') },
+                { value: 'pickup', label: tx('استلام') },
+                { value: 'delivery', label: tx('توصيل') },
+              ].map((opt) => (
+                <AppChip
+                  key={`ch-${opt.value}`}
+                  label={opt.label}
+                  active={channelFilter === opt.value}
+                  onPress={() => setChannelFilter(opt.value as (typeof CHANNEL_OPTS)[number])}
+                />
+              ))}
+            </View>
+
+            <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+              <Text style={{ fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textMuted }}>
+                {tx('الحالة:')}
+              </Text>
+              {[
+                { key: 'all', label: tx('الكل') },
+                { key: 'submitted', label: tx('جديد') },
+                { key: 'seen', label: tx('شوهد') },
+                { key: 'accepted', label: tx('مقبول') },
+                { key: 'rejected', label: tx('مرفوض') },
+                { key: 'expired', label: tx('منتهي') },
+              ].map((tab) => (
+                <AppChip
+                  key={`st-${tab.key}`}
+                  label={tab.label}
+                  active={statusFilter === tab.key}
+                  onPress={() => setStatusFilter(tab.key as (typeof STATUS_OPTS)[number])}
+                />
+              ))}
+            </View>
+          </View>
         </View>
       }
     >
-      {loading && rows.length === 0 ? <AppLoadingState /> : null}
-      {error && rows.length === 0 ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
-      {!loading && !error && rows.length === 0 ? (
-        <AppEmptyState title={tx('لا توجد طلبات واردة')} message={tx('ستظهر طلبات العملاء هنا عند إرسالها.')} />
-      ) : null}
+      <ScrollView
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: 1280,
+          alignSelf: 'center',
+          paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+          gap: spacing.sm,
+          paddingBottom: spacing.xl,
+        }}
+      >
+        {loading && rows.length === 0 ? <AppLoadingState /> : null}
+        {error && rows.length === 0 ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
+        {!loading && !error && rows.length === 0 ? (
+          <View
+            style={{
+              backgroundColor: c.surface,
+              borderRadius: radius.card,
+              borderWidth: 1,
+              borderColor: c.borderSubtle,
+              paddingVertical: spacing.xl,
+            }}
+          >
+            <AppEmptyState
+              title={tx('لا توجد طلبات واردة حالياً')}
+              message={tx('ستظهر طلبات العملاء المرسلة عبر رموز QR أو قائمة الطلب الذاتي هنا فور إرسالها.')}
+              ctaLabel={can('manage_ordering') ? tx('إعداد رموز QR والقائمة العامة') : undefined}
+              onCtaPress={can('manage_ordering') ? () => navigation.navigate('OrderingSettings') : undefined}
+            />
+          </View>
+        ) : null}
 
-      <ScrollView contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.xl }}>
+        {rows.length > 0 ? (
         <MadarSurface padded={false}>
           {rows.map((row, idx) => {
             const tableInfo =
@@ -346,7 +408,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
             return (
               <EntityRow
                 key={row.id}
-                primary={`#${row.public_id} · ${channelLabel(row.channel)}`}
+                primary={`\u2066\u200E#${row.public_id}\u2069 · ${channelLabel(row.channel)}`}
                 secondary={metaParts.join(' · ')}
                 meta={
                   row.fulfillment_status
@@ -366,6 +428,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
             );
           })}
         </MadarSurface>
+        ) : null}
         {nextCursor ? (
           <AppButton
             title={tx('تحميل المزيد')}
@@ -685,18 +748,15 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
         ) : null}
       </AppBottomSheet>
 
-      <AppBottomSheet visible={rejectOpen} onClose={() => setRejectOpen(false)} title={tx('رفض الطلب')}>
-        <View style={{ gap: spacing.md }}>
-          <AppInput
-            label={tx('سبب الرفض (اختياري)')}
-            value={rejectReason}
-            onChangeText={setRejectReason}
-            placeholder={tx('مثال: صنف غير متوفر حاليًا')}
-          />
+      <AppBottomSheet
+        visible={rejectOpen}
+        onClose={() => setRejectOpen(false)}
+        title={tx('رفض الطلب')}
+        footer={
           <View style={{ ...flexRow, gap: spacing.sm }}>
             <AppButton
               title={tx('إلغاء')}
-              variant="outline"
+              variant="secondary"
               style={{ flex: 1 }}
               onPress={() => setRejectOpen(false)}
             />
@@ -704,10 +764,19 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
               title={tx('تأكيد الرفض')}
               variant="danger"
               loading={busy}
-              style={{ flex: 1 }}
+              style={{ flex: 2 }}
               onPress={() => void handleReject()}
             />
           </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppInput
+            label={tx('سبب الرفض (اختياري)')}
+            value={rejectReason}
+            onChangeText={setRejectReason}
+            placeholder={tx('مثال: صنف غير متوفر حاليًا')}
+          />
         </View>
       </AppBottomSheet>
 

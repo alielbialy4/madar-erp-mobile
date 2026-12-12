@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { kitchenPrintJobsAPI, type KitchenPrintHealthReport } from '@/api/kitchenPrintJobs';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppBadge, AppButton, AppChip, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppIcon, AppSegmentedControl } from '@/components/ui';
 import { DenseRow, EntityRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { asText, dateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
+import { radius, spacing } from '@/constants/spacing';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 
 function printJobStatusLabel(status?: string | null): string {
@@ -62,6 +64,9 @@ function workerStatusLabel(status?: string | null): string {
 }
 
 export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const toast = useToast();
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -189,6 +194,21 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const jobStats = useMemo(() => {
+    let pendingCount = 0;
+    let failedCount = 0;
+    for (const j of items) {
+      const st = String(j.status ?? 'pending');
+      if (st === 'pending' || st === 'processing') pendingCount += 1;
+      if (st === 'failed' || Boolean(j.is_stuck)) failedCount += 1;
+    }
+    return [
+      { label: 'إجمالي المهام', value: items.length },
+      { label: 'بانتظار الطباعة', value: pendingCount, tone: pendingCount > 0 ? ('warning' as const) : ('default' as const) },
+      { label: 'فاشلة أو عالقة', value: failedCount, tone: failedCount > 0 ? ('danger' as const) : ('success' as const) },
+    ];
+  }, [items]);
+
   return (
     <ListScreenLayout
       title="طابور طباعة المطبخ"
@@ -202,57 +222,65 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
       refreshing={tab === 'health' ? healthLoading : refreshing}
       filters={
         <View style={{ gap: spacing.sm }}>
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-            <AppChip label="طابور المهام" active={tab === 'jobs'} onPress={() => setTab('jobs')} />
-            <AppChip label="مراقب الصحة" active={tab === 'health'} onPress={() => setTab('health')} />
-          </View>
+          <AppSegmentedControl
+            value={tab}
+            onChange={(v) => setTab(v as 'jobs' | 'health')}
+            options={[
+              { label: 'طابور مهام الطباعة', value: 'jobs' },
+              { label: 'مراقب صحة الطابعات', value: 'health' },
+            ]}
+          />
           {tab === 'jobs' ? (
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-end' }}>
-              <View style={{ minWidth: 160 }}>
-                <AppSelect
-                  label="الحالة"
-                  value={status || null}
-                  onChange={(v) => setStatus(v ?? '')}
-                  options={[
-                    { label: 'كل الحالات', value: '' },
-                    { label: 'معلق', value: 'pending' },
-                    { label: 'قيد المعالجة', value: 'processing' },
-                    { label: 'فشل', value: 'failed' },
-                    { label: 'مطبوع', value: 'printed' },
-                    { label: 'ملغى', value: 'cancelled' },
-                  ]}
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' }}>
+                {[
+                  { label: 'كل الحالات', value: '' },
+                  { label: 'معلق', value: 'pending' },
+                  { label: 'قيد المعالجة', value: 'processing' },
+                  { label: 'فشل', value: 'failed' },
+                  { label: 'مطبوع', value: 'printed' },
+                ].map((opt) => (
+                  <AppChip
+                    key={opt.value || 'all'}
+                    label={opt.label}
+                    active={status === opt.value}
+                    onPress={() => setStatus(opt.value)}
+                  />
+                ))}
+                <AppChip
+                  label="العالقة فقط"
+                  active={onlyStuck}
+                  onPress={() => setOnlyStuck((v) => !v)}
+                />
+                {(status !== '' || onlyStuck) ? (
+                  <AppButton
+                    title="إعادة ضبط"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => {
+                      setStatus('');
+                      setOnlyStuck(false);
+                    }}
+                  />
+                ) : null}
+              </View>
+              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+                <AppButton
+                  title="إعادة الفاشلة"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon="refresh"
+                  loading={bulkBusy}
+                  onPress={() => void handleBulkRetry()}
+                />
+                <AppButton
+                  title="إعادة العالقة"
+                  variant="secondary"
+                  size="sm"
+                  loading={bulkBusy}
+                  onPress={() => void handleRequeueStuck()}
                 />
               </View>
-              <AppChip
-                label="العالقة فقط"
-                active={onlyStuck}
-                onPress={() => setOnlyStuck((v) => !v)}
-              />
-              <AppButton
-                title="إعادة الفاشلة"
-                variant="secondary"
-                size="sm"
-                loading={bulkBusy}
-                onPress={() => void handleBulkRetry()}
-              />
-              <AppButton
-                title="إعادة العالقة"
-                variant="outline"
-                size="sm"
-                loading={bulkBusy}
-                onPress={() => void handleRequeueStuck()}
-              />
-              {(status !== '' || onlyStuck) ? (
-                <AppButton
-                  title="إعادة ضبط"
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => {
-                    setStatus('');
-                    setOnlyStuck(false);
-                  }}
-                />
-              ) : null}
             </View>
           ) : null}
         </View>
@@ -265,26 +293,35 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
         stats:
           tab === 'health' && health?.summary
             ? [
-                { label: 'الحالة', value: healthStatusLabel(health.summary.status) },
-                { label: 'مطبوع اليوم', value: health.summary.printed_today ?? 0 },
-                { label: 'فشل', value: health.summary.failed_count ?? 0 },
+                { label: 'الحالة العامة', value: healthStatusLabel(health.summary.status), tone: health.summary.status === 'healthy' ? 'success' : 'warning' },
+                { label: 'مطبوع اليوم', value: health.summary.printed_today ?? 0, tone: 'success' },
+                { label: 'فشل', value: health.summary.failed_count ?? 0, tone: (health.summary.failed_count ?? 0) > 0 ? 'danger' : 'default' },
               ]
-            : [{ label: 'المهام', value: items.length }],
+            : jobStats,
       }}
     >
       {tab === 'health' ? (
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+        <ScrollView
+          contentContainerStyle={{
+            width: '100%',
+            maxWidth: 1280,
+            alignSelf: 'center',
+            paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+            gap: spacing.md,
+            paddingBottom: spacing.xl,
+          }}
+        >
           {healthLoading && !health ? <AppLoadingState /> : null}
           {healthError && !health ? <AppErrorState message={healthError} onRetry={() => void loadHealth()} /> : null}
           {health ? (
             <>
               <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-                <MetricBlock label="معلقة" value={String(health.summary.pending_count ?? 0)} level="B" style={{ width: '48%' }} />
-                <MetricBlock label="قيد المعالجة" value={String(health.summary.processing_count ?? 0)} level="B" style={{ width: '48%' }} />
-                <MetricBlock label="فاشلة" value={String(health.summary.failed_count ?? 0)} level="B" style={{ width: '48%' }} />
-                <MetricBlock label="عالقة" value={String(health.summary.stuck_count ?? 0)} level="B" style={{ width: '48%' }} />
-                <MetricBlock label="عمال متصلون" value={String(health.summary.online_workers ?? 0)} level="B" style={{ width: '48%' }} />
-                <MetricBlock label="مطبوع اليوم" value={String(health.summary.printed_today ?? 0)} level="B" style={{ width: '48%' }} />
+                <MetricBlock label="معلقة" value={String(health.summary.pending_count ?? 0)} level="B" style={{ flexGrow: 1, flexBasis: '30%', minWidth: 160 }} />
+                <MetricBlock label="قيد المعالجة" value={String(health.summary.processing_count ?? 0)} level="B" style={{ flexGrow: 1, flexBasis: '30%', minWidth: 160 }} />
+                <MetricBlock label="فاشلة" value={String(health.summary.failed_count ?? 0)} level="B" tone={(health.summary.failed_count ?? 0) > 0 ? 'negative' : 'neutral'} style={{ flexGrow: 1, flexBasis: '30%', minWidth: 160 }} />
+                <MetricBlock label="عالقة" value={String(health.summary.stuck_count ?? 0)} level="B" tone={(health.summary.stuck_count ?? 0) > 0 ? 'warning' : 'neutral'} style={{ flexGrow: 1, flexBasis: '30%', minWidth: 160 }} />
+                <MetricBlock label="عمال متصلون" value={String(health.summary.online_workers ?? 0)} level="B" tone="positive" style={{ flexGrow: 1, flexBasis: '30%', minWidth: 160 }} />
+                <MetricBlock label="مطبوع اليوم" value={String(health.summary.printed_today ?? 0)} level="B" tone="positive" style={{ flexGrow: 1, flexBasis: '30%', minWidth: 160 }} />
               </View>
 
               <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
@@ -400,7 +437,8 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
           error={error}
           onRefresh={refresh}
           onEndReached={loadMore}
-          emptyTitle="لا توجد مهام طباعة"
+          emptyTitle="لا توجد مهام طباعة في الطابور"
+          emptyMessage="طابور طباعة المطبخ فارغ ويعمل بصورة طبيعية. ستظهر أي تذكرة معلقة أو فاشلة هنا."
           keyExtractor={(row, i) => String(row.id ?? i)}
           renderItem={({ item, index }) => {
             const st = String(item.status ?? 'pending');
@@ -418,19 +456,38 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
             ].filter(Boolean);
             return (
               <DenseRow
+                leading={
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: radius.md,
+                      backgroundColor: st === 'failed' || isStuck ? c.softDanger : st === 'printed' ? c.softSuccess : c.primarySoftMuted,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AppIcon
+                      name="print"
+                      size={18}
+                      color={st === 'failed' || isStuck ? c.danger : st === 'printed' ? c.success : c.accent}
+                      weight="duotone"
+                    />
+                  </View>
+                }
                 primary={asText(item.printer_name, 'طابعة المطبخ')}
                 secondary={[
                   asText((item.kitchen_station as Record<string, unknown>)?.name, 'المحطة العامة'),
                   dateText(asText(item.created_at, '')),
-                  saleId ? `فاتورة #${saleId}` : null,
+                  saleId ? `فاتورة \u2066\u200E#${saleId}\u2069` : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
                 meta={metaParts.join(' · ') || undefined}
                 status={
                   <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-                    {isStuck ? <AppBadge label="عالقة" tone="danger" /> : null}
-                    <AppBadge label={printJobStatusLabel(st)} tone={printJobStatusTone(st)} />
+                    {isStuck ? <AppBadge label="عالقة" tone="danger" dot /> : null}
+                    <AppBadge label={printJobStatusLabel(st)} tone={printJobStatusTone(st)} dot />
                   </View>
                 }
                 trailing={
@@ -439,7 +496,7 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
                       <AppButton
                         title="إعادة"
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         onPress={() => setRetryId(String(item.id))}
                       />
                     ) : null}
@@ -447,7 +504,7 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
                       <AppButton
                         title="إلغاء"
                         size="sm"
-                        variant="ghost"
+                        variant="dangerGhost"
                         onPress={() => setCancelId(String(item.id))}
                       />
                     ) : null}

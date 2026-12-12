@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { FlatList, ListRenderItem, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, ListRenderItem, RefreshControl, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -17,9 +17,15 @@ type Props<T> = {
   renderItem: ListRenderItem<T>;
   keyExtractor: (item: T, index: number) => string;
   emptyTitle?: string;
+  emptyMessage?: string;
   emptyCtaLabel?: string;
   onEmptyCta?: () => void;
   noPadding?: boolean;
+  numColumns?: number;
+  columnWrapperStyle?: ViewStyle;
+  itemGap?: number;
+  header?: React.ReactNode;
+  footer?: React.ReactNode;
 };
 
 export function ResourceList<T>({
@@ -32,9 +38,15 @@ export function ResourceList<T>({
   renderItem,
   keyExtractor,
   emptyTitle,
+  emptyMessage,
   emptyCtaLabel,
   onEmptyCta,
   noPadding,
+  numColumns,
+  columnWrapperStyle,
+  itemGap,
+  header,
+  footer,
 }: Props<T>) {
   const tabBarInset = useTabBarBottomInset(spacing.lg);
   const c = useColors();
@@ -56,11 +68,13 @@ export function ResourceList<T>({
   return (
     <FlatList
       data={data}
+      numColumns={numColumns}
+      columnWrapperStyle={numColumns && numColumns > 1 ? columnWrapperStyle : undefined}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
       style={styles.list}
       contentContainerStyle={contentStyle}
-      ItemSeparatorComponent={() => <View style={styles.gap} />}
+      ItemSeparatorComponent={() => <View style={itemGap ? { height: itemGap } : styles.gap} />}
       refreshControl={
         onRefresh ? (
           <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} />
@@ -68,9 +82,11 @@ export function ResourceList<T>({
       }
       onEndReached={onEndReached}
       onEndReachedThreshold={0.4}
+      ListHeaderComponent={header ? <View style={{ marginBottom: spacing.sm }}>{header}</View> : undefined}
+      ListFooterComponent={footer ? <View style={{ marginTop: spacing.sm }}>{footer}</View> : undefined}
       ListEmptyComponent={
         <View style={styles.emptyCard}>
-          <AppEmptyState title={emptyTitle} ctaLabel={emptyCtaLabel} onCtaPress={onEmptyCta} />
+          <AppEmptyState title={emptyTitle} message={emptyMessage} ctaLabel={emptyCtaLabel} onCtaPress={onEmptyCta} />
         </View>
       }
     />

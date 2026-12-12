@@ -8,10 +8,10 @@ import {
 } from '@/api/tableReservations';
 import { AppBottomSheet } from '@/components/layout';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppBadge, AppButton, AppDatePicker, AppDateRangePicker, AppInput, AppSelect, AppText as Text } from '@/components/ui';
+import { AppBadge, AppButton, AppDatePicker, AppDateRangePicker, AppIcon, AppInput, AppSelect, AppText as Text } from '@/components/ui';
 import { MadarSurface } from '@/components/madar';
 import { flexRow, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
@@ -263,8 +263,8 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
       </View>
 
       <MadarSurface style={styles.filterGrid}>
-        <View style={styles.row}>
-          <View style={{ flex: 1 }}>
+        <View style={[styles.row, { flexWrap: 'wrap', alignItems: 'flex-end' }]}>
+          <View style={{ flex: 1, minWidth: 160 }}>
             <AppSelect
               label="الحالة"
               value={statusFilter}
@@ -275,7 +275,7 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
               ]}
             />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 180 }}>
             <AppSelect
               label="الطاولة"
               value={tableFilter}
@@ -283,30 +283,34 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
               options={[{ label: 'كل الطاولات', value: 'all' }, ...allTables]}
             />
           </View>
+          <View style={{ flex: 1.4, minWidth: 240 }}>
+            <AppDateRangePicker
+              title="فترة الحجوزات"
+              fromDate={fromFilter}
+              toDate={toFilter}
+              onChangeFrom={setFromFilter}
+              onChangeTo={setToFilter}
+              onApplyRange={(from, to) => {
+                setFromFilter(from);
+                setToFilter(to);
+              }}
+            />
+          </View>
         </View>
-        <AppDateRangePicker
-          title="فترة الحجوزات"
-          fromDate={fromFilter}
-          toDate={toFilter}
-          onChangeFrom={setFromFilter}
-          onChangeTo={setToFilter}
-          onApplyRange={(from, to) => {
-            setFromFilter(from);
-            setToFilter(to);
-          }}
-        />
         {(statusFilter !== 'all' || tableFilter !== 'all' || fromFilter || toFilter) ? (
-          <AppButton
-            title="إعادة ضبط الفلاتر"
-            variant="ghost"
-            size="sm"
-            onPress={() => {
-              setStatusFilter('all');
-              setTableFilter('all');
-              setFromFilter('');
-              setToFilter('');
-            }}
-          />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <AppButton
+              title="إعادة ضبط الفلاتر"
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                setStatusFilter('all');
+                setTableFilter('all');
+                setFromFilter('');
+                setToFilter('');
+              }}
+            />
+          </View>
         ) : null}
       </MadarSurface>
 
@@ -335,40 +339,57 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
           (row.dining_table?.dining_hall?.name && rawTableName
             ? `${row.dining_table.dining_hall.name} — ${rawTableName}`
             : rawTableName) ||
-          (row.customer?.name ? `حجز — ${row.customer.name}` : `حجز طاولة (مؤرشفة) · #${shortResCode}`);
+          (row.customer?.name ? `حجز — ${row.customer.name}` : `حجز طاولة (مؤرشفة) · \u2066\u200E#${shortResCode}\u2069`);
 
         return (
           <MadarSurface key={row.id} style={styles.card}>
             <View style={styles.cardHeader}>
-              <Text style={styles.title}>{tblTitle}</Text>
-              <AppBadge label={badge.label} tone={badge.tone} />
+              <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 }}>
+                <View style={{ width: 36, height: 36, borderRadius: radius.md, backgroundColor: c.primarySoftMuted, alignItems: 'center', justifyContent: 'center' }}>
+                  <AppIcon name="event" size={18} color={c.accent} weight="duotone" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={styles.title} numberOfLines={1}>{tblTitle}</Text>
+                  <Text style={styles.meta}>
+                    من: {dateText(row.reserved_from)}{row.reserved_to ? ` · إلى: ${dateText(row.reserved_to)}` : ''}
+                  </Text>
+                </View>
+              </View>
+              <AppBadge label={badge.label} tone={badge.tone} dot />
             </View>
-            <Text style={styles.meta}>
-              من: {dateText(row.reserved_from)}{row.reserved_to ? ` · إلى: ${dateText(row.reserved_to)}` : ''}
-            </Text>
             {row.customer?.name ? (
               <Text style={styles.meta}>
-                العميل: {row.customer.name}{row.customer.phone ? ` · ${row.customer.phone}` : ''}
+                العميل: {row.customer.name}{row.customer.phone ? ` · \u2066${row.customer.phone}\u2069` : ''}
               </Text>
             ) : null}
             {row.notes ? <Text style={styles.meta}>ملاحظات: {row.notes}</Text> : null}
             {canModify ? (
-              <View style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <AppButton title="تعديل" variant="outline" size="sm" onPress={() => openEdit(row)} fullWidth />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <AppButton title="إلغاء الحجز" variant="danger" size="sm" onPress={() => setCancelTarget(row)} fullWidth />
-                </View>
+              <View style={[styles.row, { justifyContent: 'flex-end', paddingTop: 4 }]}>
+                <AppButton title="تعديل الحجز" variant="secondary" size="sm" onPress={() => openEdit(row)} />
+                <AppButton title="إلغاء الحجز" variant="dangerGhost" size="sm" onPress={() => setCancelTarget(row)} />
               </View>
             ) : null}
           </MadarSurface>
         );
       })}
 
-      <AppBottomSheet visible={modalOpen} onClose={() => setModalOpen(false)} size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
-          <Text style={styles.title}>{editing ? 'تعديل حجز طاولة' : 'حجز طاولة جديد'}</Text>
+      <AppBottomSheet
+        visible={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'تعديل حجز طاولة' : 'حجز طاولة جديد'}
+        size="form"
+        footer={
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <AppButton title="إلغاء" variant="secondary" onPress={() => setModalOpen(false)} fullWidth />
+            </View>
+            <View style={{ flex: 2 }}>
+              <AppButton title="حفظ الحجز" onPress={() => void handleSave()} loading={saving} fullWidth />
+            </View>
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           {formError ? <Text style={styles.errText}>{formError}</Text> : null}
 
           {!editing ? (
@@ -421,15 +442,6 @@ export function TableReservationsPanel({ branchId, halls, canManage, onTablesCha
           ) : null}
 
           <AppInput label="ملاحظات" value={formNotes} onChangeText={setFormNotes} multiline />
-
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <AppButton title="إلغاء" variant="outline" onPress={() => setModalOpen(false)} fullWidth />
-            </View>
-            <View style={{ flex: 2 }}>
-              <AppButton title="حفظ الحجز" onPress={() => void handleSave()} loading={saving} fullWidth />
-            </View>
-          </View>
         </View>
       </AppBottomSheet>
 

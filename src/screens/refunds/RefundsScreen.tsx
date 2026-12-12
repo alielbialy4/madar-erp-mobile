@@ -6,7 +6,7 @@ import { customersAPI } from '@/api/customers';
 import { shiftsAPI } from '@/api/shifts';
 import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppBadge, AppButton, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { DocumentHeader, FinancialRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppEmptyState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
@@ -20,9 +20,10 @@ import { useColors } from '@/hooks/useColors';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { normalizeApiError } from '@/utils/errors';
 import { statusTone } from '@/utils/statusTone';
+import { paymentTypeLabel } from '@/utils/paymentLabels';
 import { dateText, money, numberText } from '@/utils/format';
 import { flexRow, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 
 type RefundRecord = Record<string, unknown> & {
@@ -168,7 +169,7 @@ export function RefundsScreen({
             const user = (row.user as { name?: string } | undefined)?.name ?? '';
             const opened = row.opened_at ? dateText(String(row.opened_at)) : '';
             return {
-              label: [id ? `#${id.slice(0, 8)}` : 'وردية', user, opened].filter(Boolean).join(' · '),
+              label: [id ? `\u2066#${id.slice(0, 8)}\u2069` : 'وردية', user, opened].filter(Boolean).join(' · '),
               value: id,
             };
           }),
@@ -299,10 +300,26 @@ export function RefundsScreen({
     (selectedRefund?.sale_id ? `#${selectedRefund.sale_id}` : '—');
   const detailSaleId = Number(selectedRefund?.sale_id ?? selectedRefund?.sale?.id ?? 0);
 
+  const heroStats = useMemo(() => {
+    let completed = 0;
+    let totalRefunded = 0;
+    for (const r of items) {
+      if (r.status === 'completed') {
+        completed += 1;
+        totalRefunded += Number(r.total ?? r.amount ?? 0);
+      }
+    }
+    return [
+      { label: 'إجمالي المرتجعات', value: items.length },
+      { label: 'مكتملة', value: completed, tone: 'success' as const },
+      { label: 'إجمالي المسترد', value: money(totalRefunded), tone: 'danger' as const },
+    ];
+  }, [items]);
+
   return (
     <ListScreenLayout
       title="مرتجعات المبيعات"
-      subtitle={saleIdFilter ? `مصفى للفاتورة #${saleIdFilter}` : 'مستندات الاسترداد ومتابعتها'}
+      subtitle={saleIdFilter ? `مصفى للفاتورة \u2066#${saleIdFilter}\u2069` : 'مستندات الاسترداد ومتابعتها'}
       noHeader
       commandsInlineOnPhone
       searchValue={query}
@@ -314,32 +331,44 @@ export function RefundsScreen({
       filters={
         <View style={styles.rowGap}>
           {isGlobalView && branches.length > 0 ? (
-            <View style={{ minWidth: 180 }}>
+            <View style={{ minWidth: 160 }}>
               <AppSelect
-                label="الفرع"
                 value={globalBranchId}
                 options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
                 onChange={(v) => setGlobalBranchId(v || (branches[0]?.id ? String(branches[0].id) : ''))}
               />
             </View>
           ) : null}
+          {[
+            { label: 'الكل', value: '' },
+            { label: 'مكتمل', value: 'completed' },
+            { label: 'ملغي', value: 'cancelled' },
+          ].map((pill) => (
+            <AppChip
+              key={pill.value || 'all'}
+              label={pill.label}
+              active={statusFilter === pill.value}
+              onPress={() => setStatusFilter(pill.value)}
+            />
+          ))}
           <AppButton
             title={activeFilters > 0 ? `الفلاتر (${numberText(activeFilters)})` : 'الفلاتر'}
             size="sm"
-            variant={activeFilters > 0 ? 'secondary' : 'outline'}
+            leftIcon="tune"
+            variant={activeFilters > 0 ? 'primary' : 'secondary'}
             onPress={() => setFiltersOpen(true)}
           />
           {activeFilters > 0 ? (
-            <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
+            <AppButton title="مسح" size="sm" variant="ghost" onPress={clearFilters} />
           ) : null}
         </View>
       }
       hero={{
         eyebrow: 'المبيعات والمرتجعات',
         title: 'مرتجعات المبيعات',
-        subtitle: saleIdFilter ? `مصفى للفاتورة #${saleIdFilter}` : 'مستندات الاسترداد الجزئي والكامل ومتابعتها',
+        subtitle: saleIdFilter ? `مصفى للفاتورة \u2066#${saleIdFilter}\u2069` : 'مستندات الاسترداد الجزئي والكامل ومتابعتها',
         compact: true,
-        stats: [{ label: 'المرتجعات', value: items.length }],
+        stats: heroStats,
         actions: canVoid ? (
           <HeroActionChip
             label="إنشاء مرتجع"
@@ -365,19 +394,37 @@ export function RefundsScreen({
         emptyTitle="لا توجد مرتجعات"
         keyExtractor={(item, index) => `refund-${String(item.id ?? index)}-${index}`}
         renderItem={({ item, index }) => {
-          const title = String(item.refund_number ?? item.sale?.invoice_number ?? item.invoice_number ?? `مرتجع #${item.id}`);
+          const rawCode = String(item.refund_number ?? item.sale?.invoice_number ?? item.invoice_number ?? '');
+          const title = rawCode ? `\u2066${rawCode}\u2069` : `مرتجع \u2066#${item.id}\u2069`;
           const invoiceRef = item.sale?.invoice_number ?? item.invoice_number;
-          const secondary = [invoiceRef ? `فاتورة ${invoiceRef}` : null, dateText(String(item.created_at ?? ''))]
+          const secondary = [invoiceRef ? `فاتورة \u2066${invoiceRef}\u2069` : null, dateText(String(item.created_at ?? ''))]
             .filter(Boolean)
             .join(' · ');
+          const tone = statusTone(item.status);
           const badge = (
-            <AppBadge label={refundStatusLabel(item.status)} tone={statusTone(item.status)} />
+            <AppBadge label={refundStatusLabel(item.status)} tone={tone} dot />
           );
           return (
             <FinancialRow
+              leading={
+                <View
+                  style={[
+                    styles.iconWell,
+                    { backgroundColor: item.status === 'cancelled' ? c.surfaceMuted : c.softDanger },
+                  ]}
+                >
+                  <AppIcon
+                    name="assignment-return"
+                    size={18}
+                    color={item.status === 'cancelled' ? c.textMuted : c.danger}
+                    weight="duotone"
+                  />
+                </View>
+              }
               primary={title}
+              primaryNumberOfLines={1}
               secondary={secondary}
-              meta={String(item.reason ?? 'بدون سبب')}
+              meta={String(item.reason ?? 'بدون سبب مسجل')}
               amount={Number(item.total ?? item.amount ?? 0)}
               currency="ج.م"
               amountTone={item.status === 'cancelled' ? 'muted' : 'negative'}
@@ -389,8 +436,19 @@ export function RefundsScreen({
         }}
       />
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية مرتجعات المبيعات" size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية مرتجعات المبيعات"
+        size="form"
+        footer={
+          <View style={styles.rowGap}>
+            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
+            <AppButton title="تطبيق الفلاتر" onPress={() => setFiltersOpen(false)} style={{ flex: 2 }} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
           <AppDateRangePicker
             fromDate={fromDate}
             toDate={toDate}
@@ -413,10 +471,6 @@ export function RefundsScreen({
             onChangeText={setProductId}
             keyboardType="numeric"
           />
-          <View style={styles.rowGap}>
-            <AppButton title="مسح الفلاتر" variant="secondary" onPress={clearFilters} style={{ flex: 1 }} />
-            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
-          </View>
         </View>
       </AppBottomSheet>
 
@@ -470,7 +524,8 @@ export function RefundsScreen({
                 return (
                   <FinancialRow
                     key={`sale-pick-${saleId || idx}`}
-                    primary={`فاتورة ${inv}`}
+                    primary={`فاتورة \u2066${inv}\u2069`}
+                    primaryNumberOfLines={1}
                     secondary={[cust, dt].filter(Boolean).join(' · ')}
                     amount={Number(sale.total ?? sale.grand_total ?? 0)}
                     currency="ج.م"
@@ -501,14 +556,58 @@ export function RefundsScreen({
       <AppBottomSheet
         visible={Boolean(selectedRefund)}
         onClose={() => setSelectedRefund(null)}
-        title={String(selectedRefund?.refund_number ?? `مرتجع #${selectedRefund?.id ?? ''}`)}
+        title="تفاصيل مستند المرتجع"
         size="form"
+        footer={
+          selectedRefund ? (
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              {detailSaleId && navigation ? (
+                <AppButton
+                  title="عرض الفاتورة الأصلية"
+                  variant="secondary"
+                  size="sm"
+                  style={{ flex: 1 }}
+                  onPress={() => {
+                    const target = selectedRefund;
+                    setSelectedRefund(null);
+                    navigation.navigate('SaleDetail', {
+                      id: Number(target.sale_id ?? target.sale?.id),
+                      invoice: String(detailInvoice),
+                    });
+                  }}
+                />
+              ) : null}
+              {detailSaleId ? (
+                <AppButton
+                  title="طباعة المستند"
+                  variant="secondary"
+                  size="sm"
+                  style={{ flex: 1 }}
+                  loading={printing}
+                  onPress={() => void handlePrint(selectedRefund)}
+                />
+              ) : null}
+              {canVoid && selectedRefund.status === 'completed' ? (
+                <AppButton
+                  title="إلغاء المرتجع"
+                  variant="dangerGhost"
+                  size="sm"
+                  onPress={() => setCancelTarget(selectedRefund)}
+                />
+              ) : null}
+            </View>
+          ) : undefined
+        }
       >
         {selectedRefund ? (
-          <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}>
             <DocumentHeader
-              title={String(selectedRefund.refund_number ?? `مرتجع #${selectedRefund.id}`)}
-              subtitle={[`فاتورة ${detailInvoice}`, selectedRefund.sale?.customer?.name ?? 'عميل نقدي'].join(' · ')}
+              title={
+                selectedRefund.refund_number
+                  ? `\u2066${selectedRefund.refund_number}\u2069`
+                  : `مرتجع \u2066#${selectedRefund.id}\u2069`
+              }
+              subtitle={[`فاتورة \u2066${detailInvoice}\u2069`, selectedRefund.sale?.customer?.name ?? 'عميل نقدي'].join(' · ')}
               meta={dateText(String(selectedRefund.created_at ?? ''))}
               statusLabel={refundStatusLabel(selectedRefund.status)}
               statusTone={statusTone(selectedRefund.status)}
@@ -542,7 +641,11 @@ export function RefundsScreen({
                   {selectedRefund.payment_lines?.map((pl, idx) => (
                     <FinancialRow
                       key={String(pl.id ?? idx)}
-                      primary={String(pl.financial_account?.name ?? pl.payment_method ?? 'حساب')}
+                      primary={String(
+                        pl.financial_account?.name ??
+                          (pl.payment_method ? paymentTypeLabel(pl.payment_method) : null) ??
+                          'حساب الدفع',
+                      )}
                       amount={Number(pl.amount ?? 0)}
                       currency="ج.م"
                       showDivider={idx < (selectedRefund.payment_lines?.length ?? 0) - 1}
@@ -551,34 +654,6 @@ export function RefundsScreen({
                 </MadarSurface>
               </MadarSection>
             ) : null}
-            <View style={{ gap: spacing.sm }}>
-              {detailSaleId && navigation ? (
-                <AppButton
-                  title="عرض الفاتورة الأصلية"
-                  variant="secondary"
-                  onPress={() => {
-                    const target = selectedRefund;
-                    setSelectedRefund(null);
-                    navigation.navigate('SaleDetail', { id: Number(target.sale_id ?? target.sale?.id), invoice: String(detailInvoice) });
-                  }}
-                />
-              ) : null}
-              {detailSaleId ? (
-                <AppButton
-                  title="طباعة مستند المرتجع"
-                  variant="outline"
-                  loading={printing}
-                  onPress={() => void handlePrint(selectedRefund)}
-                />
-              ) : null}
-              {canVoid && selectedRefund.status === 'completed' ? (
-                <AppButton
-                  title="إلغاء المرتجع"
-                  variant="danger"
-                  onPress={() => setCancelTarget(selectedRefund)}
-                />
-              ) : null}
-            </View>
           </ScrollView>
         ) : null}
       </AppBottomSheet>
@@ -599,6 +674,16 @@ export function RefundsScreen({
 const styles = StyleSheet.create({
   rowGap: {
     ...flexRow,
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: spacing.xs,
+  },
+  iconWell: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
 });

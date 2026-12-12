@@ -1,23 +1,34 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   DELIVERY_FINANCE_ALERT_TYPE_LABELS,
   DELIVERY_FINANCE_SEVERITY_LABELS,
   deliveryFinanceAPI,
 } from '@/api/deliveryFinance';
 import { AppBottomSheet, AppScreen, HeroActionChip, ModuleHeader } from '@/components/layout';
-import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker, AppIcon, AppSelect } from '@/components/ui';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
-import { DenseRow, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import {
+  DenseRow,
+  FinancialRow,
+  MadarSection,
+  MadarSurface,
+  MetricBlock,
+  QuickActionBar,
+} from '@/components/madar';
+import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
-import { asText, money, numberText } from '@/utils/format';
+import { asText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
 import type { ListParams } from '@/types/api';
 
 export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const fourCol = width >= 1100;
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -114,69 +125,92 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
               <MetricBlock
                 label="إجمالي العهد المستحقة"
-                value={money(kpis.outstanding_total_due ?? 0)}
+                value={Number(kpis.outstanding_total_due ?? 0)}
+                currency="ج.م"
+                icon="account-balance-wallet"
                 hint={`${numberText(Number(kpis.outstanding_deliveries_count ?? 0))} طلب · ${numberText(Number(kpis.outstanding_drivers_count ?? 0))} مندوب`}
                 level="B"
                 tone="warning"
-                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
+                style={{ flexGrow: 1, flexBasis: fourCol ? '23%' : '47%', minWidth: 190 }}
               />
               <MetricBlock
                 label="المحصّل اليوم"
-                value={money(kpis.today_settled_amount ?? 0)}
+                value={Number(kpis.today_settled_amount ?? 0)}
+                currency="ج.م"
+                icon="payments"
                 hint={`${numberText(Number(kpis.today_settlements_count ?? 0))} تسوية`}
                 level="B"
                 tone="positive"
-                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
+                style={{ flexGrow: 1, flexBasis: fourCol ? '23%' : '47%', minWidth: 190 }}
               />
               <MetricBlock
                 label="عهد متأخرة"
-                value={money(kpis.overdue_total_due ?? 0)}
+                value={Number(kpis.overdue_total_due ?? 0)}
+                currency="ج.م"
+                icon="schedule"
                 hint={`${numberText(Number(kpis.overdue_deliveries_count ?? 0))} طلب متأخر`}
                 level="B"
                 tone="negative"
-                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
+                style={{ flexGrow: 1, flexBasis: fourCol ? '23%' : '47%', minWidth: 190 }}
               />
               <MetricBlock
                 label="عهد عالية المخاطر"
-                value={money(kpis.high_risk_total_due ?? 0)}
+                value={Number(kpis.high_risk_total_due ?? 0)}
+                currency="ج.م"
+                icon="gpp-maybe"
                 hint={`فشل تحصيل COD: ${numberText(Number(kpis.failed_cod_count ?? 0))}`}
                 level="B"
                 tone={Number(kpis.high_risk_total_due ?? 0) > 0 ? 'negative' : 'info'}
-                style={{ flexGrow: 1, flexBasis: '47%', minWidth: 190 }}
+                style={{ flexGrow: 1, flexBasis: fourCol ? '23%' : '47%', minWidth: 190 }}
               />
             </View>
 
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-              <HeroActionChip
-                label="الالتزامات"
-                icon="account-balance-wallet"
-                onPress={() => navigation.navigate('DeliveryFinanceLiabilities')}
+            <MadarSurface>
+              <QuickActionBar
+                actions={[
+                  {
+                    id: 'liabilities',
+                    label: 'عهد والتزامات السائقين',
+                    icon: 'account-balance-wallet',
+                    onPress: () => navigation.navigate('DeliveryFinanceLiabilities'),
+                  },
+                  {
+                    id: 'settlements',
+                    label: 'سجل التسويات المالية',
+                    icon: 'receipt-long',
+                    onPress: () => navigation.navigate('DeliveryFinanceSettlements'),
+                  },
+                  {
+                    id: 'alerts',
+                    label: 'التنبيهات الرقابية',
+                    icon: 'warning-amber',
+                    onPress: () => navigation.navigate('DeliveryFinanceAlerts'),
+                  },
+                  {
+                    id: 'settle_now',
+                    label: 'تسوية مندوب الآن',
+                    icon: 'payments',
+                    tone: 'accent',
+                    onPress: () => navigation.navigate('DriverSettlements'),
+                  },
+                ]}
               />
-              <HeroActionChip
-                label="سجل التسويات"
-                icon="receipt-long"
-                onPress={() => navigation.navigate('DeliveryFinanceSettlements')}
-              />
-              <HeroActionChip
-                label="التنبيهات"
-                icon="warning-amber"
-                onPress={() => navigation.navigate('DeliveryFinanceAlerts')}
-              />
-              <HeroActionChip
-                label="تسوية مندوب الآن"
-                icon="payments"
-                variant="primary"
-                onPress={() => navigation.navigate('DriverSettlements')}
-              />
-            </View>
+            </MadarSurface>
 
             {topDriver?.driver_id ? (
               <MadarSection title="أعلى مندوب عهدة حالياً">
                 <MadarSurface padded={false}>
-                  <DenseRow
+                  <FinancialRow
+                    leading={
+                      <View style={[styles.iconWell, { backgroundColor: c.softWarning, borderColor: c.softWarningBorder }]}>
+                        <AppIcon name="delivery-dining" size={18} color={c.warning} weight="duotone" />
+                      </View>
+                    }
                     primary={asText(topDriver.driver_name, 'مندوب')}
                     secondary={`${numberText(Number(topDriver.deliveries_count ?? 0))} طلب غير مسوّى`}
-                    trailing={<AppBadge label={money(topDriver.total_due ?? 0)} tone="warning" />}
+                    amount={Number(topDriver.total_due ?? 0)}
+                    currency="ج.م"
+                    amountTone="negative"
                     onPress={() =>
                       navigation.navigate('DeliveryFinanceDriverDetail', {
                         driverId: String(topDriver.driver_id),
@@ -192,10 +226,16 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
             {topBranch?.branch_name ? (
               <MadarSection title="أعلى فرع عهدة قائمة">
                 <MadarSurface padded={false}>
-                  <DenseRow
+                  <FinancialRow
+                    leading={
+                      <View style={[styles.iconWell, { backgroundColor: c.softInfo, borderColor: c.softInfoBorder }]}>
+                        <AppIcon name="storefront" size={18} color={c.info} weight="duotone" />
+                      </View>
+                    }
                     primary={asText(topBranch.branch_name, 'فرع')}
                     secondary={`${numberText(Number(topBranch.deliveries_count ?? 0))} طلب غير مسوّى`}
-                    trailing={<AppBadge label={money(topBranch.total_due ?? 0)} tone="info" />}
+                    amount={Number(topBranch.total_due ?? 0)}
+                    currency="ج.م"
                     showDivider={false}
                   />
                 </MadarSurface>
@@ -216,6 +256,24 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
                     return (
                       <DenseRow
                         key={String(row.id ?? `${typeKey}-${idx}`)}
+                        leading={
+                          <View
+                            style={[
+                              styles.iconWell,
+                              {
+                                backgroundColor: sev === 'high' ? c.softDanger : c.softWarning,
+                                borderColor: sev === 'high' ? c.softDangerBorder : c.softWarningBorder,
+                              },
+                            ]}
+                          >
+                            <AppIcon
+                              name="warning-amber"
+                              size={18}
+                              color={sev === 'high' ? c.danger : c.warning}
+                              weight="duotone"
+                            />
+                          </View>
+                        }
                         primary={asText(row.title, DELIVERY_FINANCE_ALERT_TYPE_LABELS[typeKey] ?? 'تنبيه رقابي')}
                         secondary={asText(row.message, '')}
                         trailing={
@@ -236,8 +294,28 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
         ) : null}
       </AppScreen>
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية لوحة مالية التوصيل">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية لوحة مالية التوصيل"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setBranchId('');
+                setDateFrom('');
+                setDateTo('');
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 2 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           {isGlobalView ? (
             <AppSelect
               label="الفرع"
@@ -260,21 +338,19 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
               setDateTo(to);
             }}
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title="مسح الفلاتر"
-              variant="outline"
-              style={{ flex: 1 }}
-              onPress={() => {
-                setBranchId('');
-                setDateFrom('');
-                setDateTo('');
-              }}
-            />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
-          </View>
         </View>
       </AppBottomSheet>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWell: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

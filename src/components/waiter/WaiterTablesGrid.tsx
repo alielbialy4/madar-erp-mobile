@@ -139,10 +139,10 @@ export function WaiterTablesGrid({
 
   const { width: windowWidth } = useWindowDimensions();
   const gridCols =
-    windowWidth >= 1000 ? 6 : windowWidth >= 820 ? 5 : windowWidth >= 640 ? 4 : windowWidth >= 420 ? 3 : 2;
-  const gridGap = spacing.xs;
+    windowWidth >= 1200 ? 5 : windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
+  const gridGap = spacing.sm;
   const layoutWidth = gridWidth > 0 ? gridWidth : windowWidth - spacing.lg * 2;
-  const cardWidth = Math.max(96, Math.floor((layoutWidth - gridGap * (gridCols - 1)) / gridCols));
+  const cardWidth = Math.max(132, Math.floor((layoutWidth - gridGap * (gridCols - 1)) / gridCols));
 
   const rootTables = useMemo(
     () => tables.filter((table) => !table.grouped_into_table_id),
@@ -296,11 +296,25 @@ export function WaiterTablesGrid({
 
   return (
     <View style={s.root}>
-      <View style={s.hintRow}>
-        <AppIcon name="swap-horiz" size={16} color={c.accent} />
-        <Text style={s.hintText}>اسحب أيقونة النقل لطاولة فارغة</Text>
-        <AppIcon name="link" size={16} color={c.accent} />
-        <Text style={s.hintText}>اسحب الدمج لدمج طاولتين</Text>
+      <View style={s.topToolbar}>
+        <View style={s.filtersWrap}>
+          {STATUS_KEYS.map((key) => (
+            <FilterChip
+              key={key}
+              label={STATUS_FILTER_LABELS[key]}
+              count={counts[key]}
+              active={status === key}
+              onPress={() => setStatus(key)}
+            />
+          ))}
+        </View>
+        <View style={s.hintPill}>
+          <AppIcon name="swap-horiz" size={14} color={c.accent} />
+          <Text style={s.hintText}>نقل لفارغة</Text>
+          <Text style={s.hintText}>·</Text>
+          <AppIcon name="link" size={14} color={c.accent} />
+          <Text style={s.hintText}>دمج طاولتين</Text>
+        </View>
       </View>
 
       {!isOnline ? (
@@ -310,20 +324,8 @@ export function WaiterTablesGrid({
         </View>
       ) : null}
 
-      <View style={s.filtersWrap}>
-        {STATUS_KEYS.map((key) => (
-          <FilterChip
-            key={key}
-            label={STATUS_FILTER_LABELS[key]}
-            count={counts[key]}
-            active={status === key}
-            onPress={() => setStatus(key)}
-          />
-        ))}
-      </View>
-
       {halls.length > 1 ? (
-        <View style={s.filtersWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtersScroll}>
           {halls.map((hall) => (
             <FilterChip
               key={hall}
@@ -332,7 +334,7 @@ export function WaiterTablesGrid({
               onPress={() => setHallFilter(hall)}
             />
           ))}
-        </View>
+        </ScrollView>
       ) : null}
 
       {loading && tables.length === 0 ? (
@@ -481,6 +483,18 @@ export function WaiterTablesGrid({
 function createStyles(c: AppColors) {
   return StyleSheet.create({
     root: { gap: spacing.md },
+    topToolbar: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    hintPill: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 5,
+      borderRadius: radius.pill,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+    },
     hintRow: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs },
     hintText: { fontSize: typography.tiny, fontFamily: fonts.medium, color: c.textMuted },
     filtersWrap: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
@@ -513,33 +527,34 @@ function createStyles(c: AppColors) {
     filterChip: {
       ...flexRow,
       alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 6,
+      gap: 6,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 7,
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: c.borderSubtle,
-      backgroundColor: c.surfaceMuted,
-    },
-    filterChipActive: { backgroundColor: c.primary, borderColor: c.primary },
-    filterChipLabel: { fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textMuted },
-    filterChipLabelActive: { color: c.primaryForeground },
-    filterChipCount: {
-      minWidth: 18,
-      height: 18,
-      borderRadius: 9,
-      alignItems: 'center',
-      justifyContent: 'center',
       backgroundColor: c.surface,
     },
-    filterChipCountActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
-    filterChipCountText: { fontSize: 9, fontFamily: fonts.bold, color: c.textMuted },
-    filterChipCountTextActive: { color: c.primaryForeground },
+    filterChipActive: { backgroundColor: c.primary, borderColor: c.primary },
+    filterChipLabel: { fontSize: typography.caption, fontFamily: fonts.bold, color: c.textMuted },
+    filterChipLabelActive: { color: c.primaryForeground },
+    filterChipCount: {
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 5,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.surfaceMuted,
+    },
+    filterChipCountActive: { backgroundColor: c.accent },
+    filterChipCountText: { fontSize: 10, fontFamily: fonts.bold, color: c.textMuted },
+    filterChipCountTextActive: { color: c.onPrimary },
     loadingBox: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
     loadingText: { fontSize: typography.tiny, color: c.textMuted },
     emptyWrap: { paddingVertical: spacing.lg },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    gridItem: { minWidth: 96 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    gridItem: { minWidth: 132 },
     dragOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'transparent' },
     dragGhost: {
       position: 'absolute',

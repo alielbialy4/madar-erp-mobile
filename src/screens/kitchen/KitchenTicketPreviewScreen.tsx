@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppScreen } from '@/components/layout';
-import { AppButton, AppSectionHeader } from '@/components/ui';
-import { DenseRow, MadarSurface } from '@/components/madar';
+import { AppBadge, AppButton, AppIcon } from '@/components/ui';
+import { MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { kitchenAPI } from '@/api/kitchen';
@@ -16,8 +16,10 @@ import type { CartLine } from '@/store/posStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, numberText } from '@/utils/format';
-import { textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 
@@ -260,7 +262,7 @@ export function KitchenTicketPreviewScreen({ route, navigation }: { route: any; 
   return (
     <AppScreen
       title="معاينة تذكرة المطبخ"
-      subtitle={order?.invoice_number ? `فاتورة ${order.invoice_number}` : undefined}
+      subtitle={order?.invoice_number ? `فاتورة \u2066${order.invoice_number}\u2069` : undefined}
       onBack={navigation.goBack}
       refreshing={loading}
       onRefresh={load}
@@ -269,52 +271,167 @@ export function KitchenTicketPreviewScreen({ route, navigation }: { route: any; 
       {error ? <AppErrorState message={error} onRetry={load} /> : null}
       {!loading && !error && !ticket ? <AppEmptyState title="تعذر تحميل التذكرة" /> : null}
       {ticket && order ? (
-        <View style={{ gap: spacing.md }}>
-          <MadarSurface padded={false}>
-            <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-              <AppSectionHeader title={ticket.store?.name ?? 'تذكرة مطبخ'} />
+        <View style={{ width: '100%', maxWidth: 540, alignSelf: 'center', gap: spacing.md }}>
+          <MadarSurface style={{ gap: spacing.md, paddingVertical: spacing.lg }}>
+            <View style={{ alignItems: 'center', gap: 6 }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: radius.pill,
+                  backgroundColor: c.primarySoftMuted,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <AppIcon name="restaurant" size={22} color={c.accent} weight="duotone" />
+              </View>
+              <Text style={{ fontFamily: fonts.extraBold, fontSize: typography.h4, color: c.text, textAlign: 'center' }}>
+                {ticket.store?.name ?? 'تذكرة تحضير المطبخ'}
+              </Text>
+              <Text style={{ fontSize: typography.small, color: c.textMuted, textAlign: 'center' }}>
+                {dateText(order.created_at ?? undefined)}
+              </Text>
+              <View style={{ ...flexRow, flexWrap: 'wrap', justifyContent: 'center', gap: spacing.xs, marginTop: 2 }}>
+                {order.print_sequence != null ? (
+                  <View
+                    style={{
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: 4,
+                      borderRadius: radius.pill,
+                      backgroundColor: c.surfaceMuted,
+                      borderWidth: 1,
+                      borderColor: c.borderSubtle,
+                    }}
+                  >
+                    <Text style={{ fontFamily: fonts.extraBold, fontSize: typography.body, color: c.text }}>
+                      {`\u2066\u200E#${numberText(order.print_sequence)}\u2069`}
+                    </Text>
+                  </View>
+                ) : null}
+                <AppBadge
+                  label={
+                    ({ dine_in: 'صالة', takeaway: 'تيك أواي', delivery: 'توصيل', external: 'طلب خارجي' } as Record<string, string>)[
+                      String(order.order_type ?? '')
+                    ] ?? String(order.order_type ?? 'طلب')
+                  }
+                  tone="info"
+                />
+                {order.dining_table?.name || order.dining_table?.number ? (
+                  <AppBadge label={`طاولة: ${String(order.dining_table?.name ?? order.dining_table?.number)}`} tone="warning" />
+                ) : null}
+              </View>
+              {order.invoice_number ? (
+                <Text style={{ fontSize: typography.tiny, color: c.textCaption, fontFamily: fonts.medium }}>
+                  {`فاتورة \u2066${order.invoice_number}\u2069`}
+                </Text>
+              ) : null}
             </View>
-            <DenseRow primary="الفاتورة" secondary={String(order.invoice_number ?? order.id ?? '—')} />
-            <DenseRow primary="تسلسل الطباعة" secondary={String(order.print_sequence ?? '—')} />
-            <DenseRow
-              primary="نوع الطلب"
-              secondary={
-                ({ dine_in: 'صالة', takeaway: 'تيك أواي', delivery: 'توصيل', external: 'طلب خارجي' } as Record<string, string>)[
-                  String(order.order_type ?? '')
-                ] ?? String(order.order_type ?? '—')
-              }
-            />
-            <DenseRow primary="الطاولة" secondary={String(order.dining_table?.name ?? order.dining_table?.number ?? '—')} />
-            <DenseRow primary="الوقت" secondary={dateText(order.created_at ?? undefined)} showDivider={false} />
-          </MadarSurface>
-          <MadarSurface padded={false}>
-            <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-              <AppSectionHeader title="الأصناف" />
+
+            <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.borderStrong }} />
+
+            <View style={{ gap: spacing.sm }}>
+              {(order.items ?? []).map((item, index) => {
+                const modNames =
+                  item.options?.flatMap((group) => group.options?.map((option) => option.name).filter(Boolean) ?? []) ?? [];
+                return (
+                  <View
+                    key={String(item.id ?? index)}
+                    style={{
+                      ...flexRow,
+                      alignItems: 'flex-start',
+                      gap: spacing.sm,
+                      paddingBottom: index < (order.items?.length ?? 0) - 1 ? spacing.sm : 0,
+                      borderBottomWidth: index < (order.items?.length ?? 0) - 1 ? StyleSheet.hairlineWidth : 0,
+                      borderBottomColor: c.borderSubtle,
+                    }}
+                  >
+                    <View
+                      style={{
+                        minWidth: 34,
+                        height: 28,
+                        borderRadius: radius.sm,
+                        backgroundColor: c.primary,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: 6,
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.extraBold, fontSize: typography.small, color: c.primaryForeground }}>
+                        {`\u2066${numberText(item.quantity ?? 1)}×\u2069`}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.body, color: c.text }}>
+                        {item.product?.name ?? 'صنف'}
+                      </Text>
+                      {modNames.length > 0 ? (
+                        <Text style={{ ...textStart, fontSize: typography.tiny, color: c.textMuted }}>
+                          {`الإضافات: ${modNames.join('، ')}`}
+                        </Text>
+                      ) : null}
+                      {item.notes ? (
+                        <Text style={{ ...textStart, fontSize: typography.tiny, color: c.warning, fontFamily: fonts.bold }}>
+                          {`ملاحظة: ${item.notes}`}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-            {(order.items ?? []).map((item, index, arr) => (
-              <DenseRow
-                key={String(item.id ?? index)}
-                primary={item.product?.name ?? 'صنف'}
-                secondary={`× ${numberText(item.quantity ?? 1)}${item.notes ? ` • ${item.notes}` : ''}`}
-                meta={item.options?.flatMap((group) => group.options?.map((option) => option.name).filter(Boolean) ?? []).join(', ') || undefined}
-                showDivider={index < arr.length - 1}
-              />
-            ))}
+
+            {order.kitchen_notes ? (
+              <>
+                <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.borderStrong }} />
+                <View
+                  style={{
+                    padding: spacing.sm,
+                    borderRadius: radius.md,
+                    backgroundColor: c.softWarning,
+                    borderWidth: 1,
+                    borderColor: c.softWarningBorder,
+                  }}
+                >
+                  <Text style={{ ...textStart, color: c.warning, fontFamily: fonts.bold, fontSize: typography.small }}>
+                    {`ملاحظة عامة للمطبخ: ${order.kitchen_notes}`}
+                  </Text>
+                </View>
+              </>
+            ) : null}
           </MadarSurface>
-          {order.kitchen_notes ? (
-            <MadarSurface>
-              <Text style={{ ...textStart, color: c.text }}>{order.kitchen_notes}</Text>
+
+          {message ? (
+            <MadarSurface style={{ backgroundColor: c.softInfo, borderColor: c.softInfoBorder }}>
+              <Text style={{ ...textStart, color: c.info, fontFamily: fonts.bold, fontSize: typography.small }}>{message}</Text>
             </MadarSurface>
           ) : null}
-          {message ? <Text style={{ ...textStart, color: c.info, fontWeight: '700' }}>{message}</Text> : null}
-          <View style={{ gap: spacing.sm }}>
-            <AppButton title="طباعة / إعادة طباعة" onPress={() => void printTicket()} loading={printing} />
-            <AppButton title="قائمة انتظار الطباعة" variant="secondary" onPress={() => navigation.navigate('PrintQueue')} />
-            <AppButton title="ملفات طابعات المطبخ" variant="secondary" onPress={() => {
+
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="طابور الطباعة"
+              variant="secondary"
+              leftIcon="list"
+              onPress={() => navigation.navigate('PrintQueue')}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              title="طباعة / إعادة طباعة"
+              leftIcon="print"
+              onPress={() => void printTicket()}
+              loading={printing}
+              style={{ flex: 1.6 }}
+            />
+          </View>
+          <AppButton
+            title="إعدادات طابعات المطبخ"
+            variant="ghost"
+            size="sm"
+            onPress={() => {
               if (activeBranchId) navigation.navigate('PrinterProfiles', { branchId: activeBranchId });
               else navigation.navigate('BranchesList');
-            }} />
-          </View>
+            }}
+          />
         </View>
       ) : null}
     </AppScreen>

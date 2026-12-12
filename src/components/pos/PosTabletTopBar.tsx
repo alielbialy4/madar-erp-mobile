@@ -109,7 +109,9 @@ export function PosTabletTopBar({
   const { i18n } = useTranslation();
   const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
   const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
-  const compactToolbar = width < 1440;
+  // Keep the operational actions on one clean row until there is enough room.
+  // At 1440–1535px the full set clips at the start of the horizontal scroller.
+  const compactToolbar = width < 1536;
   const compactMetaSync = useMemo(() => {
     if (!lastSyncedLabel) return null;
     if (width >= 1360) return `${L('آخر مزامنة', 'Last sync', 'Dernière synchro')} ${lastSyncedLabel}`;

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui';
 import { SwitchRow } from '@/components/forms/FormSection';
 import { AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
-import { MadarSurface, MetricBlock } from '@/components/madar';
+import { FinancialValue, MadarSurface, MetricBlock } from '@/components/madar';
 import { reportsAPI, type ReportQueryParams } from '@/api/reports';
 import { defaultReportFilters } from '@/hooks/useReport';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -24,7 +24,7 @@ import type { ReportId } from '@/reports/types';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { saveBlobToDevice } from '@/utils/fileTransfer';
-import { money, numberText } from '@/utils/format';
+import { calendarDateText, money, numberText } from '@/utils/format';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
@@ -33,6 +33,7 @@ import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout
 import type { AppColors } from '@/constants/colors';
 import { ReportBarChart } from './ReportBarChart';
 import { ReportBranchFilter } from './ReportBranchFilter';
+import { resolveReportKpiBasis } from './ReportSummaryCards';
 
 type OverviewDrillTarget =
   | { kind: 'report'; reportId: ReportId }
@@ -553,8 +554,11 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
     (card: OverviewCard): string => {
       if (card.value === null) return unavailableLabel;
       if (card.format === 'money') return money(card.value);
-      if (card.format === 'percent') return `${numberText(card.value)}%`;
-      return numberText(card.value);
+      if (card.format === 'percent') {
+        const sign = card.value < 0 ? '-' : '';
+        return `\u2066${sign}${numberText(Math.abs(card.value))}%\u2069`;
+      }
+      return `\u2066${numberText(card.value)}\u2069`;
     },
     [unavailableLabel],
   );
@@ -652,7 +656,7 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
   const periodLabel =
     filters.all_time || (!filters.from_date && !filters.to_date)
       ? t('reports.common.allPeriods', { defaultValue: 'كل الفترات' })
-      : `${filters.from_date} → ${filters.to_date}`;
+      : `${calendarDateText(filters.from_date)} → ${calendarDateText(filters.to_date)}`;
 
   const headerRight = (
     <View style={styles.headerActions}>
@@ -734,7 +738,7 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
             <AppBadge
               label={
                 filters.branch_id
-                  ? activeBranch?.name ?? t('reports.common.branch', { defaultValue: 'فرع محدد' })
+                  ? `\u2068${activeBranch?.name ?? t('reports.common.branch', { defaultValue: 'فرع محدد' })}\u2069`
                   : t('reports.overview.allBranches')
               }
               tone="neutral"
@@ -758,134 +762,148 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
           <View style={styles.grid}>
             <MetricBlock
               label={t('reports.metrics.netRevenue')}
-              value={money(heroMetrics.netRevenue)}
+              value={heroMetrics.netRevenue}
+              currency="ج.م"
               level="C"
               tone="positive"
               style={styles.heroCell}
             />
             <MetricBlock
               label={t('reports.metrics.netProfit')}
-              value={heroMetrics.netProfit === null ? unavailableLabel : money(heroMetrics.netProfit)}
+              value={heroMetrics.netProfit === null ? unavailableLabel : heroMetrics.netProfit}
+              currency={heroMetrics.netProfit === null ? undefined : 'ج.م'}
               level="C"
               tone={heroMetrics.netProfit !== null && heroMetrics.netProfit < 0 ? 'negative' : 'positive'}
               style={styles.heroCell}
             />
             <MetricBlock
               label={t('reports.metrics.salesCount')}
-              value={numberText(heroMetrics.orders)}
+              value={`\u2066${numberText(heroMetrics.orders)}\u2069`}
               level="C"
               tone="info"
               style={styles.heroCell}
             />
             <MetricBlock
               label={t('reports.metrics.profitMargin')}
-              value={heroMetrics.margin === null ? unavailableLabel : `${heroMetrics.margin.toFixed(1)}%`}
+              value={
+                heroMetrics.margin === null
+                  ? unavailableLabel
+                  : `\u2066${heroMetrics.margin < 0 ? '-' : ''}${Math.abs(heroMetrics.margin).toFixed(1)}%\u2069`
+              }
               level="C"
               tone="info"
               style={styles.heroCell}
             />
           </View>
 
-          {sections.map((section) => (
-            <View key={section.id} style={{ gap: spacing.md }}>
-              <View style={{ gap: spacing.sm }}>
-                <AppSectionHeader title={t(section.titleKey)} />
-                <View style={styles.grid}>
-                  {section.cards.map((card) => (
-                    <Pressable
-                      key={card.id}
-                      accessibilityRole={card.target ? 'button' : undefined}
-                      onPress={card.target ? () => openDrillDown(card.target) : undefined}
-                      style={{
-                        flexBasis: (tablet ? '23.5%' : '47.5%') as `${number}%`,
-                        flexGrow: 1,
-                        minWidth: tablet ? 164 : 140,
-                      }}
-                    >
-                      <MetricBlock
-                        label={t(card.titleKey)}
-                        value={formatCardValue(card)}
-                        level="C"
-                        tone={card.tone ?? 'neutral'}
-                      />
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-
-              {/* Sales Payment Mix & Sales Charts */}
-              {section.id === 'sales' && paymentBreakdown.length > 0 ? (
+          {sections.map((section) => {
+            const sectionBasis = resolveReportKpiBasis(section.cards.length, width);
+            return (
+              <View key={section.id} style={{ gap: spacing.md }}>
                 <View style={{ gap: spacing.sm }}>
-                  <AppSectionHeader title={t('reports.salesDashboard.paymentMix')} />
-                  <MadarSurface>
-                    <View style={{ gap: spacing.sm }}>
-                      {paymentBreakdown.map((pm) => (
-                        <View key={pm.payment_type} style={styles.pmRow}>
-                          <AppText style={styles.pmName}>
-                            {t(`financialReports.paymentMethods.${pm.payment_type}`, {
-                              defaultValue: pm.payment_type,
-                            })}
-                          </AppText>
-                          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
-                            <AppBadge label={`${pm.pct}% (${numberText(pm.count)})`} tone="info" />
-                            <AppText numeric translate={false} style={styles.pmAmount}>
-                              {money(pm.amount)}
-                            </AppText>
-                          </View>
-                        </View>
-                      ))}
-                    </View>
-                  </MadarSurface>
+                  <AppSectionHeader
+                    title={t(section.titleKey)}
+                    action={<AppBadge label={numberText(section.cards.length)} tone="neutral" />}
+                  />
+                  <View style={styles.grid}>
+                    {section.cards.map((card) => {
+                      const isMoney = card.format === 'money' && card.value !== null && Number.isFinite(card.value);
+                      return (
+                        <Pressable
+                          key={card.id}
+                          accessibilityRole={card.target ? 'button' : undefined}
+                          onPress={card.target ? () => openDrillDown(card.target) : undefined}
+                          style={{
+                            flexBasis: sectionBasis,
+                            flexGrow: 1,
+                            minWidth: tablet ? 168 : 140,
+                          }}
+                        >
+                          <MetricBlock
+                            label={t(card.titleKey)}
+                            value={isMoney ? (card.value as number) : formatCardValue(card)}
+                            currency={isMoney ? 'ج.م' : undefined}
+                            level="C"
+                            tone={card.tone ?? 'neutral'}
+                          />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
-              ) : null}
 
-              {section.id === 'sales' && dailyRevenueRows.length > 0 ? (
-                <ReportBarChart
-                  title={t('reports.charts.dailyRevenueTrend')}
-                  rows={dailyRevenueRows}
-                  labelKey="date"
-                  valueKey="revenue"
-                  valueFormat="money"
-                />
-              ) : null}
+                {/* Sales Payment Mix & Sales Charts */}
+                {section.id === 'sales' && paymentBreakdown.length > 0 ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <AppSectionHeader title={t('reports.salesDashboard.paymentMix')} />
+                    <MadarSurface>
+                      <View style={{ gap: spacing.sm }}>
+                        {paymentBreakdown.map((pm) => (
+                          <View key={pm.payment_type} style={styles.pmRow}>
+                            <AppText style={styles.pmName}>
+                              {t(`financialReports.paymentMethods.${pm.payment_type}`, {
+                                defaultValue: pm.payment_type,
+                              })}
+                            </AppText>
+                            <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
+                              <AppBadge label={`\u2066${pm.pct}%\u2069 (\u2066${numberText(pm.count)}\u2069)`} tone="info" />
+                              <FinancialValue amount={pm.amount} currency="ج.م" level="inline" />
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    </MadarSurface>
+                  </View>
+                ) : null}
 
-              {section.id === 'sales' && topProductsRows.length > 0 ? (
-                <ReportBarChart
-                  title={t('reports.charts.top10Products')}
-                  rows={topProductsRows}
-                  labelKey="product_name"
-                  valueKey="revenue"
-                  valueFormat="money"
-                />
-              ) : null}
+                {section.id === 'sales' && dailyRevenueRows.length > 0 ? (
+                  <ReportBarChart
+                    title={t('reports.charts.dailyRevenueTrend')}
+                    rows={dailyRevenueRows}
+                    labelKey="date"
+                    valueKey="revenue"
+                    valueFormat="money"
+                  />
+                ) : null}
 
-              {section.id === 'profit' && expensesCategoryRows.length > 0 ? (
-                <ReportBarChart
-                  title={t('reports.charts.expensesByCategory')}
-                  rows={expensesCategoryRows}
-                  labelKey="category_name"
-                  valueKey="total"
-                  valueFormat="money"
-                />
-              ) : null}
+                {section.id === 'sales' && topProductsRows.length > 0 ? (
+                  <ReportBarChart
+                    title={t('reports.charts.top10Products')}
+                    rows={topProductsRows}
+                    labelKey="product_name"
+                    valueKey="revenue"
+                    valueFormat="money"
+                  />
+                ) : null}
 
-              {section.id === 'finance' && dailyCashFlowRows.length > 0 ? (
-                <ReportBarChart
-                  title={t('reports.charts.dailyCashFlow')}
-                  rows={dailyCashFlowRows}
-                  labelKey="date"
-                  valueKey="cash_in"
-                  valueFormat="money"
-                />
-              ) : null}
-            </View>
-          ))}
+                {section.id === 'profit' && expensesCategoryRows.length > 0 ? (
+                  <ReportBarChart
+                    title={t('reports.charts.expensesByCategory')}
+                    rows={expensesCategoryRows}
+                    labelKey="category_name"
+                    valueKey="total"
+                    valueFormat="money"
+                  />
+                ) : null}
+
+                {section.id === 'finance' && dailyCashFlowRows.length > 0 ? (
+                  <ReportBarChart
+                    title={t('reports.charts.dailyCashFlow')}
+                    rows={dailyCashFlowRows}
+                    labelKey="date"
+                    valueKey="cash_in"
+                    valueFormat="money"
+                  />
+                ) : null}
+              </View>
+            );
+          })}
 
           {comprehensive?.period ? (
             <AppText translate={false} style={styles.periodFooter}>
               {t('reports.overview.period')}:{' '}
               {comprehensive.period.from_date || comprehensive.period.to_date
-                ? `${String(comprehensive.period.from_date ?? '')} — ${String(comprehensive.period.to_date ?? '')}`
+                ? `${calendarDateText(String(comprehensive.period.from_date ?? ''))} — ${calendarDateText(String(comprehensive.period.to_date ?? ''))}`
                 : t('reports.common.allPeriods', { defaultValue: 'كل الفترات' })}
               {comprehensive.branch_id ? '' : ` · ${t('reports.overview.allBranches')}`}
             </AppText>
@@ -898,8 +916,33 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
         onClose={() => setFilterOpen(false)}
         title={t('reports.common.filters', { defaultValue: 'تصفية نظرة عامة التقارير' })}
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title={t('common.reset', { defaultValue: 'إعادة ضبط' })}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                const base = defaultReportFilters();
+                setFilters({
+                  from_date: base.from_date,
+                  to_date: base.to_date,
+                  branch_id: viewMode === 'branch' && activeBranch?.id ? activeBranch.id : '',
+                  all_time: false,
+                });
+                setFilterOpen(false);
+              }}
+            />
+            <AppButton
+              title={t('common.apply', { defaultValue: 'تطبيق' })}
+              variant="primary"
+              style={{ flex: 1 }}
+              onPress={() => setFilterOpen(false)}
+            />
+          </View>
+        }
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <SwitchRow
             label={t('reports.common.allPeriods', { defaultValue: 'كل الفترات' })}
             value={filters.all_time}
@@ -919,28 +962,6 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
             branchId={filters.branch_id}
             onChange={(branch_id) => setFilters((prev) => ({ ...prev, branch_id }))}
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title={t('common.reset', { defaultValue: 'إعادة ضبط' })}
-              variant="secondary"
-              style={{ flex: 1 }}
-              onPress={() => {
-                const base = defaultReportFilters();
-                setFilters({
-                  from_date: base.from_date,
-                  to_date: base.to_date,
-                  branch_id: viewMode === 'branch' && activeBranch?.id ? activeBranch.id : '',
-                  all_time: false,
-                });
-                setFilterOpen(false);
-              }}
-            />
-            <AppButton
-              title={t('common.apply', { defaultValue: 'تطبيق' })}
-              style={{ flex: 1 }}
-              onPress={() => setFilterOpen(false)}
-            />
-          </View>
         </View>
       </AppBottomSheet>
 
@@ -949,8 +970,25 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
         onClose={() => setSaveOpen(false)}
         title={t('reports.saved.saveTitle', { defaultValue: 'حفظ التقرير والفلاتر' })}
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title={t('common.cancel', { defaultValue: 'إلغاء' })}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => setSaveOpen(false)}
+            />
+            <AppButton
+              title={t('common.save', { defaultValue: 'حفظ' })}
+              variant="primary"
+              style={{ flex: 1 }}
+              loading={savingPreset}
+              onPress={() => void handleSavePreset()}
+            />
+          </View>
+        }
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput
             label={`${t('reports.common.name', { defaultValue: 'اسم التقرير' })} *`}
             value={savedName}
@@ -960,11 +998,6 @@ export function ReportsOverviewScreen({ navigation, initialFilters }: Props) {
             label={t('reports.saved.sharedLabel', { defaultValue: 'مشاركة التقرير مع الفريق' })}
             value={savedShared}
             onValueChange={setSavedShared}
-          />
-          <AppButton
-            title={t('common.save', { defaultValue: 'حفظ' })}
-            loading={savingPreset}
-            onPress={() => void handleSavePreset()}
           />
         </View>
       </AppBottomSheet>

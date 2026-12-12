@@ -1,9 +1,11 @@
 import type { ReportColumnDef } from './ReportTableSection';
 import { barcodeMeta, moneyMeta, numMeta, textMeta } from '@/utils/reportCells';
+import { calendarDateText } from '@/utils/format';
 
 export type RawMaterialsTab = 'stock' | 'low' | 'expiry' | 'purchases';
 
 const dash = (v: unknown) => textMeta(v);
+const dateCell = (v: unknown) => (v == null || v === '' ? '—' : calendarDateText(String(v)));
 
 const ROLE_LABELS_AR: Record<string, string> = {
   raw_material: 'خامة أساسية',
@@ -51,7 +53,7 @@ export function rawMaterialsColumns(tab: RawMaterialsTab): ReportColumnDef[] {
       { key: 'name', label: 'الخامة' },
       { key: 'product_role', label: 'النوع', render: roleCell },
       { key: 'batch_number', label: 'الدفعة', render: dash },
-      { key: 'expiry_date', label: 'الانتهاء', render: dash },
+      { key: 'expiry_date', label: 'الانتهاء', render: dateCell },
       { key: 'stock_quantity', label: 'الرصيد', align: 'end', render: (v) => numMeta(v) },
     ];
   }
@@ -62,7 +64,7 @@ export function rawMaterialsColumns(tab: RawMaterialsTab): ReportColumnDef[] {
       { key: 'supplier', label: 'المورد', render: dash },
       { key: 'purchased_qty', label: 'الكمية المشتراة', align: 'end', render: (v) => numMeta(v) },
       { key: 'total_cost', label: 'إجمالي التكلفة', align: 'end', render: (v) => moneyMeta(v) },
-      { key: 'last_purchase_date', label: 'آخر شراء', render: dash },
+      { key: 'last_purchase_date', label: 'آخر شراء', render: dateCell },
     ];
   }
   if (tab === 'low') {

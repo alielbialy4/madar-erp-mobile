@@ -1,11 +1,14 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppSectionHeader, AppText } from '@/components/ui';
 import { MetricBlock } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { typography } from '@/constants/typography';
 import { money, numberText, asText } from '@/utils/format';
-import { AppText } from '@/components/ui/AppText';
+import { resolveReportKpiBasis } from '../ReportSummaryCards';
 
 export type KpiItem = {
   key: string;
@@ -20,7 +23,10 @@ type Props = {
   comparison?: Record<string, unknown> | null;
 };
 
-function resolveDeltaHint(comparison: Record<string, unknown> | null | undefined, key: string): string | undefined {
+function resolveDelta(
+  comparison: Record<string, unknown> | null | undefined,
+  key: string,
+): { label: string; up: boolean } | undefined {
   if (!comparison || typeof comparison !== 'object') return undefined;
   const deltas =
     (comparison.deltas as Record<string, unknown> | undefined) ??
@@ -39,26 +45,39 @@ function resolveDeltaHint(comparison: Record<string, unknown> | null | undefined
   }
   if (pct === null) return undefined;
   const rounded = Math.round(pct * 10) / 10;
-  const sign = rounded > 0 ? '+' : '';
-  return `${sign}${rounded}% مقارنة بالفترة السابقة`;
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+  return {
+    label: `\u2066${sign}${Math.abs(rounded)}%\u2069`,
+    up: rounded >= 0,
+  };
 }
 
-function formatValue(value: unknown, format?: KpiItem['format']): string {
+function formatNonMoneyValue(value: unknown, format?: KpiItem['format']): string {
   switch (format) {
     case 'money':
       return money(value);
     case 'number':
-      return numberText(value);
+      return `\u2066${numberText(value)}\u2069`;
     case 'percent': {
       const n = Number(value);
-      return Number.isFinite(n) ? `${n.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 1 })}%` : '0%';
+      if (!Number.isFinite(n)) return '\u20660%\u2069';
+      const sign = n < 0 ? '-' : '';
+      return `\u2066${sign}${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 1 })}%\u2069`;
     }
     default:
       return asText(value, '—');
   }
 }
 
-function mapTone(tone: KpiItem['tone']): 'neutral' | 'positive' | 'negative' | 'warning' | 'info' {
+function mapTone(
+  tone: KpiItem['tone'],
+  rawValue?: unknown,
+  format?: KpiItem['format'],
+): 'neutral' | 'positive' | 'negative' | 'warning' | 'info' {
+  if (format === 'money' || format === 'percent') {
+    const num = typeof rawValue === 'number' ? rawValue : typeof rawValue === 'string' ? Number(rawValue) : NaN;
+    if (Number.isFinite(num) && num < 0) return 'negative';
+  }
   switch (tone) {
     case 'success':
       return 'positive';
@@ -75,59 +94,73 @@ function mapTone(tone: KpiItem['tone']): 'neutral' | 'positive' | 'negative' | '
 }
 
 export function ReportKpiRow({ items, summary, comparison }: Props) {
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 640;
   if (!items.length) return null;
-  const [primary, ...rest] = items;
+
+  const cellBasis = resolveReportKpiBasis(items.length, width);
 
   return (
-    <View style={styles.root}>
-      <MetricBlock
-        label={primary.label}
-        value={formatValue(summary[primary.key], primary.format)}
-        hint={resolveDeltaHint(comparison, primary.key)}
-        level="B"
-        tone={mapTone(primary.tone)}
-      />
-      {rest.length ? (
-        <View style={styles.row}>
-          {rest.map((item) => (
-            <MetricBlock
-              key={item.key}
-              label={item.label}
-              value={formatValue(summary[item.key], item.format)}
-              hint={resolveDeltaHint(comparison, item.key)}
-              level="D"
-              tone={mapTone(item.tone)}
-              style={styles.cell}
-            />
-          ))}
-        </View>
-      ) : null}
+    <View style={styles.grid}>
+      {items.map((item) => {
+        const raw = summary[item.key];
+        const isMoney = item.format === 'money' && raw !== null && raw !== undefined && Number.isFinite(Number(raw));
+        const deltaInfo = resolveDelta(comparison, item.key);
+        return (
+          <MetricBlock
+            key={item.key}
+            label={item.label}
+            value={isMoney ? Number(raw) : formatNonMoneyValue(raw, item.format)}
+            currency={isMoney ? 'ج.م' : undefined}
+            delta={deltaInfo?.label}
+            deltaUp={deltaInfo?.up}
+            level="C"
+            tone={mapTone(item.tone, raw, item.format)}
+            style={{
+              flexBasis: cellBasis,
+              flexGrow: 1,
+              minWidth: isTablet ? 168 : 138,
+            }}
+          />
+        );
+      })}
     </View>
   );
 }
 
-export function ReportSectionHeader({ title, description }: { title: string; description?: string }) {
+export function ReportSectionHeader({
+  title,
+  description,
+  right,
+}: {
+  title: string;
+  description?: string;
+  right?: React.ReactNode;
+}) {
   const c = useColors();
   return (
-    <View style={{ gap: spacing.xs }}>
-      <AppText style={{ fontWeight: '800', fontSize: 16, ...textStart, color: c.text }}>{title}</AppText>
+    <View style={{ gap: 2 }}>
+      <AppSectionHeader title={title} action={right} />
       {description ? (
-        <AppText style={{ color: c.textMuted, fontSize: 12, ...textStart }}>{description}</AppText>
+        <AppText
+          style={{
+            color: c.textMuted,
+            fontFamily: fonts.regular,
+            fontSize: typography.caption,
+            ...textStart,
+          }}
+        >
+          {description}
+        </AppText>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.md },
-  row: {
+  grid: {
     ...flexRow,
     flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  cell: {
-    flexGrow: 1,
-    flexBasis: '30%',
-    minWidth: 110,
+    gap: spacing.md,
   },
 });

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet, AppScreen, ModuleHeader } from '@/components/layout';
 import {
+  AppAmountInput,
   AppBadge,
   AppButton,
   AppDatePicker,
@@ -20,7 +21,7 @@ import {
   AppLoadingState,
   useToast,
 } from '@/components/feedback';
-import { DenseRow, MadarSurface, MetricBlock } from '@/components/madar';
+import { FinancialValue, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import {
   intelligenceTargetsAPI,
   type SalesTarget,
@@ -32,17 +33,25 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { canUseGlobalView, hasPermission } from '@/utils/permissions';
-import { money } from '@/utils/format';
+import { calendarDateText, dateText, moneyNumberText, normalizeCurrencyLabel } from '@/utils/format';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { resolveReportKpiBasis } from '@/screens/reports/ReportSummaryCards';
 
 const PERIODS: TargetPeriodType[] = ['DAILY', 'WEEKLY', 'MONTHLY'];
 
 function extractApiCode(error: unknown): string | undefined {
   return (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+}
+
+function formatInlineMoney(val: string | number | null | undefined, currency?: string | null): string {
+  if (val == null) return '—';
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '—';
+  return `\u2066${moneyNumberText(num)}\u2069 ${normalizeCurrencyLabel(currency)}`;
 }
 
 export function IntelligenceTargetsScreen({
@@ -187,6 +196,15 @@ export function IntelligenceTargetsScreen({
     [t],
   );
 
+  const openTargetForm = () => {
+    if (!performance) return;
+    setTargetDate(performance.period.start);
+    setTargetValue(performance.target?.amount ?? '');
+    setReason('');
+    setSaveMessage(null);
+    setShowForm(true);
+  };
+
   const openHistory = async (target: SalesTarget) => {
     setHistoryTarget(target);
     setHistoryLoading(true);
@@ -255,13 +273,6 @@ export function IntelligenceTargetsScreen({
     }
   };
 
-  const formatAmt = (val: string | number | null | undefined, currency?: string | null) => {
-    if (val == null) return '—';
-    const num = Number(val);
-    if (!Number.isFinite(num)) return '—';
-    return money(num, currency ?? performance?.target?.currency ?? performance?.actual?.currency);
-  };
-
   const errorTitle =
     loadError === 'intelligence_disabled'
       ? t('intelligence.targets.disabled')
@@ -278,17 +289,34 @@ export function IntelligenceTargetsScreen({
       ? Math.min(100, Math.max(0, performance.achievement_percent))
       : 0;
 
+  const kpiBasis = resolveReportKpiBasis(4, width);
+  const actualNum = performance?.actual?.amount != null && Number.isFinite(Number(performance.actual.amount))
+    ? Number(performance.actual.amount)
+    : null;
+  const usualNum =
+    performance?.usual_baseline?.available &&
+    performance.usual_baseline.amount != null &&
+    Number.isFinite(Number(performance.usual_baseline.amount))
+      ? Number(performance.usual_baseline.amount)
+      : null;
+  const targetNum =
+    performance?.target?.amount != null && Number.isFinite(Number(performance.target.amount))
+      ? Number(performance.target.amount)
+      : null;
+  const resolvedCurrency =
+    performance?.target?.currency ?? performance?.actual?.currency ?? 'ج.م';
+
   return (
     <AppScreen title={t('intelligence.targets.title')} noHeader scroll>
       <ModuleHeader
-        eyebrow="MADAR INTELLIGENCE"
+        eyebrow={t('intelligence.title', { defaultValue: 'رؤى مدار' })}
         title={t('intelligence.targets.title')}
         subtitle={t('intelligence.targets.subtitle')}
         onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
         onRefresh={() => void load()}
         refreshing={loading}
         actions={
-          canManage && performance && !showForm ? (
+          canManage && performance ? (
             <AppButton
               title={
                 performance.target
@@ -298,25 +326,19 @@ export function IntelligenceTargetsScreen({
               leftIcon={performance.target ? 'edit' : 'add'}
               size="sm"
               variant="primary"
-              onPress={() => {
-                setTargetDate(performance.period.start);
-                setTargetValue(performance.target?.amount ?? '');
-                setReason('');
-                setSaveMessage(null);
-                setShowForm(true);
-              }}
+              onPress={openTargetForm}
             />
           ) : undefined
         }
       />
 
-      <View style={{ gap: spacing.md }}>
+      <View style={{ gap: spacing.lg }}>
         {/* Toolbar: Scope + Period Type + Evaluation Date */}
         <MadarSurface style={{ gap: spacing.sm }}>
           <View
             style={[
               isWide ? flexRow : { flexDirection: 'column' },
-              { gap: spacing.sm, alignItems: isWide ? 'flex-end' : 'stretch' },
+              { gap: spacing.md, alignItems: isWide ? 'flex-end' : 'stretch' },
             ]}
           >
             <View style={{ flex: 1 }}>
@@ -335,35 +357,38 @@ export function IntelligenceTargetsScreen({
                   }}
                 />
               ) : (
-                <View style={{ gap: 4 }}>
-                  <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
+                <View style={{ gap: 6 }}>
+                  <Text style={{ fontSize: typography.caption, fontFamily: fonts.bold, color: c.textMuted, ...textStart }}>
                     {t('intelligence.targets.scope')}
                   </Text>
                   <View
                     style={{
-                      minHeight: 42,
+                      minHeight: 44,
                       paddingHorizontal: spacing.md,
-                      borderRadius: radius.md,
+                      borderRadius: radius.control,
                       borderWidth: 1,
-                      borderColor: c.border,
+                      borderColor: c.borderSubtle,
                       backgroundColor: c.surfaceMuted,
-                      justifyContent: 'center',
+                      ...flexRow,
+                      alignItems: 'center',
+                      gap: spacing.xs + 2,
                     }}
                   >
-                    <Text style={{ fontFamily: fonts.bold, color: c.text, ...textStart }}>
-                      {scopeTitle}
+                    <AppIcon name="store" size={16} color={c.accent} weight="duotone" />
+                    <Text style={{ fontFamily: fonts.bold, color: c.text, ...textStart }} numberOfLines={1}>
+                      {`\u2068${scopeTitle}\u2069\u200F`}
                     </Text>
                   </View>
                 </View>
               )}
             </View>
 
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, gap: 6 }}>
               <Text
                 style={{
                   fontSize: typography.caption,
+                  fontFamily: fonts.bold,
                   color: c.textMuted,
-                  marginBottom: 4,
                   ...textStart,
                 }}
               >
@@ -403,7 +428,7 @@ export function IntelligenceTargetsScreen({
 
         {!loading && !loadError && performance ? (
           <>
-            {/* Performance Overview Card */}
+            {/* Performance Overview Section */}
             <MadarSurface style={{ gap: spacing.md }}>
               <View
                 style={[
@@ -416,9 +441,9 @@ export function IntelligenceTargetsScreen({
                   },
                 ]}
               >
-                <View style={{ gap: 2 }}>
-                  <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
-                    {scopeTitle}
+                <View style={{ gap: 3 }}>
+                  <Text style={{ fontSize: typography.caption, fontFamily: fonts.bold, color: c.accent, ...textStart }}>
+                    {`\u2068${scopeTitle}\u2069\u200F`}
                   </Text>
                   <Text
                     style={{
@@ -430,8 +455,11 @@ export function IntelligenceTargetsScreen({
                   >
                     {t('intelligence.targets.performance')}
                   </Text>
-                  <Text numeric style={{ fontSize: typography.caption, color: c.textMuted }}>
-                    {`${performance.period.start} → ${performance.period.end} · ${performance.period.timezone}`}
+                  <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
+                    {performance.period.start === performance.period.end
+                      ? calendarDateText(performance.period.start)
+                      : `${calendarDateText(performance.period.start)} → ${calendarDateText(performance.period.end)}`}
+                    {performance.period.timezone ? `\u200F · \u2066${performance.period.timezone}\u2069` : ''}
                   </Text>
                 </View>
 
@@ -459,15 +487,15 @@ export function IntelligenceTargetsScreen({
                       flexWrap: 'wrap',
                       gap: spacing.sm,
                       padding: spacing.md,
-                      borderRadius: radius.md,
-                      backgroundColor: c.softPrimary,
+                      borderRadius: radius.card,
+                      backgroundColor: c.selectedSurface,
                       borderWidth: 1,
-                      borderColor: c.borderSubtle,
+                      borderColor: c.softPrimaryBorder,
                     },
                   ]}
                 >
                   <View style={[flexRow, { flex: 1, alignItems: 'center', gap: spacing.sm }]}>
-                    <AppIcon name="track-changes" size={20} color={c.primary} />
+                    <AppIcon name="track-changes" size={20} color={c.accent} weight="duotone" />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={{ fontFamily: fonts.bold, color: c.text, ...textStart }}>
                         {t('intelligence.targets.noTarget')}
@@ -481,126 +509,86 @@ export function IntelligenceTargetsScreen({
                     <AppButton
                       title={t('intelligence.targets.createTarget')}
                       size="sm"
-                      variant="primary"
-                      onPress={() => {
-                        setTargetDate(performance.period.start);
-                        setTargetValue('');
-                        setReason('');
-                        setSaveMessage(null);
-                        setShowForm(true);
-                      }}
+                      variant="secondary"
+                      leftIcon="add"
+                      onPress={openTargetForm}
                     />
                   ) : null}
                 </View>
               ) : null}
 
-              {/* 4 KPI Grid */}
+              {/* Clean 4-Card Equal-Height MetricBlock Grid (no nested double cards!) */}
               <View style={[flexRow, { gap: spacing.md, flexWrap: 'wrap' }]}>
-                <View
-                  style={{
-                    flex: 1,
-                    minWidth: 145,
-                    padding: spacing.md,
-                    borderRadius: radius.md,
-                    backgroundColor: c.surfaceMuted,
-                    borderWidth: 1,
-                    borderColor: c.borderSubtle,
-                  }}
-                >
-                  <MetricBlock
-                    label={t('intelligence.targets.actual')}
-                    value={formatAmt(performance.actual.amount, performance.actual.currency)}
-                  />
-                  <Text style={{ fontSize: typography.caption, color: c.textMuted, marginTop: 4, ...textStart }}>
-                    {performance.actual.state === 'PERIOD_NOT_STARTED'
+                <MetricBlock
+                  label={t('intelligence.targets.actual')}
+                  value={actualNum !== null ? actualNum : '—'}
+                  currency={actualNum !== null ? resolvedCurrency : undefined}
+                  level="C"
+                  tone="positive"
+                  hint={
+                    performance.actual.state === 'PERIOD_NOT_STARTED'
                       ? t('intelligence.targets.notStartedYet')
                       : performance.actual.state === 'NO_CERTIFIED_SALES_RECORDED'
                         ? t('intelligence.targets.noSales')
-                        : t('intelligence.targets.certifiedSales')}
-                  </Text>
-                </View>
+                        : t('intelligence.targets.certifiedSales')
+                  }
+                  style={{ flexBasis: kpiBasis, flexGrow: 1, minWidth: 156 }}
+                />
 
-                <View
-                  style={{
-                    flex: 1,
-                    minWidth: 145,
-                    padding: spacing.md,
-                    borderRadius: radius.md,
-                    backgroundColor: c.surfaceMuted,
-                    borderWidth: 1,
-                    borderColor: c.borderSubtle,
-                  }}
-                >
-                  <MetricBlock
-                    label={t('intelligence.targets.usual')}
-                    value={
-                      performance.usual_baseline.available
-                        ? formatAmt(performance.usual_baseline.amount, performance.usual_baseline.currency)
-                        : t('intelligence.targets.unavailable')
-                    }
-                  />
-                  <Text style={{ fontSize: typography.caption, color: c.textMuted, marginTop: 4, ...textStart }}>
-                    {performance.usual_baseline.available
+                <MetricBlock
+                  label={t('intelligence.targets.usual')}
+                  value={usualNum !== null ? usualNum : t('intelligence.targets.unavailable')}
+                  currency={usualNum !== null ? (performance.usual_baseline.currency ?? resolvedCurrency) : undefined}
+                  level="C"
+                  tone="info"
+                  hint={
+                    performance.usual_baseline.available
                       ? t('intelligence.targets.usualNote')
-                      : t('intelligence.targets.noBaseline')}
-                  </Text>
-                </View>
+                      : t('intelligence.targets.noBaseline')
+                  }
+                  style={{ flexBasis: kpiBasis, flexGrow: 1, minWidth: 156 }}
+                />
 
-                <View
-                  style={{
-                    flex: 1,
-                    minWidth: 145,
-                    padding: spacing.md,
-                    borderRadius: radius.md,
-                    backgroundColor: c.surfaceMuted,
-                    borderWidth: 1,
-                    borderColor: c.borderSubtle,
-                  }}
-                >
-                  <MetricBlock
-                    label={t('intelligence.targets.target')}
-                    value={
-                      performance.target
-                        ? formatAmt(performance.target.amount, performance.target.currency)
-                        : t('intelligence.targets.notConfigured')
-                    }
-                  />
-                  <Text style={{ fontSize: typography.caption, color: c.textMuted, marginTop: 4, ...textStart }}>
-                    {performance.target
+                <MetricBlock
+                  label={t('intelligence.targets.target')}
+                  value={targetNum !== null ? targetNum : t('intelligence.targets.notConfigured')}
+                  currency={targetNum !== null ? resolvedCurrency : undefined}
+                  level="C"
+                  tone={targetNum !== null ? 'info' : 'neutral'}
+                  hint={
+                    performance.target
                       ? t('intelligence.targets.targetRevision', {
                           revision: performance.target.revision,
                         })
-                      : t('intelligence.targets.targetNeeded')}
-                  </Text>
-                </View>
+                      : t('intelligence.targets.targetNeeded')
+                  }
+                  style={{ flexBasis: kpiBasis, flexGrow: 1, minWidth: 156 }}
+                />
 
-                <View
-                  style={{
-                    flex: 1,
-                    minWidth: 145,
-                    padding: spacing.md,
-                    borderRadius: radius.md,
-                    backgroundColor: c.surfaceMuted,
-                    borderWidth: 1,
-                    borderColor: c.borderSubtle,
-                  }}
-                >
-                  <MetricBlock
-                    label={t('intelligence.targets.achievement')}
-                    value={
-                      performance.achievement_percent == null
-                        ? '—'
-                        : `${performance.achievement_percent.toFixed(1)}%`
-                    }
-                  />
-                  <Text style={{ fontSize: typography.caption, color: c.textMuted, marginTop: 4, ...textStart }}>
-                    {performance.period.state === 'FUTURE'
+                <MetricBlock
+                  label={t('intelligence.targets.achievement')}
+                  value={
+                    performance.achievement_percent == null
+                      ? '—'
+                      : `\u2066${performance.achievement_percent.toFixed(1)}%\u2069`
+                  }
+                  level="C"
+                  tone={
+                    performance.achievement_percent == null
+                      ? 'neutral'
+                      : performance.achievement_percent >= 100
+                        ? 'positive'
+                        : 'warning'
+                  }
+                  hint={
+                    performance.period.state === 'FUTURE'
                       ? t('intelligence.targets.notStartedYet')
                       : performance.target?.amount === '0.0000'
                         ? t('intelligence.targets.zeroTarget')
-                        : t('intelligence.targets.achievementNote')}
-                  </Text>
-                </View>
+                        : t('intelligence.targets.achievementNote')
+                  }
+                  style={{ flexBasis: kpiBasis, flexGrow: 1, minWidth: 156 }}
+                />
               </View>
 
               {performance.period.state === 'FUTURE' ? (
@@ -621,13 +609,13 @@ export function IntelligenceTargetsScreen({
 
               {/* Progress Bar */}
               {performance.target && performance.achievement_percent != null ? (
-                <View style={{ gap: spacing.xs }}>
+                <View style={{ gap: spacing.xs + 1 }}>
                   <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
-                    <Text style={{ fontSize: typography.caption, color: c.textMuted }}>
+                    <Text style={{ fontSize: typography.caption, fontFamily: fonts.bold, color: c.textMuted }}>
                       {t('intelligence.targets.progress')}
                     </Text>
-                    <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                      {`${Math.round(performance.achievement_percent)}%`}
+                    <Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>
+                      {`\u2066${Math.round(performance.achievement_percent)}%\u2069`}
                     </Text>
                   </View>
                   <View
@@ -652,10 +640,10 @@ export function IntelligenceTargetsScreen({
                     <Text style={{ fontSize: typography.caption, color: c.textMuted }}>
                       {Number(performance.overachievement_amount) > 0
                         ? t('intelligence.targets.overachieved', {
-                            amount: formatAmt(performance.overachievement_amount),
+                            amount: formatInlineMoney(performance.overachievement_amount, resolvedCurrency),
                           })
                         : t('intelligence.targets.remaining', {
-                            amount: formatAmt(performance.remaining_amount),
+                            amount: formatInlineMoney(performance.remaining_amount, resolvedCurrency),
                           })}
                     </Text>
                     <Text style={{ fontSize: typography.caption, color: c.textMuted }}>
@@ -668,149 +656,161 @@ export function IntelligenceTargetsScreen({
               ) : null}
             </MadarSurface>
 
-            {/* Create / Revise Target Form */}
-            {canManage && showForm ? (
-              <MadarSurface style={{ gap: spacing.md }}>
-                <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
-                  <View style={{ gap: 2 }}>
-                    <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
-                      {t('intelligence.targets.configuration')}
-                    </Text>
-                    <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
-                      {performance.target
-                        ? t('intelligence.targets.reviseTarget')
-                        : t('intelligence.targets.createTarget')}
-                    </Text>
-                  </View>
-                  <AppButton
-                    title={t('intelligence.targets.cancel')}
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => setShowForm(false)}
-                  />
-                </View>
-
-                <View
-                  style={[
-                    isWide ? flexRow : { flexDirection: 'column' },
-                    { gap: spacing.sm },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <AppDatePicker
-                      label={t('intelligence.targets.targetPeriod')}
-                      value={targetDate}
-                      disabled={Boolean(performance.target)}
-                      onChange={setTargetDate}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <AppInput
-                      label={t('intelligence.targets.targetValue')}
-                      value={targetValue}
-                      onChangeText={setTargetValue}
-                      keyboardType="decimal-pad"
-                      placeholder="0.00"
-                    />
-                  </View>
-                </View>
-
-                <AppInput
-                  label={t('intelligence.targets.reason')}
-                  value={reason}
-                  onChangeText={setReason}
-                />
-
-                {saveMessage ? (
-                  <AppInlineAlert tone="danger" message={saveMessage} />
-                ) : null}
-
-                <View style={[flexRow, { justifyContent: 'flex-end' }]}>
-                  <AppButton
-                    title={t('intelligence.targets.save')}
-                    variant="primary"
-                    loading={saving}
-                    onPress={() => void handleSaveTarget()}
-                  />
-                </View>
-              </MadarSurface>
-            ) : null}
-
             {/* Saved Targets List */}
-            <MadarSurface style={{ gap: spacing.sm }}>
-              <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
-                <View style={{ gap: 2 }}>
-                  <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
-                    {t('intelligence.targets.configuration')}
-                  </Text>
-                  <Text style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text, ...textStart }}>
-                    {t('intelligence.targets.savedTargets')}
-                  </Text>
-                </View>
-                {canManage && !showForm && !performance.target ? (
-                  <AppButton
-                    title={t('intelligence.targets.add')}
-                    size="sm"
-                    variant="secondary"
-                    onPress={() => {
-                      setTargetDate(performance.period.start);
-                      setTargetValue('');
-                      setReason('');
-                      setSaveMessage(null);
-                      setShowForm(true);
-                    }}
-                  />
-                ) : null}
-              </View>
-
+            <MadarSection
+              title={t('intelligence.targets.savedTargets')}
+              action={<AppBadge label={String(scopedTargets.length)} tone="neutral" />}
+            >
               {scopedTargets.length === 0 ? (
                 <AppEmptyState
                   title={t('intelligence.targets.savedTargets')}
                   message={t('intelligence.targets.noSavedTargets')}
                 />
               ) : (
-                scopedTargets.map((target) => (
-                  <DenseRow
-                    key={target.id}
-                    primary={formatAmt(target.target_value, target.currency)}
-                    secondary={`${t(`intelligence.targets.periods.${target.period_type.toLowerCase()}`)} · ${target.period_start} → ${target.period_end}`}
-                    trailing={
-                      <View style={[flexRow, { alignItems: 'center', gap: spacing.xs }]}>
-                        <AppBadge
-                          label={t('intelligence.targets.revisionShort', {
-                            revision: target.revision,
-                          })}
-                          tone="neutral"
-                        />
-                        <AppButton
-                          title={t('intelligence.targets.evaluate')}
-                          size="sm"
-                          variant="secondary"
-                          onPress={() => {
-                            setPeriodType(target.period_type);
-                            setEvaluationDate(target.period_start);
-                          }}
-                        />
-                        <AppIconButton
-                          icon="history"
-                          accessibilityLabel={t('intelligence.targets.showHistory')}
-                          onPress={() => void openHistory(target)}
-                        />
+                <MadarSurface padded={false} style={{ overflow: 'hidden' }}>
+                  {scopedTargets.map((target, idx) => {
+                    const isLast = idx === scopedTargets.length - 1;
+                    const amtNum = Number(target.target_value);
+                    return (
+                      <View
+                        key={target.id}
+                        style={{
+                          ...flexRow,
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: spacing.sm,
+                          paddingHorizontal: spacing.md + 2,
+                          paddingVertical: spacing.md,
+                          borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+                          borderBottomColor: c.borderSubtle,
+                        }}
+                      >
+                        <View style={{ flex: 1, minWidth: 180, gap: 3, alignItems: 'flex-start' }}>
+                          <FinancialValue
+                            amount={Number.isFinite(amtNum) ? amtNum : target.target_value}
+                            currency={target.currency ?? resolvedCurrency}
+                            level="inline"
+                            align="start"
+                          />
+                          <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
+                            {`${t(`intelligence.targets.periods.${target.period_type.toLowerCase()}`)} · ${
+                              target.period_start === target.period_end
+                                ? calendarDateText(target.period_start)
+                                : `${calendarDateText(target.period_start)} → ${calendarDateText(target.period_end)}`
+                            }`}
+                          </Text>
+                        </View>
+                        <View style={[flexRow, { alignItems: 'center', gap: spacing.xs + 2 }]}>
+                          <AppBadge
+                            label={t('intelligence.targets.revisionShort', {
+                              revision: target.revision,
+                            })}
+                            tone="neutral"
+                          />
+                          <AppButton
+                            title={t('intelligence.targets.evaluate')}
+                            size="sm"
+                            variant="secondary"
+                            onPress={() => {
+                              setPeriodType(target.period_type);
+                              setEvaluationDate(target.period_start);
+                            }}
+                          />
+                          <AppIconButton
+                            icon="history"
+                            accessibilityLabel={t('intelligence.targets.showHistory')}
+                            onPress={() => void openHistory(target)}
+                          />
+                        </View>
                       </View>
-                    }
-                  />
-                ))
+                    );
+                  })}
+                </MadarSurface>
               )}
-            </MadarSurface>
+            </MadarSection>
           </>
         ) : null}
       </View>
+
+      {/* Create / Revise Target Form Bottom Sheet */}
+      <AppBottomSheet
+        visible={canManage && showForm && Boolean(performance)}
+        onClose={() => setShowForm(false)}
+        title={
+          performance?.target
+            ? t('intelligence.targets.reviseTarget')
+            : t('intelligence.targets.createTarget')
+        }
+        subtitle={`\u2068${scopeTitle}\u2069\u200F`}
+        size="form"
+        footer={
+          <View style={[flexRow, { gap: spacing.sm }]}>
+            <AppButton
+              title={t('intelligence.targets.cancel')}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => setShowForm(false)}
+            />
+            <AppButton
+              title={t('intelligence.targets.save')}
+              variant="primary"
+              style={{ flex: 1 }}
+              loading={saving}
+              onPress={() => void handleSaveTarget()}
+            />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
+          <View
+            style={[
+              isWide ? flexRow : { flexDirection: 'column' },
+              { gap: spacing.sm },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <AppDatePicker
+                label={t('intelligence.targets.targetPeriod')}
+                value={targetDate}
+                disabled={Boolean(performance?.target)}
+                onChange={setTargetDate}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppAmountInput
+                label={t('intelligence.targets.targetValue')}
+                value={targetValue}
+                onChangeText={setTargetValue}
+                currency={resolvedCurrency}
+                placeholder="0.00"
+              />
+            </View>
+          </View>
+
+          <AppInput
+            label={t('intelligence.targets.reason')}
+            value={reason}
+            onChangeText={setReason}
+          />
+
+          {saveMessage ? <AppInlineAlert tone="danger" message={saveMessage} /> : null}
+        </View>
+      </AppBottomSheet>
 
       {/* Revision History Sheet */}
       <AppBottomSheet
         visible={Boolean(historyTarget)}
         onClose={() => setHistoryTarget(null)}
         title={t('intelligence.targets.history')}
+        size="form"
+        footer={
+          <AppButton
+            title={t('common.close', { defaultValue: 'إغلاق' })}
+            variant="secondary"
+            onPress={() => setHistoryTarget(null)}
+          />
+        }
       >
         <View style={{ gap: spacing.sm }}>
           {historyLoading ? (
@@ -820,20 +820,50 @@ export function IntelligenceTargetsScreen({
               {t('intelligence.targets.noHistory')}
             </Text>
           ) : (
-            history.map((rev) => (
-              <DenseRow
-                key={rev.id}
-                primary={formatAmt(rev.new_value, historyTarget?.currency)}
-                secondary={`${
-                  rev.previous_value
-                    ? t('intelligence.targets.changedFrom', {
-                        amount: formatAmt(rev.previous_value, historyTarget?.currency),
-                      })
-                    : t('intelligence.targets.initialValue')
-                }${rev.reason ? ` — ${rev.reason}` : ''}`}
-                meta={rev.created_at ? rev.created_at.slice(0, 16).replace('T', ' ') : ''}
-              />
-            ))
+            <MadarSurface padded={false} style={{ overflow: 'hidden' }}>
+              {history.map((rev, idx) => {
+                const isLast = idx === history.length - 1;
+                const newNum = Number(rev.new_value);
+                return (
+                  <View
+                    key={rev.id}
+                    style={{
+                      ...flexRow,
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: spacing.sm,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.sm + 2,
+                      borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+                      borderBottomColor: c.borderSubtle,
+                    }}
+                  >
+                    <View style={{ flex: 1, gap: 2, alignItems: 'flex-start' }}>
+                      <FinancialValue
+                        amount={Number.isFinite(newNum) ? newNum : rev.new_value}
+                        currency={historyTarget?.currency ?? resolvedCurrency}
+                        level="inline"
+                        align="start"
+                      />
+                      <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
+                        {`${
+                          rev.previous_value
+                            ? t('intelligence.targets.changedFrom', {
+                                amount: formatInlineMoney(rev.previous_value, historyTarget?.currency),
+                              })
+                            : t('intelligence.targets.initialValue')
+                        }${rev.reason ? ` — ${rev.reason}` : ''}`}
+                      </Text>
+                    </View>
+                    {rev.created_at ? (
+                      <Text style={{ fontSize: typography.caption, color: c.textCaption }}>
+                        {dateText(rev.created_at)}
+                      </Text>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </MadarSurface>
           )}
         </View>
       </AppBottomSheet>

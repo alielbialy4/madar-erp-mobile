@@ -281,8 +281,8 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
       size="form"
       footer={
         <View style={{ ...flexRow, gap: spacing.sm }}>
-          <AppButton title="إعادة ضبط" variant="outline" onPress={reset} style={{ flex: 1 }} />
-          <AppButton title="تطبيق التصفية" onPress={apply} style={{ flex: 1 }} />
+          <AppButton title="إعادة ضبط" variant="secondary" onPress={reset} style={{ flex: 1 }} />
+          <AppButton title="تطبيق التصفية" variant="primary" onPress={apply} style={{ flex: 1 }} />
         </View>
       }
     >

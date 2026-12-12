@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppScreen, ModuleHeader } from '@/components/layout';
-import { AppBadge, AppSearchField, AppText } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppSearchField, AppText } from '@/components/ui';
 import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useLocaleStore } from '@/store/localeStore';
@@ -55,12 +55,16 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
             savedSub: 'Exécuter et modifier vos rapports personnalisés enregistrés',
             finAccountsTitle: 'Comptes financiers et flux de trésorerie',
             finAccountsSub: '20 rapports : soldes, encaissements, remboursements, transferts, rapprochements',
+            rawMaterialsTitle: 'Rapports matières premières',
+            rawMaterialsSub: 'Stocks, alertes de seuil, lots & péremption, et achats de matières',
             recipeTitle: 'Coût des recettes',
             recipeSub: 'Consommation, coût et marge, manquants et écarts attendus',
             targetsTitle: 'Objectifs de vente',
             targetsSub: 'Suivi et configuration des objectifs mensuels par succursale',
             legacyTitle: 'Rapports classiques',
             legacySub: 'Ventes, achats, clients, fournisseurs, paiements et stocks',
+            allGroups: 'Tous',
+            specializedShort: 'Spécialisés',
             lockedTitle: 'Les rapports ne sont pas activés dans votre forfait actuel',
             lockedText: 'Vérifiez votre abonnement ou contactez l’administrateur du compte.',
             noMatchesTitle: 'Aucun rapport correspondant',
@@ -80,12 +84,16 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
               savedSub: 'Run and edit your previously saved custom reports',
               finAccountsTitle: 'Financial Accounts & Cash Flows',
               finAccountsSub: '20 canonical reports: balances, collections, refunds, transfers, reconciliation',
+              rawMaterialsTitle: 'Raw Materials Reports',
+              rawMaterialsSub: 'Stock levels, low-stock alerts, batch expiry, and material purchases',
               recipeTitle: 'Recipe Costing',
               recipeSub: 'Consumption, cost & margin, missing recipes, and expected variance',
               targetsTitle: 'Sales Targets',
               targetsSub: 'Track and configure monthly sales targets across branches',
               legacyTitle: 'Classic Reports',
               legacySub: 'Sales, purchases, customers, suppliers, payments, and inventory',
+              allGroups: 'All',
+              specializedShort: 'Specialized',
               lockedTitle: 'Reports are not enabled on your current plan',
               lockedText: 'Review your subscription plan or contact the account owner to enable reports.',
               noMatchesTitle: 'No matching reports',
@@ -104,12 +112,16 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
               savedSub: 'تشغيل وتعديل التقارير المخصصة المحفوظة مسبقاً',
               finAccountsTitle: 'تقارير الحسابات المالية والتدفقات',
               finAccountsSub: '20 تقريراً مالياً: الأرصدة، التحصيل، المرتجعات، التحويلات، التسويات',
+              rawMaterialsTitle: 'تقارير الخامات',
+              rawMaterialsSub: 'أرصدة الخامات، تنبيهات الحد الأدنى، الصلاحية، والمشتريات',
               recipeTitle: 'تكلفة الوصفات',
               recipeSub: 'استهلاك، تكلفة وهامش، نواقص، فروق متوقعة',
               targetsTitle: 'أهداف المبيعات',
               targetsSub: 'متابعة وإدارة الأهداف الشهرية للمبيعات حسب الفرع',
               legacyTitle: 'التقارير الكلاسيكية',
               legacySub: 'مبيعات ومشتريات وعملاء وموردون ومدفوعات ومخزون',
+              allGroups: 'الكل',
+              specializedShort: 'المسارات المتخصصة',
               lockedTitle: 'ميزة التقارير غير مفعّلة في الباقة الحالية',
               lockedText: 'راجع إعدادات الباقة أو تواصل مع مسؤول الحساب لتفعيل التقارير.',
               noMatchesTitle: 'لا توجد تقارير مطابقة',
@@ -118,6 +130,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
     [language],
   );
   const [query, setQuery] = useState('');
+  const [selectedGroup, setSelectedGroup] = useState<'all' | 'specialized' | ReportGroupId>('all');
   const [recent, setRecent] = useState<ReportId[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -223,6 +236,14 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
         visible: canViewFinanceReports,
       },
       {
+        key: 'raw-materials',
+        title: copy.rawMaterialsTitle,
+        subtitle: copy.rawMaterialsSub,
+        icon: 'science',
+        onPress: () => navigation.navigate('RawMaterialsReport'),
+        visible: can('view_reports'),
+      },
+      {
         key: 'recipes',
         title: copy.recipeTitle,
         subtitle: copy.recipeSub,
@@ -291,6 +312,26 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
           onRefresh={onRefresh}
           refreshing={refreshing}
           compact
+          actions={
+            can('view_reports') ? (
+              <View style={{ ...flexRow, gap: spacing.xs + 2, flexWrap: 'wrap' }}>
+                <AppButton
+                  title={copy.overviewTitle}
+                  variant="primary"
+                  size="sm"
+                  leftIcon="insights"
+                  onPress={() => navigation.navigate('ReportsOverview')}
+                />
+                <AppButton
+                  title={copy.savedTitle}
+                  variant="secondary"
+                  size="sm"
+                  leftIcon="bookmark"
+                  onPress={() => openReport('saved-reports')}
+                />
+              </View>
+            ) : undefined
+          }
         />
 
         <View style={[styles.searchCard, elevation(c, 'sm')]}>
@@ -300,6 +341,32 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
             placeholder={copy.searchPlaceholder}
             compact
           />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ ...flexRow, gap: spacing.xs + 2, paddingVertical: 2 }}
+          >
+            <AppChip
+              label={`${copy.allGroups} (${items.length})`}
+              active={selectedGroup === 'all'}
+              onPress={() => setSelectedGroup('all')}
+            />
+            {specializedTracks.length > 0 ? (
+              <AppChip
+                label={`${copy.specializedShort} (${specializedTracks.length})`}
+                active={selectedGroup === 'specialized'}
+                onPress={() => setSelectedGroup('specialized')}
+              />
+            ) : null}
+            {grouped.map(({ group, items: groupItems }) => (
+              <AppChip
+                key={group.id}
+                label={`${group.displayTitle} (${groupItems.length})`}
+                active={selectedGroup === group.id}
+                onPress={() => setSelectedGroup(group.id)}
+              />
+            ))}
+          </ScrollView>
           {recentItems.length ? (
             <View style={styles.recentBlock}>
               <AppText translate={false} style={styles.overline}>{copy.recentlyOpened}</AppText>
@@ -325,8 +392,11 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
         </View>
 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {specializedTracks.length > 0 ? (
-            <MadarSection title={copy.specializedSection}>
+          {(selectedGroup === 'all' || selectedGroup === 'specialized') && specializedTracks.length > 0 ? (
+            <MadarSection
+              title={copy.specializedSection}
+              action={<AppBadge label={String(specializedTracks.length)} tone="info" />}
+            >
               <MadarSurface padded={false}>
                 {specializedTracks.map((track, idx) => (
                   <DenseRow
@@ -343,7 +413,9 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
             </MadarSection>
           ) : null}
 
-          {grouped.map(({ group, items: groupItems }) => (
+          {grouped
+            .filter(({ group }) => selectedGroup === 'all' || selectedGroup === group.id)
+            .map(({ group, items: groupItems }) => (
             <MadarSection
               key={group.id}
               title={group.displayTitle}

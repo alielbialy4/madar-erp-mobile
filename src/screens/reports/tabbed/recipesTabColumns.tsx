@@ -15,10 +15,15 @@ function VarianceCell({ value }: { value: unknown }) {
   const c = useColors();
   const n = Number(value);
   const color = Number.isFinite(n) && n > 0 ? c.danger : c.success;
-  const text = Number.isFinite(n)
-    ? n.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 4 })
+  const formatted = Number.isFinite(n)
+    ? Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 4 })
     : '0';
-  return <AppText style={[textLtr, { color, fontFamily: 'monospace' }]}>{text}</AppText>;
+  const signed = Number.isFinite(n) && n < 0 ? `-${formatted}` : formatted;
+  return (
+    <AppText numeric translate={false} style={[textLtr, { color, fontWeight: '700' }]}>
+      {`\u2066${signed}\u2069`}
+    </AppText>
+  );
 }
 
 function VariantsCell({ row }: { row: Record<string, unknown> }) {

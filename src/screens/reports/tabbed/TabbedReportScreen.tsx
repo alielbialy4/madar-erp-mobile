@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { AppScreen } from '@/components/layout';
+import { View, useWindowDimensions } from 'react-native';
+import { AppBottomSheet, ReportScreenLayout } from '@/components/layout';
 import { AppBadge, AppButton, AppDateRangePicker, AppIconButton, AppInput, AppSelect } from '@/components/ui';
 import { SwitchRow } from '@/components/forms/FormSection';
-import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
 import { AppBanner, AppErrorState, AppLoadingState, useAppDialog, useToast } from '@/components/feedback';
 import { reportsAPI } from '@/api/reports';
 import { useBranchStore } from '@/store/branchStore';
@@ -13,9 +12,9 @@ import type { TabbedReportFilters } from '@/hooks/useTabbedReport';
 import type { TabbedReportData } from '@/utils/inventoryReportNormalizers';
 import { normalizeApiError } from '@/utils/errors';
 import { downloadApiFileToDevice } from '@/utils/fileTransfer';
-import { useColors } from '@/hooks/useColors';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import { ReportTabBar } from './ReportTabBar';
 import { ReportKpiRow, type KpiItem } from './ReportKpiRow';
 import { ReportBreakdownSection } from './ReportBreakdownSection';
@@ -98,9 +97,10 @@ export function TabbedReportScreen({
   onBack,
   extraBadges,
 }: Props) {
-  const c = useColors();
   const toast = useToast();
   const dialog = useAppDialog();
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const { can } = usePermissions();
   const canExport = can('export_data');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -206,6 +206,22 @@ export function TabbedReportScreen({
     }
   };
 
+  const resetFilters = () => {
+    onFiltersChange({
+      ...filters,
+      branch_id: isGlobalView ? '' : (activeBranch?.id ?? ''),
+      warehouse_id: '',
+      product_id: '',
+      supplier_id: '',
+      product_role: '',
+      include_comparison: false,
+      compare_from_date: '',
+      compare_to_date: '',
+      comparison_mode: 'previous_period',
+    });
+    setFilterOpen(false);
+  };
+
   const headerRight = (
     <View style={{ ...flexRow, gap: spacing.xs + 2, alignItems: 'center', flexWrap: 'wrap' }}>
       {savedReportType ? (
@@ -236,60 +252,106 @@ export function TabbedReportScreen({
     </View>
   );
 
+  const exportActions =
+    canExport && exportEndpoint ? (
+      <View style={{ ...flexRow, gap: spacing.xs, flexWrap: 'wrap' }}>
+        <AppButton
+          title="Excel"
+          variant="secondary"
+          size="sm"
+          leftIcon="download"
+          loading={exporting}
+          disabled={exporting}
+          onPress={() => void handleExport('xlsx')}
+        />
+        <AppButton
+          title="CSV"
+          variant="secondary"
+          size="sm"
+          leftIcon="download"
+          loading={exporting}
+          disabled={exporting}
+          onPress={() => void handleExport('csv')}
+        />
+        <AppButton
+          title="PDF"
+          variant="secondary"
+          size="sm"
+          leftIcon="download"
+          loading={exporting}
+          disabled={exporting}
+          onPress={() => void handleExport('pdf')}
+        />
+      </View>
+    ) : undefined;
+
   const summary = data?.summary ?? {};
   const pagination = data?.pagination ?? { total: 0, per_page: perPage, current_page: page, last_page: 1 };
 
+  const activeFilterPills: string[] = [];
+  if (filters.branch_id) {
+    const bName = branches.find((b) => String(b.id) === String(filters.branch_id))?.name;
+    if (bName) activeFilterPills.push(`\u2068${bName}\u2069`);
+  }
+  if (filters.warehouse_id) {
+    const wName = warehouses.find((w) => w.id === filters.warehouse_id)?.label;
+    if (wName) activeFilterPills.push(wName);
+  }
+  if (filters.product_role) {
+    const rLabel = PRODUCT_ROLE_OPTIONS.find((o) => o.value === filters.product_role)?.label;
+    if (rLabel) activeFilterPills.push(rLabel);
+  }
+  if (filters.include_comparison) {
+    activeFilterPills.push('مقارنة فترة سابقة');
+  }
+
   return (
-    <AppScreen title={title} subtitle={subtitle} onBack={onBack} headerRight={headerRight}>
-      <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.md }}>
-        <ReportTabBar tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
-        {needsDates ? (
-          <View style={{ minWidth: 260 }}>
-            <AppDateRangePicker
-              fromDate={filters.from_date}
-              toDate={filters.to_date}
-              onChangeFrom={(from_date) => onFiltersChange({ ...filters, from_date })}
-              onChangeTo={(to_date) => onFiltersChange({ ...filters, to_date })}
-              onApplyRange={(from_date, to_date) => onFiltersChange({ ...filters, from_date, to_date })}
-              clearable
-            />
+    <ReportScreenLayout
+      title={title}
+      subtitle={subtitle}
+      onBack={onBack}
+      headerRight={headerRight}
+      exportActions={exportActions}
+      filters={
+        <View style={{ gap: spacing.sm }}>
+          <View
+            style={{
+              ...(tablet ? flexRow : {}),
+              alignItems: tablet ? 'center' : 'stretch',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: spacing.sm,
+            }}
+          >
+            <View style={{ flexShrink: 1 }}>
+              <ReportTabBar tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+            </View>
+            {needsDates ? (
+              <View style={tablet ? { minWidth: 280, maxWidth: 340 } : { width: '100%' }}>
+                <AppDateRangePicker
+                  fromDate={filters.from_date}
+                  toDate={filters.to_date}
+                  onChangeFrom={(from_date) => onFiltersChange({ ...filters, from_date })}
+                  onChangeTo={(to_date) => onFiltersChange({ ...filters, to_date })}
+                  onApplyRange={(from_date, to_date) => onFiltersChange({ ...filters, from_date, to_date })}
+                  clearable
+                  hideTitle
+                />
+              </View>
+            ) : null}
           </View>
-        ) : null}
-      </View>
 
-      {canExport && exportEndpoint ? (
-        <View style={{ ...flexRow, gap: spacing.xs, flexWrap: 'wrap' }}>
-          <AppButton
-            title="Excel"
-            variant="secondary"
-            size="sm"
-            leftIcon="table-view"
-            loading={exporting}
-            disabled={exporting}
-            onPress={() => void handleExport('xlsx')}
-          />
-          <AppButton
-            title="CSV"
-            variant="secondary"
-            size="sm"
-            leftIcon="file-download"
-            loading={exporting}
-            disabled={exporting}
-            onPress={() => void handleExport('csv')}
-          />
-          <AppButton
-            title="PDF"
-            variant="secondary"
-            size="sm"
-            leftIcon="picture-as-pdf"
-            loading={exporting}
-            disabled={exporting}
-            onPress={() => void handleExport('pdf')}
-          />
+          {extraBadges || activeFilterPills.length > 0 ? (
+            <View style={{ ...flexRow, gap: spacing.xs + 2, flexWrap: 'wrap', alignItems: 'center' }}>
+              {extraBadges}
+              {activeFilterPills.map((pill) => (
+                <AppBadge key={pill} label={pill} tone="neutral" />
+              ))}
+            </View>
+          ) : null}
         </View>
-      ) : null}
-
-      {extraBadges ? <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>{extraBadges}</View> : null}
+      }
+    >
       {bannerMessage ? <AppBanner tone="info" message={bannerMessage} /> : null}
 
       {loading && !data ? <AppLoadingState /> : null}
@@ -312,7 +374,7 @@ export function TabbedReportScreen({
           ))}
           <ReportTableSection
             title="التفاصيل"
-            description="قائمة السجلات مع ترقيم الصفحات"
+            description="قائمة السجلات التفصيلية حسب الفلاتر المحددة"
             columns={columns}
             rows={data.rows}
             loading={tableLoading}
@@ -325,7 +387,19 @@ export function TabbedReportScreen({
         </View>
       ) : null}
 
-      <AppBottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="فلاتر التقرير">
+      <AppBottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="تصفية التقرير"
+        subtitle={title}
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إعادة ضبط" variant="secondary" style={{ flex: 1 }} onPress={resetFilters} />
+            <AppButton title="تطبيق التصفية" variant="primary" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           {isGlobalView ? (
             <AppSelect
@@ -371,22 +445,16 @@ export function TabbedReportScreen({
               toDate={filters.to_date}
               onChangeFrom={(from_date) => onFiltersChange({ ...filters, from_date })}
               onChangeTo={(to_date) => onFiltersChange({ ...filters, to_date })}
-              onApplyRange={(from_date, to_date) =>
-                onFiltersChange({ ...filters, from_date, to_date })
-              }
+              onApplyRange={(from_date, to_date) => onFiltersChange({ ...filters, from_date, to_date })}
               clearable
             />
           ) : null}
           {supportsComparison ? (
             <>
-              <AppSelect
-                label="مقارنة الفترة"
-                value={filters.include_comparison ? 'yes' : 'no'}
-                options={[
-                  { label: 'بدون مقارنة', value: 'no' },
-                  { label: 'مع مقارنة', value: 'yes' },
-                ]}
-                onChange={(v) => onFiltersChange({ ...filters, include_comparison: v === 'yes' })}
+              <SwitchRow
+                label="مقارنة مع فترة سابقة"
+                value={Boolean(filters.include_comparison)}
+                onValueChange={(include_comparison) => onFiltersChange({ ...filters, include_comparison })}
               />
               {filters.include_comparison ? (
                 <AppDateRangePicker
@@ -394,10 +462,18 @@ export function TabbedReportScreen({
                   fromDate={filters.compare_from_date ?? ''}
                   toDate={filters.compare_to_date ?? ''}
                   onChangeFrom={(compare_from_date) =>
-                    onFiltersChange({ ...filters, compare_from_date, comparison_mode: compare_from_date ? 'custom' : 'previous_period' })
+                    onFiltersChange({
+                      ...filters,
+                      compare_from_date,
+                      comparison_mode: compare_from_date ? 'custom' : 'previous_period',
+                    })
                   }
                   onChangeTo={(compare_to_date) =>
-                    onFiltersChange({ ...filters, compare_to_date, comparison_mode: compare_to_date ? 'custom' : 'previous_period' })
+                    onFiltersChange({
+                      ...filters,
+                      compare_to_date,
+                      comparison_mode: compare_to_date ? 'custom' : 'previous_period',
+                    })
                   }
                   onApplyRange={(compare_from_date, compare_to_date) =>
                     onFiltersChange({
@@ -412,36 +488,24 @@ export function TabbedReportScreen({
               ) : null}
             </>
           ) : null}
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title="إعادة ضبط"
-              variant="secondary"
-              style={{ flex: 1 }}
-              onPress={() => {
-                onFiltersChange({
-                  ...filters,
-                  branch_id: isGlobalView ? '' : (activeBranch?.id ?? ''),
-                  warehouse_id: '',
-                  product_id: '',
-                  supplier_id: '',
-                  product_role: '',
-                  include_comparison: false,
-                  compare_from_date: '',
-                  compare_to_date: '',
-                  comparison_mode: 'previous_period',
-                });
-                setFilterOpen(false);
-              }}
-            />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />
-          </View>
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={saveOpen} onClose={() => setSaveOpen(false)} title="حفظ التقرير المخصص">
+      <AppBottomSheet
+        visible={saveOpen}
+        onClose={() => setSaveOpen(false)}
+        title="حفظ التقرير والفلاتر"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setSaveOpen(false)} />
+            <AppButton title="حفظ" variant="primary" loading={savingPreset} style={{ flex: 1 }} onPress={() => void handleSavePreset()} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <AppInput
-            label="اسم التقرير المحفوظ"
+            label="اسم التقرير المحفوظ *"
             value={savedName}
             onChangeText={setSavedName}
             placeholder="مثال: تكلفة الوصفات الشهرية"
@@ -451,13 +515,9 @@ export function TabbedReportScreen({
             value={savedShared}
             onValueChange={setSavedShared}
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setSaveOpen(false)} />
-            <AppButton title="حفظ" loading={savingPreset} style={{ flex: 1 }} onPress={() => void handleSavePreset()} />
-          </View>
         </View>
       </AppBottomSheet>
-    </AppScreen>
+    </ReportScreenLayout>
   );
 }
 

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui';
 import { SwitchRow } from '@/components/forms/FormSection';
 import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
-import { MetricBlock } from '@/components/madar';
+import { FinancialValue, MadarSection, MetricBlock } from '@/components/madar';
 import { reportsAPI, type ReportQueryParams } from '@/api/reports';
 import { defaultReportFilters } from '@/hooks/useReport';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -22,7 +22,7 @@ import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { numberText } from '@/utils/format';
+import { calendarDateText, dateText, numberText } from '@/utils/format';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
@@ -30,6 +30,45 @@ import { typography } from '@/constants/typography';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import type { AppColors } from '@/constants/colors';
 import { ReportBranchFilter } from './ReportBranchFilter';
+import { resolveReportKpiBasis } from './ReportSummaryCards';
+
+const NON_MONEY_NUMERIC_KEYS = new Set([
+  'sale_count',
+  'refund_count',
+  'expense_count',
+  'payment_count',
+  'transfer_count',
+  'movement_count',
+  'session_count',
+  'shift_count',
+  'count',
+  'employees_paid',
+  'orders_count',
+  'orders',
+  'cogs_missing_lines',
+  'gross_margin_pct',
+  'profit_margin',
+  'share_pct',
+  'percentage',
+  'pct',
+  'days_overdue',
+  'revision',
+]);
+
+const PERCENT_KEYS = new Set(['gross_margin_pct', 'profit_margin', 'share_pct', 'percentage', 'pct']);
+const DATE_ONLY_KEYS = new Set(['date', 'from', 'to', 'from_date', 'to_date', 'expense_date', 'purchase_date']);
+const TIMESTAMP_KEYS = new Set(['created_at', 'occurred_at', 'opened_at', 'closed_at', 'paid_at', 'settled_at']);
+
+function parseMoneyCandidate(val: unknown, colKey?: string): number | null {
+  if (!colKey || NON_MONEY_NUMERIC_KEYS.has(colKey)) return null;
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  if (typeof val === 'string' && /^-?\d+(?:\.\d+)?$/.test(val.trim())) {
+    const num = Number(val.trim());
+    return Number.isFinite(num) ? num : null;
+  }
+  return null;
+}
 
 export type FinancialReportTabKey =
   | 'overview'
@@ -234,6 +273,14 @@ const FALLBACK_VALUE_LABELS_AR: Record<string, string> = {
   internal_transfers: 'التحويلات الداخلية',
   opening_balances: 'الأرصدة الافتتاحية',
   delivery_collection: 'تحصيلات التوصيل',
+  clearing: 'حساب مقاصة',
+  card_clearing: 'مقاصة بطاقات',
+  cash_drawer: 'درج نقدي',
+  all_branches: 'كل الفروع',
+  'all branches': 'كل الفروع',
+  single_branch: 'فرع واحد',
+  'single branch': 'فرع واحد',
+  selected_branches: 'فروع محددة',
 };
 
 function humanize(value: string): string {
@@ -431,10 +478,11 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       }
       if (column === 'type' && typeof value === 'string') {
         const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+        const fallbackAr = isArabic ? FALLBACK_VALUE_LABELS_AR[normalized] : undefined;
         return t(`financialAccounts.simpleType.${normalized}`, {
           defaultValue: t(`vaults.type.${normalized}`, {
             defaultValue: t(`financialReports.paymentMethods.${normalized}`, {
-              defaultValue: humanize(value),
+              defaultValue: fallbackAr ?? humanize(value),
             }),
           }),
         });
@@ -448,7 +496,10 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
         return t(`financialReports.referenceTypes.${normalized}`, { defaultValue: humanize(normalized) });
       }
       if (column === 'branch_scope' && typeof value === 'string') {
-        return t(`financialReports.branchScope.${value}`, { defaultValue: humanize(value) });
+        const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+        return t(`financialReports.branchScope.${normalized}`, {
+          defaultValue: (isArabic && FALLBACK_VALUE_LABELS_AR[normalized]) || humanize(value),
+        });
       }
       if ((column === 'direction' || column === 'cash_direction') && (value === 'in' || value === 'out')) {
         return t(`reports.cashDrawer.direction.${value}`, { defaultValue: String(value) });
@@ -485,6 +536,12 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
         } catch {
           return displayValue(value, column);
         }
+      }
+      if (DATE_ONLY_KEYS.has(column) && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value.trim())) {
+        return calendarDateText(value);
+      }
+      if (TIMESTAMP_KEYS.has(column) && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value.trim())) {
+        return dateText(value);
       }
       return displayValue(value, column === 'value' && typeof row.metric === 'string' ? row.metric : column);
     },
@@ -714,7 +771,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
 
   const periodText = filters.all_time
     ? t('reports.common.allPeriods', { defaultValue: 'كل الفترات' })
-    : `${filters.from_date} → ${filters.to_date}`;
+    : `${calendarDateText(filters.from_date)} → ${calendarDateText(filters.to_date)}`;
 
   return (
     <ReportScreenLayout
@@ -799,94 +856,346 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
 
           {summaryEntries.length > 0 ? (
             <View style={styles.summaryGrid}>
-              {summaryEntries.map(([key, val]) => (
-                <MetricBlock
-                  key={key}
-                  label={colLabel(key)}
-                  value={displayValue(val, key)}
-                  level="C"
-                  tone={
-                    typeof val === 'string' && val.startsWith('-')
-                      ? 'negative'
-                      : typeof val === 'number' && val < 0
+              {summaryEntries.map(([key, val]) => {
+                const unavailable = UNAVAILABLE_METRIC_KEYS.has(key) && isMetricUnavailable(val);
+                const moneyNum = !unavailable ? parseMoneyCandidate(val, key) : null;
+                const isPct = !unavailable && PERCENT_KEYS.has(key) && val != null && Number.isFinite(Number(val));
+                const formattedText = isPct
+                  ? `\u2066${Number(val) < 0 ? '-' : ''}${Math.abs(Number(val)).toFixed(1)}%\u2069`
+                  : DATE_ONLY_KEYS.has(key) && typeof val === 'string'
+                    ? calendarDateText(val)
+                    : displayValue(val, key);
+                return (
+                  <MetricBlock
+                    key={key}
+                    label={colLabel(key)}
+                    value={moneyNum !== null ? moneyNum : formattedText}
+                    currency={moneyNum !== null ? 'ج.م' : undefined}
+                    level="C"
+                    tone={
+                      (moneyNum !== null && moneyNum < 0) ||
+                      (typeof val === 'string' && val.startsWith('-')) ||
+                      (typeof val === 'number' && val < 0)
                         ? 'negative'
                         : 'neutral'
-                  }
-                  style={{
-                    flexBasis: (tablet ? '31.5%' : '47.5%') as `${number}%`,
-                    flexGrow: 1,
-                    minWidth: tablet ? 170 : 140,
-                  }}
-                />
-              ))}
+                    }
+                    style={{
+                      flexBasis: resolveReportKpiBasis(summaryEntries.length, width),
+                      flexGrow: 1,
+                      minWidth: tablet ? 170 : 140,
+                    }}
+                  />
+                );
+              })}
             </View>
           ) : null}
 
           {rows.length > 0 ? (
-            <View style={styles.sectionWrap}>
-              <AppSectionHeader
-                title={`${t(`financialReports.tabs.${active}`)} (${numberText(rows.length)})`}
-              />
-              <View style={styles.tableCard}>
-                {rows.map((row, rowIndex) => {
-                  const primaryCol =
-                    columns.find((col) =>
-                      ['account', 'metric', 'payment_method', 'group', 'source', 'supplier', 'section'].includes(col),
-                    ) ?? columns[0];
-                  const secondaryCols = columns.filter((col) => col !== primaryCol);
-                  const primaryTitle = primaryCol ? displayRowValue(row, primaryCol) : `#${rowIndex + 1}`;
-                  const subBadge =
-                    primaryCol !== 'section' && row.section
-                      ? displayRowValue(row, 'section')
-                      : row.status
-                        ? displayRowValue(row, 'status')
-                        : undefined;
+            active === 'overview' ? (
+              (() => {
+                const groupedSections: Array<{ sectionKey: string; title: string; items: Record<string, unknown>[] }> = [];
+                const sectionMap = new Map<string, { sectionKey: string; title: string; items: Record<string, unknown>[] }>();
+                rows.forEach((r) => {
+                  const secKey = typeof r.section === 'string' ? r.section : 'general';
+                  let bucket = sectionMap.get(secKey);
+                  if (!bucket) {
+                    bucket = {
+                      sectionKey: secKey,
+                      title: displayRowValue(r, 'section'),
+                      items: [],
+                    };
+                    sectionMap.set(secKey, bucket);
+                    groupedSections.push(bucket);
+                  }
+                  bucket.items.push(r);
+                });
 
-                  return (
-                    <View
-                      key={`${String(
-                        row.id ??
-                          row.account_id ??
-                          row.transfer_group_id ??
-                          (row.section ? `${String(row.section)}:${String(row.metric ?? rowIndex)}` : row.metric) ??
-                          'row',
-                      )}-${rowIndex}`}
-                      style={[styles.rowCard, rowIndex === rows.length - 1 && { borderBottomWidth: 0 }]}
-                    >
-                      <View style={styles.rowHeader}>
-                        <AppText translate={false} style={styles.rowTitle} numberOfLines={2}>
-                          {primaryTitle}
-                        </AppText>
-                        {subBadge ? <AppBadge label={subBadge} tone="neutral" /> : null}
-                      </View>
-                      {secondaryCols.length > 0 ? (
-                        <View style={styles.fieldGrid}>
-                          {secondaryCols.map((col) => {
-                            const formatted = displayRowValue(row, col);
-                            const isNumeric = /^-?[\d,.\s]+$/.test(formatted);
-                            return (
-                              <View key={col} style={styles.fieldCell}>
-                                <AppText translate={false} style={styles.fieldLabel} numberOfLines={1}>
-                                  {colLabel(col)}
-                                </AppText>
-                                <AppText
-                                  numeric={isNumeric}
-                                  translate={false}
-                                  style={[styles.fieldValue, textStart]}
-                                  numberOfLines={3}
+                return (
+                  <View style={{ gap: spacing.lg }}>
+                    {groupedSections.map((group) => (
+                      <MadarSection
+                        key={group.sectionKey}
+                        title={group.title}
+                        action={<AppBadge label={numberText(group.items.length)} tone="neutral" />}
+                      >
+                        <View style={styles.tableCard}>
+                          {group.items.map((row, idx) => {
+                            const isLast = idx === group.items.length - 1;
+                            const rowCols = Object.keys(row).filter((k) => !HIDDEN_COLUMNS.has(k) && k !== 'section');
+                            const isMetricPair =
+                              rowCols.length <= 2 && rowCols.includes('metric') && rowCols.includes('value');
+
+                            if (isMetricPair) {
+                              const metricKey = typeof row.metric === 'string' ? row.metric : '';
+                              const unavailable =
+                                UNAVAILABLE_METRIC_KEYS.has(metricKey) && isMetricUnavailable(row.value);
+                              const moneyNum = !unavailable ? parseMoneyCandidate(row.value, metricKey) : null;
+                              const isPct =
+                                !unavailable &&
+                                PERCENT_KEYS.has(metricKey) &&
+                                row.value != null &&
+                                Number.isFinite(Number(row.value));
+                              const formattedVal = isPct
+                                ? `\u2066${Number(row.value) < 0 ? '-' : ''}${Math.abs(Number(row.value)).toFixed(1)}%\u2069`
+                                : displayRowValue(row, 'value');
+
+                              return (
+                                <View
+                                  key={`${group.sectionKey}-${metricKey || idx}`}
+                                  style={[styles.statementRow, isLast && { borderBottomWidth: 0 }]}
                                 >
-                                  {formatted}
-                                </AppText>
+                                  <AppText translate={false} style={styles.rowTitle} numberOfLines={2}>
+                                    {displayRowValue(row, 'metric')}
+                                  </AppText>
+                                  {moneyNum !== null ? (
+                                    <FinancialValue
+                                      amount={moneyNum}
+                                      currency="ج.م"
+                                      level="inline"
+                                      tone={moneyNum < 0 ? 'negative' : 'default'}
+                                    />
+                                  ) : (
+                                    <AppText
+                                      numeric={NON_MONEY_NUMERIC_KEYS.has(metricKey)}
+                                      translate={false}
+                                      style={styles.statementValue}
+                                      numberOfLines={3}
+                                    >
+                                      {NON_MONEY_NUMERIC_KEYS.has(metricKey) && formattedVal !== '—'
+                                        ? `\u2066${formattedVal}\u2069`
+                                        : formattedVal}
+                                    </AppText>
+                                  )}
+                                </View>
+                              );
+                            }
+
+                            const pCol =
+                              rowCols.find((col) =>
+                                ['account', 'payment_method', 'group', 'source', 'supplier', 'metric'].includes(col),
+                              ) ?? rowCols[0];
+                            const sCols = rowCols.filter((col) => col !== pCol);
+                            const pTitle = pCol ? displayRowValue(row, pCol) : `#${idx + 1}`;
+                            return (
+                              <View
+                                key={`${group.sectionKey}-row-${idx}`}
+                                style={[styles.rowCard, isLast && { borderBottomWidth: 0 }]}
+                              >
+                                <View style={styles.rowHeader}>
+                                  <AppText translate={false} style={styles.rowTitle} numberOfLines={2}>
+                                    {`\u2068${pTitle}\u2069`}
+                                  </AppText>
+                                  {row.type ? (
+                                    <AppBadge label={displayRowValue(row, 'type')} tone="neutral" />
+                                  ) : null}
+                                </View>
+                                {sCols.length > 0 ? (
+                                  <View style={styles.fieldGrid}>
+                                    {sCols
+                                      .filter((cKey) => cKey !== 'type')
+                                      .map((col) => {
+                                        const moneyNum = parseMoneyCandidate(row[col], col);
+                                        const formatted = displayRowValue(row, col);
+                                        const isNum = NON_MONEY_NUMERIC_KEYS.has(col);
+                                        return (
+                                          <View key={col} style={styles.fieldCell}>
+                                            <AppText translate={false} style={styles.fieldLabel} numberOfLines={1}>
+                                              {colLabel(col)}
+                                            </AppText>
+                                            {moneyNum !== null ? (
+                                              <FinancialValue
+                                                amount={moneyNum}
+                                                currency="ج.م"
+                                                level="inline"
+                                                align="start"
+                                                tone={moneyNum < 0 ? 'negative' : 'default'}
+                                              />
+                                            ) : (
+                                              <AppText
+                                                numeric={isNum}
+                                                translate={false}
+                                                style={[styles.fieldValue, textStart]}
+                                                numberOfLines={3}
+                                              >
+                                                {isNum && formatted !== '—' ? `\u2066${formatted}\u2069` : formatted}
+                                              </AppText>
+                                            )}
+                                          </View>
+                                        );
+                                      })}
+                                  </View>
+                                ) : null}
                               </View>
                             );
                           })}
                         </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
+                      </MadarSection>
+                    ))}
+                  </View>
+                );
+              })()
+            ) : columns.length === 2 && columns.includes('metric') && columns.includes('value') ? (
+              <View style={styles.sectionWrap}>
+                <AppSectionHeader
+                  title={t(`financialReports.tabs.${active}`)}
+                  action={<AppBadge label={numberText(rows.length)} tone="neutral" />}
+                />
+                <View style={styles.tableCard}>
+                  {rows.map((row, rowIndex) => {
+                    const isLast = rowIndex === rows.length - 1;
+                    const metricKey = typeof row.metric === 'string' ? row.metric : '';
+                    const unavailable =
+                      UNAVAILABLE_METRIC_KEYS.has(metricKey) && isMetricUnavailable(row.value);
+                    const moneyNum = !unavailable ? parseMoneyCandidate(row.value, metricKey) : null;
+                    const isPct =
+                      !unavailable &&
+                      PERCENT_KEYS.has(metricKey) &&
+                      row.value != null &&
+                      Number.isFinite(Number(row.value));
+                    const formattedVal = isPct
+                      ? `\u2066${Number(row.value) < 0 ? '-' : ''}${Math.abs(Number(row.value)).toFixed(1)}%\u2069`
+                      : DATE_ONLY_KEYS.has(metricKey) && typeof row.value === 'string'
+                        ? calendarDateText(row.value)
+                        : displayRowValue(row, 'value');
+
+                    return (
+                      <View
+                        key={`${metricKey || 'metric'}-${rowIndex}`}
+                        style={[styles.statementRow, isLast && { borderBottomWidth: 0 }]}
+                      >
+                        <AppText translate={false} style={styles.rowTitle} numberOfLines={2}>
+                          {displayRowValue(row, 'metric')}
+                        </AppText>
+                        {moneyNum !== null ? (
+                          <FinancialValue
+                            amount={moneyNum}
+                            currency="ج.م"
+                            level="inline"
+                            tone={moneyNum < 0 ? 'negative' : 'default'}
+                          />
+                        ) : (
+                          <AppText
+                            numeric={NON_MONEY_NUMERIC_KEYS.has(metricKey)}
+                            translate={false}
+                            style={styles.statementValue}
+                            numberOfLines={3}
+                          >
+                            {NON_MONEY_NUMERIC_KEYS.has(metricKey) && formattedVal !== '—'
+                              ? `\u2066${formattedVal}\u2069`
+                              : formattedVal}
+                          </AppText>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
+            ) : (
+              <View style={styles.sectionWrap}>
+                <AppSectionHeader
+                  title={t(`financialReports.tabs.${active}`)}
+                  action={<AppBadge label={numberText(rows.length)} tone="neutral" />}
+                />
+                <View style={styles.tableCard}>
+                  {rows.map((row, rowIndex) => {
+                    const primaryCol =
+                      columns.find((col) =>
+                        ['account', 'metric', 'payment_method', 'group', 'source', 'supplier', 'section'].includes(col),
+                      ) ?? columns[0];
+                    const secondaryCols = columns.filter((col) => col !== primaryCol);
+                    const primaryTitle = primaryCol ? displayRowValue(row, primaryCol) : `\u2066#${rowIndex + 1}\u2069`;
+                    const subBadge =
+                      primaryCol !== 'section' && row.section
+                        ? displayRowValue(row, 'section')
+                        : row.status
+                          ? displayRowValue(row, 'status')
+                          : row.reconciliation_status
+                            ? displayRowValue(row, 'reconciliation_status')
+                            : undefined;
+
+                    return (
+                      <View
+                        key={`${String(
+                          row.id ??
+                            row.account_id ??
+                            row.transfer_group_id ??
+                            (row.section ? `${String(row.section)}:${String(row.metric ?? rowIndex)}` : row.metric) ??
+                            'row',
+                        )}-${rowIndex}`}
+                        style={[styles.rowCard, rowIndex === rows.length - 1 && { borderBottomWidth: 0 }]}
+                      >
+                        <View style={styles.rowHeader}>
+                          <AppText translate={false} style={styles.rowTitle} numberOfLines={2}>
+                            {`\u2068${primaryTitle}\u2069`}
+                          </AppText>
+                          {subBadge ? (
+                            <AppBadge
+                              label={subBadge}
+                              tone={
+                                String(row.status ?? row.reconciliation_status ?? '')
+                                  .toLowerCase()
+                                  .includes('mismatch')
+                                  ? 'danger'
+                                  : String(row.status ?? row.reconciliation_status ?? '')
+                                        .toLowerCase()
+                                        .includes('reconciled') ||
+                                      String(row.status ?? '').toLowerCase() === 'completed' ||
+                                      String(row.status ?? '').toLowerCase() === 'active'
+                                    ? 'success'
+                                    : 'neutral'
+                              }
+                            />
+                          ) : null}
+                        </View>
+                        {secondaryCols.length > 0 ? (
+                          <View style={styles.fieldGrid}>
+                            {secondaryCols
+                              .filter(
+                                (col) =>
+                                  !(subBadge && (col === 'status' || col === 'reconciliation_status' || col === 'section')),
+                              )
+                              .map((col) => {
+                                const effectiveKey =
+                                  col === 'value' && typeof row.metric === 'string' ? row.metric : col;
+                                const unavailable =
+                                  UNAVAILABLE_METRIC_KEYS.has(effectiveKey) && isMetricUnavailable(row[col]);
+                                const moneyNum = !unavailable ? parseMoneyCandidate(row[col], effectiveKey) : null;
+                                const formatted = displayRowValue(row, col);
+                                const isNumeric = NON_MONEY_NUMERIC_KEYS.has(effectiveKey);
+                                return (
+                                  <View key={col} style={styles.fieldCell}>
+                                    <AppText translate={false} style={styles.fieldLabel} numberOfLines={1}>
+                                      {colLabel(col)}
+                                    </AppText>
+                                    {moneyNum !== null ? (
+                                      <FinancialValue
+                                        amount={moneyNum}
+                                        currency="ج.م"
+                                        level="inline"
+                                        align="start"
+                                        tone={moneyNum < 0 ? 'negative' : 'default'}
+                                      />
+                                    ) : (
+                                      <AppText
+                                        numeric={isNumeric}
+                                        translate={false}
+                                        style={[styles.fieldValue, textStart]}
+                                        numberOfLines={3}
+                                      >
+                                        {isNumeric && formatted !== '—' ? `\u2066${formatted}\u2069` : formatted}
+                                      </AppText>
+                                    )}
+                                  </View>
+                                );
+                              })}
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )
           ) : (
             <AppEmptyState
               title={t('reports.common.noData', { defaultValue: 'لا توجد بيانات' })}
@@ -904,8 +1213,34 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
         title={t('reports.common.filters', { defaultValue: 'تصفية التقرير' })}
         subtitle={t(`financialReports.tabs.${active}`)}
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title={t('common.reset', { defaultValue: 'إعادة ضبط' })}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                const base = defaultReportFilters();
+                setFilters({
+                  from_date: base.from_date,
+                  to_date: base.to_date,
+                  branch_id: viewMode === 'branch' && activeBranch?.id ? activeBranch.id : '',
+                  all_time: false,
+                  book1_adjustment_deferred: false,
+                });
+                setFilterOpen(false);
+              }}
+            />
+            <AppButton
+              title={t('common.apply', { defaultValue: 'تطبيق' })}
+              variant="primary"
+              style={{ flex: 1 }}
+              onPress={() => setFilterOpen(false)}
+            />
+          </View>
+        }
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <SwitchRow
             label={t('reports.common.allPeriods', { defaultValue: 'كل الفترات (بدون تقييد تاريخ)' })}
             value={filters.all_time}
@@ -934,29 +1269,6 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
               }
             />
           ) : null}
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title={t('common.reset', { defaultValue: 'إعادة ضبط' })}
-              variant="secondary"
-              style={{ flex: 1 }}
-              onPress={() => {
-                const base = defaultReportFilters();
-                setFilters({
-                  from_date: base.from_date,
-                  to_date: base.to_date,
-                  branch_id: viewMode === 'branch' && activeBranch?.id ? activeBranch.id : '',
-                  all_time: false,
-                  book1_adjustment_deferred: false,
-                });
-                setFilterOpen(false);
-              }}
-            />
-            <AppButton
-              title={t('common.apply', { defaultValue: 'تطبيق' })}
-              style={{ flex: 1 }}
-              onPress={() => setFilterOpen(false)}
-            />
-          </View>
         </View>
       </AppBottomSheet>
 
@@ -965,8 +1277,25 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
         onClose={() => setSaveOpen(false)}
         title={t('reports.saved.saveTitle', { defaultValue: 'حفظ التقرير والفلاتر' })}
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title={t('common.cancel', { defaultValue: 'إلغاء' })}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => setSaveOpen(false)}
+            />
+            <AppButton
+              title={t('common.save', { defaultValue: 'حفظ' })}
+              variant="primary"
+              style={{ flex: 1 }}
+              loading={savingPreset}
+              onPress={() => void handleSavePreset()}
+            />
+          </View>
+        }
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput
             label={`${t('reports.common.name', { defaultValue: 'اسم التقرير' })} *`}
             value={savedName}
@@ -976,11 +1305,6 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
             label={t('reports.saved.sharedLabel', { defaultValue: 'مشاركة التقرير مع الفريق' })}
             value={savedShared}
             onValueChange={setSavedShared}
-          />
-          <AppButton
-            title={t('common.save', { defaultValue: 'حفظ' })}
-            loading={savingPreset}
-            onPress={() => void handleSavePreset()}
           />
         </View>
       </AppBottomSheet>
@@ -1032,18 +1356,35 @@ function createStyles(c: AppColors, tablet: boolean) {
       gap: spacing.sm,
     },
     tableCard: {
-      borderRadius: radius.lg,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
       backgroundColor: c.surface,
       overflow: 'hidden',
     },
+    statementRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      paddingHorizontal: spacing.md + 2,
+      paddingVertical: spacing.sm + 4,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.borderSubtle,
+    },
+    statementValue: {
+      maxWidth: '58%',
+      color: c.text,
+      fontFamily: fonts.bold,
+      fontSize: typography.small,
+      textAlign: 'right',
+    },
     rowCard: {
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: spacing.md + 2,
       paddingVertical: spacing.md,
       gap: spacing.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
+      borderBottomColor: c.borderSubtle,
     },
     rowHeader: {
       ...flexRow,
@@ -1063,11 +1404,16 @@ function createStyles(c: AppColors, tablet: boolean) {
       ...flexRow,
       flexWrap: 'wrap',
       gap: spacing.sm,
+      paddingTop: spacing.xs,
     },
     fieldCell: {
-      minWidth: tablet ? '23%' : '46%',
+      minWidth: tablet ? '22%' : '46%',
       flex: 1,
-      gap: 2,
+      gap: 3,
+      paddingVertical: spacing.xxs + 2,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.control,
+      backgroundColor: c.surfaceMuted,
     },
     fieldLabel: {
       ...textStart,
@@ -1076,8 +1422,8 @@ function createStyles(c: AppColors, tablet: boolean) {
       fontSize: typography.micro,
     },
     fieldValue: {
-      color: c.textMuted,
-      fontFamily: fonts.medium,
+      color: c.text,
+      fontFamily: fonts.bold,
       fontSize: typography.small,
     },
   });

@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppButton, AppInput } from '@/components/ui';
+import { AppBottomSheet, ReportScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppIcon, AppIconButton, AppInput, AppText as Text } from '@/components/ui';
 import { SwitchRow } from '@/components/forms/FormSection';
-import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
-import { AppText as Text } from '@/components/ui/AppText';
-import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
+import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { reportsAPI } from '@/api/reports';
 import { REPORT_DEFINITIONS } from '@/reports/reportDefinitions';
 import type { ReportId } from '@/reports/types';
@@ -14,8 +13,10 @@ import type { LegacyTab } from './LegacyReportsScreen';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, numberText } from '@/utils/format';
-import { textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
 
@@ -264,7 +265,7 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
     try {
       await reportsAPI.savedDelete(deletingId);
       setRows((prev) => prev.filter((row) => String(row.id ?? row._id) !== deletingId));
-      setMessage('تم حذف التقرير المحفوظ.');
+      setTotal((prev) => Math.max(0, prev - 1));
       toast.success('تم حذف التقرير المحفوظ');
     } catch (err) {
       setMessage(normalizeApiError(err).message);
@@ -332,30 +333,61 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
     navigation.navigate('ReportViewer', { reportId: target.reportId, initialFilters });
   };
 
-  const summary = useMemo(
-    () => `إجمالي: ${numberText(total)} • صفحة ${numberText(page)} / ${numberText(totalPages)}`,
-    [page, total, totalPages],
+  const sharedCount = useMemo(() => rows.filter((r) => Boolean(r.is_shared)).length, [rows]);
+
+  const headerRight = (
+    <AppIconButton
+      icon="refresh"
+      variant="default"
+      accessibilityLabel={t('reports.common.refresh', { defaultValue: 'تحديث' })}
+      onPress={() => void load(1)}
+    />
   );
 
   return (
-    <AppScreen
+    <ReportScreenLayout
       title={t('reports.saved.title', { defaultValue: 'التقارير المحفوظة' })}
-      subtitle="قائمة وتشغيل وتعديل وحذف التقارير المحفوظة"
+      subtitle="تشغيل وإدارة إعدادات التقارير والفلاتر المحفوظة مسبقاً"
       onBack={navigation.goBack}
-      refreshing={loading}
-      onRefresh={() => void load(1)}
+      headerRight={headerRight}
     >
       {loading && rows.length === 0 ? <AppLoadingState /> : null}
       {error ? <AppErrorState message={error} onRetry={() => void load(page)} /> : null}
-      {message ? <Text style={{ ...textStart, color: c.info, fontWeight: '700' }}>{message}</Text> : null}
+      {message ? <AppBanner tone="warning" message={message} /> : null}
+
       {!loading && !error && rows.length === 0 ? (
-        <AppEmptyState title={t('reports.saved.empty', { defaultValue: 'لا توجد تقارير محفوظة' })} />
+        <AppEmptyState
+          title={t('reports.saved.empty', { defaultValue: 'لا توجد تقارير محفوظة' })}
+          message="احفظ أي تقرير مع فلاتره المفضلة باستخدام زر الحفظ أعلى شاشة التقرير للعودة إليه سريعاً."
+        />
       ) : null}
+
       {rows.length > 0 ? (
-        <MadarSection title="المحفوظة">
-          <MadarSurface>
-            <Text style={{ ...textStart, color: c.textMuted, marginBottom: spacing.sm }}>{summary}</Text>
-            <View style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.lg }}>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+            <MetricBlock
+              label="إجمالي التقارير المحفوظة"
+              value={`\u2066${numberText(total || rows.length)}\u2069`}
+              level="C"
+              tone="info"
+              icon="bookmark"
+              style={{ flex: 1, minWidth: 160 }}
+            />
+            <MetricBlock
+              label="مشتركة مع الفريق"
+              value={`\u2066${numberText(sharedCount)}\u2069`}
+              level="C"
+              tone={sharedCount > 0 ? 'positive' : 'neutral'}
+              icon="group"
+              style={{ flex: 1, minWidth: 160 }}
+            />
+          </View>
+
+          <MadarSection
+            title="قائمة التقارير المحفوظة"
+            action={<AppBadge label={numberText(total || rows.length)} tone="neutral" />}
+          >
+            <View style={{ gap: spacing.sm + 2 }}>
               {rows.map((row) => {
                 const id = String(row.id ?? row._id ?? '');
                 const resolvedTarget = resolveSavedTarget(row);
@@ -365,61 +397,125 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
                     ? branches.find((b) => String(b.id) === String(row.branch_id))?.name ?? 'فرع محدد'
                     : 'كل الفروع');
                 return (
-                  <View key={id} style={{ gap: spacing.sm }}>
-                    <DenseRow
-                      primary={String(row.name ?? 'تقرير محفوظ')}
-                      secondary={`${localizedReportTypeLabel(row)} • ${resolvedBranchName}${row.is_shared ? ' • مشترك' : ''} • ${dateText(row.created_at ?? undefined)}`}
-                      showDivider={false}
-                      style={{ paddingHorizontal: 0 }}
-                    />
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                      <AppButton
-                        title="تشغيل"
-                        size="sm"
-                        variant="primary"
-                        disabled={!resolvedTarget}
-                        onPress={() => openSavedRow(row)}
+                  <MadarSurface key={id} style={{ gap: spacing.sm + 2 }}>
+                    <View style={{ ...flexRow, alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm }}>
+                      <View style={{ ...flexRow, flex: 1, alignItems: 'center', gap: spacing.sm + 2 }}>
+                        <View
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: radius.button,
+                            borderWidth: 1,
+                            borderColor: c.softPrimaryBorder,
+                            backgroundColor: c.selectedSurface,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <AppIcon name="bookmark" size={18} color={c.accent} weight="duotone" />
+                        </View>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text
+                            style={{
+                              ...textStart,
+                              color: c.text,
+                              fontFamily: fonts.bold,
+                              fontSize: typography.body,
+                            }}
+                            numberOfLines={2}
+                          >
+                            {String(row.name ?? 'تقرير محفوظ')}
+                          </Text>
+                          <Text
+                            style={{
+                              ...textStart,
+                              color: c.textMuted,
+                              fontFamily: fonts.medium,
+                              fontSize: typography.caption,
+                            }}
+                            numberOfLines={2}
+                          >
+                            {`${localizedReportTypeLabel(row)} · \u2068${resolvedBranchName}\u2069 · ${dateText(row.created_at ?? undefined)}`}
+                          </Text>
+                        </View>
+                      </View>
+                      <AppBadge
+                        label={row.is_shared ? 'مشترك' : 'خاص'}
+                        tone={row.is_shared ? 'info' : 'neutral'}
                       />
-                      <AppButton
-                        title={t('reports.saved.editAction', { defaultValue: 'تعديل' })}
-                        size="sm"
-                        variant="secondary"
-                        disabled={!id}
-                        onPress={() => {
-                          setEditingRow(row);
-                          setEditName(String(row.name ?? ''));
-                          setEditShared(Boolean(row.is_shared));
-                        }}
-                      />
+                    </View>
+
+                    <View
+                      style={{
+                        ...flexRow,
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: spacing.sm,
+                        paddingTop: spacing.xs,
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: c.borderSubtle,
+                      }}
+                    >
+                      <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' }}>
+                        <AppButton
+                          title="تشغيل التقرير"
+                          size="sm"
+                          variant="primary"
+                          leftIcon="play-arrow"
+                          disabled={!resolvedTarget}
+                          onPress={() => openSavedRow(row)}
+                        />
+                        <AppButton
+                          title={t('reports.saved.editAction', { defaultValue: 'تعديل' })}
+                          size="sm"
+                          variant="secondary"
+                          leftIcon="edit"
+                          disabled={!id}
+                          onPress={() => {
+                            setEditingRow(row);
+                            setEditName(String(row.name ?? ''));
+                            setEditShared(Boolean(row.is_shared));
+                          }}
+                        />
+                      </View>
                       <AppButton
                         title={t('reports.common.delete', { defaultValue: 'حذف' })}
                         size="sm"
-                        variant="danger"
+                        variant="dangerGhost"
+                        leftIcon="delete-outline"
                         onPress={() => setDeletingId(id)}
                         disabled={!id}
                       />
                     </View>
-                  </View>
+                  </MadarSurface>
                 );
               })}
             </View>
-          </MadarSurface>
-        </MadarSection>
-      ) : null}
-      {rows.length > 0 ? (
-        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-          <AppButton
-            title={t('reports.common.previous', { defaultValue: 'السابق' })}
-            variant="secondary"
-            disabled={page <= 1 || loading}
-            onPress={() => void load(page - 1)}
-          />
-          <AppButton
-            title={t('reports.common.next', { defaultValue: 'التالي' })}
-            variant="secondary"
-            disabled={page >= totalPages || loading}
-            onPress={() => void load(page + 1)}
-          />
+          </MadarSection>
+
+          {totalPages > 1 ? (
+            <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+              <AppButton
+                title={t('reports.common.previous', { defaultValue: 'السابق' })}
+                variant="secondary"
+                size="sm"
+                disabled={page <= 1 || loading}
+                onPress={() => void load(page - 1)}
+              />
+              <Text numeric translate={false} style={[textLtr, { color: c.textMuted, fontFamily: fonts.bold }]}>
+                {`\u2066${page} / ${totalPages}\u2069`}
+              </Text>
+              <AppButton
+                title={t('reports.common.next', { defaultValue: 'التالي' })}
+                variant="secondary"
+                size="sm"
+                disabled={page >= totalPages || loading}
+                onPress={() => void load(page + 1)}
+              />
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -428,8 +524,25 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
         onClose={() => setEditingRow(null)}
         title={t('reports.saved.editTitle', { defaultValue: 'تعديل التقرير المحفوظ' })}
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title={t('common.cancel', { defaultValue: 'إلغاء' })}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => setEditingRow(null)}
+            />
+            <AppButton
+              title={t('common.save', { defaultValue: 'حفظ التعديلات' })}
+              variant="primary"
+              style={{ flex: 1 }}
+              loading={busy}
+              onPress={() => void updateSaved()}
+            />
+          </View>
+        }
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput
             label={`${t('reports.common.name', { defaultValue: 'اسم التقرير' })} *`}
             value={editName}
@@ -439,11 +552,6 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
             label={t('reports.saved.sharedLabel', { defaultValue: 'مشاركة التقرير مع الفريق' })}
             value={editShared}
             onValueChange={setEditShared}
-          />
-          <AppButton
-            title={t('common.save', { defaultValue: 'حفظ التعديلات' })}
-            loading={busy}
-            onPress={() => void updateSaved()}
           />
         </View>
       </AppBottomSheet>
@@ -457,6 +565,6 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
         onCancel={() => setDeletingId(null)}
         loading={busy}
       />
-    </AppScreen>
+    </ReportScreenLayout>
   );
 }

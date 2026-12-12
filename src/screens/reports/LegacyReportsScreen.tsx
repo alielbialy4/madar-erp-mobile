@@ -872,7 +872,7 @@ export function LegacyReportsScreen({ navigation, route }: Props) {
       }
     >
       <AppBanner
-        tone="warning"
+        tone="info"
         message={`${t('reports.legacy.deprecatedBanner', {
           defaultValue: 'هذه الواجهة الكلاسيكية للتقارير متاحة للتوافق، ويمكنك استخدام مركز التقارير الحديث للتحليلات المتقدمة.',
         })}`}
@@ -962,8 +962,25 @@ export function LegacyReportsScreen({ navigation, route }: Props) {
         onClose={() => setSaveOpen(false)}
         title={t('reports.saved.saveTitle', { defaultValue: 'حفظ التقرير والفلاتر' })}
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title={t('common.cancel', { defaultValue: 'إلغاء' })}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => setSaveOpen(false)}
+            />
+            <AppButton
+              title={t('common.save', { defaultValue: 'حفظ' })}
+              variant="primary"
+              style={{ flex: 1 }}
+              loading={savingPreset}
+              onPress={() => void handleSavePreset()}
+            />
+          </View>
+        }
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput
             label={`${t('reports.common.name', { defaultValue: 'اسم التقرير' })} *`}
             value={savedName}
@@ -973,11 +990,6 @@ export function LegacyReportsScreen({ navigation, route }: Props) {
             label={t('reports.saved.sharedLabel', { defaultValue: 'مشاركة التقرير مع الفريق' })}
             value={savedShared}
             onValueChange={setSavedShared}
-          />
-          <AppButton
-            title={t('common.save', { defaultValue: 'حفظ' })}
-            loading={savingPreset}
-            onPress={() => void handleSavePreset()}
           />
         </View>
       </AppBottomSheet>

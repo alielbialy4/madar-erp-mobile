@@ -18,7 +18,7 @@ import {
   AppLoadingState,
   useToast,
 } from '@/components/feedback';
-import { DenseRow, MadarSurface, MetricBlock } from '@/components/madar';
+import { DenseRow, FinancialValue, MadarSurface, MetricBlock } from '@/components/madar';
 import {
   intelligenceAPI,
   type IntelligenceInsight,
@@ -32,7 +32,7 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { canUseGlobalView, hasFeature, hasPermission } from '@/utils/permissions';
-import { money } from '@/utils/format';
+import { calendarDateText, dateText, moneyNumberText, normalizeCurrencyLabel } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import {
   dateToLocalDateString,
@@ -170,10 +170,33 @@ const DATA_HEALTH_CATEGORY_AR: Record<string, string> = {
   register_reconciliation: 'مطابقة الأدراج النقدية',
 };
 
+import { resolveReportKpiBasis } from '@/screens/reports/ReportSummaryCards';
+
+function formatInlineMoneyText(value: unknown, currency?: string): string {
+  return `\u2066${moneyNumberText(value)}\u2069 ${normalizeCurrencyLabel(currency)}`;
+}
+
+function formatEvidenceMetric(val: unknown): string {
+  if (val == null || val === '') return '—';
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    const abs = Math.abs(val).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return `\u2066${val < 0 ? '-' : ''}${abs}\u2069`;
+  }
+  const str = String(val).trim();
+  if (/^-?\d+(?:\.\d+)?%?$/.test(str)) {
+    return `\u2066${str}\u2069`;
+  }
+  return str;
+}
+
 function formatSignedPct(pct?: number | null): string | null {
   if (pct == null || !Number.isFinite(pct)) return null;
-  const sign = pct > 0 ? '+' : '';
-  return `${sign}${pct.toFixed(1)}%`;
+  const sign = pct > 0 ? '+' : pct < 0 ? '-' : '';
+  return `\u2066${sign}${Math.abs(pct).toFixed(1)}%\u2069`;
+}
+
+function fixInlineSignedNumbers(str: string): string {
+  return str.replace(/(^|\s)(-[\d,]+(?:\.\d+)?%?)/g, '$1\u200E$2');
 }
 
 function resolveAttentionCopy(
@@ -181,9 +204,22 @@ function resolveAttentionCopy(
   t: (key: string, opts?: Record<string, unknown>) => string,
 ): { title: string; body: string; ctaLabel: string; ctaKind: 'refunds' | 'discounts' | 'reconciliation' | 'channels' | 'sales' } {
   const rawParams = (obs.params ?? {}) as Record<string, unknown>;
-  const registerLabel = rawParams.register_label ?? rawParams.register;
+  const rawRegister = rawParams.register_label ?? rawParams.register;
+  const registerLabel = rawRegister != null ? `\u2066${String(rawRegister)}\u2069\u200F` : undefined;
+  const safeParams: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(rawParams)) {
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      safeParams[k] = `\u2066${v}\u2069\u200F`;
+    } else if (typeof v === 'string' && /^-?[\d,]+(?:\.\d+)?%?$/.test(v.trim())) {
+      safeParams[k] = `\u2066${v.trim()}\u2069\u200F`;
+    } else if (typeof v === 'string') {
+      safeParams[k] = v.replace(/(-?[\d,]+(?:\.\d+)?%?)/g, '\u2066$1\u2069\u200F');
+    } else {
+      safeParams[k] = v;
+    }
+  }
   const params: Record<string, unknown> = {
-    ...rawParams,
+    ...safeParams,
     ...(registerLabel != null ? { register: registerLabel, register_label: registerLabel } : {}),
   };
   const keyLower = String(obs.key ?? '').toLowerCase();
@@ -245,7 +281,7 @@ function resolveAttentionCopy(
       : t('intelligence.attention.cash_variance.bodyNoRegister', { ...params, defaultValue: '' });
     return {
       title,
-      body,
+      body: fixInlineSignedNumbers(body),
       ctaLabel: t('intelligence.attention.cta.reconciliation', { defaultValue: 'عرض التسويات' }),
       ctaKind: 'reconciliation',
     };
@@ -271,13 +307,15 @@ function resolveAttentionCopy(
         defaultValue: t('intelligence.attention.generic.title', { defaultValue: 'مؤشر يحتاج مراجعة' }),
       }),
     }),
-    body: t(`intelligence.attention.${keyLower}.body`, {
-      ...params,
-      defaultValue: t(`intelligence.attention.${obs.key}.body`, {
+    body: fixInlineSignedNumbers(
+      t(`intelligence.attention.${keyLower}.body`, {
         ...params,
-        defaultValue: t('intelligence.attention.generic.body', { defaultValue: 'يوجد مؤشر تشغيلي يستحق المراجعة.' }),
+        defaultValue: t(`intelligence.attention.${obs.key}.body`, {
+          ...params,
+          defaultValue: t('intelligence.attention.generic.body', { defaultValue: 'يوجد مؤشر تشغيلي يستحق المراجعة.' }),
+        }),
       }),
-    }),
+    ),
     ctaLabel: t('intelligence.attention.cta.details', { defaultValue: 'عرض التفاصيل' }),
     ctaKind: 'sales',
   };
@@ -427,8 +465,8 @@ function RecommendationActionCard({
           <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
             {t('intelligence.recommendations.currentRate', { defaultValue: 'المعدل الحالي' })}
           </Text>
-          <Text numeric style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text }}>
-            {`${Number(item.evidence?.current_rate ?? 0).toFixed(1)}%`}
+          <Text numeric translate={false} style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.text }}>
+            {`\u2066${Number(item.evidence?.current_rate ?? 0).toFixed(1)}%\u2069`}
           </Text>
         </View>
         <View
@@ -445,8 +483,8 @@ function RecommendationActionCard({
           <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
             {t('intelligence.recommendations.peerRate', { defaultValue: 'المعدل المرجعي' })}
           </Text>
-          <Text numeric style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.primary }}>
-            {`${Number(item.evidence?.benchmark_rate ?? 0).toFixed(1)}%`}
+          <Text numeric translate={false} style={{ fontFamily: fonts.bold, fontSize: typography.subtitle, color: c.primary }}>
+            {`\u2066${Number(item.evidence?.benchmark_rate ?? 0).toFixed(1)}%\u2069`}
           </Text>
         </View>
       </View>
@@ -505,7 +543,7 @@ function RecommendationActionCard({
                   from: t(`intelligence.recommendations.state.${entry.old_state}`),
                   to: t(`intelligence.recommendations.state.${entry.new_state}`),
                   user: entry.actor?.name || t('intelligence.recommendations.unknownUser'),
-                  date: entry.created_at ? entry.created_at.slice(0, 16).replace('T', ' ') : '—',
+                  date: entry.created_at ? dateText(entry.created_at) : '—',
                 })}
               </Text>
               {entry.reason ? (
@@ -811,9 +849,9 @@ export function IntelligenceScreen({
   return (
     <AppScreen title={t('intelligence.owner.title')} noHeader scroll>
       <ModuleHeader
-        eyebrow={`MADAR ${t('intelligence.title')}`}
+        eyebrow={t('intelligence.title', { defaultValue: 'رؤى مدار' })}
         title={t('intelligence.owner.title')}
-        subtitle={`${scopeLabel}${data?.period?.from && data?.period?.to ? ` · ${data.period.from} → ${data.period.to}` : ''}`}
+        subtitle={`\u2068${scopeLabel}\u2069\u200F${data?.period?.from && data?.period?.to ? ` · \u200F${calendarDateText(data.period.from)} → ${calendarDateText(data.period.to)}` : ''}`}
         onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
         onRefresh={() => void loadOverview()}
         refreshing={loading}
@@ -850,7 +888,7 @@ export function IntelligenceScreen({
                 {t('intelligence.scope.selectBranches')}:
               </Text>
               <Text style={{ fontFamily: fonts.bold, fontSize: typography.small, color: c.text }}>
-                {scopeLabel}
+                {`\u2068${scopeLabel}\u2069`}
               </Text>
               {isGlobalView && accessibleBranches.length > 1 ? (
                 <AppButton
@@ -886,7 +924,7 @@ export function IntelligenceScreen({
             ))}
             {period === 'CUSTOM' ? (
               <AppChip
-                label={`${currentRange.from} → ${currentRange.to}`}
+                label={`${calendarDateText(currentRange.from)} → ${calendarDateText(currentRange.to)}`}
                 active
                 onPress={() => setCompareDatesOpen(true)}
               />
@@ -999,7 +1037,7 @@ export function IntelligenceScreen({
                           fontFamily: fonts.medium,
                         }}
                       >
-                        {`${period === 'CUSTOM' ? `${currentRange.from} → ${currentRange.to}` : t(`intelligence.period.${period}`)} · ${scopeLabel}`}
+                        {`${period === 'CUSTOM' ? `${calendarDateText(currentRange.from)} → ${calendarDateText(currentRange.to)}` : t(`intelligence.period.${period}`)} · \u2068${scopeLabel}\u2069`}
                       </Text>
                     </View>
                   </View>
@@ -1007,19 +1045,16 @@ export function IntelligenceScreen({
                   <View
                     style={[
                       flexRow,
-                      { alignItems: 'baseline', gap: spacing.sm, flexWrap: 'wrap' },
+                      { alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
                     ]}
                   >
-                    <Text
-                      numeric
-                      style={{
-                        fontFamily: fonts.extraBold,
-                        fontSize: 30,
-                        color: c.onPrimary,
-                      }}
-                    >
-                      {netSalesVal != null ? money(netSalesVal) : '—'}
-                    </Text>
+                    <FinancialValue
+                      amount={netSalesVal}
+                      currency="ج.م"
+                      level="hero"
+                      inverse
+                      align="start"
+                    />
                     {netDeltaLabel ? (
                       <AppBadge
                         label={netDeltaLabel}
@@ -1056,29 +1091,28 @@ export function IntelligenceScreen({
                       </Text>
                       <Text
                         numeric
+                        translate={false}
                         style={{
                           fontFamily: fonts.bold,
                           fontSize: typography.h3,
                           color: c.onPrimary,
+                          ...textStart,
                         }}
                       >
-                        {ordersVal != null ? String(ordersVal) : '—'}
+                        {ordersVal != null ? `\u2066${ordersVal}\u2069` : '—'}
                       </Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
                       <Text style={{ fontSize: typography.caption, color: c.sidebarTextMuted, ...textStart }}>
                         {t('intelligence.hero.averageTicket')}
                       </Text>
-                      <Text
-                        numeric
-                        style={{
-                          fontFamily: fonts.bold,
-                          fontSize: typography.h3,
-                          color: c.onPrimary,
-                        }}
-                      >
-                        {avgTicketVal != null ? money(avgTicketVal) : '—'}
-                      </Text>
+                      <FinancialValue
+                        amount={avgTicketVal}
+                        currency="ج.م"
+                        level="large"
+                        inverse
+                        align="start"
+                      />
                     </View>
                   </View>
                   {period === 'TODAY' ||
@@ -1153,7 +1187,7 @@ export function IntelligenceScreen({
                     </View>
                     {drivers.comparison_periods?.previous_from && drivers.comparison_periods?.previous_to ? (
                       <Text style={{ fontSize: typography.caption, color: c.textMuted, ...textStart }}>
-                        {`${t('reports.common.comparison.compareRangeLabel', { defaultValue: 'فترة المقارنة' })}: ${drivers.comparison_periods.previous_from} → ${drivers.comparison_periods.previous_to}`}
+                        {`${t('reports.common.comparison.compareRangeLabel', { defaultValue: 'فترة المقارنة' })}: ${calendarDateText(drivers.comparison_periods.previous_from)} → ${calendarDateText(drivers.comparison_periods.previous_to)}`}
                       </Text>
                     ) : null}
                     {comparativeFindings.length > 0 ? (
@@ -1173,7 +1207,7 @@ export function IntelligenceScreen({
                               primary={titleText}
                               secondary={
                                 finding.share_pct != null
-                                  ? `${t('reports.metrics.share', { defaultValue: 'الحصة' })}: ${Number(finding.share_pct).toFixed(1)}%`
+                                  ? `${t('reports.metrics.share', { defaultValue: 'الحصة' })}: \u2066${Number(finding.share_pct).toFixed(1)}%\u2069`
                                   : undefined
                               }
                               status={
@@ -1186,9 +1220,12 @@ export function IntelligenceScreen({
                               }
                               trailing={
                                 finding.impact != null ? (
-                                  <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                                    {money(finding.impact)}
-                                  </Text>
+                                  <FinancialValue
+                                    amount={finding.impact}
+                                    currency="ج.م"
+                                    level="inline"
+                                    showSign
+                                  />
                                 ) : undefined
                               }
                             />
@@ -1234,18 +1271,22 @@ export function IntelligenceScreen({
                             label={t('intelligence.targets.actual', { defaultValue: 'مبيعات فعلية' })}
                             value={
                               paceMetrics.SALES_PACE.actual != null
-                                ? money(paceMetrics.SALES_PACE.actual)
+                                ? Number(paceMetrics.SALES_PACE.actual)
                                 : '—'
                             }
+                            currency={paceMetrics.SALES_PACE.actual != null ? 'ج.م' : undefined}
+                            level="C"
                             style={{ flex: 1, minWidth: 156 }}
                           />
                           <MetricBlock
                             label={t('intelligence.targets.usual', { defaultValue: 'المتوقع من أيام مشابهة حديثة' })}
                             value={
                               paceMetrics.SALES_PACE.expected != null
-                                ? money(paceMetrics.SALES_PACE.expected)
+                                ? Number(paceMetrics.SALES_PACE.expected)
                                 : '—'
                             }
+                            currency={paceMetrics.SALES_PACE.expected != null ? 'ج.م' : undefined}
+                            level="C"
                             style={{ flex: 1, minWidth: 156 }}
                           />
                         </View>
@@ -1262,18 +1303,20 @@ export function IntelligenceScreen({
                             })}
                             value={
                               paceMetrics.ORDERS_PACE.actual != null
-                                ? String(paceMetrics.ORDERS_PACE.actual)
+                                ? `\u2066${paceMetrics.ORDERS_PACE.actual}\u2069`
                                 : '—'
                             }
+                            level="C"
                             style={{ flex: 1, minWidth: 156 }}
                           />
                           <MetricBlock
                             label={t('intelligence.pace.ordersUsual', { defaultValue: 'طلبات معتادة' })}
                             value={
                               paceMetrics.ORDERS_PACE.expected != null
-                                ? String(Math.round(paceMetrics.ORDERS_PACE.expected))
+                                ? `\u2066${Math.round(paceMetrics.ORDERS_PACE.expected)}\u2069`
                                 : '—'
                             }
+                            level="C"
                             style={{ flex: 1, minWidth: 156 }}
                           />
                         </View>
@@ -1289,18 +1332,14 @@ export function IntelligenceScreen({
                       primary={t('intelligence.financialContext.grossSales')}
                       secondary={t('intelligence.financialContext.grossNote')}
                       trailing={
-                        <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                          {grossSalesVal != null ? money(grossSalesVal) : '—'}
-                        </Text>
+                        <FinancialValue amount={grossSalesVal} currency="ج.م" level="inline" />
                       }
                     />
                     <DenseRow
                       primary={t('intelligence.financialContext.refundAmount')}
                       secondary={t('intelligence.financialContext.refundNote')}
                       trailing={
-                        <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                          {refundsVal != null ? money(refundsVal) : '—'}
-                        </Text>
+                        <FinancialValue amount={refundsVal} currency="ج.م" level="inline" />
                       }
                     />
                     <DenseRow
@@ -1308,9 +1347,7 @@ export function IntelligenceScreen({
                       secondary={t('intelligence.financialContext.discountNote')}
                       showDivider={false}
                       trailing={
-                        <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                          {discountsVal != null ? money(discountsVal) : '—'}
-                        </Text>
+                        <FinancialValue amount={discountsVal} currency="ج.م" level="inline" />
                       }
                     />
                   </MadarSurface>
@@ -1348,8 +1385,9 @@ export function IntelligenceScreen({
                           primary={copy.title}
                           secondary={copy.body || t('intelligence.owner.shortNav.actions')}
                           meta={
-                            obs.evidence?.current != null ? String(obs.evidence.current) : undefined
+                            obs.evidence?.current != null ? formatEvidenceMetric(obs.evidence.current) : undefined
                           }
+                          showDivider={idx < Math.min(4, attentionList.length) - 1}
                           onPress={() => setSelectedAttention(obs)}
                         />
                       );
@@ -1371,7 +1409,7 @@ export function IntelligenceScreen({
                       {t('intelligence.empty.body')}
                     </Text>
                   ) : (
-                    <View style={{ gap: spacing.xs }}>
+                    <View style={{ gap: spacing.sm }}>
                       {trendDays.slice(-14).map((day) => {
                         const val = typeof day.net_sales === 'number' ? Math.max(0, day.net_sales) : 0;
                         const pct = Math.min(100, Math.round((val / maxTrendSales) * 100));
@@ -1381,15 +1419,16 @@ export function IntelligenceScreen({
                             style={[flexRow, { alignItems: 'center', gap: spacing.sm }]}
                           >
                             <Text
-                              numeric
                               style={{
-                                width: 88,
+                                width: 108,
                                 fontSize: typography.caption,
+                                fontFamily: fonts.medium,
                                 color: c.textMuted,
-                                ...textLtr,
+                                ...textStart,
                               }}
+                              numberOfLines={1}
                             >
-                              {day.date}
+                              {calendarDateText(day.date)}
                             </Text>
                             <View
                               style={{
@@ -1409,18 +1448,9 @@ export function IntelligenceScreen({
                                 }}
                               />
                             </View>
-                            <Text
-                              numeric
-                              style={{
-                                minWidth: 84,
-                                textAlign: 'right',
-                                fontFamily: fonts.bold,
-                                fontSize: typography.caption,
-                                color: c.text,
-                              }}
-                            >
-                              {day.net_sales != null ? money(day.net_sales) : '—'}
-                            </Text>
+                            <View style={{ minWidth: 106, alignItems: 'flex-end' }}>
+                              <FinancialValue amount={day.net_sales} currency="ج.م" level="inline" />
+                            </View>
                           </View>
                         );
                       })}
@@ -1438,30 +1468,35 @@ export function IntelligenceScreen({
                     {t('intelligence.owner.sales.title')}
                   </Text>
                   <View style={[flexRow, { gap: spacing.md, flexWrap: 'wrap' }]}>
-                    <View style={{ flex: 1, minWidth: 150 }}>
-                      <MetricBlock
-                        label={t('intelligence.hero.netSales')}
-                        value={netSalesVal != null ? money(netSalesVal) : '—'}
-                      />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 150 }}>
-                      <MetricBlock
-                        label={t('intelligence.financialContext.grossSales')}
-                        value={grossSalesVal != null ? money(grossSalesVal) : '—'}
-                      />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 150 }}>
-                      <MetricBlock
-                        label={t('intelligence.hero.orders')}
-                        value={ordersVal != null ? String(ordersVal) : '—'}
-                      />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 150 }}>
-                      <MetricBlock
-                        label={t('intelligence.hero.averageTicket')}
-                        value={avgTicketVal != null ? money(avgTicketVal) : '—'}
-                      />
-                    </View>
+                    <MetricBlock
+                      label={t('intelligence.hero.netSales')}
+                      value={netSalesVal != null ? netSalesVal : '—'}
+                      currency={netSalesVal != null ? 'ج.م' : undefined}
+                      level="C"
+                      tone="positive"
+                      style={{ flexBasis: resolveReportKpiBasis(4, width), flexGrow: 1, minWidth: 150 }}
+                    />
+                    <MetricBlock
+                      label={t('intelligence.financialContext.grossSales')}
+                      value={grossSalesVal != null ? grossSalesVal : '—'}
+                      currency={grossSalesVal != null ? 'ج.م' : undefined}
+                      level="C"
+                      style={{ flexBasis: resolveReportKpiBasis(4, width), flexGrow: 1, minWidth: 150 }}
+                    />
+                    <MetricBlock
+                      label={t('intelligence.hero.orders')}
+                      value={ordersVal != null ? `\u2066${ordersVal}\u2069` : '—'}
+                      level="C"
+                      tone="info"
+                      style={{ flexBasis: resolveReportKpiBasis(4, width), flexGrow: 1, minWidth: 150 }}
+                    />
+                    <MetricBlock
+                      label={t('intelligence.hero.averageTicket')}
+                      value={avgTicketVal != null ? avgTicketVal : '—'}
+                      currency={avgTicketVal != null ? 'ج.م' : undefined}
+                      level="C"
+                      style={{ flexBasis: resolveReportKpiBasis(4, width), flexGrow: 1, minWidth: 150 }}
+                    />
                   </View>
                 </MadarSurface>
 
@@ -1475,32 +1510,35 @@ export function IntelligenceScreen({
                     <DenseRow
                       primary={t('intelligence.salesChange.volumeEffect')}
                       trailing={
-                        <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                          {drivers.gross_sales_drivers.order_volume_effect != null
-                            ? money(drivers.gross_sales_drivers.order_volume_effect)
-                            : '—'}
-                        </Text>
+                        <FinancialValue
+                          amount={drivers.gross_sales_drivers.order_volume_effect}
+                          currency="ج.م"
+                          level="inline"
+                          showSign
+                        />
                       }
                     />
                     <DenseRow
                       primary={t('intelligence.salesChange.ticketEffect')}
                       trailing={
-                        <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                          {drivers.gross_sales_drivers.average_ticket_effect != null
-                            ? money(drivers.gross_sales_drivers.average_ticket_effect)
-                            : '—'}
-                        </Text>
+                        <FinancialValue
+                          amount={drivers.gross_sales_drivers.average_ticket_effect}
+                          currency="ج.م"
+                          level="inline"
+                          showSign
+                        />
                       }
                     />
                     <DenseRow
                       primary={t('intelligence.salesChange.reconciledGrossChange')}
                       showDivider={false}
                       trailing={
-                        <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                          {drivers.gross_sales_drivers.gross_sales_change != null
-                            ? money(drivers.gross_sales_drivers.gross_sales_change)
-                            : '—'}
-                        </Text>
+                        <FinancialValue
+                          amount={drivers.gross_sales_drivers.gross_sales_change}
+                          currency="ج.م"
+                          level="inline"
+                          showSign
+                        />
                       }
                     />
                   </MadarSurface>
@@ -1516,12 +1554,17 @@ export function IntelligenceScreen({
                         key={item.service_mode}
                         primary={t(`intelligence.orderValue.mode.${item.service_mode}`, { defaultValue: item.service_mode })}
                         secondary={
-                          item.contribution_pct != null ? `${Number(item.contribution_pct).toFixed(1)}%` : undefined
+                          item.contribution_pct != null
+                            ? `\u2066${Number(item.contribution_pct).toFixed(1)}%\u2069`
+                            : undefined
                         }
                         trailing={
-                          <Text numeric style={{ fontFamily: fonts.bold, color: (item.change ?? 0) >= 0 ? c.success : c.danger }}>
-                            {item.change != null ? `${item.change > 0 ? '+' : ''}${money(item.change)}` : '—'}
-                          </Text>
+                          <FinancialValue
+                            amount={item.change}
+                            currency="ج.م"
+                            level="inline"
+                            showSign
+                          />
                         }
                       />
                     ))}
@@ -1539,13 +1582,11 @@ export function IntelligenceScreen({
                         primary={String(b.label ?? b.bucket ?? `#${idx + 1}`)}
                         secondary={
                           b.orders != null
-                            ? `${b.orders} ${t('intelligence.hero.orders')}${b.share_pct != null ? ` · ${Number(b.share_pct).toFixed(1)}%` : ''}`
+                            ? `\u2066${b.orders}\u2069 ${t('intelligence.hero.orders')}${b.share_pct != null ? ` · \u2066${Number(b.share_pct).toFixed(1)}%\u2069` : ''}`
                             : undefined
                         }
                         trailing={
-                          <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                            {b.net_sales != null ? money(b.net_sales) : '—'}
-                          </Text>
+                          <FinancialValue amount={b.net_sales} currency="ج.م" level="inline" />
                         }
                       />
                     ))}
@@ -1564,14 +1605,16 @@ export function IntelligenceScreen({
                       {refundsDiscountsPayload.refund_rate_pct != null ? (
                         <MetricBlock
                           label={t('reports.refunds.refundRate', { defaultValue: 'معدل المرتجعات' })}
-                          value={`${Number(refundsDiscountsPayload.refund_rate_pct).toFixed(1)}%`}
+                          value={`\u2066${Number(refundsDiscountsPayload.refund_rate_pct).toFixed(1)}%\u2069`}
+                          level="C"
                           style={{ flex: 1, minWidth: 140 }}
                         />
                       ) : null}
                       {refundsDiscountsPayload.discount_rate_pct != null ? (
                         <MetricBlock
                           label={t('intelligence.refundsDiscounts.discountRate', { defaultValue: 'معدل الخصومات' })}
-                          value={`${Number(refundsDiscountsPayload.discount_rate_pct).toFixed(1)}%`}
+                          value={`\u2066${Number(refundsDiscountsPayload.discount_rate_pct).toFixed(1)}%\u2069`}
+                          level="C"
                           style={{ flex: 1, minWidth: 140 }}
                         />
                       ) : null}
@@ -1589,19 +1632,22 @@ export function IntelligenceScreen({
                       message={t('intelligence.empty.body')}
                     />
                   ) : (
-                    trendDays.map((day) => (
+                    [...trendDays].reverse().map((day, idx) => (
                       <DenseRow
                         key={day.date}
-                        primary={day.date}
+                        primary={calendarDateText(day.date)}
                         secondary={
                           day.orders != null
-                            ? `${day.orders} ${t('intelligence.hero.orders')}`
+                            ? `\u2066${day.orders}\u2069 ${t('intelligence.hero.orders')}`
                             : undefined
                         }
+                        showDivider={idx < trendDays.length - 1}
                         trailing={
-                          <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                            {day.net_sales != null ? money(day.net_sales) : '—'}
-                          </Text>
+                          <FinancialValue
+                            amount={day.net_sales ?? (day.orders === 0 ? 0 : null)}
+                            currency="ج.م"
+                            level="inline"
+                          />
                         }
                       />
                     ))
@@ -1617,22 +1663,21 @@ export function IntelligenceScreen({
                       </Text>
                       {peakHourInfo ? (
                         <AppBadge
-                          label={`${t('intelligence.hourlyActivity.peak', { defaultValue: 'ذروة الطلب' })}: ${String(peakHourInfo.hour).padStart(2, '0')}:00 (${peakHourInfo.orders})`}
+                          label={`${t('intelligence.hourlyActivity.peak', { defaultValue: 'ذروة الطلب' })}: \u2066${String(peakHourInfo.hour).padStart(2, '0')}:00\u2069 (\u2066${peakHourInfo.orders}\u2069)`}
                           tone="info"
                         />
                       ) : null}
                     </View>
                     {hourlyActivity
                       .filter((h) => h.orders > 0 || (h.net_sales ?? 0) > 0)
-                      .map((h) => (
+                      .map((h, idx, arr) => (
                         <DenseRow
                           key={`hr-${h.hour}`}
-                          primary={`${String(h.hour).padStart(2, '0')}:00`}
-                          secondary={`${h.orders} ${t('intelligence.hero.orders')}`}
+                          primary={`\u2066${String(h.hour).padStart(2, '0')}:00\u2069`}
+                          secondary={`\u2066${h.orders}\u2069 ${t('intelligence.hero.orders')}`}
+                          showDivider={idx < arr.length - 1}
                           trailing={
-                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                              {h.net_sales != null ? money(h.net_sales) : '—'}
-                            </Text>
+                            <FinancialValue amount={h.net_sales} currency="ج.م" level="inline" />
                           }
                         />
                       ))}
@@ -1650,19 +1695,36 @@ export function IntelligenceScreen({
                   </Text>
                   {branchRows.length === 0 ? (
                     <Text style={{ fontSize: typography.small, color: c.textMuted, ...textStart }}>
-                      {scopeLabel}
+                      {`\u2068${scopeLabel}\u2069`}
                     </Text>
                   ) : (
-                    branchRows.map((b) => {
+                    branchRows.map((b, idx) => {
                       const pct = formatSignedPct(b.percent_delta);
                       return (
                         <DenseRow
                           key={b.branch_id}
-                          primary={b.name}
+                          primary={`\u2068${b.name}\u2069`}
                           secondary={
                             b.orders != null
-                              ? `${b.orders} ${t('intelligence.hero.orders')}${b.average_ticket != null ? ` · ${money(b.average_ticket)}` : ''}`
+                              ? `\u2066${b.orders}\u2069 ${t('intelligence.hero.orders')}${b.average_ticket != null ? ` · ${formatInlineMoneyText(b.average_ticket)}` : ''}`
                               : undefined
+                          }
+                          showDivider={idx < branchRows.length - 1}
+                          leading={
+                            <View
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: radius.button,
+                                backgroundColor: c.selectedSurface,
+                                borderWidth: 1,
+                                borderColor: c.softPrimaryBorder,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <AppIcon name="store" size={17} color={c.accent} weight="duotone" />
+                            </View>
                           }
                           status={
                             pct ? (
@@ -1679,9 +1741,7 @@ export function IntelligenceScreen({
                             ) : undefined
                           }
                           trailing={
-                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                              {money(b.net_sales)}
-                            </Text>
+                            <FinancialValue amount={b.net_sales} currency="ج.م" level="inline" />
                           }
                           onPress={
                             isGlobalView
@@ -1706,12 +1766,18 @@ export function IntelligenceScreen({
                       {t('intelligence.empty.body')}
                     </Text>
                   ) : (
-                    channelModes.map((mode) => {
+                    channelModes.map((mode, idx) => {
                       const sales = mode.metrics?.CHANNEL_SALES?.value;
                       const orders = mode.metrics?.CHANNEL_ORDERS?.value;
                       const avgTicket = mode.metrics?.CHANNEL_AVERAGE_TICKET?.value;
                       const share = mode.metrics?.CHANNEL_SHARE?.value;
                       const pctDelta = formatSignedPct(mode.metrics?.CHANNEL_SALES?.comparison?.percent_delta);
+                      const modeIcon =
+                        mode.service_mode === 'DINE_IN'
+                          ? 'restaurant'
+                          : mode.service_mode === 'DELIVERY'
+                            ? 'delivery-dining'
+                            : 'shopping-bag';
                       return (
                         <DenseRow
                           key={mode.service_mode}
@@ -1722,8 +1788,25 @@ export function IntelligenceScreen({
                           })}
                           secondary={
                             orders != null
-                              ? `${orders} ${t('intelligence.hero.orders')}${share != null ? ` · ${Number(share).toFixed(1)}%` : ''}${avgTicket != null ? ` · ${money(avgTicket)}` : ''}`
+                              ? `\u2066${orders}\u2069 ${t('intelligence.hero.orders')}${share != null ? ` · \u2066${Number(share).toFixed(1)}%\u2069` : ''}${avgTicket != null ? ` · ${formatInlineMoneyText(avgTicket)}` : ''}`
                               : undefined
+                          }
+                          showDivider={idx < channelModes.length - 1}
+                          leading={
+                            <View
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: radius.button,
+                                backgroundColor: c.surfaceMuted,
+                                borderWidth: 1,
+                                borderColor: c.borderSubtle,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <AppIcon name={modeIcon} size={17} color={c.accent} weight="duotone" />
+                            </View>
                           }
                           status={
                             pctDelta ? (
@@ -1734,9 +1817,7 @@ export function IntelligenceScreen({
                             ) : undefined
                           }
                           trailing={
-                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                              {sales != null ? money(sales) : '—'}
-                            </Text>
+                            <FinancialValue amount={sales} currency="ج.م" level="inline" />
                           }
                         />
                       );
@@ -1762,13 +1843,40 @@ export function IntelligenceScreen({
                       const qty = p.quantity ?? p.current_quantity;
                       const pct = formatSignedPct(p.percent_delta ?? p.quantity_change_percent);
                       const secondaryParts: string[] = [];
-                      if (qty != null) secondaryParts.push(`${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t('intelligence.menuPerformance.units', { defaultValue: 'وحدة' })}`);
-                      if (p.orders_containing != null) secondaryParts.push(`${p.orders_containing} ${t('intelligence.hero.orders')}`);
+                      if (qty != null) secondaryParts.push(`\u2066${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })}\u2069 ${t('intelligence.menuPerformance.units', { defaultValue: 'وحدة' })}`);
+                      if (p.orders_containing != null) secondaryParts.push(`\u2066${p.orders_containing}\u2069 ${t('intelligence.hero.orders')}`);
                       return (
                         <DenseRow
                           key={`top-${p.product_id ?? idx}-${idx}`}
-                          primary={p.name || `#${p.product_id ?? idx + 1}`}
+                          primary={p.name || `\u2066#${p.product_id ?? idx + 1}\u2069`}
                           secondary={secondaryParts.length ? secondaryParts.join(' · ') : undefined}
+                          showDivider={idx < topSelling.length - 1}
+                          leading={
+                            <View
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: radius.button,
+                                backgroundColor: idx < 3 ? c.selectedSurface : c.surfaceMuted,
+                                borderWidth: 1,
+                                borderColor: idx < 3 ? c.softPrimaryBorder : c.borderSubtle,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Text
+                                numeric
+                                translate={false}
+                                style={{
+                                  fontFamily: fonts.bold,
+                                  fontSize: typography.caption,
+                                  color: idx < 3 ? c.accent : c.textMuted,
+                                }}
+                              >
+                                {`\u2066#${idx + 1}\u2069`}
+                              </Text>
+                            </View>
+                          }
                           status={
                             pct ? (
                               <AppBadge
@@ -1778,13 +1886,15 @@ export function IntelligenceScreen({
                             ) : undefined
                           }
                           trailing={
-                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                              {p.net_sales != null
-                                ? money(p.net_sales)
-                                : qty != null
-                                  ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                            p.net_sales != null ? (
+                              <FinancialValue amount={p.net_sales} currency="ج.م" level="inline" />
+                            ) : (
+                              <Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>
+                                {qty != null
+                                  ? `\u2066${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })}×\u2069`
                                   : '—'}
-                            </Text>
+                              </Text>
+                            )
                           }
                         />
                       );
@@ -1804,11 +1914,28 @@ export function IntelligenceScreen({
                       return (
                         <DenseRow
                           key={`cat-mov-${cat.category_id ?? idx}-${idx}`}
-                          primary={cat.category_name || cat.name || `#${idx + 1}`}
+                          primary={cat.category_name || cat.name || `\u2066#${idx + 1}\u2069`}
                           secondary={
                             qty != null
-                              ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t('intelligence.menuPerformance.units', { defaultValue: 'وحدة' })}`
+                              ? `\u2066${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })}\u2069 ${t('intelligence.menuPerformance.units', { defaultValue: 'وحدة' })}`
                               : undefined
+                          }
+                          showDivider={idx < categoryMovements.length - 1}
+                          leading={
+                            <View
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: radius.button,
+                                backgroundColor: c.surfaceMuted,
+                                borderWidth: 1,
+                                borderColor: c.borderSubtle,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <AppIcon name="category" size={16} color={c.accent} weight="duotone" />
+                            </View>
                           }
                           status={
                             pct ? (
@@ -1819,13 +1946,15 @@ export function IntelligenceScreen({
                             ) : undefined
                           }
                           trailing={
-                            <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                              {cat.net_sales != null
-                                ? money(cat.net_sales)
-                                : qty != null
-                                  ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                            cat.net_sales != null ? (
+                              <FinancialValue amount={cat.net_sales} currency="ج.م" level="inline" />
+                            ) : (
+                              <Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>
+                                {qty != null
+                                  ? `\u2066${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })}×\u2069`
                                   : '—'}
-                            </Text>
+                              </Text>
+                            )
                           }
                         />
                       );
@@ -1853,21 +1982,40 @@ export function IntelligenceScreen({
                           return (
                             <DenseRow
                               key={`rise-${p.product_id ?? idx}-${idx}`}
-                              primary={p.name || `#${idx + 1}`}
+                              primary={p.name || `\u2066#${idx + 1}\u2069`}
                               secondary={
                                 p.orders_containing != null
-                                  ? `${p.orders_containing} ${t('intelligence.hero.orders')}`
+                                  ? `\u2066${p.orders_containing}\u2069 ${t('intelligence.hero.orders')}`
                                   : undefined
+                              }
+                              showDivider={idx < risingProducts.length - 1}
+                              leading={
+                                <View
+                                  style={{
+                                    width: 30,
+                                    height: 30,
+                                    borderRadius: radius.button,
+                                    backgroundColor: c.softSuccess,
+                                    borderWidth: 1,
+                                    borderColor: c.softSuccessBorder,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  <AppIcon name="trending-up" size={16} color={c.success} weight="bold" />
+                                </View>
                               }
                               status={pct ? <AppBadge label={pct} tone="success" /> : undefined}
                               trailing={
-                                <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                                  {p.net_sales != null
-                                    ? money(p.net_sales)
-                                    : qty != null
-                                      ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                                p.net_sales != null ? (
+                                  <FinancialValue amount={p.net_sales} currency="ج.م" level="inline" />
+                                ) : (
+                                  <Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>
+                                    {qty != null
+                                      ? `\u2066${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })}×\u2069`
                                       : '—'}
-                                </Text>
+                                  </Text>
+                                )
                               }
                             />
                           );
@@ -1888,21 +2036,40 @@ export function IntelligenceScreen({
                           return (
                             <DenseRow
                               key={`dec-${p.product_id ?? idx}-${idx}`}
-                              primary={p.name || `#${idx + 1}`}
+                              primary={p.name || `\u2066#${idx + 1}\u2069`}
                               secondary={
                                 p.orders_containing != null
-                                  ? `${p.orders_containing} ${t('intelligence.hero.orders')}`
+                                  ? `\u2066${p.orders_containing}\u2069 ${t('intelligence.hero.orders')}`
                                   : undefined
+                              }
+                              showDivider={idx < decliningProducts.length - 1}
+                              leading={
+                                <View
+                                  style={{
+                                    width: 30,
+                                    height: 30,
+                                    borderRadius: radius.button,
+                                    backgroundColor: c.softDanger,
+                                    borderWidth: 1,
+                                    borderColor: c.softDangerBorder,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  <AppIcon name="trending-down" size={16} color={c.danger} weight="bold" />
+                                </View>
                               }
                               status={pct ? <AppBadge label={pct} tone="danger" /> : undefined}
                               trailing={
-                                <Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>
-                                  {p.net_sales != null
-                                    ? money(p.net_sales)
-                                    : qty != null
-                                      ? `${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })} ×`
+                                p.net_sales != null ? (
+                                  <FinancialValue amount={p.net_sales} currency="ج.م" level="inline" />
+                                ) : (
+                                  <Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>
+                                    {qty != null
+                                      ? `\u2066${Number(qty).toLocaleString('en-US', { maximumFractionDigits: 2 })}×\u2069`
                                       : '—'}
-                                </Text>
+                                  </Text>
+                                )
                               }
                             />
                           );
@@ -1922,7 +2089,7 @@ export function IntelligenceScreen({
                       const attached = String(pair.params?.attached_name ?? '—');
                       const rate =
                         pair.params?.current_rate != null
-                          ? `${Number(pair.params.current_rate).toFixed(1)}%`
+                          ? `\u2066${Number(pair.params.current_rate).toFixed(1)}%\u2069`
                           : undefined;
                       return (
                         <DenseRow
@@ -1930,9 +2097,10 @@ export function IntelligenceScreen({
                           primary={`${anchor} + ${attached}`}
                           secondary={
                             pair.params?.pair_count != null
-                              ? `${pair.params.pair_count} / ${pair.params.anchor_baskets ?? '—'}`
+                              ? `\u2066${pair.params.pair_count} / ${pair.params.anchor_baskets ?? '—'}\u2069`
                               : undefined
                           }
+                          showDivider={idx < pairOpportunities.length - 1}
                           meta={rate}
                         />
                       );
@@ -1962,8 +2130,9 @@ export function IntelligenceScreen({
                           primary={copy.title}
                           secondary={copy.body}
                           meta={
-                            obs.evidence?.current != null ? String(obs.evidence.current) : undefined
+                            obs.evidence?.current != null ? formatEvidenceMetric(obs.evidence.current) : undefined
                           }
+                          showDivider={idx < attentionList.length - 1}
                           onPress={() => setSelectedAttention(obs)}
                         />
                       );
@@ -2090,12 +2259,44 @@ export function IntelligenceScreen({
         visible={Boolean(selectedAttention)}
         onClose={() => setSelectedAttention(null)}
         title={selectedAttention ? resolveAttentionCopy(selectedAttention, t).title : ''}
+        size="form"
+        footer={
+          selectedAttention
+            ? (() => {
+                const copy = resolveAttentionCopy(selectedAttention, t);
+                return (
+                  <View style={[flexRow, { gap: spacing.sm }]}>
+                    <AppButton
+                      title={t('common.close', { defaultValue: 'إغلاق' })}
+                      variant="secondary"
+                      style={{ flex: 1 }}
+                      onPress={() => setSelectedAttention(null)}
+                    />
+                    <AppButton
+                      title={copy.ctaLabel}
+                      variant="primary"
+                      style={{ flex: 1 }}
+                      onPress={() => {
+                        const kind = copy.ctaKind;
+                        setSelectedAttention(null);
+                        if (kind === 'refunds') navigation.navigate('Refunds');
+                        else if (kind === 'discounts') navigation.navigate('Sales');
+                        else if (kind === 'reconciliation') navigation.navigate('RegisterReconciliation');
+                        else if (kind === 'channels') setWorkspace('branches');
+                        else setWorkspace('sales');
+                      }}
+                    />
+                  </View>
+                );
+              })()
+            : undefined
+        }
       >
         {selectedAttention ? (
           (() => {
             const copy = resolveAttentionCopy(selectedAttention, t);
             return (
-              <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+              <View style={{ gap: spacing.md }}>
                 {copy.body ? (
                   <Text style={{ fontSize: typography.body, color: c.text, ...textStart }}>
                     {copy.body}
@@ -2106,37 +2307,24 @@ export function IntelligenceScreen({
                     {selectedAttention.evidence.current != null ? (
                       <DenseRow
                         primary={t('intelligence.attention.why.current', { defaultValue: 'القيمة في الفترة الحالية' })}
-                        trailing={<Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>{String(selectedAttention.evidence.current)}</Text>}
+                        trailing={<Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>{formatEvidenceMetric(selectedAttention.evidence.current)}</Text>}
                       />
                     ) : null}
                     {selectedAttention.evidence.baseline != null ? (
                       <DenseRow
                         primary={t('intelligence.attention.why.baseline', { defaultValue: 'القيمة في فترة المقارنة' })}
-                        trailing={<Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>{String(selectedAttention.evidence.baseline)}</Text>}
+                        trailing={<Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>{formatEvidenceMetric(selectedAttention.evidence.baseline)}</Text>}
                       />
                     ) : null}
                     {selectedAttention.evidence.difference != null ? (
                       <DenseRow
                         primary={t('intelligence.attention.why.difference', { defaultValue: 'الفرق' })}
                         showDivider={false}
-                        trailing={<Text numeric style={{ fontFamily: fonts.bold, color: c.text }}>{String(selectedAttention.evidence.difference)}</Text>}
+                        trailing={<Text numeric translate={false} style={{ fontFamily: fonts.bold, color: c.text }}>{formatEvidenceMetric(selectedAttention.evidence.difference)}</Text>}
                       />
                     ) : null}
                   </MadarSurface>
                 ) : null}
-                <AppButton
-                  title={copy.ctaLabel}
-                  variant="primary"
-                  onPress={() => {
-                    const kind = copy.ctaKind;
-                    setSelectedAttention(null);
-                    if (kind === 'refunds') navigation.navigate('Refunds');
-                    else if (kind === 'discounts') navigation.navigate('Sales');
-                    else if (kind === 'reconciliation') navigation.navigate('RegisterReconciliation');
-                    else if (kind === 'channels') setWorkspace('branches');
-                    else setWorkspace('sales');
-                  }}
-                />
               </View>
             );
           })()
@@ -2148,6 +2336,23 @@ export function IntelligenceScreen({
         visible={branchSheetOpen}
         onClose={() => setBranchSheetOpen(false)}
         title={t('intelligence.scope.selectBranches')}
+        size="form"
+        footer={
+          <View style={[flexRow, { justifyContent: 'space-between', gap: spacing.sm }]}>
+            <AppButton
+              title={t('intelligence.scope.useAll')}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => setSelectedIds([])}
+            />
+            <AppButton
+              title={t('common.done', { defaultValue: 'تم' })}
+              variant="primary"
+              style={{ flex: 1 }}
+              onPress={() => setBranchSheetOpen(false)}
+            />
+          </View>
+        }
       >
         <View style={{ gap: spacing.sm }}>
           {accessibleBranches.map((branch) => {
@@ -2171,25 +2376,11 @@ export function IntelligenceScreen({
                   weight={checked ? 'fill' : 'regular'}
                 />
                 <Text style={{ flex: 1, fontFamily: fonts.medium, color: c.text, ...textStart }}>
-                  {branch.name}
+                  {`\u2068${branch.name}\u2069`}
                 </Text>
               </Pressable>
             );
           })}
-          <View style={[flexRow, { justifyContent: 'space-between', gap: spacing.sm, paddingTop: spacing.xs }]}>
-            <AppButton
-              title={t('intelligence.scope.useAll')}
-              variant="ghost"
-              size="sm"
-              onPress={() => setSelectedIds([])}
-            />
-            <AppButton
-              title={t('common.done', { defaultValue: 'تم' })}
-              variant="primary"
-              size="sm"
-              onPress={() => setBranchSheetOpen(false)}
-            />
-          </View>
         </View>
       </AppBottomSheet>
     </AppScreen>

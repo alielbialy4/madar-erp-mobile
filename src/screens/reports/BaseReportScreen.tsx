@@ -16,6 +16,7 @@ import { useLocaleStore } from '@/store/localeStore';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { calendarDateText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
@@ -165,7 +166,7 @@ function BaseReportScreenContent({
 
   const subtitle = hasDateRange
     ? filters.from_date && filters.to_date
-      ? `${localizedCopy.description} · ${filters.from_date} → ${filters.to_date}`
+      ? `${localizedCopy.description} · ${calendarDateText(filters.from_date)} → ${calendarDateText(filters.to_date)}`
       : `${localizedCopy.description} · ${allPeriodsLabel}`
     : localizedCopy.description;
 
@@ -310,7 +311,7 @@ function BaseReportScreenContent({
                   if (!chartSection?.rows.length) return null;
                   return (
                     <ReportBarChart
-                      title="مخطط ملخص"
+                      title={chartSection.section.title}
                       rows={chartSection.rows}
                       labelKey={definition.chart.labelKey}
                       valueKey={definition.chart.valueKey}
@@ -353,8 +354,25 @@ function BaseReportScreenContent({
         onClose={() => setSaveOpen(false)}
         title="حفظ التقرير والفلاتر"
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => setSaveOpen(false)}
+            />
+            <AppButton
+              title="حفظ"
+              variant="primary"
+              style={{ flex: 1 }}
+              loading={savingPreset}
+              onPress={() => void handleSaveReport()}
+            />
+          </View>
+        }
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput
             label="اسم التقرير المحفوظ *"
             value={savedName}
@@ -365,11 +383,6 @@ function BaseReportScreenContent({
             label="مشاركة التقرير مع الفريق"
             value={savedShared}
             onValueChange={setSavedShared}
-          />
-          <AppButton
-            title="حفظ"
-            loading={savingPreset}
-            onPress={() => void handleSaveReport()}
           />
         </View>
       </AppBottomSheet>

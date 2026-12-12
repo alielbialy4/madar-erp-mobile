@@ -1,22 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { budgetsAPI, type Budget, type BudgetScope, type BudgetStatus } from '@/api/budgets';
-import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
-import { AppButton, AppInput, AppSelect, AppSwipeRow } from '@/components/ui';
+import { AppButton, AppChip, AppIcon, AppInput, AppSelect, AppSwipeRow } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { FinancialRow } from '@/components/madar';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 
 const statusOptions: SelectOption[] = [
   { label: 'كل الحالات', value: 'all' },
@@ -35,6 +36,7 @@ const statusLabel = (status: BudgetStatus) => ({ draft: 'مسودة', active: '�
 const statusTone = (status: BudgetStatus): 'default' | 'success' | 'warning' => status === 'active' ? 'success' : status === 'closed' ? 'default' : 'warning';
 
 export function BudgetsScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -181,27 +183,38 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
         eyebrow: 'التخطيط المالي',
         title: 'الموازنات',
         subtitle: 'خطط سنوية حسب الشركة أو الفرع',
-        stats: [{ label: 'المعروض', value: items.length }],
+        stats: [
+          { label: 'المعروض', value: items.length },
+          { label: 'نشط', value: items.filter((it) => it.status === 'active').length, tone: 'success' },
+        ],
         compact: true,
         actions: canManage ? (
-          <HeroActionChip
-            label="موازنة جديدة"
-            icon="add"
-            variant="primary"
+          <AppButton
+            title="موازنة جديدة"
+            leftIcon="add"
+            size="sm"
             onPress={() => navigation.navigate('BudgetForm', {})}
           />
         ) : undefined,
       }}
+      fab={canManage ? { onPress: () => navigation.navigate('BudgetForm', {}), label: 'موازنة جديدة' } : undefined}
       filters={
-        <View style={{ ...flexRow, gap: spacing.xs }}>
+        <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+          <AppChip label="كل الحالات" active={status === 'all'} onPress={() => setStatus('all')} />
+          <AppChip label="نشط" active={status === 'active'} onPress={() => setStatus(status === 'active' ? 'all' : 'active')} />
+          <AppChip label="مسودة" active={status === 'draft'} onPress={() => setStatus(status === 'draft' ? 'all' : 'draft')} />
+          <AppChip label="مغلق" active={status === 'closed'} onPress={() => setStatus(status === 'closed' ? 'all' : 'closed')} />
+          <AppChip label="الشركة" active={scope === 'company'} onPress={() => setScope(scope === 'company' ? 'all' : 'company')} />
+          <AppChip label="فرع" active={scope === 'branch'} onPress={() => setScope(scope === 'branch' ? 'all' : 'branch')} />
           <AppButton
             title={activeFilterCount > 0 ? `تصفية (${numberText(activeFilterCount)})` : 'تصفية'}
             size="sm"
+            leftIcon="filter-list"
             variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
             onPress={() => setFiltersOpen(true)}
           />
           {activeFilterCount > 0 ? (
-            <AppButton title="مسح" size="sm" variant="secondary" onPress={clearFilters} />
+            <AppButton title="مسح" size="sm" variant="ghost" leftIcon="close" onPress={clearFilters} />
           ) : null}
         </View>
       }
@@ -220,10 +233,32 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
         onEmptyCta={canManage ? () => navigation.navigate('BudgetForm', {}) : undefined}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => {
+          const isActive = item.status === 'active';
+          const isClosed = item.status === 'closed';
           const card = (
             <FinancialRow
+              leading={(
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: radius.md,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isActive ? c.softSuccess : isClosed ? c.surfaceMuted : c.softWarning,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: isActive ? c.softSuccessBorder : isClosed ? c.borderSubtle : c.softWarningBorder,
+                  }}
+                >
+                  <AppIcon
+                    name="insights"
+                    size={18}
+                    color={isActive ? c.success : isClosed ? c.textMuted : c.warning}
+                  />
+                </View>
+              )}
               primary={item.name}
-              secondary={`${item.year} · ${item.scope === 'company' ? 'الشركة' : item.branch?.name || 'فرع'}`}
+              secondary={`${item.year}\u200F · \u200F${item.scope === 'company' ? 'الشركة' : item.branch?.name || 'فرع'}`}
               meta={item.notes || undefined}
               amount={Number(item.annual_total ?? 0)}
               currency="ج.م"
@@ -252,8 +287,14 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
         onClose={() => setFiltersOpen(false)}
         title="تصفية الموازنات"
         size="form"
+        footer={(
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إعادة ضبط" variant="secondary" style={{ flex: 1 }} onPress={clearFilters} />
+            <AppButton title="تطبيق" style={{ flex: 2 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        )}
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           <AppInput label="السنة" value={year} onChangeText={setYear} keyboardType="numeric" />
           <AppSelect
             label="الحالة"
@@ -268,10 +309,6 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
             onChange={(value) => setScope(value as typeof scope)}
           />
           <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="إعادة ضبط" variant="outline" style={{ flex: 1 }} onPress={clearFilters} />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
-          </View>
         </View>
       </AppBottomSheet>
       <ConfirmDialog

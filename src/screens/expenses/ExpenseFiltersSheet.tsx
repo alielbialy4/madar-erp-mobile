@@ -87,8 +87,32 @@ export function ExpenseFiltersSheet({
   const patch = (next: Partial<ExpenseListFilters>) => setDraft((current) => ({ ...current, ...next }));
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="تصفية المصروفات" size="form">
-      <View style={{ gap: spacing.lg, paddingBottom: spacing.md }}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="تصفية المصروفات"
+      subtitle="حدّد الفترة والتصنيف والحالة ومصدر الصرف"
+      size="form"
+      footer={(
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppButton
+            title="مسح"
+            variant="secondary"
+            style={{ flex: 1 }}
+            onPress={() => setDraft({ ...EMPTY_EXPENSE_FILTERS })}
+          />
+          <AppButton
+            title="تطبيق الفلاتر"
+            style={{ flex: 2 }}
+            onPress={() => {
+              onApply(draft);
+              onClose();
+            }}
+          />
+        </View>
+      )}
+    >
+      <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
         <ReportDateRangePicker
           fromDate={draft.from_date}
           toDate={draft.to_date}
@@ -107,55 +131,73 @@ export function ExpenseFiltersSheet({
             onChange={(branch_id) => patch({ branch_id })}
           />
         ) : null}
-        <AppSelect
-          label="التصنيف"
-          value={draft.expense_category_id}
-          options={[
-            { label: 'كل التصنيفات', value: '' },
-            ...categories.map((category) => ({ label: category.name, value: String(category.id) })),
-          ]}
-          onChange={(expense_category_id) => patch({ expense_category_id })}
-        />
-        <AppSelect
-          label="الحالة المالية"
-          value={draft.status}
-          options={[
-            { label: 'كل الحالات', value: '' },
-            { label: 'غير مدفوع', value: 'pending' },
-            { label: 'مدفوع جزئياً', value: 'partially_paid' },
-            { label: 'مدفوع', value: 'paid' },
-            { label: 'ملغي', value: 'cancelled' },
-          ]}
-          onChange={(status) => patch({ status })}
-        />
-        <AppSelect
-          label="مصدر الصرف"
-          value={draft.cash_source}
-          options={[
-            { label: 'كل المصادر', value: '' },
-            { label: 'درج الوردية', value: 'drawer' },
-            { label: 'حساب مالي / خزنة', value: 'vault' },
-          ]}
-          onChange={(cash_source) => patch({ cash_source })}
-        />
-        <AppSelect
-          label="الخزنة"
-          value={draft.vault_id}
-          options={[{ label: 'الكل', value: '' }, ...vaultOptions]}
-          onChange={(vault_id) => patch({ vault_id })}
-        />
-        <AppSelect
-          label="الوردية"
-          value={draft.shift_id}
-          options={[{ label: 'الكل', value: '' }, ...shiftOptions]}
-          onChange={(shift_id) => patch({ shift_id })}
-        />
-        <AppSelect
-          label="المستخدم"
-          value={draft.user_id}
-          options={[{ label: 'الكل', value: '' }, ...userOptions]}
-          onChange={(user_id) => patch({ user_id })}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View style={{ flex: 1, minWidth: 210 }}>
+            <AppSelect
+              label="التصنيف"
+              value={draft.expense_category_id}
+              options={[
+                { label: 'كل التصنيفات', value: '' },
+                ...categories.map((category) => ({ label: category.name, value: String(category.id) })),
+              ]}
+              onChange={(expense_category_id) => patch({ expense_category_id })}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: 210 }}>
+            <AppSelect
+              label="الحالة المالية"
+              value={draft.status}
+              options={[
+                { label: 'كل الحالات', value: '' },
+                { label: 'غير مدفوع', value: 'pending' },
+                { label: 'مدفوع جزئياً', value: 'partially_paid' },
+                { label: 'مدفوع', value: 'paid' },
+                { label: 'ملغي', value: 'cancelled' },
+              ]}
+              onChange={(status) => patch({ status })}
+            />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View style={{ flex: 1, minWidth: 210 }}>
+            <AppSelect
+              label="مصدر الصرف"
+              value={draft.cash_source}
+              options={[
+                { label: 'كل المصادر', value: '' },
+                { label: 'درج الوردية', value: 'drawer' },
+                { label: 'حساب مالي / خزنة', value: 'vault' },
+              ]}
+              onChange={(cash_source) => patch({ cash_source })}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: 210 }}>
+            <AppSelect
+              label="الخزنة"
+              value={draft.vault_id}
+              options={[{ label: 'الكل', value: '' }, ...vaultOptions]}
+              onChange={(vault_id) => patch({ vault_id })}
+            />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View style={{ flex: 1, minWidth: 210 }}>
+            <AppSelect
+              label="الوردية"
+              value={draft.shift_id}
+              options={[{ label: 'الكل', value: '' }, ...shiftOptions]}
+              onChange={(shift_id) => patch({ shift_id })}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: 210 }}>
+            <AppSelect
+              label="المستخدم"
+              value={draft.user_id}
+              options={[{ label: 'الكل', value: '' }, ...userOptions]}
+              onChange={(user_id) => patch({ user_id })}
+            />
+          </View>
+        </View>
         <AppSelect
           label="الترتيب"
           value={draft.sort_option || 'expense_date:desc'}
@@ -177,22 +219,6 @@ export function ExpenseFiltersSheet({
               onChangeText={(max_amount) => patch({ max_amount })}
             />
           </View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <AppButton
-            title="تطبيق الفلاتر"
-            style={{ flex: 1 }}
-            onPress={() => {
-              onApply(draft);
-              onClose();
-            }}
-          />
-          <AppButton
-            title="مسح"
-            variant="secondary"
-            style={{ flex: 1 }}
-            onPress={() => setDraft({ ...EMPTY_EXPENSE_FILTERS })}
-          />
         </View>
       </View>
     </AppBottomSheet>

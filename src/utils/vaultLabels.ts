@@ -121,12 +121,12 @@ export function formatVaultReference(item: Record<string, unknown> | null | unde
   if (!item) return 'بدون مرجع';
   if (typeof item.reference_no === 'string' && item.reference_no.trim()) {
     const trimmedRef = item.reference_no.trim();
-    return UUID_RE.test(trimmedRef) ? `#${trimmedRef.slice(0, 8).toUpperCase()}` : trimmedRef;
+    return UUID_RE.test(trimmedRef) ? `\u2066#${trimmedRef.slice(0, 8).toUpperCase()}\u2069` : `\u2066${trimmedRef}\u2069`;
   }
   const ref = item.reference;
   if (typeof ref === 'string' && ref.trim()) {
     const trimmedRef = ref.trim();
-    return UUID_RE.test(trimmedRef) ? `#${trimmedRef.slice(0, 8).toUpperCase()}` : trimmedRef;
+    return UUID_RE.test(trimmedRef) ? `\u2066#${trimmedRef.slice(0, 8).toUpperCase()}\u2069` : `\u2066${trimmedRef}\u2069`;
   }
   if (ref && typeof ref === 'object') {
     const refObj = ref as Record<string, unknown>;
@@ -140,11 +140,13 @@ export function formatVaultReference(item: Record<string, unknown> | null | unde
     const typeText = vaultReferenceTypeLabel(String(refObj.type ?? item.reference_type ?? ''));
     const idText = compactReferenceId(refObj.id ?? item.reference_id);
     if (typeof label === 'string' && label.trim()) {
-      const cleanLabel = UUID_RE.test(label.trim()) ? `#${label.trim().slice(0, 8).toUpperCase()}` : label.trim();
-      return typeText ? `${typeText} · ${cleanLabel}` : cleanLabel;
+      const cleanLabel = UUID_RE.test(label.trim())
+        ? `\u2066#${label.trim().slice(0, 8).toUpperCase()}\u2069`
+        : `\u2066${label.trim()}\u2069`;
+      return typeText ? `${typeText}\u200F · \u200F${cleanLabel}` : cleanLabel;
     }
     if (typeText && idText) {
-      return `${typeText} · #${idText}`;
+      return `${typeText}\u200F · \u200F\u2066#${idText}\u2069`;
     }
     if (typeText) return typeText;
   }
@@ -153,7 +155,7 @@ export function formatVaultReference(item: Record<string, unknown> | null | unde
   );
   const refId = compactReferenceId(item.reference_id);
   if (refType && refId) {
-    return `${refType} · #${refId}`;
+    return `${refType}\u200F · \u200F\u2066#${refId}\u2069`;
   }
   if (refType) return refType;
   return 'بدون مرجع';

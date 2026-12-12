@@ -84,8 +84,27 @@ export function ShiftFilterSheet({ visible, filters, filterUsers, showBranchFilt
   const patch = (partial: Partial<ShiftListFilters>) => setDraft((f) => ({ ...f, ...partial }));
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="تصفية الورديات" size="form">
-      <View style={{ gap: spacing.lg, paddingBottom: spacing.md }}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="تصفية الورديات"
+      size="form"
+      footer={(
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppButton
+            title="إعادة"
+            variant="secondary"
+            style={{ flex: 1 }}
+            onPress={() => {
+              const reset = createDefaultShiftFilters();
+              setDraft(reset);
+            }}
+          />
+          <AppButton title="تطبيق" style={{ flex: 2 }} onPress={() => { onApply(draft); onClose(); }} />
+        </View>
+      )}
+    >
+      <View style={{ gap: spacing.lg, paddingBottom: spacing.xs }}>
         <ReportDateRangePicker
           fromDate={draft.from_date}
           toDate={draft.to_date}
@@ -141,19 +160,6 @@ export function ShiftFilterSheet({ visible, filters, filterUsers, showBranchFilt
           options={SORT_OPTIONS}
           onChange={(sort_option) => patch({ sort_option: sort_option || 'opened_at:desc' })}
         />
-
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => { onApply(draft); onClose(); }} />
-          <AppButton
-            title="إعادة"
-            variant="secondary"
-            style={{ flex: 1 }}
-            onPress={() => {
-              const reset = createDefaultShiftFilters();
-              setDraft(reset);
-            }}
-          />
-        </View>
       </View>
     </AppBottomSheet>
   );

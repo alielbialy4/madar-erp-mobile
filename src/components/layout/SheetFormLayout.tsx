@@ -7,16 +7,16 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   title?: string;
+  subtitle?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
 };
 
-export function SheetFormLayout({ visible, onClose, title, children, footer }: Props) {
+export function SheetFormLayout({ visible, onClose, title, subtitle, children, footer }: Props) {
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title={title}>
-      <View style={{ gap: spacing.lg, paddingBottom: spacing.md }}>
+    <AppBottomSheet visible={visible} onClose={onClose} title={title} subtitle={subtitle} size="form" footer={footer}>
+      <View style={{ gap: spacing.lg, paddingBottom: spacing.sm }}>
         {children}
-        {footer}
       </View>
     </AppBottomSheet>
   );

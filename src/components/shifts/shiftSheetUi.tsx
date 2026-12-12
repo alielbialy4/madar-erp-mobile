@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
+import { FinancialValue } from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
 import { flexRow, textStart } from '@/constants/layout';
@@ -19,6 +20,14 @@ const KPI_TONE_ICON: Record<KpiTone, string> = {
   info: 'payments',
 };
 
+const MONEY_REGEX = /^([+-]?[\d,]+(?:\.\d+)?)\s*(ج\.م|ر\.س|د\.إ|د\.ك|EGP|SAR|AED|USD|\$)$/i;
+
+function parseMoneyText(raw: string): { amount: string; currency: string } | null {
+  const match = raw.trim().match(MONEY_REGEX);
+  if (!match) return null;
+  return { amount: match[1].replace(/,/g, ''), currency: match[2] };
+}
+
 export function ShiftKpiRow({
   label,
   value,
@@ -29,12 +38,18 @@ export function ShiftKpiRow({
   tone?: KpiTone;
 }) {
   const c = useColors();
+  const parsed = parseMoneyText(value);
   const color =
     tone === 'success' ? c.success : tone === 'warning' ? c.warning : tone === 'danger' ? c.danger : tone === 'info' ? c.info : c.text;
+  const fvTone = tone === 'success' ? 'positive' : tone === 'danger' ? 'negative' : tone === 'info' ? 'accent' : 'default';
   return (
     <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs }}>
       <AppText style={{ ...textStart, color: c.textMuted, fontSize: typography.small, flex: 1 }}>{label}</AppText>
-      <AppText numeric style={{ fontWeight: '800', color, fontFamily: fonts.bold }}>{value}</AppText>
+      {parsed ? (
+        <FinancialValue amount={parsed.amount} currency={parsed.currency} level="inline" tone={fvTone} />
+      ) : (
+        <AppText numeric style={{ fontWeight: '800', color, fontFamily: fonts.bold }}>{value}</AppText>
+      )}
     </View>
   );
 }
@@ -50,6 +65,7 @@ export function ShiftKpiTile({
 }) {
   const c = useColors();
   const styles = useMemo(() => createKpiStyles(c), [c]);
+  const parsed = parseMoneyText(value);
   const toneFg =
     tone === 'success'
       ? c.success
@@ -60,6 +76,7 @@ export function ShiftKpiTile({
           : tone === 'info'
             ? c.info
             : c.text;
+  const fvTone = tone === 'success' ? 'positive' : tone === 'danger' ? 'negative' : tone === 'info' ? 'accent' : 'default';
   return (
     <View style={[styles.kpiTile, { backgroundColor: c.surface, borderColor: c.border }]}>
       <View style={[styles.kpiIcon, { backgroundColor: c.surfaceMuted }]}>
@@ -68,9 +85,13 @@ export function ShiftKpiTile({
       <AppText style={[styles.kpiLabel, { color: c.textMuted }]} numberOfLines={1}>
         {label}
       </AppText>
-      <AppText numeric style={[styles.kpiValue, { color: toneFg }]} numberOfLines={1}>
-        {value}
-      </AppText>
+      {parsed ? (
+        <FinancialValue amount={parsed.amount} currency={parsed.currency} level="value" align="start" tone={fvTone} />
+      ) : (
+        <AppText numeric style={[styles.kpiValue, { color: toneFg }]} numberOfLines={1}>
+          {value}
+        </AppText>
+      )}
     </View>
   );
 }
@@ -101,6 +122,7 @@ export function ShiftHighlightCard({
 }) {
   const c = useColors();
   const styles = useMemo(() => createHighlightStyles(c), [c]);
+  const parsed = parseMoneyText(value);
   return (
     <View style={styles.highlight}>
       <View style={styles.highlightIcon}>
@@ -108,7 +130,11 @@ export function ShiftHighlightCard({
       </View>
       <View style={styles.highlightText}>
         <AppText style={styles.highlightLabel}>{label}</AppText>
-        <AppText numeric style={styles.highlightValue}>{value}</AppText>
+        {parsed ? (
+          <FinancialValue amount={parsed.amount} currency={parsed.currency} level="large" align="start" />
+        ) : (
+          <AppText numeric style={styles.highlightValue}>{value}</AppText>
+        )}
       </View>
     </View>
   );
@@ -163,8 +189,9 @@ export function ShiftSheetFooter({ children }: { children: React.ReactNode }) {
 function createKpiStyles(c: AppColors) {
   return StyleSheet.create({
     kpiTile: {
-      flex: 1,
-      minWidth: 140,
+      flexGrow: 1,
+      flexBasis: '45%',
+      minWidth: 160,
       borderRadius: radius.md,
       borderWidth: StyleSheet.hairlineWidth,
       padding: spacing.md,

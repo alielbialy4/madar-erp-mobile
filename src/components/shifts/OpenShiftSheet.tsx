@@ -268,9 +268,39 @@ export function OpenShiftSheet({
       visible={visible}
       onClose={onClose}
       title={sheetTitle}
+      size="form"
       dismissable={!isRequired}
+      footer={isRequired ? (
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <AppButton
+            title="خروج من POS"
+            variant="ghost"
+            onPress={onExitPos}
+            disabled={submitting || !onExitPos}
+            style={{ flex: 1 }}
+          />
+          <AppButton
+            title="فتح الوردية"
+            loading={submitting}
+            disabled={submitDisabled}
+            onPress={() => void handleOpen()}
+            style={{ flex: 2 }}
+          />
+        </View>
+      ) : (
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={submitting} style={{ flex: 1 }} />
+          <AppButton
+            title="فتح الوردية"
+            loading={submitting}
+            disabled={submitDisabled}
+            onPress={() => void handleOpen()}
+            style={{ flex: 2 }}
+          />
+        </View>
+      )}
     >
-      <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
         <AppText style={textStart}>{sheetDescription}</AppText>
 
         {!branchId ? (
@@ -371,32 +401,6 @@ export function OpenShiftSheet({
         ) : null}
 
         {errorMsg ? <AppText style={{ ...textStart, color: c.danger, fontWeight: '700' }}>{errorMsg}</AppText> : null}
-
-        {isRequired ? (
-          <View style={{ ...flexRow, gap: spacing.sm, marginTop: spacing.xs }}>
-            <AppButton
-              title="خروج من POS"
-              variant="ghost"
-              onPress={onExitPos}
-              disabled={submitting || !onExitPos}
-              style={{ flex: 1 }}
-            />
-            <AppButton
-              title="فتح الوردية"
-              loading={submitting}
-              disabled={submitDisabled}
-              onPress={() => void handleOpen()}
-              style={{ flex: 1 }}
-            />
-          </View>
-        ) : (
-          <AppButton
-            title="فتح الوردية"
-            loading={submitting}
-            disabled={submitDisabled}
-            onPress={() => void handleOpen()}
-          />
-        )}
       </View>
     </AppBottomSheet>
   );

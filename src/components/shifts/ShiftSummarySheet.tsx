@@ -99,6 +99,12 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
       title="ملخص الوردية"
       subtitle="نظرة سريعة على أداء الوردية الحالية"
       size="form"
+      footer={data ? (
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <AppButton title="طباعة التقرير" variant="secondary" leftIcon="print" loading={printing} style={{ flex: 1 }} onPress={() => void handlePrint()} />
+          <AppButton title="إغلاق" style={{ flex: 1 }} onPress={onClose} />
+        </View>
+      ) : undefined}
     >
       {!shiftId ? (
         <AppText style={textStart}>لا توجد وردية محددة.</AppText>
@@ -115,7 +121,7 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
             />
             {data.shift.branch?.name ? <AppBadge label={data.shift.branch.name} tone="info" /> : null}
             {data.shift.shift_no != null ? (
-              <AppBadge label={`وردية #${data.shift.shift_no}`} tone="neutral" />
+              <AppBadge label={`وردية \u2066#${data.shift.shift_no}\u2069`} tone="neutral" />
             ) : null}
           </View>
 
@@ -348,11 +354,6 @@ export function ShiftSummarySheet({ visible, shiftId, branchId, onClose }: Props
               </>
             ) : null}
           </ShiftSectionCard>
-
-          <ShiftSheetFooter>
-            <AppButton title="طباعة التقرير" variant="secondary" loading={printing} style={{ flex: 1 }} onPress={() => void handlePrint()} />
-            <AppButton title="إغلاق" style={{ flex: 1 }} onPress={onClose} />
-          </ShiftSheetFooter>
         </View>
       ) : null}
     </AppBottomSheet>

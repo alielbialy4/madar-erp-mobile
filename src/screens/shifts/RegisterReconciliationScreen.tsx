@@ -2,17 +2,20 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { posRegistersAPI, type RegisterReconciliationAdjustment } from '@/api/posRegisters';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBanner, useToast } from '@/components/feedback';
+import { AppBanner, AppEmptyState, useToast } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppInput, AppText as Text } from '@/components/ui';
-import { MadarSection } from '@/components/madar';
+import { AppButton, AppIcon, AppInput, AppText as Text } from '@/components/ui';
+import { FinancialValue, MadarSurface, MetricBlock } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { normalizeApiError } from '@/utils/errors';
-import { money, numberText } from '@/utils/format';
+import { numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
-import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 
 function reviewStatusLabel(status?: string | null): string {
   switch (status) {
@@ -34,6 +37,7 @@ function directionLabel(direction?: string | null): string {
 }
 
 export function RegisterReconciliationScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const activeBranch = useBranchStore((state) => state.activeBranch);
@@ -115,60 +119,126 @@ export function RegisterReconciliationScreen({ navigation }: { navigation: any }
       onRefresh={() => void load()}
       refreshing={loading}
       hero={{
-        eyebrow: 'الورديات',
+        eyebrow: activeBranch?.name ?? 'الورديات',
         title: 'مراجعة الفروقات',
-        subtitle: `${numberText(openCount)} تسوية مفتوحة`,
+        subtitle: `${numberText(openCount)} تسوية مفتوحة بانتظار الاعتماد`,
+        stats: [
+          { label: 'تسويات مفتوحة', value: numberText(openCount), tone: openCount > 0 ? 'warning' : 'success' },
+        ],
+        actions: (
+          <AppButton
+            title="لوحة الأدراج"
+            variant="secondary"
+            size="sm"
+            leftIcon="point-of-sale"
+            onPress={() => navigation.navigate('RegisterManagerDashboard')}
+          />
+        ),
         compact: true,
       }}
     >
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {!loading && items.length === 0 ? (
-          <AppBanner tone="success" message="لا توجد تسويات مزامنة متأخرة بحاجة لمراجعة." />
+          <View style={{ gap: spacing.md }}>
+            <AppBanner tone="success" message="لا توجد تسويات مزامنة متأخرة بحاجة لمراجعة." />
+            <MadarSurface>
+              <AppEmptyState
+                icon="fact-check"
+                title="سجل الأدراج مطابق"
+                message="لا توجد فروقات مزامنة متأخرة معلقة على جلسات هذا الفرع."
+              />
+            </MadarSurface>
+          </View>
         ) : null}
 
         {items.map((item) => {
           const shortage = Number(item.shortage ?? 0);
           const overage = Number(item.overage ?? 0);
+          const isCredit = item.direction === 'in' || item.direction === 'credit';
           return (
-            <MadarSection
-              key={item.id}
-              title={item.register?.code ? `درج ${item.register.code}` : 'درج'}
-              action={<AppBadge label={reviewStatusLabel(item.review_status)} tone="warning" />}
-            >
-              <View style={{ gap: spacing.sm }}>
-                <Text>
-                  {item.cashier?.name ? `${item.cashier.name} · ` : ''}
-                  {directionLabel(item.direction)} {money(item.amount)}
-                  {item.reason ? ` — ${item.reason}` : ''}
-                </Text>
-                <View style={styles.metaRow}>
-                  {item.expected_cash != null ? <AppBadge label={`متوقع ${money(item.expected_cash)}`} tone="neutral" /> : null}
-                  {item.counted_cash != null ? <AppBadge label={`معدود ${money(item.counted_cash)}`} tone="neutral" /> : null}
-                  {shortage > 0 ? <AppBadge label={`عجز ${money(shortage)}`} tone="danger" /> : null}
-                  {overage > 0 ? <AppBadge label={`زيادة ${money(overage)}`} tone="warning" /> : null}
+            <MadarSurface key={item.id} style={{ gap: spacing.md }}>
+              <View style={styles.cardHeader}>
+                <View style={styles.headerLeft}>
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: shortage > 0 ? c.softDanger : c.softWarning,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: shortage > 0 ? c.softDangerBorder : c.softWarningBorder,
+                    }}
+                  >
+                    <AppIcon name="fact-check" size={20} color={shortage > 0 ? c.danger : c.warning} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.cardTitle, { color: c.text }]}>
+                      {item.register?.code ? `درج \u2066${item.register.code}\u2069` : 'درج نقطة بيع'}
+                    </Text>
+                    <Text style={[styles.cardSubtitle, { color: c.textMuted }]}>
+                      {[
+                        item.cashier?.name ? `الكاشير: ${item.cashier.name}` : null,
+                        directionLabel(item.direction),
+                        item.reason || null,
+                      ].filter(Boolean).join('\u200F · \u200F')}
+                    </Text>
+                  </View>
                 </View>
+                <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
+                  <FinancialValue amount={item.amount} currency="ج.م" level="inline" tone={isCredit ? 'positive' : 'negative'} />
+                  <AppBadge label={reviewStatusLabel(item.review_status)} tone="warning" />
+                </View>
+              </View>
+
+              <View style={styles.kpiRow}>
+                {item.expected_cash != null ? (
+                  <MetricBlock label="المتوقع" value={Number(item.expected_cash)} currency="ج.م" level="C" style={styles.kpiTile} />
+                ) : null}
+                {item.counted_cash != null ? (
+                  <MetricBlock label="المعدود" value={Number(item.counted_cash)} currency="ج.م" level="C" style={styles.kpiTile} />
+                ) : null}
+                {shortage > 0 ? (
+                  <MetricBlock label="العجز" value={shortage} currency="ج.م" level="C" tone="negative" style={styles.kpiTile} />
+                ) : null}
+                {overage > 0 ? (
+                  <MetricBlock label="الزيادة" value={overage} currency="ج.م" level="C" tone="warning" style={styles.kpiTile} />
+                ) : null}
+              </View>
+
+              <AppInput
+                label="ملاحظة المراجعة *"
+                value={notes[item.id] ?? ''}
+                onChangeText={(v) => setNotes((prev) => ({ ...prev, [item.id]: v }))}
+                placeholder="اكتب سبب القرار أو ملاحظة المراجعة (3 أحرف على الأقل)"
+                multiline
+              />
+
+              <View style={styles.actionRow}>
                 <AppButton
                   title="عرض الجلسة"
-                  variant="outline"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon="open-in-new"
                   onPress={() => navigation.navigate('RegisterSessionDetail', { id: item.register_session_id })}
-                />
-                <AppInput
-                  label="ملاحظة المراجعة"
-                  value={notes[item.id] ?? ''}
-                  onChangeText={(v) => setNotes((prev) => ({ ...prev, [item.id]: v }))}
-                  placeholder="سبب القرار أو ملاحظة"
-                  multiline
                 />
                 {canResolve ? (
                   <AppButton
                     title="اعتماد المراجعة"
+                    size="sm"
+                    leftIcon="check-circle"
                     onPress={() => void resolve(item)}
                     loading={resolvingId === item.id}
                     disabled={(resolvingId !== null && resolvingId !== item.id) || (notes[item.id] ?? '').trim().length < 3}
                   />
                 ) : null}
               </View>
-            </MadarSection>
+            </MadarSurface>
           );
         })}
       </ScrollView>
@@ -177,5 +247,37 @@ export function RegisterReconciliationScreen({ navigation }: { navigation: any }
 }
 
 const styles = StyleSheet.create({
-  metaRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
+  scrollContent: {
+    maxWidth: 1120,
+    width: '100%',
+    alignSelf: 'center',
+    gap: spacing.md,
+    paddingBottom: spacing.xxl,
+  },
+  cardHeader: {
+    ...flexRow,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  headerLeft: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+  },
+  cardTitle: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontSize: typography.entityTitle,
+  },
+  cardSubtitle: {
+    ...textStart,
+    fontFamily: fonts.regular,
+    fontSize: typography.small,
+  },
+  kpiRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+  kpiTile: { flex: 1, minWidth: 145 },
+  actionRow: { ...flexRow, flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm },
 });

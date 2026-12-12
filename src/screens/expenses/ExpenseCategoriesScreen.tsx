@@ -1,19 +1,20 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { expensesAPI } from '@/api/expenses';
 import { ListScreenLayout, SheetFormLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import { AppBanner, AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppButton, AppInput, AppPicker, AppSegmentedControl } from '@/components/ui';
+import { AppButton, AppIcon, AppInput, AppPicker, AppSegmentedControl } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { DenseRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { normalizeApiError } from '@/utils/errors';
 import { isSystemPayrollCategory } from '@/utils/expenseCategories';
 import type { ExpenseCategory } from '@/types/expenses';
@@ -37,7 +38,19 @@ const emptyForm = (): FormState => ({
   is_active: true,
 });
 
+function formatCategorySecondary(item: ExpenseCategory): string {
+  if (isSystemPayrollCategory(item)) {
+    return 'فئة نظامية من مسير الرواتب — لا تُستخدم للمصروف اليدوي';
+  }
+  const desc = item.description?.trim();
+  if (desc) {
+    return /^[\x00-\x7F]+$/.test(desc) ? `\u2066${desc}\u2069` : desc;
+  }
+  return item.is_labor ? 'يدخل ضمن تكلفة العمالة التشغيلية' : 'تصنيف مصروف تشغيلي';
+}
+
 export function ExpenseCategoriesScreen({ navigation }: Props) {
+  const c = useColors();
   const toast = useToast();
   const { can } = usePermissions();
   const activeBranch = useBranchStore((state) => state.activeBranch);
@@ -198,6 +211,14 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
             { label: 'نشط', value: data.filter((item) => item.is_active !== false).length, tone: 'success' },
             { label: 'عمالة', value: data.filter((item) => item.is_labor).length },
           ],
+          actions: (
+            <AppButton
+              title="تصنيف جديد"
+              leftIcon="add"
+              size="sm"
+              onPress={openCreate}
+            />
+          ),
           compact: true,
         }}
         fab={{ onPress: openCreate, label: 'تصنيف جديد' }}
@@ -212,24 +233,44 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
           emptyCtaLabel="إنشاء أول تصنيف"
           onEmptyCta={openCreate}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <DenseRow
-              primary={item.name}
-              secondary={
-                isSystemPayrollCategory(item)
-                  ? 'فئة نظامية من مسير الرواتب — لا تُستخدم للمصروف اليدوي'
-                  : (item.description?.trim() || (item.is_labor ? 'يدخل ضمن تكلفة العمالة التشغيلية' : 'تصنيف مصروف تشغيلي'))
-              }
-              meta={item.branch_id ? item.branch?.name ?? 'خاص بفرع' : 'عام لكل الفروع'}
-              status={
-                <AppBadge
-                  label={isSystemPayrollCategory(item) ? 'نظامي' : item.is_active === false ? 'متوقف' : item.is_labor ? 'عمالة' : 'نشط'}
-                  tone={isSystemPayrollCategory(item) ? 'info' : item.is_active === false ? 'danger' : item.is_labor ? 'info' : 'success'}
-                />
-              }
-              onPress={() => openEdit(item)}
-            />
-          )}
+          renderItem={({ item }) => {
+            const isSystem = isSystemPayrollCategory(item);
+            const isInactive = item.is_active === false;
+            return (
+              <DenseRow
+                leading={(
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isSystem ? c.softInfo : isInactive ? c.softDanger : item.is_labor ? c.softInfo : c.softSuccess,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: isSystem ? c.softInfoBorder : isInactive ? c.softDangerBorder : item.is_labor ? c.softInfoBorder : c.softSuccessBorder,
+                    }}
+                  >
+                    <AppIcon
+                      name={isSystem ? 'lock-outline' : item.is_labor ? 'work-outline' : 'category'}
+                      size={18}
+                      color={isSystem ? c.info : isInactive ? c.danger : item.is_labor ? c.info : c.success}
+                    />
+                  </View>
+                )}
+                primary={item.name}
+                secondary={formatCategorySecondary(item)}
+                meta={item.branch_id ? item.branch?.name ?? 'خاص بفرع' : 'عام لكل الفروع'}
+                status={
+                  <AppBadge
+                    label={isSystem ? 'نظامي' : isInactive ? 'متوقف' : item.is_labor ? 'عمالة' : 'نشط'}
+                    tone={isSystem ? 'info' : isInactive ? 'danger' : item.is_labor ? 'info' : 'success'}
+                  />
+                }
+                onPress={() => openEdit(item)}
+              />
+            );
+          }}
         />
       </ListScreenLayout>
 
@@ -237,6 +278,21 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
         visible={formOpen}
         onClose={() => { if (!saving) setFormOpen(false); }}
         title={editing ? 'تعديل التصنيف' : 'تصنيف مصروف جديد'}
+        footer={(
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {editing ? (
+              <AppButton title="حذف" variant="dangerGhost" onPress={() => setDeleteTarget(editing)} disabled={saving || !isOnline} />
+            ) : null}
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setFormOpen(false)} disabled={saving} />
+            <AppButton
+              title={editing ? 'حفظ التعديل' : 'إنشاء التصنيف'}
+              onPress={() => void save()}
+              loading={saving}
+              disabled={!isOnline || !form.name.trim()}
+              style={{ flex: 2 }}
+            />
+          </View>
+        )}
       >
         <View style={{ gap: spacing.lg }}>
           {!isOnline ? <AppBanner tone="warning" message="لا يمكن تعديل دليل التصنيفات أثناء عدم الاتصال." /> : null}
@@ -267,10 +323,6 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
               onValueChange={(is_active) => setForm((current) => ({ ...current, is_active }))}
             />
           </FormSection>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <AppButton title={editing ? 'حفظ التعديل' : 'إنشاء التصنيف'} onPress={() => void save()} loading={saving} disabled={!isOnline || !form.name.trim()} style={{ flex: 1 }} />
-            {editing ? <AppButton title="حذف" variant="dangerGhost" onPress={() => setDeleteTarget(editing)} disabled={saving || !isOnline} /> : null}
-          </View>
         </View>
       </SheetFormLayout>
 

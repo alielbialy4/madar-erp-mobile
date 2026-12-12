@@ -1,18 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { budgetsAPI, type Budget, type BudgetScope, type BudgetSection } from '@/api/budgets';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { budgetsAPI, type Budget, type BudgetScope, type BudgetSection, type BudgetStatus } from '@/api/budgets';
 import { FormSection } from '@/components/forms';
-import { AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { FormScreenLayout } from '@/components/layout';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppAmountInput, AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText } from '@/components/ui/AppText';
+import { MetricBlock } from '@/components/madar';
 import type { SelectOption } from '@/components/ui/AppSelect';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { money } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
 import { BUDGET_MONTHS, budgetGridToLines, budgetGridTotal, linesToBudgetGrid, type BudgetGridRow } from '@/utils/budgets';
 
@@ -25,9 +30,18 @@ const sectionLabel: Record<BudgetSection, string> = { revenue: 'الإيرادا
 type FormState = { name: string; year: string; scope: BudgetScope; branchId: string; notes: string };
 const emptyForm = (): FormState => ({ name: '', year: String(new Date().getFullYear()), scope: 'company', branchId: '', notes: '' });
 
+const budgetStatusMeta = (status?: BudgetStatus): { label: string; tone: 'default' | 'success' | 'warning' } => {
+  if (!status) return { label: 'موازنة جديدة', tone: 'warning' };
+  if (status === 'active') return { label: 'نشط', tone: 'success' };
+  if (status === 'closed') return { label: 'مغلق', tone: 'default' };
+  return { label: 'مسودة', tone: 'warning' };
+};
+
 export function BudgetFormScreen({ navigation, route }: { navigation: any; route: any }) {
   const id = route.params?.id as string | undefined;
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const wideRow = width >= 640;
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -199,24 +213,32 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
 
   const revenue = budgetGridTotal(grid, 'revenue');
   const expenses = budgetGridTotal(grid) - revenue;
+  const netPlan = revenue - expenses;
   return (
     <FormScreenLayout
       title={budget ? 'تعديل موازنة' : 'موازنة جديدة'}
       subtitle={budget?.status === 'closed' ? 'الموازنة مغلقة للعرض فقط' : undefined}
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      cancelLabel="إلغاء"
       onSave={editable || !budget ? () => void save() : undefined}
       saveLabel={budget ? 'حفظ التعديلات' : 'إنشاء الموازنة'}
       saveLoading={busy}
       onDelete={canManage && budget && budget.status !== 'active' ? () => setDeleteVisible(true) : undefined}
       deleteLabel="حذف"
-      heroTitle={budget?.name || form.name || 'موازنة'}
-      heroSubtitle={budget ? `${budget.year} • ${budget.scope === 'company' ? 'الشركة' : budget.branch?.name || 'فرع'}` : 'إعداد موازنة سنوية'}
-      heroAmount={budget ? `الإجمالي: ${Number(budget.annual_total ?? revenue + expenses).toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined}
+      heroTitle={budget?.name || form.name || 'موازنة جديدة'}
+      heroSubtitle={budget ? `${budget.year}\u200F · \u200F${budget.scope === 'company' ? 'الشركة' : budget.branch?.name || 'فرع'}` : 'إعداد موازنة سنوية'}
+      heroBadge={(() => {
+        const meta = budgetStatusMeta(budget?.status);
+        return <AppBadge label={meta.label} tone={meta.tone} />;
+      })()}
+      heroAmount={budget ? money(Number(budget.annual_total ?? revenue + expenses)) : undefined}
       actions={budget && canManage ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
           {budget.status !== 'active' && budget.status !== 'closed' ? (
             <AppButton
               title="تفعيل الموازنة"
+              leftIcon="check-circle"
               size="sm"
               loading={busy}
               onPress={() => setLifecycleConfirm('activate')}
@@ -226,39 +248,86 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
             <AppButton
               title="إغلاق الموازنة"
               variant="secondary"
+              leftIcon="lock"
               size="sm"
               loading={busy}
               onPress={() => setLifecycleConfirm('close')}
             />
           ) : null}
-          {budget.status !== 'closed' ? <AppButton title="تعبئة من الفعلي" variant="outline" size="sm" loading={busy} onPress={() => void runAction('seed')} /> : null}
-          {budget.status !== 'closed' ? <AppButton title="مزامنة التصنيفات" variant="outline" size="sm" loading={busy} onPress={() => void runAction('sync')} /> : null}
-          <AppButton title="نسخ للسنة التالية" variant="outline" size="sm" loading={busy} onPress={() => void runAction('clone')} />
+          {budget.status !== 'closed' ? (
+            <AppButton title="تعبئة من الفعلي" variant="secondary" leftIcon="auto-fix-high" size="sm" loading={busy} onPress={() => void runAction('seed')} />
+          ) : null}
+          {budget.status !== 'closed' ? (
+            <AppButton title="مزامنة التصنيفات" variant="secondary" leftIcon="sync" size="sm" loading={busy} onPress={() => void runAction('sync')} />
+          ) : null}
+          <AppButton title="نسخ للسنة التالية" variant="secondary" leftIcon="content-copy" size="sm" loading={busy} onPress={() => void runAction('clone')} />
         </View>
       ) : undefined}
     >
-      {error ? <AppText style={{ color: c.danger }}>{error}</AppText> : null}
+      {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
       <FormSection title="بيانات الموازنة" subtitle="تحديد النطاق المالي والسنة المستهدفة" icon="account-balance-wallet">
-        <AppInput label="اسم الموازنة" value={form.name} onChangeText={(value) => patch({ name: value })} required editable={!budget || editable} />
-        <AppInput label="السنة" value={form.year} onChangeText={(value) => patch({ year: value })} keyboardType="numeric" required editable={!budget} />
-        <AppSelect label="النطاق" value={form.scope} options={scopeOptions} disabled={Boolean(budget)} onChange={(value) => patch({ scope: value as BudgetScope })} />
-        {form.scope === 'branch' ? <AppSelect label="الفرع" value={form.branchId} options={branchOptions} disabled={Boolean(budget)} onChange={(value) => patch({ branchId: value })} required /> : null}
+        <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppInput label="اسم الموازنة" value={form.name} onChangeText={(value) => patch({ name: value })} required editable={!budget || editable} />
+          </View>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppInput label="السنة" value={form.year} onChangeText={(value) => patch({ year: value })} keyboardType="numeric" required editable={!budget} />
+          </View>
+        </View>
+        <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppSelect label="النطاق" value={form.scope} options={scopeOptions} disabled={Boolean(budget)} onChange={(value) => patch({ scope: value as BudgetScope })} />
+          </View>
+          {form.scope === 'branch' ? (
+            <View style={wideRow ? styles.col : undefined}>
+              <AppSelect label="الفرع" value={form.branchId} options={branchOptions} disabled={Boolean(budget)} onChange={(value) => patch({ branchId: value })} required />
+            </View>
+          ) : null}
+        </View>
         <AppInput label="ملاحظات" value={form.notes} onChangeText={(value) => patch({ notes: value })} multiline numberOfLines={3} editable={!budget || editable} />
       </FormSection>
       {budget ? (
         <>
-          <FormSection title="ملخص سنوي" icon="insights">
-            <AppText>الإيرادات المخططة: {revenue.toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
-            <AppText>المصروفات المخططة: {expenses.toLocaleString('ar-EG-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</AppText>
+          <FormSection title="ملخص سنوي" subtitle="مقارنة الإيرادات والمصروفات المخططة لكامل السنة" icon="insights">
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <MetricBlock label="الإيرادات المخططة" value={revenue} currency="ج.م" level="B" tone="positive" style={{ flex: 1, minWidth: 160 }} />
+              <MetricBlock label="المصروفات المخططة" value={expenses} currency="ج.م" level="B" tone="negative" style={{ flex: 1, minWidth: 160 }} />
+              <MetricBlock
+                label="صافي الموازنة"
+                value={netPlan}
+                currency="ج.م"
+                level="B"
+                tone={netPlan >= 0 ? 'positive' : 'negative'}
+                style={{ flex: 1, minWidth: 160 }}
+              />
+            </View>
           </FormSection>
           <FormSection title="خطوط الموازنة الشهرية" subtitle="اختر الشهر لتعديل التقديرات المالية لكل بند" icon="calendar-month">
             <AppSelect label="الشهر" value={String(month)} options={monthOptions} onChange={(value) => setMonth(Number(value))} />
-            {grid.length === 0 ? <AppText>لا توجد بنود بعد. استخدم «مزامنة التصنيفات» أو «تعبئة من الفعلي» لإنشاء البنود تلقائياً.</AppText> : null}
+            {grid.length === 0 ? (
+              <AppBanner tone="info" message="لا توجد بنود بعد. استخدم «مزامنة التصنيفات» أو «تعبئة من الفعلي» لإنشاء البنود تلقائياً." />
+            ) : null}
             {grid.map((row) => (
-              <View key={row.key} style={{ gap: spacing.sm }}>
-                <AppText>{row.label}</AppText>
-                {row.section === 'labor' || row.section === 'opex' ? <AppSelect label="القسم" value={row.section} options={sectionOptions} onChange={(value) => patchLine(row.key, { section: value as BudgetSection })} /> : <AppText>{sectionLabel[row.section]}</AppText>}
-                <AppInput label={`قيمة ${monthLabels[month - 1]}`} value={String(row.amounts[month] ?? 0)} onChangeText={(value) => patchAmount(row.key, value)} keyboardType="decimal-pad" editable={editable} />
+              <View key={row.key} style={[styles.lineCard, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
+                <View style={styles.lineHeading}>
+                  <AppText style={[styles.lineLabel, { color: c.text }]}>{row.label}</AppText>
+                  <AppBadge label={sectionLabel[row.section]} tone={row.section === 'revenue' ? 'success' : row.section === 'labor' ? 'info' : 'warning'} />
+                </View>
+                <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+                  {row.section === 'labor' || row.section === 'opex' ? (
+                    <View style={wideRow ? styles.col : undefined}>
+                      <AppSelect label="القسم" value={row.section} options={sectionOptions} onChange={(value) => patchLine(row.key, { section: value as BudgetSection })} disabled={!editable} />
+                    </View>
+                  ) : null}
+                  <View style={wideRow ? styles.col : undefined}>
+                    <AppAmountInput
+                      label={`قيمة ${monthLabels[month - 1]}`}
+                      value={String(row.amounts[month] ?? 0)}
+                      onChangeText={(value) => patchAmount(row.key, value)}
+                      editable={editable}
+                    />
+                  </View>
+                </View>
               </View>
             ))}
           </FormSection>
@@ -281,3 +350,28 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  twoColRow: { ...flexRow, gap: spacing.md },
+  oneColRow: { gap: spacing.md },
+  col: { flex: 1 },
+  lineCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  lineHeading: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  lineLabel: {
+    ...textStart,
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontSize: typography.body,
+  },
+});

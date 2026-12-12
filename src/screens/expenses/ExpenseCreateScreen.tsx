@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { expensesAPI } from '@/api/expenses';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
@@ -8,6 +8,7 @@ import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import {
   AppAmountInput,
+  AppBadge,
   AppButton,
   AppDatePicker,
   AppInput,
@@ -16,6 +17,7 @@ import {
   AppText,
 } from '@/components/ui';
 import { AppBanner, AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
+import { FinancialValue } from '@/components/madar';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -49,6 +51,8 @@ function paymentSourceOption(source: PaymentSource) {
 
 export function ExpenseCreateScreen({ navigation }: Props) {
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const wideRow = width >= 640;
   const toast = useToast();
   const { can } = usePermissions();
   const activeBranch = useBranchStore((state) => state.activeBranch);
@@ -257,23 +261,33 @@ export function ExpenseCreateScreen({ navigation }: Props) {
       ? 'سيُخصم المبلغ من درج الوردية المفتوحة.'
       : `سيُوزع الدفع على ${additionalLines.length + 1} حساب مالي.`;
 
+  const submitDisabled =
+    !isOnline ||
+    !categoryId ||
+    !amount ||
+    (paymentState === 'paid' && cashSource === 'vault' && !splitValidation.ok) ||
+    (paymentState === 'paid' && cashSource === 'drawer' && needsRegisterSession && drawerBlocked);
+
   return (
     <FormScreenLayout
       title="مصروف جديد"
       subtitle="افصل الالتزام عن الدفع وحدد مصدر الحركة بدقة"
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      cancelLabel="إلغاء"
+      onSave={() => setConfirmVisible(true)}
+      saveLabel={paymentState === 'paid' ? 'مراجعة وتسجيل' : 'تسجيل كمستحق'}
+      saveLoading={submitting}
+      saveDisabled={submitDisabled}
       heroTitle={categoryId ? categories.find((category) => String(category.id) === categoryId)?.name : 'مصروف تشغيلي'}
       heroSubtitle={paymentState === 'paid' ? 'تسجيل المصروف والدفع معاً' : 'تسجيل التزام للدفع لاحقاً'}
-      heroAmount={money(Number(amount) || 0)}
-      footer={(
-        <AppButton
-          title={paymentState === 'paid' ? `مراجعة وتسجيل — ${money(Number(amount) || 0)}` : `تسجيل كمستحق — ${money(Number(amount) || 0)}`}
-          onPress={() => setConfirmVisible(true)}
-          loading={submitting}
-          disabled={!isOnline || !categoryId || !amount || (paymentState === 'paid' && cashSource === 'vault' && !splitValidation.ok) || (paymentState === 'paid' && cashSource === 'drawer' && needsRegisterSession && drawerBlocked)}
-          fullWidth
+      heroBadge={(
+        <AppBadge
+          label={paymentState === 'paid' ? 'دفع فوري' : 'التزام مستحق'}
+          tone={paymentState === 'paid' ? 'success' : 'warning'}
         />
       )}
+      heroAmount={money(Number(amount) || 0)}
     >
       {!isOnline ? (
         <AppBanner
@@ -295,21 +309,33 @@ export function ExpenseCreateScreen({ navigation }: Props) {
             onChange={changeBranch}
           />
         ) : null}
-        <AppPicker
-          label="التصنيف"
-          value={categoryId}
-          options={categories.map((category) => ({ label: category.name, value: String(category.id) }))}
-          onChange={setCategoryId}
-          placeholder={categoriesLoading ? 'جاري تحميل التصنيفات...' : 'اختر التصنيف'}
-          required
-        />
+        <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppPicker
+              label="التصنيف"
+              value={categoryId}
+              options={categories.map((category) => ({ label: category.name, value: String(category.id) }))}
+              onChange={setCategoryId}
+              placeholder={categoriesLoading ? 'جاري تحميل التصنيفات...' : 'اختر التصنيف'}
+              required
+            />
+          </View>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppAmountInput label="مبلغ المصروف" value={amount} onChangeText={setAmount} required />
+          </View>
+        </View>
         {!categoriesLoading && categories.length === 0 ? (
           <AppBanner tone="warning" message="لا توجد تصنيفات نشطة في هذا النطاق. أنشئ تصنيفاً أو غيّر الفرع." />
         ) : null}
-        <AppAmountInput label="مبلغ المصروف" value={amount} onChangeText={setAmount} required />
-        <AppDatePicker label="تاريخ المصروف" value={expenseDate} onChange={setExpenseDate} />
+        <View style={wideRow ? styles.twoColRow : styles.oneColRow}>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppDatePicker label="تاريخ المصروف" value={expenseDate} onChange={setExpenseDate} />
+          </View>
+          <View style={wideRow ? styles.col : undefined}>
+            <AppInput label="رقم المرجع" value={reference} onChangeText={setReference} placeholder="فاتورة أو إيصال أو مرجع خارجي" />
+          </View>
+        </View>
         <AppInput label="الوصف" value={description} onChangeText={setDescription} placeholder="ما سبب هذا المصروف؟" multiline />
-        <AppInput label="رقم المرجع" value={reference} onChangeText={setReference} placeholder="فاتورة أو إيصال أو مرجع خارجي" />
         <AppInput label="ملاحظات داخلية" value={notes} onChangeText={setNotes} multiline />
       </FormSection>
 
@@ -383,7 +409,7 @@ export function ExpenseCreateScreen({ navigation }: Props) {
                       <AppText style={[styles.allocationTitle, { color: c.text }]}>{selectedPrimary.name}</AppText>
                       <AppText style={[styles.allocationMeta, { color: c.textMuted }]}>الحساب الأساسي يأخذ المتبقي تلقائياً</AppText>
                     </View>
-                    <AppText numeric style={[styles.allocationAmount, { color: c.text }]}>{money(splitValidation.primaryAmount)}</AppText>
+                    <FinancialValue amount={splitValidation.primaryAmount} currency="ج.م" level="inline" />
                   </View>
                 ) : null}
                 {sourceError ? <AppBanner tone="danger" message={sourceError} /> : null}
@@ -451,6 +477,9 @@ export function ExpenseCreateScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  twoColRow: { ...flexRow, gap: spacing.md },
+  oneColRow: { gap: spacing.md },
+  col: { flex: 1 },
   allocationSummary: {
     ...flexRow,
     alignItems: 'center',

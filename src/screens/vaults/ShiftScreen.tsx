@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { shiftsAPI } from '@/api/shifts';
 import { useBranchStore } from '@/store/branchStore';
-import { AppScreen, HeroActionChip, ModuleHeader } from '@/components/layout';
-import { AppBadge, AppButton, AppSectionHeader } from '@/components/ui';
-import { FinancialRow, MetricBlock, FinancialValue } from '@/components/madar';
+import { AppScreen, ModuleHeader } from '@/components/layout';
+import { AppBadge, AppButton, AppChip, AppIcon, AppSectionHeader } from '@/components/ui';
+import { FinancialRow, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, AppBanner } from '@/components/feedback';
 import { CloseShiftSheet } from '@/components/shifts/CloseShiftSheet';
 import { OpenShiftSheet } from '@/components/shifts/OpenShiftSheet';
@@ -51,7 +51,7 @@ function shiftAccountabilitySubtitle(row: ShiftListRow): string {
     if (Number.isFinite(shortage) && shortage > 0) parts.push(`عجز ${money(shortage)}`);
     if (Number.isFinite(overage) && overage > 0) parts.push(`زيادة ${money(overage)}`);
   }
-  return parts.join(' · ');
+  return parts.join('\u200F · \u200F');
 }
 
 export function ShiftScreen({ navigation }: ShiftScreenProps) {
@@ -118,28 +118,23 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
   const styles = useMemo(
     () =>
       StyleSheet.create({
+        container: { maxWidth: 1160, width: '100%', alignSelf: 'center', gap: spacing.lg },
         subtitle: { color: c.textMuted, fontSize: typography.small, ...textStart },
-        currentPanel: {
-          gap: spacing.md,
-          padding: spacing.md,
-          borderRadius: radius.lg,
+        currentRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+        currentItem: {
+          flex: 1,
+          minWidth: 180,
+          gap: 4,
+          padding: spacing.sm,
+          borderRadius: radius.md,
+          backgroundColor: c.surfaceMuted,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: c.border,
-          backgroundColor: c.surface,
+          borderColor: c.borderSubtle,
         },
-        currentRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.md },
-        currentItem: { flex: 1, minWidth: '42%', gap: 2, paddingVertical: spacing.xs },
-        currentLabel: { color: c.textMuted, fontSize: typography.small, ...textStart },
+        currentLabel: { color: c.textMuted, fontSize: typography.tiny, ...textStart },
         currentValue: { color: c.text, fontWeight: '800', ...textStart },
         actions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
         historySection: { gap: spacing.sm },
-        historyTable: {
-          overflow: 'hidden',
-          borderRadius: radius.lg,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: c.border,
-          backgroundColor: c.surface,
-        },
         pager: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', paddingTop: spacing.sm },
         pagerText: { color: c.textMuted, fontSize: typography.small },
       }),
@@ -276,6 +271,40 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
     );
   }
 
+  const currentQuickActions: ComponentProps<typeof QuickActionBar>['actions'] = currentShift ? [
+    ...(canViewShiftSummary ? [{
+      id: 'summary',
+      label: 'ملخص الوردية',
+      icon: 'assessment' as const,
+      tone: 'accent' as const,
+      onPress: () => {
+        setSummaryShiftId(currentShift.id);
+        setSummaryBranchId(currentShift.branch_id ?? currentShift.branch?.id ?? effectiveBranchForCurrent);
+      },
+    }] : []),
+    ...(canRegisterManager ? [
+      {
+        id: 'registers',
+        label: 'لوحة إدارة الأدراج',
+        icon: 'point-of-sale' as const,
+        onPress: () => navigation.navigate('RegisterManagerDashboard'),
+      },
+      {
+        id: 'reconcile',
+        label: 'مراجعة التسويات',
+        icon: 'fact-check' as const,
+        onPress: () => navigation.navigate('RegisterReconciliation'),
+      },
+    ] : []),
+    ...(canCloseCurrent ? [{
+      id: 'close',
+      label: 'إغلاق الوردية',
+      icon: 'lock' as const,
+      tone: 'danger' as const,
+      onPress: () => setCloseSheet(true),
+    }] : []),
+  ] : [];
+
   return (
     <AppScreen
       title="الورديات"
@@ -283,186 +312,264 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
       refreshing={listLoading && !listError}
       onRefresh={() => void refreshAll()}
     >
-      <ModuleHeader
-        eyebrow="الرقابة النقدية"
-        title="الورديات"
-        subtitle="الحالة الحالية، النقد المتوقع، الإغلاق، وسجل الورديات."
-        compact
-        onBack={navigation.goBack}
-        onRefresh={() => void refreshAll()}
-        refreshing={listLoading || currentLoading}
-        actions={
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-            <HeroActionChip
-              label={activeFilterCount > 0 ? `تصفية (${numberText(activeFilterCount)})` : 'تصفية'}
-              icon="filter-list"
-              onPress={() => setFilterOpen(true)}
-            />
-            {activeFilterCount > 0 ? (
-              <HeroActionChip
-                label="إعادة تعيين"
-                icon="refresh"
-                onPress={() => {
-                  setFilters(createDefaultShiftFilters());
-                  setPage(1);
-                }}
-              />
-            ) : null}
-          </View>
-        }
-        stats={[
-          { label: 'الحالة الحالية', value: currentShift ? 'مفتوحة' : 'لا توجد', tone: currentShift ? 'success' : 'warning' },
-          { label: 'السجلات', value: rows.length },
-          { label: 'الصفحة', value: `${pagination.current_page}/${pagination.last_page}` },
-        ]}
-      />
-
-      <View style={styles.currentPanel}>
-        <AppSectionHeader title="الوردية الحالية" />
-        {currentLoading ? (
-          <AppLoadingState />
-        ) : !effectiveBranchForCurrent ? (
-          <AppEmptyState title="اختر فرعاً" message="حدد فرعاً لعرض الوردية المفتوحة (من الفلاتر أو مبدّل الفرع)." />
-        ) : currentShift ? (
-          <>
-            <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-              <Text style={[styles.currentValue, { fontSize: typography.entityTitle }]}>
-                {formatShiftLabel(currentShift, currentShift.id, currentShift.branch?.name)}
-              </Text>
-              {statusBadge(currentShift.status ?? 'open')}
-            </View>
-            <View style={styles.currentRow}>
-              <MetricBlock
-                label="النقد المتوقع"
-                value={drawerExpected ?? currentShift.starting_cash ?? 0}
-                currency={currencyLabel}
-                level="B"
-                style={{ flex: 1, minWidth: '45%' }}
-              />
-              <MetricBlock
-                label="رصيد الخزنة"
-                value={vaultLedger ?? '—'}
-                currency={vaultLedger != null ? currencyLabel : undefined}
-                level="B"
-                tone="info"
-                style={{ flex: 1, minWidth: '45%' }}
-              />
-            </View>
-            <View style={styles.currentRow}>
-              <View style={styles.currentItem}>
-                <Text style={styles.currentLabel}>الخزنة</Text>
-                <Text style={styles.currentValue}>{currentShift.vault?.name ?? (currentShift.mode === 'multi_register' ? 'أدراج متعددة' : '—')}</Text>
-              </View>
-              <View style={styles.currentItem}>
-                <Text style={styles.currentLabel}>نقدية الافتتاح</Text>
-                <FinancialValue amount={currentShift.starting_cash ?? 0} currency={currencyLabel} level="inline" align="start" />
-              </View>
-              <View style={styles.currentItem}>
-                <Text style={styles.currentLabel}>وقت الافتتاح</Text>
-                <Text style={styles.currentValue}>{dateText(currentShift.opened_at)}</Text>
-              </View>
-            </View>
-            <View style={styles.actions}>
-              {canViewShiftSummary ? (
+      <View style={styles.container}>
+        <ModuleHeader
+          eyebrow="الرقابة النقدية"
+          title="الورديات"
+          subtitle="الحالة الحالية، النقد المتوقع، الإغلاق، وسجل الورديات."
+          compact
+          onBack={navigation.goBack}
+          onRefresh={() => void refreshAll()}
+          refreshing={listLoading || currentLoading}
+          actions={
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              {canOpen && !currentShift ? (
                 <AppButton
-                  title="ملخص الوردية"
-                  variant="secondary"
+                  title="فتح وردية"
+                  leftIcon="add"
+                  size="sm"
+                  onPress={() => setOpenSheet(true)}
+                />
+              ) : null}
+              <AppButton
+                title={activeFilterCount > 0 ? `تصفية (${numberText(activeFilterCount)})` : 'تصفية'}
+                leftIcon="filter-list"
+                variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+                size="sm"
+                onPress={() => setFilterOpen(true)}
+              />
+              {activeFilterCount > 0 ? (
+                <AppButton
+                  title="إعادة تعيين"
+                  leftIcon="refresh"
+                  variant="ghost"
+                  size="sm"
                   onPress={() => {
-                    setSummaryShiftId(currentShift.id);
-                    setSummaryBranchId(
-                      currentShift.branch_id ?? currentShift.branch?.id ?? effectiveBranchForCurrent,
-                    );
+                    setFilters(createDefaultShiftFilters());
+                    setPage(1);
                   }}
                 />
               ) : null}
-              {canCloseCurrent ? (
-                <AppButton title="إغلاق الوردية" variant="danger" onPress={() => setCloseSheet(true)} />
-              ) : null}
             </View>
-            {canRegisterManager ? (
-              <View style={styles.actions}>
-                <AppButton
-                  title="لوحة إدارة الأدراج"
-                  variant="secondary"
-                  onPress={() => navigation.navigate('RegisterManagerDashboard')}
+          }
+          stats={[
+            { label: 'الحالة الحالية', value: currentShift ? 'مفتوحة' : 'لا توجد', tone: currentShift ? 'success' : 'warning' },
+            { label: 'السجلات', value: rows.length },
+            { label: 'الصفحة', value: `${pagination.current_page}/${pagination.last_page}` },
+          ]}
+        />
+
+        <MadarSurface style={{ gap: spacing.md }}>
+          <AppSectionHeader title="الوردية الحالية" />
+          {currentLoading ? (
+            <AppLoadingState />
+          ) : !effectiveBranchForCurrent ? (
+            <AppEmptyState title="اختر فرعاً" message="حدد فرعاً لعرض الوردية المفتوحة (من الفلاتر أو مبدّل الفرع)." />
+          ) : currentShift ? (
+            <>
+              <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: c.softSuccess,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: c.softSuccessBorder,
+                    }}
+                  >
+                    <AppIcon name="point-of-sale" size={20} color={c.success} />
+                  </View>
+                  <Text style={[styles.currentValue, { fontSize: typography.entityTitle, flex: 1 }]}>
+                    {formatShiftLabel(currentShift, currentShift.id, currentShift.branch?.name)}
+                  </Text>
+                </View>
+                {statusBadge(currentShift.status ?? 'open')}
+              </View>
+              <View style={styles.currentRow}>
+                <MetricBlock
+                  label="نقدية الافتتاح"
+                  value={currentShift.starting_cash ?? 0}
+                  currency={currencyLabel}
+                  level="B"
+                  style={{ flex: 1, minWidth: 165 }}
                 />
-                <AppButton
-                  title="مراجعة التسويات"
-                  variant="secondary"
-                  onPress={() => navigation.navigate('RegisterReconciliation')}
+                <MetricBlock
+                  label="النقد المتوقع"
+                  value={drawerExpected ?? currentShift.starting_cash ?? 0}
+                  currency={currencyLabel}
+                  level="B"
+                  tone="positive"
+                  style={{ flex: 1, minWidth: 165 }}
+                />
+                <MetricBlock
+                  label="رصيد الخزنة"
+                  value={vaultLedger ?? '—'}
+                  currency={vaultLedger != null ? currencyLabel : undefined}
+                  level="B"
+                  tone="info"
+                  style={{ flex: 1, minWidth: 165 }}
                 />
               </View>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <AppEmptyState title="لا توجد وردية مفتوحة" message="افتح وردية جديدة للبدء." />
-            {canOpen ? <AppButton title="فتح وردية" onPress={() => setOpenSheet(true)} /> : null}
-          </>
-        )}
-      </View>
+              <View style={styles.currentRow}>
+                <View style={styles.currentItem}>
+                  <Text style={styles.currentLabel}>الخزنة</Text>
+                  <Text style={styles.currentValue}>{currentShift.vault?.name ?? (currentShift.mode === 'multi_register' ? 'أدراج متعددة' : '—')}</Text>
+                </View>
+                <View style={styles.currentItem}>
+                  <Text style={styles.currentLabel}>وقت الافتتاح</Text>
+                  <Text style={styles.currentValue}>{dateText(currentShift.opened_at)}</Text>
+                </View>
+              </View>
+              {currentQuickActions.length > 0 ? <QuickActionBar actions={currentQuickActions} /> : null}
+            </>
+          ) : (
+            <View style={{ gap: spacing.md }}>
+              <AppEmptyState title="لا توجد وردية مفتوحة" message="افتح وردية جديدة للبدء." />
+              {canOpen ? (
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <AppButton title="فتح وردية" leftIcon="add" onPress={() => setOpenSheet(true)} />
+                </View>
+              ) : null}
+              {canRegisterManager ? (
+                <View style={styles.actions}>
+                  <AppButton
+                    title="لوحة إدارة الأدراج"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon="point-of-sale"
+                    onPress={() => navigation.navigate('RegisterManagerDashboard')}
+                  />
+                  <AppButton
+                    title="مراجعة التسويات"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon="fact-check"
+                    onPress={() => navigation.navigate('RegisterReconciliation')}
+                  />
+                </View>
+              ) : null}
+            </View>
+          )}
+        </MadarSurface>
 
-      <View style={styles.historySection}>
-        <AppSectionHeader title="سجل الورديات" />
-        {listLoading ? <AppLoadingState /> : null}
-        {listError ? <AppErrorState message={listError} onRetry={loadList} /> : null}
-        {!listLoading && !listError && rows.length === 0 ? (
-          <AppEmptyState title="لا توجد ورديات" message="غيّر الفترة أو الفلاتر." />
-        ) : null}
-        {!listLoading && !listError && rows.length ? (
-          <View style={styles.historyTable}>
-            {rows.map((row, idx) => (
-                <FinancialRow
-                  key={row.id}
-                  primary={formatShiftLabel(row, row.id, row.branch?.name)}
-                  secondary={shiftAccountabilitySubtitle(row)}
-                  amount={Number(row.drawer_balance ?? row.starting_cash ?? 0)}
-                  currency={currencyLabel}
-                  showDivider={idx < rows.length - 1}
-                  status={
-                    row.has_individual_variances ? (
-                      <View style={{ ...flexRow, gap: spacing.xs }}>
-                        <AppBadge label="فروقات فردية" tone="warning" />
-                        {statusBadge(row.status)}
-                      </View>
-                    ) : (
-                      statusBadge(row.status)
-                    )
-                  }
-                  onPress={canViewShiftSummary ? () => openSummary(row) : undefined}
-                />
-              ))}
-          </View>
-        ) : null}
-
-        {pagination.last_page > 1 ? (
-          <View style={styles.pager}>
-            <Text style={styles.pagerText}>
-              صفحة {pagination.current_page} من {pagination.last_page}
-            </Text>
-            <View style={{ ...flexRow, gap: spacing.sm }}>
-              <AppButton
-                title="السابق"
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1}
-                onPress={() => setPage((p) => Math.max(1, p - 1))}
+        <View style={styles.historySection}>
+          <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+            <AppSectionHeader title="سجل الورديات" />
+            <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+              <AppChip
+                label="الكل"
+                active={filters.status === 'all' && !filters.has_variance}
+                onPress={() => { setFilters((f) => ({ ...f, status: 'all', has_variance: false })); setPage(1); }}
               />
-              <AppButton
-                title="التالي"
-                variant="secondary"
-                size="sm"
-                disabled={page >= pagination.last_page}
-                onPress={() => setPage((p) => p + 1)}
+              <AppChip
+                label="مفتوحة"
+                active={filters.status === 'open'}
+                onPress={() => { setFilters((f) => ({ ...f, status: f.status === 'open' ? 'all' : 'open' })); setPage(1); }}
+              />
+              <AppChip
+                label="مغلقة"
+                active={filters.status === 'closed'}
+                onPress={() => { setFilters((f) => ({ ...f, status: f.status === 'closed' ? 'all' : 'closed' })); setPage(1); }}
+              />
+              <AppChip
+                label="بها فروقات"
+                active={filters.has_variance}
+                onPress={() => { setFilters((f) => ({ ...f, has_variance: !f.has_variance })); setPage(1); }}
               />
             </View>
           </View>
+          {listLoading ? <AppLoadingState /> : null}
+          {listError ? <AppErrorState message={listError} onRetry={loadList} /> : null}
+          {!listLoading && !listError && rows.length === 0 ? (
+            <MadarSurface>
+              <AppEmptyState title="لا توجد ورديات" message="غيّر الفترة أو الفلاتر." />
+            </MadarSurface>
+          ) : null}
+          {!listLoading && !listError && rows.length ? (
+            <MadarSurface padded={false}>
+              {rows.map((row, idx) => {
+                const isRowOpen = row.status === 'open';
+                return (
+                  <FinancialRow
+                    key={row.id}
+                    leading={(
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: radius.md,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: isRowOpen ? c.softSuccess : row.has_individual_variances ? c.softWarning : c.surfaceMuted,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: isRowOpen ? c.softSuccessBorder : row.has_individual_variances ? c.softWarningBorder : c.borderSubtle,
+                        }}
+                      >
+                        <AppIcon
+                          name={row.mode === 'multi_register' ? 'view-module' : 'point-of-sale'}
+                          size={18}
+                          color={isRowOpen ? c.success : row.has_individual_variances ? c.warning : c.textMuted}
+                        />
+                      </View>
+                    )}
+                    primary={formatShiftLabel(row, row.id, row.branch?.name)}
+                    secondary={shiftAccountabilitySubtitle(row)}
+                    meta={dateText(row.opened_at)}
+                    amount={Number(row.drawer_balance ?? row.starting_cash ?? 0)}
+                    currency={currencyLabel}
+                    showDivider={idx < rows.length - 1}
+                    status={
+                      row.has_individual_variances ? (
+                        <View style={{ ...flexRow, gap: spacing.xs }}>
+                          <AppBadge label="فروقات فردية" tone="warning" />
+                          {statusBadge(row.status)}
+                        </View>
+                      ) : (
+                        statusBadge(row.status)
+                      )
+                    }
+                    onPress={canViewShiftSummary ? () => openSummary(row) : undefined}
+                  />
+                );
+              })}
+            </MadarSurface>
+          ) : null}
+
+          {pagination.last_page > 1 ? (
+            <View style={styles.pager}>
+              <Text style={styles.pagerText}>
+                صفحة {pagination.current_page} من {pagination.last_page}
+              </Text>
+              <View style={{ ...flexRow, gap: spacing.sm }}>
+                <AppButton
+                  title="السابق"
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1}
+                  onPress={() => setPage((p) => Math.max(1, p - 1))}
+                />
+                <AppButton
+                  title="التالي"
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= pagination.last_page}
+                  onPress={() => setPage((p) => p + 1)}
+                />
+              </View>
+            </View>
+          ) : null}
+        </View>
+
+        {canOpen && currentShift ? (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <AppButton title="فتح وردية أخرى" variant="secondary" leftIcon="add" onPress={() => setOpenSheet(true)} />
+          </View>
         ) : null}
       </View>
-
-      {canOpen && currentShift ? (
-        <AppButton title="فتح وردية أخرى" variant="secondary" onPress={() => setOpenSheet(true)} />
-      ) : null}
 
       <ShiftFilterSheet
         visible={filterOpen}

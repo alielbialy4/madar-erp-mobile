@@ -7,20 +7,21 @@ import { expensesAPI } from '@/api/expenses';
 import { shiftsAPI } from '@/api/shifts';
 import { vaultsAPI } from '@/api/vaults';
 import { formatShiftLabel } from '@/utils/shiftLabel';
-import { HeroActionChip, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
-import { AppButton } from '@/components/ui';
+import { ListScreenLayout, MasterDetailLayout } from '@/components/layout';
+import { AppButton, AppChip, AppIcon } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { FinancialRow } from '@/components/madar';
+import { FinancialRow, MetricBlock } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { ExpenseDetailScreen } from '@/screens/expenses/ExpenseDetailScreen';
 import { useListResource } from '@/hooks/useListResource';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useBranchStore } from '@/store/branchStore';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useColors } from '@/hooks/useColors';
 import { isTablet } from '@/constants/responsive';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
-import { View, useWindowDimensions } from 'react-native';
+import { radius, spacing } from '@/constants/spacing';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { extractArray } from '@/utils/data';
 import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { expensePaymentTotals } from '@/utils/expenseFinancials';
@@ -51,6 +52,7 @@ function paymentSourceLabel(expense: Expense): string {
 }
 
 export function ExpensesScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
   const { can } = usePermissions();
@@ -207,7 +209,32 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
         refreshing={refreshing}
         contentStyle={tablet ? { flex: 1 } : undefined}
         filters={(
-          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+          <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+            <AppChip
+              label="الكل"
+              active={filters.status === ''}
+              onPress={() => setFilters((prev) => ({ ...prev, status: '' }))}
+            />
+            <AppChip
+              label="مدفوع"
+              active={filters.status === 'paid'}
+              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'paid' ? '' : 'paid' }))}
+            />
+            <AppChip
+              label="مدفوع جزئياً"
+              active={filters.status === 'partially_paid'}
+              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'partially_paid' ? '' : 'partially_paid' }))}
+            />
+            <AppChip
+              label="غير مدفوع"
+              active={filters.status === 'pending'}
+              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'pending' ? '' : 'pending' }))}
+            />
+            <AppChip
+              label="ملغي"
+              active={filters.status === 'cancelled'}
+              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'cancelled' ? '' : 'cancelled' }))}
+            />
             <AppButton
               title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
               variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
@@ -215,6 +242,15 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
               leftIcon="filter-list"
               onPress={() => setFilterOpen(true)}
             />
+            {activeFilterCount > 0 ? (
+              <AppButton
+                title="مسح"
+                variant="ghost"
+                size="sm"
+                leftIcon="close"
+                onPress={() => setFilters({ ...EMPTY_EXPENSE_FILTERS })}
+              />
+            ) : null}
           </View>
         )}
         hero={{
@@ -222,16 +258,38 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
           title: 'المصروفات التشغيلية',
           subtitle: 'افصل تاريخ الاستحقاق عن حركة الدفع وراجع المتبقي قبل أي إجراء',
           stats: [
-            { label: 'إجمالي المصروفات', value: money(summary.total) },
             { label: 'عدد المصروفات', value: numberText(summary.count) },
             { label: 'نتائج ظاهرة', value: numberText(items.length) },
           ],
           actions: (
-            <>
-              {canCreate ? <HeroActionChip label="مصروف جديد" icon="add" variant="primary" onPress={() => navigation.navigate('ExpenseCreate')} /> : null}
-              {canManage ? <HeroActionChip label="التصنيفات" icon="category" onPress={() => navigation.navigate('ExpenseCategories')} /> : null}
-              {canManage ? <HeroActionChip label="المتكررة" icon="event-repeat" onPress={() => navigation.navigate('RecurringExpenses')} /> : null}
-            </>
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              {canCreate ? (
+                <AppButton
+                  title="مصروف جديد"
+                  leftIcon="add"
+                  size="sm"
+                  onPress={() => navigation.navigate('ExpenseCreate')}
+                />
+              ) : null}
+              {canManage ? (
+                <AppButton
+                  title="التصنيفات"
+                  leftIcon="category"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => navigation.navigate('ExpenseCategories')}
+                />
+              ) : null}
+              {canManage ? (
+                <AppButton
+                  title="المتكررة"
+                  leftIcon="event-repeat"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => navigation.navigate('RecurringExpenses')}
+                />
+              ) : null}
+            </View>
           ),
           compact: true,
         }}
@@ -252,22 +310,62 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
               emptyCtaLabel={canCreate ? 'تسجيل مصروف' : undefined}
               onEmptyCta={canCreate ? () => navigation.navigate('ExpenseCreate') : undefined}
               keyExtractor={(item) => String(item.id)}
+              header={
+                <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm }}>
+                  <MetricBlock
+                    label="إجمالي المصروفات"
+                    value={summary.total}
+                    currency="ج.م"
+                    level="B"
+                    tone="negative"
+                    style={{ flex: 1, minWidth: 180 }}
+                  />
+                  <MetricBlock
+                    label="عدد المصروفات"
+                    value={numberText(summary.count)}
+                    level="B"
+                    style={{ flex: 1, minWidth: 140 }}
+                  />
+                </View>
+              }
               renderItem={({ item }) => {
                 const payment = expensePaymentTotals(item);
                 const status = statusPresentation(item.status);
+                const isCancelled = item.status === 'cancelled';
+                const hasRemaining = !isCancelled && payment.remaining > 0;
                 return (
                   <FinancialRow
-                    primary={item.category?.name ?? `مصروف #${item.id}`}
+                    leading={(
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: radius.md,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: isCancelled ? c.softDanger : hasRemaining ? c.softWarning : c.softSuccess,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: isCancelled ? c.softDangerBorder : hasRemaining ? c.softWarningBorder : c.softSuccessBorder,
+                        }}
+                      >
+                        <AppIcon
+                          name="receipt-long"
+                          size={18}
+                          color={isCancelled ? c.danger : hasRemaining ? c.warning : c.success}
+                        />
+                      </View>
+                    )}
+                    primary={item.category?.name ?? `مصروف \u2066#${item.id}\u2069`}
                     secondary={item.description?.trim() || 'بدون وصف'}
                     meta={[
                       item.expense_date ? calendarDateText(item.expense_date) : dateText(item.created_at ?? ''),
                       globalView ? item.branch?.name ?? 'مصروف عام' : null,
                       paymentSourceLabel(item),
                       payment.remaining > 0 ? `متبقي ${money(payment.remaining)}` : 'مسدد',
-                    ].filter(Boolean).join(' · ')}
+                    ].filter(Boolean).join('\u200F · \u200F')}
                     amount={item.amount}
                     currency="ج.م"
-                    amountTone={payment.remaining > 0 ? 'negative' : 'default'}
+                    amountTone={hasRemaining ? 'negative' : 'default'}
                     status={<AppBadge label={status.label} tone={status.tone} />}
                     selected={tablet && selectedId === item.id}
                     onPress={() => openExpense(item.id)}

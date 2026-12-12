@@ -4,7 +4,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { financialAccountsAPI, type SimplePaymentAccountPayload } from '@/api/financialAccounts';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppAmountInput, AppBadge, AppButton, AppInput, AppSelect, AppSwitch, AppText } from '@/components/ui';
+import { AppAmountInput, AppBadge, AppButton, AppChip, AppInput, AppSelect, AppSwitch, AppText } from '@/components/ui';
 import { FinancialValue } from '@/components/madar';
 import { useToast } from '@/components/feedback';
 import { FinancialAccountDetailScreen } from '@/screens/settings/FinancialAccountDetailScreen';
@@ -384,62 +384,53 @@ export function FinancialAccountsScreen({
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
       filters={
-        <View style={{ gap: spacing.sm }}>
+        <View style={{ gap: spacing.xs }}>
           <View style={styles.tabWrap}>
             {methodBalances.map((group) => (
               <View
                 key={`bal-${group.key}`}
                 style={{
                   paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.xs + 2,
-                  borderRadius: radius.md,
-                  borderWidth: StyleSheet.hairlineWidth,
+                  paddingVertical: spacing.xs + 3,
+                  borderRadius: radius.lg,
+                  borderWidth: 1,
                   borderColor: c.borderSubtle,
-                  backgroundColor: c.surface,
-                  minWidth: 112,
+                  backgroundColor: c.surfaceMuted,
+                  minWidth: 118,
                   flexGrow: tablet ? 1 : 0,
                   gap: 2,
                 }}
               >
-                <AppText style={{ ...textStart, color: c.textCaption, fontSize: typography.micro }}>
+                <AppText style={{ ...textStart, color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.micro }}>
                   {group.label} ({group.count})
                 </AppText>
-                <AppText numeric style={{ ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.caption }}>
-                  {money(group.total)}
-                </AppText>
+                <FinancialValue amount={group.total} currency="ج.م" level="mini" align="start" />
               </View>
             ))}
           </View>
-          <View style={styles.tabWrap}>
-            {ACCOUNT_TABS.map((tab) => {
-              const selected = activeTab === tab.key;
-              return (
-                <Pressable
-                  key={tab.key}
-                  onPress={() => setActiveTab(tab.key)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[styles.tabChip, selected && styles.tabChipActive]}
-                >
-                  <AppText style={[styles.tabText, selected && styles.tabTextActive]}>{tab.label}</AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View style={styles.filterRow}>
-            <View style={{ flex: tablet ? 0 : 1, minWidth: tablet ? 220 : undefined }}>
-              <AppSelect
-                label="الحالة"
-                value={statusFilter}
-                onChange={(v) => setStatusFilter((v as 'all' | '1' | '0') || 'all')}
-                options={STATUS_OPTS}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabStrip}>
+            {ACCOUNT_TABS.map((tab) => (
+              <AppChip
+                key={tab.key}
+                label={tab.label}
+                active={activeTab === tab.key}
+                onPress={() => setActiveTab(tab.key)}
               />
-            </View>
-            {(activeTab !== 'all' || statusFilter !== 'all' || query) ? (
-              <AppButton
-                title="مسح الفلاتر"
-                variant="secondary"
-                size="sm"
+            ))}
+            {STATUS_OPTS.slice(1).map((opt) => (
+              <AppChip
+                key={`st-${opt.value}`}
+                label={opt.label}
+                active={statusFilter === opt.value}
+                onPress={() =>
+                  setStatusFilter((prev) => (prev === opt.value ? 'all' : (opt.value as '1' | '0')))
+                }
+              />
+            ))}
+            {activeTab !== 'all' || statusFilter !== 'all' || query ? (
+              <AppChip
+                label="مسح الفلاتر"
+                active={false}
                 onPress={() => {
                   setActiveTab('all');
                   setStatusFilter('all');
@@ -447,7 +438,7 @@ export function FinancialAccountsScreen({
                 }}
               />
             ) : null}
-          </View>
+          </ScrollView>
         </View>
       }
       hero={{
@@ -535,6 +526,23 @@ export function FinancialAccountsScreen({
         onClose={() => { if (!createSaving) setCreateMode(null); }}
         title={createMode === 'cash' ? 'إنشاء خزنة / حساب نقدي' : 'إنشاء وسيلة دفع'}
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              style={{ flex: 1 }}
+              disabled={createSaving}
+              onPress={() => setCreateMode(null)}
+            />
+            <AppButton
+              title="إنشاء الحساب"
+              style={{ flex: 1 }}
+              loading={createSaving}
+              onPress={() => void submitCreate()}
+            />
+          </View>
+        }
       >
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <AppInput
@@ -650,7 +658,6 @@ export function FinancialAccountsScreen({
             </View>
           ) : null}
           <AppInput label="ملاحظات" value={createNotes} onChangeText={setCreateNotes} multiline />
-          <AppButton title="إنشاء الحساب" loading={createSaving} onPress={() => void submitCreate()} />
         </View>
       </AppBottomSheet>
     </ListScreenLayout>

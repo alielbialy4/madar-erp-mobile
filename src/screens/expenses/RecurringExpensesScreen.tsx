@@ -1,20 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { expensesAPI } from '@/api/expenses';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { ListScreenLayout, SheetFormLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import { AppBanner, AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppAmountInput, AppButton, AppDatePicker, AppInput, AppPicker, AppSelect } from '@/components/ui';
+import { AppAmountInput, AppButton, AppChip, AppDatePicker, AppIcon, AppInput, AppPicker, AppSelect } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { FinancialRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
-import { spacing } from '@/constants/spacing';
+import { flexRow } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
 import { extractArray } from '@/utils/data';
 import { isManualExpenseCategory } from '@/utils/expenseCategories';
 import { calendarDateText } from '@/utils/format';
@@ -71,6 +73,7 @@ function emptyForm(branchId = ''): FormState {
 }
 
 export function RecurringExpensesScreen({ navigation }: Props) {
+  const c = useColors();
   const toast = useToast();
   const { can } = usePermissions();
   const branches = useBranchStore((state) => state.branches);
@@ -78,6 +81,8 @@ export function RecurringExpensesScreen({ navigation }: Props) {
   const viewMode = useBranchStore((state) => state.viewMode);
   const isOnline = useNetworkStore((state) => state.isOnline);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused' | 'auto'>('all');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringExpense | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyForm(viewMode === 'branch' ? activeBranch?.id ?? '' : ''));
@@ -231,6 +236,23 @@ export function RecurringExpensesScreen({ navigation }: Props) {
     })),
   ], [paymentSources]);
 
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((item) => {
+      if (statusFilter === 'active' && item.is_active === false) return false;
+      if (statusFilter === 'paused' && item.is_active !== false) return false;
+      if (statusFilter === 'auto' && !item.financial_account_id) return false;
+      if (q) {
+        const hay = [item.title, item.category?.name, item.branch?.name, item.description]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [query, rows, statusFilter]);
+
   if (!canManage) {
     return (
       <ListScreenLayout title="المصروفات المتكررة" onBack={navigation.goBack}>
@@ -245,8 +267,20 @@ export function RecurringExpensesScreen({ navigation }: Props) {
         title="المصروفات المتكررة"
         subtitle="جدولة الالتزام وسياسة الدفع لكل دورة"
         onBack={navigation.goBack}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="ابحث بالعنوان أو التصنيف أو الفرع..."
+        commandsInlineOnPhone
         onRefresh={refresh}
         refreshing={refreshing}
+        filters={(
+          <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+            <AppChip label="الكل" active={statusFilter === 'all'} onPress={() => setStatusFilter('all')} />
+            <AppChip label="نشط" active={statusFilter === 'active'} onPress={() => setStatusFilter('active')} />
+            <AppChip label="متوقف" active={statusFilter === 'paused'} onPress={() => setStatusFilter('paused')} />
+            <AppChip label="دفع تلقائي" active={statusFilter === 'auto'} onPress={() => setStatusFilter('auto')} />
+          </View>
+        )}
         hero={{
           eyebrow: 'الأتمتة المالية',
           title: 'الجدول المتكرر',
@@ -256,12 +290,20 @@ export function RecurringExpensesScreen({ navigation }: Props) {
             { label: 'نشط', value: rows.filter((item) => item.is_active !== false).length, tone: 'success' },
             { label: 'دفع تلقائي', value: rows.filter((item) => item.financial_account_id).length },
           ],
+          actions: (
+            <AppButton
+              title="مصروف متكرر جديد"
+              leftIcon="add"
+              size="sm"
+              onPress={openCreate}
+            />
+          ),
           compact: true,
         }}
         fab={{ onPress: openCreate, label: 'مصروف متكرر جديد' }}
       >
         <ResourceList<RecurringExpense>
-          data={rows}
+          data={filteredRows}
           loading={loading}
           refreshing={refreshing}
           error={loadError}
@@ -270,21 +312,44 @@ export function RecurringExpensesScreen({ navigation }: Props) {
           emptyCtaLabel="إنشاء جدول متكرر"
           onEmptyCta={openCreate}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <FinancialRow
-              primary={item.title}
-              secondary={`${item.category?.name ?? 'بدون تصنيف'} · ${frequencyLabel(item.frequency)}`}
-              meta={[
-                item.branch?.name ?? 'فرع محدد',
-                `الاستحقاق القادم ${calendarDateText(item.next_date ?? '')}`,
-                item.financial_account_id ? item.financialAccount?.name ?? item.financial_account?.name ?? 'دفع تلقائي' : 'يُنشأ كمستحق',
-              ].join(' · ')}
-              amount={item.amount}
-              currency="ج.م"
-              status={<AppBadge label={item.is_active === false ? 'متوقف' : 'نشط'} tone={item.is_active === false ? 'danger' : 'success'} />}
-              onPress={() => openEdit(item)}
-            />
-          )}
+          renderItem={({ item }) => {
+            const isPaused = item.is_active === false;
+            return (
+              <FinancialRow
+                leading={(
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isPaused ? c.softDanger : item.financial_account_id ? c.softInfo : c.softSuccess,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: isPaused ? c.softDangerBorder : item.financial_account_id ? c.softInfoBorder : c.softSuccessBorder,
+                    }}
+                  >
+                    <AppIcon
+                      name="event-repeat"
+                      size={18}
+                      color={isPaused ? c.danger : item.financial_account_id ? c.info : c.success}
+                    />
+                  </View>
+                )}
+                primary={item.title}
+                secondary={`${item.category?.name ?? 'بدون تصنيف'}\u200F · \u200F${frequencyLabel(item.frequency)}`}
+                meta={[
+                  item.branch?.name ?? 'فرع محدد',
+                  `الاستحقاق القادم ${calendarDateText(item.next_date ?? '')}`,
+                  item.financial_account_id ? item.financialAccount?.name ?? item.financial_account?.name ?? 'دفع تلقائي' : 'يُنشأ كمستحق',
+                ].join('\u200F · \u200F')}
+                amount={item.amount}
+                currency="ج.م"
+                status={<AppBadge label={isPaused ? 'متوقف' : 'نشط'} tone={isPaused ? 'danger' : 'success'} />}
+                onPress={() => openEdit(item)}
+              />
+            );
+          }}
         />
       </ListScreenLayout>
 
@@ -292,38 +357,71 @@ export function RecurringExpensesScreen({ navigation }: Props) {
         visible={formOpen}
         onClose={() => { if (!saving) setFormOpen(false); }}
         title={editing ? 'تعديل المصروف المتكرر' : 'مصروف متكرر جديد'}
+        footer={(
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {editing ? (
+              <AppButton title="حذف" variant="dangerGhost" onPress={() => setDeleteTarget(editing)} disabled={saving || !isOnline} />
+            ) : null}
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setFormOpen(false)} disabled={saving} />
+            <AppButton
+              title={editing ? 'حفظ التعديل' : 'إنشاء الجدول'}
+              onPress={() => void save()}
+              loading={saving}
+              disabled={!isOnline || !form.branch_id || !form.expense_category_id || !form.title.trim() || !form.amount}
+              style={{ flex: 2 }}
+            />
+          </View>
+        )}
       >
         <View style={{ gap: spacing.lg }}>
           {!isOnline ? <AppBanner tone="warning" message="لا يمكن تعديل الجدول المتكرر أثناء عدم الاتصال." /> : null}
           {error ? <AppBanner tone="danger" message={error} /> : null}
           <FormSection title="الجدول والاستحقاق" icon="event-repeat">
-            <AppPicker
-              label="الفرع"
-              value={form.branch_id || null}
-              options={branches.map((branch) => ({ label: branch.name, value: branch.id }))}
-              onChange={(branch_id) => setForm((current) => ({ ...current, branch_id: branch_id ?? '', expense_category_id: '', financial_account_id: '' }))}
-              required
-              disabled={Boolean(editing)}
-            />
-            <AppPicker
-              label="التصنيف"
-              value={form.expense_category_id || null}
-              options={categories.map((category) => ({ label: category.name, value: String(category.id) }))}
-              onChange={(expense_category_id) => setForm((current) => ({ ...current, expense_category_id: expense_category_id ?? '' }))}
-              required
-              disabled={Boolean(editing)}
-            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <View style={{ flex: 1, minWidth: 200 }}>
+                <AppPicker
+                  label="الفرع"
+                  value={form.branch_id || null}
+                  options={branches.map((branch) => ({ label: branch.name, value: branch.id }))}
+                  onChange={(branch_id) => setForm((current) => ({ ...current, branch_id: branch_id ?? '', expense_category_id: '', financial_account_id: '' }))}
+                  required
+                  disabled={Boolean(editing)}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 200 }}>
+                <AppPicker
+                  label="التصنيف"
+                  value={form.expense_category_id || null}
+                  options={categories.map((category) => ({ label: category.name, value: String(category.id) }))}
+                  onChange={(expense_category_id) => setForm((current) => ({ ...current, expense_category_id: expense_category_id ?? '' }))}
+                  required
+                  disabled={Boolean(editing)}
+                />
+              </View>
+            </View>
             <AppInput label="العنوان" value={form.title} onChangeText={(title) => setForm((current) => ({ ...current, title }))} required />
             <AppInput label="الوصف" value={form.description} onChangeText={(description) => setForm((current) => ({ ...current, description }))} multiline />
-            <AppAmountInput label="المبلغ لكل دورة" value={form.amount} onChangeText={(amount) => setForm((current) => ({ ...current, amount }))} required />
-            <AppSelect
-              label="التكرار"
-              value={form.frequency}
-              options={frequencyOptions}
-              onChange={(frequency) => setForm((current) => ({ ...current, frequency }))}
-            />
-            <AppDatePicker label="تاريخ البداية" value={form.start_date} onChange={(start_date) => setForm((current) => ({ ...current, start_date }))} disabled={Boolean(editing)} />
-            <AppDatePicker label="تاريخ النهاية (اختياري)" value={form.end_date} onChange={(end_date) => setForm((current) => ({ ...current, end_date }))} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <View style={{ flex: 1, minWidth: 190 }}>
+                <AppAmountInput label="المبلغ لكل دورة" value={form.amount} onChangeText={(amount) => setForm((current) => ({ ...current, amount }))} required />
+              </View>
+              <View style={{ flex: 1, minWidth: 190 }}>
+                <AppSelect
+                  label="التكرار"
+                  value={form.frequency}
+                  options={frequencyOptions}
+                  onChange={(frequency) => setForm((current) => ({ ...current, frequency }))}
+                />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <View style={{ flex: 1, minWidth: 190 }}>
+                <AppDatePicker label="تاريخ البداية" value={form.start_date} onChange={(start_date) => setForm((current) => ({ ...current, start_date }))} disabled={Boolean(editing)} />
+              </View>
+              <View style={{ flex: 1, minWidth: 190 }}>
+                <AppDatePicker label="تاريخ النهاية (اختياري)" value={form.end_date} onChange={(end_date) => setForm((current) => ({ ...current, end_date }))} />
+              </View>
+            </View>
             {form.end_date ? (
               <AppButton title="إزالة تاريخ النهاية" variant="ghost" size="sm" onPress={() => setForm((current) => ({ ...current, end_date: '' }))} />
             ) : null}
@@ -353,11 +451,6 @@ export function RecurringExpensesScreen({ navigation }: Props) {
               />
             ) : null}
           </FormSection>
-
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <AppButton title={editing ? 'حفظ التعديل' : 'إنشاء الجدول'} onPress={() => void save()} loading={saving} disabled={!isOnline || !form.branch_id || !form.expense_category_id || !form.title.trim() || !form.amount} style={{ flex: 1 }} />
-            {editing ? <AppButton title="حذف" variant="dangerGhost" onPress={() => setDeleteTarget(editing)} disabled={saving || !isOnline} /> : null}
-          </View>
         </View>
       </SheetFormLayout>
 

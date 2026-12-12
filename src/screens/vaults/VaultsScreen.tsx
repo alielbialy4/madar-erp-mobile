@@ -3,19 +3,21 @@ import { View } from 'react-native';
 import { shiftsAPI } from '@/api/shifts';
 import { vaultsAPI } from '@/api/vaults';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton } from '@/components/ui';
-import { FinancialRow, OperationalRow } from '@/components/madar';
+import { AppBadge, AppButton, AppIcon } from '@/components/ui';
+import { FinancialRow, MadarSurface, MetricBlock, OperationalRow } from '@/components/madar';
 import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { extractArray, extractData } from '@/utils/data';
-import { dateText, money } from '@/utils/format';
+import { dateText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { normalizeApiError } from '@/utils/errors';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 
 export function VaultsScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const viewMode = useBranchStore((state) => state.viewMode);
   const [vaults, setVaults] = useState<Record<string, unknown>[]>([]);
@@ -48,7 +50,7 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
   useFocusRefresh(load);
 
   const shiftCashRaw = Number(shift?.expected_cash ?? shift?.starting_cash ?? 0);
-  const shiftCash = money(shiftCashRaw);
+  const totalVaultBalance = vaults.reduce((acc, v) => acc + Number(v.balance ?? 0), 0);
 
   const openCashAccounts = () => {
     navigation.navigate('FinancialAccounts', { initialTab: 'cash' });
@@ -63,48 +65,53 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
       onRefresh={load}
       refreshing={loading}
       hero={{
-        eyebrow: 'المالية',
+        eyebrow: 'المالية والخزينة',
         title: 'الخزن والورديات',
         subtitle: 'تُنفّذ عمليات الإيداع والسحب والتحويل من مساحة عمل الحسابات المالية',
         compact: true,
-        stats: [
-          { label: 'الخزن', value: vaults.length },
-          { label: 'نقدية الوردية', value: shiftCash },
-        ],
+        stats: [{ label: 'الخزن النشطة', value: vaults.length }],
         actions: (
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-            <AppButton title="الحسابات النقدية" size="sm" onPress={openCashAccounts} />
+            <AppButton title="الحسابات النقدية" size="sm" leftIcon="account-balance-wallet" onPress={openCashAccounts} />
             <AppButton
               title="حركات الخزنة"
               size="sm"
-              variant="outline"
+              variant="secondary"
+              leftIcon="receipt-long"
               onPress={() => navigation.navigate('VaultTransactions')}
             />
             <AppButton
               title="الورديات"
               size="sm"
               variant="secondary"
+              leftIcon="schedule"
               onPress={() => navigation.navigate('ShiftManagement')}
             />
           </View>
         ),
       }}
     >
-      <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+      <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.sm }}>
+        <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
+          <MetricBlock label="إجمالي أرصدة الخزن" value={totalVaultBalance} currency="ج.م" level="B" tone="info" style={{ flex: 1, minWidth: 190 }} />
+          <MetricBlock label="نقدية الوردية الحالية" value={shiftCashRaw} currency="ج.م" level="B" tone="positive" style={{ flex: 1, minWidth: 190 }} />
+        </View>
         <AppBanner
           tone="info"
           message="هذا العرض للقراءة والتوافق؛ لإجراء إيداع أو سحب أو تحويل افتح الحساب النقدي المرتبط في «الحسابات المالية»."
         />
         {shift ? (
-          <OperationalRow
-            primary={`وردية ${shift.shift_no ?? shift.id}`}
-            secondary={dateText(String(shift.opened_at ?? ''))}
-            statusLabel="مفتوحة"
-            statusTone="success"
-            amount={shiftCashRaw}
-            currency="ج.م"
-            onPress={() => navigation.navigate('ShiftManagement')}
-          />
+          <MadarSurface padded={false}>
+            <OperationalRow
+              primary={`وردية \u2066#${shift.shift_no ?? shift.id}\u2069`}
+              secondary={dateText(String(shift.opened_at ?? ''))}
+              statusLabel="مفتوحة"
+              statusTone="success"
+              amount={shiftCashRaw}
+              currency="ج.م"
+              onPress={() => navigation.navigate('ShiftManagement')}
+            />
+          </MadarSurface>
         ) : viewMode === 'branch' ? (
           <AppEmptyState title="لا توجد وردية نشطة لهذا الفرع" />
         ) : null}
@@ -136,17 +143,35 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
                 card: 'بطاقة',
                 payment_gateway: 'بوابة دفع',
               } as Record<string, string>)[rawAcctType] ?? rawAcctType;
-            const masked = item.masked_identifier ? String(item.masked_identifier) : '';
+            const masked = item.masked_identifier ? `\u2066${String(item.masked_identifier)}\u2069` : '';
             return (
               <FinancialRow
                 primary={String(item.name ?? 'خزنة')}
-                secondary={[branchName, masked, acctType].filter(Boolean).join(' · ') || 'فتح في الحسابات المالية'}
+                secondary={[branchName, masked, acctType].filter(Boolean).join('\u200F · \u200F') || 'فتح في الحسابات المالية'}
+                leading={
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.lg,
+                      borderWidth: 1,
+                      borderColor: c.accentBorder,
+                      backgroundColor: c.softPrimary,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginEnd: spacing.xs,
+                    }}
+                  >
+                    <AppIcon name="account-balance-wallet" size={19} color={c.accent} weight="duotone" />
+                  </View>
+                }
                 amount={item.balance != null ? Number(item.balance) : 0}
                 currency="ج.م"
                 status={
                   <AppBadge
                     label={item.is_active === false ? 'غير نشطة' : 'نشطة'}
                     tone={item.is_active === false ? 'warning' : 'success'}
+                    dot
                   />
                 }
                 showDivider={index < vaults.length - 1}

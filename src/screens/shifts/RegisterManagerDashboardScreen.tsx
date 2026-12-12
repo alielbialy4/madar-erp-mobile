@@ -6,19 +6,26 @@ import type { ShiftListRow } from '@/types/shifts';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppSelect, AppText as Text } from '@/components/ui';
-import { DenseRow, MadarSection } from '@/components/madar';
+import { AppButton, AppIcon, AppSelect } from '@/components/ui';
+import { DenseRow, FinancialValue, MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { useColors } from '@/hooks/useColors';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 
 const moneyOrDash = (value: unknown) =>
   value === null || value === undefined || value === '' ? '—' : money(value);
+
+function finiteNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
 
 const RECONCILIATION_STATUS_LABELS_AR: Record<string, string> = {
   open: 'مفتوحة',
@@ -50,6 +57,7 @@ export function RegisterManagerDashboardScreen({
   navigation: any;
   route?: { params?: { shiftId?: string; branchId?: string } };
 }) {
+  const c = useColors();
   const routeShiftId = route?.params?.shiftId ?? '';
   const routeBranchId = route?.params?.branchId ?? '';
   const user = useAuthStore((state) => state.user);
@@ -134,7 +142,12 @@ export function RegisterManagerDashboardScreen({
     () =>
       availableShifts.map((s) => ({
         value: s.id,
-        label: `${s.branch?.name ?? '—'} · #${s.shift_no ?? '—'} · ${s.user?.name ?? '—'} · ${dateText(s.opened_at)}`,
+        label: [
+          s.branch?.name ?? '—',
+          `وردية \u2066#${s.shift_no ?? '—'}\u2069`,
+          s.user?.name ?? '—',
+          dateText(s.opened_at),
+        ].join('\u200F · \u200F'),
       })),
     [availableShifts],
   );
@@ -149,6 +162,11 @@ export function RegisterManagerDashboardScreen({
 
   const rollup = data?.rollup ?? null;
   const countComplete = Boolean(rollup?.is_count_complete);
+  const expectedNum = finiteNumberOrNull(rollup?.expected_cash);
+  const countedNum = countComplete ? finiteNumberOrNull(rollup?.counted_cash) : null;
+  const netVarianceNum = countComplete ? finiteNumberOrNull(rollup?.raw_variance ?? rollup?.variance) : null;
+  const shortageNum = countComplete ? finiteNumberOrNull(rollup?.total_shortage) : null;
+  const overageNum = countComplete ? finiteNumberOrNull(rollup?.total_overage) : null;
 
   return (
     <ListScreenLayout
@@ -164,29 +182,46 @@ export function RegisterManagerDashboardScreen({
         eyebrow: 'الورديات',
         title: 'الأدراج المتعددة',
         subtitle: selectedShiftRow
-          ? `${selectedShiftRow.branch?.name ?? ''} · الوردية #${selectedShiftRow.shift_no ?? selectedShiftRow.id}`
+          ? `${selectedShiftRow.branch?.name ?? ''}\u200F · \u200Fالوردية \u2066#${selectedShiftRow.shift_no ?? selectedShiftRow.id.slice(0, 8)}\u2069`
           : selectedShiftId
-            ? `الوردية #${selectedShiftId}`
+            ? `الوردية \u2066#${selectedShiftId.slice(0, 8)}\u2069`
             : 'لا توجد ورديات أدراج متعددة',
+        stats: data ? [
+          { label: 'جلسات مفتوحة', value: data.open_session_count ?? 0, tone: (data.open_session_count ?? 0) > 0 ? 'success' : 'default' },
+          { label: 'تتطلب مراجعة', value: data.review_required_count ?? 0, tone: (data.review_required_count ?? 0) > 0 ? 'warning' : 'default' },
+          { label: 'الأدراج', value: (data.registers ?? []).length },
+        ] : undefined,
+        actions: (
+          <AppButton
+            title="مراجعة التسويات"
+            variant="secondary"
+            size="sm"
+            leftIcon="fact-check"
+            onPress={() => navigation.navigate('RegisterReconciliation')}
+          />
+        ),
         compact: true,
       }}
-      headerRight={
-        <AppButton title="مراجعة التسويات" variant="outline" onPress={() => navigation.navigate('RegisterReconciliation')} />
-      }
       filters={
         shiftOptions.length > 0 ? (
-          <AppSelect
-            label="اختر الوردية"
-            value={selectedShiftId}
-            options={shiftOptions}
-            onChange={(val) => setSelectedShiftId(val || '')}
-          />
+          <View style={styles.maxContainer}>
+            <AppSelect
+              label="اختر الوردية"
+              value={selectedShiftId}
+              options={shiftOptions}
+              onChange={(val) => setSelectedShiftId(val || '')}
+            />
+          </View>
         ) : undefined
       }
     >
-      {error ? <AppBanner tone="danger" message={error} /> : null}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {error ? <AppBanner tone="danger" message={error} /> : null}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {!selectedShiftId && !loading ? (
           <AppBanner tone="info" message="افتح أو اختر وردية بنمط الأدراج المتعددة لعرض ملخص الأدراج." />
         ) : null}
@@ -207,27 +242,49 @@ export function RegisterManagerDashboardScreen({
 
             {rollup ? (
               <MadarSection title="إجمالي الوردية">
-                <View style={{ gap: spacing.xs }}>
-                  <DenseRow primary="المتوقع" trailing={<Text>{moneyOrDash(rollup.expected_cash)}</Text>} />
-                  <DenseRow
-                    primary="المعدود"
-                    trailing={<Text>{countComplete ? moneyOrDash(rollup.counted_cash) : '—'}</Text>}
+                <View style={styles.kpiGrid}>
+                  <MetricBlock
+                    label="المتوقع"
+                    value={expectedNum ?? '—'}
+                    currency={expectedNum != null ? 'ج.م' : undefined}
+                    level="B"
+                    style={styles.kpiCard}
                   />
-                  <DenseRow
-                    primary="الصافي"
-                    trailing={
-                      <Text>
-                        {countComplete ? moneyOrDash(rollup.raw_variance ?? rollup.variance) : '—'}
-                      </Text>
+                  <MetricBlock
+                    label="المعدود"
+                    value={countedNum ?? '—'}
+                    currency={countedNum != null ? 'ج.م' : undefined}
+                    level="B"
+                    style={styles.kpiCard}
+                  />
+                  <MetricBlock
+                    label="الصافي"
+                    value={netVarianceNum ?? '—'}
+                    currency={netVarianceNum != null ? 'ج.م' : undefined}
+                    level="B"
+                    tone={
+                      netVarianceNum == null ? 'neutral'
+                        : netVarianceNum < 0 ? 'negative'
+                          : netVarianceNum > 0 ? 'warning'
+                            : 'positive'
                     }
+                    style={styles.kpiCard}
                   />
-                  <DenseRow
-                    primary="العجز"
-                    trailing={<Text>{countComplete ? moneyOrDash(rollup.total_shortage) : '—'}</Text>}
+                  <MetricBlock
+                    label="العجز"
+                    value={shortageNum ?? '—'}
+                    currency={shortageNum != null ? 'ج.م' : undefined}
+                    level="B"
+                    tone={shortageNum != null && shortageNum > 0 ? 'negative' : 'neutral'}
+                    style={styles.kpiCard}
                   />
-                  <DenseRow
-                    primary="الزيادة"
-                    trailing={<Text>{countComplete ? moneyOrDash(rollup.total_overage) : '—'}</Text>}
+                  <MetricBlock
+                    label="الزيادة"
+                    value={overageNum ?? '—'}
+                    currency={overageNum != null ? 'ج.م' : undefined}
+                    level="B"
+                    tone={overageNum != null && overageNum > 0 ? 'warning' : 'neutral'}
+                    style={styles.kpiCard}
                   />
                 </View>
                 {countComplete
@@ -243,46 +300,72 @@ export function RegisterManagerDashboardScreen({
 
             {(data.registers ?? []).length > 0 ? (
               <MadarSection title="الأدراج">
-                <View style={{ gap: spacing.xs }}>
-                  {(data.registers ?? []).map((r) => (
-                    <DenseRow
-                      key={r.uuid}
-                      primary={`${r.code} — ${r.name ?? ''}`}
-                      secondary={
-                        r.current_session
-                          ? `الكاشير: ${r.current_session.cashier?.name ?? '—'} · المتوقع ${moneyOrDash(r.current_session.expected_cash)}`
-                          : 'خامل'
-                      }
-                      meta={reconciliationStatusLabel(r.reconciliation_status)}
-                      status={
-                        r.reconciliation_status && r.reconciliation_status !== 'ok'
-                          ? (
-                            <AppBadge
-                              label={reconciliationStatusLabel(r.reconciliation_status) ?? r.reconciliation_status}
-                              tone={r.reconciliation_status === 'open' ? 'info' : 'warning'}
+                <MadarSurface padded={false}>
+                  {(data.registers ?? []).map((r, index) => {
+                    const isOpenReg = Boolean(r.current_session) || r.reconciliation_status === 'open';
+                    const expVal = finiteNumberOrNull(r.current_session?.expected_cash);
+                    return (
+                      <DenseRow
+                        key={r.uuid}
+                        leading={(
+                          <View
+                            style={{
+                              width: 38,
+                              height: 38,
+                              borderRadius: radius.md,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: isOpenReg ? c.softInfo : c.surfaceMuted,
+                              borderWidth: StyleSheet.hairlineWidth,
+                              borderColor: isOpenReg ? c.softInfoBorder : c.borderSubtle,
+                            }}
+                          >
+                            <AppIcon
+                              name="point-of-sale"
+                              size={18}
+                              color={isOpenReg ? c.info : c.textMuted}
                             />
-                          )
-                          : undefined
-                      }
-                      onPress={
-                        r.current_session
-                          ? () =>
-                              navigation.navigate('RegisterSessionDetail', {
-                                id: r.current_session!.uuid,
-                                branchId: selectedShiftBranchId,
-                              })
-                          : undefined
-                      }
-                    />
-                  ))}
-                </View>
+                          </View>
+                        )}
+                        primary={`\u2066${r.code}\u2069 — ${r.name ?? ''}`}
+                        secondary={
+                          r.current_session
+                            ? `الكاشير: ${r.current_session.cashier?.name ?? '—'}`
+                            : 'خامل — لا توجد جلسة مفتوحة حالياً'
+                        }
+                        meta={reconciliationStatusLabel(r.reconciliation_status)}
+                        trailing={expVal != null ? <FinancialValue amount={expVal} currency="ج.م" level="inline" /> : undefined}
+                        status={
+                          r.reconciliation_status && r.reconciliation_status !== 'ok'
+                            ? (
+                              <AppBadge
+                                label={reconciliationStatusLabel(r.reconciliation_status) ?? r.reconciliation_status}
+                                tone={r.reconciliation_status === 'open' ? 'info' : 'warning'}
+                              />
+                            )
+                            : undefined
+                        }
+                        showDivider={index < (data.registers?.length ?? 0) - 1}
+                        onPress={
+                          r.current_session
+                            ? () =>
+                                navigation.navigate('RegisterSessionDetail', {
+                                  id: r.current_session!.uuid,
+                                  branchId: selectedShiftBranchId,
+                                })
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </MadarSurface>
               </MadarSection>
             ) : null}
 
             {(rollup?.sessions ?? []).length > 0 ? (
               <MadarSection title="جلسات الوردية">
-                <View style={{ gap: spacing.xs }}>
-                  {(rollup?.sessions ?? []).map((s) => {
+                <MadarSurface padded={false}>
+                  {(rollup?.sessions ?? []).map((s, index) => {
                     const isOpen = s.status === 'open';
                     const isForceClosed =
                       s.status === 'force_closed' || Boolean((s as { forced_close?: boolean }).forced_close);
@@ -299,16 +382,42 @@ export function RegisterManagerDashboardScreen({
                       ? Number(rawSessionVariance)
                       : 0;
                     const needsReview = Boolean(s.metrics?.needs_reconciliation_review);
+                    const sessExp = finiteNumberOrNull(s.expected_cash ?? s.current_expected_cash);
                     return (
                       <DenseRow
                         key={s.uuid}
-                        primary={`${s.register?.code ?? 'درج'} · ${s.cashier?.name ?? '—'}`}
-                        secondary={`مفتوح ${moneyOrDash(s.opening_cash)} · متوقع ${moneyOrDash(s.expected_cash ?? s.current_expected_cash)} · معدود ${isOpen ? '—' : moneyOrDash(s.counted_cash)}`}
+                        leading={(
+                          <View
+                            style={{
+                              width: 38,
+                              height: 38,
+                              borderRadius: radius.md,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: isForceClosed || shortage > 0 ? c.softDanger : isOpen ? c.softInfo : c.softSuccess,
+                              borderWidth: StyleSheet.hairlineWidth,
+                              borderColor: isForceClosed || shortage > 0 ? c.softDangerBorder : isOpen ? c.softInfoBorder : c.softSuccessBorder,
+                            }}
+                          >
+                            <AppIcon
+                              name="person-outline"
+                              size={18}
+                              color={isForceClosed || shortage > 0 ? c.danger : isOpen ? c.info : c.success}
+                            />
+                          </View>
+                        )}
+                        primary={`\u2066${s.register?.code ?? 'درج'}\u2069\u200F · \u200F${s.cashier?.name ?? '—'}`}
+                        secondary={[
+                          `مفتوح ${moneyOrDash(s.opening_cash)}`,
+                          `متوقع ${moneyOrDash(s.expected_cash ?? s.current_expected_cash)}`,
+                          `معدود ${isOpen ? '—' : moneyOrDash(s.counted_cash)}`,
+                        ].join('\u200F · \u200F')}
                         meta={[
                           `تعديلات متأخرة ${s.late_adjustment_count ?? 0}`,
                           `أوفلاين ${s.server_pending_offline_count ?? 0}`,
                           s.last_activity_at ? `آخر نشاط ${dateText(s.last_activity_at)}` : null,
-                        ].filter(Boolean).join(' · ')}
+                        ].filter(Boolean).join('\u200F · \u200F')}
+                        trailing={sessExp != null ? <FinancialValue amount={sessExp} currency="ج.م" level="inline" /> : undefined}
                         status={
                           <View style={styles.badgeRow}>
                             {isForceClosed ? <AppBadge label="إغلاق قسري" tone="danger" /> : null}
@@ -326,6 +435,7 @@ export function RegisterManagerDashboardScreen({
                             )}
                           </View>
                         }
+                        showDivider={index < (rollup?.sessions?.length ?? 0) - 1}
                         onPress={() =>
                           navigation.navigate('RegisterSessionDetail', {
                             id: s.uuid,
@@ -335,7 +445,7 @@ export function RegisterManagerDashboardScreen({
                       />
                     );
                   })}
-                </View>
+                </MadarSurface>
               </MadarSection>
             ) : null}
           </>
@@ -346,5 +456,15 @@ export function RegisterManagerDashboardScreen({
 }
 
 const styles = StyleSheet.create({
+  maxContainer: { maxWidth: 1160, width: '100%', alignSelf: 'center' },
+  scrollContent: {
+    maxWidth: 1160,
+    width: '100%',
+    alignSelf: 'center',
+    gap: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
   badgeRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
+  kpiGrid: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+  kpiCard: { flex: 1, minWidth: 165 },
 });

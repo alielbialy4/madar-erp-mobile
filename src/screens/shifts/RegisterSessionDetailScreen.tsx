@@ -1,11 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { posRegistersAPI, type MobileRegisterSession } from '@/api/posRegisters';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, useToast } from '@/components/feedback';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton, AppInput, AppText as Text } from '@/components/ui';
-import { DenseRow, MadarSection } from '@/components/madar';
+import { AppAmountInput, AppButton, AppIcon, AppInput, AppText as Text } from '@/components/ui';
+import {
+  DenseRow,
+  DocumentHeader,
+  FinancialValue,
+  MadarSection,
+  MadarSurface,
+  MetricBlock,
+  QuickActionBar,
+} from '@/components/madar';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -13,11 +21,16 @@ import { setActiveRegisterSessionId, getActiveRegisterSessionId } from '@/servic
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money, numberText } from '@/utils/format';
 import { hasPermission } from '@/utils/permissions';
-import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 
-const moneyOrDash = (value: unknown) =>
-  value === null || value === undefined || value === '' ? '—' : money(value);
+function finiteNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
 
 const statusLabel = (status: string) =>
   ({ open: 'مفتوحة', closed: 'مغلقة', force_closed: 'إغلاق قسري' })[status] ?? status;
@@ -126,6 +139,7 @@ export function RegisterSessionDetailScreen({
   route: { params: { id: string; branchId?: string } };
   navigation: any;
 }) {
+  const c = useColors();
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const activeBranchId = useBranchStore((state) => state.activeBranch?.id);
@@ -233,59 +247,128 @@ export function RegisterSessionDetailScreen({
   const severity = session?.variance_severity ?? null;
   const numericVariance = Number(varianceValue ?? 0);
   const isOpen = session?.status === 'open';
+  const rawDrawerId = session?.drawer?.financial_account_id ?? session?.cash_drawer_financial_account_id ?? '';
   const drawerLabel =
     session?.drawer?.name ||
-    session?.drawer?.financial_account_id ||
-    session?.cash_drawer_financial_account_id ||
-    '—';
+    (rawDrawerId ? `حساب درج \u2066#${String(rawDrawerId).slice(0, 8).toUpperCase()}\u2069` : '—');
+  const rawSessionUuid = String(session?.uuid ?? session?.id ?? sessionId ?? '');
+  const shortSessionId = rawSessionUuid ? `#${rawSessionUuid.slice(0, 8).toUpperCase()}` : '—';
   const timeline = session?.timeline ?? [];
   const adjustments = session?.adjustments ?? [];
+
+  const openingCashNum = finiteNumberOrNull(session?.opening_cash ?? session?.metrics?.opening_cash);
+  const expectedCashNum = finiteNumberOrNull(session?.current_expected_cash ?? session?.expected_cash ?? session?.expected_cash_snapshot);
+  const countedCashNum = !isOpen ? finiteNumberOrNull(session?.counted_cash ?? session?.closing_counted_cash) : null;
+  const varianceNum = !isOpen ? finiteNumberOrNull(varianceValue) : null;
+
+  const quickActions: ComponentProps<typeof QuickActionBar>['actions'] = [
+    {
+      id: 'refresh',
+      label: 'تحديث البيانات',
+      icon: 'refresh',
+      onPress: () => void load(),
+    },
+    ...(isOpen && canForceClose ? [{
+      id: 'force-close',
+      label: 'إغلاق قسري للجلسة',
+      icon: 'lock' as const,
+      tone: 'danger' as const,
+      onPress: () => {
+        setForceCountedCash('');
+        setForceReason('');
+        setForceCloseOpen(true);
+      },
+    }] : []),
+  ];
 
   return (
     <ListScreenLayout
       title="تفاصيل جلسة الدرج"
-      subtitle={session?.register ? `${session.register.code ?? ''} · ${session.register.name ?? ''}` : undefined}
+      subtitle={session?.register ? `\u2066${session.register.code ?? ''}\u2069\u200F · \u200F${session.register.name ?? ''}` : undefined}
       onBack={navigation.goBack}
       onRefresh={() => void load()}
       refreshing={loading}
     >
-      {error ? <AppBanner tone="danger" message={error} /> : null}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {error ? <AppBanner tone="danger" message={error} /> : null}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {isOpen ? (
-          <View style={{ gap: spacing.sm }}>
-            <AppBanner tone="warning" message="الجلسة مفتوحة — العد يكون أعمى عن النقد المتوقع حتى الإغلاق." />
-            {canForceClose ? (
-              <AppButton
-                title="إغلاق قسري للجلسة (صلاحية المدير)"
-                variant="danger"
-                onPress={() => {
-                  setForceCountedCash('');
-                  setForceReason('');
-                  setForceCloseOpen(true);
-                }}
-              />
-            ) : null}
-          </View>
+          <AppBanner tone="warning" message="الجلسة مفتوحة — العد يكون أعمى عن النقد المتوقع حتى الإغلاق." />
         ) : null}
 
         {session ? (
           <>
-            <View style={styles.badgeRow}>
-              <AppBadge label={statusLabel(session.status)} tone={statusTone(session.status)} />
-              {session.needs_reconciliation_review ? (
-                <AppBadge label="تحتاج مراجعة" tone="warning" />
+            <MadarSurface style={{ gap: spacing.md }}>
+              <DocumentHeader
+                title={session.register ? `\u2066${session.register.code ?? ''}\u2069 — ${session.register.name ?? ''}` : 'جلسة درج نقطة بيع'}
+                subtitle={[
+                  session.cashier?.name ? `الكاشير: ${session.cashier.name}` : null,
+                  `الجلسة \u2066${shortSessionId}\u2069`,
+                  session.opened_at ? dateText(session.opened_at) : null,
+                ].filter(Boolean).join('\u200F · \u200F')}
+                statusLabel={statusLabel(session.status)}
+                statusTone={statusTone(session.status)}
+              />
+              {(session.needs_reconciliation_review || session.forced_close) ? (
+                <View style={styles.badgeRow}>
+                  {session.needs_reconciliation_review ? (
+                    <AppBadge label="تحتاج مراجعة" tone="warning" />
+                  ) : null}
+                  {session.forced_close ? (
+                    <AppBadge label="إغلاق قسري" tone="danger" />
+                  ) : null}
+                </View>
               ) : null}
-              {session.forced_close ? (
-                <AppBadge label="إغلاق قسري" tone="danger" />
-              ) : null}
+              <QuickActionBar actions={quickActions} />
+            </MadarSurface>
+
+            <View style={styles.kpiGrid}>
+              <MetricBlock
+                label="نقدية الافتتاح"
+                value={openingCashNum ?? '—'}
+                currency={openingCashNum != null ? 'ج.م' : undefined}
+                level="B"
+                style={styles.kpiCard}
+              />
+              <MetricBlock
+                label="النقد المتوقع"
+                value={expectedCashNum ?? '—'}
+                currency={expectedCashNum != null ? 'ج.م' : undefined}
+                level="B"
+                tone="info"
+                style={styles.kpiCard}
+              />
+              <MetricBlock
+                label="النقد المعدود"
+                value={isOpen ? 'بانتظار الجرد' : countedCashNum ?? '—'}
+                currency={!isOpen && countedCashNum != null ? 'ج.م' : undefined}
+                level="B"
+                style={styles.kpiCard}
+              />
+              <MetricBlock
+                label="الفرق"
+                value={isOpen ? '—' : varianceNum ?? '—'}
+                currency={!isOpen && varianceNum != null ? 'ج.م' : undefined}
+                level="B"
+                tone={
+                  isOpen || varianceNum == null ? 'neutral'
+                    : numericVariance === 0 ? 'positive'
+                      : numericVariance < 0 ? 'negative'
+                        : 'warning'
+                }
+                style={styles.kpiCard}
+              />
             </View>
 
             <MadarSection title="بيانات الجلسة">
-              <View style={{ gap: spacing.xs }}>
+              <MadarSurface style={{ gap: spacing.xs }}>
                 <InfoRow
                   label="الدرج"
-                  value={session.register ? `${session.register.code ?? '—'} · ${session.register.name ?? '—'}` : '—'}
+                  value={session.register ? `\u2066${session.register.code ?? '—'}\u2069\u200F · \u200F${session.register.name ?? '—'}` : '—'}
                 />
                 <InfoRow label="الحساب النقدي للدرج" value={drawerLabel} />
                 <InfoRow label="الكاشير" value={session.cashier?.name ?? '—'} />
@@ -294,47 +377,46 @@ export function RegisterSessionDetailScreen({
                 <InfoRow label="افتتح بواسطة" value={session.opened_by?.name ?? '—'} />
                 <InfoRow label="أغلق بواسطة" value={session.closed_by?.name ?? '—'} />
                 <InfoRow label="تعديلات متأخرة" value={numberText(session.late_adjustment_count ?? adjustments.length)} />
-                <InfoRow label="معرف الجلسة" value={session.uuid ?? session.id ?? '—'} mono />
-              </View>
+                <InfoRow label="معرف الجلسة" value={`\u2066${shortSessionId}\u2069`} mono />
+              </MadarSurface>
             </MadarSection>
 
             <MadarSection title="التسوية">
-              <View style={{ gap: spacing.xs }}>
-                <InfoRow label="المتوقع" value={moneyOrDash(session.current_expected_cash ?? session.expected_cash ?? session.expected_cash_snapshot)} />
-                <InfoRow
-                  label="المعدود"
-                  value={isOpen ? 'بانتظار الجرد' : moneyOrDash(session.counted_cash ?? session.closing_counted_cash)}
-                />
-                <InfoRow
-                  label="الفرق"
-                  value={isOpen ? '—' : moneyOrDash(varianceValue)}
-                  tone={
-                    !isOpen && numericVariance === 0
-                      ? 'positive'
-                      : numericVariance < 0
-                        ? 'negative'
-                        : numericVariance > 0
-                          ? 'warning'
-                          : undefined
-                  }
-                />
+              <MadarSurface style={{ gap: spacing.xs }}>
+                <MoneyInfoRow label="المتوقع" raw={session.current_expected_cash ?? session.expected_cash ?? session.expected_cash_snapshot} />
+                {isOpen ? (
+                  <InfoRow label="المعدود" value="بانتظار الجرد" />
+                ) : (
+                  <MoneyInfoRow label="المعدود" raw={session.counted_cash ?? session.closing_counted_cash} />
+                )}
+                {isOpen ? (
+                  <InfoRow label="الفرق" value="—" />
+                ) : (
+                  <MoneyInfoRow
+                    label="الفرق"
+                    raw={varianceValue}
+                    tone={
+                      numericVariance === 0 ? 'positive'
+                        : numericVariance < 0 ? 'negative'
+                          : 'warning'
+                    }
+                  />
+                )}
                 {!isOpen && session.raw_variance != null && String(session.raw_variance) !== String(varianceValue ?? '') ? (
-                  <InfoRow label="الفرق الخام" value={moneyOrDash(session.raw_variance)} />
+                  <MoneyInfoRow label="الفرق الخام" raw={session.raw_variance} />
                 ) : null}
                 {!isOpen &&
                 (session as { original_close_variance?: string | number | null }).original_close_variance != null ? (
-                  <InfoRow
+                  <MoneyInfoRow
                     label="الفرق عند الإغلاق الأول"
-                    value={moneyOrDash(
-                      (session as { original_close_variance?: string | number | null }).original_close_variance,
-                    )}
+                    raw={(session as { original_close_variance?: string | number | null }).original_close_variance}
                   />
                 ) : null}
                 {!isOpen && session.late_sync_cash_delta != null ? (
-                  <InfoRow label="فرق المزامنة المتأخرة" value={moneyOrDash(session.late_sync_cash_delta)} />
+                  <MoneyInfoRow label="فرق المزامنة المتأخرة" raw={session.late_sync_cash_delta} />
                 ) : null}
                 {!isOpen && session.original_close_expected && session.current_expected_cash && session.original_close_expected !== session.current_expected_cash ? (
-                  <InfoRow label="المتوقع عند الإغلاق الأول" value={moneyOrDash(session.original_close_expected)} />
+                  <MoneyInfoRow label="المتوقع عند الإغلاق الأول" raw={session.original_close_expected} />
                 ) : null}
                 {!isOpen && severity ? (
                   <InfoRow
@@ -342,56 +424,98 @@ export function RegisterSessionDetailScreen({
                     value={({ ok: 'مقبول', warning: 'تحذير', critical: 'حرج' } as Record<string, string>)[severity] ?? severity}
                   />
                 ) : null}
-              </View>
+              </MadarSurface>
             </MadarSection>
 
             {metrics.inflow.length > 0 || metrics.outflow.length > 0 || metrics.other.length > 0 ? (
               <MadarSection title="حركة النقد">
-                <View style={{ gap: spacing.xs }}>
-                  {metrics.inflow.map(([key, value]) => (
-                    <InfoRow key={`in-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? (value ? 'نعم' : 'لا') : moneyOrDash(value)} tone="positive" />
-                  ))}
-                  {metrics.outflow.map(([key, value]) => (
-                    <InfoRow key={`out-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? (value ? 'نعم' : 'لا') : moneyOrDash(value)} tone="negative" />
-                  ))}
-                  {metrics.other.map(([key, value]) => (
-                    <InfoRow key={`o-${key}`} label={metricLabel(key)} value={typeof value === 'boolean' ? (value ? 'نعم' : 'لا') : moneyOrDash(value)} />
-                  ))}
-                </View>
+                <MadarSurface style={{ gap: spacing.xs }}>
+                  {metrics.inflow.map(([key, value]) =>
+                    typeof value === 'boolean' ? (
+                      <InfoRow key={`in-${key}`} label={metricLabel(key)} value={value ? 'نعم' : 'لا'} />
+                    ) : (
+                      <MoneyInfoRow key={`in-${key}`} label={metricLabel(key)} raw={value} tone="positive" />
+                    ),
+                  )}
+                  {metrics.outflow.map(([key, value]) =>
+                    typeof value === 'boolean' ? (
+                      <InfoRow key={`out-${key}`} label={metricLabel(key)} value={value ? 'نعم' : 'لا'} />
+                    ) : (
+                      <MoneyInfoRow key={`out-${key}`} label={metricLabel(key)} raw={value} tone="negative" />
+                    ),
+                  )}
+                  {metrics.other.map(([key, value]) =>
+                    typeof value === 'boolean' ? (
+                      <InfoRow key={`o-${key}`} label={metricLabel(key)} value={value ? 'نعم' : 'لا'} />
+                    ) : (
+                      <MoneyInfoRow key={`o-${key}`} label={metricLabel(key)} raw={value} />
+                    ),
+                  )}
+                </MadarSurface>
               </MadarSection>
             ) : null}
 
             <MadarSection title="الخط الزمني للجلسة">
-              {timeline.length === 0 ? (
-                <Text>لا توجد أحداث مسجلة على الجلسة.</Text>
-              ) : (
-                <View style={{ gap: spacing.xs }}>
-                  {timeline.map((ev, idx) => {
-                    const amount = ev.meta?.amount;
+              <MadarSurface padded={timeline.length === 0}>
+                {timeline.length === 0 ? (
+                  <Text style={{ ...textStart, color: c.textMuted }}>لا توجد أحداث مسجلة على الجلسة.</Text>
+                ) : (
+                  timeline.map((ev, idx) => {
+                    const amountNum = finiteNumberOrNull(ev.meta?.amount);
                     const direction = String(ev.meta?.direction ?? '');
+                    const signedAmount = amountNum != null && direction === 'out' ? -Math.abs(amountNum) : amountNum;
+                    const isOut = direction === 'out';
+                    const isIn = direction === 'in';
                     return (
                       <DenseRow
                         key={`${ev.type}-${idx}`}
+                        leading={(
+                          <View
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: radius.md,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: isOut ? c.softDanger : isIn ? c.softSuccess : c.surfaceMuted,
+                              borderWidth: StyleSheet.hairlineWidth,
+                              borderColor: isOut ? c.softDangerBorder : isIn ? c.softSuccessBorder : c.borderSubtle,
+                            }}
+                          >
+                            <AppIcon
+                              name={isOut ? 'north-east' : isIn ? 'south-west' : 'schedule'}
+                              size={16}
+                              color={isOut ? c.danger : isIn ? c.success : c.textMuted}
+                            />
+                          </View>
+                        )}
                         primary={timelineLabel(ev.type)}
                         secondary={ev.at ? dateText(ev.at) : undefined}
                         trailing={
-                          amount != null && String(amount) !== '' ? (
-                            <Text>{`${direction === 'out' ? '−' : direction === 'in' ? '+' : ''}${money(amount)}`}</Text>
+                          signedAmount != null ? (
+                            <FinancialValue
+                              amount={signedAmount}
+                              currency="ج.م"
+                              level="inline"
+                              showSign={isIn || isOut}
+                              tone={isOut ? 'negative' : isIn ? 'positive' : 'default'}
+                            />
                           ) : undefined
                         }
+                        showDivider={idx < timeline.length - 1}
                       />
                     );
-                  })}
-                </View>
-              )}
+                  })
+                )}
+              </MadarSurface>
             </MadarSection>
 
             <MadarSection title="التسويات المتأخرة">
-              {adjustments.length === 0 ? (
-                <Text>لا توجد تسويات متأخرة على هذه الجلسة.</Text>
-              ) : (
-                <View style={{ gap: spacing.xs }}>
-                  {adjustments.map((adj) => {
+              <MadarSurface padded={adjustments.length === 0}>
+                {adjustments.length === 0 ? (
+                  <Text style={{ ...textStart, color: c.textMuted }}>لا توجد تسويات متأخرة على هذه الجلسة.</Text>
+                ) : (
+                  adjustments.map((adj, index) => {
                     const isCredit = adj.direction === 'in' || adj.direction === 'credit';
                     const resolved = adj.review_status === 'resolved' || adj.review_status === 'reviewed';
                     return (
@@ -402,21 +526,20 @@ export function RegisterSessionDetailScreen({
                           adj.reason ? `السبب: ${adj.reason}` : null,
                           adj.review_note ? `ملاحظة المراجعة: ${adj.review_note}` : null,
                           adj.reviewed_at ? `تاريخ المراجعة: ${dateText(adj.reviewed_at)}` : null,
-                        ].filter(Boolean).join(' · ')}
+                        ].filter(Boolean).join('\u200F · \u200F')}
                         status={
                           <AppBadge
                             label={resolved ? 'تمت المراجعة' : 'قيد المراجعة'}
                             tone={resolved ? 'success' : 'warning'}
                           />
                         }
+                        showDivider={index < adjustments.length - 1}
                       />
                     );
-                  })}
-                </View>
-              )}
+                  })
+                )}
+              </MadarSurface>
             </MadarSection>
-
-            <AppButton title="تحديث" variant="outline" onPress={() => void load()} loading={loading} />
           </>
         ) : (
           !loading ? <AppBanner tone="danger" message="تعذر تحميل الجلسة." /> : null
@@ -427,30 +550,44 @@ export function RegisterSessionDetailScreen({
         visible={forceCloseOpen}
         onClose={() => !forceBusy && setForceCloseOpen(false)}
         title="إغلاق قسري لجلسة الكاشير"
+        size="form"
+        footer={(
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              style={{ flex: 1 }}
+              disabled={forceBusy}
+              onPress={() => setForceCloseOpen(false)}
+            />
+            <AppButton
+              title="تأكيد الإغلاق القسري"
+              variant="danger"
+              style={{ flex: 2 }}
+              loading={forceBusy}
+              onPress={() => void submitForceClose()}
+            />
+          </View>
+        )}
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
           <AppBanner
             tone="warning"
             message={`سيتم إغلاق جلسة «${session?.cashier?.name ?? 'الكاشير'}» قسرياً وتحرير الصندوق لفتح جلسة جديدة.`}
           />
-          <AppInput
-            label="النقد المعدود الفعلي *"
+          <AppAmountInput
+            label="النقد المعدود الفعلي"
             value={forceCountedCash}
             onChangeText={setForceCountedCash}
-            keyboardType="decimal-pad"
+            required
           />
           <AppInput
-            label="سبب الإغلاق القسري *"
+            label="سبب الإغلاق القسري"
             value={forceReason}
             onChangeText={setForceReason}
             multiline
+            required
             placeholder="مثال: انتهاء دوام الكاشير وتسليم الصندوق للمشرف"
-          />
-          <AppButton
-            title="تأكيد الإغلاق القسري"
-            variant="danger"
-            loading={forceBusy}
-            onPress={() => void submitForceClose()}
           />
         </View>
       </AppBottomSheet>
@@ -464,33 +601,61 @@ type EntryGroups = {
   other: [string, string | boolean | null][];
 };
 
-function InfoRow({ label, value, mono, tone }: { label: string; value: string; mono?: boolean; tone?: 'positive' | 'negative' | 'warning' }) {
+function InfoRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   const c = useColors();
-  const toneColor =
-    tone === 'positive' ? c.metricPositive
-      : tone === 'negative' ? c.metricNegative
-        : tone === 'warning' ? c.warning
-          : undefined;
   return (
     <View style={[styles.infoRow, { borderBottomColor: c.borderSubtle }]}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={[mono ? styles.mono : undefined, toneColor ? { color: toneColor } : undefined]} numberOfLines={1}>
+      <Text style={[styles.infoLabel, { color: c.textMuted }]}>{label}</Text>
+      <Text style={[styles.infoValue, { color: c.text }, mono ? styles.mono : undefined]} numberOfLines={1}>
         {value}
       </Text>
     </View>
   );
 }
 
+function MoneyInfoRow({
+  label,
+  raw,
+  tone,
+}: {
+  label: string;
+  raw: unknown;
+  tone?: 'positive' | 'negative' | 'warning';
+}) {
+  const c = useColors();
+  const num = finiteNumberOrNull(raw);
+  if (num == null) {
+    return <InfoRow label={label} value="—" />;
+  }
+  const fvTone = tone === 'warning' ? 'accent' : (tone ?? 'default');
+  return (
+    <View style={[styles.infoRow, { borderBottomColor: c.borderSubtle }]}>
+      <Text style={[styles.infoLabel, { color: c.textMuted }]}>{label}</Text>
+      <FinancialValue amount={num} currency="ج.م" level="inline" tone={fvTone} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  scrollContent: {
+    maxWidth: 1120,
+    width: '100%',
+    alignSelf: 'center',
+    gap: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
   badgeRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.xs },
+  kpiGrid: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+  kpiCard: { flex: 1, minWidth: 165 },
   infoRow: {
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  infoLabel: { flexShrink: 1 },
+  infoLabel: { ...textStart, flexShrink: 1, fontSize: typography.small },
+  infoValue: { fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small },
   mono: { fontVariant: ['tabular-nums'] },
 });

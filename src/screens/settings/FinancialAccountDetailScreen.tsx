@@ -9,6 +9,7 @@ import { AppBottomSheet, AppScreen } from '@/components/layout';
 import {
   AppAmountInput,
   AppButton,
+  AppDatePicker,
   AppInput,
   AppPicker,
   AppSectionHeader,
@@ -16,8 +17,8 @@ import {
   AppSwitch,
   AppText,
 } from '@/components/ui';
-import { AppErrorState, AppLoadingState, AppSkeletonDetailHero, AppSkeletonList, ConfirmDialog, useToast } from '@/components/feedback';
-import { FinancialRow, DocumentHeader, QuickActionBar } from '@/components/madar';
+import { AppBanner, AppErrorState, AppLoadingState, AppSkeletonDetailHero, AppSkeletonList, ConfirmDialog, useToast } from '@/components/feedback';
+import { DenseRow, FinancialRow, DocumentHeader, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
@@ -83,10 +84,13 @@ function resolveFinancialTxTarget(row: FinancialAccountTransaction): { screen: s
 function FinancialTransactionRow({
   row,
   onOpenSource,
+  showDivider = true,
 }: {
   row: FinancialAccountTransaction;
   onOpenSource?: (target: { screen: string; params?: Record<string, unknown> }) => void;
+  showDivider?: boolean;
 }) {
+  const c = useColors();
   const outgoing = row.direction === 'out';
   const directionLabel = outgoing ? 'صادر' : row.direction === 'in' ? 'وارد' : 'حركة';
   const refText = formatVaultReference(row as unknown as Record<string, unknown>);
@@ -99,12 +103,35 @@ function FinancialTransactionRow({
         row.branch?.name,
         formatVaultNote(row.note, String(row.transaction_type ?? row.type ?? '')),
         refText !== 'بدون مرجع' ? refText : null,
-      ].filter(Boolean).join(' · ')}
+      ].filter(Boolean).join('\u200F · \u200F')}
       meta={dateText(row.occurred_at)}
+      leading={
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: radius.lg,
+            borderWidth: 1,
+            borderColor: outgoing ? c.softDangerBorder : c.softSuccessBorder,
+            backgroundColor: outgoing ? c.softDanger : c.softSuccess,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginEnd: spacing.xs,
+          }}
+        >
+          <AppIcon
+            name={outgoing ? 'north-east' : 'south-west'}
+            size={18}
+            color={outgoing ? c.danger : c.success}
+            weight="bold"
+          />
+        </View>
+      }
       amount={Math.abs(Number(row.amount ?? 0))}
       currency="ج.م"
       amountPrefix={outgoing ? '−' : '+'}
       amountTone={outgoing ? 'negative' : row.direction === 'in' ? 'positive' : 'default'}
+      showDivider={showDivider}
       onPress={sourceTarget && onOpenSource ? () => onOpenSource(sourceTarget) : undefined}
     />
   );
@@ -559,14 +586,14 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
       safeEdges={embedded ? [] : undefined}
       contentStyle={embedded ? { padding: spacing.md, paddingTop: spacing.sm } : undefined}
     >
-      <View style={{ width: '100%', maxWidth, alignSelf: 'center', padding: spacing.lg, gap: spacing.xl }}>
+      <View style={{ width: '100%', maxWidth, alignSelf: 'center', padding: embedded ? spacing.xs : spacing.lg, gap: spacing.lg }}>
         {error ? <AppErrorState message={error} onRetry={() => void loadAccount()} /> : null}
         {account ? (
           <>
-            <View style={{ gap: spacing.md, paddingBottom: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.borderSubtle }}>
+            <MadarSurface style={{ gap: spacing.md }}>
               <DocumentHeader
                 title={account.name}
-                subtitle={[account.provider_name, paymentMethodLabel(account.payment_method), account.masked_identifier].filter(Boolean).join(' · ')}
+                subtitle={[account.provider_name, paymentMethodLabel(account.payment_method), account.masked_identifier ? `\u2066${account.masked_identifier}\u2069` : null].filter(Boolean).join('\u200F · \u200F')}
                 statusLabel={active ? 'نشط' : 'متوقف'}
                 statusTone={active ? 'success' : 'danger'}
                 amount={account.balance == null ? '—' : Number(account.balance)}
@@ -576,104 +603,114 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                 <AppText style={{ ...textLtr, color: c.warning, fontFamily: fonts.bold }}>{identifier}</AppText>
               ) : null}
               {hasPermission(user, ['view_sensitive_account_identifiers', 'manage_treasuries', 'access_admin_routes']) && account.masked_identifier && !identifier ? (
-                <AppButton title="كشف المعرف بإذن" variant="secondary" size="sm" onPress={() => void reveal()} />
-              ) : null}
-            </View>
-
-            {active ? (
-              <QuickActionBar
-                actions={[
-                  ...(canDeposit && account.allow_deposits !== false
-                    ? [{ id: 'deposit', label: 'إيداع', icon: 'plus-circle' as const, onPress: () => void openAction('deposit'), tone: 'accent' as const }]
-                    : []),
-                  ...(canWithdraw && account.allow_withdrawals !== false
-                    ? [{ id: 'withdraw', label: 'سحب', icon: 'minus-circle' as const, onPress: () => void openAction('withdraw') }]
-                    : []),
-                  ...(canTransfer && account.allow_transfers !== false
-                    ? [{ id: 'transfer', label: 'تحويل', icon: 'arrows-left-right' as const, onPress: () => void openAction('transfer') }]
-                    : []),
-                  ...(isCardClearing && canSettleCard
-                    ? [{ id: 'settle_card', label: 'تسوية بطاقات', icon: 'credit-card' as const, onPress: () => void openAction('settle_card'), tone: 'accent' as const }]
-                    : []),
-                  ...(canAdjust && account.allow_manual_adjustments !== false
-                    ? [{ id: 'adjust', label: 'تسوية', icon: 'sliders' as const, onPress: () => void openAction('adjust') }]
-                    : []),
-                  ...(canManage && isGlobal
-                    ? [
-                        { id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: openEdit },
-                        ...(!isCashAccount
-                          ? [{ id: 'toggle', label: 'تعطيل', icon: 'pause-circle' as const, onPress: () => setStatusConfirmOpen(true), tone: 'danger' as const }]
-                          : []),
-                      ]
-                    : []),
-                ]}
-              />
-            ) : (
-              <View style={{ gap: spacing.sm }}>
-                <AppErrorState message="هذا الحساب متوقف؛ الحركات الجديدة معطلة." />
-                {canManage && isGlobal ? (
-                  <View style={{ ...flexRow, gap: spacing.sm }}>
-                    <AppButton title="تفعيل الحساب" onPress={() => setStatusConfirmOpen(true)} style={{ flex: 1 }} />
-                    <AppButton title="تعديل الإعدادات" variant="secondary" onPress={openEdit} style={{ flex: 1 }} />
-                  </View>
-                ) : null}
-              </View>
-            )}
-
-            <View style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface }}>
-              <AppSectionHeader title="نطاق الحساب وقدراته" />
-              <View style={{ ...flexRow, justifyContent: 'space-between', gap: spacing.md, paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }}>
-                <AppText style={{ ...textStart, color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.small }}>نطاق الفروع</AppText>
-                <AppText style={{ ...textStart, color: c.text, fontFamily: fonts.bold, fontSize: typography.small }}>
-                  {account.branch_scope === 'all_branches' ? 'كل الفروع' : account.branch_scope === 'selected_branches' ? `${account.branch_links?.length ?? 0} فروع محددة` : 'غير محدد'}
-                </AppText>
-              </View>
-              <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-                <CapabilityCell label="مبيعات" enabled={account.allow_sales} />
-                <CapabilityCell label="مرتجعات" enabled={account.allow_refunds} />
-                <CapabilityCell label="مصروفات" enabled={account.allow_expenses} />
-                <CapabilityCell label="رواتب" enabled={account.allow_payroll} />
-                <CapabilityCell label="دفعات موردين" enabled={account.allow_supplier_payments} />
-                <CapabilityCell label="دفعات مشتريات" enabled={account.allow_purchase_payments} />
-                <CapabilityCell label="إيداع" enabled={account.allow_deposits} />
-                <CapabilityCell label="سحب" enabled={account.allow_withdrawals} />
-                <CapabilityCell label="تحويل" enabled={account.allow_transfers} />
-                <CapabilityCell label="تسوية يدوية" enabled={account.allow_manual_adjustments} />
-              </View>
-              {(account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true ? (
-                <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.surface, borderWidth: 1, borderColor: c.softWarningBorder, backgroundColor: c.softWarning }}>
-                  <AppIcon name="warning-amber" size={18} color={c.warning} weight="fill" />
-                  <AppText style={{ ...textStart, flex: 1, color: c.warning, fontFamily: fonts.bold, fontSize: typography.caption }}>راجع حالة المطابقة قبل تنفيذ حركة جديدة.</AppText>
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <AppButton title="كشف المعرف بإذن" variant="secondary" size="sm" onPress={() => void reveal()} />
                 </View>
               ) : null}
-            </View>
+
+              {active ? (
+                <View style={{ paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: c.borderSubtle }}>
+                  <QuickActionBar
+                    actions={[
+                      ...(canDeposit && account.allow_deposits !== false
+                        ? [{ id: 'deposit', label: 'إيداع', icon: 'plus-circle' as const, onPress: () => void openAction('deposit'), tone: 'accent' as const }]
+                        : []),
+                      ...(canWithdraw && account.allow_withdrawals !== false
+                        ? [{ id: 'withdraw', label: 'سحب', icon: 'minus-circle' as const, onPress: () => void openAction('withdraw') }]
+                        : []),
+                      ...(canTransfer && account.allow_transfers !== false
+                        ? [{ id: 'transfer', label: 'تحويل', icon: 'arrows-left-right' as const, onPress: () => void openAction('transfer') }]
+                        : []),
+                      ...(isCardClearing && canSettleCard
+                        ? [{ id: 'settle_card', label: 'تسوية بطاقات', icon: 'credit-card' as const, onPress: () => void openAction('settle_card'), tone: 'accent' as const }]
+                        : []),
+                      ...(canAdjust && account.allow_manual_adjustments !== false
+                        ? [{ id: 'adjust', label: 'تسوية', icon: 'sliders' as const, onPress: () => void openAction('adjust') }]
+                        : []),
+                      ...(canManage && isGlobal
+                        ? [
+                            { id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: openEdit },
+                            ...(!isCashAccount
+                              ? [{ id: 'toggle', label: 'تعطيل', icon: 'pause-circle' as const, onPress: () => setStatusConfirmOpen(true), tone: 'danger' as const }]
+                              : []),
+                          ]
+                        : []),
+                    ]}
+                  />
+                </View>
+              ) : (
+                <View style={{ gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: c.borderSubtle }}>
+                  <AppBanner tone="warning" message="هذا الحساب متوقف؛ الحركات الجديدة معطلة." />
+                  {canManage && isGlobal ? (
+                    <View style={{ ...flexRow, gap: spacing.sm }}>
+                      <AppButton title="تفعيل الحساب" onPress={() => setStatusConfirmOpen(true)} style={{ flex: 1 }} />
+                      <AppButton title="تعديل الإعدادات" variant="secondary" onPress={openEdit} style={{ flex: 1 }} />
+                    </View>
+                  ) : null}
+                </View>
+              )}
+            </MadarSurface>
+
+            <MadarSection title="نطاق الحساب وقدراته">
+              <MadarSurface style={{ gap: spacing.sm }}>
+                <View style={{ ...flexRow, justifyContent: 'space-between', gap: spacing.md, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: c.borderSubtle }}>
+                  <AppText style={{ ...textStart, color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.small }}>نطاق الفروع</AppText>
+                  <AppText style={{ ...textStart, color: c.text, fontFamily: fonts.bold, fontSize: typography.small }}>
+                    {account.branch_scope === 'all_branches' ? 'كل الفروع' : account.branch_scope === 'selected_branches' ? `${account.branch_links?.length ?? 0} فروع محددة` : 'غير محدد'}
+                  </AppText>
+                </View>
+                <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+                  <CapabilityCell label="مبيعات" enabled={account.allow_sales} />
+                  <CapabilityCell label="مرتجعات" enabled={account.allow_refunds} />
+                  <CapabilityCell label="مصروفات" enabled={account.allow_expenses} />
+                  <CapabilityCell label="رواتب" enabled={account.allow_payroll} />
+                  <CapabilityCell label="دفعات موردين" enabled={account.allow_supplier_payments} />
+                  <CapabilityCell label="دفعات مشتريات" enabled={account.allow_purchase_payments} />
+                  <CapabilityCell label="إيداع" enabled={account.allow_deposits} />
+                  <CapabilityCell label="سحب" enabled={account.allow_withdrawals} />
+                  <CapabilityCell label="تحويل" enabled={account.allow_transfers} />
+                  <CapabilityCell label="تسوية يدوية" enabled={account.allow_manual_adjustments} />
+                </View>
+                {(account.reconciliation as { has_warning?: boolean } | null | undefined)?.has_warning === true ? (
+                  <AppBanner tone="warning" message="راجع حالة المطابقة قبل تنفيذ حركة جديدة." />
+                ) : null}
+              </MadarSurface>
+            </MadarSection>
 
             {isCardClearing && cardSettlements.length > 0 ? (
-              <View style={{ gap: spacing.sm }}>
-                <AppSectionHeader title={`تسويات البطاقات الأخيرة (${cardSettlements.length})`} />
-                <View style={{ overflow: 'hidden', borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-                  {cardSettlements.slice(0, 10).map((cs) => {
+              <MadarSection title={`تسويات البطاقات الأخيرة (${cardSettlements.length})`}>
+                <MadarSurface padded={false}>
+                  {cardSettlements.slice(0, 10).map((cs, idx, arr) => {
                     const reversed = Boolean(cs.reversed_at) || cs.status === 'reversed';
                     return (
-                      <View key={cs.id} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.borderSubtle }}>
+                      <View
+                        key={cs.id}
+                        style={[
+                          idx < arr.length - 1 && {
+                            borderBottomWidth: 1,
+                            borderBottomColor: c.borderSubtle,
+                          },
+                        ]}
+                      >
                         <FinancialRow
-                          primary={`${cs.settlement_reference}${reversed ? ' (معكوسة)' : ''}`}
+                          primary={`\u2066${cs.settlement_reference}\u2069${reversed ? ' (معكوسة)' : ''}`}
                           secondary={[
                             cs.bank_account?.name ? `إلى ${cs.bank_account.name}` : null,
                             Number(cs.fee_amount ?? 0) > 0 ? `عمولة ${money(cs.fee_amount ?? 0)}` : null,
                             `صافي ${money(cs.net_bank_amount ?? 0)}`,
-                          ].filter(Boolean).join(' · ')}
+                          ].filter(Boolean).join('\u200F · \u200F')}
                           meta={calendarDateText(cs.settlement_date)}
                           amount={Number(cs.gross_amount ?? 0)}
                           currency={account.currency ?? 'ج.م'}
                           amountTone={reversed ? 'muted' : 'positive'}
+                          showDivider={false}
                         />
                         {!reversed && canSettleCard ? (
-                          <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
+                          <View style={{ ...flexRow, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
                             <AppButton
                               title="عكس التسوية"
                               size="sm"
-                              variant="secondary"
+                              variant="dangerGhost"
                               onPress={() => {
                                 setReverseSettlementId(cs.id);
                                 setReverseSettlementReason('');
@@ -684,38 +721,71 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
                       </View>
                     );
                   })}
-                </View>
-              </View>
+                </MadarSurface>
+              </MadarSection>
             ) : null}
 
             {transactionsError ? <AppErrorState message={transactionsError} onRetry={() => void loadTransactions()} /> : null}
             {transactionsLoading && transactions.length === 0 ? <AppSkeletonList rows={4} /> : null}
-            <View style={{ gap: spacing.sm }}>
-              <AppSectionHeader title={`دفتر الحركة (${transactions.length})`} />
-              {!transactionsLoading && transactions.length === 0 ? <AppText style={{ ...textStart, color: c.textMuted }}>لا توجد حركات في نطاق الفرع الحالي.</AppText> : null}
-              {transactions.length ? (
-                <View style={{ overflow: 'hidden', borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
-                  {transactions.map((row) => (
+            <MadarSection title={`دفتر الحركة (${transactions.length})`}>
+              <MadarSurface padded={false}>
+                {!transactionsLoading && transactions.length === 0 ? (
+                  <DenseRow primary="لا توجد حركات مسجلة في نطاق الفرع الحالي." showDivider={false} />
+                ) : (
+                  transactions.map((row, idx) => (
                     <FinancialTransactionRow
                       key={String(row.id)}
                       row={row}
+                      showDivider={idx < transactions.length - 1}
                       onOpenSource={(target) => (navigation as any).navigate(target.screen, target.params)}
                     />
-                  ))}
-                </View>
-              ) : null}
-            </View>
+                  ))
+                )}
+              </MadarSurface>
+            </MadarSection>
           </>
         ) : null}
       </View>
 
-      <AppBottomSheet visible={Boolean(action)} onClose={() => {
-        if (!actionLoading) {
-          setAction(null);
-          setConfirmVisible(false);
-          completeIdempotencyAttempt(actionIdempotencyKeyRef);
+      <AppBottomSheet
+        visible={Boolean(action)}
+        onClose={() => {
+          if (!actionLoading) {
+            setAction(null);
+            setConfirmVisible(false);
+            completeIdempotencyAttempt(actionIdempotencyKeyRef);
+          }
+        }}
+        title={actionTitle}
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              style={{ flex: 1 }}
+              disabled={actionLoading}
+              onPress={() => {
+                setAction(null);
+                setConfirmVisible(false);
+                completeIdempotencyAttempt(actionIdempotencyKeyRef);
+              }}
+            />
+            <AppButton
+              title={`مراجعة ${actionTitle}`}
+              style={{ flex: 1 }}
+              onPress={() => setConfirmVisible(true)}
+              loading={actionLoading}
+              disabled={
+                transferLoading ||
+                !amount ||
+                ((action === 'transfer' || action === 'settle_card') && !targetAccountId) ||
+                ((action === 'adjust' || action === 'settle_card') && !reference.trim())
+              }
+            />
+          </View>
         }
-      }} title={actionTitle} size="form">
+      >
         <View style={{ gap: spacing.md }}>
           {action === 'adjust' ? (
             <AppSegmentedControl
@@ -756,7 +826,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
           {action === 'settle_card' ? (
             <>
               <AppAmountInput label="عمولة البنك / الماكينة" value={cardFeeAmount} onChangeText={setCardFeeAmount} />
-              <AppInput label="تاريخ التسوية (YYYY-MM-DD) *" value={cardSettleDate} onChangeText={setCardSettleDate} />
+              <AppDatePicker label="تاريخ التسوية *" value={cardSettleDate} onChange={setCardSettleDate} />
             </>
           ) : null}
           <AppInput
@@ -765,18 +835,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
             onChangeText={setReference}
             multiline={action !== 'settle_card'}
           />
-          {actionError ? <AppText style={{ ...textStart, color: c.danger, fontWeight: '800' }}>{actionError}</AppText> : null}
-          <AppButton
-            title={`مراجعة ${actionTitle}`}
-            onPress={() => setConfirmVisible(true)}
-            loading={actionLoading}
-            disabled={
-              transferLoading ||
-              !amount ||
-              ((action === 'transfer' || action === 'settle_card') && !targetAccountId) ||
-              ((action === 'adjust' || action === 'settle_card') && !reference.trim())
-            }
-          />
+          {actionError ? <AppBanner tone="danger" message={actionError} /> : null}
         </View>
       </AppBottomSheet>
 
@@ -785,29 +844,41 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
         onClose={() => { if (!reverseSettlementBusy) setReverseSettlementId(null); }}
         title="عكس تسوية البطاقات"
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              style={{ flex: 1 }}
+              disabled={reverseSettlementBusy}
+              onPress={() => setReverseSettlementId(null)}
+            />
+            <AppButton
+              title="تأكيد عكس التسوية"
+              variant="danger"
+              style={{ flex: 1 }}
+              loading={reverseSettlementBusy}
+              disabled={reverseSettlementReason.trim().length < 3}
+              onPress={async () => {
+                if (!reverseSettlementId) return;
+                setReverseSettlementBusy(true);
+                try {
+                  await financialAccountsAPI.reverseCardSettlement(reverseSettlementId, reverseSettlementReason.trim());
+                  toast.success('تم عكس تسوية البطاقات');
+                  setReverseSettlementId(null);
+                  await refreshAll();
+                } catch (err) {
+                  toast.error(normalizeApiError(err).message);
+                } finally {
+                  setReverseSettlementBusy(false);
+                }
+              }}
+            />
+          </View>
+        }
       >
         <View style={{ gap: spacing.md }}>
           <AppInput label="سبب العكس *" value={reverseSettlementReason} onChangeText={setReverseSettlementReason} multiline />
-          <AppButton
-            title="تأكيد عكس التسوية"
-            variant="danger"
-            loading={reverseSettlementBusy}
-            disabled={reverseSettlementReason.trim().length < 3}
-            onPress={async () => {
-              if (!reverseSettlementId) return;
-              setReverseSettlementBusy(true);
-              try {
-                await financialAccountsAPI.reverseCardSettlement(reverseSettlementId, reverseSettlementReason.trim());
-                toast.success('تم عكس تسوية البطاقات');
-                setReverseSettlementId(null);
-                await refreshAll();
-              } catch (err) {
-                toast.error(normalizeApiError(err).message);
-              } finally {
-                setReverseSettlementBusy(false);
-              }
-            }}
-          />
         </View>
       </AppBottomSheet>
 
@@ -835,7 +906,18 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
         loading={statusBusy}
       />
 
-      <AppBottomSheet visible={editOpen} onClose={() => { if (!editSaving) setEditOpen(false); }} title="تعديل الحساب المالي" size="form">
+      <AppBottomSheet
+        visible={editOpen}
+        onClose={() => { if (!editSaving) setEditOpen(false); }}
+        title="تعديل الحساب المالي"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} disabled={editSaving} onPress={() => setEditOpen(false)} />
+            <AppButton title="حفظ التعديلات" style={{ flex: 1 }} loading={editSaving} onPress={() => void submitEdit()} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
           <AppInput label="اسم الحساب *" value={editName} onChangeText={setEditName} />
           <AppInput label="مقدم الخدمة / البنك" value={editProvider} onChangeText={setEditProvider} />
@@ -894,7 +976,6 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
             </View>
           ))}
           <AppInput label="ملاحظات" value={editNotes} onChangeText={setEditNotes} multiline />
-          <AppButton title="حفظ التعديلات" loading={editSaving} onPress={() => void submitEdit()} />
         </View>
       </AppBottomSheet>
     </AppScreen>

@@ -16,7 +16,9 @@ export function InventoryProductsScreen({ navigation }: { navigation: Nav }) {
     let low = 0;
     let out = 0;
     for (const r of listItems) {
-      if (r.status === 'out_of_stock' || r.status === 'out' || Number(r.quantity ?? 0) <= 0) out += 1;
+      // The API marks non-inventory products as in_stock even when their
+      // quantity is zero, so use its stock status instead of quantity alone.
+      if (r.status === 'out_of_stock' || r.status === 'out') out += 1;
       else if (r.status === 'low_stock' || r.status === 'low') low += 1;
     }
     return { lowCount: low, outCount: out };

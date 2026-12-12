@@ -291,10 +291,9 @@ export function inventoryFiltersToApiParams(
     else params.near_expiry_only = 1;
   }
   if (filters.stock_status && surface === 'products') {
-    if (filters.stock_status === 'low') params.status = 'low_stock';
-    else if (filters.stock_status === 'out') params.status = 'out_of_stock';
-    else if (filters.stock_status === 'in') params.status = 'in_stock';
-    else params.status = filters.stock_status;
+    // The inventory products endpoint accepts the query values `low`, `out`,
+    // and `in`; its response rows use the more descriptive *_stock statuses.
+    params.status = filters.stock_status;
   }
   if (filters.branch_id && scope.isGlobalView) {
     if (surface === 'transfers') params.from_branch_id = filters.branch_id;

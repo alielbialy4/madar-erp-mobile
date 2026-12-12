@@ -492,7 +492,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         fields: [
           { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
           { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'gross_revenue', label: 'الإيراد الإجمالي', format: 'money' },
         ],
       },
       {
@@ -502,8 +502,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         drillDown: (row) => (row.customer_id ? { screen: 'CustomerDetail', params: { id: Number(row.customer_id) } } : null),
         fields: [
           { key: 'customer_name', label: 'العميل', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'qty', label: 'الكمية', format: 'number' },
+          { key: 'revenue', label: 'الإيراد', format: 'money' },
         ],
       },
       {
@@ -512,8 +512,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'qty', label: 'الكمية', format: 'number' },
+          { key: 'net', label: 'صافي المبيعات', format: 'money' },
         ],
       },
     ],

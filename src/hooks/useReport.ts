@@ -323,11 +323,11 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
   if (definition.id === 'budget-vs-actual') {
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
     const ytd = (data.ytd as Record<string, unknown> | undefined) ?? {};
+    const ytdSummary = (ytd.summary as Record<string, unknown> | undefined) ?? ytd;
     return normalizeMetrics({
-      ...ytd,
       ...summary,
-      ytd_budget_revenue: ytd.budget_revenue ?? summary.ytd_budget_revenue,
-      ytd_actual_revenue: ytd.actual_revenue ?? summary.ytd_actual_revenue,
+      ytd_budget_revenue: ytdSummary.budget_revenue ?? summary.ytd_budget_revenue,
+      ytd_actual_revenue: ytdSummary.actual_revenue ?? summary.ytd_actual_revenue,
     });
   }
   if (definition.id === 'partner-performance') {

@@ -158,6 +158,30 @@ function refundChannelWarning(payload: unknown): string | null {
   return `تنبيه مطابقة الاسترداد: ${summaryNote}${summaryNote && detailNote ? ' ' : ''}${detailNote}`;
 }
 
+function treasuryReportBanner(payload: unknown): string {
+  const classicLedgerNote =
+    'ملاحظة: يعرض هذا التقرير الخزائن الكلاسيكية؛ للدفتر الموحد افتح «تقارير الحسابات المالية والتدفقات».';
+  const summary = reportSummary(payload);
+  if (!('total_cash_in' in summary) || !('total_cash_out' in summary)) return classicLedgerNote;
+
+  const totalCashIn = Number(summary.total_cash_in ?? 0);
+  const totalCashOut = Number(summary.total_cash_out ?? 0);
+  const vaults = reportRows(payload, ['vaults']);
+  const listedCashIn = vaults.reduce((sum, row) => sum + Number(row.period_cash_in ?? 0), 0);
+  const listedCashOut = vaults.reduce((sum, row) => sum + Number(row.period_cash_out ?? 0), 0);
+  const incomingDifference = Math.round((totalCashIn - listedCashIn) * 100) / 100;
+  const outgoingDifference = Math.round((totalCashOut - listedCashOut) * 100) / 100;
+  if (Math.abs(incomingDifference) <= 0.01 && Math.abs(outgoingDifference) <= 0.01) return classicLedgerNote;
+
+  const money = (value: number) =>
+    new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  const reconciliationNote =
+    `تنبيه مطابقة: يختلف الملخص عن مجموع الخزائن المدرجة بمقدار ${money(Math.abs(incomingDifference))} ج.م وارد ` +
+    `و${money(Math.abs(outgoingDifference))} ج.م صادر.`;
+
+  return `${classicLedgerNote}\n${reconciliationNote}`;
+}
+
 const BLOCKER_LABELS_AR: Record<string, string> = {
   OPEN_SHIFT_BLOCKER: 'توجد وردية مفتوحة حالياً',
   PHYSICAL_REGISTER_PLAN_REQUIRED: 'يتطلب إعداد أجهزة الكاشير الفعلية',
@@ -1637,12 +1661,11 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     exportEndpoint: '/reports/treasury/summary',
     exportFormats: ['xlsx', 'csv', 'pdf'],
     chart: { sectionId: 'daily-cash-flow', labelKey: 'date', valueKey: 'net', valueFormat: 'money' },
-    extractBanner: () =>
-      'ملاحظة: يغطي هذا التقرير الخزائن الكلاسيكية؛ للحصول على الدفتر الموحد لجميع الحسابات والأدراج والبنوك افتح "تقارير الحسابات المالية والتدفقات".',
+    extractBanner: treasuryReportBanner,
     metrics: [
       { key: 'total_cash_in', label: 'إجمالي الوارد', format: 'money', tone: 'success' },
       { key: 'total_cash_out', label: 'إجمالي الصادر', format: 'money', tone: 'danger' },
-      { key: 'net_balance', label: 'صافي الرصيد الحالي', format: 'money', tone: 'primary' },
+      { key: 'net_balance', label: 'صافي التدفق للفترة', format: 'money', tone: 'primary' },
     ],
     sections: [
       {
@@ -3070,7 +3093,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     exportEndpoint: '/reports/expenses',
     exportFormats: ['xlsx', 'csv', 'pdf'],
     metrics: [
-      { key: 'total_amount', label: 'إجمالي المصروفات المسجلة', format: 'money', tone: 'danger' },
+      { key: 'registered_total', label: 'إجمالي المصروفات المسجلة', format: 'money', tone: 'danger' },
       { key: 'paid_total', label: 'المدفوع فعلياً', format: 'money', tone: 'primary' },
       { key: 'unpaid_total', label: 'المتبقي غير المسدد', format: 'money', tone: 'warning' },
       { key: 'total_expenses', label: 'عدد سندات المصروف', format: 'number', tone: 'info' },

@@ -53,6 +53,96 @@ const NON_MONEY_NUMERIC_KEYS = new Set([
   'pct',
   'days_overdue',
   'revision',
+  'year',
+  'month',
+  'reference_number',
+  'settlement_count',
+  'version',
+]);
+
+const MONEY_NUMERIC_KEYS = new Set([
+  'amount',
+  'total',
+  'total_amount',
+  'paid',
+  'total_paid',
+  'remaining_payable',
+  'remaining_purchase_balance',
+  'remaining_supplier_balance',
+  'gross',
+  'net_bank',
+  'fees',
+  'differences',
+  'total_in',
+  'total_out',
+  'period_net',
+  'opening_balance',
+  'current_balance',
+  'closing_balance',
+  'cached_balance',
+  'calculated_balance',
+  'difference',
+  'collected',
+  'sales_received',
+  'refunds',
+  'refunded',
+  'net_collections',
+  'gross_sales',
+  'net_sales',
+  'discounts',
+  'taxes',
+  'refund_taxes',
+  'tax_excluded',
+  'total_collected',
+  'expenses_paid',
+  'payroll_paid',
+  'refund_payouts',
+  'cash_drawer',
+  'cash_vault',
+  'bank',
+  'clearing',
+  'instapay',
+  'electronic_wallet',
+  'payment_gateway',
+  'other_cash_like',
+  'total_cash_like_liquidity',
+  'customer_funds_and_gift_liability',
+  'customer_wallet_liability',
+  'gift_card_liability',
+  'legacy_liability_account_balance',
+  'clearing_balance_total',
+  'net_card_collections',
+  'gross_card_collections',
+  'card_refunds',
+  'settlements_to_bank',
+  'capital_contributions',
+  'owner_drawings',
+  'capital_adjustments',
+  'opening_contributed_capital',
+  'net_contributed_capital',
+  'purchase_value',
+  'purchase_returns_total',
+  'purchase_net_value',
+  'purchase_paid_on_document',
+  'supplier_payments_posted',
+  'outstanding_on_documents',
+  'expected_cash',
+  'counted_cash',
+  'variance',
+  'retained_float',
+  'transfer_amount',
+  'balance_before',
+  'balance_after',
+  'global_liquidity_change_excluding_internal_transfers',
+  'period_activity_net_sales',
+  'cogs',
+  'cogs_computed_raw',
+  'gross_profit',
+  'operating_expenses_paid',
+  'payroll_expense_paid',
+  'card_processing_fees',
+  'loan_interest',
+  'net_operating_result',
 ]);
 
 const PERCENT_KEYS = new Set(['gross_margin_pct', 'profit_margin', 'share_pct', 'percentage', 'pct']);
@@ -60,7 +150,7 @@ const DATE_ONLY_KEYS = new Set(['date', 'from', 'to', 'from_date', 'to_date', 'e
 const TIMESTAMP_KEYS = new Set(['created_at', 'occurred_at', 'opened_at', 'closed_at', 'paid_at', 'settled_at']);
 
 function parseMoneyCandidate(val: unknown, colKey?: string): number | null {
-  if (!colKey || NON_MONEY_NUMERIC_KEYS.has(colKey)) return null;
+  if (!colKey || !MONEY_NUMERIC_KEYS.has(colKey)) return null;
   if (val === null || val === undefined || val === '' || typeof val === 'boolean') return null;
   if (typeof val === 'number') return Number.isFinite(val) ? val : null;
   if (typeof val === 'string' && /^-?\d+(?:\.\d+)?$/.test(val.trim())) {
@@ -211,6 +301,10 @@ const HIDDEN_COLUMNS = new Set([
   '_i',
 ]);
 
+function isHiddenColumn(key: string): boolean {
+  return HIDDEN_COLUMNS.has(key) || /(?:^|_)id$/i.test(key);
+}
+
 function resolveInitialTab(raw?: string): FinancialReportTabKey {
   if (!raw) return 'overview';
   if (ALL_TABS.has(raw as FinancialReportTabKey)) return raw as FinancialReportTabKey;
@@ -247,6 +341,16 @@ const FALLBACK_COLUMN_LABELS_AR: Record<string, string> = {
   purchases_total: 'إجمالي المشتريات',
   purchases_paid: 'المدفوع للمشتريات',
   purchases_outstanding: 'المتبقي للموردين',
+  year: 'السنة',
+  month: 'الشهر',
+  employees_paid: 'عدد الموظفين المدفوع لهم',
+  remaining_payable: 'المتبقي للسداد',
+  payment_count: 'عدد الدفعات',
+  attribution_quality: 'جودة الإسناد',
+  source_masked_identifier: 'معرّف الحساب المصدر (مقنّع)',
+  destination_masked_identifier: 'معرّف الحساب الوجهة (مقنّع)',
+  user: 'المستخدم',
+  reference: 'المرجع',
 };
 
 const FALLBACK_VALUE_LABELS_AR: Record<string, string> = {
@@ -281,6 +385,7 @@ const FALLBACK_VALUE_LABELS_AR: Record<string, string> = {
   single_branch: 'فرع واحد',
   'single branch': 'فرع واحد',
   selected_branches: 'فروع محددة',
+  payment_line: 'سطر الدفع',
 };
 
 function humanize(value: string): string {
@@ -636,7 +741,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
       Array.from(
         rows.reduce((keys, row) => {
           Object.keys(row).forEach((key) => {
-            if (!HIDDEN_COLUMNS.has(key)) keys.add(key);
+            if (!isHiddenColumn(key)) keys.add(key);
           });
           return keys;
         }, new Set<string>()),
@@ -921,7 +1026,7 @@ export function FinancialAccountsReportScreen({ navigation, initialTab, initialF
                         <View style={styles.tableCard}>
                           {group.items.map((row, idx) => {
                             const isLast = idx === group.items.length - 1;
-                            const rowCols = Object.keys(row).filter((k) => !HIDDEN_COLUMNS.has(k) && k !== 'section');
+                            const rowCols = Object.keys(row).filter((k) => !isHiddenColumn(k) && k !== 'section');
                             const isMetricPair =
                               rowCols.length <= 2 && rowCols.includes('metric') && rowCols.includes('value');
 

@@ -70,6 +70,8 @@ type Props = {
   deliveryCollectionMethod?: 'cashier' | 'driver';
   onDeliveryCollectionMethodChange?: (v: 'cashier' | 'driver') => void;
   customerOnly?: boolean;
+  hideNonDeliveryCustomerCard?: boolean;
+  onOpenQuickCustomerModal?: () => void;
   needsDeliveryValue: boolean;
   onNeedsDeliveryChange: (v: boolean) => void;
 };
@@ -116,6 +118,8 @@ export function PosPaymentDeliverySection({
   deliveryCollectionMethod = 'cashier',
   onDeliveryCollectionMethodChange,
   customerOnly = false,
+  hideNonDeliveryCustomerCard = false,
+  onOpenQuickCustomerModal,
   needsDeliveryValue,
   onNeedsDeliveryChange,
 }: Props) {
@@ -422,12 +426,12 @@ export function PosPaymentDeliverySection({
   const deliveryPanelContent = (
     <View
       style={{
-        gap: spacing.md,
+        gap: spacing.sm + 2,
         padding: spacing.md,
-        borderRadius: radius.xxl,
-        borderWidth: 1.5,
-        borderColor: c.primarySoftBorder,
-        backgroundColor: c.primarySoftMuted,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: c.surface,
       }}
     >
       {!isOnline ? (
@@ -435,55 +439,89 @@ export function PosPaymentDeliverySection({
           وضع بدون اتصال: يبحث الهاتف محلياً في عملاء الكتالوج المخزّن أو يُحفظ العميل الجديد مع الطلب للمزامنة لاحقاً.
         </Text>
       ) : null}
-      {offlineCustomerSnapshot ? (
-        <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ ...textStart, fontSize: typography.small, color: c.success, fontFamily: fonts.bold }}>
-            عميل أوفلاين: {offlineCustomerSnapshot.name} ({offlineCustomerSnapshot.phone})
-          </Text>
+
+      {/* Step 1: Selected customer summary badge OR inline lookup/quick-create (matches Web DeliveryCustomerStep) */}
+      {selectedCustomer || offlineCustomerSnapshot ? (
+        <View
+          style={{
+            ...flexRow,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: spacing.sm,
+            padding: spacing.sm + 2,
+            borderRadius: radius.control,
+            borderWidth: 1,
+            borderColor: c.softPrimaryBorder,
+            backgroundColor: c.softPrimary,
+          }}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ ...textStart, fontSize: typography.tiny, fontFamily: fonts.bold, color: c.primary }}>
+              {offlineCustomerSnapshot ? 'عميل أوفلاين (يُزامَن مع الطلب)' : 'العميل المختار'}
+            </Text>
+            <Text style={{ ...textStart, fontSize: typography.body, fontFamily: fonts.bold, color: c.text }} numberOfLines={1}>
+              {selectedCustomer?.name ?? offlineCustomerSnapshot?.name}
+            </Text>
+            {(selectedCustomer?.phone ?? offlineCustomerSnapshot?.phone) ? (
+              <Text style={{ ...textStart, fontSize: typography.small, color: c.textMuted }} numberOfLines={1}>
+                {selectedCustomer?.phone ?? offlineCustomerSnapshot?.phone}
+              </Text>
+            ) : null}
+          </View>
           <AppButton
-            title="إزالة"
+            title="تغيير"
             size="sm"
-            variant="ghost"
-            onPress={() => onOfflineCustomerSnapshotChange?.(null)}
+            variant="secondary"
+            onPress={() => {
+              onSelectCustomer(null);
+              onOfflineCustomerSnapshotChange?.(null);
+              onCustomerAddressIdChange?.(null);
+              setLookupPhone('');
+              setLookupData(null);
+            }}
           />
         </View>
-      ) : null}
-      {(
-        <View style={{ gap: spacing.sm }}>
-          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
-            <AppIcon name="search" size={18} color={c.primary} />
-            <Text style={{ ...textStart, fontSize: typography.small, fontFamily: fonts.bold, color: c.primary }}>
-              بحث برقم الهاتف
-            </Text>
+      ) : (
+        <View style={{ gap: spacing.xs + 2 }}>
+          <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs }}>
+            <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+              <AppIcon name="search" size={17} color={c.primary} />
+              <Text style={{ ...textStart, fontSize: typography.small, fontFamily: fonts.bold, color: c.text }}>
+                العميل (بحث برقم الهاتف)
+              </Text>
+            </View>
+            {!showNewCustomer ? (
+              <AppButton
+                title="+ عميل جديد"
+                size="sm"
+                variant="secondary"
+                onPress={openQuickAdd}
+              />
+            ) : null}
           </View>
-          <InputRow>
-            <InputCol flex={2}>
+          <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'center' }}>
+            <View style={{ flex: 2.4, minWidth: 0 }}>
               <AppInput
-                label="هاتف العميل"
                 value={lookupPhone}
                 onChangeText={setLookupPhone}
                 placeholder="01xxxxxxxxx"
                 keyboardType="phone-pad"
               />
-            </InputCol>
-            <InputCol>
-              <View style={{ paddingTop: 22 }}>
-                <AppButton
-                  title="بحث"
-                  variant="secondary"
-                  size="default"
-                  fullWidth
-                  loading={lookupLoading}
-                  disabled={lookupPhone.trim().length < 3}
-                  onPress={() => void runLookup(lookupPhone)}
-                />
-              </View>
-            </InputCol>
-          </InputRow>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppButton
+                title="بحث"
+                variant={lookupPhone.trim().length >= 3 ? 'primary' : 'secondary'}
+                size="default"
+                fullWidth
+                loading={lookupLoading}
+                disabled={lookupPhone.trim().length < 3}
+                onPress={() => void runLookup(lookupPhone)}
+              />
+            </View>
+          </View>
 
-          {lookupLoading ? (
-            <AppSkeletonList rows={1} />
-          ) : null}
+          {lookupLoading ? <AppSkeletonList rows={1} /> : null}
 
           {lookupData?.duplicate_phone_warning ? (
             <Text style={{ ...textStart, fontSize: typography.tiny, color: c.warning, fontFamily: fonts.medium }}>
@@ -500,50 +538,51 @@ export function PosPaymentDeliverySection({
                 <View
                   key={row.id}
                   style={{
-                    borderWidth: selectedCustomer?.id === row.id ? 2 : 1,
-                    borderColor: selectedCustomer?.id === row.id ? c.primary : c.borderSubtle,
-                    borderRadius: radius.xl,
-                    padding: spacing.md,
-                    gap: spacing.xs,
-                    backgroundColor: selectedCustomer?.id === row.id ? c.surface : c.surfaceMuted,
+                    borderWidth: 1,
+                    borderColor: c.border,
+                    borderRadius: radius.control,
+                    padding: spacing.sm + 2,
+                    gap: 4,
+                    backgroundColor: c.surfaceMuted,
+                    ...flexRow,
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
                   }}
                 >
-                  <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontFamily: fonts.bold, fontSize: typography.body, color: c.text }}>{row.name}</Text>
-                    <AppButton
-                      title={selectedCustomer?.id === row.id ? 'محدد' : 'اختيار'}
-                      size="sm"
-                      variant={selectedCustomer?.id === row.id ? 'primary' : 'secondary'}
-                      onPress={() => applyLookupCustomer(row)}
-                    />
-                  </View>
-                  <Text style={{ fontSize: typography.small, color: c.textMuted }}>{row.phone}</Text>
-                  {row.latest_delivery_address?.address_text ? (
-                    <View style={{ gap: 4 }}>
-                      <Text style={{ fontSize: typography.tiny, color: c.textMuted }} numberOfLines={2}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.body, color: c.text }} numberOfLines={1}>
+                      {row.name}
+                    </Text>
+                    <Text style={{ ...textStart, fontSize: typography.small, color: c.textMuted }} numberOfLines={1}>
+                      {row.phone}
+                    </Text>
+                    {row.latest_delivery_address?.address_text ? (
+                      <Text style={{ ...textStart, fontSize: typography.tiny, color: c.textCaption }} numberOfLines={1}>
                         آخر عنوان: {row.latest_delivery_address.address_text}
                       </Text>
-                      <Pressable onPress={() => applyLookupCustomer(row)}>
-                        <Text style={{ fontSize: typography.tiny, color: c.primary, fontFamily: fonts.bold }}>
-                          استخدام هذا العنوان
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
+                    ) : null}
+                  </View>
+                  <AppButton
+                    title="اختيار"
+                    size="sm"
+                    variant="primary"
+                    onPress={() => applyLookupCustomer(row)}
+                  />
                 </View>
               ))}
             </View>
           ) : null}
 
           {lookupData && !lookupData.exists && lookupPhone.trim().length >= 3 && !lookupLoading ? (
-            <View style={{ gap: spacing.sm }}>
-              <Text style={{ ...textStart, fontSize: typography.small, color: c.textMuted }}>
-                الرقم غير مسجّل — يمكنك إضافة عميل جديد.
+            <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+              <Text style={{ ...textStart, flex: 1, fontSize: typography.small, color: c.textMuted }}>
+                الرقم غير مسجّل
               </Text>
               {!showNewCustomer ? (
                 <AppButton
                   title="إضافة عميل جديد"
-                  variant="secondary"
+                  size="sm"
+                  variant="primary"
                   onPress={() => {
                     setShowNewCustomer(true);
                     setNewPhone(lookupPhone.trim());
@@ -553,36 +592,39 @@ export function PosPaymentDeliverySection({
             </View>
           ) : null}
 
-          {!showNewCustomer && !lookupData ? (
-            <AppButton title="إضافة عميل سريع" variant="secondary" onPress={openQuickAdd} />
-          ) : null}
-
           {showNewCustomer ? (
             <View
               style={{
                 gap: spacing.sm,
                 padding: spacing.md,
                 borderWidth: 1,
-                borderStyle: 'dashed',
-                borderColor: c.primarySoftBorder,
-                borderRadius: radius.xl,
-                backgroundColor: c.surface,
+                borderColor: c.softPrimaryBorder,
+                borderRadius: radius.control,
+                backgroundColor: c.surfaceMuted,
               }}
             >
-              <Text style={{ fontFamily: fonts.bold, fontSize: typography.body, color: c.primary }}>عميل جديد</Text>
-              <AppInput label="الاسم *" value={newName} onChangeText={setNewName} placeholder="اسم العميل" />
-              <AppInput
-                label="الهاتف *"
-                value={newPhone}
-                onChangeText={setNewPhone}
-                placeholder="01xxxxxxxxx"
-                keyboardType="phone-pad"
-              />
+              <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.body, color: c.primary }}>
+                عميل سريع للتوصيل
+              </Text>
+              <InputRow>
+                <InputCol>
+                  <AppInput label="الاسم *" value={newName} onChangeText={setNewName} placeholder="اسم العميل" />
+                </InputCol>
+                <InputCol>
+                  <AppInput
+                    label="الهاتف *"
+                    value={newPhone}
+                    onChangeText={setNewPhone}
+                    placeholder="01xxxxxxxxx"
+                    keyboardType="phone-pad"
+                  />
+                </InputCol>
+              </InputRow>
               {deliveryZones.length > 0 ? (
                 <AppSelect
                   label="منطقة التوصيل"
                   value={newZoneId}
-                  options={[{ value: '', label: 'بدون منطقة' }, ...deliveryZones.map((z) => ({ value: String(z.id), label: z.name }))]}
+                  options={[{ value: '', label: 'بدون منطقة' }, ...deliveryZones.map((z) => ({ value: String(z.id), label: `${z.name} (${money(Number(z.delivery_fee ?? 0))})` }))]}
                   onChange={setNewZoneId}
                 />
               ) : null}
@@ -600,13 +642,14 @@ export function PosPaymentDeliverySection({
                   onPress={() => void handleQuickCreate()}
                   style={{ flex: 1 }}
                 />
-                <AppButton title="إلغاء" variant="ghost" onPress={() => setShowNewCustomer(false)} />
+                <AppButton title="إلغاء" variant="secondary" onPress={() => setShowNewCustomer(false)} />
               </View>
             </View>
           ) : null}
         </View>
       )}
 
+      {/* Step 2: Saved Address dropdown + Address & Contact Phone */}
       {selectedCustomer && savedAddresses.length > 0 ? (
         <AppSelect
           label="عنوان محفوظ"
@@ -631,18 +674,44 @@ export function PosPaymentDeliverySection({
         <AppSkeletonList rows={1} />
       ) : null}
 
+      <InputRow>
+        <InputCol flex={1.35}>
+          <AppInput
+            label="عنوان التوصيل *"
+            value={deliveryAddress}
+            onChangeText={(v) => {
+              setSavedAddressId(MANUAL_ADDRESS);
+              onCustomerAddressIdChange?.(null);
+              onDeliveryAddressChange(v);
+            }}
+            placeholder="العنوان الكامل"
+          />
+        </InputCol>
+        <InputCol flex={1}>
+          <AppInput
+            label="هاتف التوصيل *"
+            value={deliveryPhone}
+            onChangeText={onDeliveryPhoneChange}
+            placeholder="01xxxxxxxxx"
+            keyboardType="phone-pad"
+          />
+        </InputCol>
+      </InputRow>
+
       {selectedCustomer && isOnline ? (
         !showAddAddress ? (
-          <AppButton
-            title="+ حفظ عنوان جديد للعميل"
-            size="sm"
-            variant="secondary"
-            onPress={() => {
-              setAddrLine(deliveryAddress);
-              setAddrZoneId(deliveryZoneId);
-              setShowAddAddress(true);
-            }}
-          />
+          <View style={{ alignItems: 'flex-start' }}>
+            <AppButton
+              title="+ حفظ عنوان جديد للعميل"
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                setAddrLine(deliveryAddress);
+                setAddrZoneId(deliveryZoneId);
+                setShowAddAddress(true);
+              }}
+            />
+          </View>
         ) : (
           <View
             style={{
@@ -650,8 +719,8 @@ export function PosPaymentDeliverySection({
               padding: spacing.sm,
               borderWidth: 1,
               borderColor: c.borderSubtle,
-              borderRadius: radius.xl,
-              backgroundColor: c.surface,
+              borderRadius: radius.control,
+              backgroundColor: c.surfaceMuted,
             }}
           >
             <AppInput label="تسمية العنوان (اختياري)" value={addrLabel} onChangeText={setAddrLabel} placeholder="المنزل / العمل" />
@@ -660,18 +729,19 @@ export function PosPaymentDeliverySection({
               <AppSelect
                 label="منطقة التوصيل"
                 value={addrZoneId}
-                options={[{ value: '', label: 'بدون منطقة' }, ...deliveryZones.map((z) => ({ value: String(z.id), label: z.name }))]}
+                options={[{ value: '', label: 'بدون منطقة' }, ...deliveryZones.map((z) => ({ value: String(z.id), label: `${z.name} (${money(Number(z.delivery_fee ?? 0))})` }))]}
                 onChange={setAddrZoneId}
               />
             ) : null}
             <View style={{ ...flexRow, gap: spacing.xs }}>
               <AppButton title="حفظ العنوان" size="sm" loading={addingAddress} onPress={() => void handleAddCustomerAddress()} />
-              <AppButton title="إلغاء" size="sm" variant="ghost" onPress={() => setShowAddAddress(false)} />
+              <AppButton title="إلغاء" size="sm" variant="secondary" onPress={() => setShowAddAddress(false)} />
             </View>
           </View>
         )
       ) : null}
 
+      {/* Step 3: Compact 2-Col Zone Select + Delivery Fee Grid (matches Web DeliveryCheckoutPanel) */}
       {platformManagedDelivery ? (
         <Text style={{ ...textStart, fontSize: typography.tiny, color: c.info, fontFamily: fonts.bold }}>
           التوصيل مدار عبر منصة قناة البيع (رسوم التوصيل على الفاتورة = 0.00).
@@ -682,94 +752,60 @@ export function PosPaymentDeliverySection({
             تعذر التحقق من مناطق التوصيل لهذا الفرع. حدّث الكتالوج قبل إتمام طلب التوصيل.
           </Text>
         </View>
-      ) : deliveryZones.length > 0 ? (
+      ) : (
         <View style={{ gap: spacing.xs }}>
-          <Text style={{ ...textStart, fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textCaption }}>
-            منطقة التوصيل *
-          </Text>
-          {deliveryZones.map((zone) => {
-            const selected = deliveryZoneId === String(zone.id);
-            return (
-              <Pressable
-                key={zone.id}
-                onPress={() => onDeliveryZoneChange(String(zone.id))}
-                style={{
-                  minHeight: 48,
-                  borderRadius: radius.xl,
-                  borderWidth: selected ? 2 : 1,
-                  borderColor: selected ? c.primary : c.borderSubtle,
-                  backgroundColor: selected ? c.surface : c.surfaceMuted,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm,
-                  ...flexRow,
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Text style={{ fontFamily: fonts.bold, fontSize: typography.body, color: selected ? c.primary : c.text }}>
-                  {zone.name}
+          <InputRow>
+            {deliveryZones.length > 0 ? (
+              <InputCol flex={1.35}>
+                <AppSelect
+                  label="منطقة التوصيل *"
+                  value={deliveryZoneId}
+                  onChange={onDeliveryZoneChange}
+                  options={[
+                    { value: '', label: 'اختر المنطقة' },
+                    ...deliveryZones.map((zone) => ({
+                      value: String(zone.id),
+                      label: `${zone.name} (${money(Number(zone.delivery_fee ?? 0))})`,
+                    })),
+                  ]}
+                />
+              </InputCol>
+            ) : (
+              <InputCol flex={1.35}>
+                <Text style={{ ...textStart, fontSize: typography.tiny, color: c.textMuted, paddingTop: spacing.md }}>
+                  لا توجد مناطق توصيل نشطة
                 </Text>
-                <Text style={{ fontFamily: fonts.bold, fontSize: typography.small, color: c.textMuted }}>
-                  {money(Number(zone.delivery_fee ?? 0))}
-                </Text>
-              </Pressable>
-            );
-          })}
-          {!deliveryZoneId ? (
-            <Text style={s.errorText}>يجب اختيار منطقة التوصيل لإتمام الطلب.</Text>
+              </InputCol>
+            )}
+            {onManualDeliveryFeeChange ? (
+              <InputCol flex={1}>
+                <AppInput
+                  label="رسوم التوصيل"
+                  value={manualDeliveryFee}
+                  onChangeText={onManualDeliveryFeeChange}
+                  placeholder={deliveryFee > 0 ? String(deliveryFee) : '0.00'}
+                  keyboardType="decimal-pad"
+                />
+              </InputCol>
+            ) : null}
+          </InputRow>
+
+          {manualDeliveryFee.trim() !== '' && onDeliveryFeeOverrideReasonChange ? (
+            <AppInput
+              label="سبب تعديل رسوم التوصيل"
+              value={deliveryFeeOverrideReason}
+              onChangeText={onDeliveryFeeOverrideReasonChange}
+              placeholder="مثال: عرض توصيل مجاني"
+            />
+          ) : null}
+
+          {deliveryFee > 0 ? (
+            <Text style={{ ...textStart, fontSize: typography.tiny, color: c.primary, fontFamily: fonts.bold }}>
+              رسوم التوصيل المطبقة: {money(deliveryFee)}
+            </Text>
           ) : null}
         </View>
-      ) : (
-        <Text style={{ fontSize: typography.tiny, color: c.textMuted }}>لا توجد مناطق توصيل نشطة في الكاتالوج.</Text>
       )}
-
-      <AppInput
-        label="عنوان التوصيل *"
-        value={deliveryAddress}
-        onChangeText={(v) => {
-          setSavedAddressId(MANUAL_ADDRESS);
-          onCustomerAddressIdChange?.(null);
-          onDeliveryAddressChange(v);
-        }}
-        placeholder="العنوان الكامل"
-      />
-      <AppInput
-        label="هاتف التوصيل *"
-        value={deliveryPhone}
-        onChangeText={onDeliveryPhoneChange}
-        placeholder="01xxxxxxxxx"
-        keyboardType="phone-pad"
-      />
-
-      {!platformManagedDelivery && onManualDeliveryFeeChange ? (
-        <InputRow>
-          <InputCol>
-            <AppInput
-              label="تعديل رسوم التوصيل (اختياري)"
-              value={manualDeliveryFee}
-              onChangeText={onManualDeliveryFeeChange}
-              placeholder={String(deliveryFee)}
-              keyboardType="decimal-pad"
-            />
-          </InputCol>
-          {manualDeliveryFee.trim() !== '' && onDeliveryFeeOverrideReasonChange ? (
-            <InputCol flex={2}>
-              <AppInput
-                label="سبب تعديل الرسوم"
-                value={deliveryFeeOverrideReason}
-                onChangeText={onDeliveryFeeOverrideReasonChange}
-                placeholder="مثال: عرض توصيل مجاني"
-              />
-            </InputCol>
-          ) : null}
-        </InputRow>
-      ) : null}
-
-      {deliveryFee > 0 ? (
-        <Text style={{ ...textStart, fontSize: typography.small, color: c.primary, fontFamily: fonts.bold }}>
-          رسوم التوصيل: {money(deliveryFee)}
-        </Text>
-      ) : null}
 
       {onDeliveryCollectionMethodChange ? (
         <View style={{ gap: spacing.xs }}>
@@ -798,31 +834,37 @@ export function PosPaymentDeliverySection({
                   onPress={() => onDeliveryCollectionMethodChange(opt.key)}
                   style={{
                     flex: 1,
-                    minHeight: 46,
-                    borderRadius: radius.xl,
-                    borderWidth: activeMode ? 2 : 1,
-                    borderColor: activeMode ? c.primary : c.borderSubtle,
-                    backgroundColor: activeMode ? c.surface : c.surfaceMuted,
-                    paddingHorizontal: spacing.sm,
-                    paddingVertical: spacing.xs,
+                    minHeight: 48,
+                    borderRadius: radius.control,
+                    borderWidth: activeMode ? 1.5 : 1,
+                    borderColor: activeMode ? c.primary : c.border,
+                    backgroundColor: activeMode ? c.primary : c.surface,
+                    paddingHorizontal: spacing.xs + 2,
+                    paddingVertical: spacing.xs + 2,
                     ...flexRow,
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: spacing.xs,
                   }}
-                  accessibilityRole="button"
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: activeMode }}
                 >
                   <AppIcon
                     name={opt.icon}
                     size={16}
-                    color={activeMode ? c.primary : c.textMuted}
+                    color={activeMode ? c.primaryForeground : c.textMuted}
+                    weight={activeMode ? 'fill' : 'regular'}
                   />
                   <Text
                     style={{
+                      flexShrink: 1,
                       fontFamily: fonts.bold,
                       fontSize: typography.tiny,
-                      color: activeMode ? c.primary : c.text,
+                      lineHeight: 15,
+                      textAlign: 'center',
+                      color: activeMode ? c.primaryForeground : c.textSecondary,
                     }}
+                    numberOfLines={2}
                   >
                     {opt.label}
                   </Text>
@@ -832,38 +874,50 @@ export function PosPaymentDeliverySection({
           </View>
         </View>
       ) : null}
-
-      {!selectedCustomer && !offlineCustomerSnapshot ? (
-        <View style={s.warningBanner}>
-          <AppIcon name="info-outline" size={18} color={c.warning} />
-          <Text style={s.warningText}>اختر عميلاً أو أضف عميلاً جديداً قبل إتمام التوصيل.</Text>
-        </View>
-      ) : !deliveryAddress.trim() ? (
-        <View style={s.warningBanner}>
-          <Text style={s.warningText}>أدخل عنوان التوصيل.</Text>
-        </View>
-      ) : null}
     </View>
   );
 
   return (
-    <>
+    <View style={{ gap: spacing.sm + 2 }}>
       {!customerOnly ? (
         <PosOrderTypeSegment needsDelivery={needsDeliveryValue} onChange={onNeedsDeliveryChange} />
       ) : null}
 
-      <PosSheetSection label="العميل">
-        <PosCustomerPickerTrigger
-          customers={customers}
-          selectedCustomer={selectedCustomer}
-          onSelectCustomer={onSelectCustomer}
-          onQuickAdd={openQuickAdd}
-        />
-      </PosSheetSection>
+      {!hideNonDeliveryCustomerCard && (!needsDelivery || customerOnly) ? (
+        <PosSheetSection label="العميل">
+          <View style={{ ...flexRow, gap: spacing.xs, alignItems: 'stretch' }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <PosCustomerPickerTrigger
+                customers={customers}
+                selectedCustomer={selectedCustomer}
+                onSelectCustomer={onSelectCustomer}
+                onQuickAdd={onOpenQuickCustomerModal ?? openQuickAdd}
+              />
+            </View>
+            {isOnline ? (
+              <Pressable
+                onPress={onOpenQuickCustomerModal ?? openQuickAdd}
+                accessibilityRole="button"
+                accessibilityLabel="إضافة عميل سريع"
+                style={{
+                  width: 52,
+                  minHeight: 52,
+                  borderRadius: radius.xl,
+                  backgroundColor: c.primary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <AppIcon name="person-add-alt-1" size={20} color={c.primaryForeground} weight="bold" />
+              </Pressable>
+            ) : null}
+          </View>
+        </PosSheetSection>
+      ) : null}
 
       {needsDelivery ? (
         <PosSheetSection label="بيانات التوصيل">{deliveryPanelContent}</PosSheetSection>
       ) : null}
-    </>
+    </View>
   );
 }

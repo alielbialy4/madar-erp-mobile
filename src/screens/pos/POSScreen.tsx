@@ -2170,6 +2170,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           setCheckoutOpen(false);
         }}
         amountDue={effectiveTotal}
+        itemCount={cart.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)}
         walletText={walletText}
         walletBalance={walletBalance}
         pointsBalance={pointsBalance}

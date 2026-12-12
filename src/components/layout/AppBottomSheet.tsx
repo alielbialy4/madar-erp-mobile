@@ -234,7 +234,11 @@ export function AppBottomSheet({
                   marginBottom: FULLSCREEN_INSET_BOTTOM + insets.bottom,
                 }
               : isCenteredDialog
-                ? { width: sheetMaxWidth, maxHeight: sheetMaxHeight }
+                ? {
+                    width: sheetMaxWidth,
+                    maxHeight: sheetMaxHeight,
+                    ...(fillHeight ? { height: sheetMaxHeight } : {}),
+                  }
                 : fillHeight
                   ? { height: sheetMaxHeight }
                   : { maxHeight: sheetMaxHeight }
@@ -290,7 +294,7 @@ export function AppBottomSheet({
             ) : null}
 
             {headerContent ? (
-              <View style={{ paddingHorizontal: padX, paddingTop: spacing.md }}>{headerContent}</View>
+              <View style={{ paddingHorizontal: padX, paddingTop: horizontalPadding === 0 ? 0 : spacing.md }}>{headerContent}</View>
             ) : title || subtitle ? (
               <View
                 style={{
@@ -416,9 +420,11 @@ export function AppBottomSheet({
                     flex: isFullscreen || fillHeight ? 1 : undefined,
                     minHeight: 0,
                     paddingHorizontal: padX,
-                    paddingTop: spacing.lg,
+                    paddingTop: horizontalPadding === 0 ? 0 : spacing.lg,
                     paddingBottom: footer
-                      ? spacing.md
+                      ? horizontalPadding === 0
+                        ? 0
+                        : spacing.md
                       : bottomPadding ?? (isCenteredDialog ? spacing.lg : Math.max(spacing.xl, safeBottom + spacing.sm)),
                   }}
                 >

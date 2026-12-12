@@ -35,11 +35,9 @@ function createPosSheetStyles(c: AppColors) {
     totalHero: {
       ...flexRow,
       borderRadius: radius.surface,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
-      borderStartWidth: 3,
-      borderStartColor: c.accent,
+      backgroundColor: c.surfaceNavy,
+      borderWidth: 1,
+      borderColor: c.surfaceNavyBorder,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm + 2,
       gap: spacing.sm,
@@ -51,7 +49,7 @@ function createPosSheetStyles(c: AppColors) {
       fontSize: typography.controlLabel,
       fontFamily: fonts.medium,
       fontWeight: '600',
-      color: c.textMuted,
+      color: c.surfaceNavySecondaryFg,
       writingDirection: appWritingDirection,
       textAlign: appTextAlignStart,
     },
@@ -59,7 +57,7 @@ function createPosSheetStyles(c: AppColors) {
       fontSize: typography.largeFinancial,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      color: c.text,
+      color: c.surfaceNavyFg,
       letterSpacing: -0.4,
       fontVariant: ['tabular-nums'],
       ...textLtr,
@@ -67,7 +65,7 @@ function createPosSheetStyles(c: AppColors) {
     totalHeroHint: {
       fontSize: typography.metadata,
       fontFamily: fonts.regular,
-      color: c.textCaption,
+      color: c.surfaceNavyMutedFg,
       writingDirection: appWritingDirection,
       textAlign: appTextAlignStart,
     },
@@ -114,36 +112,36 @@ function createPosSheetStyles(c: AppColors) {
     paymentCard: {
       flexGrow: 1,
       flexShrink: 1,
-      minWidth: 88,
-      maxWidth: 180,
-      paddingVertical: spacing.xs + 2,
+      minWidth: 78,
+      maxWidth: 196,
+      paddingVertical: spacing.xs + 3,
       paddingHorizontal: spacing.sm,
       borderRadius: radius.md,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.border,
       backgroundColor: c.surface,
       alignItems: 'flex-start',
       justifyContent: 'center',
-      gap: 3,
-      minHeight: 50,
+      gap: 4,
+      minHeight: 54,
     },
     paymentCardActive: {
       borderWidth: 1.5,
-      borderColor: c.accent,
-      backgroundColor: c.selectedSurface,
+      borderColor: c.primaryPressed,
+      backgroundColor: c.primary,
     },
     paymentCardTop: { ...flexRow, width: '100%', alignItems: 'center', justifyContent: 'space-between' },
     paymentCardLabel: {
       fontSize: typography.metadata,
       lineHeight: 15,
-      fontFamily: fonts.medium,
-      fontWeight: '600',
-      color: c.text,
+      fontFamily: fonts.bold,
+      fontWeight: '700',
+      color: c.textSecondary,
       writingDirection: appWritingDirection,
       textAlign: appTextAlignStart,
       width: '100%',
     },
-    paymentCardLabelActive: { color: c.accent },
+    paymentCardLabelActive: { color: c.primaryForeground },
     walletBanner: {
       ...flexRow,
       alignItems: 'center',
@@ -247,6 +245,7 @@ export function PosPaymentMethodGrid({
   const s = usePosSheetStyles();
   const { width } = useWindowDimensions();
   const compact = width < 600;
+  const wide = width >= 768;
 
   return (
     <View style={s.section}>
@@ -254,7 +253,19 @@ export function PosPaymentMethodGrid({
       <View style={s.paymentRow}>
         {options.map((opt, index) => {
           const active = value === opt.key;
-          const cardBasis = compact ? (index < 2 ? '47%' : '30%') : '30%';
+          const cardBasis = wide
+            ? options.length <= 2
+              ? '48%'
+              : options.length === 3
+                ? '31%'
+                : options.length === 4
+                  ? '23%'
+                  : '17%'
+            : compact
+              ? index < 2
+                ? '47%'
+                : '30%'
+              : '30%';
           const fallbackIcons: Record<string, string> = {
             electronic_wallet: 'account-balance-wallet',
             instapay: 'bolt',
@@ -265,10 +276,17 @@ export function PosPaymentMethodGrid({
               key={opt.key}
               onPress={() => onChange(opt.key)}
               style={[s.paymentCard, { flexBasis: cardBasis }, active && s.paymentCardActive]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
             >
               <View style={s.paymentCardTop}>
-                <AppIcon name={icon} size={20} color={active ? c.accent : c.textMuted} weight={active ? 'duotone' : 'regular'} />
-                {active ? <AppIcon name="check-circle" size={17} color={c.accent} weight="fill" /> : null}
+                <AppIcon
+                  name={icon}
+                  size={19}
+                  color={active ? c.primaryForeground : c.textMuted}
+                  weight={active ? 'fill' : 'regular'}
+                />
+                {active ? <AppIcon name="check-circle" size={16} color={c.primaryForeground} weight="fill" /> : null}
               </View>
               <Text style={[s.paymentCardLabel, active && s.paymentCardLabelActive]} numberOfLines={2}>
                 {opt.label}

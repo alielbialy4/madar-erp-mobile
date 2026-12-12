@@ -4,17 +4,16 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppInput, AppSwitch } from '@/components/ui';
+import { AppBadge, AppButton, AppIcon, AppInput, AppSwitch } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AttentionBand, EntityRow, MadarSection, MadarSurface } from '@/components/madar';
+import { AttentionBand, DenseRow, EntityRow, FinancialValue, MadarSection, MadarSurface } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { getOrCreateMobilePosDeviceId } from '@/services/storage/registerSessionContext';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { money } from '@/utils/format';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -183,17 +182,19 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
     }
   };
 
+  const displayBranchName = branch?.name ?? route.params.name;
+
   return (
     <ListScreenLayout
-      title={route.params.name ? `أجهزة ${route.params.name}` : 'أجهزة الكاشير بالفرع'}
+      title={displayBranchName ? `أجهزة \u2068${displayBranchName}\u2069` : 'أجهزة الكاشير بالفرع'}
       subtitle="إدارة الأجهزة والربط بالأدراج والجلسات"
       onBack={navigation.goBack}
       onRefresh={() => void load()}
       refreshing={loading}
       hero={{
         eyebrow: 'تعدد الأجهزة',
-        title: branch?.name ?? route.params.name ?? 'أجهزة الكاشير',
-        subtitle: multiRegisterActive ? 'وضع الأجهزة المتعددة مفعّل' : 'وضع الدرج المشترك القديم',
+        title: displayBranchName ? `\u2068${displayBranchName}\u2069` : 'أجهزة الكاشير',
+        subtitle: multiRegisterActive ? 'وضع الأجهزة المتعددة مفعّل' : 'وضع الدرج المشترك للفرع',
         compact: true,
         stats: [
           { label: 'الأجهزة', value: registers.length },
@@ -201,19 +202,23 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
           { label: 'جلسات مفتوحة', value: openSessionsCount, tone: openSessionsCount ? 'success' : 'default' },
         ],
         actions: canManage ? (
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs + 2 }}>
             {multiRegisterActive ? (
-              <AppButton title="+ جهاز كاشير" onPress={() => setCreateOpen(true)} />
+              <AppButton title="جهاز كاشير جديد" leftIcon="add" size="sm" onPress={() => setCreateOpen(true)} />
             ) : (
               <AppButton
                 title="معالج الترقية"
-                onPress={() => navigation.navigate('BranchMultiRegisterUpgrade', { id: branchId, name: branch?.name ?? route.params.name })}
+                size="sm"
+                leftIcon="system-update"
+                onPress={() => navigation.navigate('BranchMultiRegisterUpgrade', { id: branchId, name: displayBranchName })}
               />
             )}
             <AppButton
               title="فحص الجاهزية"
               variant="secondary"
-              onPress={() => navigation.navigate('MultiRegisterCutover', { id: branchId, name: branch?.name ?? route.params.name })}
+              size="sm"
+              leftIcon="fact-check"
+              onPress={() => navigation.navigate('MultiRegisterCutover', { id: branchId, name: displayBranchName })}
             />
           </View>
         ) : undefined,
@@ -221,11 +226,16 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
     >
       {loading && registers.length === 0 ? <AppLoadingState /> : null}
       {error && registers.length === 0 ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
-      <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         <MadarSection title="خزينة الفرع المرتبطة">
-          <MadarSurface>
+          <MadarSurface padded={false}>
             <EntityRow
-              primary={branch?.default_vault?.name ?? branch?.vault?.name ?? 'لم تُحدَّد خزينة افتراضية'}
+              fallback={<AppIcon name="wallet" size={18} color={c.accent} weight="duotone" />}
+              primary={
+                branch?.default_vault?.name || branch?.vault?.name
+                  ? `\u2068${branch?.default_vault?.name ?? branch?.vault?.name}\u2069`
+                  : 'لم تُحدَّد خزينة افتراضية'
+              }
               secondary={`وضع التشغيل: ${multiRegisterActive ? 'تعدد أجهزة الكاشير والأدراج' : 'الدرج المشترك للفرع'}`}
               badgeLabel={multiRegisterActive ? 'أدراج متعددة' : 'درج مشترك'}
               badgeTone={multiRegisterActive ? 'info' : 'warning'}
@@ -264,13 +274,16 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
           <AppEmptyState
             title="لا توجد أجهزة كاشير"
             message={multiRegisterActive ? 'أضف أول جهاز كاشير مع درج نقدي خاص به.' : 'لا توجد أجهزة مسجلة لهذا الفرع.'}
-            ctaLabel={multiRegisterActive && canManage ? '+ جهاز كاشير' : undefined}
+            ctaLabel={multiRegisterActive && canManage ? 'جهاز كاشير جديد' : undefined}
             onCtaPress={multiRegisterActive && canManage ? () => setCreateOpen(true) : undefined}
           />
         ) : (
-          <MadarSection title="الأجهزة المسجلة">
-            <MadarSurface padded={false}>
-              {registers.map((reg, index) => {
+          <MadarSection
+            title="الأجهزة المسجلة"
+            action={<AppBadge label={String(registers.length)} tone="neutral" />}
+          >
+            <View style={{ gap: spacing.sm + 2 }}>
+              {registers.map((reg) => {
                 const pairedHere = Boolean(deviceUuid && reg.paired_device_uuid === deviceUuid);
                 const deviceLabel = (reg as { device_label?: string | null }).device_label;
                 const drawerFaId =
@@ -278,30 +291,54 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
                   (reg as { cash_drawer_financial_account_id?: string | null }).cash_drawer_financial_account_id ??
                   null;
                 const subtitleParts = [
-                  `كود: ${reg.code}`,
-                  reg.drawer?.name ? `الدرج: ${reg.drawer.name}` : 'بدون درج',
-                  drawerFaId ? `حساب: ${String(drawerFaId).slice(0, 8)}` : null,
-                  reg.drawer?.current_balance != null ? money(reg.drawer.current_balance) : null,
+                  `الكود: \u2066${reg.code}\u2069`,
+                  reg.drawer?.name ? `الدرج: \u2068${reg.drawer.name}\u2069` : 'بدون درج مرتبط',
+                  drawerFaId ? `حساب: \u2066${String(drawerFaId).slice(0, 8)}\u2069` : null,
                 ].filter(Boolean);
-                const metaParts = [
-                  pairedHere
-                    ? `مقترن بهذا الجهاز${deviceLabel ? ` (${deviceLabel})` : ''}`
-                    : reg.paired_device_uuid
-                      ? `مقترن بجهاز آخر${deviceLabel ? ` (${deviceLabel})` : ''}`
-                      : 'غير مقترن',
-                  reg.current_session
-                    ? `جلسة مفتوحة${reg.current_session.cashier?.name ? ` (${reg.current_session.cashier.name})` : ''}`
-                    : 'بدون جلسة مفتوحة',
-                ];
+
+                const pairingText = pairedHere
+                  ? `مقترن بهذا الجهاز${deviceLabel ? ` (\u2068${deviceLabel}\u2069)` : ''}`
+                  : reg.paired_device_uuid
+                    ? `مقترن بجهاز آخر${deviceLabel ? ` (\u2068${deviceLabel}\u2069)` : ''}`
+                    : 'غير مقترن بجهاز';
+
+                const sessionText = reg.current_session
+                  ? `جلسة مفتوحة${reg.current_session.cashier?.name ? ` — \u2068${reg.current_session.cashier.name}\u2069` : ''}`
+                  : 'بدون جلسة مفتوحة';
+
                 return (
-                  <View key={reg.uuid}>
-                    <EntityRow
-                      primary={reg.name}
+                  <MadarSurface key={reg.uuid} padded={false}>
+                    <DenseRow
+                      leading={
+                        <View
+                          style={[
+                            styles.regIconWell,
+                            {
+                              backgroundColor: reg.is_active ? c.softPrimary : c.surfaceMuted,
+                              borderColor: reg.is_active ? c.softPrimaryBorder : c.borderSubtle,
+                            },
+                          ]}
+                        >
+                          <AppIcon
+                            name="devices"
+                            size={18}
+                            color={reg.is_active ? c.accent : c.textMuted}
+                            weight="duotone"
+                          />
+                        </View>
+                      }
+                      primary={`\u2068${reg.name}\u2069`}
                       secondary={subtitleParts.join(' · ')}
-                      meta={metaParts.join(' · ')}
-                      badgeLabel={reg.is_active ? 'نشط' : 'معطل'}
-                      badgeTone={reg.is_active ? 'success' : 'warning'}
-                      showDivider={!reg.current_session && index < registers.length - 1}
+                      meta={`${pairingText} · ${sessionText}`}
+                      status={
+                        <View style={styles.regTrailingCol}>
+                          {reg.drawer?.current_balance != null ? (
+                            <FinancialValue amount={reg.drawer.current_balance} currency="ج.م" level="inline" />
+                          ) : null}
+                          <AppBadge label={reg.is_active ? 'نشط' : 'معطل'} tone={reg.is_active ? 'success' : 'warning'} dot />
+                        </View>
+                      }
+                      showDivider={Boolean(reg.current_session || canManage)}
                       onPress={
                         canManage
                           ? () => openEdit(reg)
@@ -310,70 +347,99 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
                             : undefined
                       }
                     />
-                    {reg.current_session ? (
-                      <View
-                        style={{
-                          ...flexRow,
-                          justifyContent: 'flex-end',
-                          paddingHorizontal: spacing.md,
-                          paddingBottom: spacing.sm,
-                        }}
-                      >
-                        <AppButton
-                          title="تفاصيل الجلسة المفتوحة"
-                          size="sm"
-                          variant="ghost"
-                          onPress={() => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid })}
-                        />
+                    {(reg.current_session || canManage) ? (
+                      <View style={[styles.regFooter, { backgroundColor: c.surfaceMuted }]}>
+                        {canManage ? (
+                          <AppButton
+                            title="تعديل وإعداد الاقتران"
+                            size="sm"
+                            variant="secondary"
+                            leftIcon="edit"
+                            onPress={() => openEdit(reg)}
+                          />
+                        ) : null}
+                        {reg.current_session ? (
+                          <AppButton
+                            title="تفاصيل الجلسة المفتوحة"
+                            size="sm"
+                            variant="secondary"
+                            leftIcon="receipt-long"
+                            onPress={() => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid })}
+                          />
+                        ) : null}
                       </View>
                     ) : null}
-                  </View>
+                  </MadarSurface>
                 );
               })}
-            </MadarSurface>
+            </View>
           </MadarSection>
         )}
       </ScrollView>
 
-      <AppBottomSheet visible={createOpen} onClose={() => setCreateOpen(false)} title="جهاز كاشير جديد" size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
-          <AppInput label="الكود *" value={code} onChangeText={setCode} placeholder="REG-01" />
-          <AppInput label="اسم الجهاز *" value={name} onChangeText={setName} placeholder="كاشير الصالة" />
-          <AppInput label="اسم الدرج المرتبط *" value={drawerName} onChangeText={setDrawerName} placeholder="درج كاشير 1" />
+      <AppBottomSheet
+        visible={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="جهاز كاشير جديد"
+        size="form"
+        footer={
+          <View style={styles.actionRow}>
+            <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={() => setCreateOpen(false)} />
+            <AppButton title="إنشاء الجهاز" loading={saving} style={{ flex: 1.4 }} onPress={() => void handleCreate()} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
+          <AppInput label="الكود" required value={code} onChangeText={setCode} placeholder="REG-01" />
+          <AppInput label="اسم الجهاز" required value={name} onChangeText={setName} placeholder="كاشير الصالة" />
+          <AppInput label="اسم الدرج المرتبط" required value={drawerName} onChangeText={setDrawerName} placeholder="درج كاشير 1" />
           <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ color: c.text, fontFamily: fonts.medium, fontSize: typography.small, ...textStart }}>
               نشط عند الإنشاء
             </Text>
             <AppSwitch value={createActive} onValueChange={setCreateActive} />
           </View>
-          <AppButton title="إنشاء الجهاز" loading={saving} onPress={() => void handleCreate()} />
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.name ?? 'تعديل الجهاز'} size="form">
-        {editing ? (
-          <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
-            <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ color: c.textMuted, fontSize: typography.small, ...textStart }}>الحالة</Text>
-              <AppBadge label={editing.is_active ? 'نشط' : 'معطل'} tone={editing.is_active ? 'success' : 'warning'} />
+      <AppBottomSheet
+        visible={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title={editing?.name ?? 'تعديل الجهاز'}
+        size="form"
+        footer={
+          editing ? (
+            <View style={styles.actionRow}>
+              <AppButton title="إغلاق" variant="secondary" style={{ flex: 1 }} onPress={() => setEditing(null)} />
+              <AppButton title="حفظ التعديلات" loading={actionBusy} style={{ flex: 1.5 }} onPress={() => void handleUpdate()} />
             </View>
-            <AppInput label="الكود *" value={editCode} onChangeText={setEditCode} />
-            <AppInput label="اسم الجهاز *" value={editName} onChangeText={setEditName} />
+          ) : undefined
+        }
+      >
+        {editing ? (
+          <View style={{ gap: spacing.md }}>
+            <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: c.textMuted, fontSize: typography.small, ...textStart }}>الحالة الحالية</Text>
+              <AppBadge label={editing.is_active ? 'نشط' : 'معطل'} tone={editing.is_active ? 'success' : 'warning'} dot />
+            </View>
+            <AppInput label="الكود" required value={editCode} onChangeText={setEditCode} />
+            <AppInput label="اسم الجهاز" required value={editName} onChangeText={setEditName} />
             <AppInput label="تسمية الجهاز المقترن" value={editLabel} onChangeText={setEditLabel} placeholder="iPad / Cashier-1" />
-            <AppButton title="حفظ التعديلات" loading={actionBusy} onPress={() => void handleUpdate()} />
             <View style={styles.actionRow}>
               <AppButton
-                title={editing.is_active ? 'تعطيل الجهاز' : 'تفعيل الجهاز'}
-                variant={editing.is_active ? 'danger' : 'secondary'}
+                title={editing.paired_device_uuid === deviceUuid ? 'فك الاقتران' : 'ربط بهذا الجهاز'}
+                variant="secondary"
+                size="sm"
                 disabled={actionBusy}
-                onPress={() => void toggleActive(editing)}
+                onPress={() => void togglePairDevice(editing)}
                 style={{ flex: 1 }}
               />
               <AppButton
-                title={editing.paired_device_uuid === deviceUuid ? 'فك الاقتران' : 'ربط بهذا الجهاز'}
-                variant="outline"
+                title={editing.is_active ? 'تعطيل الجهاز' : 'تفعيل الجهاز'}
+                variant={editing.is_active ? 'dangerGhost' : 'secondary'}
+                size="sm"
                 disabled={actionBusy}
-                onPress={() => void togglePairDevice(editing)}
+                onPress={() => void toggleActive(editing)}
                 style={{ flex: 1 }}
               />
             </View>
@@ -381,6 +447,8 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
               <AppButton
                 title="عرض تفاصيل الجلسة المفتوحة"
                 variant="secondary"
+                size="sm"
+                leftIcon="receipt-long"
                 onPress={() => {
                   const sessionId = editing.current_session!.uuid;
                   setEditing(null);
@@ -396,6 +464,27 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  regIconWell: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  regTrailingCol: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  regFooter: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
   actionRow: {
     ...flexRow,
     gap: spacing.sm,

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { branchesManageAPI, type PosPaymentReadiness } from '@/api/branchesManage';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
@@ -69,6 +69,8 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
   const branchId = String(route.params?.id ?? '');
   const c = useColors();
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 700;
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_branches');
   const loadCatalog = usePosStore((s) => s.loadCatalog);
@@ -274,18 +276,20 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
   return (
     <FormScreenLayout
       title="إعدادات POS"
-      subtitle={branchName}
+      subtitle={branchName ? `\u2068${branchName}\u2069` : undefined}
       onBack={navigation.goBack}
       onSave={canManage ? () => void savePosGeneral() : undefined}
       saveLoading={busy}
     >
       <FormSection title="العملة" icon="payments">
-        <AppSelect
-          label="عملة الفرع"
-          value={settings.currency}
-          options={CURRENCY_OPTIONS}
-          onChange={(v) => setSettings((s) => ({ ...s, currency: v || 'EGP' }))}
-        />
+        <View style={isWide ? { maxWidth: 340 } : undefined}>
+          <AppSelect
+            label="عملة الفرع"
+            value={settings.currency}
+            options={CURRENCY_OPTIONS}
+            onChange={(v) => setSettings((s) => ({ ...s, currency: v || 'EGP' }))}
+          />
+        </View>
       </FormSection>
 
       <FormSection title="الضريبة" icon="percent">
@@ -296,17 +300,25 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         />
         {settings.tax_enabled ? (
           <>
-            <AppInput
-              label="نسبة الضريبة % *"
-              value={settings.tax_rate}
-              onChangeText={(t) => setSettings((s) => ({ ...s, tax_rate: t }))}
-              keyboardType="decimal-pad"
-            />
-            <AppInput
-              label="اسم الضريبة *"
-              value={settings.tax_name}
-              onChangeText={(t) => setSettings((s) => ({ ...s, tax_name: t }))}
-            />
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput
+                  label="نسبة الضريبة (%)"
+                  required
+                  value={settings.tax_rate}
+                  onChangeText={(t) => setSettings((s) => ({ ...s, tax_rate: t }))}
+                  keyboardType="decimal-pad"
+                />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput
+                  label="اسم الضريبة"
+                  required
+                  value={settings.tax_name}
+                  onChangeText={(t) => setSettings((s) => ({ ...s, tax_name: t }))}
+                />
+              </View>
+            </View>
             <SwitchRow
               label="الأسعار شاملة الضريبة"
               value={settings.tax_inclusive}
@@ -324,36 +336,49 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         />
         {settings.service_charge_enabled ? (
           <>
-            <AppSelect
-              label="نوع الرسوم"
-              value={settings.service_charge_type}
-              options={SERVICE_TYPE_OPTS}
-              onChange={(v) =>
-                setSettings((s) => ({ ...s, service_charge_type: v as 'percentage' | 'fixed' }))
-              }
-            />
-            <AppInput
-              label="قيمة الرسوم *"
-              value={settings.service_charge_value}
-              onChangeText={(t) => setSettings((s) => ({ ...s, service_charge_value: t }))}
-              keyboardType="decimal-pad"
-            />
-            <AppSelect
-              label="تطبيق على"
-              value={settings.service_charge_apply_to}
-              options={SERVICE_APPLY_OPTS}
-              onChange={(v) =>
-                setSettings((s) => ({
-                  ...s,
-                  service_charge_apply_to: v as BranchSettingsForm['service_charge_apply_to'],
-                }))
-              }
-            />
-            <AppInput
-              label="تسمية الرسوم"
-              value={settings.service_charge_label}
-              onChangeText={(t) => setSettings((s) => ({ ...s, service_charge_label: t }))}
-            />
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppSelect
+                  label="نوع الرسوم"
+                  value={settings.service_charge_type}
+                  options={SERVICE_TYPE_OPTS}
+                  onChange={(v) =>
+                    setSettings((s) => ({ ...s, service_charge_type: v as 'percentage' | 'fixed' }))
+                  }
+                />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput
+                  label="قيمة الرسوم"
+                  required
+                  value={settings.service_charge_value}
+                  onChangeText={(t) => setSettings((s) => ({ ...s, service_charge_value: t }))}
+                  keyboardType="decimal-pad"
+                />
+              </View>
+            </View>
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppSelect
+                  label="تطبيق على"
+                  value={settings.service_charge_apply_to}
+                  options={SERVICE_APPLY_OPTS}
+                  onChange={(v) =>
+                    setSettings((s) => ({
+                      ...s,
+                      service_charge_apply_to: v as BranchSettingsForm['service_charge_apply_to'],
+                    }))
+                  }
+                />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput
+                  label="تسمية الرسوم"
+                  value={settings.service_charge_label}
+                  onChangeText={(t) => setSettings((s) => ({ ...s, service_charge_label: t }))}
+                />
+              </View>
+            </View>
           </>
         ) : null}
       </FormSection>
@@ -379,13 +404,16 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
               }}
             />
             {!unlimitedDiscount ? (
-              <AppInput
-                label="الحد الأقصى للخصم اليدوي % (0 - 100) *"
-                value={settings.max_pos_manual_discount_percent}
-                onChangeText={(t) => setSettings((s) => ({ ...s, max_pos_manual_discount_percent: t }))}
-                keyboardType="decimal-pad"
-                placeholder="مثال: 15"
-              />
+              <View style={isWide ? { maxWidth: 340 } : undefined}>
+                <AppInput
+                  label="الحد الأقصى للخصم اليدوي % (0 - 100)"
+                  required
+                  value={settings.max_pos_manual_discount_percent}
+                  onChangeText={(t) => setSettings((s) => ({ ...s, max_pos_manual_discount_percent: t }))}
+                  keyboardType="decimal-pad"
+                  placeholder="مثال: 15"
+                />
+              </View>
             ) : null}
           </>
         ) : null}
@@ -409,6 +437,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           <AppBadge
             label={paymentPolicyExplicit ? 'سياسة مخصصة مفعّلة' : 'وضع تلقائي حسب الحسابات'}
             tone={paymentPolicyExplicit ? 'info' : 'neutral'}
+            dot
           />
           {paymentDirty ? <AppBadge label="تعديلات غير محفوظة" tone="warning" /> : null}
         </View>
@@ -429,7 +458,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           const hint =
             typeof count === 'number'
               ? count > 0
-                ? `${count} حساب مالي مؤهل`
+                ? `\u2066${count}\u2069 حساب مالي مؤهل`
                 : 'لا يوجد حساب مالي مؤهل للفرع'
               : undefined;
           return (
@@ -447,22 +476,28 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         })}
 
         {canManage ? (
-          <View style={{ gap: spacing.xs, paddingTop: spacing.xs }}>
+          <View style={{ gap: spacing.sm, paddingTop: spacing.xs }}>
             <Text style={{ ...textStart, color: c.textMuted, fontSize: 12 }}>
               يُحفظ قسم طرق الدفع بشكل مستقل حتى لا تتأثر سياسة الدفع عند تعديل الضريبة أو رسوم الخدمة.
             </Text>
-            <AppButton
-              title="حفظ سياسة طرق الدفع"
-              variant="secondary"
-              loading={paymentSaving}
-              disabled={!paymentDirty && paymentPolicyExplicit}
-              onPress={handleSavePaymentMethodsPress}
-            />
-            <AppButton
-              title="إدارة الحسابات المالية المؤهلة"
-              variant="outline"
-              onPress={() => navigation.navigate('FinancialAccounts')}
-            />
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <AppButton
+                title="حفظ سياسة طرق الدفع"
+                variant="primary"
+                size="sm"
+                leftIcon="check"
+                loading={paymentSaving}
+                disabled={!paymentDirty && paymentPolicyExplicit}
+                onPress={handleSavePaymentMethodsPress}
+              />
+              <AppButton
+                title="إدارة الحسابات المالية المؤهلة"
+                variant="secondary"
+                size="sm"
+                leftIcon="bank"
+                onPress={() => navigation.navigate('FinancialAccounts')}
+              />
+            </View>
           </View>
         ) : null}
       </FormSection>
@@ -479,3 +514,17 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  twoCol: {
+    ...flexRow,
+    gap: spacing.md,
+  },
+  stackCol: {
+    gap: spacing.md,
+  },
+  col: {
+    flex: 1,
+    minWidth: 0,
+  },
+});

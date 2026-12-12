@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { ListScreenLayout } from '@/components/layout';
 import { ConfirmDialog } from '@/components/feedback';
-import { AppButton, AppSelect, AppSwipeRow } from '@/components/ui';
+import { AppButton, AppIcon, AppSelect, AppSwipeRow } from '@/components/ui';
 import { DenseRow } from '@/components/madar';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { ResourceList } from '@/components/lists';
 import { useAuthStore } from '@/store/authStore';
+import { useColors } from '@/hooks/useColors';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import type { BranchManageRow } from '@/types/branches';
 import type { SelectOption } from '@/components/ui/AppSelect';
 
@@ -31,6 +32,7 @@ const SORT_OPTS: SelectOption[] = [
 ];
 
 export function BranchesListScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_branches');
 
@@ -92,6 +94,11 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
     return rows;
   }, [items, search, statusFilter, sortBy]);
 
+  const activeBranchesCount = useMemo(
+    () => items.filter((b) => b.status !== 'inactive').length,
+    [items],
+  );
+
   const toggleStatus = async (branch: BranchManageRow) => {
     if (!canManage) return;
     const next = branch.status === 'active' ? 'inactive' : 'active';
@@ -124,6 +131,7 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
     <ListScreenLayout
       title="إدارة الفروع"
       subtitle={canManage ? 'إدارة الفروع والمخازن والخزائن' : 'عرض الفروع فقط'}
+      onBack={navigation.canGoBack?.() ? navigation.goBack : undefined}
       searchValue={search}
       onSearchChange={setSearch}
       searchPlaceholder="اسم، كود، موقع، مخزن…"
@@ -132,16 +140,16 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
       fab={canManage ? { onPress: () => navigation.navigate('BranchForm', {}), label: 'فرع جديد' } : undefined}
       filters={
         <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-end' }}>
-          <View style={{ minWidth: 140, flex: 1 }}>
+          <View style={{ minWidth: 150, flex: 1 }}>
             <AppSelect label="الحالة" value={statusFilter} options={STATUS_FILTER_OPTS} onChange={setStatusFilter} />
           </View>
-          <View style={{ minWidth: 140, flex: 1 }}>
+          <View style={{ minWidth: 150, flex: 1 }}>
             <AppSelect label="الترتيب" value={sortBy} options={SORT_OPTS} onChange={setSortBy} />
           </View>
           {(statusFilter !== 'all' || search.trim() !== '' || sortBy !== 'name_asc') ? (
             <AppButton
               title="إعادة ضبط"
-              variant="ghost"
+              variant="secondary"
               size="sm"
               onPress={() => {
                 setSearch('');
@@ -156,7 +164,10 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
         eyebrow: 'الإعدادات',
         title: 'إدارة الفروع',
         subtitle: canManage ? 'إدارة الفروع والمخازن والخزائن' : 'عرض الفروع فقط',
-        stats: [{ label: 'الفروع', value: filtered.length }],
+        stats: [
+          { label: 'الفروع', value: filtered.length },
+          { label: 'النشطة', value: activeBranchesCount, tone: 'success' },
+        ],
         compact: true,
       }}
     >
@@ -174,16 +185,41 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
           const row = item as unknown as BranchManageRow;
           const inactive = row.status === 'inactive';
           const isMulti = row.register_mode === 'multi_register';
+          const linkedMeta = [
+            row.default_warehouse?.name ? `المخزن: \u2068${row.default_warehouse.name}\u2069` : null,
+            row.default_vault?.name ? `الخزينة: \u2068${row.default_vault.name}\u2069` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+
           const card = (
             <DenseRow
-              primary={asText(row.name, 'فرع')}
-              secondary={`${asText(row.code)}${row.location ? ` · ${row.location}` : ''}`}
-              meta={[row.default_warehouse?.name, row.default_vault?.name].filter(Boolean).join(' · ') || undefined}
+              leading={
+                <View
+                  style={[
+                    styles.iconWell,
+                    {
+                      backgroundColor: row.is_main ? c.softPrimary : c.surfaceMuted,
+                      borderColor: row.is_main ? c.softPrimaryBorder : c.borderSubtle,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="store"
+                    size={18}
+                    color={inactive ? c.textMuted : c.accent}
+                    weight="duotone"
+                  />
+                </View>
+              }
+              primary={`\u2068${asText(row.name, 'فرع')}\u2069`}
+              secondary={`\u2066${asText(row.code)}\u2069${row.location ? ` · \u2068${row.location}\u2069` : ''}`}
+              meta={linkedMeta || undefined}
               status={
                 <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
                   {row.is_main ? <AppBadge label="رئيسي" tone="info" /> : null}
                   <AppBadge label={isMulti ? 'أدراج متعددة' : 'درج مشترك'} tone={isMulti ? 'info' : 'neutral'} />
-                  <AppBadge label={inactive ? 'غير نشط' : 'نشط'} tone={inactive ? 'warning' : 'success'} />
+                  <AppBadge label={inactive ? 'غير نشط' : 'نشط'} tone={inactive ? 'warning' : 'success'} dot />
                 </View>
               }
               onPress={() => navigation.navigate('BranchDetail', { id: String(row.id) })}
@@ -211,3 +247,15 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
     </ListScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWell: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+});

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
@@ -92,6 +92,8 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
   const branchId = String(route.params?.id ?? '');
   const c = useColors();
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 700;
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_branches');
   const loadCatalog = usePosStore((s) => s.loadCatalog);
@@ -140,7 +142,7 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
     () => [
       { label: '— اختر طابعة إيصال —', value: '' },
       ...cashierProfiles.map((p) => ({
-        label: `${p.name}${p.ip ? ` · ${p.ip}` : ''}`,
+        label: `${p.name}${p.ip ? ` · \u2066${p.ip}\u2069` : ''}`,
         value: p.id,
       })),
     ],
@@ -343,54 +345,55 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
 
   return (
     <FormScreenLayout
-      title="الطباعة والإيصالات"
-      subtitle={branchName}
+      title="إعدادات الإيصال والسلوك"
+      subtitle={branchName ? `\u2068${branchName}\u2069` : undefined}
       onBack={navigation.goBack}
       onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
     >
       <AppInlineAlert
         tone="info"
-        message="على الموبايل يُرسل الإيصال لملف الكاشير (IP:9100 أو بلوتوث) — وليس لاسم طابعة ويندوز كما في الفرونت."
+        message="تُرسل إيصالات البيع من هذا الجهاز إلى ملف طابعة الكاشير المختار أدناه (شبكة TCP/IP:9100 أو بلوتوث أو AirPrint)."
       />
       {settings.use_server_kitchen_print_queue ? (
         <AppInlineAlert
           tone="warning"
-          message="طابور طباعة السيرفر مفعّل: لن تُطبع تذاكر مطبخ من هذا الجهاز. عطّله لاستخدام طابعات IP المحلية."
+          message="طابور طباعة الخادم مفعّل: لن تُطبع تذاكر المطبخ من هذا الجهاز. عطّله لاستخدام طابعات الشبكة المحلية."
         />
       ) : null}
       {!settings.auto_print_receipt ? (
         <AppInlineAlert
           tone="warning"
-          message="الطباعة التلقائية بعد البيع معطّلة — اختبار الطابعة قد ينجح لكن البيع لن يطبع حتى تفعّل الخيار أدناه وتحفظ."
+          message="الطباعة التلقائية بعد البيع معطّلة حالياً — فعّل الخيار أدناه واحفظ ليتم طباعة الإيصال تلقائياً بعد الدفع."
         />
       ) : null}
-      <AppInlineAlert
-        tone="info"
-        message="رموز غريبة على الإيصال (± ä ¬)؟ جرّب ترميز «UTF-8 صورة» أو Clone + CP864 من إعدادات الطابعة."
-      />
       {selectedProfile && selectedProfile.encoding !== 'utf8_image' ? (
         <AppInlineAlert
           tone="warning"
-          message={`طابعة الكاشير على ترميز «${selectedProfile.encoding}» نص — للعربي الموصى به: UTF-8 صورة. عدّل من إعدادات الطابعة.`}
+          message={`طابعة الكاشير مضبوطة على ترميز نصي (\u2066${selectedProfile.encoding}\u2069) — للحصول على أفضل وضوح للحروف العربية يُوصى بترميز الصورة (UTF-8).`}
         />
       ) : null}
       {isDirty ? (
         <AppInlineAlert
           tone="info"
-          message="لديك تغييرات غير محفوظة — احفظ قبل البيع ليطبّق الإعداد الجديد."
+          message="لديك تغييرات غير محفوظة — اضغط حفظ ليتم اعتماد الإعدادات الجديدة في نقطة البيع."
         />
       ) : null}
+
       <FormSection title="طابعة الإيصال الافتراضية" icon="print">
         {cashierProfiles.length === 0 ? (
           <View style={{ gap: spacing.sm }}>
-            <Text style={{ color: c.textMuted }}>لا توجد طابعة كاشير لهذا الفرع.</Text>
-            <AppButton
-              title="إضافة طابعة كاشير"
-              onPress={() =>
-                navigation.navigate('PrinterProfileForm', { branchId, presetRole: 'cashier' })
-              }
-            />
+            <Text style={{ ...textStart, color: c.textMuted }}>لا توجد طابعة كاشير معرّفة لهذا الفرع على هذا الجهاز.</Text>
+            <View style={{ alignSelf: 'flex-start' }}>
+              <AppButton
+                title="إضافة طابعة كاشير"
+                leftIcon="add"
+                size="sm"
+                onPress={() =>
+                  navigation.navigate('PrinterProfileForm', { branchId, presetRole: 'cashier' })
+                }
+              />
+            </View>
           </View>
         ) : (
           <>
@@ -400,38 +403,41 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
               options={cashierOptions}
               onChange={onPickProfile}
             />
-            <View style={{ ...flexRow, gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="اختبار اتصال"
-                  variant="outline"
-                  onPress={() => void onTestPrint('connection')}
-                  loading={testing}
-                  disabled={!selectedProfile}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton
-                  title="طباعة تجريبية"
-                  variant="outline"
-                  onPress={() => void onTestPrint('page')}
-                  loading={testing}
-                  disabled={!selectedProfile}
-                />
-              </View>
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <AppButton
+                title="اختبار اتصال"
+                variant="secondary"
+                size="sm"
+                leftIcon="wifi"
+                onPress={() => void onTestPrint('connection')}
+                loading={testing}
+                disabled={!selectedProfile}
+              />
+              <AppButton
+                title="طباعة تجريبية"
+                variant="secondary"
+                size="sm"
+                leftIcon="print"
+                onPress={() => void onTestPrint('page')}
+                loading={testing}
+                disabled={!selectedProfile}
+              />
+              <AppButton
+                title="اختبار إيصال بيع (مسار POS)"
+                variant="secondary"
+                size="sm"
+                leftIcon="receipt"
+                onPress={() => void onTestSaleReceipt()}
+                loading={testing}
+                disabled={!selectedProfile}
+              />
+              <AppButton
+                title="إدارة طابعات الفرع"
+                variant="ghost"
+                size="sm"
+                onPress={() => navigation.navigate('PrinterProfiles', { branchId })}
+              />
             </View>
-            <AppButton
-              title="اختبار إيصال بيع (مسار POS)"
-              variant="outline"
-              onPress={() => void onTestSaleReceipt()}
-              loading={testing}
-              disabled={!selectedProfile}
-            />
-            <AppButton
-              title="إدارة طابعات الفرع"
-              variant="secondary"
-              onPress={() => navigation.navigate('PrinterProfiles', { branchId })}
-            />
           </>
         )}
         <AppInput
@@ -443,19 +449,21 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
       </FormSection>
 
       <FormSection title="سلوك الطباعة" icon="settings">
-        <AppSelect
-          label="وضع طباعة الإيصال"
-          options={RECEIPT_PRINT_MODE_OPTIONS}
-          value={settings.receipt_print_mode}
-          onChange={(v) =>
-            setSettings((s) => ({
-              ...s,
-              receipt_print_mode: v === 'fast_text' ? 'fast_text' : 'quality_image',
-            }))
-          }
-        />
+        <View style={isWide ? { maxWidth: 420 } : undefined}>
+          <AppSelect
+            label="وضع طباعة الإيصال"
+            options={RECEIPT_PRINT_MODE_OPTIONS}
+            value={settings.receipt_print_mode}
+            onChange={(v) =>
+              setSettings((s) => ({
+                ...s,
+                receipt_print_mode: v === 'fast_text' ? 'fast_text' : 'quality_image',
+              }))
+            }
+          />
+        </View>
         <Text style={{ color: c.textMuted, fontSize: 12, ...textStart }}>
-          النص السريع ~1 ثانية · الصورة ~3–4 ثوانٍ
+          النص السريع (~1 ثانية) · الصورة عالية الجودة (~3 ثوانٍ مع دعم كامل للخط العربي والشعار)
         </Text>
         <SwitchRow
           label="طباعة إيصال تلقائياً بعد البيع"
@@ -486,8 +494,8 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
           }
         />
         <SwitchRow
-          label="طابور طباعة السيرفر"
-          hint="يتخطى الطباعة المحلية للمطبخ"
+          label="طابور طباعة الخادم"
+          hint="يتخطى الطباعة المحلية للمطبخ من هذا الجهاز"
           value={settings.use_server_kitchen_print_queue}
           onValueChange={(v) => setSettings((s) => ({ ...s, use_server_kitchen_print_queue: v }))}
         />
@@ -497,20 +505,22 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
           onValueChange={(v) => setSettings((s) => ({ ...s, print_shift_close_report: v }))}
         />
         {settings.print_shift_close_report ? (
-          <AppSelect
-            label="نوع ملخص إغلاق الوردية"
-            value={settings.shift_close_summary_type}
-            options={[
-              { label: 'مختصر (Compact)', value: 'compact' },
-              { label: 'تفصيلي (Detailed)', value: 'detailed' },
-            ]}
-            onChange={(v) =>
-              setSettings((s) => ({
-                ...s,
-                shift_close_summary_type: v === 'detailed' ? 'detailed' : 'compact',
-              }))
-            }
-          />
+          <View style={isWide ? { maxWidth: 340 } : undefined}>
+            <AppSelect
+              label="نوع ملخص إغلاق الوردية"
+              value={settings.shift_close_summary_type}
+              options={[
+                { label: 'مختصر (Compact)', value: 'compact' },
+                { label: 'تفصيلي (Detailed)', value: 'detailed' },
+              ]}
+              onChange={(v) =>
+                setSettings((s) => ({
+                  ...s,
+                  shift_close_summary_type: v === 'detailed' ? 'detailed' : 'compact',
+                }))
+              }
+            />
+          </View>
         ) : null}
       </FormSection>
 
@@ -540,113 +550,170 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
           value={settings.receipt_show_print_sequence}
           onValueChange={(v) => setSettings((s) => ({ ...s, receipt_show_print_sequence: v }))}
         />
-        <AppSelect
-          label="تسلسل رقم تذكرة المطبخ"
-          value={settings.print_sequence_mode}
-          options={[
-            { label: 'تسلسل الفرع (الحالي)', value: 'branch_continuous' },
-            { label: 'ابدأ من 1 عند كل فتح', value: 'wrap_from_one' },
-            { label: 'الكاشير يختار البداية', value: 'manual_start' },
-          ]}
-          onChange={(v) =>
-            setSettings((s) => ({
-              ...s,
-              print_sequence_mode: (v as BranchSettingsForm['print_sequence_mode']) || 'branch_continuous',
-            }))
-          }
-        />
-        <AppInput
-          label="أقصى تسلسل تذكرة مطبخ (فارغ = بدون لف)"
-          value={settings.print_sequence_max}
-          onChangeText={(t) => setSettings((s) => ({ ...s, print_sequence_max: t.replace(/\D/g, '') }))}
-          keyboardType="number-pad"
-        />
+        <View style={isWide ? styles.twoCol : styles.stackCol}>
+          <View style={isWide ? styles.col : undefined}>
+            <AppSelect
+              label="تسلسل رقم تذكرة المطبخ"
+              value={settings.print_sequence_mode}
+              options={[
+                { label: 'تسلسل الفرع (الحالي)', value: 'branch_continuous' },
+                { label: 'ابدأ من 1 عند كل فتح', value: 'wrap_from_one' },
+                { label: 'الكاشير يختار البداية', value: 'manual_start' },
+              ]}
+              onChange={(v) =>
+                setSettings((s) => ({
+                  ...s,
+                  print_sequence_mode: (v as BranchSettingsForm['print_sequence_mode']) || 'branch_continuous',
+                }))
+              }
+            />
+          </View>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="أقصى تسلسل تذكرة مطبخ (فارغ = بدون لف)"
+              value={settings.print_sequence_max}
+              onChangeText={(t) => setSettings((s) => ({ ...s, print_sequence_max: t.replace(/\D/g, '') }))}
+              keyboardType="number-pad"
+            />
+          </View>
+        </View>
       </FormSection>
 
       <FormSection title="أحجام الخط" icon="format-size">
-        <AppInput
-          label="حجم خط الإيصال"
-          value={settings.customer_receipt_font_size}
-          onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_font_size: t }))}
-          keyboardType="number-pad"
-        />
-        <AppInput
-          label="حجم خط المطبخ"
-          value={settings.kitchen_ticket_font_size}
-          onChangeText={(t) => setSettings((s) => ({ ...s, kitchen_ticket_font_size: t }))}
-          keyboardType="number-pad"
-        />
-        {settings.print_shift_close_report ? (
-          <AppInput
-            label="حجم خط إغلاق الوردية"
-            value={settings.shift_close_font_size}
-            onChangeText={(t) => setSettings((s) => ({ ...s, shift_close_font_size: t }))}
-            keyboardType="number-pad"
-          />
-        ) : null}
+        <View style={isWide ? styles.twoCol : styles.stackCol}>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="حجم خط الإيصال"
+              value={settings.customer_receipt_font_size}
+              onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_font_size: t }))}
+              keyboardType="number-pad"
+            />
+          </View>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="حجم خط المطبخ"
+              value={settings.kitchen_ticket_font_size}
+              onChangeText={(t) => setSettings((s) => ({ ...s, kitchen_ticket_font_size: t }))}
+              keyboardType="number-pad"
+            />
+          </View>
+          {settings.print_shift_close_report ? (
+            <View style={isWide ? styles.col : undefined}>
+              <AppInput
+                label="حجم خط إغلاق الوردية"
+                value={settings.shift_close_font_size}
+                onChangeText={(t) => setSettings((s) => ({ ...s, shift_close_font_size: t }))}
+                keyboardType="number-pad"
+              />
+            </View>
+          ) : null}
+        </View>
       </FormSection>
 
-      <FormSection title="ترويسة وتذييل" icon="article">
-        <AppInput
-          label="ترويسة الإيصال"
-          value={settings.receipt_header}
-          onChangeText={(t) => setSettings((s) => ({ ...s, receipt_header: t }))}
-          multiline
-        />
-        <AppInput
-          label="رسالة تذييل العميل"
-          value={settings.customer_receipt_footer_message}
-          onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_footer_message: t }))}
-          multiline
-        />
-        <AppInput
-          label="عنوان على الإيصال"
-          value={settings.receipt_address}
-          onChangeText={(t) => setSettings((s) => ({ ...s, receipt_address: t }))}
-        />
-        <AppInput
-          label="هاتف على الإيصال"
-          value={settings.receipt_phone}
-          onChangeText={(t) => setSettings((s) => ({ ...s, receipt_phone: t }))}
-        />
+      <FormSection title="الترويسة والتذييل والشعار" icon="article">
+        <View style={isWide ? styles.twoCol : styles.stackCol}>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="ترويسة الإيصال"
+              value={settings.receipt_header}
+              onChangeText={(t) => setSettings((s) => ({ ...s, receipt_header: t }))}
+              multiline
+            />
+          </View>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="رسالة تذييل العميل"
+              value={settings.customer_receipt_footer_message}
+              onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_footer_message: t }))}
+              multiline
+            />
+          </View>
+        </View>
+
+        <View style={isWide ? styles.twoCol : styles.stackCol}>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="العنوان على الإيصال"
+              value={settings.receipt_address}
+              onChangeText={(t) => setSettings((s) => ({ ...s, receipt_address: t }))}
+            />
+          </View>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="الهاتف على الإيصال"
+              value={settings.receipt_phone}
+              onChangeText={(t) => setSettings((s) => ({ ...s, receipt_phone: t }))}
+            />
+          </View>
+        </View>
+
+        <View style={isWide ? styles.twoCol : styles.stackCol}>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="البريد الإلكتروني على الإيصال"
+              value={settings.receipt_email}
+              onChangeText={(t) => setSettings((s) => ({ ...s, receipt_email: t }))}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+          </View>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="حجم الشعار على الإيصال (%)"
+              value={settings.customer_receipt_logo_scale}
+              onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_logo_scale: t.replace(/\D/g, '') }))}
+              keyboardType="number-pad"
+            />
+          </View>
+        </View>
+
         <AppInput
           label="سياسة الإرجاع"
           value={settings.receipt_return_policy}
           onChangeText={(t) => setSettings((s) => ({ ...s, receipt_return_policy: t }))}
           multiline
         />
-        <AppInput
-          label="بريد على الإيصال"
-          value={settings.receipt_email}
-          onChangeText={(t) => setSettings((s) => ({ ...s, receipt_email: t }))}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <AppInput
-          label="تذييل المطور"
-          value={settings.customer_receipt_developer_footer}
-          onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_developer_footer: t }))}
-          multiline
-        />
-        <AppInput
-          label="تذييل إضافي"
-          value={settings.receipt_footer}
-          onChangeText={(t) => setSettings((s) => ({ ...s, receipt_footer: t }))}
-          multiline
-        />
+
+        <View style={isWide ? styles.twoCol : styles.stackCol}>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="تذييل المطور"
+              value={settings.customer_receipt_developer_footer}
+              onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_developer_footer: t }))}
+              multiline
+            />
+          </View>
+          <View style={isWide ? styles.col : undefined}>
+            <AppInput
+              label="تذييل إضافي"
+              value={settings.receipt_footer}
+              onChangeText={(t) => setSettings((s) => ({ ...s, receipt_footer: t }))}
+              multiline
+            />
+          </View>
+        </View>
+
         <ImagePickerField
           label="شعار الإيصال"
           remoteUrl={settings.receipt_logo_url}
           value={logoPick}
           onChange={setLogoPick}
         />
-        <AppInput
-          label="حجم اللوجو على الإيصال (%)"
-          value={settings.customer_receipt_logo_scale}
-          onChangeText={(t) => setSettings((s) => ({ ...s, customer_receipt_logo_scale: t.replace(/\D/g, '') }))}
-          keyboardType="number-pad"
-        />
       </FormSection>
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  twoCol: {
+    ...flexRow,
+    gap: spacing.md,
+  },
+  stackCol: {
+    gap: spacing.md,
+  },
+  col: {
+    flex: 1,
+    minWidth: 0,
+  },
+});

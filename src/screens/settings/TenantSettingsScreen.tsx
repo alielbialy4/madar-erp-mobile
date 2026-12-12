@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { tenantAPI } from '@/api/tenant';
 import { FormScreenLayout } from '@/components/layout';
@@ -10,27 +10,82 @@ import { AppEmptyState, AppErrorState, AppSkeletonFormSection, ConfirmDialog, us
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { TENANT_THEME_PRESETS } from '@/constants/colors';
+import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
-import { flexRow, textStart } from '@/constants/layout';
+import { typography } from '@/constants/typography';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { useThemeStore } from '@/store/themeStore';
 import { useLocaleStore } from '@/store/localeStore';
 import { usePermissions } from '@/hooks/usePermissions';
 
-function FieldRow({ label, value }: { label: string; value: string }) {
+const PRESET_LABELS: Record<string, { ar: string; en: string; fr: string }> = {
+  'Signature Navy': { ar: 'كحلي مدار الرسمي', en: 'Signature Navy', fr: 'Bleu marine Signature' },
+  'Royal Blue': { ar: 'أزرق ملكي', en: 'Royal Blue', fr: 'Bleu royal' },
+  Blue: { ar: 'أزرق كلاسيكي', en: 'Blue', fr: 'Bleu' },
+  Indigo: { ar: 'نيلي عميق', en: 'Indigo', fr: 'Indigo' },
+  Cyan: { ar: 'سماوي صافي', en: 'Cyan', fr: 'Cyan' },
+  Teal: { ar: 'فيروزي', en: 'Teal', fr: 'Sarcelle' },
+  Emerald: { ar: 'زمردي', en: 'Emerald', fr: 'Émeraude' },
+  Amber: { ar: 'عنبري دافئ', en: 'Amber', fr: 'Ambre' },
+  Orange: { ar: 'برتقالي مشرق', en: 'Orange', fr: 'Orange' },
+  Rose: { ar: 'ياقوتي', en: 'Rose', fr: 'Rubis' },
+  Slate: { ar: 'رمادي صخري', en: 'Slate', fr: 'Ardoise' },
+};
+
+function localizedPresetName(name: string, lang: string): string {
+  const entry = PRESET_LABELS[name];
+  if (!entry) return name;
+  if (lang.startsWith('fr')) return entry.fr;
+  if (lang.startsWith('en')) return entry.en;
+  return entry.ar;
+}
+
+function IdentityCell({
+  label,
+  value,
+  ltr = false,
+  icon,
+}: {
+  label: string;
+  value: string;
+  ltr?: boolean;
+  icon: string;
+}) {
   const c = useColors();
   return (
-    <View style={{ gap: 4, paddingVertical: spacing.xs }}>
-      <Text style={{ ...textStart, color: c.textMuted, fontSize: 12 }}>{label}</Text>
-      <Text style={{ ...textStart, color: c.text, fontWeight: '600' }}>{value}</Text>
+    <View
+      style={[
+        styles.identityCell,
+        { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+      ]}
+    >
+      <View style={styles.identityHeader}>
+        <AppIcon name={icon} size={15} color={c.accent} weight="duotone" />
+        <Text style={[styles.identityLabel, { color: c.textMuted }]}>{label}</Text>
+      </View>
+      <Text
+        translate={false}
+        style={[
+          styles.identityValue,
+          ltr ? styles.identityValueLtr : null,
+          { color: c.text },
+        ]}
+        numberOfLines={2}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
 
 export function TenantSettingsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 680;
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
   const primaryHex = useThemeStore((s) => s.primaryHex);
   const setPrimaryHex = useThemeStore((s) => s.setPrimaryHex);
   const { can } = usePermissions();
@@ -89,18 +144,25 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
       {info ? (
         <>
           <FormSection title={t('settings.tabs.general', { defaultValue: 'بيانات المنشأة' })} icon="business">
-            <FieldRow
-              label={t('settings.company.name', { defaultValue: 'اسم المنشأة' })}
-              value={String(info.name ?? contact.company_name ?? '—')}
-            />
-            <FieldRow
-              label={t('settings.company.slug', { defaultValue: 'معرّف المنشأة' })}
-              value={String(info.slug ?? '—')}
-            />
-            <FieldRow
-              label={t('settings.company.crNumber', { defaultValue: 'السجل التجاري' })}
-              value={String(contact.cr_number ?? '—')}
-            />
+            <View style={isWide ? styles.identityGridWide : styles.identityGridStack}>
+              <IdentityCell
+                icon="buildings"
+                label={t('settings.company.name', { defaultValue: 'اسم المنشأة' })}
+                value={String(info.name ?? contact.company_name ?? '—')}
+              />
+              <IdentityCell
+                icon="link"
+                label={t('settings.company.slug', { defaultValue: 'معرّف المنشأة' })}
+                value={String(info.slug ?? '—')}
+                ltr
+              />
+              <IdentityCell
+                icon="badge"
+                label={t('settings.company.crNumber', { defaultValue: 'السجل التجاري' })}
+                value={String(contact.cr_number ?? '—')}
+                ltr={Boolean(contact.cr_number)}
+              />
+            </View>
           </FormSection>
 
           {canManageBranches ? (
@@ -108,24 +170,27 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
               title={t('settings.branchesLink.title', { defaultValue: 'إعدادات الفروع ونقطة البيع' })}
               icon="store"
             >
-              <Text style={{ ...textStart, color: c.textMuted, fontSize: 13 }}>
+              <Text style={[styles.sectionCopy, { color: c.textMuted }]}>
                 {t('settings.branchesLink.description', {
                   defaultValue: 'إدارة ضريبة الفرع، الإيصال، صناديق النقد، وطابعات المطبخ من شاشة الفروع.',
                 })}
               </Text>
-              <AppButton
-                title={t('nav.branches', { defaultValue: 'إدارة الفروع' })}
-                variant="secondary"
-                onPress={() => navigation.navigate('BranchesList')}
-              />
+              <View style={styles.constrainedBtn}>
+                <AppButton
+                  title={t('nav.branches', { defaultValue: 'إدارة الفروع' })}
+                  variant="secondary"
+                  leftIcon="store"
+                  onPress={() => navigation.navigate('BranchesList')}
+                />
+              </View>
             </FormSection>
           ) : null}
 
           <FormSection
-            title={t('settings.branding.title', { defaultValue: 'الهوية اللونية للمنشأة (MADAR SIGNATURE)' })}
+            title={t('settings.branding.title', { defaultValue: 'الهوية اللونية للمنشأة' })}
             icon="palette"
           >
-            <Text style={{ ...textStart, color: c.textMuted, fontSize: 13 }}>
+            <Text style={[styles.sectionCopy, { color: c.textMuted }]}>
               {t('settings.branding.description', {
                 defaultValue: 'اختر لون التمييز الرسمي لمنشأتك مع الحفاظ على تباين الوضعين الفاتح والداكن.',
               })}
@@ -133,23 +198,24 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
             <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
               {TENANT_THEME_PRESETS.map((preset) => {
                 const selected = (primaryHex ?? TENANT_THEME_PRESETS[0].hex).toUpperCase() === preset.hex.toUpperCase();
+                const displayName = localizedPresetName(preset.name, lang);
                 return (
                   <Pressable
                     key={preset.name}
                     onPress={() => {
                       setPrimaryHex(preset.hex === TENANT_THEME_PRESETS[0].hex ? null : preset.hex);
-                      toast.success(`${preset.name}`);
+                      toast.success(displayName);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={preset.name}
+                    accessibilityLabel={displayName}
                     accessibilityState={{ selected }}
                     style={{
                       ...flexRow,
                       alignItems: 'center',
-                      gap: spacing.xs + 2,
+                      gap: spacing.xs + 4,
                       paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.xs + 4,
-                      borderRadius: radius.pill,
+                      paddingVertical: spacing.sm,
+                      borderRadius: radius.control,
                       borderWidth: selected ? 1.5 : 1,
                       borderColor: selected ? c.accent : c.borderSubtle,
                       backgroundColor: selected ? c.selectedSurface : c.surfaceMuted,
@@ -157,8 +223,8 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
                   >
                     <View
                       style={{
-                        width: 18,
-                        height: 18,
+                        width: 20,
+                        height: 20,
                         borderRadius: radius.pill,
                         backgroundColor: preset.hex,
                         alignItems: 'center',
@@ -167,8 +233,8 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
                     >
                       {selected ? <AppIcon name="check" size={11} color={c.onPrimary} weight="bold" /> : null}
                     </View>
-                    <Text style={{ fontSize: 12, fontWeight: selected ? '700' : '600', color: selected ? c.accent : c.text }} translate={false}>
-                      {preset.name}
+                    <Text style={{ fontSize: typography.small, fontFamily: selected ? fonts.bold : fonts.medium, color: selected ? c.accent : c.text }}>
+                      {displayName}
                     </Text>
                   </Pressable>
                 );
@@ -180,16 +246,19 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
             title={t('settings.preferences.resetTitle', { defaultValue: 'إعادة تعيين تفضيلات الواجهة' })}
             icon="restore"
           >
-            <Text style={{ ...textStart, color: c.textMuted, fontSize: 13 }}>
+            <Text style={[styles.sectionCopy, { color: c.textMuted }]}>
               {t('settings.preferences.resetDescription', {
                 defaultValue: 'إرجاع إعدادات العرض المحلية واللغة والمظهر إلى الوضع الافتراضي.',
               })}
             </Text>
-            <AppButton
-              title={t('settings.preferences.resetAction', { defaultValue: 'إعادة تعيين التفضيلات' })}
-              variant="secondary"
-              onPress={() => setResetPrefsOpen(true)}
-            />
+            <View style={styles.constrainedBtn}>
+              <AppButton
+                title={t('settings.preferences.resetAction', { defaultValue: 'إعادة تعيين التفضيلات' })}
+                variant="secondary"
+                leftIcon="restore"
+                onPress={() => setResetPrefsOpen(true)}
+              />
+            </View>
           </FormSection>
         </>
       ) : !loading && !error ? (
@@ -209,3 +278,50 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  identityGridWide: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.sm + 2,
+  },
+  identityGridStack: {
+    gap: spacing.sm,
+  },
+  identityCell: {
+    flex: 1,
+    minWidth: 200,
+    padding: spacing.md,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    gap: 6,
+  },
+  identityHeader: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 6,
+  },
+  identityLabel: {
+    ...textStart,
+    fontSize: typography.caption,
+    fontFamily: fonts.medium,
+  },
+  identityValue: {
+    ...textStart,
+    fontSize: typography.body,
+    fontFamily: fonts.bold,
+  },
+  identityValueLtr: {
+    ...textLtr,
+    alignSelf: 'flex-start',
+  },
+  sectionCopy: {
+    ...textStart,
+    fontSize: typography.small,
+    fontFamily: fonts.regular,
+    lineHeight: 20,
+  },
+  constrainedBtn: {
+    alignSelf: 'flex-start',
+  },
+});

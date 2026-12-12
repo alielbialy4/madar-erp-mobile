@@ -6,20 +6,22 @@ import {
   type MultiRegisterTransitionRecord,
 } from '@/api/posRegisters';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton } from '@/components/ui';
+import { AppButton, AppIcon } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { EntityRow, MadarSection, MadarSurface } from '@/components/madar';
-import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useTu } from '@/i18n/useTu';
 import { normalizeApiError } from '@/utils/errors';
+import { dateText } from '@/utils/format';
 import { spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 
-function checkTone(status: string): 'success' | 'warning' | 'danger' {
-  if (status === 'PASS') return 'success';
-  if (status === 'WARNING') return 'warning';
+function checkTone(status: unknown): 'success' | 'warning' | 'danger' {
+  const s = typeof status === 'string' ? status : String(status ?? '');
+  if (s === 'PASS') return 'success';
+  if (s === 'WARNING') return 'warning';
   return 'danger';
 }
 
@@ -60,32 +62,47 @@ const CHECK_LABELS_AR: Record<string, string> = {
   legacy_vault_link_conflict: 'تعارض في ربط الحساب المالي للخزينة السابقة',
 };
 
-function readinessCheckLabel(code: string): string {
-  if (CHECK_LABELS_AR[code]) return CHECK_LABELS_AR[code];
-  if (code.startsWith('register_drawer_')) {
-    return `ربط الدرج النقدي للجهاز (${code.replace('register_drawer_', '')})`;
+function readinessCheckLabel(code: unknown): string {
+  if (code && typeof code === 'object') {
+    const rec = code as Record<string, unknown>;
+    const inner = rec.code ?? rec.key ?? rec.message;
+    if (inner) return readinessCheckLabel(inner);
   }
-  return code.replace(/_/g, ' ');
+  const codeStr = typeof code === 'string' ? code : String(code ?? '');
+  if (!codeStr) return 'فحص جاهزية';
+  if (CHECK_LABELS_AR[codeStr]) return CHECK_LABELS_AR[codeStr];
+  if (codeStr.startsWith('register_drawer_')) {
+    return `ربط الدرج النقدي للجهاز (\u2066${codeStr.replace('register_drawer_', '')}\u2069)`;
+  }
+  return codeStr.replace(/_/g, ' ');
 }
 
-function readinessStatusLabel(status: string): string {
-  if (status === 'PASS') return 'جاهز';
-  if (status === 'WARNING') return 'تنبيه';
-  if (status === 'FAIL' || status === 'BLOCKER') return 'عائق';
-  return status;
+function readinessStatusLabel(status: unknown): string {
+  const s = typeof status === 'string' ? status : String(status ?? '');
+  if (s === 'PASS') return 'جاهز';
+  if (s === 'WARNING') return 'تنبيه';
+  if (s === 'FAIL' || s === 'BLOCKER') return 'عائق';
+  return s || '—';
 }
 
-function translateNextStep(step: string): string {
-  const m = step.match(/^Resolve blocker:\s*([a-z0-9_]+)(?:\s*[—-]\s*(.*))?$/i);
+function translateNextStep(step: unknown): string {
+  const stepStr = typeof step === 'string' ? step : String(step ?? '');
+  const m = stepStr.match(/^Resolve blocker:\s*([a-z0-9_]+)(?:\s*[—-]\s*(.*))?$/i);
   if (m) {
     const label = readinessCheckLabel(m[1]);
     const detail = m[2]?.trim();
     return detail ? `معالجة العائق (${label}): ${detail}` : `معالجة العائق قبل التحويل: ${label}`;
   }
-  return step;
+  return stepStr;
 }
 
-export function MultiRegisterCutoverScreen({ route, navigation }: { route: { params: { id: string; name?: string } }; navigation: any }) {
+export function MultiRegisterCutoverScreen({
+  route,
+  navigation,
+}: {
+  route: { params: { id: string; name?: string } };
+  navigation: any;
+}) {
   const c = useColors();
   const tx = useTu();
   const toast = useToast();
@@ -160,19 +177,20 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
   return (
     <ListScreenLayout
       title={tx('التحول لتعدد أجهزة الكاشير')}
-      subtitle={route.params.name ?? branchId}
+      subtitle={route.params.name ? `\u2068${route.params.name}\u2069` : branchId}
       onBack={navigation.goBack}
       onRefresh={() => void load()}
       refreshing={loading}
       hero={{
         eyebrow: tx('أجهزة الكاشير'),
-        title: route.params.name ?? tx('تبديل وضع الأجهزة'),
+        title: route.params.name ? `\u2068${route.params.name}\u2069` : tx('تبديل وضع الأجهزة'),
         subtitle: `${tx('الوضع الحالي')}: ${MODE_LABELS_AR[mode] ?? mode}`,
         compact: true,
         actions: canConfigure ? (
           <AppButton
             title={actionLabel}
-            variant={mode === 'multi_register' ? 'outline' : 'primary'}
+            size="sm"
+            variant={mode === 'multi_register' ? 'secondary' : 'primary'}
             disabled={loading || busy || (target === 'multi_register' && !canCutover)}
             onPress={() => setConfirmOpen(true)}
           />
@@ -183,39 +201,49 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
       {error && !assessment ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
 
       {assessment ? (
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+        <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
           {(assessment.blockers ?? []).length > 0 ? (
             <MadarSection title={tx('عوائق التحول الحالية')}>
-              <MadarSurface style={{ gap: spacing.xs }}>
+              <View style={{ gap: spacing.xs + 2 }}>
                 {(assessment.blockers ?? []).map((b, idx) => (
-                  <Text key={idx} style={{ ...textStart, color: c.danger, fontWeight: '700' }}>
-                    • {readinessCheckLabel(b)}
-                  </Text>
+                  <AppBanner
+                    key={idx}
+                    tone="danger"
+                    message={readinessCheckLabel(b)}
+                  />
                 ))}
-              </MadarSurface>
+              </View>
             </MadarSection>
           ) : null}
 
           <MadarSection title={tx('فحوصات الجاهزية')}>
             <MadarSurface padded={false}>
-              {(assessment.checks ?? []).map((chk, idx) => (
-                <EntityRow
-                  key={chk.code}
-                  primary={readinessCheckLabel(chk.code)}
-                  secondary={chk.message ?? undefined}
-                  badgeLabel={readinessStatusLabel(chk.status)}
-                  badgeTone={checkTone(chk.status)}
-                  showDivider={idx < (assessment.checks?.length ?? 0) - 1}
-                />
-              ))}
+              {(assessment.checks ?? []).map((chk, idx) => {
+                const tone = checkTone(chk.status);
+                const iconName =
+                  tone === 'success' ? 'check-circle' : tone === 'warning' ? 'warning-amber' : 'error-outline';
+                const iconColor =
+                  tone === 'success' ? c.success : tone === 'warning' ? c.warning : c.danger;
+                return (
+                  <EntityRow
+                    key={`${String(chk.code ?? 'chk')}-${idx}`}
+                    fallback={<AppIcon name={iconName} size={18} color={iconColor} weight="duotone" />}
+                    primary={readinessCheckLabel(chk.code)}
+                    secondary={chk.message ?? undefined}
+                    badgeLabel={readinessStatusLabel(chk.status)}
+                    badgeTone={tone}
+                    showDivider={idx < (assessment.checks?.length ?? 0) - 1}
+                  />
+                );
+              })}
             </MadarSurface>
           </MadarSection>
 
           {(assessment.next_steps ?? []).length > 0 ? (
             <MadarSection title={tx('الخطوات المطلوبة')}>
-              <MadarSurface style={{ gap: spacing.xs }}>
+              <MadarSurface style={{ gap: spacing.xs + 2 }}>
                 {(assessment.next_steps ?? []).map((step, idx) => (
-                  <Text key={idx} style={{ ...textStart, color: c.warning }}>
+                  <Text key={idx} style={{ ...textStart, color: c.warning, lineHeight: 21 }}>
                     • {translateNextStep(step)}
                   </Text>
                 ))}
@@ -225,15 +253,18 @@ export function MultiRegisterCutoverScreen({ route, navigation }: { route: { par
 
           <MadarSection title={tx('سجل التحولات')}>
             {history.length === 0 ? (
-              <AppEmptyState title={tx('لا يوجد سجل تحولات سابق')} />
+              <MadarSurface>
+                <AppEmptyState title={tx('لا يوجد سجل تحولات سابق')} />
+              </MadarSurface>
             ) : (
               <MadarSurface padded={false}>
                 {history.map((item, idx) => (
                   <EntityRow
                     key={item.id}
+                    fallback={<AppIcon name="history" size={18} color={c.accent} weight="duotone" />}
                     primary={`${MODE_LABELS_AR[item.from_mode ?? ''] ?? item.from_mode ?? '—'} ← ${MODE_LABELS_AR[item.to_mode ?? ''] ?? item.to_mode ?? '—'}`}
-                    secondary={item.actor?.name ?? undefined}
-                    meta={item.created_at ?? undefined}
+                    secondary={item.actor?.name ? `بواسطة: \u2068${item.actor.name}\u2069` : undefined}
+                    meta={item.created_at ? dateText(item.created_at) : undefined}
                     showDivider={idx < history.length - 1}
                   />
                 ))}

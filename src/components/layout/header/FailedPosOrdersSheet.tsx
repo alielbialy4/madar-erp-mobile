@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
 import { AppText } from '@/components/ui/AppText';
 import { AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
+import { FinancialValue } from '@/components/madar';
 import { AppBanner, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
@@ -353,10 +354,13 @@ export function FailedPosOrdersSheet({ visible, onClose, onChanged }: Props) {
             const canSimpleRetry = shouldRetryOfflineConflict(order.conflict_code, order.allowed_actions);
             return (
               <View key={order.client_order_id} style={[styles.card, { borderColor: c.borderSubtle }]}>
-                <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
-                  <AppText style={[styles.title, { color: c.text }]}>
-                    {order.local_order_id.slice(0, 8)} • {money(order.totals_snapshot.total)}
-                  </AppText>
+                <View style={[flexRow, { justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }]}>
+                  <View style={[flexRow, { alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' }]}>
+                    <AppText style={[styles.title, { color: c.text }]}>
+                      {`طلب \u2066#${order.local_order_id.slice(0, 8)}\u2069`}
+                    </AppText>
+                    <FinancialValue amount={order.totals_snapshot.total} currency="ج.م" level="inline" />
+                  </View>
                   {order.conflict_code ? <AppBadge label={order.conflict_code} tone="warning" /> : null}
                 </View>
                 <AppText style={[styles.meta, { color: c.textMuted }]}>
@@ -385,7 +389,7 @@ export function FailedPosOrdersSheet({ visible, onClose, onChanged }: Props) {
                   <AppButton
                     title="تصدير التشخيص"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={busy}
                     onPress={() => void shareDiagnosticBundle(order)}
                   />
@@ -393,7 +397,7 @@ export function FailedPosOrdersSheet({ visible, onClose, onChanged }: Props) {
                     <AppButton
                       title={t('header.dismiss')}
                       size="sm"
-                      variant="danger"
+                      variant="dangerGhost"
                       disabled={busy}
                       onPress={() => {
                         setDismissTarget(order);
@@ -527,7 +531,7 @@ export function FailedPosOrdersSheet({ visible, onClose, onChanged }: Props) {
 
                 <AppButton
                   title="مشاركة حزمة التشخيص"
-                  variant="outline"
+                  variant="secondary"
                   onPress={() => void shareDiagnosticBundle(reviewOrder)}
                 />
               </>
@@ -556,7 +560,7 @@ export function FailedPosOrdersSheet({ visible, onClose, onChanged }: Props) {
           <View style={[flexRow, { gap: spacing.sm }]}>
             <AppButton
               title="تراجع"
-              variant="outline"
+              variant="secondary"
               style={{ flex: 1 }}
               onPress={() => setDismissTarget(null)}
               disabled={busy}

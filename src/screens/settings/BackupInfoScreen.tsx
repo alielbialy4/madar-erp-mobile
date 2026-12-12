@@ -191,12 +191,14 @@ export function BackupInfoScreen({ navigation }: { navigation: { goBack: () => v
             </View>
           </View>
 
-          <AppButton
-            title={loading ? copy.creating : copy.cta}
-            onPress={() => void handleDatabaseBackup()}
-            loading={loading}
-            leftIcon="storage"
-          />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <AppButton
+              title={loading ? copy.creating : copy.cta}
+              onPress={() => void handleDatabaseBackup()}
+              loading={loading}
+              leftIcon="storage"
+            />
+          </View>
         </View>
 
         {lastFilename ? (

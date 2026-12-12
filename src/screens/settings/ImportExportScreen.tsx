@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppScreen, ModuleHeader } from '@/components/layout';
-import { AppBadge, AppButton, AppSelect, AppText as Text } from '@/components/ui';
+import { AppBadge, AppButton, AppIcon, AppSelect, AppText as Text } from '@/components/ui';
 import { AppEmptyState, AppInlineAlert, useAppDialog, useToast } from '@/components/feedback';
 import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
 import {
@@ -772,9 +772,30 @@ export function ImportExportScreen({
                   key={job.id}
                   height={rowHeight.operational}
                   showDivider={idx < jobs.length - 1}
+                  leading={
+                    <View
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: radius.control,
+                        borderWidth: 1,
+                        borderColor: c.borderSubtle,
+                        backgroundColor: c.surfaceMuted,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <AppIcon
+                        name={job.type === 'import' ? 'upload' : 'download'}
+                        size={18}
+                        color={c.accent}
+                        weight="duotone"
+                      />
+                    </View>
+                  }
                   primary={formatModuleNameOnly(job.module_key, lang)}
-                  secondary={`${formatOperationTypeLabel(job.type, lang)} · ${job.processed}/${job.total}`}
-                  status={<AppBadge label={formatStatusLabel(job.status, lang)} tone={statusTone(job.status)} />}
+                  secondary={`${formatOperationTypeLabel(job.type, lang)} · \u2066${job.processed}/${job.total}\u2069`}
+                  status={<AppBadge label={formatStatusLabel(job.status, lang)} tone={statusTone(job.status)} dot />}
                   trailing={
                     hasTrailing ? (
                       <View style={styles.actionsRow}>
@@ -782,7 +803,7 @@ export function ImportExportScreen({
                           <AppButton
                             title={job.status === 'preview_ready' ? copy.confirmImport : copy.resume}
                             size="sm"
-                            variant="secondary"
+                            variant={job.status === 'preview_ready' ? 'primary' : 'secondary'}
                             disabled={busy}
                             onPress={() => void resumeJob(job)}
                           />
@@ -791,7 +812,8 @@ export function ImportExportScreen({
                           <AppButton
                             title={copy.downloadResult}
                             size="sm"
-                            variant="ghost"
+                            variant="secondary"
+                            leftIcon="download"
                             disabled={busy}
                             onPress={() => void handleDownloadJobResult(job)}
                           />
@@ -800,7 +822,8 @@ export function ImportExportScreen({
                           <AppButton
                             title={copy.downloadErrors}
                             size="sm"
-                            variant="ghost"
+                            variant="secondary"
+                            leftIcon="warning-amber"
                             disabled={busy}
                             onPress={() => void handleDownloadJobErrors(job)}
                           />

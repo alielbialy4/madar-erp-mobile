@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ListScreenLayout } from '@/components/layout';
 import { AppButton, AppChip, AppIcon, AppSectionHeader, AppText as Text } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppInlineAlert, AppSkeletonList, useAppDialog, useToast } from '@/components/feedback';
+import { AppEmptyState, AppInlineAlert, AppSkeletonList, useAppDialog, useToast } from '@/components/feedback';
 import { DenseRow, MadarSurface } from '@/components/madar';
 import {
   claimLegacyPrinterProfiles,
@@ -23,7 +23,9 @@ import { hasPermission } from '@/utils/permissions';
 import type { PrinterProfile } from '@/types/printing';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '@/types/navigation';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 
 type Props = NativeStackScreenProps<MoreStackParamList, 'PrinterProfiles'>;
@@ -33,14 +35,20 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
   const dialog = useAppDialog();
   const toast = useToast();
   const routeBranchId = route.params?.branchId;
+  const branches = useBranchStore((state) => state.branches);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const branchId = routeBranchId ?? activeBranch?.id ?? '';
+  const resolvedBranchName =
+    branches.find((b) => String(b.id) === String(branchId))?.name ??
+    activeBranch?.name ??
+    'الطباعة المحلية';
   const user = useAuthStore((state) => state.user);
   const tenantSlug = useAuthStore((state) => state.tenantSlug);
   const canManage = hasPermission(user, ['manage_branches', 'manage_settings']);
   const canRecoverLegacy = canManage;
   const legacyReviewScope = `${tenantSlug ?? ''}:${user?.id ?? ''}`;
   const c = useColors();
+
   const [profiles, setProfiles] = useState<PrinterProfile[]>([]);
   const [legacy, setLegacy] = useState<Awaited<ReturnType<typeof getLegacyPrinterProfileSummaries>>>([]);
   const [selectedLegacy, setSelectedLegacy] = useState<Set<string>>(new Set());
@@ -48,7 +56,10 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
-  const [lastSuccess, setLastSuccess] = useState<{ profileId: string | null; at: string | null }>({ profileId: null, at: null });
+  const [lastSuccess, setLastSuccess] = useState<{ profileId: string | null; at: string | null }>({
+    profileId: null,
+    at: null,
+  });
 
   const load = useCallback(async () => {
     if (!branchId) {
@@ -77,9 +88,16 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
   }, [branchId, canRecoverLegacy, legacyReviewScope, reviewedLegacyScope]);
 
   React.useEffect(() => {
-    const unsub = navigation.addListener('focus', () => { void load(); });
-    const timer = setTimeout(() => { void load(); }, 0);
-    return () => { clearTimeout(timer); unsub(); };
+    const unsub = navigation.addListener('focus', () => {
+      void load();
+    });
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      unsub();
+    };
   }, [navigation, load]);
 
   const branchMismatch = Boolean(routeBranchId && activeBranch?.id && routeBranchId !== activeBranch.id);
@@ -140,16 +158,27 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
         cancelLabel: t('printerSetup.cancel'),
         icon: 'task-alt',
       });
-      await upsertPrinterProfile({
-        ...profile,
-        test_evidence: { status: printed ? 'physical_confirmed' : 'sent', tested_at: new Date().toISOString() },
-      }, branchId);
+      await upsertPrinterProfile(
+        {
+          ...profile,
+          test_evidence: {
+            status: printed ? 'physical_confirmed' : 'sent',
+            tested_at: new Date().toISOString(),
+          },
+        },
+        branchId,
+      );
       toast.success(t('printerSetup.testSent'));
       await load();
     } catch (error) {
       try {
-        await upsertPrinterProfile({ ...profile, test_evidence: { status: 'failed', tested_at: new Date().toISOString() } }, branchId);
-      } catch { /* Keep the existing configuration even if test evidence cannot be written. */ }
+        await upsertPrinterProfile(
+          { ...profile, test_evidence: { status: 'failed', tested_at: new Date().toISOString() } },
+          branchId,
+        );
+      } catch {
+        /* Keep existing configuration even if test evidence cannot be written. */
+      }
       toast.error(t(`printerSetup.error.${classifyPrinterTestError(error)}`));
       await load();
     } finally {
@@ -159,7 +188,10 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
 
   const claimSelectedLegacy = async () => {
     const ids = [...selectedLegacy];
-    if (!ids.length) { toast.show(t('printerManagement.legacy.none'), 'info'); return; }
+    if (!ids.length) {
+      toast.show(t('printerManagement.legacy.none'), 'info');
+      return;
+    }
     const accepted = await dialog.confirm({
       title: t('printerManagement.legacy.confirmTitle'),
       message: t('printerManagement.legacy.confirmBody'),
@@ -192,7 +224,14 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
     return (
       <ListScreenLayout title={t('printerManagement.title')} onBack={navigation.goBack}>
         <AppInlineAlert message={t('printerManagement.branchMissing')} />
-        <AppButton title={t('printerManagement.add')} variant="secondary" onPress={() => navigation.navigate('BranchesList')} />
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppButton
+            title="اختيار الفرع"
+            variant="secondary"
+            leftIcon="store"
+            onPress={() => navigation.navigate('BranchesList')}
+          />
+        </View>
       </ListScreenLayout>
     );
   }
@@ -204,86 +243,195 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
       onBack={navigation.goBack}
       onRefresh={load}
       refreshing={loading}
-      fab={canManage ? { onPress: () => navigation.navigate('PrinterProfileForm', { branchId }), label: t('printerManagement.add') } : undefined}
-      hero={{ eyebrow: activeBranch?.name ?? '', title: t('printerManagement.title'), stats: [{ label: t('printerManagement.title'), value: profiles.length }], compact: true }}
+      fab={
+        canManage
+          ? {
+              onPress: () => navigation.navigate('PrinterProfileForm', { branchId }),
+              label: t('printerManagement.add'),
+            }
+          : undefined
+      }
+      hero={{
+        eyebrow: `\u2068${resolvedBranchName}\u2069`,
+        title: t('printerManagement.title'),
+        subtitle: t('printerManagement.subtitle'),
+        stats: [{ label: t('printerManagement.title'), value: profiles.length }],
+        compact: true,
+      }}
     >
       {branchMismatch ? <AppInlineAlert tone="warning" message={t('printerManagement.branchMismatch')} /> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        {canRecoverLegacy && reviewedLegacyScope !== legacyReviewScope ? (
-          <AppButton title={t('printerManagement.legacy.review')} variant="secondary" size="sm" onPress={() => void reviewLegacy()} />
-        ) : null}
-        <AppButton title={t('printerManagement.queue')} variant="secondary" size="sm" leftIcon="list" onPress={() => navigation.navigate('PrintQueue')} />
-        <AppButton title={t('printerManagement.troubleshooting')} variant="secondary" size="sm" leftIcon="tune" onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })} />
-      </View>
+
+      <MadarSurface style={styles.toolbarCard}>
+        <View style={styles.toolbarRow}>
+          <AppButton
+            title={t('printerManagement.queue')}
+            variant="secondary"
+            size="sm"
+            leftIcon="list"
+            onPress={() => navigation.navigate('PrintQueue')}
+          />
+          <AppButton
+            title={t('printerManagement.troubleshooting')}
+            variant="secondary"
+            size="sm"
+            leftIcon="tune"
+            onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })}
+          />
+          {canRecoverLegacy && reviewedLegacyScope !== legacyReviewScope ? (
+            <AppButton
+              title={t('printerManagement.legacy.review')}
+              variant="ghost"
+              size="sm"
+              leftIcon="history"
+              onPress={() => void reviewLegacy()}
+            />
+          ) : null}
+        </View>
+      </MadarSurface>
 
       {profiles.length === 0 && !loading ? (
-        <MadarSurface style={{ gap: spacing.md }}>
-          <AppSectionHeader title={t('printerManagement.emptyTitle')} />
-          <Text style={{ color: c.textMuted }}>{t('printerManagement.emptyBody')}</Text>
-          {canManage ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <AppButton title={t('printerManagement.add')} onPress={() => navigation.navigate('PrinterProfileForm', { branchId })} />
-            </View>
-          ) : null}
+        <MadarSurface>
+          <AppEmptyState
+            title={t('printerManagement.emptyTitle')}
+            message={t('printerManagement.emptyBody')}
+            ctaLabel={canManage ? t('printerManagement.add') : undefined}
+            onCtaPress={canManage ? () => navigation.navigate('PrinterProfileForm', { branchId }) : undefined}
+          />
         </MadarSurface>
       ) : null}
 
       {profiles.map((profile) => {
-        const statusKey = profile.test_evidence?.status === 'failed'
-          ? 'failed'
-          : profile.test_evidence?.status === 'physical_confirmed'
-            ? 'confirmed'
-            : profile.test_evidence?.status === 'sent'
-              ? 'sent'
-              : 'unverified';
+        const statusKey =
+          profile.test_evidence?.status === 'failed'
+            ? 'failed'
+            : profile.test_evidence?.status === 'physical_confirmed'
+              ? 'confirmed'
+              : profile.test_evidence?.status === 'sent'
+                ? 'sent'
+                : 'unverified';
         const isDefault = defaultId === profile.id;
+        const addressDetail =
+          profile.connection_type === 'network_tcp' && profile.ip
+            ? `\u2066${profile.ip}:${profile.port ?? 9100}\u2069`
+            : profile.connection_type === 'bluetooth_android' && profile.bluetoothAddress
+              ? `\u2066${profile.bluetoothAddress}\u2069`
+              : null;
+
         return (
           <MadarSurface key={profile.id} padded={false}>
             <DenseRow
-              primary={profile.name}
-              secondary={`${t(`printerSetup.role.${profile.role}`)} · ${t(`printerSetup.connection.${profile.connection_type}`)} · ${t(`printerSetup.paper.${profile.paper_width}`)} · ${t(profile.branch_id ? 'printerManagement.scope.branch' : 'printerManagement.scope.shared')}`}
+              primary={`\u2068${profile.name}\u2069`}
+              secondary={[
+                t(`printerSetup.role.${profile.role}`),
+                t(`printerSetup.connection.${profile.connection_type}`),
+                addressDetail,
+                t(`printerSetup.paper.${profile.paper_width}`),
+                t(profile.branch_id ? 'printerManagement.scope.branch' : 'printerManagement.scope.shared'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              meta={
+                lastSuccess.profileId === profile.id && lastSuccess.at
+                  ? `${t(`printerManagement.status.${statusKey}`)} · ${t('printerManagement.status.lastSuccess', { date: new Date(lastSuccess.at).toLocaleString('ar-EG-u-nu-latn') })}`
+                  : t(`printerManagement.status.${statusKey}`)
+              }
               leading={
-                <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: c.selectedSurface, alignItems: 'center', justifyContent: 'center' }}>
-                  <AppIcon name="print" size={18} color={c.accent} weight="duotone" />
+                <View
+                  style={[
+                    styles.iconWell,
+                    {
+                      backgroundColor: profile.enabled ? c.softPrimary : c.surfaceMuted,
+                      borderColor: profile.enabled ? c.softPrimaryBorder : c.borderSubtle,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="print"
+                    size={18}
+                    color={profile.enabled ? c.accent : c.textMuted}
+                    weight="duotone"
+                  />
                 </View>
               }
-              status={<AppBadge label={t(`printerManagement.status.${profile.enabled ? 'enabled' : 'disabled'}`)} tone={profile.enabled ? 'info' : 'warning'} dot />}
+              status={
+                <View style={styles.badgesCol}>
+                  {isDefault ? <AppBadge label={t('printerManagement.status.default')} tone="success" dot /> : null}
+                  <AppBadge
+                    label={t(`printerManagement.status.${profile.enabled ? 'enabled' : 'disabled'}`)}
+                    tone={profile.enabled ? 'info' : 'warning'}
+                    dot
+                  />
+                </View>
+              }
+              showDivider={canManage}
               onPress={canManage ? () => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId }) : undefined}
             />
-            <View style={{ gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md }}>
-              <Text style={{ color: c.textMuted }}>{t(`printerManagement.status.${statusKey}`)}</Text>
-              {lastSuccess.profileId === profile.id && lastSuccess.at ? (
-                <Text style={{ color: c.textMuted }}>{t('printerManagement.status.lastSuccess', { date: new Date(lastSuccess.at).toLocaleString() })}</Text>
-              ) : null}
-              {isDefault ? <AppBadge label={t('printerManagement.status.default')} tone="success" dot /> : null}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                {canManage ? <AppButton title={t('printerManagement.test')} variant="secondary" size="sm" leftIcon="print" onPress={() => void testPrinter(profile)} loading={testingId === profile.id} /> : null}
-                {canManage ? <AppButton title={t('printerManagement.edit')} variant="secondary" size="sm" leftIcon="edit" onPress={() => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId })} /> : null}
-                {canManage ? <AppButton title={t(profile.enabled ? 'printerManagement.disable' : 'printerManagement.enable')} variant="ghost" size="sm" onPress={() => void toggleEnabled(profile)} /> : null}
-                {canManage ? <AppButton title="حذف" variant="dangerGhost" size="sm" onPress={() => void removeProfile(profile)} /> : null}
+            {canManage ? (
+              <View style={[styles.cardActions, { backgroundColor: c.surfaceMuted }]}>
+                <AppButton
+                  title={t('printerManagement.test')}
+                  variant="secondary"
+                  size="sm"
+                  leftIcon="print"
+                  onPress={() => void testPrinter(profile)}
+                  loading={testingId === profile.id}
+                />
+                <AppButton
+                  title={t('printerManagement.edit')}
+                  variant="secondary"
+                  size="sm"
+                  leftIcon="edit"
+                  onPress={() => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId })}
+                />
+                <AppButton
+                  title={t(profile.enabled ? 'printerManagement.disable' : 'printerManagement.enable')}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => void toggleEnabled(profile)}
+                />
+                <AppButton
+                  title="حذف"
+                  variant="dangerGhost"
+                  size="sm"
+                  onPress={() => void removeProfile(profile)}
+                />
               </View>
-            </View>
+            ) : null}
           </MadarSurface>
         );
       })}
 
       {canRecoverLegacy && reviewedLegacyScope === legacyReviewScope && legacy.length ? (
-        <MadarSurface>
+        <MadarSurface style={{ gap: spacing.md }}>
           <AppSectionHeader title={t('printerManagement.legacy.title')} />
-          <Text style={{ color: c.textMuted }}>{t('printerManagement.legacy.body')}</Text>
-          {legacy.map((profile) => (
-            <AppChip
-              key={profile.id}
-              label={`${t(`printerSetup.connection.${profile.connection_type}`)} · ${t(`printerSetup.role.${profile.role}`)} · ${t(`printerSetup.paper.${profile.paper_width}`)}`}
-              active={selectedLegacy.has(profile.id)}
-              onPress={() => setSelectedLegacy((current) => {
-                const next = new Set(current);
-                if (next.has(profile.id)) next.delete(profile.id); else next.add(profile.id);
-                return next;
-              })}
+          <Text style={{ ...textStart, color: c.textMuted, fontSize: typography.small }}>
+            {t('printerManagement.legacy.body')}
+          </Text>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs + 2 }}>
+            {legacy.map((profile) => (
+              <AppChip
+                key={profile.id}
+                label={`${t(`printerSetup.connection.${profile.connection_type}`)} · ${t(`printerSetup.role.${profile.role}`)} · ${t(`printerSetup.paper.${profile.paper_width}`)}`}
+                active={selectedLegacy.has(profile.id)}
+                onPress={() =>
+                  setSelectedLegacy((current) => {
+                    const next = new Set(current);
+                    if (next.has(profile.id)) next.delete(profile.id);
+                    else next.add(profile.id);
+                    return next;
+                  })
+                }
+              />
+            ))}
+          </View>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <AppButton
+              title={t('printerManagement.legacy.claim')}
+              variant="secondary"
+              size="sm"
+              onPress={() => void claimSelectedLegacy()}
             />
-          ))}
-          <AppButton title={t('printerManagement.legacy.claim')} variant="secondary" onPress={() => void claimSelectedLegacy()} />
+          </View>
         </MadarSurface>
       ) : null}
 
@@ -291,3 +439,38 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
     </ListScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  toolbarCard: {
+    paddingVertical: spacing.sm + 2,
+  },
+  toolbarRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  iconWell: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  badgesCol: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  cardActions: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+});

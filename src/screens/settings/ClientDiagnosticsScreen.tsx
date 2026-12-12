@@ -7,9 +7,9 @@ import {
 } from '@/api/clientDiagnostics';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { ResourceList } from '@/components/lists';
-import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { DocumentHeader, EntityRow, MadarSection, MadarSurface } from '@/components/madar';
+import { DenseRow, DocumentHeader, EntityRow, MadarSection, MadarSurface } from '@/components/madar';
 import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -21,7 +21,7 @@ import { hasPermission } from '@/utils/permissions';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText } from '@/utils/format';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import type { ListParams } from '@/types/api';
 
@@ -105,11 +105,11 @@ function diagnosticContextTokens(event: ClientDiagnosticRow): string[] {
     unknown
   >;
   return [
-    typeof meta.method === 'string' ? meta.method : null,
-    typeof meta.endpoint === 'string' ? meta.endpoint : null,
-    typeof meta.http_status === 'number' && meta.http_status > 0 ? `HTTP ${meta.http_status}` : null,
+    typeof meta.method === 'string' ? `\u2066${meta.method}\u2069` : null,
+    typeof meta.endpoint === 'string' ? `\u2066${meta.endpoint}\u2069` : null,
+    typeof meta.http_status === 'number' && meta.http_status > 0 ? `\u2066HTTP ${meta.http_status}\u2069` : null,
     typeof meta.phase === 'string' ? `مرحلة: ${meta.phase}` : null,
-    event.client_uuid ? `عملية: ${event.client_uuid.slice(0, 8)}` : null,
+    event.client_uuid ? `عملية: \u2066${event.client_uuid.slice(0, 8)}\u2069` : null,
   ].filter((v): v is string => Boolean(v));
 }
 
@@ -305,22 +305,26 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
       onRefresh={refresh}
       refreshing={refreshing}
       filters={
-        <View style={{ gap: spacing.xs }}>
+        <View style={{ gap: spacing.sm }}>
           <View style={styles.filterRow}>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={{ flex: 1, minWidth: 150 }}>
               <AppSelect label="المستوى" value={severity} options={SEVERITY_OPTS} onChange={setSeverity} />
             </View>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={{ flex: 1, minWidth: 150 }}>
               <AppSelect label="الفئة" value={category} options={CATEGORY_OPTS} onChange={setCategory} />
             </View>
-            <AppButton
-              title={activeFilterCount > 0 ? `فلاتر متقدمة (${activeFilterCount})` : 'فلاتر متقدمة'}
-              variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
-              size="sm"
-              onPress={() => setFiltersOpen(true)}
-            />
+            <View style={styles.filterButtonSlot}>
+              <AppButton
+                title={activeFilterCount > 0 ? `فلاتر متقدمة (\u2066${activeFilterCount}\u2069)` : 'فلاتر متقدمة'}
+                variant="secondary"
+                leftIcon="tune"
+                onPress={() => setFiltersOpen(true)}
+              />
+            </View>
             {(activeFilterCount > 0 || supportCode.trim() !== '') ? (
-              <AppButton title="إعادة ضبط" variant="ghost" size="sm" onPress={resetAllFilters} />
+              <View style={styles.filterButtonSlot}>
+                <AppButton title="إعادة ضبط" variant="ghost" onPress={resetAllFilters} />
+              </View>
             ) : null}
           </View>
           {(summary?.top_codes ?? []).length > 0 ? (
@@ -328,7 +332,7 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
               {(summary?.top_codes ?? []).slice(0, 6).map((tc) => (
                 <AppChip
                   key={tc.code}
-                  label={`${tc.code} (${tc.count})`}
+                  label={`\u2066${tc.code} (${tc.count})\u2069`}
                   active={codeFilter.trim() === tc.code}
                   onPress={() => setCodeFilter((cur) => (cur.trim() === tc.code ? '' : tc.code))}
                 />
@@ -336,11 +340,11 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
             </View>
           ) : null}
           {canManage && items.length > 0 ? (
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs + 2 }}>
               {selectedIds.length > 0 ? (
                 <>
                   <AppButton
-                    title={`حذف المحدد (${selectedIds.length})`}
+                    title={`حذف المحدد (\u2066${selectedIds.length}\u2069)`}
                     variant="danger"
                     size="sm"
                     onPress={() => setPurgeMode('selected')}
@@ -356,7 +360,7 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
               {(activeFilterCount > 0 || supportCode.trim() !== '') ? (
                 <AppButton
                   title="حذف المطابق للفلتر"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onPress={() => setPurgeMode('filtered')}
                 />
@@ -383,7 +387,8 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
           <AppButton
             title="تنظيف الضوضاء"
             size="sm"
-            variant="outline"
+            variant="secondary"
+            leftIcon="delete-sweep"
             onPress={() => setPurgeMode('unimportant')}
           />
         ) : undefined,
@@ -401,44 +406,62 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
         renderItem={({ item, index }) => {
           const isChecked = selectedIds.includes(item.id);
           const ctxTokens = diagnosticContextTokens(item);
+          const tone = severityTone(item.severity);
+          const iconName = tone === 'danger' ? 'error-outline' : tone === 'warning' ? 'warning-amber' : 'info-outline';
+          const iconColor = tone === 'danger' ? c.danger : tone === 'warning' ? c.warning : c.info;
+
           return (
-            <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
-              {canManage ? (
-                <Pressable
-                  onPress={() => toggleSelectRow(item.id)}
-                  style={{
-                    width: 22,
-                    height: 22,
-                    marginStart: spacing.sm,
-                    borderRadius: 6,
-                    borderWidth: 2,
-                    borderColor: isChecked ? c.primary : c.border,
-                    backgroundColor: isChecked ? c.primary : 'transparent',
-                  }}
-                />
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <EntityRow
-                  primary={String(item.code ?? 'DIAG')}
-                  secondary={String(item.message ?? '—')}
-                  meta={[
-                    item.support_code ? `#${item.support_code}` : null,
-                    categoryLabel(item.category),
-                    sourceLabel(item.source),
-                    item.online === false ? 'غير متصل' : item.online === true ? 'متصل' : null,
-                    item.branch?.name,
-                    ...ctxTokens,
-                    dateText(String(item.occurred_at ?? item.created_at ?? '')),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  badgeLabel={severityLabel(item.severity)}
-                  badgeTone={severityTone(item.severity)}
-                  showDivider={index < items.length - 1}
-                  onPress={() => void openDetail(item)}
-                />
-              </View>
-            </View>
+            <DenseRow
+              selected={isChecked}
+              showDivider={index < items.length - 1}
+              leading={
+                <View style={styles.leadingCluster}>
+                  {canManage ? (
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: isChecked }}
+                      hitSlop={8}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        toggleSelectRow(item.id);
+                      }}
+                      style={[
+                        styles.checkBox,
+                        {
+                          borderColor: isChecked ? c.accent : c.border,
+                          backgroundColor: isChecked ? c.accent : c.surface,
+                        },
+                      ]}
+                    >
+                      {isChecked ? <AppIcon name="check" size={13} color={c.onPrimary} weight="bold" /> : null}
+                    </Pressable>
+                  ) : null}
+                  <View
+                    style={[
+                      styles.iconWell,
+                      { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                    ]}
+                  >
+                    <AppIcon name={iconName} size={18} color={iconColor} weight="duotone" />
+                  </View>
+                </View>
+              }
+              primary={`\u2066${String(item.code ?? 'DIAG')}\u2069`}
+              secondary={String(item.message ?? '—')}
+              meta={[
+                item.support_code ? `\u2066#${item.support_code}\u2069` : null,
+                categoryLabel(item.category),
+                sourceLabel(item.source),
+                item.online === false ? 'غير متصل' : item.online === true ? 'متصل' : null,
+                item.branch?.name ? `\u2068${item.branch.name}\u2069` : null,
+                ...ctxTokens,
+                dateText(String(item.occurred_at ?? item.created_at ?? '')),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              status={<AppBadge label={severityLabel(item.severity)} tone={tone} dot />}
+              onPress={() => void openDetail(item)}
+            />
           );
         }}
       />
@@ -448,17 +471,32 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
         onClose={() => setSelected(null)}
         title={selected?.code ?? 'تفاصيل التشخيص'}
         size="form"
+        footer={
+          selected ? (
+            <View style={{ ...flexRow, gap: spacing.sm }}>
+              <AppButton title="إغلاق" variant="secondary" style={{ flex: 1 }} onPress={() => setSelected(null)} />
+              {canManage ? (
+                <AppButton
+                  title="حذف السجل"
+                  variant="danger"
+                  style={{ flex: 1 }}
+                  onPress={() => setDeleteTarget(selected)}
+                />
+              ) : null}
+            </View>
+          ) : undefined
+        }
       >
         {selected ? (
-          <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          <View style={{ gap: spacing.md }}>
             <DocumentHeader
-              title={String(selected.code ?? 'حدث تشخيصي')}
+              title={`\u2066${String(selected.code ?? 'حدث تشخيصي')}\u2069`}
               subtitle={[
                 categoryLabel(selected.category),
                 sourceLabel(selected.source),
-                selected.support_code ? `كود الدعم: ${selected.support_code}` : null,
-                selected.device_id ? `جهاز: ${selected.device_id}` : null,
-                selected.client_version ? `إصدار: ${selected.client_version}` : null,
+                selected.support_code ? `كود الدعم: \u2066${selected.support_code}\u2069` : null,
+                selected.device_id ? `جهاز: \u2066${selected.device_id}\u2069` : null,
+                selected.client_version ? `إصدار: \u2066${selected.client_version}\u2069` : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -476,13 +514,13 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
             ) : null}
             {selected.route ? (
               <Text style={{ color: c.textMuted, fontSize: typography.caption, ...textLtr }}>
-                المسار: {selected.route}
+                Route: {selected.route}
               </Text>
             ) : null}
             {selected.stack ? (
               <MadarSection title="تتبع المكدس التقني">
                 <MadarSurface>
-                  <Text style={{ color: c.textMuted, fontSize: typography.micro, ...textLtr }}>
+                  <Text translate={false} style={{ color: c.textMuted, fontSize: typography.micro, ...textLtr }}>
                     {selected.stack.slice(0, 1400)}
                   </Text>
                 </MadarSurface>
@@ -495,7 +533,7 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
                   {timeline.slice(0, 12).map((ev, idx) => (
                     <EntityRow
                       key={ev.id}
-                      primary={String(ev.code ?? 'حدث')}
+                      primary={`\u2066${String(ev.code ?? 'حدث')}\u2069`}
                       secondary={String(ev.message ?? '')}
                       meta={dateText(String(ev.occurred_at ?? ''))}
                       badgeLabel={severityLabel(ev.severity)}
@@ -506,10 +544,7 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
                 </MadarSurface>
               </MadarSection>
             ) : null}
-            {canManage ? (
-              <AppButton title="حذف السجل" variant="danger" onPress={() => setDeleteTarget(selected)} />
-            ) : null}
-          </ScrollView>
+          </View>
         ) : null}
       </AppBottomSheet>
 
@@ -550,8 +585,19 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
         onClose={() => setFiltersOpen(false)}
         title="تصفية سجلات التشخيص"
         size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الكل"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={resetAllFilters}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1.4 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        }
       >
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput
             label="كود الخطأ (Code)"
             value={codeFilter}
@@ -595,16 +641,7 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
               setToDate(to);
             }}
           />
-          <View style={styles.filterRow}>
-            <AppButton
-              title="مسح الكل"
-              variant="outline"
-              style={{ flex: 1 }}
-              onPress={resetAllFilters}
-            />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
-          </View>
-        </ScrollView>
+        </View>
       </AppBottomSheet>
     </ListScreenLayout>
   );
@@ -616,5 +653,30 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'flex-end',
     gap: spacing.sm,
+  },
+  filterButtonSlot: {
+    minHeight: controlHeight.input,
+    justifyContent: 'center',
+  },
+  leadingCluster: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  checkBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWell: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

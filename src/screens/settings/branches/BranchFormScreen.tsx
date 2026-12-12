@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { branchesManageAPI, type BranchRegisterPlanRow } from '@/api/branchesManage';
 import { warehousesAPI } from '@/api/inventory';
 import { vaultsAPI } from '@/api/vaults';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
-import { ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppSkeletonFormSection, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
@@ -15,8 +15,10 @@ import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { useColors } from '@/hooks/useColors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
+import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import type { BranchManageRow } from '@/types/branches';
 
@@ -26,7 +28,7 @@ const STATUS_OPTS: SelectOption[] = [
 ];
 
 const MAIN_OPTS: SelectOption[] = [
-  { label: 'لا', value: '0' },
+  { label: 'لا (فرع عادي)', value: '0' },
   { label: 'فرع رئيسي', value: '1' },
 ];
 
@@ -82,6 +84,8 @@ const emptyForm = (allowMulti = false): FormState => ({
 export function BranchFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const c = useColors();
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 700;
   const id = route.params?.id as string | undefined;
   const isEdit = Boolean(id);
   const user = useAuthStore((s) => s.user);
@@ -278,7 +282,7 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
   if (!canManage) {
     return (
       <FormScreenLayout title="فرع" onBack={navigation.goBack}>
-        <Text>ليس لديك صلاحية إدارة الفروع.</Text>
+        <AppBanner tone="warning" message="ليس لديك صلاحية إدارة الفروع." />
       </FormScreenLayout>
     );
   }
@@ -286,125 +290,186 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
   return (
     <FormScreenLayout
       title={isEdit ? 'تعديل فرع' : 'فرع جديد'}
+      subtitle={isEdit && form.name ? `\u2068${form.name}\u2069` : 'إعداد الهوية، المخزن، والخزينة الافتراضية'}
       onBack={navigation.goBack}
       onSave={() => void save()}
       saveLoading={busy}
-      onDelete={isEdit && id ? () => setDeleteConfirm(true) : undefined}
+      onDelete={isEdit && id && !form.is_main ? () => setDeleteConfirm(true) : undefined}
     >
-      {loading ? <Text>جاري التحميل…</Text> : null}
-      <FormSection title="بيانات الفرع" icon="store">
-        {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
-        <AppInput label="اسم الفرع *" value={form.name} onChangeText={(t) => patch({ name: t })} />
-        <AppInput label="كود الفرع *" value={form.code} onChangeText={(t) => patch({ code: t })} editable={!isEdit} />
-        <AppInput label="الموقع" value={form.location} onChangeText={(t) => patch({ location: t })} />
-        <AppInput label="العنوان التفصيلي" value={form.address} onChangeText={(t) => patch({ address: t })} multiline />
-        <AppInput label="هاتف التواصل" value={form.contact_phone} onChangeText={(t) => patch({ contact_phone: t })} keyboardType="phone-pad" />
-        <AppInput label="بريد التواصل" value={form.contact_email} onChangeText={(t) => patch({ contact_email: t })} keyboardType="email-address" autoCapitalize="none" />
-        <AppSelect label="الحالة" value={form.status} options={STATUS_OPTS} onChange={(v) => patch({ status: v as 'active' | 'inactive' })} />
-        <AppSelect label="فرع رئيسي" value={form.is_main ? '1' : '0'} options={MAIN_OPTS} onChange={(v) => patch({ is_main: v === '1' })} />
-      </FormSection>
-      <FormSection title="المخزن الافتراضي" icon="warehouse" subtitle={isEdit ? 'مطلوب' : 'مطلوب عند الإنشاء'}>
-        <AppSelect
-          label={isEdit ? 'المخزن الافتراضي *' : 'اختر مخزن'}
-          value={form.warehouse_id || ''}
-          options={[{ label: '— إنشاء مخزن جديد —', value: '' }, ...warehouseOptions]}
-          onChange={(v) => patch({ warehouse_id: v, warehouse_name: v ? '' : form.warehouse_name })}
-        />
-        {!form.warehouse_id ? (
-          <AppInput label="اسم مخزن جديد *" value={form.warehouse_name} onChangeText={(t) => patch({ warehouse_name: t })} />
-        ) : null}
-      </FormSection>
-      <FormSection title="الخزينة الافتراضية" icon="account-balance-wallet" subtitle={isEdit ? 'مطلوب' : 'مطلوب عند الإنشاء'}>
-        <AppSelect
-          label={isEdit ? 'الخزينة الافتراضية *' : 'اختر خزينة'}
-          value={form.vault_id || ''}
-          options={[{ label: '— إنشاء خزينة جديدة —', value: '' }, ...vaultOptions]}
-          onChange={(v) => patch({ vault_id: v, vault_name: v ? '' : form.vault_name })}
-        />
-        {!form.vault_id ? (
-          <AppInput label="اسم خزينة جديدة *" value={form.vault_name} onChangeText={(t) => patch({ vault_name: t })} />
-        ) : null}
-      </FormSection>
-      {!isEdit && multiRegisterAllowed ? (
-        <FormSection title="وضع أجهزة الكاشير والأدراج" icon="point-of-sale" subtitle="إعداد هيكل الكاشير عند الإنشاء">
-          <AppSelect
-            label="وضع التشغيل"
-            value={form.register_mode}
-            options={REGISTER_MODE_OPTS}
-            onChange={(v) =>
-              patch({
-                register_mode: v === 'legacy_shared_drawer' ? 'legacy_shared_drawer' : 'multi_register',
-              })
-            }
-          />
-          {form.register_mode === 'multi_register' ? (
-            <View style={{ gap: spacing.sm }}>
-              {form.registers.map((reg, idx) => (
-                <View key={idx} style={{ gap: spacing.xs }}>
-                  <Text style={{ ...textStart, color: c.textMuted }}>{`جهاز #${idx + 1}`}</Text>
-                  <View style={{ ...flexRow, gap: spacing.xs }}>
-                    <View style={{ flex: 1 }}>
-                      <AppInput
-                        label="الكود *"
-                        value={reg.code}
-                        onChangeText={(v) =>
-                          patch({
-                            registers: form.registers.map((r, i) => (i === idx ? { ...r, code: v } : r)),
-                          })
-                        }
-                      />
-                    </View>
-                    <View style={{ flex: 2 }}>
-                      <AppInput
-                        label="اسم الجهاز *"
-                        value={reg.name}
-                        onChangeText={(v) =>
-                          patch({
-                            registers: form.registers.map((r, i) => (i === idx ? { ...r, name: v } : r)),
-                          })
-                        }
-                      />
-                    </View>
-                  </View>
-                  <AppInput
-                    label="اسم الدرج النقدي *"
-                    value={reg.drawer_name}
-                    onChangeText={(v) =>
-                      patch({
-                        registers: form.registers.map((r, i) => (i === idx ? { ...r, drawer_name: v } : r)),
-                      })
-                    }
-                  />
-                </View>
-              ))}
-              <View style={{ ...flexRow, gap: spacing.xs }}>
-                <AppButton
-                  title="+ إضافة جهاز"
-                  variant="outline"
-                  size="sm"
-                  onPress={() => {
-                    const n = form.registers.length + 1;
-                    patch({
-                      registers: [
-                        ...form.registers,
-                        { code: `R${n}`, name: `جهاز كاشير ${n}`, drawer_name: `درج كاشير ${n}` },
-                      ],
-                    });
-                  }}
+      {error ? <AppBanner tone="danger" message={error} /> : null}
+
+      {loading ? (
+        <View style={{ gap: spacing.md }}>
+          <AppSkeletonFormSection />
+          <AppSkeletonFormSection />
+        </View>
+      ) : (
+        <>
+          <FormSection title="بيانات الفرع" icon="store">
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput label="اسم الفرع" required value={form.name} onChangeText={(t) => patch({ name: t })} />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput label="كود الفرع" required value={form.code} onChangeText={(t) => patch({ code: t })} editable={!isEdit} />
+              </View>
+            </View>
+
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput label="الموقع" value={form.location} onChangeText={(t) => patch({ location: t })} />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppSelect label="الحالة" value={form.status} options={STATUS_OPTS} onChange={(v) => patch({ status: v as 'active' | 'inactive' })} />
+              </View>
+            </View>
+
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput label="هاتف التواصل" value={form.contact_phone} onChangeText={(t) => patch({ contact_phone: t })} keyboardType="phone-pad" />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput label="بريد التواصل" value={form.contact_email} onChangeText={(t) => patch({ contact_email: t })} keyboardType="email-address" autoCapitalize="none" />
+              </View>
+            </View>
+
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppSelect label="تصنيف الفرع" value={form.is_main ? '1' : '0'} options={MAIN_OPTS} onChange={(v) => patch({ is_main: v === '1' })} />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput label="العنوان التفصيلي" value={form.address} onChangeText={(t) => patch({ address: t })} />
+              </View>
+            </View>
+          </FormSection>
+
+          <FormSection title="المخزن والخزينة الافتراضية" icon="warehouse" subtitle={isEdit ? 'ارتباطات المخزون والسيولة للفرع' : 'مطلوبة عند إنشاء الفرع'}>
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={[isWide ? styles.col : undefined, { gap: spacing.sm }]}>
+                <AppSelect
+                  label={isEdit ? 'المخزن الافتراضي' : 'اختر مخزناً'}
+                  required
+                  value={form.warehouse_id || ''}
+                  options={[{ label: '— إنشاء مخزن جديد —', value: '' }, ...warehouseOptions]}
+                  onChange={(v) => patch({ warehouse_id: v, warehouse_name: v ? '' : form.warehouse_name })}
                 />
-                {form.registers.length > 1 ? (
-                  <AppButton
-                    title="إزالة آخر جهاز"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => patch({ registers: form.registers.slice(0, -1) })}
-                  />
+                {!form.warehouse_id ? (
+                  <AppInput label="اسم المخزن الجديد" required value={form.warehouse_name} onChangeText={(t) => patch({ warehouse_name: t })} />
+                ) : null}
+              </View>
+
+              <View style={[isWide ? styles.col : undefined, { gap: spacing.sm }]}>
+                <AppSelect
+                  label={isEdit ? 'الخزينة الافتراضية' : 'اختر خزينة'}
+                  required
+                  value={form.vault_id || ''}
+                  options={[{ label: '— إنشاء خزينة جديدة —', value: '' }, ...vaultOptions]}
+                  onChange={(v) => patch({ vault_id: v, vault_name: v ? '' : form.vault_name })}
+                />
+                {!form.vault_id ? (
+                  <AppInput label="اسم الخزينة الجديدة" required value={form.vault_name} onChangeText={(t) => patch({ vault_name: t })} />
                 ) : null}
               </View>
             </View>
+          </FormSection>
+
+          {!isEdit && multiRegisterAllowed ? (
+            <FormSection title="وضع أجهزة الكاشير والأدراج" icon="point-of-sale" subtitle="إعداد هيكل الكاشير عند الإنشاء">
+              <AppSelect
+                label="وضع التشغيل"
+                value={form.register_mode}
+                options={REGISTER_MODE_OPTS}
+                onChange={(v) =>
+                  patch({
+                    register_mode: v === 'legacy_shared_drawer' ? 'legacy_shared_drawer' : 'multi_register',
+                  })
+                }
+              />
+              {form.register_mode === 'multi_register' ? (
+                <View style={{ gap: spacing.md }}>
+                  {form.registers.map((reg, idx) => (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.registerPlanBox,
+                        { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                      ]}
+                    >
+                      <Text style={[styles.registerPlanTitle, { color: c.text }]}>
+                        {`جهاز \u2066#${idx + 1}\u2069`}
+                      </Text>
+                      <View style={isWide ? styles.threeCol : styles.stackCol}>
+                        <View style={isWide ? { flex: 0.7, minWidth: 110 } : undefined}>
+                          <AppInput
+                            label="الكود"
+                            required
+                            value={reg.code}
+                            onChangeText={(v) =>
+                              patch({
+                                registers: form.registers.map((r, i) => (i === idx ? { ...r, code: v } : r)),
+                              })
+                            }
+                          />
+                        </View>
+                        <View style={isWide ? styles.col : undefined}>
+                          <AppInput
+                            label="اسم الجهاز"
+                            required
+                            value={reg.name}
+                            onChangeText={(v) =>
+                              patch({
+                                registers: form.registers.map((r, i) => (i === idx ? { ...r, name: v } : r)),
+                              })
+                            }
+                          />
+                        </View>
+                        <View style={isWide ? styles.col : undefined}>
+                          <AppInput
+                            label="اسم الدرج النقدي"
+                            required
+                            value={reg.drawer_name}
+                            onChangeText={(v) =>
+                              patch({
+                                registers: form.registers.map((r, i) => (i === idx ? { ...r, drawer_name: v } : r)),
+                              })
+                            }
+                          />
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+                  <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+                    <AppButton
+                      title="إضافة جهاز كاشير"
+                      variant="secondary"
+                      size="sm"
+                      leftIcon="add"
+                      onPress={() => {
+                        const n = form.registers.length + 1;
+                        patch({
+                          registers: [
+                            ...form.registers,
+                            { code: `R${n}`, name: `جهاز كاشير ${n}`, drawer_name: `درج كاشير ${n}` },
+                          ],
+                        });
+                      }}
+                    />
+                    {form.registers.length > 1 ? (
+                      <AppButton
+                        title="إزالة آخر جهاز"
+                        variant="dangerGhost"
+                        size="sm"
+                        onPress={() => patch({ registers: form.registers.slice(0, -1) })}
+                      />
+                    ) : null}
+                  </View>
+                </View>
+              ) : null}
+            </FormSection>
           ) : null}
-        </FormSection>
-      ) : null}
+        </>
+      )}
+
       <ConfirmDialog
         visible={deleteConfirm}
         title="حذف الفرع"
@@ -417,3 +482,32 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  twoCol: {
+    ...flexRow,
+    gap: spacing.md,
+  },
+  threeCol: {
+    ...flexRow,
+    gap: spacing.md,
+  },
+  stackCol: {
+    gap: spacing.md,
+  },
+  col: {
+    flex: 1,
+    minWidth: 0,
+  },
+  registerPlanBox: {
+    padding: spacing.md,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    gap: spacing.sm + 2,
+  },
+  registerPlanTitle: {
+    ...textStart,
+    fontSize: typography.controlLabel,
+    fontFamily: fonts.bold,
+  },
+});

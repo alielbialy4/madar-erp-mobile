@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { flexRow, textStart } from '@/constants/layout';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import { AppText } from '@/components/ui/AppText';
-import { AppScreen } from '@/components/layout';
-import { AppButton, AppInput, AppBadge, AppPasswordInput } from '@/components/ui';
-import { DenseRow, DocumentHeader, MadarSection, MadarSurface } from '@/components/madar';
-import { ConfirmDialog, useToast } from '@/components/feedback';
+import { ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppIcon, AppInput, AppPasswordInput } from '@/components/ui';
+import { DenseRow, MadarSection, MadarSurface } from '@/components/madar';
+import { AppInlineAlert, ConfirmDialog, useToast } from '@/components/feedback';
 import { authAPI } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -18,11 +19,27 @@ import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 
+function ProfileRowIcon({ icon }: { icon: string }) {
+  const c = useColors();
+  return (
+    <View
+      style={[
+        styles.rowIconWell,
+        { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+      ]}
+    >
+      <AppIcon name={icon} size={18} color={c.accent} weight="duotone" />
+    </View>
+  );
+}
+
 export function ProfileScreen() {
   const c = useColors();
   const { t } = useTranslation();
   const toast = useToast();
   const navigation = useNavigation<any>();
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const user = useAuthStore((state) => state.user);
   const refreshMe = useAuthStore((state) => state.refreshMe);
   const logout = useAuthStore((state) => state.logout);
@@ -54,6 +71,7 @@ export function ProfileScreen() {
 
   const permCount = user?.permissions?.length ?? 0;
   const isAdmin = Boolean(user?.is_super_admin || hasPermission(user, 'access_admin_routes'));
+  const canBackup = hasPermission(user, 'manage_backups') && viewMode === 'global';
 
   const handleUpdateProfile = async () => {
     if (profileSaving) return;
@@ -123,59 +141,134 @@ export function ProfileScreen() {
     }
   };
 
+  const contextLabel =
+    viewMode === 'global'
+      ? 'العرض العام (كل الفروع)'
+      : activeBranch?.name
+        ? `\u2068${activeBranch.name}\u2069`
+        : '—';
+
   return (
-    <AppScreen
+    <ListScreenLayout
       title={t('Profile', { defaultValue: 'الملف الشخصي' })}
+      subtitle="إدارة الحساب الشخصي، الأدوار، والأمان"
       onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
+      hero={{
+        eyebrow: 'الحساب والأمان',
+        title: t('Profile', { defaultValue: 'الملف الشخصي' }),
+        subtitle: contextLabel,
+        compact: true,
+      }}
     >
-      <DocumentHeader
-        title={user?.name ?? 'مستخدم'}
-        subtitle={user?.email ?? user?.phone ?? undefined}
-        statusLabel={user?.is_super_admin ? 'مدير أعلى' : undefined}
-        statusTone="info"
-        meta={activeBranch?.name ? `فرع: ${activeBranch.name}` : 'عرض عام'}
-      />
-
-      <View
-        style={{
-          alignSelf: 'flex-start',
-          width: 56,
-          height: 56,
-          borderRadius: radius.control,
-          borderWidth: 1,
-          borderColor: c.borderSubtle,
-          backgroundColor: c.surface,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: spacing.xs,
+      <ScrollView
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: 880,
+          alignSelf: 'center',
+          paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+          gap: spacing.xl,
+          paddingBottom: spacing.xxxl,
         }}
+        showsVerticalScrollIndicator={false}
       >
-        <AppText translate={false} align="center" style={{ color: c.accent, fontSize: typography.h2, fontFamily: fonts.extraBold, fontWeight: '800' }}>
-          {user?.name?.charAt(0)?.toUpperCase() ?? 'U'}
-        </AppText>
-      </View>
+        {/* Integrated Executive Identity Card */}
+        <MadarSurface style={styles.identityCard}>
+          <View style={styles.identityRow}>
+            <View
+              style={[
+                styles.avatarWell,
+                { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+              ]}
+            >
+              <AppText
+                translate={false}
+                align="center"
+                style={{ color: c.accent, fontSize: typography.h2, fontFamily: fonts.extraBold }}
+              >
+                {user?.name?.charAt(0)?.toUpperCase() ?? 'U'}
+              </AppText>
+            </View>
 
-      <MadarSection title="تحديث البيانات الشخصية">
-        <MadarSurface style={{ gap: spacing.md }}>
-          <AppInput label="الاسم" value={name} onChangeText={setName} required />
-          <AppInput label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" required />
-          <AppInput label="رقم الهاتف" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-          {profileError ? <AppText style={[styles.error, { color: c.danger }]}>{profileError}</AppText> : null}
-          <AppButton title="حفظ التعديلات" onPress={() => void handleUpdateProfile()} loading={profileSaving} fullWidth />
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <View style={styles.badgeRow}>
+                <AppText style={[styles.userName, { color: c.text }]} numberOfLines={1}>
+                  {user?.name ?? 'مستخدم'}
+                </AppText>
+                {user?.is_super_admin ? <AppBadge label="مدير أعلى" tone="info" /> : null}
+              </View>
+              <AppText translate={false} style={[styles.userContact, { color: c.textMuted }]} numberOfLines={1}>
+                {[user?.email, user?.phone].filter(Boolean).join(' · ') || '—'}
+              </AppText>
+              <View style={styles.badgeRow}>
+                {(user?.roles ?? []).map((role) => (
+                  <AppBadge
+                    key={role}
+                    label={t(`labels.roles.${role}`, { defaultValue: role })}
+                    tone="info"
+                  />
+                ))}
+                <AppBadge label={`\u2066${permCount}\u2069 صلاحية فعالة`} tone="neutral" />
+                <AppBadge label={contextLabel} tone={viewMode === 'global' ? 'info' : 'success'} dot />
+              </View>
+            </View>
+          </View>
         </MadarSurface>
-      </MadarSection>
 
-      <MadarSection title="الأمان وكلمة المرور">
-        <MadarSurface style={{ gap: spacing.md }}>
+        <MadarSection title="تحديث البيانات الشخصية">
+          <MadarSurface style={{ gap: spacing.md }}>
+            <View style={tablet ? styles.twoCol : styles.stackCol}>
+              <View style={tablet ? styles.col : undefined}>
+                <AppInput label="الاسم" value={name} onChangeText={setName} required />
+              </View>
+              <View style={tablet ? styles.col : undefined}>
+                <AppInput label="رقم الهاتف" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+              </View>
+            </View>
+            <AppInput
+              label="البريد الإلكتروني"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              required
+            />
+            {profileError ? <AppInlineAlert tone="danger" message={profileError} /> : null}
+            <View style={{ alignSelf: tablet ? 'flex-start' : 'stretch' }}>
+              <AppButton
+                title="حفظ التعديلات"
+                onPress={() => void handleUpdateProfile()}
+                loading={profileSaving}
+                fullWidth={!tablet}
+              />
+            </View>
+          </MadarSurface>
+        </MadarSection>
+
+        <MadarSection title="الأمان وكلمة المرور">
           {!passwordOpen ? (
-            <AppButton title="تغيير كلمة المرور" variant="secondary" onPress={() => setPasswordOpen(true)} fullWidth />
+            <MadarSurface padded={false}>
+              <DenseRow
+                leading={<ProfileRowIcon icon="lock" />}
+                primary="تغيير كلمة المرور"
+                secondary="تحديث كلمة مرور الدخول الخاصة بحسابك"
+                onPress={() => setPasswordOpen(true)}
+                showDivider={false}
+              />
+            </MadarSurface>
           ) : (
-            <>
+            <MadarSurface style={{ gap: spacing.md }}>
               <AppPasswordInput label="كلمة المرور الحالية" value={currentPassword} onChangeText={setCurrentPassword} required />
-              <AppPasswordInput label="كلمة المرور الجديدة" value={newPassword} onChangeText={setNewPassword} required />
-              <AppPasswordInput label="تأكيد كلمة المرور الجديدة" value={confirmPassword} onChangeText={setConfirmPassword} required />
-              {passwordError ? <AppText style={[styles.error, { color: c.danger }]}>{passwordError}</AppText> : null}
+              <View style={tablet ? styles.twoCol : styles.stackCol}>
+                <View style={tablet ? styles.col : undefined}>
+                  <AppPasswordInput label="كلمة المرور الجديدة" value={newPassword} onChangeText={setNewPassword} required />
+                </View>
+                <View style={tablet ? styles.col : undefined}>
+                  <AppPasswordInput label="تأكيد كلمة المرور الجديدة" value={confirmPassword} onChangeText={setConfirmPassword} required />
+                </View>
+              </View>
+              {passwordError ? <AppInlineAlert tone="danger" message={passwordError} /> : null}
               <View style={styles.rowBtns}>
+                <AppButton title="تأكيد التغيير" onPress={() => void handleChangePassword()} loading={passwordSaving} />
                 <AppButton
                   title="إلغاء"
                   variant="secondary"
@@ -186,55 +279,53 @@ export function ProfileScreen() {
                     setNewPassword('');
                     setConfirmPassword('');
                   }}
-                  style={{ flex: 1 }}
                 />
-                <AppButton title="تأكيد التغيير" onPress={() => void handleChangePassword()} loading={passwordSaving} style={{ flex: 2 }} />
               </View>
-            </>
+            </MadarSurface>
           )}
-        </MadarSurface>
-      </MadarSection>
-
-      <MadarSection title="بيانات المستخدم والسياق">
-        <MadarSurface padded={false}>
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs, padding: spacing.lg }}>
-            {(user?.roles ?? []).map((role) => (
-              <AppBadge
-                key={role}
-                label={t(`labels.roles.${role}`, { defaultValue: role })}
-                tone="info"
-              />
-            ))}
-          </View>
-          <DenseRow primary="الصلاحيات" secondary={`${permCount} صلاحية فعالة`} />
-          <DenseRow primary="الفرع الحالي" secondary={activeBranch?.name ?? 'عرض عام'} />
-          <DenseRow primary="وضع العرض" secondary={viewMode === 'global' ? 'عرض عام' : 'فرع'} showDivider={false} />
-        </MadarSurface>
-      </MadarSection>
-
-        <MadarSection title="أدائي وعمولاتي">
-          <MadarSurface style={{ gap: spacing.sm }}>
-            <AppButton
-              title="عمولاتي وسجل الأداء"
-              variant="secondary"
-              onPress={() => navigation.navigate('Commissions', { initialTab: 'my' })}
-              fullWidth
-            />
-          </MadarSurface>
         </MadarSection>
 
-        {isAdmin ? (
-        <MadarSection title="إدارة النظام">
-          <MadarSurface style={{ gap: spacing.sm }}>
-            <AppButton title="الإعدادات" variant="secondary" onPress={() => navigation.navigate('Settings')} fullWidth />
-            {hasPermission(user, 'manage_backups') && viewMode === 'global' ? (
-              <AppButton title="النسخ الاحتياطي لقاعدة البيانات" variant="ghost" onPress={() => navigation.navigate('BackupInfo')} fullWidth />
+        <MadarSection title="روابط سريعة">
+          <MadarSurface padded={false}>
+            <DenseRow
+              leading={<ProfileRowIcon icon="insights" />}
+              primary="عمولاتي وسجل الأداء"
+              secondary="متابعة العمولات المستحقة ومؤشرات الأداء"
+              onPress={() => navigation.navigate('Commissions', { initialTab: 'my' })}
+              showDivider={isAdmin}
+            />
+            {isAdmin ? (
+              <DenseRow
+                leading={<ProfileRowIcon icon="settings" />}
+                primary="الإعدادات العامة"
+                secondary="تفضيلات النظام والفروع والطابعات"
+                onPress={() => navigation.navigate('Settings')}
+                showDivider={canBackup}
+              />
+            ) : null}
+            {isAdmin && canBackup ? (
+              <DenseRow
+                leading={<ProfileRowIcon icon="storage" />}
+                primary="النسخ الاحتياطي لقاعدة البيانات"
+                secondary="إنشاء وتنزيل نسخة احتياطية فورية للمنشأة"
+                onPress={() => navigation.navigate('BackupInfo')}
+                showDivider={false}
+              />
             ) : null}
           </MadarSurface>
         </MadarSection>
-      ) : null}
 
-      <AppButton title="تسجيل الخروج" variant="danger" onPress={() => setLogoutConfirm(true)} loading={loading} fullWidth />
+        <View style={{ alignSelf: tablet ? 'flex-start' : 'stretch', minWidth: tablet ? 220 : undefined }}>
+          <AppButton
+            title="تسجيل الخروج"
+            variant="danger"
+            leftIcon="logout"
+            onPress={() => setLogoutConfirm(true)}
+            loading={loading}
+            fullWidth={!tablet}
+          />
+        </View>
+      </ScrollView>
 
       <ConfirmDialog
         visible={logoutConfirm}
@@ -247,11 +338,68 @@ export function ProfileScreen() {
         }}
         onCancel={() => setLogoutConfirm(false)}
       />
-    </AppScreen>
+    </ListScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  error: { ...textStart, fontSize: typography.small, fontFamily: fonts.bold },
-  rowBtns: { ...flexRow, gap: spacing.sm },
+  identityCard: {
+    gap: spacing.md,
+  },
+  identityRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  avatarWell: {
+    width: 60,
+    height: 60,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  userName: {
+    ...textStart,
+    fontSize: typography.h4,
+    fontFamily: fonts.bold,
+  },
+  userContact: {
+    ...textStart,
+    fontSize: typography.small,
+    fontFamily: fonts.medium,
+  },
+  badgeRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    paddingTop: 2,
+  },
+  rowIconWell: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  twoCol: {
+    ...flexRow,
+    gap: spacing.md,
+  },
+  stackCol: {
+    gap: spacing.md,
+  },
+  col: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rowBtns: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
 });

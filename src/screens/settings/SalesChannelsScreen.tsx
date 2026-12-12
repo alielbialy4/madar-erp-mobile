@@ -7,13 +7,14 @@ import {
   AppBadge,
   AppButton,
   AppDecimalValueInput,
+  AppIcon,
   AppIconButton,
   AppInput,
   AppSelect,
   AppText as Text,
 } from '@/components/ui';
 import { AppBanner, AppEmptyState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
-import { DenseRow, MadarSurface } from '@/components/madar';
+import { DenseRow, FinancialValue, MadarSurface } from '@/components/madar';
 import { productsAPI } from '@/api/products';
 import {
   salesChannelsAPI,
@@ -24,11 +25,10 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { canUseGlobalView, hasFeature, hasPermission } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
-import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
-import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import type { Product } from '@/types/api';
@@ -304,23 +304,28 @@ export function SalesChannelsScreen({
       { value: '', label: t('salesChannels.chooseProduct', { defaultValue: 'اختر منتجاً...' }) },
       ...products.map((p) => ({
         value: String(p.id),
-        label: p.code ? `${p.name} · ${p.code}` : p.name,
+        label: p.code ? `\u2068${p.name}\u2069 · \u2066${p.code}\u2069` : p.name,
       })),
     ],
     [products, t],
   );
+
+  const singleBranchRaw = scopedBranches[0]?.name?.trim() ?? '—';
+  const singleBranchClean = singleBranchRaw.startsWith('فرع ')
+    ? `\u2068${singleBranchRaw}\u2069`
+    : `فرع \u2068${singleBranchRaw}\u2069`;
 
   const subtitleText = useMultiBranchView
     ? lang.startsWith('fr')
       ? `Gestion des canaux de vente sur ${scopedBranches.length} succursales`
       : lang.startsWith('en')
         ? `Manage sales channels and custom prices across ${scopedBranches.length} branches`
-        : `إدارة قنوات البيع والأسعار المخصصة عبر ${scopedBranches.length} فروع`
+        : `إدارة قنوات البيع والأسعار المخصصة عبر \u2066${scopedBranches.length}\u2069 فروع`
     : lang.startsWith('fr')
-      ? `Gestion des canaux pour ${scopedBranches[0]?.name ?? '—'}`
+      ? `Gestion des canaux pour ${singleBranchRaw}`
       : lang.startsWith('en')
-        ? `Manage sales channels for ${scopedBranches[0]?.name ?? '—'}`
-        : `إدارة قنوات البيع لفرع ${scopedBranches[0]?.name ?? '—'}`;
+        ? `Manage sales channels for ${singleBranchRaw}`
+        : `إدارة قنوات البيع — ${singleBranchClean}`;
 
   if (!canAccess) {
     return (
@@ -434,21 +439,42 @@ export function SalesChannelsScreen({
           return (
             <MadarSurface key={channel.id} style={styles.channelCard}>
               <View style={[styles.channelHeader, { borderBottomColor: c.borderSubtle }]}>
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text style={[styles.channelName, { color: c.text }]}>{channel.name}</Text>
-                  <Text translate={false} style={[styles.channelSlug, { color: c.textMuted }]}>
-                    {channel.slug}
-                  </Text>
+                <View style={styles.channelIdentity}>
+                  <View
+                    style={[
+                      styles.channelIconWell,
+                      { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+                    ]}
+                  >
+                    <AppIcon name="storefront" size={19} color={c.accent} weight="duotone" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Text style={[styles.channelName, { color: c.text }]}>
+                      {`\u2068${channel.name}\u2069`}
+                    </Text>
+                    <View
+                      style={[
+                        styles.slugPill,
+                        { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                      ]}
+                    >
+                      <Text translate={false} style={[styles.channelSlug, { color: c.textMuted }]}>
+                        {`\u2066${channel.slug}\u2069`}
+                      </Text>
+                    </View>
+                  </View>
                 </View>
+
                 <AppBadge
                   label={
                     useMultiBranchView
-                      ? `${enabledCount}/${rows.length} ${t('salesChannels.enabled', { defaultValue: 'مفعل' })}`
+                      ? `\u2066${enabledCount}/${rows.length}\u2069 ${t('salesChannels.enabled', { defaultValue: 'مفعل' })}`
                       : enabledCount > 0
-                        ? t('salesChannels.enabled', { defaultValue: 'مفعل' })
-                        : t('salesChannels.disabled', { defaultValue: 'معطل' })
+                        ? t('salesChannels.enabled', { defaultValue: 'مفعلة' })
+                        : t('salesChannels.disabled', { defaultValue: 'معطلة' })
                   }
                   tone={enabledCount > 0 ? 'success' : 'neutral'}
+                  dot
                 />
               </View>
 
@@ -465,14 +491,16 @@ export function SalesChannelsScreen({
                         { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
                       ]}
                     >
-                      <Text style={[styles.branchTitle, { color: c.text }]}>{row.branchName}</Text>
+                      <Text style={[styles.branchTitle, { color: c.text }]}>
+                        {`\u2068${row.branchName}\u2069`}
+                      </Text>
                       <SwitchRow
                         label={t('salesChannels.enabled', { defaultValue: 'تفعيل القناة في الفرع' })}
                         value={draft.is_enabled}
                         onValueChange={(is_enabled) => updateDraft(channel.id, row.branchId, { is_enabled })}
                       />
                       <View style={styles.markupRow}>
-                        <View style={{ flex: 1, minWidth: 140 }}>
+                        <View style={styles.markupFieldWrap}>
                           <AppDecimalValueInput
                             label={t('salesChannels.markupPercent', { defaultValue: 'نسبة الزيادة (%)' })}
                             value={draft.markup_percent}
@@ -485,8 +513,9 @@ export function SalesChannelsScreen({
                         </View>
                         <AppButton
                           title={t('Save', { defaultValue: 'حفظ' })}
-                          size="sm"
+                          size="default"
                           loading={saving}
+                          leftIcon="check"
                           onPress={() => void handleSaveBranchSettings(channel.id, row.branchId)}
                         />
                       </View>
@@ -496,23 +525,30 @@ export function SalesChannelsScreen({
 
                 {/* Product Price Overrides */}
                 <View style={[styles.overridesSection, { borderTopColor: c.borderSubtle }]}>
-                  <Text style={[styles.subSectionTitle, { color: c.text }]}>
-                    {t('salesChannels.productOverrides', { defaultValue: 'أسعار مخصصة للأصناف على القناة' })}
-                  </Text>
+                  <View style={styles.subHeaderRow}>
+                    <Text style={[styles.subSectionTitle, { color: c.text }]}>
+                      {t('salesChannels.productOverrides', { defaultValue: 'أسعار مخصصة للأصناف على القناة' })}
+                    </Text>
+                    {overrides.length > 0 ? (
+                      <AppBadge label={String(overrides.length)} tone="info" />
+                    ) : null}
+                  </View>
 
                   {useMultiBranchView ? (
-                    <AppSelect
-                      label={t('salesChannels.priceBranch', { defaultValue: 'فرع التسعير' })}
-                      value={priceBranchId}
-                      options={rows.map((r) => ({ value: r.branchId, label: r.branchName }))}
-                      onChange={(val) =>
-                        setPriceBranchByChannel((prev) => ({ ...prev, [channel.id]: val }))
-                      }
-                    />
+                    <View style={{ maxWidth: 340 }}>
+                      <AppSelect
+                        label={t('salesChannels.priceBranch', { defaultValue: 'فرع التسعير' })}
+                        value={priceBranchId}
+                        options={rows.map((r) => ({ value: r.branchId, label: r.branchName }))}
+                        onChange={(val) =>
+                          setPriceBranchByChannel((prev) => ({ ...prev, [channel.id]: val }))
+                        }
+                      />
+                    </View>
                   ) : null}
 
                   <View style={styles.overrideFormRow}>
-                    <View style={{ flex: 1.4, minWidth: 180 }}>
+                    <View style={{ flex: 1.5, minWidth: 200 }}>
                       <AppSelect
                         label={t('salesChannels.chooseProduct', { defaultValue: 'المنتج' })}
                         value={productIds[channel.id] ?? ''}
@@ -522,7 +558,7 @@ export function SalesChannelsScreen({
                         }
                       />
                     </View>
-                    <View style={{ flex: 0.8, minWidth: 110 }}>
+                    <View style={{ width: 170 }}>
                       <AppInput
                         label={t('salesChannels.exactPrice', { defaultValue: 'السعر المخصص' })}
                         value={productPrices[channel.id] ?? ''}
@@ -536,7 +572,8 @@ export function SalesChannelsScreen({
                     <AppButton
                       title={t('salesChannels.setOverride', { defaultValue: 'تعيين السعر' })}
                       variant="secondary"
-                      size="sm"
+                      size="default"
+                      leftIcon="sell"
                       loading={busyId === `price:${channel.id}`}
                       onPress={() => void handleSaveOverridePrice(channel.id)}
                     />
@@ -548,16 +585,28 @@ export function SalesChannelsScreen({
                         <DenseRow
                           key={ov.product_id}
                           showDivider={idx < overrides.length - 1}
-                          primary={ov.product_name || productById.get(ov.product_id)?.name || `#${ov.product_id}`}
-                          secondary={money(ov.price)}
+                          leading={
+                            <View
+                              style={[
+                                styles.overrideIconWell,
+                                { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                              ]}
+                            >
+                              <AppIcon name="sell" size={16} color={c.accent} weight="duotone" />
+                            </View>
+                          }
+                          primary={`\u2068${ov.product_name || productById.get(ov.product_id)?.name || `#${ov.product_id}`}\u2069`}
                           trailing={
-                            <AppIconButton
-                              icon="delete-outline"
-                              variant="danger"
-                              size={18}
-                              accessibilityLabel={t('salesChannels.removeOverride', { defaultValue: 'حذف السعر المخصص' })}
-                              onPress={() => void handleClearOverridePrice(channel.id, ov.product_id)}
-                            />
+                            <View style={styles.overrideTrailing}>
+                              <FinancialValue amount={ov.price} currency="ج.م" level="inline" />
+                              <AppIconButton
+                                icon="delete-outline"
+                                variant="danger"
+                                size={18}
+                                accessibilityLabel={t('salesChannels.removeOverride', { defaultValue: 'حذف السعر المخصص' })}
+                                onPress={() => void handleClearOverridePrice(channel.id, ov.product_id)}
+                              />
+                            </View>
                           }
                         />
                       ))}
@@ -610,13 +659,36 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
   },
+  channelIdentity: {
+    ...flexRow,
+    alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.md,
+  },
+  channelIconWell: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   channelName: {
     ...textStart,
     fontSize: typography.h4,
     fontFamily: fonts.bold,
   },
+  slugPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.badge,
+    borderWidth: 1,
+  },
   channelSlug: {
-    ...textLtr,
+    ...textStart,
     fontSize: typography.caption,
     fontFamily: fonts.medium,
   },
@@ -641,10 +713,19 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     flexWrap: 'wrap',
   },
+  markupFieldWrap: {
+    width: 220,
+    maxWidth: '100%',
+  },
   overridesSection: {
     borderTopWidth: 1,
     paddingTop: spacing.md,
     gap: spacing.sm + 2,
+  },
+  subHeaderRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   subSectionTitle: {
     ...textStart,
@@ -661,6 +742,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.button,
     overflow: 'hidden',
+  },
+  overrideIconWell: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  overrideTrailing: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm + 2,
   },
   emptyOverrides: {
     ...textStart,

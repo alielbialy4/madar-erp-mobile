@@ -1,20 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { activityLogsAPI } from '@/api/activityLogs';
 import { employeesAPI } from '@/api/employees';
 import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDateRangePicker, AppIcon, AppSelect } from '@/components/ui';
 import { DenseRow } from '@/components/madar';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
+import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { usePermissions } from '@/hooks/usePermissions';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText, dateText, numberText } from '@/utils/format';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
 
 const ACTIVITY_ACTION_KEYS = [
@@ -112,6 +113,10 @@ export function activityModelLabel(modelType: string | null | undefined, t: any,
   return normalized;
 }
 
+function isolateHashTokens(value: string): string {
+  return value.replace(/#([A-Za-z0-9_-]+)/g, '\u2066#$1\u2069');
+}
+
 const CRUD_EVENTS = new Set(['create', 'update', 'delete', 'login', 'logout']);
 
 export function activityLogDescription(item: Record<string, unknown>, t: any, i18n: any): string {
@@ -126,10 +131,10 @@ export function activityLogDescription(item: Record<string, unknown>, t: any, i1
     const eventKey = `activityLog.event.${event}`;
     if (i18n.exists(eventKey)) {
       const val = String(t(eventKey));
-      if (val && val !== eventKey) return val;
+      if (val && val !== eventKey) return isolateHashTokens(val);
     }
     const label = activityActionLabel(event, t, i18n);
-    if (label && label !== event) return label;
+    if (label && label !== event) return isolateHashTokens(label);
   }
 
   const userObj = item.user as Record<string, unknown> | undefined;
@@ -148,25 +153,41 @@ export function activityLogDescription(item: Record<string, unknown>, t: any, i1
   if (stored) {
     if (i18n.exists(stored)) {
       const translated = String(t(stored, interpolation));
-      if (translated && translated !== stored && !translated.includes('{{')) return translated;
+      if (translated && translated !== stored && !translated.includes('{{')) return isolateHashTokens(translated);
     }
     if (stored.includes('{{')) {
-      return stored
-        .replace(/\{\{\s*user\s*\}\}/g, interpolation.user)
-        .replace(/\{\{\s*action\s*\}\}/g, interpolation.action)
-        .replace(/\{\{\s*model\s*\}\}/g, interpolation.model)
-        .trim();
+      return isolateHashTokens(
+        stored
+          .replace(/\{\{\s*user\s*\}\}/g, interpolation.user)
+          .replace(/\{\{\s*action\s*\}\}/g, interpolation.action)
+          .replace(/\{\{\s*model\s*\}\}/g, interpolation.model)
+          .trim(),
+      );
     }
-    return stored;
+    return isolateHashTokens(stored);
   }
 
   if (i18n.exists('activityLog.defaultDescription')) {
-    return String(t('activityLog.defaultDescription', interpolation));
+    return isolateHashTokens(String(t('activityLog.defaultDescription', interpolation)));
   }
-  return [interpolation.user, interpolation.action, interpolation.model].filter(Boolean).join(' · ') || 'حدث نظام';
+  return isolateHashTokens([interpolation.user, interpolation.action, interpolation.model].filter(Boolean).join(' · ') || 'حدث نظام');
+}
+
+function activityVisualMeta(rawAct: string): {
+  icon: string;
+  tone: 'info' | 'success' | 'warning' | 'danger' | 'neutral';
+} {
+  const act = rawAct.toLowerCase();
+  if (act.includes('delete') || act.includes('refund')) return { icon: 'delete-outline', tone: 'danger' };
+  if (act.includes('create') || act.includes('open') || act.includes('completed')) return { icon: 'check-circle', tone: 'success' };
+  if (act.includes('login') || act.includes('logout') || act.includes('rbac')) return { icon: 'shield', tone: 'info' };
+  if (act.includes('financial') || act.includes('sale') || act.includes('shift') || act.includes('drawer')) return { icon: 'payments', tone: 'info' };
+  if (act.includes('update')) return { icon: 'edit', tone: 'neutral' };
+  return { icon: 'history', tone: 'info' };
 }
 
 export function ActivityLogsScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const { can } = usePermissions();
@@ -284,6 +305,18 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const resetFilters = () => {
+    setSearch('');
+    setUserId('');
+    setAction('');
+    setModelType('');
+    setFromDate('');
+    setToDate('');
+    setSortBy('created_at');
+    setSortDir('desc');
+    setPerPage('40');
+  };
+
   return (
     <>
       <ListScreenLayout
@@ -298,12 +331,18 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
         onRefresh={refresh}
         refreshing={refreshing}
         filters={
-          <AppButton
-            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
-            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
-            size="sm"
-            onPress={() => setFiltersOpen(true)}
-          />
+          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2 }}>
+            <AppButton
+              title={activeFilterCount > 0 ? `الفلاتر (\u2066${numberText(activeFilterCount)}\u2069)` : 'الفلاتر'}
+              variant="secondary"
+              size="sm"
+              leftIcon="filter-list"
+              onPress={() => setFiltersOpen(true)}
+            />
+            {activeFilterCount > 0 ? (
+              <AppButton title="إعادة ضبط" variant="ghost" size="sm" onPress={resetFilters} />
+            ) : null}
+          </View>
         }
         hero={{
           eyebrow: 'الإدارة والرقابة',
@@ -334,17 +373,37 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
             const act = activityActionLabel(rawAct, t, i18n);
             const mod = activityModelLabel(asText(item.model_type, ''), t, i18n);
             const desc = activityLogDescription(item, t, i18n);
+            const visual = activityVisualMeta(rawAct);
+            const iconColor =
+              visual.tone === 'danger'
+                ? c.danger
+                : visual.tone === 'success'
+                  ? c.success
+                  : visual.tone === 'warning'
+                    ? c.warning
+                    : c.accent;
+
             return (
               <DenseRow
+                leading={
+                  <View
+                    style={[
+                      styles.iconWell,
+                      { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                    ]}
+                  >
+                    <AppIcon name={visual.icon} size={18} color={iconColor} weight="duotone" />
+                  </View>
+                }
                 primary={desc}
                 secondary={[
-                  asText(item.user_name ?? (item.user as Record<string, unknown>)?.name, 'النظام'),
+                  `\u2068${asText(item.user_name ?? (item.user as Record<string, unknown>)?.name, 'النظام')}\u2069`,
                   dateText(asText(item.created_at, '')),
                   mod || null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-                trailing={act ? <AppBadge label={act} tone="info" /> : undefined}
+                status={act ? <AppBadge label={act} tone={visual.tone} /> : undefined}
                 onPress={() => item.id != null && navigation.navigate('ActivityLogDetail', { id: Number(item.id) })}
               />
             );
@@ -352,8 +411,24 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
         />
       </ListScreenLayout>
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية سجل النشاط">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية سجل النشاط"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={resetFilters}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1.4 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
           <AppSelect label="المستخدم" value={userId} options={userOptions} onChange={setUserId} />
           <AppSelect label="الإجراء" value={action} options={actionOptions} onChange={setAction} />
           <AppSelect label="النموذج" value={modelType} options={modelOptions} onChange={setModelType} />
@@ -394,7 +469,7 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
             onChange={setPerPage}
           />
           <AppDateRangePicker
-            title="الفترة"
+            title="الفترة الزمنية"
             fromDate={fromDate}
             toDate={toDate}
             onChangeFrom={setFromDate}
@@ -404,25 +479,6 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
               setToDate(to);
             }}
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title="مسح الفلاتر"
-              variant="outline"
-              style={{ flex: 1 }}
-              onPress={() => {
-                setSearch('');
-                setUserId('');
-                setAction('');
-                setModelType('');
-                setFromDate('');
-                setToDate('');
-                setSortBy('created_at');
-                setSortDir('desc');
-                setPerPage('40');
-              }}
-            />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
-          </View>
         </View>
       </AppBottomSheet>
 
@@ -438,3 +494,15 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWell: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+});

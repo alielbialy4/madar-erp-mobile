@@ -19,20 +19,21 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
         minWidth: 680,
         columns: [
           { key: 'name', label: 'المخزن', flex: 2 },
-          { key: 'code', label: 'الكود', width: 96 },
+          { key: 'code', label: 'الكود', width: 108 },
           { key: 'branch', label: 'الفرع', flex: 1.3 },
           { key: 'location', label: 'الموقع', flex: 1.1 },
-          { key: 'status', label: 'الحالة', width: 88 },
+          { key: 'status', label: 'الحالة', width: 96 },
         ],
         mapRow: (row) => {
           const active = row.status !== 'inactive';
           const branch = row.branch as Record<string, unknown> | undefined;
+          const rawCode = asText(row.code, '—');
           return {
             name: asText(row.name, '—'),
-            code: asText(row.code, '—'),
-            branch: asText(branch?.name, '—'),
+            code: rawCode !== '—' ? `\u2066${rawCode}\u2069` : '—',
+            branch: asText(branch?.name, 'غير مرتبط'),
             location: asText(row.location, '—'),
-            status: <AppBadge label={active ? 'نشط' : 'غير نشط'} tone={active ? 'success' : 'warning'} />,
+            status: <AppBadge label={active ? 'نشط' : 'غير نشط'} tone={active ? 'success' : 'warning'} dot />,
           };
         },
       };
@@ -41,10 +42,10 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
         minWidth: 720,
         columns: [
           { key: 'product', label: 'المنتج', flex: 2 },
-          { key: 'warehouse', label: 'المخزن', flex: 1.2 },
-          { key: 'qty', label: 'الكمية', align: 'end', width: 72 },
+          { key: 'warehouse', label: 'المخزن', flex: 1.3 },
+          { key: 'qty', label: 'الكمية', align: 'end', width: 88 },
           { key: 'category', label: 'التصنيف', flex: 1 },
-          { key: 'status', label: 'الحالة', width: 88 },
+          { key: 'status', label: 'الحالة', width: 96 },
         ],
         mapRow: (row) => {
           const qty = Number(row.quantity ?? 0);
@@ -52,12 +53,13 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
           return {
             product: asText(row.product_name ?? product?.name, '—'),
             warehouse: asText(row.warehouse_name ?? (row.warehouse as Record<string, unknown> | undefined)?.name, '—'),
-            qty: numberText(qty),
+            qty: `\u2066${numberText(qty)}\u2069`,
             category: asText(row.category_name, '—'),
             status: (
               <AppBadge
                 label={asText(row.balance_status_label_ar, qty <= 0 ? 'نفد' : 'متوفر')}
                 tone={qty <= 0 ? 'danger' : 'success'}
+                dot
               />
             ),
           };
@@ -68,23 +70,35 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
         minWidth: 760,
         columns: [
           { key: 'product', label: 'المنتج', flex: 1.6 },
-          { key: 'type', label: 'النوع', width: 96 },
+          { key: 'type', label: 'نوع الحركة', width: 112 },
           { key: 'warehouse', label: 'المخزن', flex: 1.2 },
-          { key: 'delta', label: 'التغير', align: 'end', width: 72 },
-          { key: 'date', label: 'التاريخ', flex: 1 },
+          { key: 'delta', label: 'التغير', align: 'end', width: 88 },
+          { key: 'date', label: 'التاريخ', flex: 1.1 },
         ],
         mapRow: (row) => {
           const wh = row.warehouse as Record<string, unknown> | undefined;
           const fromWh = row.from_warehouse as Record<string, unknown> | undefined;
           const toWh = row.to_warehouse as Record<string, unknown> | undefined;
+          const rawDelta = Number(row.delta ?? row.quantity ?? 0);
+          const signedDelta = rawDelta > 0 ? `+${numberText(rawDelta)}` : numberText(rawDelta);
           return {
             product: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, '—'),
-            type: inventoryMovementTypeLabel(row.movement_type ?? row.type, row.movement_type_label_ar),
+            type: (
+              <AppBadge
+                label={inventoryMovementTypeLabel(row.movement_type ?? row.type, row.movement_type_label_ar)}
+                tone={rawDelta > 0 ? 'success' : rawDelta < 0 ? 'warning' : 'default'}
+              />
+            ),
             warehouse: asText(
               row.warehouse_name ?? wh?.name ?? fromWh?.name ?? toWh?.name,
               '—',
             ),
-            delta: numberText(row.delta ?? row.quantity ?? 0),
+            delta: (
+              <AppBadge
+                label={`\u2066${signedDelta}\u2069`}
+                tone={rawDelta > 0 ? 'success' : rawDelta < 0 ? 'danger' : 'default'}
+              />
+            ),
             date: row.occurred_at ? dateText(String(row.occurred_at)) : '—',
           };
         },
@@ -94,21 +108,22 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
         minWidth: 700,
         columns: [
           { key: 'product', label: 'المنتج', flex: 1.6 },
-          { key: 'batch', label: 'الدفعة', width: 96 },
+          { key: 'batch', label: 'الدفعة', width: 104 },
           { key: 'warehouse', label: 'المخزن', flex: 1.2 },
-          { key: 'days', label: 'متبقي', align: 'end', width: 72 },
-          { key: 'status', label: 'الحالة', width: 88 },
+          { key: 'days', label: 'متبقي', align: 'end', width: 84 },
+          { key: 'status', label: 'الحالة', width: 96 },
         ],
         mapRow: (row) => {
           const days = Number(row.days_to_expiry ?? 0);
           const expired = row.status === 'expired' || days < 0;
+          const batchStr = asText(row.batch_number, '—');
           return {
             product: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, '—'),
-            batch: asText(row.batch_number, '—'),
+            batch: batchStr !== '—' ? `\u2066${batchStr}\u2069` : '—',
             warehouse: asText(row.warehouse_name ?? (row.warehouse as Record<string, unknown> | undefined)?.name, '—'),
-            days: expired ? 'منتهي' : numberText(days),
+            days: expired ? 'منتهي' : `${numberText(days)} يوم`,
             status: (
-              <AppBadge label={expired ? 'منتهي' : 'تنبيه'} tone={expired ? 'danger' : 'warning'} />
+              <AppBadge label={expired ? 'منتهي' : 'تنبيه'} tone={expired ? 'danger' : 'warning'} dot />
             ),
           };
         },
@@ -118,23 +133,25 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
         minWidth: 680,
         columns: [
           { key: 'product', label: 'المنتج', flex: 2 },
-          { key: 'barcode', label: 'الباركود', width: 120 },
+          { key: 'barcode', label: 'الباركود', width: 128 },
           { key: 'warehouse', label: 'المخزن', flex: 1.2 },
-          { key: 'qty', label: 'الكمية', align: 'end', width: 72 },
-          { key: 'status', label: 'الحالة', width: 88 },
+          { key: 'qty', label: 'الكمية', align: 'end', width: 84 },
+          { key: 'status', label: 'الحالة', width: 96 },
         ],
         mapRow: (row) => {
           const status = String(row.status ?? '');
           const qty = Number(row.quantity ?? 0);
+          const rawBarcode = asText(row.barcode, '—');
           return {
             product: asText(row.name ?? row.product_name, '—'),
-            barcode: asText(row.barcode, '—'),
+            barcode: rawBarcode !== '—' ? `\u2066${rawBarcode}\u2069` : '—',
             warehouse: asText(row.warehouse_name, '—'),
-            qty: numberText(qty),
+            qty: `\u2066${numberText(qty)}\u2069`,
             status: (
               <AppBadge
-                label={status === 'out' ? 'نفد' : status === 'low' ? 'منخفض' : 'متوفر'}
-                tone={status === 'out' ? 'danger' : status === 'low' ? 'warning' : 'success'}
+                label={status === 'out' || status === 'out_of_stock' ? 'نفد' : status === 'low' || status === 'low_stock' ? 'منخفض' : 'متوفر'}
+                tone={status === 'out' || status === 'out_of_stock' ? 'danger' : status === 'low' || status === 'low_stock' ? 'warning' : 'success'}
+                dot
               />
             ),
           };

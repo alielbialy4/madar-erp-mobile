@@ -1,14 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { categoriesAPI } from '@/api/categories';
 import { productsAPI } from '@/api/products';
-import { AppScreen } from '@/components/layout';
+import { FormScreenLayout } from '@/components/layout';
 import { ReorderList } from '@/components/lists/ReorderList';
-import { AppButton, AppSelect } from '@/components/ui';
-import { AppText as UiText, Text } from '@/components/ui/AppText';
-import { AppLoadingState } from '@/components/feedback';
+import { AppBadge, AppSelect } from '@/components/ui';
+import { AppText as UiText } from '@/components/ui/AppText';
+import { FinancialValue, MadarSurface } from '@/components/madar';
+import { AppBanner, AppLoadingState, useToast } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
+import { numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
@@ -16,15 +18,12 @@ import type { Category, Product } from '@/types/api';
 import type { ProductsStackParamList } from '@/types/navigation';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
-import { fonts } from '@/constants/fonts';
-import { typography } from '@/constants/typography';
-import { textStart } from '@/constants/layout';
 
 type Nav = NativeStackNavigationProp<ProductsStackParamList, 'ProductsReorder'>;
 
 export function ProductsReorderScreen({ navigation }: { navigation: Nav }) {
   const c = useColors();
-  const styles = useMemo(() => createStyles(c), [c]);
+  const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_products');
   const [categories, setCategories] = useState<Category[]>([]);
@@ -35,11 +34,14 @@ export function ProductsReorderScreen({ navigation }: { navigation: Nav }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    categoriesAPI.getAll({ per_page: 200 }).then((res) => {
-      const rows = extractArray<Category>(res);
-      setCategories(rows);
-      if (rows[0]) setCategoryId(String(rows[0].id));
-    }).catch(() => {});
+    categoriesAPI
+      .getAll({ per_page: 200 })
+      .then((res) => {
+        const rows = extractArray<Category>(res);
+        setCategories(rows);
+        if (rows[0]) setCategoryId(String(rows[0].id));
+      })
+      .catch(() => {});
   }, []);
 
   const loadProducts = useCallback(async () => {
@@ -69,6 +71,7 @@ export function ProductsReorderScreen({ navigation }: { navigation: Nav }) {
         Number(categoryId),
         items.map((p, i) => ({ id: p.id, sort_order: i + 1 })),
       );
+      toast.success('تم حفظ ترتيب المنتجات بنجاح');
       navigation.goBack();
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -81,68 +84,58 @@ export function ProductsReorderScreen({ navigation }: { navigation: Nav }) {
 
   if (!canManage) {
     return (
-      <AppScreen title="ترتيب المنتجات" onBack={navigation.goBack}>
+      <FormScreenLayout title="ترتيب المنتجات" onBack={navigation.goBack}>
         <UiText style={{ color: c.textMuted, textAlign: 'center' }}>ليس لديك صلاحية</UiText>
-      </AppScreen>
+      </FormScreenLayout>
     );
   }
 
-  const subtitle = categoryName
-    ? `ترتيب منتجات «${categoryName}» — استخدم ↑ ↓ ثم احفظ.`
-    : 'اختر تصنيفاً ثم رتّب المنتجات كما تظهر في نقطة البيع.';
-
   return (
-    <AppScreen
+    <FormScreenLayout
       title="ترتيب المنتجات"
-      subtitle={subtitle}
+      subtitle="ترتيب العرض في شاشة نقطة البيع"
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      onSave={() => void save()}
+      saveLabel="حفظ الترتيب"
+      saveLoading={saving}
+      saveDisabled={!categoryId || items.length === 0}
       scroll={false}
-      contentStyle={{ padding: 0 }}
+      heroTitle={categoryName ? `ترتيب منتجات «${categoryName}»` : 'ترتيب منتجات نقطة البيع'}
+      heroSubtitle="حرّك الأصناف للأعلى أو للأسفل لتحديد أولوية ظهورها للكاشير والنادل ثم اضغط حفظ الترتيب"
+      heroBadge={<AppBadge label={`${numberText(items.length)} منتج`} tone="info" dot />}
     >
-      <View style={styles.page}>
-        <View style={styles.toolbar}>
+      <View style={{ flex: 1, minHeight: 0, gap: spacing.md }}>
+        <MadarSurface style={{ gap: spacing.sm }}>
           <AppSelect
-            label="التصنيف"
+            label="التصنيف المراد ترتيب منتجاته"
             value={categoryId}
             options={categories.map((cat) => ({ label: cat.name, value: String(cat.id) }))}
             onChange={setCategoryId}
           />
-          <AppButton title="حفظ الترتيب" onPress={() => void save()} loading={saving} />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {!loading && items.length > 0 ? (
-            <Text style={styles.hint}>{items.length} منتج — الترتيب يؤثر على شاشة البيع</Text>
-          ) : null}
-        </View>
+          {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
+        </MadarSurface>
 
-        {loading ? <AppLoadingState /> : null}
-        <ReorderList
-          items={items}
-          keyExtractor={(item) => String(item.id)}
-          title={(item) => item.name}
-          subtitle={() => '↑ ↓ لتغيير الترتيب'}
-          onChange={setItems}
-          emptyMessage="لا توجد منتجات في هذا التصنيف"
-        />
+        {loading ? (
+          <AppLoadingState />
+        ) : (
+          <View style={{ flex: 1, minHeight: 0 }}>
+            <ReorderList
+              items={items}
+              keyExtractor={(item) => String(item.id)}
+              title={(item) => item.name}
+              subtitle={(item) => (item.barcode ? `الباركود: \u2066${item.barcode}\u2069` : undefined)}
+              trailing={(item) =>
+                item.selling_price != null ? (
+                  <FinancialValue amount={Number(item.selling_price)} currency="ج.م" level="inline" />
+                ) : null
+              }
+              onChange={setItems}
+              emptyMessage="لا توجد منتجات مسجلة في هذا التصنيف"
+            />
+          </View>
+        )}
       </View>
-    </AppScreen>
+    </FormScreenLayout>
   );
-}
-
-function createStyles(c: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    page: { flex: 1 },
-    toolbar: {
-      padding: spacing.lg,
-      gap: spacing.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.borderSubtle,
-    },
-    error: { ...textStart, textAlign: 'center', fontSize: typography.small, color: c.danger },
-    hint: {
-      ...textStart,
-      fontSize: typography.tiny,
-      fontFamily: fonts.medium,
-      color: c.textMuted,
-    },
-  });
 }

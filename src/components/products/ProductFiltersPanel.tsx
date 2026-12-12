@@ -1,12 +1,14 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { createCategoryStyles } from '@/components/categories/categoryStyles';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
-import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { flexRow, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import type { ProductListFilters } from '@/components/lists/ListFiltersBar';
 import { Text } from '@/components/ui/AppText';
-import { AppSelect } from '@/components/ui';
+import { AppChip, AppSelect } from '@/components/ui';
+import { numberText } from '@/utils/format';
 
 type CategoryOption = { id: number; name: string };
 
@@ -34,10 +36,15 @@ const RAW_STATUS_PILLS: { key: ProductListFilters['raw_status'] | 'all'; label: 
   { key: 'inactive', label: 'غير نشط' },
 ];
 
-export function ProductFiltersPanel({ categories, filters, onChange, resultCount, layout = 'inline', rawMaterialMode = false, showResultCount = true }: Props) {
+export function ProductFiltersPanel({
+  categories,
+  filters,
+  onChange,
+  resultCount,
+  rawMaterialMode = false,
+  showResultCount = true,
+}: Props) {
   const c = useColors();
-  const cs = useMemo(() => createCategoryStyles(c), [c]);
-  const ui = useMemo(() => createInventoryUiStyles(c), [c]);
 
   const stockPills: { key: ProductListFilters['stock_status'] | 'all'; label: string }[] = [
     { key: 'all', label: 'كل المخزون' },
@@ -78,183 +85,209 @@ export function ProductFiltersPanel({ categories, filters, onChange, resultCount
         { value: 'featured', label: 'التمييز' },
       ];
 
-  const isSidebar = layout === 'sidebar';
-
-  const categoryBlock = (
-    <ScrollView
-      horizontal={!isSidebar}
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={isSidebar ? { gap: spacing.sm } : cs.filterScroll}
-      style={isSidebar ? { maxHeight: 200 } : undefined}
-    >
-        <Pressable
-          onPress={() => onChange({ ...filters, category_id: null })}
-          style={[cs.filterPill, !filters.category_id && cs.filterPillActive]}
-        >
-          <Text style={[cs.filterText, !filters.category_id && cs.filterTextActive]}>كل التصنيفات</Text>
-        </Pressable>
-        {categories.map((cat) => {
-          const active = filters.category_id === String(cat.id);
-          return (
-            <Pressable
-              key={cat.id}
-              onPress={() => onChange({ ...filters, category_id: active ? null : String(cat.id) })}
-              style={[cs.filterPill, active && cs.filterPillActive]}
-            >
-              <Text style={[cs.filterText, active && cs.filterTextActive]} numberOfLines={1}>
-                {cat.name}
-              </Text>
-            </Pressable>
-          );
-        })}
-    </ScrollView>
-  );
-
   return (
-    <View style={{ gap: spacing.sm, ...(isSidebar ? { flex: 1 } : {}) }}>
+    <View style={{ gap: spacing.md }}>
       {rawMaterialMode ? (
         <>
-          {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>نوع الخامة</Text> : null}
-          <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
-            {RAW_ROLE_PILLS.map((p) => {
-              const active = (p.key == null && !filters.product_role) || filters.product_role === p.key;
-              return (
-                <Pressable
-                  key={p.label}
-                  onPress={() => onChange({ ...filters, product_role: p.key })}
-                  style={[cs.filterPill, active && cs.filterPillActive]}
-                >
-                  <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
-                </Pressable>
-              );
-            })}
+          <View style={styles.group}>
+            <Text style={[styles.groupLabel, { color: c.textSecondary }]}>نوع الخامة</Text>
+            <View style={styles.chipGrid}>
+              {RAW_ROLE_PILLS.map((p) => {
+                const active = (p.key == null && !filters.product_role) || filters.product_role === p.key;
+                return (
+                  <AppChip
+                    key={p.label}
+                    label={p.label}
+                    active={active}
+                    onPress={() => onChange({ ...filters, product_role: p.key })}
+                  />
+                );
+              })}
+            </View>
           </View>
-          {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الحالة</Text> : null}
-          <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
-            {RAW_STATUS_PILLS.map((p) => {
-              const active = (p.key === 'all' && !filters.raw_status) || filters.raw_status === p.key;
-              return (
-                <Pressable
-                  key={p.label}
-                  onPress={() => onChange({ ...filters, raw_status: p.key === 'all' ? null : p.key })}
-                  style={[cs.filterPill, active && cs.filterPillActive]}
-                >
-                  <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
-                </Pressable>
-              );
-            })}
+          <View style={styles.group}>
+            <Text style={[styles.groupLabel, { color: c.textSecondary }]}>الحالة والتتبع</Text>
+            <View style={styles.chipGrid}>
+              {RAW_STATUS_PILLS.map((p) => {
+                const active = (p.key === 'all' && !filters.raw_status) || filters.raw_status === p.key;
+                return (
+                  <AppChip
+                    key={p.label}
+                    label={p.label}
+                    active={active}
+                    onPress={() => onChange({ ...filters, raw_status: p.key === 'all' ? null : p.key })}
+                  />
+                );
+              })}
+            </View>
           </View>
         </>
-      ) : null}
-      {!rawMaterialMode && isSidebar ? (
-        <Text style={[cs.sectionLabel, { fontSize: 14, marginBottom: spacing.xs }]}>التصنيفات</Text>
-      ) : null}
-      {!rawMaterialMode ? categoryBlock : null}
+      ) : (
+        <>
+          {categories.length > 0 ? (
+            <View style={styles.group}>
+              <Text style={[styles.groupLabel, { color: c.textSecondary }]}>التصنيفات</Text>
+              <View style={styles.chipGrid}>
+                <AppChip
+                  label="كل التصنيفات"
+                  active={!filters.category_id}
+                  onPress={() => onChange({ ...filters, category_id: null })}
+                />
+                {categories.map((cat) => {
+                  const active = filters.category_id === String(cat.id);
+                  return (
+                    <AppChip
+                      key={cat.id}
+                      label={cat.name}
+                      active={active}
+                      onPress={() => onChange({ ...filters, category_id: active ? null : String(cat.id) })}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
 
-      {!rawMaterialMode && isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>المخزون</Text> : null}
-      {!rawMaterialMode ? (
-      <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
-        {stockPills.map((p) => {
-          const active = (p.key === 'all' && !filters.stock_status) || filters.stock_status === p.key;
-          return (
-            <Pressable
-              key={p.label}
-              onPress={() => onChange({ ...filters, stock_status: p.key === 'all' ? null : p.key })}
-              style={[cs.filterPill, active && cs.filterPillActive]}
-            >
-              <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      ) : null}
+          <View style={styles.group}>
+            <Text style={[styles.groupLabel, { color: c.textSecondary }]}>حالة المخزون</Text>
+            <View style={styles.chipGrid}>
+              {stockPills.map((p) => {
+                const active = (p.key === 'all' && !filters.stock_status) || filters.stock_status === p.key;
+                return (
+                  <AppChip
+                    key={p.label}
+                    label={p.label}
+                    active={active}
+                    onPress={() => onChange({ ...filters, stock_status: p.key === 'all' ? null : p.key })}
+                  />
+                );
+              })}
+            </View>
+          </View>
 
-      {!rawMaterialMode && isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>التمييز</Text> : null}
-      {!rawMaterialMode ? (
-      <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
-        {featuredPills.map((p) => {
-          const active = (p.key === 'all' && !filters.featured) || filters.featured === p.key;
-          return (
-            <Pressable
-              key={p.label}
-              onPress={() => onChange({ ...filters, featured: p.key === 'all' ? null : p.key })}
-              style={[cs.filterPill, active && cs.filterPillActive]}
-            >
-              <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      ) : null}
+          <View style={styles.twoColGroups}>
+            <View style={[styles.group, { flex: 1 }]}>
+              <Text style={[styles.groupLabel, { color: c.textSecondary }]}>الحالة</Text>
+              <View style={styles.chipGrid}>
+                {activePills.map((p) => {
+                  const active = (p.key === 'all' && !filters.active) || filters.active === p.key;
+                  return (
+                    <AppChip
+                      key={p.label}
+                      label={p.label}
+                      active={active}
+                      onPress={() => onChange({ ...filters, active: p.key === 'all' ? null : p.key })}
+                    />
+                  );
+                })}
+              </View>
+            </View>
 
-      {!rawMaterialMode && isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الحالة</Text> : null}
-      {!rawMaterialMode ? (
-        <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
-          {activePills.map((p) => {
-            const active = (p.key === 'all' && !filters.active) || filters.active === p.key;
-            return (
-              <Pressable
-                key={p.label}
-                onPress={() => onChange({ ...filters, active: p.key === 'all' ? null : p.key })}
-                style={[cs.filterPill, active && cs.filterPillActive]}
-              >
-                <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
-              </Pressable>
-            );
-          })}
+            <View style={[styles.group, { flex: 1 }]}>
+              <Text style={[styles.groupLabel, { color: c.textSecondary }]}>التمييز</Text>
+              <View style={styles.chipGrid}>
+                {featuredPills.map((p) => {
+                  const active = (p.key === 'all' && !filters.featured) || filters.featured === p.key;
+                  return (
+                    <AppChip
+                      key={p.label}
+                      label={p.label}
+                      active={active}
+                      onPress={() => onChange({ ...filters, featured: p.key === 'all' ? null : p.key })}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.group}>
+            <Text style={[styles.groupLabel, { color: c.textSecondary }]}>نطاق الكتالوج</Text>
+            <View style={styles.chipGrid}>
+              <AppChip
+                label="تضمين الخامات والمواد"
+                active={Boolean(filters.include_raw_materials)}
+                onPress={() => onChange({ ...filters, include_raw_materials: !filters.include_raw_materials })}
+              />
+            </View>
+          </View>
+        </>
+      )}
+
+      <View style={styles.twoColGroups}>
+        <View style={{ flex: 1, minWidth: 180 }}>
+          <AppSelect
+            label="ترتيب حسب"
+            value={filters.sort_by ?? null}
+            options={sortOptions}
+            onChange={(sort_by) =>
+              onChange({
+                ...filters,
+                sort_by: (sort_by || null) as ProductListFilters['sort_by'],
+                sort_dir: sort_by ? filters.sort_dir ?? 'asc' : 'asc',
+              })
+            }
+          />
         </View>
-      ) : null}
-
-      {!rawMaterialMode && isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>نطاق الكتالوج</Text> : null}
-      {!rawMaterialMode ? (
-        <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
-          <Pressable
-            onPress={() => onChange({ ...filters, include_raw_materials: !filters.include_raw_materials })}
-            style={[cs.filterPill, filters.include_raw_materials && cs.filterPillActive]}
-          >
-            <Text style={[cs.filterText, filters.include_raw_materials && cs.filterTextActive]}>
-              تضمين الخامات والمواد
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الترتيب</Text> : null}
-      <AppSelect
-        label={isSidebar ? undefined : 'ترتيب حسب'}
-        value={filters.sort_by ?? null}
-        options={sortOptions}
-        onChange={(sort_by) => onChange({
-          ...filters,
-          sort_by: (sort_by || null) as ProductListFilters['sort_by'],
-          sort_dir: sort_by ? filters.sort_dir ?? 'asc' : 'asc',
-        })}
-      />
-      {filters.sort_by ? (
-        <AppSelect
-          label="اتجاه الترتيب"
-          value={filters.sort_dir ?? 'asc'}
-          options={[{ value: 'asc', label: 'تصاعدي' }, { value: 'desc', label: 'تنازلي' }]}
-          onChange={(sort_dir) => onChange({ ...filters, sort_dir: sort_dir as ProductListFilters['sort_dir'] })}
-        />
-      ) : null}
+        {filters.sort_by ? (
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect
+              label="اتجاه الترتيب"
+              value={filters.sort_dir ?? 'asc'}
+              options={[
+                { value: 'asc', label: 'تصاعدي' },
+                { value: 'desc', label: 'تنازلي' },
+              ]}
+              onChange={(sort_dir) => onChange({ ...filters, sort_dir: sort_dir as ProductListFilters['sort_dir'] })}
+            />
+          </View>
+        ) : null}
+      </View>
 
       {showResultCount ? (
         <View
-          style={{
-            marginTop: spacing.sm,
-            padding: spacing.md,
-            borderRadius: 12,
-            backgroundColor: c.softPrimary,
-            borderWidth: 1,
-            borderColor: c.primarySoftBorder,
-          }}
+          style={[
+            styles.countBanner,
+            { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+          ]}
         >
-          <Text style={[cs.sectionLabel, { color: c.primary, textAlign: 'center' }]}>
-            {resultCount} {rawMaterialMode ? 'خامة' : 'منتج'}
+          <Text style={[styles.countText, { color: c.primary }]}>
+            {`عدد النتائج الحالية: ${numberText(resultCount)} ${rawMaterialMode ? 'خامة' : 'منتج'}`}
           </Text>
         </View>
       ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  group: {
+    gap: spacing.xs,
+  },
+  groupLabel: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.small,
+  },
+  chipGrid: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  twoColGroups: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  countBanner: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  countText: {
+    fontFamily: fonts.bold,
+    fontSize: typography.small,
+  },
+});

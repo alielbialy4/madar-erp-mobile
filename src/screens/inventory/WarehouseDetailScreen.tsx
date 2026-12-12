@@ -1,16 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { warehousesAPI } from '@/api/inventory';
 import { AppScreen } from '@/components/layout';
+import { AppButton, AppIcon } from '@/components/ui';
+import { EntityRow, MadarSection, MadarSurface } from '@/components/madar';
 import { InventoryHero } from '@/components/inventory/InventoryHero';
-import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { DetailInfoCard } from '@/components/products/DetailInfoCard';
-import { ProductInsightBlock } from '@/components/products/ProductInsightBlock';
-import { createCategoryStyles } from '@/components/categories/categoryStyles';
-import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useInventoryDirectoryAccess } from '@/hooks/useInventoryDirectoryAccess';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
@@ -27,7 +26,6 @@ type Route = RouteProp<MoreStackParamList, 'WarehouseDetail'>;
 export function WarehouseDetailScreen({ route, navigation }: { route: Route; navigation: Nav }) {
   const c = useColors();
   const toast = useToast();
-  const cs = useMemo(() => createCategoryStyles(c), [c]);
   const { canManage } = useInventoryDirectoryAccess();
   const id = route.params.id;
 
@@ -100,106 +98,133 @@ export function WarehouseDetailScreen({ route, navigation }: { route: Route; nav
 
   const isActive = warehouse.status !== 'inactive';
   const balances = warehouse.balances ?? [];
+  const rawCode = warehouse.code?.trim();
 
   return (
     <>
-      <AppScreen title="تفاصيل المخزن" noHeader scroll contentStyle={{ padding: 0, paddingBottom: spacing.xxl }}>
-          <View style={[cs.pageHeader, { paddingBottom: 0 }]}>
-            <InventoryHero
-              eyebrow="المخزن"
-              title={warehouse.name}
-              subtitle={warehouse.location ?? 'بدون موقع محدد'}
-              onBack={navigation.goBack}
-              stats={[
-                { label: 'أصناف', value: numberText(warehouse.products_count ?? balances.length) },
-                { label: 'الحالة', value: isActive ? 'نشط' : 'غير نشط', tone: isActive ? 'success' : 'warning' },
-              ]}
-              chips={[
-                {
-                  label: 'كل الأرصدة',
-                  icon: 'inventory-2',
-                  onPress: () =>
+      <AppScreen title="تفاصيل المخزن" noHeader scroll onRefresh={() => void load()} refreshing={loading}>
+        <View style={{ maxWidth: 1120, width: '100%', alignSelf: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg }}>
+          <InventoryHero
+            eyebrow="المخزن"
+            title={warehouse.name}
+            subtitle={warehouse.location ? `${warehouse.location} • ${warehouse.branch?.name ?? 'غير مرتبط بفرع'}` : (warehouse.branch?.name ?? 'مخزن مستقل — بدون موقع محدد')}
+            onBack={navigation.goBack}
+            stats={[
+              { label: 'أصناف بالمخزن', value: numberText(warehouse.products_count ?? balances.length) },
+              { label: 'الحالة', value: isActive ? 'نشط' : 'غير نشط', tone: isActive ? 'success' : 'warning' },
+            ]}
+            chips={[
+              {
+                label: 'كل الأرصدة',
+                icon: 'inventory-2',
+                onPress: () =>
+                  navigation.navigate('InventoryList', {
+                    preset: 'balances',
+                    warehouse_id: id,
+                    warehouse_name: warehouse.name,
+                  }),
+              },
+              ...(canManage
+                ? [
+                    {
+                      label: 'تعديل المخزن',
+                      icon: 'edit' as const,
+                      onPress: () => navigation.navigate('WarehouseForm', { id }),
+                      primary: true,
+                    },
+                    {
+                      label: 'حذف',
+                      icon: 'delete-outline' as const,
+                      onPress: () => setDeleteOpen(true),
+                      danger: true,
+                    },
+                  ]
+                : []),
+            ]}
+            onRefresh={() => void load()}
+            isLoading={loading}
+          />
+
+          <DetailInfoCard
+            title="بيانات المخزن"
+            icon="warehouse"
+            columns={2}
+            fields={[
+              { label: 'اسم المخزن', value: warehouse.name, kind: 'text' },
+              { label: 'الكود التعريفي', value: rawCode ? `\u2066${rawCode}\u2069` : '—', kind: 'text' },
+              { label: 'الفرع المرتبط', value: warehouse.branch?.name ?? 'مخزن مستقل (غير مرتبط)', kind: 'text' },
+              { label: 'الموقع التشغيلي', value: warehouse.location ?? '—', kind: 'text' },
+            ]}
+          />
+
+          <MadarSection
+            title={`أصناف بالمخزن (${balances.length})`}
+            action={
+              balances.length > 0 ? (
+                <AppButton
+                  title="عرض سجل الأرصدة"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() =>
                     navigation.navigate('InventoryList', {
                       preset: 'balances',
                       warehouse_id: id,
                       warehouse_name: warehouse.name,
-                    }),
-                },
-                ...(canManage
-                  ? [
-                      {
-                        label: 'تعديل',
-                        icon: 'edit' as const,
-                        onPress: () => navigation.navigate('WarehouseForm', { id }),
-                        primary: true,
-                      },
-                      {
-                        label: 'حذف',
-                        icon: 'delete-outline' as const,
-                        onPress: () => setDeleteOpen(true),
-                      },
-                    ]
-                  : []),
-              ]}
-              onRefresh={() => void load()}
-              isLoading={loading}
-            />
-          </View>
-
-          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md, marginTop: spacing.md }}>
-            <DetailInfoCard
-              title="بيانات المخزن"
-              icon="warehouse"
-              fields={[
-                { label: 'الاسم', value: warehouse.name, kind: 'text' },
-                { label: 'الكود', value: warehouse.code ?? '—', kind: 'text' },
-                { label: 'الموقع', value: warehouse.location ?? '—', kind: 'text' },
-                { label: 'الفرع', value: warehouse.branch?.name ?? 'غير مرتبط', kind: 'text' },
-                { label: 'الحالة', value: isActive ? 'نشط' : 'غير نشط', kind: 'text' },
-              ]}
-            />
-
-            <ProductInsightBlock
-              title="أصناف بالمخزن"
-              icon="inventory-2"
-              emptyMessage="لا توجد أرصدة موجبة في هذا المخزن"
-              rows={balances.map((row, index) => {
-                const mapped = mapInventoryRow('balances', row as Record<string, unknown>);
-                return {
-                  key: String(row.id ?? index),
-                  label: mapped.title,
-                  value: mapped.meta ?? numberText(row.quantity ?? 0),
-                };
-              })}
-            />
-
-            {balances.length > 0 ? (
-              <View style={{ gap: spacing.sm }}>
-                {balances.slice(0, 12).map((row, index) => {
+                    })
+                  }
+                />
+              ) : undefined
+            }
+          >
+            <MadarSurface padded={false}>
+              {balances.length === 0 ? (
+                <View style={{ padding: spacing.lg }}>
+                  <AppEmptyState
+                    title="لا توجد أرصدة موجبة في هذا المخزن"
+                    message="ستظهر المنتجات هنا فور استلام مشتريات أو تحويل مخزون أو تسوية رصيد."
+                  />
+                </View>
+              ) : (
+                balances.slice(0, 20).map((row, index, arr) => {
                   const model = mapInventoryRow('balances', row as Record<string, unknown>);
+                  const pid = Number(row.product_id ?? (row.product as Record<string, unknown>)?.id);
                   return (
-                    <InventoryListCard
+                    <View
                       key={String(row.id ?? index)}
-                      {...model}
-                      icon="inventory-2"
-                      variant="compact"
-                      onPress={() =>
-                        navigation.navigate('StockBalanceDetail', {
-                          product_id: Number(row.product_id ?? (row.product as Record<string, unknown>)?.id),
-                          warehouse_id: id,
-                          product_name: String(
-                            (row as Record<string, unknown>).product_name ??
-                              (row.product as Record<string, unknown>)?.name ??
-                              '',
-                          ),
-                        })
-                      }
-                    />
+                      style={{
+                        borderBottomWidth: index < arr.length - 1 ? 1 : 0,
+                        borderBottomColor: c.borderSubtle,
+                        paddingHorizontal: spacing.sm,
+                      }}
+                    >
+                      <EntityRow
+                        primary={model.title}
+                        secondary={model.subtitle}
+                        badgeLabel={model.meta ? `\u2066${model.meta}\u2069` : `\u2066${numberText(row.quantity ?? 0)}\u2069`}
+                        badgeTone="info"
+                        fallback={<AppIcon name="inventory-2" size={18} color={c.accent} weight="duotone" />}
+                        onPress={
+                          Number.isFinite(pid) && pid > 0
+                            ? () =>
+                                navigation.navigate('StockBalanceDetail', {
+                                  product_id: pid,
+                                  warehouse_id: id,
+                                  product_name: String(
+                                    (row as Record<string, unknown>).product_name ??
+                                      (row.product as Record<string, unknown>)?.name ??
+                                      '',
+                                  ),
+                                })
+                            : undefined
+                        }
+                      />
+                    </View>
                   );
-                })}
-              </View>
-            ) : null}
-          </View>
+                })
+              )}
+            </MadarSurface>
+          </MadarSection>
+        </View>
       </AppScreen>
 
       <ConfirmDialog

@@ -7,7 +7,6 @@ import { AppScreen } from '@/components/layout';
 import { CategoriesHero } from '@/components/categories/CategoriesHero';
 import { CategoryListCard } from '@/components/categories/CategoryListCard';
 import { CategoriesListToolbar } from '@/components/categories/CategoriesListToolbar';
-import { CategoryFiltersPanel } from '@/components/categories/CategoryFiltersPanel';
 import { CategoryFiltersSheet } from '@/components/categories/CategoryFiltersSheet';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -16,9 +15,8 @@ import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { useAuthStore } from '@/store/authStore';
 import { useColors } from '@/hooks/useColors';
 import { hasPermission } from '@/utils/permissions';
-import { contentAreaRtl, sidebarAreaRtl, tabletShellRow } from '@/constants/layout';
+import { contentAreaRtl } from '@/constants/layout';
 import {
-  CATEGORIES_FILTER_SIDEBAR_WIDTH,
   categoryFiltersToApiParams,
   categoryListStats,
   EMPTY_CATEGORY_FILTERS,
@@ -97,20 +95,21 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
   );
 
   const cardVariant = isGrid ? ('grid' as const) : ('compact' as const);
+  const horizontalGutter = isTablet ? spacing.xxl : spacing.lg;
 
   const listHeader = (
-    <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.xs }}>
+    <View style={{ paddingTop: spacing.md, gap: spacing.md, paddingBottom: spacing.sm }}>
       <CategoriesHero
         {...heroProps}
         showActions={Boolean(heroProps.onAdd || heroProps.onReorder || heroProps.onProducts)}
-        compact={!isTablet}
+        compact
       />
       <CategoriesListToolbar
         query={query}
         onQueryChange={setQuery}
         filters={filters}
         onFiltersChange={setFilters}
-        onOpenFilters={isTablet ? undefined : () => setFiltersOpen(true)}
+        onOpenFilters={() => setFiltersOpen(true)}
         canManage={false}
       />
     </View>
@@ -129,11 +128,11 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
         />
       );
       if (isGrid) {
-        return <View style={{ flex: 1, paddingHorizontal: spacing.xs }}>{card}</View>;
+        return <View style={{ flex: 1, maxWidth: `${100 / gridColumns}%` }}>{card}</View>;
       }
       return card;
     },
-    [canManage, cardVariant, isGrid, navigateDetail, navigateEdit],
+    [canManage, cardVariant, gridColumns, isGrid, navigateDetail, navigateEdit],
   );
 
   const listBody = (
@@ -144,11 +143,14 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
       keyExtractor={(item, index) => `cat-${String(item.id)}-${index}`}
       ListHeaderComponent={listHeader}
       contentContainerStyle={{
-        paddingBottom: tabBarInset,
-        ...(isGrid ? { paddingHorizontal: spacing.md } : { paddingHorizontal: spacing.lg }),
+        width: '100%',
+        maxWidth: 1280,
+        alignSelf: 'center',
+        paddingHorizontal: horizontalGutter,
+        paddingBottom: tabBarInset + spacing.lg,
       }}
       columnWrapperStyle={isGrid ? { gap: spacing.sm, marginBottom: spacing.sm } : undefined}
-      ItemSeparatorComponent={isGrid ? undefined : () => <View style={{ height: spacing.sm }} />}
+      ItemSeparatorComponent={isGrid ? undefined : () => <View style={{ height: spacing.xs }} />}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.accent} />
@@ -171,32 +173,6 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
         <AppLoadingState variant="skeleton" skeletonRows={8} />
       ) : error && items.length === 0 ? (
         <AppErrorState message={error} onRetry={() => void refresh()} />
-      ) : isTablet ? (
-        <View style={tabletShellRow}>
-          <View style={contentAreaRtl}>{listBody}</View>
-          <View
-            style={{
-              ...sidebarAreaRtl,
-              width: CATEGORIES_FILTER_SIDEBAR_WIDTH,
-              borderLeftWidth: 1,
-              borderLeftColor: c.borderSubtle,
-              backgroundColor: c.surface,
-            }}
-          >
-            <ScrollView
-              contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <CategoryFiltersPanel
-                filters={filters}
-                onChange={setFilters}
-                resultCount={items.length}
-                layout="sidebar"
-              />
-            </ScrollView>
-          </View>
-        </View>
       ) : (
         <>
           <View style={{ ...contentAreaRtl, flex: 1 }}>{listBody}</View>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { View, useWindowDimensions } from 'react-native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { inventoryAPI } from '@/api/inventory';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
@@ -14,6 +15,8 @@ import { AppBanner, ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import type { MoreStackParamList } from '@/types/navigation';
 import { Text } from '@/components/ui/AppText';
@@ -35,6 +38,8 @@ type AdjustmentItem = {
 export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const ui = useMemo(() => createInventoryUiStyles(c), [c]);
   const [warehouses, setWarehouses] = useState<SelectOption[]>([]);
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
@@ -250,9 +255,17 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
       ) : (
         <>
           <FormSection title="نطاق التسوية" subtitle="المخزن ونوع التصحيح والسبب التشغيلي" icon="edit">
-            <AppSelect label="المخزن" value={warehouseId} options={warehouses} onChange={handleWarehouseChange} />
-            <AppSelect label="النوع" value={type} options={typeOptions} onChange={setType} />
-            <AppSelect label="السبب" value={reason} options={reasonOptions} onChange={setReason} />
+            <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ flex: 1.3 }}>
+                <AppSelect label="المخزن" value={warehouseId} options={warehouses} onChange={handleWarehouseChange} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppSelect label="النوع" value={type} options={typeOptions} onChange={setType} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppSelect label="السبب" value={reason} options={reasonOptions} onChange={setReason} />
+              </View>
+            </View>
           </FormSection>
 
           <FormSection title="إضافة الأصناف" subtitle="ابحث ثم اضغط لإضافة الصنف إلى المسودة" icon="search">

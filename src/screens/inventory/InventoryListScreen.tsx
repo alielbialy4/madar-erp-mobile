@@ -132,9 +132,8 @@ export function InventoryListScreen({ navigation, route }: { navigation: Nav; ro
         setShellKey((k) => k + 1);
         setTimeout(() => setRefreshingHero(false), 400);
       }}
-      statsOnly={!isTablet}
       compact
-      onBack={isTablet ? navigation.goBack : undefined}
+      onBack={navigation.goBack}
     />
   );
 

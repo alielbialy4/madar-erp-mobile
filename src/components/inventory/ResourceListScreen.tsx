@@ -54,28 +54,30 @@ export function ResourceListScreen({
   emptyMessage,
 }: Props) {
   const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
   const [listItems, setListItems] = useState<Record<string, unknown>[]>([]);
   const [refreshingHero, setRefreshingHero] = useState(false);
   const [shellKey, setShellKey] = useState(0);
 
   const tableConfigOverride = useMemo<InventoryTableConfig>(() => ({
     columns: [
-      { key: 'ref', label: 'العنصر', flex: 1.4 },
+      { key: 'ref', label: 'المرجع / العنصر', flex: 1.5 },
       { key: 'detail', label: 'التفاصيل', flex: 2 },
-      { key: 'meta', label: 'البيان', align: 'end', width: 88 },
-      { key: 'status', label: 'الحالة', width: 96 },
+      { key: 'meta', label: 'البيان', align: 'end', width: 104 },
+      { key: 'status', label: 'الحالة', width: 104 },
     ],
     mapRow: (row) => {
       const mapped = mapRow(row);
+      const rawTitle = mapped.title.trim();
+      const isolatedTitle = /^[A-Za-z0-9#/_.:-]+$/.test(rawTitle) ? `\u2066${rawTitle}\u2069` : mapped.title;
       return {
-        ref: mapped.title,
+        ref: isolatedTitle,
         detail: mapped.subtitle || '—',
         meta: mapped.meta || '—',
         status: mapped.badgeLabel ? (
           <AppBadge
             label={inventoryStatusLabel(mapped.badgeLabel)}
             tone={mapped.badgeTone ?? 'default'}
+            dot
           />
         ) : '—',
       };
@@ -119,9 +121,8 @@ export function ResourceListScreen({
         setShellKey((k) => k + 1);
         setTimeout(() => setRefreshingHero(false), 400);
       }}
-      statsOnly={!isTablet}
       compact
-      onBack={isTablet ? onBack : undefined}
+      onBack={onBack}
     />
   );
 

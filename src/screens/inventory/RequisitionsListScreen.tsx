@@ -18,13 +18,25 @@ export function RequisitionsListScreen({ navigation }: { navigation: Nav }) {
       onBack={navigation.goBack}
       headerAction={{ label: 'طلب جديد', onPress: () => navigation.navigate('RequisitionCreate') }}
       onItemPress={(row) => navigation.navigate('RequisitionDetail', { id: String(row.id) })}
-      mapRow={(row) => ({
-        title: docRowTitle(row, 'طلب'),
-        subtitle: docRowSubtitle(row),
-        meta: docRowMeta(row),
-        badgeLabel: inventoryStatusLabel(row.status_label_ar ?? row.status),
-        icon: 'assignment',
-      })}
+      mapRow={(row) => {
+        const s = String(row.status ?? '');
+        const tone =
+          s === 'fulfilled'
+            ? 'success'
+            : s === 'approved'
+              ? 'info'
+              : s === 'rejected'
+                ? 'danger'
+                : 'warning';
+        return {
+          title: docRowTitle(row, 'طلب'),
+          subtitle: docRowSubtitle(row),
+          meta: docRowMeta(row),
+          badgeLabel: inventoryStatusLabel(row.status_label_ar ?? row.status),
+          badgeTone: tone,
+          icon: 'assignment',
+        };
+      }}
       emptyTitle="لا توجد طلبات"
     />
   );

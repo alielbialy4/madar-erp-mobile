@@ -499,18 +499,31 @@ export function StockCountDetailScreen({ navigation, route }: { navigation: Nav;
   const loader = useCallback(() => stockCountsAPI.get(id), [id]);
   return (
     <DetailScreen
-      title="جلسة الجرد"
+      title="جلسة الجرد المخزني"
       onBack={navigation.goBack}
       loader={loader}
+      heroTitle={(doc) => inventoryDocumentReference(doc, 'جلسة جرد')}
+      heroSubtitle={(doc) =>
+        [
+          asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name, ''),
+          doc.created_at ? dateText(String(doc.created_at)) : '',
+        ]
+          .filter(Boolean)
+          .join(' • ')
+      }
+      heroAmount={(doc) => {
+        const count = Array.isArray(doc.items) ? doc.items.length : Number(doc.items_count ?? 0);
+        return count > 0 ? `${numberText(count)} بند` : undefined;
+      }}
       badge={(doc) => ({
         label: inventoryStatusLabel(doc.status_label_ar ?? doc.status),
         tone: doc.status === 'posted' ? 'success' : 'warning',
       })}
       fields={[
-        { label: 'المرجع', value: (doc) => inventoryDocumentReference(doc, 'جرد'), ltr: true },
-        { label: 'المستودع', value: (doc) => asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name) },
-        { label: 'التاريخ', value: (doc) => dateText(String(doc.created_at ?? '')) },
-        { label: 'إجمالي الفرق', value: (doc) => numberText(doc.variance_total ?? 0), ltr: true },
+        { label: 'رقم المرجع', value: (doc) => inventoryDocumentReference(doc, 'جرد') },
+        { label: 'المخزن / المستودع', value: (doc) => asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name) },
+        { label: 'تاريخ الجلسة', value: (doc) => dateText(String(doc.created_at ?? '')) },
+        { label: 'إجمالي الفروقات', value: (doc) => numberText(doc.variance_total ?? 0), ltr: true },
       ]}
     >
       {(doc, { refresh }) => <StockCountBody doc={doc} refresh={refresh} id={id} />}

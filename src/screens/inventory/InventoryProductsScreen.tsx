@@ -1,5 +1,4 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { inventoryAPI } from '@/api/inventory';
 import { InventoryHero } from '@/components/inventory/InventoryHero';
@@ -9,32 +8,29 @@ import type { MoreStackParamList } from '@/types/navigation';
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'InventoryProducts'>;
 
 export function InventoryProductsScreen({ navigation }: { navigation: Nav }) {
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
   const [listItems, setListItems] = useState<Record<string, unknown>[]>([]);
   const [refreshingHero, setRefreshingHero] = useState(false);
   const [shellKey, setShellKey] = useState(0);
 
-  const lowCount = useMemo(
-    () =>
-      listItems.filter(
-        (r) =>
-          r.status === 'low_stock' ||
-          r.status === 'out_of_stock' ||
-          r.status === 'low' ||
-          r.status === 'out',
-      ).length,
-    [listItems],
-  );
+  const { lowCount, outCount } = useMemo(() => {
+    let low = 0;
+    let out = 0;
+    for (const r of listItems) {
+      if (r.status === 'out_of_stock' || r.status === 'out' || Number(r.quantity ?? 0) <= 0) out += 1;
+      else if (r.status === 'low_stock' || r.status === 'low') low += 1;
+    }
+    return { lowCount: low, outCount: out };
+  }, [listItems]);
 
   const hero = (
     <InventoryHero
       eyebrow="المخزون"
       title="منتجات المخزون"
-      subtitle="عرض المنتجات حسب المخزن وحالة المخزون — كما في لوحة الويب."
+      subtitle="عرض المنتجات حسب المخزن وحالة التوفر والكمية الحالية."
       stats={[
         { label: 'منتجات', value: listItems.length },
-        { label: 'تنبيه', value: lowCount, tone: 'warning' },
+        { label: 'منخفض', value: lowCount, tone: 'warning' },
+        { label: 'نفد', value: outCount, tone: 'danger' },
       ]}
       metaLabel={`${listItems.length} منتج`}
       isLoading={refreshingHero}
@@ -43,8 +39,8 @@ export function InventoryProductsScreen({ navigation }: { navigation: Nav }) {
         setShellKey((k) => k + 1);
         setTimeout(() => setRefreshingHero(false), 400);
       }}
-      statsOnly={!isTablet}
       compact
+      onBack={navigation.goBack}
     />
   );
 

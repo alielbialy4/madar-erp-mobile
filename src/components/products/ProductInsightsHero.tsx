@@ -1,14 +1,17 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
-import { HeroRefreshFooter } from '@/components/layout/HeroRefreshFooter';
-import { HeroStatPill } from '@/components/layout/HeroStatPill';
 import { AppBadge, AppIcon } from '@/components/ui';
-import { flexRow } from '@/constants/layout';
+import { Text } from '@/components/ui/AppText';
+import { MadarSurface } from '@/components/madar';
+import { fonts } from '@/constants/fonts';
+import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 import { resolveMediaUrl } from '@/utils/media';
+import { backArrowIcon } from '@/utils/rtl';
+import { numberText } from '@/utils/format';
 import type { InsightsProduct, ViewMode } from '@/types/productInsights';
 import { deriveStockHeroLabel, deriveStockHeroTone } from './productInsightsUtils';
 
@@ -34,7 +37,6 @@ export function ProductInsightsHero({
   isLoading,
   loading,
   lastUpdatedAt,
-  edgeInset = false,
   onBack,
 }: Props) {
   const c = useColors();
@@ -46,16 +48,12 @@ export function ProductInsightsHero({
 
   const modeLabel =
     viewMode === 'global'
-      ? 'عرض عام'
+      ? 'عرض عام · كل الفروع'
       : branchName
         ? branchName.trim().startsWith('فرع')
           ? branchName.trim()
           : `فرع · ${branchName.trim()}`
         : 'عرض الفرع';
-
-  const subtitle = product.barcode
-    ? `الباركود: ${product.barcode}`
-    : 'مبيعات ومشتريات ومخزون وحركات ضمن الفترة المحددة.';
 
   const qty = totalQuantity ?? 0;
   const stockLabel = deriveStockHeroLabel(product.track_inventory, qty, product.min_stock_alert);
@@ -69,96 +67,184 @@ export function ProductInsightsHero({
     [lastUpdatedAt],
   );
 
-  const badges = (
-    <>
-      <AppBadge label={modeLabel} tone={viewMode === 'global' ? 'info' : 'neutral'} dot />
-      {product.category?.name ? (
-        <HeroStatPill label="التصنيف" value={product.category.name} compact />
-      ) : null}
-      {stockLabel ? (
-        <HeroStatPill label="المخزون" value={stockLabel} tone={stockTone} compact />
-      ) : null}
-      {product.track_inventory && !stockLabel ? (
-        <HeroStatPill
-          label="حد التنبيه"
-          value={product.min_stock_alert}
-          tone={product.min_stock_alert > 0 ? 'warning' : 'default'}
-          compact
-        />
-      ) : null}
-      {product.is_promotional ? <HeroStatPill label="عرض" value="نعم" tone="success" compact /> : null}
-    </>
-  );
-
-  const rail = onRefresh ? (
-    <HeroRefreshFooter
-      metaText={lastUpdatedLabel}
-      onRefresh={onRefresh}
-      isLoading={isLoading}
-      refreshLabel="تحديث البيانات"
-    />
-  ) : null;
-
   return (
-    <View style={styles.wrap}>
-      {showThumbSkeleton ? (
-        <View style={[styles.thumbWrap, styles.thumbSkeleton]} />
-      ) : thumb ? (
-        <View style={styles.thumbWrap}>
-          <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
+    <View style={styles.container}>
+      <View style={styles.topNavRow}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="رجوع"
+            style={({ pressed }) => [
+              styles.backBtn,
+              { backgroundColor: pressed ? c.surfaceElement : c.surface, borderColor: c.border },
+            ]}
+          >
+            <AppIcon name={backArrowIcon()} size={18} color={c.text} />
+          </Pressable>
+        ) : <View />}
+
+        <View style={styles.topNavRight}>
+          {lastUpdatedLabel ? <Text style={styles.meta}>{lastUpdatedLabel}</Text> : null}
+          {onRefresh ? (
+            <Pressable
+              onPress={onRefresh}
+              disabled={isLoading}
+              style={({ pressed }) => [styles.refreshChip, pressed && { opacity: 0.85 }]}
+              accessibilityRole="button"
+              accessibilityLabel="تحديث البيانات"
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color={c.textMuted} />
+              ) : (
+                <AppIcon name="refresh" size={16} color={c.textMuted} />
+              )}
+              {isTablet ? <Text style={styles.refreshLabel}>تحديث البيانات</Text> : null}
+            </Pressable>
+          ) : null}
         </View>
-      ) : (
-        <View style={[styles.thumbWrap, styles.thumbPlaceholder]}>
-          <AppIcon name="inventory-2" size={isTablet ? 34 : 28} color={c.accent} weight="duotone" />
-        </View>
-      )}
-      <View style={styles.panel}>
-        <PremiumHeroPanel
-          eyebrow="تحليلات المنتج"
-          title={product.name}
-          subtitle={subtitle}
-          badges={badges}
-          rail={rail}
-          edgeInset={edgeInset}
-          onBack={onBack}
-        />
       </View>
+
+      <MadarSurface style={styles.heroCard}>
+        {showThumbSkeleton ? (
+          <View style={[styles.thumbWrap, styles.thumbSkeleton]} />
+        ) : thumb ? (
+          <View style={styles.thumbWrap}>
+            <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
+          </View>
+        ) : (
+          <View style={[styles.thumbWrap, styles.thumbPlaceholder, { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder }]}>
+            <AppIcon name="insights" size={isTablet ? 30 : 24} color={c.primary} weight="duotone" />
+          </View>
+        )}
+
+        <View style={styles.copy}>
+          <View style={styles.badgesRow}>
+            <Text style={styles.eyebrow}>تحليلات المنتج</Text>
+            <AppBadge label={modeLabel} tone={viewMode === 'global' ? 'info' : 'neutral'} dot />
+            {stockLabel ? (
+              <AppBadge
+                label={stockLabel}
+                tone={stockTone === 'danger' ? 'danger' : stockTone === 'warning' ? 'warning' : 'success'}
+                dot
+              />
+            ) : null}
+            {product.is_promotional ? <AppBadge label="عرض ترويجي" tone="success" dot /> : null}
+          </View>
+
+          <Text style={styles.title} numberOfLines={2}>{product.name}</Text>
+
+          <Text style={styles.subtitle} numberOfLines={2}>
+            {[
+              product.category?.name ? `التصنيف: ${product.category.name}` : null,
+              product.barcode ? `الباركود: \u2066${product.barcode}\u2069` : null,
+              product.track_inventory ? `حد التنبيه: ${numberText(product.min_stock_alert)}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'مبيعات ومشتريات ومخزون وحركات ضمن الفترة المحددة'}
+          </Text>
+        </View>
+      </MadarSurface>
     </View>
   );
 }
 
 function createStyles(c: ReturnType<typeof useColors>, isTablet: boolean) {
-  const thumbSize = isTablet ? 96 : 72;
+  const thumbSize = isTablet ? 72 : 60;
   return StyleSheet.create({
-    wrap: {
+    container: {
+      gap: spacing.sm,
+    },
+    topNavRow: {
       ...flexRow,
-      alignItems: 'flex-start',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    topNavRight: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    backBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    refreshChip: {
+      ...flexRow,
+      height: 36,
+      paddingHorizontal: spacing.md,
+      gap: spacing.xs,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.button,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    refreshLabel: {
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+      color: c.textSecondary,
+    },
+    meta: {
+      ...textStart,
+      fontSize: typography.caption,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
+    },
+    heroCard: {
+      ...flexRow,
+      alignItems: 'center',
       gap: spacing.md,
+      borderRadius: radius.card,
     },
     thumbWrap: {
       width: thumbSize,
       height: thumbSize,
-      borderRadius: radius.xl,
+      borderRadius: radius.lg,
       overflow: 'hidden',
       borderWidth: 1,
       borderColor: c.borderSubtle,
       backgroundColor: c.surfaceMuted,
+      flexShrink: 0,
     },
-    thumb: {
-      width: '100%',
-      height: '100%',
-    },
-    thumbPlaceholder: {
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    thumbSkeleton: {
-      backgroundColor: c.surfaceMuted,
-      opacity: 0.7,
-    },
-    panel: {
+    thumb: { width: '100%', height: '100%' },
+    thumbPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+    thumbSkeleton: { backgroundColor: c.surfaceMuted, opacity: 0.7 },
+    copy: {
       flex: 1,
       minWidth: 0,
+      gap: 4,
+    },
+    badgesRow: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    eyebrow: {
+      ...textStart,
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+      color: c.accent,
+    },
+    title: {
+      ...textStart,
+      fontFamily: fonts.extraBold,
+      fontSize: isTablet ? typography.h3 : typography.h4,
+      color: c.text,
+    },
+    subtitle: {
+      ...textStart,
+      fontFamily: fonts.medium,
+      fontSize: typography.small,
+      color: c.textMuted,
     },
   });
 }

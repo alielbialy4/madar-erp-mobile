@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { requisitionsAPI } from '@/api/requisitions';
@@ -6,11 +7,13 @@ import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import { InventoryProductSearch } from '@/components/inventory/InventoryProductSearch';
 import { InventoryLineItemCard } from '@/components/inventory/InventoryLineItemCard';
-import { AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppInput, AppSelect } from '@/components/ui';
 import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import type { MoreStackParamList } from '@/types/navigation';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'RequisitionCreate'>;
@@ -26,6 +29,8 @@ function isPositiveIntegerText(value: string): boolean {
 
 export function RequisitionCreateScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const editId = route.params?.id;
   const isEdit = Boolean(editId);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -154,6 +159,11 @@ export function RequisitionCreateScreen({ navigation, route }: { navigation: Nav
       title={isEdit ? 'تعديل مسودة طلب توريد' : 'طلب توريد جديد'}
       subtitle="تجهيز احتياج داخلي للمراجعة والتوريد"
       onBack={navigation.goBack}
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge label={isEdit ? 'تعديل مسودة' : 'طلب داخلي'} tone="info" />
+        </View>
+      }
       heroTitle={isEdit ? 'تعديل مسودة الطلب' : 'احتياج المخزون'}
       heroSubtitle="أضف الأصناف المطلوبة وحدد الكمية الصحيحة لكل صنف قبل إرسال الطلب للمراجعة."
       heroAmount={`${lines.length} صنف`}
@@ -167,19 +177,35 @@ export function RequisitionCreateScreen({ navigation, route }: { navigation: Nav
         tone="info"
         message="إنشاء الطلب لا يغيّر الرصيد. سيبقى الطلب ضمن دورة المراجعة حتى اعتماده وتنفيذه."
       />
-      {isGlobal && !isEdit ? (
-        <FormSection title="الفرع الطالب" icon="store">
-          <AppSelect
-            label="الفرع"
-            value={branchId}
-            options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
-            onChange={(val) => setBranchId(val || '')}
-            required
-          />
-        </FormSection>
-      ) : null}
       <FormSection
-        title="الأصناف المطلوبة"
+        title="سياق الطلب والفرع"
+        subtitle="الفرع الطالب وملاحظات الاحتياج"
+        icon="assignment"
+      >
+        <View style={isTablet && isGlobal && !isEdit ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+          {isGlobal && !isEdit ? (
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الفرع الطالب"
+                value={branchId}
+                options={branches.map((b) => ({ label: b.name, value: String(b.id) }))}
+                onChange={(val) => setBranchId(val || '')}
+                required
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1.4 }}>
+            <AppInput
+              label="ملاحظات وتوضيح الاحتياج (اختياري)"
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="سبب الاحتياج أو الموعد المطلوب"
+            />
+          </View>
+        </View>
+      </FormSection>
+      <FormSection
+        title={`الأصناف المطلوبة (${lines.length})`}
         subtitle="ابحث عن الصنف ثم اضغط لإضافته إلى الطلب"
         icon="inventory-2"
       >
@@ -197,7 +223,7 @@ export function RequisitionCreateScreen({ navigation, route }: { navigation: Nav
             onRemove={() => setLines((current) => current.filter((_, itemIndex) => itemIndex !== index))}
           >
             <AppInput
-              label="الكمية"
+              label="الكمية المطلوبة"
               keyboardType="number-pad"
               value={line.quantity}
               onChangeText={(v) => {
@@ -210,19 +236,6 @@ export function RequisitionCreateScreen({ navigation, route }: { navigation: Nav
             />
           </InventoryLineItemCard>
         ))}
-      </FormSection>
-      <FormSection
-        title="سياق الطلب"
-        subtitle="أضف توضيحًا يساعد المسؤول عند المراجعة"
-        icon="notes"
-      >
-        <AppInput
-          label="ملاحظات"
-          value={notes}
-          onChangeText={setNotes}
-          multiline
-          placeholder="سبب الاحتياج أو الموعد المطلوب"
-        />
       </FormSection>
       <ConfirmDialog
         visible={confirmVisible}

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { AppBadge, AppIcon } from '@/components/ui';
+import { elevation } from '@/constants/elevation';
 import { useColors } from '@/hooks/useColors';
 import { useLocaleStore } from '@/store/localeStore';
 import { resolveMediaUrl } from '@/utils/media';
@@ -42,31 +43,78 @@ export function CategoryListCard({ category, canManage, onPress, onEdit, variant
       : language === 'en'
         ? `${numberText(productCount)} ${productCount === 1 ? 'product' : 'products'}`
         : `${numberText(productCount)} منتج`;
-  const noDescLabel = language === 'fr' ? 'Sans description' : language === 'en' ? 'No description' : 'بدون وصف';
+  const noDescLabel = language === 'fr' ? 'Sans description' : language === 'en' ? 'No description' : 'تصنيف منتجات نقطة البيع';
 
   const badgeTone = isActive ? 'success' : 'warning';
 
   if (variant === 'grid') {
     return (
-      <View style={[styles.categoryCard, extra.gridCard]}>
+      <View style={[extra.gridCard, elevation(c, 'sm')]}>
         <Pressable
           onPress={onPress}
           onLongPress={handleLongPress}
           style={({ pressed }) => [extra.gridPressable, pressed && { opacity: 0.92 }]}
         >
           {thumb ? (
-            <Image source={{ uri: thumb }} style={extra.gridThumb} contentFit="cover" cachePolicy="memory-disk" />
+            <View style={extra.gridThumbWrap}>
+              <Image source={{ uri: thumb }} style={extra.gridThumb} contentFit="cover" cachePolicy="memory-disk" />
+              <View style={extra.floatingBadge}>
+                <AppBadge label={activeLabel} tone={badgeTone} dot />
+              </View>
+            </View>
           ) : (
-            <View style={extra.gridThumbPlaceholder}>
-              <AppIcon name="category" size={28} color={c.accent} weight="duotone" />
+            <View style={extra.gridHeaderRow}>
+              <View
+                style={[
+                  extra.gridIconWell,
+                  {
+                    backgroundColor: isActive ? c.softPrimary : c.softWarning,
+                    borderColor: isActive ? c.softPrimaryBorder : c.softWarningBorder,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="category"
+                  size={20}
+                  color={isActive ? c.primary : c.warning}
+                  weight="duotone"
+                />
+              </View>
+              <AppBadge label={activeLabel} tone={badgeTone} dot />
             </View>
           )}
-          <Text style={extra.gridTitle} numberOfLines={2}>
-            {category.name}
-          </Text>
+
+          <View style={extra.gridCopy}>
+            <Text style={extra.gridTitle} numberOfLines={2}>
+              {category.name}
+            </Text>
+            <Text style={extra.gridDesc} numberOfLines={1}>
+              {category.description?.trim() || noDescLabel}
+            </Text>
+          </View>
+
           <View style={extra.gridFooter}>
-            <AppBadge label={activeLabel} tone={badgeTone} dot />
-            <Text translate={false} style={extra.gridQty}>{countLabel}</Text>
+            <View style={[extra.countPill, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <AppIcon name="inventory-2" size={14} color={c.textMuted} />
+              <Text translate={false} style={extra.gridQty}>{countLabel}</Text>
+            </View>
+
+            <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+              {category.sort_order != null ? (
+                <Text style={extra.sortMeta}>{`POS #${numberText(category.sort_order)}`}</Text>
+              ) : null}
+              {canManage && onEdit ? (
+                <Pressable
+                  onPress={onEdit}
+                  hitSlop={6}
+                  style={[extra.quickIconBtn, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`تعديل ${category.name}`}
+                >
+                  <AppIcon name="edit" size={14} color={c.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
         </Pressable>
       </View>
@@ -114,35 +162,99 @@ function createExtraStyles(c: ReturnType<typeof useColors>) {
     titleRow: { ...flexRow, alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
     compactPressable: { paddingBottom: spacing.sm },
     compactThumb: { width: 48, height: 48, borderRadius: radius.md },
-    gridCard: { flex: 1, marginBottom: 0 },
-    gridPressable: { padding: spacing.md, gap: spacing.sm, flex: 1 },
-    gridThumb: { width: '100%', height: 96, borderRadius: radius.lg },
-    gridThumbPlaceholder: {
+    gridCard: {
+      flex: 1,
+      marginBottom: 0,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surface,
+    },
+    gridPressable: {
+      padding: spacing.md,
+      gap: spacing.sm + 2,
+      flex: 1,
+      justifyContent: 'space-between',
+    },
+    gridThumbWrap: {
+      position: 'relative',
       width: '100%',
-      height: 96,
-      borderRadius: radius.lg,
+      height: 108,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      backgroundColor: c.surfaceMuted,
+    },
+    gridThumb: { width: '100%', height: '100%' },
+    floatingBadge: {
+      position: 'absolute',
+      top: spacing.xs,
+      end: spacing.xs,
+    },
+    gridHeaderRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    gridIconWell: {
+      width: 42,
+      height: 42,
+      borderRadius: radius.md,
+      borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surfaceMuted,
+    },
+    gridCopy: {
+      gap: 3,
     },
     gridTitle: {
       ...textStart,
-      fontSize: typography.small,
+      fontSize: typography.body,
       fontFamily: fonts.bold,
-      fontWeight: '700',
       color: c.text,
-      minHeight: 36,
+      lineHeight: 22,
+    },
+    gridDesc: {
+      ...textStart,
+      fontSize: typography.caption,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
     },
     gridFooter: {
       ...flexRow,
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xs,
+      paddingTop: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.borderSubtle,
     },
-    gridQty: {
-      fontSize: typography.tiny,
+    countPill: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+    },
+    quickIconBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sortMeta: {
+      fontSize: typography.caption,
       fontFamily: fonts.medium,
       color: c.textMuted,
+    },
+    gridQty: {
+      fontSize: typography.caption,
+      fontFamily: fonts.bold,
+      color: c.textSecondary,
       writingDirection: appWritingDirection,
     },
   });

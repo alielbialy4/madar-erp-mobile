@@ -43,5 +43,5 @@ export function inventoryDocumentReference(
     : id.includes('-')
       ? id.slice(0, 8)
       : id;
-  return `${fallback} #${compactId}`;
+  return `${fallback} \u2066#${compactId.toUpperCase()}\u2069`;
 }

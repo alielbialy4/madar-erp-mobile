@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { stockCountsAPI } from '@/api/stockCounts';
 import { inventoryAPI } from '@/api/inventory';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import { AppBanner } from '@/components/feedback/AppBanner';
-import { AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppInput, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { ConfirmDialog, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
 import { useBranchStore } from '@/store/branchStore';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -20,6 +23,8 @@ const STANDALONE_BRANCH_KEY = '__standalone__';
 
 export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const { canOperateDocuments, isGlobalView, effectiveBranchId } = useInventoryScope();
   const branches = useBranchStore((s) => s.branches);
   const [branchId, setBranchId] = useState<string>(effectiveBranchId ?? branches[0]?.id ?? '');
@@ -159,8 +164,13 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
       title="جرد جديد"
       subtitle="إنشاء جلسة تشغيلية لحصر الرصيد الفعلي"
       onBack={navigation.goBack}
-      heroTitle="جلسة جرد جديدة"
-      heroSubtitle="اختر نطاق الجرد أولًا. ستُحفظ الجلسة كمسودة قبل إدخال الكميات."
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge label="جلسة مسودة" tone="info" />
+        </View>
+      }
+      heroTitle="بدء جلسة جرد مخزني"
+      heroSubtitle="اختر نطاق الجرد أولاً. ستُحفظ الجلسة كمسودة قبل إدخال الكميات ومراجعة الفروقات."
       saveLabel="بدء الجرد"
       onSave={() => setConfirmVisible(true)}
       saveLoading={submitting}
@@ -172,47 +182,46 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
         message="إنشاء الجلسة لا يغيّر المخزون. الأثر الفعلي يحدث فقط عند مراجعة الجرد وترحيله."
       />
       <FormSection
-        title="نطاق الجرد"
+        title="نطاق الجرد والتعليمات"
         subtitle="المستودع الذي ستتم مقارنة كمياته الدفترية بالكميات الفعلية"
         icon="warehouse"
       >
-        {isGlobalView && branchSelectOptions.length > 1 ? (
-          <AppSelect
-            label="الفرع"
-            value={branchId}
-            options={branchSelectOptions}
-            onChange={(nextBranch) => {
-              setBranchId(nextBranch || '');
-              setWarehouseId(null);
-            }}
-            required
-          />
-        ) : null}
+        <View style={isTablet && isGlobalView && branchSelectOptions.length > 1 ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+          {isGlobalView && branchSelectOptions.length > 1 ? (
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الفرع"
+                value={branchId}
+                options={branchSelectOptions}
+                onChange={(nextBranch) => {
+                  setBranchId(nextBranch || '');
+                  setWarehouseId(null);
+                }}
+                required
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <AppSelect
+              label="المستودع"
+              value={warehouseId}
+              options={scopedWarehouses}
+              onChange={setWarehouseId}
+              disabled={!isGlobalView && scopedWarehouses.length <= 1}
+              required
+            />
+          </View>
+        </View>
         {!isGlobalView && scopedWarehouses.length === 0 ? (
           <AppBanner
             tone="warning"
             message="لا يوجد مستودع افتراضي نشط مرتبط بالفرع الحالي. عيّن مستودعاً افتراضياً للفرع أولاً."
           />
         ) : null}
-        <AppSelect
-          label="المستودع"
-          value={warehouseId}
-          options={scopedWarehouses}
-          onChange={setWarehouseId}
-          disabled={!isGlobalView && scopedWarehouses.length <= 1}
-          required
-        />
-      </FormSection>
-      <FormSection
-        title="تعليمات الفريق"
-        subtitle="معلومة اختيارية تظهر مع جلسة الجرد"
-        icon="notes"
-      >
         <AppInput
-          label="ملاحظات"
+          label="ملاحظات وتعليمات الفريق (اختياري)"
           value={notes}
           onChangeText={setNotes}
-          multiline
           placeholder="مثال: جرد نهاية الوردية أو مراجعة رف محدد"
         />
       </FormSection>

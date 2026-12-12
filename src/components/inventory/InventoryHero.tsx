@@ -1,9 +1,7 @@
 import React from 'react';
-import { ScrollView, View , useWindowDimensions } from 'react-native';
-import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
-import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { HeroStatPill } from '@/components/layout/HeroStatPill';
-import { HeroRefreshFooter } from '@/components/layout/HeroRefreshFooter';
+import { View } from 'react-native';
+import { ModuleHeader } from '@/components/layout';
+import { AppButton } from '@/components/ui';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
@@ -14,6 +12,7 @@ type Chip = {
   icon: string;
   onPress: () => void;
   primary?: boolean;
+  danger?: boolean;
 };
 
 type Props = {
@@ -42,84 +41,41 @@ export function InventoryHero({
   subtitle,
   stats = [],
   chips = [],
-  metaLabel,
   isLoading,
   onRefresh,
-  compact: compactProp,
-  statsOnly = false,
-  showActions = false,
+  compact = true,
   onBack,
 }: Props) {
-  const { width } = useWindowDimensions();
-  const compact = compactProp ?? width < 600;
-
-  const badges = (
-    <>
-      {stats.map((s) => (
-        <HeroStatPill key={s.label} label={s.label} value={s.value} tone={statTone(s.tone)} compact />
-      ))}
-    </>
-  );
-
   const actions =
     chips.length > 0 ? (
-      <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap', width: '100%' }}>
-        {chips.map((chip) => (
-          <HeroActionChip
-            key={chip.label}
-            label={chip.label}
-            icon={chip.icon}
-            onPress={chip.onPress}
-            variant={chip.primary ? 'primary' : 'secondary'}
-            fill
-          />
-        ))}
+      <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' }}>
+        {chips.map((chip) => {
+          const variant = chip.danger ? 'dangerGhost' : chip.primary ? 'primary' : 'secondary';
+          return (
+            <AppButton
+              key={chip.label}
+              title={chip.label}
+              variant={variant}
+              size="sm"
+              onPress={chip.onPress}
+              leftIcon={chip.icon}
+            />
+          );
+        })}
       </View>
-    ) : null;
-
-  if (statsOnly) {
-    return (
-      <View style={{ gap: spacing.sm }}>
-        {stats.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-            {badges}
-          </ScrollView>
-        ) : null}
-        {showActions ? actions : null}
-        {onRefresh ? (
-          <HeroRefreshFooter
-            metaText={metaLabel ?? `${stats[0]?.value ?? 0} عنصر`}
-            onRefresh={onRefresh}
-            isLoading={isLoading}
-          />
-        ) : null}
-      </View>
-    );
-  }
-
-  const rail = (
-    <View style={{ width: '100%', gap: spacing.sm }}>
-      {actions ? <View style={{ width: '100%' }}>{actions}</View> : null}
-      {onRefresh ? (
-        <HeroRefreshFooter
-          metaText={metaLabel ?? `${stats[0]?.value ?? 0} عنصر`}
-          onRefresh={onRefresh}
-          isLoading={isLoading}
-        />
-      ) : null}
-    </View>
-  );
+    ) : undefined;
 
   return (
-    <PremiumHeroPanel
+    <ModuleHeader
       eyebrow={eyebrow}
       title={title}
       subtitle={subtitle}
-      badges={stats.length > 0 ? badges : undefined}
-      rail={onRefresh || actions ? rail : undefined}
-      compact={compact}
-      edgeInset={false}
       onBack={onBack}
+      stats={stats.map((s) => ({ label: s.label, value: s.value, tone: statTone(s.tone) }))}
+      onRefresh={onRefresh}
+      refreshing={isLoading}
+      compact={compact}
+      actions={actions}
     />
   );
 }

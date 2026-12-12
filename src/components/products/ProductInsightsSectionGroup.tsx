@@ -20,7 +20,7 @@ function formatStep(step: number): string {
   return step.toLocaleString('ar-EG-u-nu-latn');
 }
 
-export function ProductInsightsSectionGroup({ title, subtitle, step, isFirst, columns = 1, children }: Props) {
+export function ProductInsightsSectionGroup({ title, subtitle, isFirst, columns = 1, children }: Props) {
   const c = useColors();
   const { width, height } = useWindowDimensions();
   const isTabletLandscape = width >= 900 && width > height;
@@ -34,11 +34,7 @@ export function ProductInsightsSectionGroup({ title, subtitle, step, isFirst, co
       {title ? (
         <View style={styles.titleBlock}>
           <View style={styles.titleRow}>
-            {step != null ? (
-              <View style={styles.stepBadge}>
-                <Text style={styles.stepText}>{formatStep(step)}</Text>
-              </View>
-            ) : null}
+            <View style={[styles.accentBar, { backgroundColor: c.accent }]} />
             <Text style={styles.title}>{title}</Text>
           </View>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -63,57 +59,44 @@ function createStyles(c: ReturnType<typeof useColors>, isFirst?: boolean) {
   return StyleSheet.create({
     group: {
       gap: spacing.md,
-      marginTop: isFirst ? spacing.sm : spacing.lg,
+      marginTop: isFirst ? spacing.xs : spacing.md,
     },
     titleBlock: {
-      gap: spacing.xs,
-      paddingBottom: spacing.sm,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.borderSubtle,
+      gap: 2,
     },
     titleRow: {
       ...flexRow,
       alignItems: 'center',
       gap: spacing.sm,
     },
-    stepBadge: {
-      minWidth: 28,
-      height: 28,
-      borderRadius: radius.pill,
-      backgroundColor: c.accent + '18',
-      borderWidth: 1,
-      borderColor: c.accent + '40',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    stepText: {
-      fontSize: typography.small,
-      fontFamily: fonts.bold,
-      color: c.accent,
+    accentBar: {
+      width: 4,
+      height: 18,
+      borderRadius: radius.xs,
     },
     title: {
       ...textStart,
       fontSize: typography.sectionTitle,
       fontFamily: fonts.bold,
       color: c.text,
-      letterSpacing: 0.3,
     },
     subtitle: {
       ...textStart,
-      fontSize: typography.tiny,
+      fontSize: typography.caption,
       fontFamily: fonts.medium,
       color: c.textMuted,
+      paddingStart: spacing.md,
     },
-    stack: { gap: spacing.lg },
+    stack: { gap: spacing.md },
     columnsRow: {
-      flexDirection: 'row',
+      ...flexRow,
       alignItems: 'flex-start',
-      gap: spacing.lg,
+      gap: spacing.md,
     },
     column: {
       flex: 1,
       minWidth: 0,
-      gap: spacing.lg,
+      gap: spacing.md,
     },
   });
 }

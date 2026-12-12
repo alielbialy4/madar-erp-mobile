@@ -20,9 +20,18 @@ export function ReorderRulesListScreen({ navigation }: { navigation: Nav }) {
       onItemPress={(row) => navigation.navigate('ReorderRuleForm', { id: Number(row.id) })}
       mapRow={(row) => {
         const product = row.product as Record<string, unknown> | undefined;
+        const branch = row.branch as Record<string, unknown> | undefined;
+        const branchName = asText(row.branch_name ?? branch?.name, '');
         return {
           title: asText(row.product_name ?? product?.name, 'منتج'),
-          subtitle: `حد: ${numberText(row.threshold)} → إعادة إلى ${numberText(row.reorder_to)}`,
+          subtitle: [
+            `الحد الأدنى: \u2066${numberText(row.threshold)}\u2069`,
+            `الهدف: \u2066${numberText(row.reorder_to)}\u2069`,
+            branchName || null,
+          ]
+            .filter(Boolean)
+            .join(' • '),
+          meta: `إلى \u2066${numberText(row.reorder_to)}\u2069`,
           badgeLabel: row.is_active === false ? 'معطّل' : 'نشط',
           badgeTone: row.is_active === false ? 'warning' : 'success',
           icon: 'rule',

@@ -1,12 +1,14 @@
-import React, { useMemo } from 'react';
-import { Pressable, View } from 'react-native';
-import { createCategoryStyles } from '@/components/categories/categoryStyles';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
-import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
-import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { flexRow, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import type { CategoryListFilters, CategoryStatusFilter } from '@/constants/categoriesLayout';
-import { AppSelect } from '@/components/ui';
+import { AppChip, AppSelect } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
+import { numberText } from '@/utils/format';
 
 type Props = {
   filters: CategoryListFilters;
@@ -23,7 +25,7 @@ const STATUS_PILLS: { key: CategoryStatusFilter; label: string }[] = [
 ];
 
 const SORT_OPTIONS = [
-  { label: 'الترتيب المخصص', value: 'sort_order:asc' },
+  { label: 'الترتيب المخصص (POS)', value: 'sort_order:asc' },
   { label: 'الاسم (أ - ي)', value: 'name:asc' },
   { label: 'الاسم (ي - أ)', value: 'name:desc' },
   { label: 'الأكثر منتجات', value: 'products_count:desc' },
@@ -34,30 +36,24 @@ export function CategoryFiltersPanel({
   filters,
   onChange,
   resultCount,
-  layout = 'inline',
   showResultCount = true,
 }: Props) {
   const c = useColors();
-  const cs = useMemo(() => createCategoryStyles(c), [c]);
-  const ui = useMemo(() => createInventoryUiStyles(c), [c]);
-  const isSidebar = layout === 'sidebar';
 
   return (
-    <View style={{ gap: spacing.sm, ...(isSidebar ? { flex: 1 } : {}) }}>
-      {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الحالة</Text> : null}
-      <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
-        {STATUS_PILLS.map((p) => {
-          const active = filters.status === p.key;
-          return (
-            <Pressable
+    <View style={{ gap: spacing.md }}>
+      <View style={styles.group}>
+        <Text style={[styles.groupLabel, { color: c.textSecondary }]}>حالة التصنيف</Text>
+        <View style={styles.chipRow}>
+          {STATUS_PILLS.map((p) => (
+            <AppChip
               key={p.key}
+              label={p.label}
+              active={filters.status === p.key}
               onPress={() => onChange({ ...filters, status: p.key })}
-              style={[cs.filterPill, active && cs.filterPillActive]}
-            >
-              <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
-            </Pressable>
-          );
-        })}
+            />
+          ))}
+        </View>
       </View>
 
       <AppSelect
@@ -69,20 +65,43 @@ export function CategoryFiltersPanel({
 
       {showResultCount ? (
         <View
-          style={{
-            marginTop: spacing.sm,
-            padding: spacing.md,
-            borderRadius: 12,
-            backgroundColor: c.softPrimary,
-            borderWidth: 1,
-            borderColor: c.primarySoftBorder,
-          }}
+          style={[
+            styles.countBanner,
+            { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+          ]}
         >
-          <Text style={[cs.sectionLabel, { color: c.primary, textAlign: 'center' }]}>
-            {resultCount} تصنيف
+          <Text style={[styles.countText, { color: c.primary }]}>
+            {`عدد النتائج الحالية: ${numberText(resultCount)} تصنيف`}
           </Text>
         </View>
       ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  group: {
+    gap: spacing.xs,
+  },
+  groupLabel: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.small,
+  },
+  chipRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  countBanner: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  countText: {
+    fontFamily: fonts.bold,
+    fontSize: typography.small,
+  },
+});

@@ -12,9 +12,10 @@ import * as Print from 'expo-print';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
-import { AppScreen } from '@/components/layout';
+import { AppScreen, ModuleHeader } from '@/components/layout';
 import { SwitchRow } from '@/components/forms';
 import { AppBadge, AppButton, AppCard, AppIcon, AppInput, AppSearchField } from '@/components/ui';
+import { FinancialValue } from '@/components/madar';
 import { Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppSkeletonList, useToast } from '@/components/feedback';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -24,7 +25,7 @@ import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { extractArray, extractData } from '@/utils/data';
-import { money } from '@/utils/format';
+import { money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import type { Product } from '@/types/api';
 import type { MoreStackParamList, ProductsStackParamList } from '@/types/navigation';
@@ -434,7 +435,7 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
                           </View>
                           <View style={styles.resultAction}>
                             {src.price != null ? (
-                              <Text numeric style={styles.resultPrice}>{money(Number(src.price))}</Text>
+                              <FinancialValue amount={Number(src.price)} currency="ج.م" level="inline" />
                             ) : null}
                             <AppIcon name="add-circle" size={22} color={c.accent} weight="fill" />
                           </View>
@@ -481,72 +482,88 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
       <AppCard>
         <View style={styles.sectionGap}>
           <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardTitle}>{`قائمة الطباعة (${totalLabels} ملصق)`}</Text>
+            <Text style={styles.cardTitle}>{`قائمة الطباعة (${numberText(totalLabels)} ملصق)`}</Text>
             {selected.length > 0 ? (
-              <AppButton title="مسح القائمة" size="sm" variant="ghost" onPress={() => setSelected([])} />
+              <AppButton title="مسح القائمة" size="sm" variant="dangerGhost" onPress={() => setSelected([])} />
             ) : null}
           </View>
-        {selected.length === 0 ? (
-          <AppEmptyState
-            title="لا توجد ملصقات محددة"
-            message="ابحث عن منتج وأضفه لتحديد عدد النسخ ومعاينة الملصق."
-          />
-        ) : (
-          <View style={styles.sectionGap}>
-            {selected.map((item) => (
-              <View key={item.key} style={styles.queueRow}>
-                <View style={styles.resultMeta}>
-                  <Text style={styles.resultName} numberOfLines={1}>{item.name}</Text>
-                  <Text style={[styles.resultCode, textLtr]}>{item.barcode}</Text>
-                </View>
-                <View style={styles.stepper}>
-                  <Pressable
-                    onPress={() => setCopies(item.key, item.copies - 1)}
-                    style={styles.stepBtn}
-                    accessibilityLabel="إنقاص النسخ"
-                  >
-                    <AppIcon name="remove" size={18} color={c.text} />
-                  </Pressable>
-                  <View style={styles.copiesInput}>
-                    <AppInput
-                      value={String(item.copies)}
-                      onChangeText={(txt) => setCopies(item.key, Number(txt.replace(/[^\d]/g, '')) || 1)}
-                      keyboardType="number-pad"
-                    />
-                  </View>
-                  <Pressable
-                    onPress={() => setCopies(item.key, item.copies + 1)}
-                    style={styles.stepBtn}
-                    accessibilityLabel="زيادة النسخ"
-                  >
-                    <AppIcon name="add" size={18} color={c.text} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => removeEntry(item.key)}
-                    style={styles.deleteBtn}
-                    accessibilityLabel="حذف من القائمة"
-                  >
-                    <AppIcon name="delete-outline" size={20} color={c.danger} />
-                  </Pressable>
-                </View>
-              </View>
-            ))}
-
-            <AppButton
-              title={printing ? 'جاري التجهيز...' : `طباعة ${totalLabels} ملصق`}
-              onPress={() => void handlePrint()}
-              loading={printing}
+          {selected.length === 0 ? (
+            <AppEmptyState
+              title="لا توجد ملصقات محددة"
+              message="ابحث عن منتج وأضفه لتحديد عدد النسخ ومعاينة الملصق."
             />
-          </View>
-        )}
+          ) : (
+            <View style={styles.sectionGap}>
+              {selected.map((item) => (
+                <View key={item.key} style={styles.queueCard}>
+                  <View style={styles.queueTopRow}>
+                    <View style={styles.resultMeta}>
+                      <Text style={styles.resultName} numberOfLines={1}>{item.name}</Text>
+                      <Text style={[styles.resultCode, textLtr]}>{item.barcode}</Text>
+                    </View>
+                    {item.price != null && !Number.isNaN(Number(item.price)) ? (
+                      <FinancialValue amount={Number(item.price)} currency="ج.م" level="inline" />
+                    ) : null}
+                  </View>
+
+                  <View style={styles.queueControlsRow}>
+                    <Text style={styles.fieldLabel}>عدد النسخ</Text>
+                    <View style={styles.stepper}>
+                      <Pressable
+                        onPress={() => setCopies(item.key, item.copies - 1)}
+                        style={styles.stepBtn}
+                        accessibilityLabel="إنقاص النسخ"
+                      >
+                        <AppIcon name="remove" size={18} color={c.text} />
+                      </Pressable>
+                      <View style={styles.copiesInput}>
+                        <AppInput
+                          value={String(item.copies)}
+                          onChangeText={(txt) => setCopies(item.key, Number(txt.replace(/[^\d]/g, '')) || 1)}
+                          keyboardType="number-pad"
+                        />
+                      </View>
+                      <Pressable
+                        onPress={() => setCopies(item.key, item.copies + 1)}
+                        style={styles.stepBtn}
+                        accessibilityLabel="زيادة النسخ"
+                      >
+                        <AppIcon name="add" size={18} color={c.text} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => removeEntry(item.key)}
+                        style={[styles.deleteBtn, { backgroundColor: c.softDanger, borderColor: c.softDangerBorder }]}
+                        accessibilityLabel="حذف من القائمة"
+                      >
+                        <AppIcon name="delete-outline" size={18} color={c.danger} />
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+              ))}
+
+              <View style={{ ...flexRow, justifyContent: 'flex-end', paddingTop: spacing.xs }}>
+                <AppButton
+                  title={printing ? 'جاري التجهيز...' : `طباعة ${numberText(totalLabels)} ملصق`}
+                  leftIcon="print"
+                  onPress={() => void handlePrint()}
+                  loading={printing}
+                  style={{ minWidth: 200 }}
+                />
+              </View>
+            </View>
+          )}
         </View>
       </AppCard>
 
       {expandedPreview.length > 0 ? (
         <AppCard>
           <View style={styles.sectionGap}>
-            <Text style={styles.cardTitle}>معاينة الملصقات</Text>
-            <View style={styles.previewGrid}>
+            <View style={styles.cardHeaderRow}>
+              <Text style={styles.cardTitle}>معاينة الملصقات الحرارية</Text>
+              <AppBadge label={sizeConfig.label} tone="info" />
+            </View>
+            <View style={styles.previewStage}>
               {expandedPreview.map((item) => (
                 <View key={item.previewKey} style={[styles.labelPreview, { width: sizeConfig.cardWidth }]}>
                   {showName ? (
@@ -586,12 +603,35 @@ export function BarcodePrintInfoScreen({ navigation, route }: { navigation: Nav;
   };
 
   return (
-    <AppScreen title="طباعة الباركود" subtitle="تجهيز ومعاينة ملصقات المنتجات" onBack={handleBack}>
+    <AppScreen title="طباعة الباركود" noHeader scroll={false}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <ModuleHeader
+          eyebrow="الكتالوج · الملصقات الحرارية"
+          title="طباعة الباركود"
+          subtitle="تجهيز ومعاينة وطباعة ملصقات باركود المنتجات ووحدات البيع"
+          onBack={handleBack}
+          compact
+          stats={[
+            { label: 'أصناف محددة', value: numberText(selected.length) },
+            { label: 'إجمالي الملصقات', value: numberText(totalLabels), tone: totalLabels > 0 ? 'success' : 'default' },
+            { label: 'مقاس الملصق', value: sizeConfig.label },
+          ]}
+          actions={
+            selected.length > 0 ? (
+              <AppButton
+                title={printing ? 'جاري التجهيز...' : `طباعة ${numberText(totalLabels)} ملصق`}
+                leftIcon="print"
+                size="sm"
+                onPress={() => void handlePrint()}
+                loading={printing}
+              />
+            ) : undefined
+          }
+        />
         <View style={isTablet ? styles.tabletGrid : styles.phoneStack}>
           {controlsColumn}
           {queueAndPreviewColumn}
@@ -732,16 +772,28 @@ function createStyles(c: ReturnType<typeof useColors>) {
       color: c.primary,
       fontFamily: fonts.bold,
     },
-    queueRow: {
+    queueCard: {
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
+    },
+    queueTopRow: {
       ...flexRow,
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.sm,
-      padding: spacing.sm,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: c.borderSubtle,
-      backgroundColor: c.surface,
+    },
+    queueControlsRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      paddingTop: spacing.xs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.borderSubtle,
     },
     stepper: {
       ...flexRow,
@@ -754,24 +806,32 @@ function createStyles(c: ReturnType<typeof useColors>) {
       borderRadius: radius.md,
       borderWidth: 1,
       borderColor: c.borderSubtle,
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
     copiesInput: {
-      width: 58,
+      width: 64,
     },
     deleteBtn: {
       width: 36,
       height: 36,
       borderRadius: radius.md,
+      borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    previewGrid: {
+    previewStage: {
       ...flexRow,
       flexWrap: 'wrap',
-      gap: spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.md,
+      padding: spacing.lg,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
     },
     labelPreview: {
       padding: spacing.sm,

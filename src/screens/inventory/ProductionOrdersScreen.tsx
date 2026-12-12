@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -10,8 +10,8 @@ import {
 } from '@/api/productionOrders';
 import { productsAPI } from '@/api/products';
 import { ListScreenLayout } from '@/components/layout';
-import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppBadge, AppIcon, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppIcon, AppSelect } from '@/components/ui';
+import { FinancialValue } from '@/components/madar';
 import { Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -21,14 +21,12 @@ import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray, extractPagination } from '@/utils/data';
-import { dateText, money, numberText } from '@/utils/format';
+import { dateText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
-import { useLocaleStore } from '@/store/localeStore';
-import { isRtlLanguage } from '@/i18n/locale';
 import { chevronForwardIcon } from '@/utils/rtl';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -51,8 +49,8 @@ function statusMeta(status: ProductionOrderStatus): { label: string; tone: 'succ
 export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const c = useColors();
   const toast = useToast();
-  const language = useLocaleStore((s) => s.language);
-  const flowArrow = isRtlLanguage(language) ? '←' : '→';
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -175,36 +173,40 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const styles = useMemo(() => createStyles(c), [c]);
 
   const filtersNode = (
-    <View style={{ gap: spacing.xs }}>
+    <View style={{ gap: spacing.sm }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPills}>
-        {STATUS_FILTERS.map((f) => {
-          const active = statusFilter === f.key;
-          return (
-            <Pressable
-              key={f.key}
-              onPress={() => setStatusFilter(f.key)}
-              style={[styles.filterPill, active && styles.filterPillActive]}
-            >
-              <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
-            </Pressable>
-          );
-        })}
+        {STATUS_FILTERS.map((f) => (
+          <AppChip
+            key={f.key}
+            label={f.label}
+            active={statusFilter === f.key}
+            onPress={() => setStatusFilter(f.key)}
+          />
+        ))}
       </ScrollView>
-      {isGlobal && branches.length > 1 ? (
-        <AppSelect
-          label="الفرع"
-          value={branchFilter}
-          options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
-          onChange={(val) => setBranchFilter(val || '')}
-        />
-      ) : null}
-      {productOptions.length > 0 ? (
-        <AppSelect
-          label="المنتج المصنّع"
-          value={productFilter}
-          options={[{ label: 'كل المنتجات', value: '' }, ...productOptions]}
-          onChange={(val) => setProductFilter(val || '')}
-        />
+      {(isGlobal && branches.length > 1) || productOptions.length > 0 ? (
+        <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.sm }}>
+          {isGlobal && branches.length > 1 ? (
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الفرع"
+                value={branchFilter}
+                options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+                onChange={(val) => setBranchFilter(val || '')}
+              />
+            </View>
+          ) : null}
+          {productOptions.length > 0 ? (
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="المنتج المصنّع"
+                value={productFilter}
+                options={[{ label: 'كل المنتجات', value: '' }, ...productOptions]}
+                onChange={(val) => setProductFilter(val || '')}
+              />
+            </View>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -223,10 +225,11 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
           stats,
           compact: true,
           actions: canCreate ? (
-            <HeroActionChip
-              label="أمر تصنيع جديد"
-              icon="add"
+            <AppButton
+              title="أمر تصنيع جديد"
+              leftIcon="add"
               variant="primary"
+              size="sm"
               onPress={() => navigation.navigate('ProductionOrderCreate')}
             />
           ) : undefined,
@@ -267,51 +270,70 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
             renderItem={({ item }) => {
               const badge = statusMeta(item.status);
               const isDraft = item.status === 'draft';
+              const srcWh = item.warehouse?.name ?? '—';
+              const dstWh = item.target_warehouse?.name ?? item.warehouse?.name ?? '—';
+              const whText = srcWh === dstWh ? `المخزن: ${srcWh}` : `من ${srcWh} إلى ${dstWh}`;
               return (
                 <View style={styles.card}>
                   <Pressable
                     onPress={() => navigation.navigate('ProductionOrderDetail', { id: item.id })}
-                    style={({ pressed }) => [styles.cardTop, pressed && { opacity: 0.9 }]}
+                    style={({ pressed }) => [styles.cardTop, pressed && { backgroundColor: c.softPrimary }]}
                   >
+                    <View
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: radius.lg,
+                        backgroundColor: c.softPrimary,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <AppIcon name="precision-manufacturing" size={20} color={c.accent} weight="duotone" />
+                    </View>
+
                     <View style={styles.cardBody}>
-                      <View style={styles.titleRow}>
+                      <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' }}>
                         <Text style={styles.title} numberOfLines={1}>
                           {item.product?.name ?? `منتج #${item.product_id}`}
                         </Text>
-                        <AppBadge label={badge.label} tone={badge.tone} />
+                        <AppBadge label={`\u2066${item.reference_no}\u2069`} tone="default" />
                       </View>
-                      <Text style={styles.metaLine}>
-                        <Text style={textLtr} translate={false}>{item.reference_no}</Text>
-                        {' · '}
-                        {`كمية: ${numberText(item.quantity)} ${item.product?.unit ?? ''}`.trim()}
-                        {` · ${money(item.total_cost)}`}
-                      </Text>
-                      <Text style={styles.subLine} numberOfLines={1}>
-                        {`${item.warehouse?.name ?? '—'} ${flowArrow} ${item.target_warehouse?.name ?? item.warehouse?.name ?? '—'}`}
-                        {item.created_at ? ` · ${dateText(item.created_at)}` : ''}
+                      <Text style={styles.metaLine} numberOfLines={1}>
+                        {[
+                          `الكمية: \u2066${numberText(item.quantity)}\u2069 ${item.product?.unit ?? ''}`.trim(),
+                          whText,
+                          item.created_at ? dateText(item.created_at) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
                       </Text>
                     </View>
-                    <AppIcon name={chevronForwardIcon()} size={18} color={c.textCaption} />
+
+                    <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                      <FinancialValue amount={Number(item.total_cost ?? 0)} currency="ج.م" level="value" />
+                      <AppBadge label={badge.label} tone={badge.tone} dot />
+                    </View>
+
+                    <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} />
                   </Pressable>
 
-                  {item.status !== 'cancelled' && canAct ? (
+                  {isDraft && canAct ? (
                     <View style={styles.cardActions}>
-                      {isDraft ? (
-                        <Pressable
-                          onPress={() => setConfirmAction({ type: 'post', order: item })}
-                          style={[styles.inlineBtn, styles.inlineBtnPrimary]}
-                        >
-                          <AppIcon name="check-circle" size={16} color={c.success} weight="fill" />
-                          <Text style={[styles.inlineBtnText, { color: c.success }]}>ترحيل</Text>
-                        </Pressable>
-                      ) : null}
-                      <Pressable
+                      <AppButton
+                        title="ترحيل وتنفيذ"
+                        variant="primary"
+                        size="sm"
+                        leftIcon="check-circle"
+                        onPress={() => setConfirmAction({ type: 'post', order: item })}
+                      />
+                      <AppButton
+                        title="إلغاء المسودة"
+                        variant="dangerGhost"
+                        size="sm"
                         onPress={() => setConfirmAction({ type: 'cancel', order: item })}
-                        style={[styles.inlineBtn, styles.inlineBtnDanger]}
-                      >
-                        <AppIcon name="cancel" size={16} color={c.danger} />
-                        <Text style={[styles.inlineBtnText, { color: c.danger }]}>إلغاء</Text>
-                      </Pressable>
+                      />
                     </View>
                   ) : null}
                 </View>
@@ -392,7 +414,7 @@ function createStyles(c: ReturnType<typeof useColors>) {
     },
     title: {
       ...textStart,
-      flex: 1,
+      flexShrink: 1,
       fontSize: typography.cardTitle,
       fontFamily: fonts.bold,
       color: c.text,

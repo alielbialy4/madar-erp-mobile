@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppScreen } from '@/components/layout';
 import { InventoryListToolbar } from '@/components/inventory/InventoryListToolbar';
-import { InventoryFiltersPanel } from '@/components/inventory/InventoryFiltersPanel';
 import { InventoryFiltersSheet } from '@/components/inventory/InventoryFiltersSheet';
 import { InventoryScopeBanner } from '@/components/inventory/InventoryScopeBanner';
 import { InventoryTableDataRow, InventoryTableHeaderRow } from '@/components/inventory/InventoryListTable';
@@ -15,10 +14,9 @@ import { useListResource } from '@/hooks/useListResource';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
 import { useColors } from '@/hooks/useColors';
-import { contentAreaRtl, sidebarAreaRtl, tabletShellRow } from '@/constants/layout';
+import { contentAreaRtl } from '@/constants/layout';
 import {
   EMPTY_INVENTORY_FILTERS,
-  INVENTORY_FILTER_SIDEBAR_WIDTH,
   inventoryFiltersToApiParams,
   type InventoryListFilters,
 } from '@/constants/inventoryLayout';
@@ -86,8 +84,6 @@ export function InventoryListShell<T extends Record<string, unknown>>({
   tableConfigOverride,
 }: Props<T>) {
   const c = useColors();
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
   const tabBarInset = useTabBarBottomInset(spacing.sm);
   const scope = useInventoryScope();
   const tableConfig = useMemo(
@@ -134,7 +130,7 @@ export function InventoryListShell<T extends Record<string, unknown>>({
   );
 
   const headerBlock = (
-    <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.xs }}>
+    <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.sm }}>
       {showScopeBanner ? <InventoryScopeBanner variant={scopeBannerVariant} /> : null}
       {listHeader}
       <InventoryListToolbar
@@ -143,22 +139,28 @@ export function InventoryListShell<T extends Record<string, unknown>>({
         onQueryChange={setQuery}
         filters={filters}
         onFiltersChange={setFilters}
-        onOpenFilters={supportedFilters.length > 0 ? (isTablet ? undefined : () => setFiltersOpen(true)) : undefined}
-        canManage={canManage && !isTablet}
-        onAdd={!isTablet ? onAdd : undefined}
+        onOpenFilters={supportedFilters.length > 0 ? () => setFiltersOpen(true) : undefined}
+        canManage={canManage && !listHeader}
+        onAdd={!listHeader ? onAdd : undefined}
         searchPlaceholder={searchPlaceholder}
         searchEnabled={searchEnabled}
         warehouseName={warehouseName}
+        supportedFilters={supportedFilters}
+        resultCount={items.length}
       />
     </View>
   );
 
-  const tableWrapper = useTable && tableConfig ? (
+  const tableWrapper = useTable && tableConfig && items.length > 0 ? (
     <View
       style={{
         marginHorizontal: spacing.lg,
-        borderRadius: radius.xl,
+        borderTopLeftRadius: radius.xl,
+        borderTopRightRadius: radius.xl,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
         borderWidth: 1,
+        borderBottomWidth: 0,
         borderColor: c.borderSubtle,
         backgroundColor: c.surface,
         overflow: 'hidden',
@@ -241,7 +243,7 @@ export function InventoryListShell<T extends Record<string, unknown>>({
     <AppScreen
       title={title}
       onBack={onBack}
-      noHeader={isTablet && Boolean(listHeader)}
+      noHeader={Boolean(listHeader)}
       scroll={false}
       contentStyle={{ padding: 0, gap: 0 }}
     >
@@ -249,52 +251,23 @@ export function InventoryListShell<T extends Record<string, unknown>>({
         <AppLoadingState variant="skeleton" skeletonRows={8} />
       ) : error && items.length === 0 ? (
         <AppErrorState message={error} onRetry={() => void refresh()} />
-      ) : isTablet && supportedFilters.length > 0 ? (
-        <View style={tabletShellRow}>
-          <View style={contentAreaRtl}>{listBody}</View>
-          <View
-            style={{
-              ...sidebarAreaRtl,
-              width: INVENTORY_FILTER_SIDEBAR_WIDTH,
-              borderLeftWidth: 1,
-              borderLeftColor: c.borderSubtle,
-              backgroundColor: c.surface,
-            }}
-          >
-            <ScrollView
-              contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <InventoryFiltersPanel
-                surface={surface}
-                filters={filters}
-                onChange={setFilters}
-                resultCount={items.length}
-                supportedFilters={supportedFilters}
-                layout="sidebar"
-                lockedWarehouseId={lockedWarehouseId}
-              />
-            </ScrollView>
-          </View>
-        </View>
       ) : (
-        <>
-          <View style={{ ...contentAreaRtl, flex: 1 }}>{listBody}</View>
-          {supportedFilters.length > 0 ? (
-            <InventoryFiltersSheet
-              visible={filtersOpen}
-              surface={surface}
-              filters={filters}
-              resultCount={items.length}
-              supportedFilters={supportedFilters}
-              onClose={() => setFiltersOpen(false)}
-              onApply={setFilters}
-              lockedWarehouseId={lockedWarehouseId}
-            />
-          ) : null}
-        </>
+        <View style={{ ...contentAreaRtl, flex: 1, maxWidth: 1280, width: '100%', alignSelf: 'center' }}>
+          {listBody}
+        </View>
       )}
+      {supportedFilters.length > 0 ? (
+        <InventoryFiltersSheet
+          visible={filtersOpen}
+          surface={surface}
+          filters={filters}
+          resultCount={items.length}
+          supportedFilters={supportedFilters}
+          onClose={() => setFiltersOpen(false)}
+          onApply={setFilters}
+          lockedWarehouseId={lockedWarehouseId}
+        />
+      ) : null}
     </AppScreen>
   );
 }

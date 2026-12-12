@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { createCategoryStyles } from '@/components/categories/categoryStyles';
 import { useColors } from '@/hooks/useColors';
-import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
-import { AppSelect, AppDateRangePicker } from '@/components/ui';
+import { AppChip, AppSelect, AppDateRangePicker } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { warehousesAPI } from '@/api/inventory';
 import { extractArray } from '@/utils/data';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import type { InventoryListFilters, WarehouseStatusFilter } from '@/constants/inventoryLayout';
 import type { InventoryFilterKey, InventoryListSurface } from '@/components/inventory/inventoryListPresets';
@@ -179,7 +179,6 @@ export function InventoryFiltersPanel({
 }: Props) {
   const c = useColors();
   const cs = useMemo(() => createCategoryStyles(c), [c]);
-  const ui = useMemo(() => createInventoryUiStyles(c), [c]);
   const { isGlobalView, effectiveBranchId } = useInventoryScope();
   const branches = useBranchStore((s) => s.branches);
   const isSidebar = layout === 'sidebar';
@@ -214,6 +213,8 @@ export function InventoryFiltersPanel({
     [branches],
   );
 
+  const hasQuickToggles = has('low_stock_only') || has('near_expiry_only') || has('expired_only');
+
   return (
     <View style={{ gap: spacing.md, ...(isSidebar ? { flex: 1 } : {}) }}>
       {has('branch_id') && isGlobalView && branchOptions.length > 1 ? (
@@ -226,19 +227,18 @@ export function InventoryFiltersPanel({
       ) : null}
 
       {has('status') && surface === 'warehouses' ? (
-        <View style={{ gap: spacing.sm }}>
-          {isSidebar ? <Text style={[cs.sectionLabel, { fontSize: 14 }]}>الحالة</Text> : null}
-          <View style={isSidebar ? { gap: spacing.sm } : ui.chipsWrap}>
+        <View style={{ gap: spacing.xs }}>
+          <Text style={[cs.sectionLabel, { fontSize: 13 }]}>الحالة</Text>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs + 2 }}>
             {WAREHOUSE_STATUS_PILLS.map((p) => {
               const active = (filters.status ?? 'all') === p.key;
               return (
-                <Pressable
+                <AppChip
                   key={p.key}
+                  label={p.label}
+                  active={active}
                   onPress={() => onChange({ ...filters, status: p.key === 'all' ? null : p.key })}
-                  style={[cs.filterPill, active && cs.filterPillActive]}
-                >
-                  <Text style={[cs.filterText, active && cs.filterTextActive]}>{p.label}</Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -329,31 +329,33 @@ export function InventoryFiltersPanel({
         />
       ) : null}
 
-      {has('low_stock_only') ? (
-        <Pressable
-          onPress={() => onChange({ ...filters, low_stock_only: !filters.low_stock_only })}
-          style={[cs.filterPill, filters.low_stock_only && cs.filterPillActive]}
-        >
-          <Text style={[cs.filterText, filters.low_stock_only && cs.filterTextActive]}>مخزون منخفض فقط</Text>
-        </Pressable>
-      ) : null}
-
-      {has('near_expiry_only') ? (
-        <Pressable
-          onPress={() => onChange({ ...filters, near_expiry_only: !filters.near_expiry_only, expired_only: false })}
-          style={[cs.filterPill, filters.near_expiry_only && cs.filterPillActive]}
-        >
-          <Text style={[cs.filterText, filters.near_expiry_only && cs.filterTextActive]}>قريب الانتهاء</Text>
-        </Pressable>
-      ) : null}
-
-      {has('expired_only') ? (
-        <Pressable
-          onPress={() => onChange({ ...filters, expired_only: !filters.expired_only, near_expiry_only: false })}
-          style={[cs.filterPill, filters.expired_only && cs.filterPillActive]}
-        >
-          <Text style={[cs.filterText, filters.expired_only && cs.filterTextActive]}>منتهي الصلاحية</Text>
-        </Pressable>
+      {hasQuickToggles ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={[cs.sectionLabel, { fontSize: 13 }]}>تنبيهات سريعة</Text>
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs + 2 }}>
+            {has('low_stock_only') ? (
+              <AppChip
+                label="مخزون منخفض فقط"
+                active={Boolean(filters.low_stock_only)}
+                onPress={() => onChange({ ...filters, low_stock_only: !filters.low_stock_only })}
+              />
+            ) : null}
+            {has('near_expiry_only') ? (
+              <AppChip
+                label="قريب الانتهاء"
+                active={Boolean(filters.near_expiry_only)}
+                onPress={() => onChange({ ...filters, near_expiry_only: !filters.near_expiry_only, expired_only: false })}
+              />
+            ) : null}
+            {has('expired_only') ? (
+              <AppChip
+                label="منتهي الصلاحية"
+                active={Boolean(filters.expired_only)}
+                onPress={() => onChange({ ...filters, expired_only: !filters.expired_only, near_expiry_only: false })}
+              />
+            ) : null}
+          </View>
+        </View>
       ) : null}
 
       {has('stock_status') ? (
@@ -390,8 +392,8 @@ export function InventoryFiltersPanel({
       {showResultCount ? (
         <View
           style={{
-            marginTop: spacing.sm,
-            padding: spacing.md,
+            marginTop: spacing.xs,
+            padding: spacing.sm + 2,
             borderRadius: 12,
             backgroundColor: c.softPrimary,
             borderWidth: 1,

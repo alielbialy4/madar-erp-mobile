@@ -5,6 +5,7 @@ import { InventoryFiltersPanel } from '@/components/inventory/InventoryFiltersPa
 import { AppButton } from '@/components/ui';
 import { EMPTY_INVENTORY_FILTERS, type InventoryListFilters } from '@/constants/inventoryLayout';
 import type { InventoryFilterKey, InventoryListSurface } from '@/components/inventory/inventoryListPresets';
+import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
 type Props = {
@@ -28,7 +29,7 @@ export function InventoryFiltersSheet({
   onClose,
   onApply,
   lockedWarehouseId,
-  title = 'تصفية',
+  title = 'تصفية السجلات',
 }: Props) {
   const [draft, setDraft] = useState<InventoryListFilters>(filters);
 
@@ -45,28 +46,36 @@ export function InventoryFiltersSheet({
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title={title}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      subtitle={`${resultCount} نتيجة معروضة`}
+      size="form"
+      footer={
+        <View style={{ ...flexRow, gap: spacing.sm }}>
+          <AppButton title="مسح الفلاتر" variant="outline" onPress={handleClear} style={{ flex: 1 }} />
+          <AppButton
+            title="تطبيق الفلاتر"
+            onPress={() => {
+              onApply(draft);
+              onClose();
+            }}
+            style={{ flex: 1.3 }}
+          />
+        </View>
+      }
+    >
       <InventoryFiltersPanel
         surface={surface}
         filters={draft}
         onChange={setDraft}
         resultCount={resultCount}
         supportedFilters={supportedFilters}
-        layout="sidebar"
-        showResultCount
+        layout="inline"
+        showResultCount={false}
         lockedWarehouseId={lockedWarehouseId}
       />
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
-        <AppButton title="مسح الكل" variant="outline" onPress={handleClear} style={{ flex: 1 }} />
-        <AppButton
-          title="تطبيق"
-          onPress={() => {
-            onApply(draft);
-            onClose();
-          }}
-          style={{ flex: 1 }}
-        />
-      </View>
     </AppBottomSheet>
   );
 }

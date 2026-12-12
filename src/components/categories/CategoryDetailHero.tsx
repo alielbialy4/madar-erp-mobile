@@ -1,17 +1,16 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
-import { HeroStatPill } from '@/components/layout/HeroStatPill';
-import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppBadge, AppIcon } from '@/components/ui';
+import { AppBadge, AppButton, AppIcon } from '@/components/ui';
 import { Text } from '@/components/ui/AppText';
+import { MadarSurface } from '@/components/madar';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
 import { resolveMediaUrl } from '@/utils/media';
+import { backArrowIcon } from '@/utils/rtl';
 import { numberText } from '@/utils/format';
 import type { Category } from '@/types/api';
 
@@ -46,140 +45,219 @@ export function CategoryDetailHero({
   const showThumbSkeleton = loading && !thumb;
   const isActive = category.active !== false;
   const productCount = Number(category.products_count ?? 0);
-
   const badgeTone = isActive ? 'success' : 'warning';
 
-  const badges = (
-    <>
-      <HeroStatPill label="منتجات" value={productCount} compact />
-      {category.sort_order != null ? (
-        <HeroStatPill label="ترتيب POS" value={category.sort_order} compact />
-      ) : null}
-    </>
-  );
+  const hasActions = Boolean(onProducts || (canManage && (onEdit || onDelete)));
 
-  const actions = (
-    <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-      {onProducts ? (
-        <HeroActionChip label="عرض المنتجات" icon="inventory-2" onPress={onProducts} />
-      ) : null}
-      {canManage && onEdit ? (
-        <HeroActionChip label="تعديل" icon="edit" onPress={onEdit} />
-      ) : null}
-      {canManage && onDelete ? (
-        <HeroActionChip label="حذف" icon="delete-outline" onPress={onDelete} />
-      ) : null}
-      {onRefresh ? (
-        <Pressable
-          onPress={onRefresh}
-          disabled={isLoading}
-          style={({ pressed }) => [styles.refreshBtn, pressed && { opacity: 0.85 }]}
-        >
-          {isLoading ? (
-            <ActivityIndicator size="small" color={c.accent} />
+  return (
+    <View style={styles.container}>
+      <View style={styles.topNavRow}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="رجوع"
+            style={({ pressed }) => [
+              styles.backBtn,
+              { backgroundColor: pressed ? c.surfaceElement : c.surface, borderColor: c.border },
+            ]}
+          >
+            <AppIcon name={backArrowIcon()} size={18} color={c.text} />
+          </Pressable>
+        ) : <View />}
+
+        {onRefresh ? (
+          <Pressable
+            onPress={onRefresh}
+            disabled={isLoading}
+            style={({ pressed }) => [styles.refreshBtn, pressed && { opacity: 0.85 }]}
+            accessibilityRole="button"
+            accessibilityLabel="تحديث"
+          >
+            {isLoading ? (
+              <ActivityIndicator size="small" color={c.textMuted} />
+            ) : (
+              <AppIcon name="refresh" size={16} color={c.textMuted} />
+            )}
+            {isTablet ? <Text style={styles.refreshLabel}>تحديث</Text> : null}
+          </Pressable>
+        ) : null}
+      </View>
+
+      <MadarSurface style={styles.heroCard}>
+        <View style={styles.identityRow}>
+          {showThumbSkeleton ? (
+            <View style={[styles.thumb, styles.thumbSkeleton]} />
+          ) : thumb ? (
+            <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
           ) : (
-            <AppIcon name="refresh" size={18} color={c.accent} />
+            <View style={[styles.thumb, styles.thumbPlaceholder, { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder }]}>
+              <AppIcon name="category" size={isTablet ? 32 : 26} color={c.primary} weight="duotone" />
+            </View>
           )}
-        </Pressable>
-      ) : null}
-    </View>
-  );
 
-  const thumbBlock = showThumbSkeleton ? (
-    <View style={[styles.thumb, styles.thumbSkeleton]} />
-  ) : thumb ? (
-    <Image source={{ uri: thumb }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
-  ) : (
-    <View style={[styles.thumb, styles.thumbPlaceholder]}>
-      <AppIcon name="category" size={isTablet ? 36 : 28} color={c.accent} weight="duotone" />
-    </View>
-  );
+          <View style={styles.identityText}>
+            <View style={styles.badgesRow}>
+              <Text style={styles.eyebrow}>بطاقة التصنيف</Text>
+              <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} dot />
+              {category.sort_order != null ? (
+                <AppBadge label={`ترتيب POS #${numberText(category.sort_order)}`} tone="neutral" />
+              ) : null}
+            </View>
 
-  const rail = (
-    <View style={{ width: '100%', gap: spacing.md }}>
-      <View style={styles.identityRow}>
-        {thumbBlock}
-        <View style={styles.identityText}>
-          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
             <Text style={styles.name} numberOfLines={2}>
               {category.name}
             </Text>
-            <AppBadge label={isActive ? 'نشط' : 'غير نشط'} tone={badgeTone} dot />
-          </View>
-          {category.description?.trim() ? (
-            <Text style={styles.desc} numberOfLines={3}>
-              {category.description.trim()}
-            </Text>
-          ) : (
-            <Text style={styles.descMuted}>بدون وصف</Text>
-          )}
-        </View>
-      </View>
-      {actions}
-    </View>
-  );
 
-  return (
-    <PremiumHeroPanel
-      eyebrow="التصنيف"
-      title={category.name}
-      subtitle={`${numberText(productCount)} منتج في هذا التصنيف`}
-      badges={badges}
-      rail={rail}
-      compact={!isTablet}
-      edgeInset={false}
-      onBack={onBack}
-    />
+            <Text style={styles.desc} numberOfLines={2}>
+              {category.description?.trim() || `${numberText(productCount)} منتج مرتبط بهذا التصنيف في الكتالوج ونقطة البيع`}
+            </Text>
+          </View>
+
+          <View style={styles.countBlock}>
+            <Text style={styles.countCaption}>المنتجات</Text>
+            <Text numeric style={styles.countValue}>{numberText(productCount)}</Text>
+          </View>
+        </View>
+
+        {hasActions ? (
+          <View style={styles.actionsFooter}>
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              {canManage && onEdit ? (
+                <AppButton title="تعديل التصنيف" leftIcon="edit" size="sm" onPress={onEdit} />
+              ) : null}
+              {onProducts ? (
+                <AppButton
+                  title="عرض منتجات التصنيف"
+                  leftIcon="inventory-2"
+                  variant={canManage && onEdit ? 'secondary' : 'primary'}
+                  size="sm"
+                  onPress={onProducts}
+                />
+              ) : null}
+            </View>
+            {canManage && onDelete ? (
+              <AppButton title="حذف" leftIcon="delete-outline" size="sm" variant="dangerGhost" onPress={onDelete} />
+            ) : null}
+          </View>
+        ) : null}
+      </MadarSurface>
+    </View>
   );
 }
 
 function createStyles(c: ReturnType<typeof useColors>, isTablet: boolean) {
   return StyleSheet.create({
-    identityRow: { ...flexRow, alignItems: 'flex-start', gap: spacing.md },
+    container: {
+      gap: spacing.sm,
+    },
+    topNavRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    backBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    refreshBtn: {
+      ...flexRow,
+      height: 36,
+      paddingHorizontal: spacing.md,
+      gap: spacing.xs,
+      borderRadius: radius.button,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    refreshLabel: {
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+      color: c.textSecondary,
+    },
+    heroCard: {
+      gap: spacing.md,
+      borderRadius: radius.card,
+    },
+    identityRow: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
     thumb: {
-      width: isTablet ? 88 : 72,
-      height: isTablet ? 88 : 72,
-      borderRadius: radius.xl,
+      width: isTablet ? 76 : 64,
+      height: isTablet ? 76 : 64,
+      borderRadius: radius.lg,
+      flexShrink: 0,
     },
     thumbPlaceholder: {
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surfaceMuted,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
     },
     thumbSkeleton: { backgroundColor: c.surfaceMuted },
-    identityText: { flex: 1, minWidth: 0, gap: spacing.xs },
+    identityText: { flex: 1, minWidth: 200, gap: 4 },
+    badgesRow: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    eyebrow: {
+      ...textStart,
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+      color: c.accent,
+    },
     name: {
       ...textStart,
-      flex: 1,
-      fontSize: isTablet ? typography.pageTitle : typography.sectionTitle,
+      fontSize: isTablet ? typography.h3 : typography.h4,
       fontFamily: fonts.extraBold,
-      fontWeight: '800',
       color: c.text,
     },
     desc: {
       ...textStart,
       fontSize: typography.small,
-      fontFamily: fonts.regular,
+      fontFamily: fonts.medium,
       color: c.textMuted,
       lineHeight: 20,
     },
-    descMuted: {
-      ...textStart,
-      fontSize: typography.small,
-      fontFamily: fonts.regular,
-      color: c.textCaption,
-    },
-    refreshBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.lg,
+    countBlock: {
       alignItems: 'center',
-      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.md,
+      backgroundColor: c.surfaceMuted,
       borderWidth: 1,
       borderColor: c.borderSubtle,
-      backgroundColor: c.surface,
+    },
+    countCaption: {
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+      color: c.textMuted,
+    },
+    countValue: {
+      fontFamily: fonts.extraBold,
+      fontSize: typography.h3,
+      color: c.text,
+    },
+    actionsFooter: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      paddingTop: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.borderSubtle,
     },
   });
 }

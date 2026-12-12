@@ -29,7 +29,25 @@ export function CategoryFiltersSheet({ visible, filters, resultCount, onClose, o
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="تصفية التصنيفات">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="تصفية وترتيب التصنيفات"
+      size="form"
+      footer={
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppButton title="مسح الفلاتر" variant="secondary" onPress={handleClear} style={{ flex: 1 }} />
+          <AppButton
+            title="تطبيق"
+            onPress={() => {
+              onApply(draft);
+              onClose();
+            }}
+            style={{ flex: 2 }}
+          />
+        </View>
+      }
+    >
       <CategoryFiltersPanel
         filters={draft}
         onChange={setDraft}
@@ -37,17 +55,6 @@ export function CategoryFiltersSheet({ visible, filters, resultCount, onClose, o
         layout="sidebar"
         showResultCount
       />
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
-        <AppButton title="مسح الكل" variant="outline" onPress={handleClear} style={{ flex: 1 }} />
-        <AppButton
-          title="تطبيق"
-          onPress={() => {
-            onApply(draft);
-            onClose();
-          }}
-          style={{ flex: 1 }}
-        />
-      </View>
     </AppBottomSheet>
   );
 }

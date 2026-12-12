@@ -113,21 +113,19 @@ export function ProductFormScreen({ navigation, route }: { navigation: Nav; rout
       scrollRef={scrollRef}
     >
       {form.loading ? (
-        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppSkeletonFormSection />
           <AppSkeletonFormSection />
         </View>
       ) : (
-        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl, paddingTop: spacing.sm }}>
-          <ProductFormFields
-            form={form}
-            navigation={navigation}
-            contentRef={contentRef}
-            sectionRefs={sectionRefs}
-            expandedSections={expandedSections}
-            onSectionExpandedChange={onSectionExpandedChange}
-          />
-        </View>
+        <ProductFormFields
+          form={form}
+          navigation={navigation}
+          contentRef={contentRef}
+          sectionRefs={sectionRefs}
+          expandedSections={expandedSections}
+          onSectionExpandedChange={onSectionExpandedChange}
+        />
       )}
     </FormScreenLayout>
   );

@@ -7,7 +7,7 @@ import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow , FormError } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { ImagePickerField } from '@/components/forms/ImagePickerField';
-import { AppInput } from '@/components/ui';
+import { AppBadge, AppInput } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -125,21 +125,26 @@ export function CategoryFormScreen({ navigation, route }: { navigation: Nav; rou
     <FormScreenLayout
       title={isEdit ? 'تعديل تصنيف' : 'إضافة تصنيف'}
       onBack={navigation.goBack}
+      onCancel={navigation.goBack}
+      saveLabel={isEdit ? 'حفظ التغييرات' : 'إنشاء التصنيف'}
       onSave={() => void save()}
       saveLoading={submitting || loading}
       onDelete={isEdit ? () => setDeleteOpen(true) : undefined}
+      heroTitle={isEdit ? (name.trim() || 'تعديل التصنيف') : 'إضافة تصنيف جديد'}
+      heroSubtitle="تنظيم أصناف الكتالوج وتبويبات شاشة نقطة البيع والقائمة الرقمية"
+      heroBadge={<AppBadge label={active ? 'تصنيف نشط' : 'تصنيف معطل'} tone={active ? 'success' : 'warning'} dot />}
     >
-      <FormSection title="بيانات التصنيف" icon="category">
-        <ImagePickerField label="الصورة" value={image} remoteUrl={remoteImage} onChange={setImage} />
-        <AppInput label="الاسم" value={name} onChangeText={setName} />
-        <AppInput label="الوصف" value={description} onChangeText={setDescription} multiline />
-        <SwitchRow label="نشط" value={active} onValueChange={setActive} />
+      <FormSection title="بيانات التصنيف" subtitle="الاسم والوصف والصورة التوضيحية" icon="category">
+        <ImagePickerField label="صورة التصنيف" value={image} remoteUrl={remoteImage} onChange={setImage} />
+        <AppInput label="اسم التصنيف *" value={name} onChangeText={setName} placeholder="مثال: المشويات / المشروبات" />
+        <AppInput label="الوصف" value={description} onChangeText={setDescription} multiline placeholder="وصف مختصر يوضح محتوى التصنيف..." />
+        <SwitchRow label="التصنيف نشط وظاهر في نقطة البيع" value={active} onValueChange={setActive} />
         <FormError message={formError} />
       </FormSection>
       <ConfirmDialog
         visible={deleteOpen}
         title="حذف التصنيف"
-        message="هل أنت متأكد من الحذف؟"
+        message={`هل أنت متأكد من حذف التصنيف «${name}»؟`}
         loading={submitting}
         onConfirm={() => void remove()}
         onCancel={() => setDeleteOpen(false)}

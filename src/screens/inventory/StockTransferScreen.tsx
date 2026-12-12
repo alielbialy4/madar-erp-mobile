@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { inventoryAPI } from '@/api/inventory';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
@@ -15,6 +15,7 @@ import { AppBanner, ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
+import { flexRow } from '@/constants/layout';
 import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
 import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
@@ -40,6 +41,8 @@ type TransferItem = {
 export function StockTransferScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const ui = useMemo(() => createInventoryUiStyles(c), [c]);
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -241,51 +244,91 @@ export function StockTransferScreen({ navigation }: { navigation: Nav }) {
             message="في عرض الفرع يظهر مخزن الفرع الافتراضي فقط. انتقل إلى العرض الشامل للتحويل بين مخازن الفروع أو المخازن المستقلة."
           />
           {allowGlobalSwitch ? (
-            <AppButton
-              title="التبديل إلى العرض الشامل لإتمام التحويل"
-              variant="secondary"
-              onPress={() => {
-                void switchBranch(null).catch((err) => toast.error(normalizeApiError(err).message));
-              }}
-            />
+            <View style={{ alignSelf: 'flex-start' }}>
+              <AppButton
+                title="التبديل إلى العرض الشامل لإتمام التحويل"
+                variant="primary"
+                size="sm"
+                onPress={() => {
+                  void switchBranch(null).catch((err) => toast.error(normalizeApiError(err).message));
+                }}
+              />
+            </View>
           ) : null}
         </View>
       ) : null}
       <FormSection title="نطاق التحويل" subtitle="مخزن المصدر والوجهة والتكلفة التشغيلية" icon="swap-horiz">
-            {isGlobalView && branchFilterOptions.length > 2 ? (
-              <AppSelect
-                label="نطاق المصدر (الفرع)"
-                value={fromBranchKey}
-                options={branchFilterOptions}
-                onChange={(val) => {
-                  setFromBranchKey(val || '');
-                  setFromWarehouseId(null);
-                }}
-              />
-            ) : null}
-            <AppSelect label="من مخزن" value={fromWarehouseId} options={filteredFromWarehouses} onChange={setFromWarehouseId} />
-            {isGlobalView && branchFilterOptions.length > 2 ? (
-              <AppSelect
-                label="نطاق الوجهة (الفرع)"
-                value={toBranchKey}
-                options={branchFilterOptions}
-                onChange={(val) => {
-                  setToBranchKey(val || '');
-                  setToWarehouseId(null);
-                }}
-              />
-            ) : null}
-            <AppSelect label="إلى مخزن" value={toWarehouseId} options={filteredToWarehouses} onChange={setToWarehouseId} />
+        {isGlobalView && branchFilterOptions.length > 2 ? (
+          <>
+            <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <AppSelect
+                  label="نطاق المصدر (الفرع)"
+                  value={fromBranchKey}
+                  options={branchFilterOptions}
+                  onChange={(val) => {
+                    setFromBranchKey(val || '');
+                    setFromWarehouseId(null);
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppSelect label="من مخزن" value={fromWarehouseId} options={filteredFromWarehouses} onChange={setFromWarehouseId} />
+              </View>
+            </View>
+            <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <AppSelect
+                  label="نطاق الوجهة (الفرع)"
+                  value={toBranchKey}
+                  options={branchFilterOptions}
+                  onChange={(val) => {
+                    setToBranchKey(val || '');
+                    setToWarehouseId(null);
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppSelect label="إلى مخزن" value={toWarehouseId} options={filteredToWarehouses} onChange={setToWarehouseId} />
+              </View>
+            </View>
             {fromWarehouseId && toWarehouseId && fromWarehouseId === toWarehouseId ? (
               <Text style={ui.errorInline}>لا يمكن أن يكون المصدر والوجهة نفس المخزن</Text>
             ) : null}
-            <AppInput
-              label="تكلفة الشحن (اختياري)"
-              value={shippingCost}
-              onChangeText={setShippingCost}
-              keyboardType="decimal-pad"
-              placeholder="0"
-            />
+            <View style={isTablet ? { maxWidth: 320 } : undefined}>
+              <AppInput
+                label="تكلفة الشحن (اختياري)"
+                value={shippingCost}
+                onChangeText={setShippingCost}
+                keyboardType="decimal-pad"
+                placeholder="0"
+              />
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ flex: 1.2 }}>
+                <AppSelect label="من مخزن" value={fromWarehouseId} options={filteredFromWarehouses} onChange={setFromWarehouseId} />
+              </View>
+              <View style={{ flex: 1.2 }}>
+                <AppSelect label="إلى مخزن" value={toWarehouseId} options={filteredToWarehouses} onChange={setToWarehouseId} />
+              </View>
+              <View style={{ flex: 0.9 }}>
+                <AppInput
+                  label="تكلفة الشحن (اختياري)"
+                  value={shippingCost}
+                  onChangeText={setShippingCost}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                />
+              </View>
+            </View>
+            {fromWarehouseId && toWarehouseId && fromWarehouseId === toWarehouseId ? (
+              <Text style={ui.errorInline}>لا يمكن أن يكون المصدر والوجهة نفس المخزن</Text>
+            ) : null}
+          </>
+        )}
       </FormSection>
 
       <FormSection title="إضافة الأصناف" subtitle="ابحث ثم اضغط لإضافة الصنف إلى التحويل" icon="search">

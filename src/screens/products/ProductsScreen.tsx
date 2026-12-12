@@ -8,7 +8,6 @@ import { categoriesAPI } from '@/api/categories';
 import { AppScreen } from '@/components/layout';
 import { ProductsHero } from '@/components/products/ProductsHero';
 import { ProductListCard } from '@/components/products/ProductListCard';
-import { ProductFiltersPanel } from '@/components/products/ProductFiltersPanel';
 import { ProductFiltersSheet } from '@/components/products/ProductFiltersSheet';
 import { ProductsListToolbar } from '@/components/products/ProductsListToolbar';
 import { productListStats } from '@/components/products/productUtils';
@@ -21,11 +20,8 @@ import { extractArray } from '@/utils/data';
 import { hasPermission } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
 import { useColors } from '@/hooks/useColors';
-import { contentAreaRtl, sidebarAreaRtl, tabletShellRow } from '@/constants/layout';
-import {
-  PRODUCTS_FILTER_SIDEBAR_WIDTH,
-  getProductGridColumns,
-} from '@/constants/productsLayout';
+import { contentAreaRtl } from '@/constants/layout';
+import { getProductGridColumns } from '@/constants/productsLayout';
 import type { Product, Category } from '@/types/api';
 import type { ProductsStackParamList } from '@/types/navigation';
 import { spacing } from '@/constants/spacing';
@@ -174,9 +170,10 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
   );
 
   const cardVariant = isGrid ? 'grid' as const : 'compact' as const;
+  const horizontalGutter = isTablet ? spacing.xxl : spacing.lg;
 
   const listHeader = (
-    <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.xs }}>
+    <View style={{ paddingTop: spacing.md, gap: spacing.md, paddingBottom: spacing.sm }}>
       <ProductsHero
         {...heroProps}
         compact
@@ -187,7 +184,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
         filters={filters}
         onFiltersChange={setFilters}
         categories={categories}
-        onOpenFilters={isTablet ? undefined : () => setFiltersOpen(true)}
+        onOpenFilters={() => setFiltersOpen(true)}
         rawMaterialMode={isRawMaterials}
         canManage={false}
         searchPlaceholder={isRawMaterials ? 'بحث بالاسم أو الكود...' : 'بحث بالاسم أو الباركود...'}
@@ -209,11 +206,11 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
         />
       );
       if (isGrid) {
-        return <View style={{ flex: 1, paddingHorizontal: spacing.xs }}>{card}</View>;
+        return <View style={{ flex: 1, maxWidth: `${100 / gridColumns}%` }}>{card}</View>;
       }
       return card;
     },
-    [canManage, cardVariant, isGrid, navigateDetail, navigateEdit, navigateInsights],
+    [canManage, cardVariant, gridColumns, isGrid, navigateDetail, navigateEdit, navigateInsights],
   );
 
   const listBody = (
@@ -224,11 +221,14 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
       keyExtractor={(item, index) => `prod-${String(item.id)}-${index}`}
       ListHeaderComponent={listHeader}
       contentContainerStyle={{
-        paddingBottom: tabBarInset,
-        ...(isGrid ? { paddingHorizontal: spacing.md } : { paddingHorizontal: spacing.lg }),
+        width: '100%',
+        maxWidth: 1280,
+        alignSelf: 'center',
+        paddingHorizontal: horizontalGutter,
+        paddingBottom: tabBarInset + spacing.lg,
       }}
       columnWrapperStyle={isGrid ? { gap: spacing.sm, marginBottom: spacing.sm } : undefined}
-      ItemSeparatorComponent={isGrid ? undefined : () => <View style={{ height: 0 }} />}
+      ItemSeparatorComponent={isGrid ? undefined : () => <View style={{ height: spacing.xs }} />}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.accent} />
@@ -256,34 +256,6 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
         <AppLoadingState variant="skeleton" skeletonRows={8} />
       ) : error && items.length === 0 ? (
         <AppErrorState message={error} onRetry={() => void refresh()} />
-      ) : isTablet ? (
-        <View style={tabletShellRow}>
-          <View style={contentAreaRtl}>{listBody}</View>
-          <View
-            style={{
-              ...sidebarAreaRtl,
-              width: PRODUCTS_FILTER_SIDEBAR_WIDTH,
-              borderLeftWidth: 1,
-              borderLeftColor: c.borderSubtle,
-              backgroundColor: c.surface,
-            }}
-          >
-            <ScrollView
-              contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <ProductFiltersPanel
-                categories={categories}
-                filters={filters}
-                onChange={setFilters}
-                resultCount={items.length}
-                layout="sidebar"
-                rawMaterialMode={isRawMaterials}
-              />
-            </ScrollView>
-          </View>
-        </View>
       ) : (
         <>
           <View style={{ ...contentAreaRtl, flex: 1 }}>{listBody}</View>

@@ -1,21 +1,26 @@
 import React, { useEffect, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { reorderRulesAPI } from '@/api/reorderRules';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import { InventoryProductSearch } from '@/components/inventory/InventoryProductSearch';
-import { AppInput, AppSelect } from '@/components/ui';
-import { AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBadge, AppInput, AppSelect } from '@/components/ui';
+import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import type { MoreStackParamList } from '@/types/navigation';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'ReorderRuleForm'>;
 type Route = RouteProp<MoreStackParamList, 'ReorderRuleForm'>;
 
 export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; route: Route }) {
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const editId = route.params?.id;
   const toast = useToast();
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -28,7 +33,7 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
   const [productId, setProductId] = useState<number | null>(null);
   const [productName, setProductName] = useState('');
   const [threshold, setThreshold] = useState('0');
-  const [reorderTo, setReorderTo] = useState('1');
+  const [reorderTo, setReorderTo] = useState('10');
   const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -113,7 +118,7 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
 
   if (loadingRule) {
     return (
-      <FormScreenLayout title="تعديل قاعدة" onBack={navigation.goBack}>
+      <FormScreenLayout title="تعديل قاعدة إعادة الطلب" onBack={navigation.goBack}>
         <AppLoadingState />
       </FormScreenLayout>
     );
@@ -121,13 +126,29 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
 
   return (
     <FormScreenLayout
-      title={editId ? 'تعديل قاعدة' : 'قاعدة جديدة'}
+      title={editId ? 'تعديل قاعدة إعادة الطلب' : 'قاعدة إعادة طلب جديدة'}
+      subtitle="تنبيه وتوريد تلقائي عند انخفاض الرصيد"
       onBack={navigation.goBack}
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge label={editId ? 'تعديل سياسة' : 'سياسة جديدة'} tone="info" />
+        </View>
+      }
+      heroTitle={productName ? productName : 'ضبط حد إعادة الطلب'}
+      heroSubtitle="حدد الحد الأدنى للكمية الذي يفعّل التنبيه، والكمية المستهدفة لإعادة التوريد."
+      heroAmount={`\u2066${threshold || '0'} → ${reorderTo || '0'}\u2069`}
+      saveLabel={editId ? 'حفظ التعديلات' : 'حفظ القاعدة'}
       onSave={validateBeforeConfirm}
+      onCancel={navigation.goBack}
       saveLoading={submitting}
     >
+      <AppBanner
+        tone="info"
+        message="تُستخدم قواعد إعادة الطلب لتمييز الأصناف تحت الحد واقتراح كميات التوريد المناسبة."
+      />
+
       {!editId && isGlobal ? (
-        <FormSection title="الفرع" icon="store">
+        <FormSection title="نطاق الفرع" subtitle="الفرع المرتبط بقاعدة التوريد" icon="store">
           <AppSelect
             label="الفرع"
             value={branchId}
@@ -137,7 +158,12 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
           />
         </FormSection>
       ) : null}
-      <FormSection title="المنتج" icon="inventory-2">
+
+      <FormSection
+        title="الصنف المستهدف"
+        subtitle={editId ? 'الصنف المرتبط بهذه القاعدة' : 'ابحث بالاسم أو الباركود لاختيار الصنف'}
+        icon="inventory-2"
+      >
         {!editId ? (
           <InventoryProductSearch
             onSelect={(p) => {
@@ -146,17 +172,25 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
             }}
           />
         ) : null}
-        {productName ? <AppInput label="المنتج" value={productName} editable={false} /> : null}
+        {productName ? <AppInput label="المنتج المحدد" value={productName} editable={false} /> : null}
       </FormSection>
-      <FormSection title="حدود إعادة الطلب" icon="low-priority">
-        <AppInput label="حد إعادة الطلب" keyboardType="decimal-pad" value={threshold} onChangeText={setThreshold} />
-        <AppInput label="إعادة الطلب إلى" keyboardType="decimal-pad" value={reorderTo} onChangeText={setReorderTo} />
-        <SwitchRow label="القاعدة نشطة" value={isActive} onValueChange={setIsActive} />
+
+      <FormSection title="حدود الكمية وحالة التفعيل" subtitle="يجب أن تكون الكمية المستهدفة أكبر من الحد الأدنى" icon="rule">
+        <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <AppInput label="حد إعادة الطلب (الحد الأدنى) *" keyboardType="decimal-pad" value={threshold} onChangeText={setThreshold} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppInput label="إعادة الطلب إلى (الكمية المستهدفة) *" keyboardType="decimal-pad" value={reorderTo} onChangeText={setReorderTo} />
+          </View>
+        </View>
+        <SwitchRow label="تفعيل القاعدة لمتابعة الرصيد تلقائياً" value={isActive} onValueChange={setIsActive} />
       </FormSection>
+
       <ConfirmDialog
         visible={confirmVisible}
-        title="حفظ القاعدة"
-        message={`المنتج: ${productName || '—'}\nحد: ${threshold} → ${reorderTo}`}
+        title="حفظ قاعدة إعادة الطلب"
+        message={`المنتج: ${productName || '—'}\nالحد الأدنى: ${threshold} → الكمية المستهدفة: ${reorderTo}`}
         confirmLabel="حفظ"
         loading={submitting}
         onCancel={() => setConfirmVisible(false)}

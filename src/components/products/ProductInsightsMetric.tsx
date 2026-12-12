@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppBadge } from '@/components/ui';
-import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { FinancialValue } from '@/components/madar';
+import { elevation } from '@/constants/elevation';
+import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -48,11 +49,19 @@ function toneColor(c: AppColors, tone: Tone): string {
   }
 }
 
-function badgeTone(kind: MetricKind, tone: Tone): 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'default' {
-  if (kind === 'money') return 'success';
-  if (kind === 'qty') return 'info';
-  if (kind === 'percent') return tone === 'danger' ? 'danger' : 'warning';
-  return 'neutral';
+function cueColor(c: AppColors, tone: Tone): string {
+  switch (tone) {
+    case 'success':
+      return c.success;
+    case 'warning':
+      return c.warning;
+    case 'danger':
+      return c.danger;
+    case 'info':
+      return c.info;
+    default:
+      return c.accent;
+  }
 }
 
 export function ProductInsightsMetric({
@@ -68,19 +77,36 @@ export function ProductInsightsMetric({
   const styles = useMemo(() => createStyles(c, compact), [c, compact]);
   const valueColor = toneColor(c, tone);
   const unit = UNIT_LABELS[kind];
+  const numericCandidate = Number(String(value).replace(/,/g, '').trim());
+  const isPureMoneyNumber = kind === 'money' && value.trim() !== '' && Number.isFinite(numericCandidate);
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.valueRow}>
-        <Text
-          numeric={kind === 'money' || kind === 'qty' || kind === 'percent' || kind === 'count'}
-          style={[styles.value, { color: valueColor }]}
-        >
-          {value}
-        </Text>
-        {unit ? <AppBadge label={unit} tone={badgeTone(kind, tone)} /> : null}
+    <View style={[styles.card, elevation(c, 'sm')]}>
+      <View style={styles.labelRow}>
+        <View style={[styles.cue, { backgroundColor: cueColor(c, tone) }]} />
+        <Text style={styles.label} numberOfLines={2}>{label}</Text>
       </View>
+
+      {kind === 'money' ? (
+        <FinancialValue
+          amount={isPureMoneyNumber ? numericCandidate : value}
+          currency="ج.م"
+          level={compact ? 'value' : 'large'}
+          align="start"
+          tone={tone === 'success' ? 'positive' : tone === 'danger' ? 'negative' : 'default'}
+        />
+      ) : (
+        <View style={styles.valueRow}>
+          <Text
+            numeric={kind === 'qty' || kind === 'percent' || kind === 'count'}
+            style={[styles.value, { color: valueColor }]}
+          >
+            {value}
+          </Text>
+          {unit ? <Text style={styles.unitLabel}>{unit}</Text> : null}
+        </View>
+      )}
+
       {subValue ? (
         <View style={styles.subRow}>
           <Text style={styles.subLabel}>{subKind === 'money' ? 'الإجمالي' : 'ملاحظة'}</Text>
@@ -94,36 +120,55 @@ export function ProductInsightsMetric({
 function createStyles(c: ReturnType<typeof useColors>, compact?: boolean) {
   return StyleSheet.create({
     card: {
-      gap: 4,
+      gap: 6,
       padding: compact ? spacing.md : spacing.lg,
       borderRadius: radius.card,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.borderSubtle,
       minWidth: 0,
+      justifyContent: 'space-between',
+    },
+    labelRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs + 2,
+    },
+    cue: {
+      width: 3,
+      height: 13,
+      borderRadius: 2,
+      flexShrink: 0,
     },
     label: {
       ...textStart,
-      fontSize: typography.tiny,
-      fontFamily: fonts.medium,
+      flex: 1,
+      fontSize: typography.metadata,
+      fontFamily: fonts.bold,
       color: c.textMuted,
     },
     valueRow: {
       ...flexRow,
-      alignItems: 'center',
+      alignItems: 'baseline',
       flexWrap: 'wrap',
-      gap: spacing.sm,
+      gap: spacing.xs,
     },
     value: {
-      fontSize: compact ? typography.sectionTitle : 22,
+      ...textStart,
+      fontSize: compact ? typography.body + 1 : 21,
       fontFamily: fonts.extraBold,
       lineHeight: compact ? 24 : 28,
+    },
+    unitLabel: {
+      fontSize: typography.caption,
+      fontFamily: fonts.bold,
+      color: c.textMuted,
     },
     subRow: {
       ...flexRow,
       alignItems: 'center',
       gap: spacing.xs,
-      marginTop: spacing.xs,
+      marginTop: spacing.xxs,
       paddingTop: spacing.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.borderSubtle,
@@ -134,7 +179,7 @@ function createStyles(c: ReturnType<typeof useColors>, compact?: boolean) {
       color: c.textCaption,
     },
     subValue: {
-      fontSize: typography.body,
+      fontSize: typography.small,
       fontFamily: fonts.bold,
       color: c.success,
     },

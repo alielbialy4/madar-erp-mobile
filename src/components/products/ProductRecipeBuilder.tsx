@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { productsAPI } from '@/api/products';
-import { AppButton, AppDecimalValueInput, AppIcon, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDecimalValueInput, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
+import { FinancialValue, MadarSurface } from '@/components/madar';
+import { AppEmptyState } from '@/components/feedback';
 import { extractArray, extractData } from '@/utils/data';
-import { money } from '@/utils/format';
+import { money, numberText } from '@/utils/format';
+import { fonts } from '@/constants/fonts';
+import { typography } from '@/constants/typography';
 import { spacing, radius } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import {
@@ -228,24 +232,62 @@ export function ProductRecipeBuilder({
     });
   };
 
+  const resolvedTotalCost = Number(recipeCostPreview ?? estimatedTotal ?? 0);
+
   return (
     <View style={{ gap: spacing.md }}>
-      {recipeCostPreview != null || estimatedTotal != null ? (
-        <Text style={{ color: c.accent, fontWeight: '700', textAlign: appTextAlignStart }}>
-          تكلفة الوصفة التقديرية: {money(recipeCostPreview ?? estimatedTotal ?? 0)}
-          {recipeCostPreview != null && estimatedTotal != null && Math.abs(recipeCostPreview - estimatedTotal) > 0.01
-            ? ` (محسوبة: ${money(estimatedTotal)})`
-            : ''}
-        </Text>
-      ) : null}
+      <MadarSurface
+        style={{
+          ...flexRow,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: spacing.md,
+          backgroundColor: c.softPrimary,
+          borderColor: c.softPrimaryBorder,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+          <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: typography.body, textAlign: appTextAlignStart }}>
+            تكلفة الوصفة التقديرية للوحدة
+          </Text>
+          <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.caption, textAlign: appTextAlignStart }}>
+            {recipeCostPreview != null && estimatedTotal != null && Math.abs(recipeCostPreview - estimatedTotal) > 0.01
+              ? `محسوبة من أسعار الشراء الحالية (${money(estimatedTotal)})`
+              : 'مجموع تكلفة الخامات المحددة شامل نسبة الهالك المعياري'}
+          </Text>
+        </View>
+        <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
+          <FinancialValue amount={resolvedTotalCost} currency="ج.م" level="large" />
+          <AppButton
+            title="إضافة مكون"
+            leftIcon="add"
+            size="sm"
+            onPress={() => onChange([...recipes, emptyRow()])}
+          />
+        </View>
+      </MadarSurface>
 
-      <AppInput
-        label="بحث المكونات"
-        value={searchQuery}
-        onChangeText={(v) => void runSearch(v)}
-        placeholder="ابحث باسم الخامة أو اختر مباشرة من قائمة المكون أدناه..."
-      />
-      {searching ? <Text style={{ color: c.textMuted, textAlign: appTextAlignStart }}>جاري البحث...</Text> : null}
+      <MadarSurface style={{ gap: spacing.sm }}>
+        <AppInput
+          label="بحث سريع في كتالوج الخامات"
+          value={searchQuery}
+          onChangeText={(v) => void runSearch(v)}
+          placeholder="ابحث باسم الخامة لتصفية قائمة المكونات..."
+        />
+        {searching ? <Text style={{ color: c.textMuted, textAlign: appTextAlignStart }}>جاري البحث...</Text> : null}
+      </MadarSurface>
+
+      {recipes.length === 0 ? (
+        <MadarSurface>
+          <AppEmptyState
+            title="لا توجد مكونات في الوصفة بعد"
+            message="أضف الخامات ومقاديرها ليتم خصمها تلقائياً من المخزن واحتساب تكلفة الصنف."
+            ctaLabel="إضافة أول مكون"
+            onCtaPress={() => onChange([...recipes, emptyRow()])}
+          />
+        </MadarSurface>
+      ) : null}
 
       {recipes.map((row, idx) => {
         const isDup = row.ingredient_product_id ? duplicateKeys.has(recipeScopeKey(row)) : false;
@@ -264,25 +306,47 @@ export function ProductRecipeBuilder({
               gap: spacing.sm,
               borderWidth: 1,
               borderColor: isDup ? c.softDangerBorder : c.borderSubtle,
-              borderRadius: radius.lg,
+              borderRadius: radius.card,
               padding: spacing.md,
               backgroundColor: isDup ? c.softDanger : c.surface,
             }}
           >
             <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
               <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, flex: 1 }}>
-                <Text style={{ color: isDup ? c.danger : c.text, fontWeight: '700' }}>مكون رقم {idx + 1}</Text>
-                {rowCost > 0 ? (
-                  <Text numeric style={{ color: c.accent, fontSize: 12, fontWeight: '700' }}>≈ {money(rowCost)}</Text>
-                ) : null}
+                <View
+                  style={{
+                    minWidth: 28,
+                    height: 28,
+                    paddingHorizontal: 6,
+                    borderRadius: radius.sm,
+                    backgroundColor: isDup ? c.softDanger : c.softPrimary,
+                    borderWidth: 1,
+                    borderColor: isDup ? c.softDangerBorder : c.softPrimaryBorder,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text numeric style={{ color: isDup ? c.danger : c.primary, fontFamily: fonts.extraBold, fontSize: typography.caption }}>
+                    {numberText(idx + 1)}
+                  </Text>
+                </View>
+                <Text style={{ color: isDup ? c.danger : c.text, fontFamily: fonts.bold, fontSize: typography.body }}>
+                  {row.ingredient_product?.name || `مكون رقم ${numberText(idx + 1)}`}
+                </Text>
+                {isDup ? <AppBadge label="مكرر" tone="danger" dot /> : null}
               </View>
-              <AppButton
-                title="حذف"
-                leftIcon="delete-outline"
-                size="sm"
-                variant="dangerGhost"
-                onPress={() => onChange(recipes.filter((_, i) => i !== idx))}
-              />
+              <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
+                {rowCost > 0 ? (
+                  <FinancialValue amount={rowCost} currency="ج.م" level="inline" />
+                ) : null}
+                <AppButton
+                  title="حذف"
+                  leftIcon="delete-outline"
+                  size="sm"
+                  variant="dangerGhost"
+                  onPress={() => onChange(recipes.filter((_, i) => i !== idx))}
+                />
+              </View>
             </View>
             {isDup ? (
               <Text style={{ color: c.danger, fontSize: 12, textAlign: appTextAlignStart }}>مكون مكرر في نفس النطاق</Text>

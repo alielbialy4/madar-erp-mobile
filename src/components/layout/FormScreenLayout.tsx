@@ -96,7 +96,11 @@ export function FormScreenLayout({
           ]}
         >
           <View style={styles.contextCopy}>
-            {heroBadge}
+            {typeof heroBadge === 'string' ? (
+              <ProductText style={[styles.contextBadgeText, { color: c.accent }]}>{heroBadge}</ProductText>
+            ) : (
+              heroBadge
+            )}
             {heroTitle ? (
               <ProductText style={[styles.contextTitle, { color: c.text }]}>{heroTitle}</ProductText>
             ) : null}
@@ -107,7 +111,16 @@ export function FormScreenLayout({
             ) : null}
           </View>
           {heroAmount ? (
-            <ProductText numeric style={[styles.contextAmount, { color: c.text }]}>{heroAmount}</ProductText>
+            <ProductText
+              numeric={!(/[\u0600-\u06FF]/.test(heroAmount))}
+              style={[
+                styles.contextAmount,
+                /[\u0600-\u06FF]/.test(heroAmount) ? textStart : textLtr,
+                { color: c.text },
+              ]}
+            >
+              {heroAmount}
+            </ProductText>
           ) : null}
         </View>
       ) : null}
@@ -215,6 +228,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   contextCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  contextBadgeText: { ...textStart, fontFamily: fonts.bold, fontSize: typography.tiny },
   contextTitle: { ...textStart, fontFamily: fonts.bold, fontSize: typography.h4 },
   contextSubtitle: { ...textStart, fontFamily: fonts.regular, fontSize: typography.small, lineHeight: 20 },
   contextAmount: { ...textLtr, fontFamily: fonts.extraBold, fontSize: typography.metric, lineHeight: 32 },

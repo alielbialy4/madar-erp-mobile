@@ -9,7 +9,8 @@ import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppBadge } from '@/components/ui';
-import { EntityRow } from '@/components/madar';
+import { EntityRow, FinancialValue } from '@/components/madar';
+import { elevation } from '@/constants/elevation';
 import { useColors } from '@/hooks/useColors';
 import { resolveMediaUrl } from '@/utils/media';
 import { money, numberText } from '@/utils/format';
@@ -86,35 +87,111 @@ export function ProductListCard({
   }
 
   if (variant === 'grid') {
+    const resolvedPrice =
+      product.product_role === 'raw_material' &&
+      Number(prices.display) === 0 &&
+      Number(product.cost_price ?? product.avg_cost ?? 0) > 0
+        ? Number(product.cost_price ?? product.avg_cost ?? 0)
+        : Number(prices.display ?? 0);
+    const isRaw =
+      product.product_role === 'raw_material' ||
+      product.product_role === 'packaging_material' ||
+      product.product_role === 'semi_finished';
+    const wellBg =
+      badgeTone === 'danger'
+        ? c.softDanger
+        : badgeTone === 'warning'
+          ? c.softWarning
+          : badgeTone === 'info'
+            ? c.softInfo
+            : c.softPrimary;
+    const wellBorder =
+      badgeTone === 'danger'
+        ? c.softDangerBorder
+        : badgeTone === 'warning'
+          ? c.softWarningBorder
+          : badgeTone === 'info'
+            ? c.softInfoBorder
+            : c.softPrimaryBorder;
+    const wellColor =
+      badgeTone === 'danger'
+        ? c.danger
+        : badgeTone === 'warning'
+          ? c.warning
+          : badgeTone === 'info'
+            ? c.info
+            : c.primary;
+    const subtitleLabel = isRaw
+      ? product.product_role === 'packaging_material'
+        ? 'مواد تعبئة وتغليف'
+        : product.product_role === 'semi_finished'
+          ? 'نصف مُصنّع'
+          : 'خامة مخزنية'
+      : product.category?.name ?? uncategorizedLabel;
+
     return (
-      <View style={[styles.categoryCard, extra.gridCard]}>
+      <View style={[extra.gridCard, elevation(c, 'sm')]}>
         <Pressable
           onPress={onPress}
           onLongPress={handleLongPress}
           style={({ pressed }) => [extra.gridPressable, pressed && { opacity: 0.92 }]}
         >
           {thumb ? (
-            <Image source={{ uri: thumb }} style={extra.gridThumb} contentFit="cover" cachePolicy="memory-disk" />
+            <View style={extra.gridThumbWrap}>
+              <Image source={{ uri: thumb }} style={extra.gridThumb} contentFit="cover" cachePolicy="memory-disk" />
+              <View style={extra.floatingBadge}>
+                <AppBadge label={badge.label} tone={badgeTone} dot />
+              </View>
+            </View>
           ) : (
-            <View style={extra.gridThumbPlaceholder}>
-              <AppIcon name="inventory-2" size={30} color={c.accent} weight="duotone" />
+            <View style={extra.gridHeaderRow}>
+              <View style={[extra.gridIconWell, { backgroundColor: wellBg, borderColor: wellBorder }]}>
+                <AppIcon
+                  name={isRaw ? 'science' : product.inventory_mode === 'recipe_product' ? 'restaurant-menu' : 'inventory-2'}
+                  size={20}
+                  color={wellColor}
+                  weight="duotone"
+                />
+              </View>
+              <AppBadge label={badge.label} tone={badgeTone} dot />
             </View>
           )}
-          <Text style={extra.gridTitle} numberOfLines={2}>
-            {product.name}
-          </Text>
-          <Text numeric style={extra.gridPrice}>
-            {product.product_role === 'raw_material' &&
-            Number(prices.display) === 0 &&
-            Number(product.cost_price ?? product.avg_cost ?? 0) > 0
-              ? money(product.cost_price ?? product.avg_cost)
-              : money(prices.display)}
-          </Text>
-          <View style={extra.gridFooter}>
-            <AppBadge label={badge.label} tone={badgeTone} dot />
-            <Text translate={false} style={extra.gridQty}>
-              {`${availLabel}: ${numberText(qty)}`}
+
+          <View style={extra.gridCopy}>
+            <Text style={extra.gridTitle} numberOfLines={2}>
+              {product.name}
             </Text>
+            <Text style={extra.gridSub} numberOfLines={1}>
+              {subtitleLabel}
+              {product.barcode ? ` · \u2066${product.barcode}\u2069` : ''}
+            </Text>
+          </View>
+
+          <View style={extra.gridFooter}>
+            <View style={{ gap: 2 }}>
+              <FinancialValue amount={resolvedPrice} currency="ج.م" level="value" />
+              {prices.compare != null ? (
+                <Text numeric style={extra.priceCompare}>{money(prices.compare)}</Text>
+              ) : null}
+            </View>
+            <View style={extra.gridMetaRight}>
+              <View style={[extra.qtyPill, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                <Text translate={false} style={extra.gridQty}>
+                  {`${availLabel}: ${numberText(qty)}`}
+                </Text>
+              </View>
+              {canManage && onEdit ? (
+                <Pressable
+                  onPress={onEdit}
+                  hitSlop={6}
+                  style={[extra.quickIconBtn, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`تعديل ${product.name}`}
+                >
+                  <AppIcon name="edit" size={14} color={c.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
         </Pressable>
       </View>
@@ -226,55 +303,96 @@ function createExtraStyles(c: ReturnType<typeof useColors>) {
     gridCard: {
       flex: 1,
       marginBottom: 0,
-      borderRadius: radius.lg,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
       backgroundColor: c.surface,
     },
     gridPressable: {
       padding: spacing.md,
-      gap: spacing.sm,
+      gap: spacing.sm + 2,
       flex: 1,
+      justifyContent: 'space-between',
+    },
+    gridThumbWrap: {
+      position: 'relative',
+      width: '100%',
+      height: 112,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      backgroundColor: c.surfaceMuted,
     },
     gridThumb: {
       width: '100%',
-      height: 96,
-      borderRadius: radius.lg,
+      height: '100%',
     },
-    gridThumbPlaceholder: {
-      width: '100%',
-      height: 96,
-      borderRadius: radius.lg,
+    floatingBadge: {
+      position: 'absolute',
+      top: spacing.xs,
+      end: spacing.xs,
+    },
+    gridHeaderRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    gridIconWell: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surfaceMuted,
+    },
+    gridCopy: {
+      gap: 3,
     },
     gridTitle: {
       ...textStart,
-      fontSize: typography.small,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      color: c.text,
-      minHeight: 36,
-    },
-    gridPrice: {
-      ...textStart,
       fontSize: typography.body,
-      fontFamily: fonts.extraBold,
-      fontWeight: '800',
+      fontFamily: fonts.bold,
       color: c.text,
-      writingDirection: appWritingDirection,
+      lineHeight: 22,
+    },
+    gridSub: {
+      ...textStart,
+      fontSize: typography.caption,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
     },
     gridFooter: {
       ...flexRow,
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xs,
+      paddingTop: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.borderSubtle,
+    },
+    gridMetaRight: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xxs + 2,
+    },
+    qtyPill: {
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+    },
+    quickIconBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     gridQty: {
-      fontSize: typography.tiny,
-      fontFamily: fonts.medium,
-      color: c.textMuted,
+      fontSize: typography.caption,
+      fontFamily: fonts.bold,
+      color: c.textSecondary,
       writingDirection: appWritingDirection,
     },
   });

@@ -33,12 +33,21 @@ type Props<T extends Record<string, unknown>> = {
   headerRight?: React.ReactNode;
   badge?: (item: T) => { label: string; tone?: 'default' | 'success' | 'warning' | 'danger' | 'info' } | undefined;
   heroTitle?: (item: T) => string;
+  heroSubtitle?: (item: T) => string | undefined;
   heroAmount?: (item: T) => string | undefined;
   actions?: (item: T, refresh: () => void) => React.ReactNode;
   children?: (item: T, actions: { refresh: () => void }) => React.ReactNode;
   embedded?: boolean;
   hideIdentityCard?: boolean;
 };
+
+function isolateAsciiCode(val: string): string {
+  const trimmed = val.trim();
+  if (/^[A-Za-z0-9#/_.:-]+$/.test(trimmed)) {
+    return `\u2066${trimmed}\u2069`;
+  }
+  return val;
+}
 
 export function DetailScreenLayout<T extends Record<string, unknown>>({
   title,
@@ -49,6 +58,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
   headerRight,
   badge,
   heroTitle,
+  heroSubtitle,
   heroAmount,
   actions,
   children,
@@ -60,7 +70,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
   const tablet = isProductTablet(getProductLayoutTier(width));
   const tabInset = useTabBarBottomInset(spacing.xxl);
   const { data, loading, error, refresh, refreshing } = useAsyncResource<T>(loader);
-  const allSections = (sections ?? (fields && fields.length > 0 ? [{ title: 'البيانات', fields }] : [])).filter(
+  const allSections = (sections ?? (fields && fields.length > 0 ? [{ title: 'البيانات الأساسية', fields }] : [])).filter(
     (s) => s.fields.length > 0,
   );
   const actionContent = data ? actions?.(data, refresh) : null;
@@ -70,7 +80,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
       {loading && !data ? <AppSkeletonDetailHero /> : null}
       {error && !data ? <AppErrorState message={error} onRetry={refresh} /> : null}
       {data ? (
-        <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 980 : undefined }]}>
+        <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 1080 : undefined }]}>
           {!hideIdentityCard ? (
             <View
               style={[
@@ -83,16 +93,34 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
                 <View style={styles.identityCopy}>
                   {badge?.(data) ? (
                     <View style={styles.badgeSlot}>
-                      <AppBadge {...badge(data)!} />
+                      <AppBadge {...badge(data)!} dot />
                     </View>
                   ) : null}
                   <AppText style={[styles.identityTitle, { color: c.text }]}>
-                    {heroTitle?.(data) ?? asText(data.name ?? data.invoice_number ?? data.id)}
+                    {isolateAsciiCode(heroTitle?.(data) ?? asText(data.name ?? data.invoice_number ?? data.id))}
                   </AppText>
+                  {heroSubtitle?.(data) ? (
+                    <AppText style={[styles.identitySubtitle, { color: c.textMuted }]}>
+                      {heroSubtitle(data)}
+                    </AppText>
+                  ) : null}
                 </View>
-                {heroAmount?.(data) ? (
-                  <AppText numeric style={[styles.primaryValue, { color: c.text }]}>{heroAmount(data)}</AppText>
-                ) : null}
+                {heroAmount?.(data) ? (() => {
+                  const amt = heroAmount(data)!;
+                  const hasArabic = /[\u0600-\u06FF]/.test(amt);
+                  return (
+                    <AppText
+                      numeric={!hasArabic}
+                      style={[
+                        styles.primaryValue,
+                        hasArabic ? textStart : textLtr,
+                        { color: c.text },
+                      ]}
+                    >
+                      {amt}
+                    </AppText>
+                  );
+                })() : null}
               </View>
               {actionContent ? (
                 <View style={[styles.actions, { borderTopColor: c.borderSubtle }]}>{actionContent}</View>
@@ -100,39 +128,69 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
             </View>
           ) : null}
 
-          {allSections.map((section) => (
-            <View
-              key={section.title}
-              style={[
-                styles.section,
-                { backgroundColor: c.surface, borderColor: c.borderSubtle },
-                elevation(c, 'sm'),
-              ]}
-            >
-              <View style={[styles.sectionHeader, { borderBottomColor: c.borderSubtle }]}>
-                <AppText style={[styles.sectionTitle, { color: c.text }]}>{section.title}</AppText>
-              </View>
-              <View>
-                {section.fields.map((field, index) => (
-                  <View
-                    key={field.label}
-                    style={[
-                      styles.fieldRow,
-                      index < section.fields.length - 1 && {
-                        borderBottomColor: c.borderSubtle,
-                        borderBottomWidth: 1,
-                      },
-                    ]}
-                  >
-                    <AppText style={[styles.fieldLabel, { color: c.textMuted }]}>{field.label}</AppText>
-                    <AppText numeric={field.ltr} align="end" style={[styles.fieldValue, { color: c.text }]}>
-                      {field.ltr ? `\u2066${asText(field.value(data))}\u2069` : asText(field.value(data))}
-                    </AppText>
+          {allSections.map((section) => {
+            const useTwoCol = tablet && !embedded && section.fields.length >= 4;
+            return (
+              <View
+                key={section.title}
+                style={[
+                  styles.section,
+                  { backgroundColor: c.surface, borderColor: c.borderSubtle },
+                  elevation(c, 'sm'),
+                ]}
+              >
+                <View style={[styles.sectionHeader, { borderBottomColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
+                  <AppText style={[styles.sectionTitle, { color: c.text }]}>{section.title}</AppText>
+                </View>
+                {useTwoCol ? (
+                  <View style={styles.fieldGrid}>
+                    {section.fields.map((field) => {
+                      const rawVal = asText(field.value(data));
+                      const displayVal = field.ltr ? `\u2066${rawVal}\u2069` : isolateAsciiCode(rawVal);
+                      return (
+                        <View
+                          key={field.label}
+                          style={[
+                            styles.fieldGridCell,
+                            { borderColor: c.borderSubtle },
+                          ]}
+                        >
+                          <AppText style={[styles.fieldGridLabel, { color: c.textMuted }]}>{field.label}</AppText>
+                          <AppText numeric={field.ltr} style={[styles.fieldGridValue, { color: c.text }]} numberOfLines={2}>
+                            {displayVal}
+                          </AppText>
+                        </View>
+                      );
+                    })}
                   </View>
-                ))}
+                ) : (
+                  <View>
+                    {section.fields.map((field, index) => {
+                      const rawVal = asText(field.value(data));
+                      const displayVal = field.ltr ? `\u2066${rawVal}\u2069` : isolateAsciiCode(rawVal);
+                      return (
+                        <View
+                          key={field.label}
+                          style={[
+                            styles.fieldRow,
+                            index < section.fields.length - 1 && {
+                              borderBottomColor: c.borderSubtle,
+                              borderBottomWidth: 1,
+                            },
+                          ]}
+                        >
+                          <AppText style={[styles.fieldLabel, { color: c.textMuted }]}>{field.label}</AppText>
+                          <AppText numeric={field.ltr} align="end" style={[styles.fieldValue, { color: c.text }]}>
+                            {displayVal}
+                          </AppText>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
-            </View>
-          ))}
+            );
+          })}
 
           {children?.(data, { refresh })}
         </View>
@@ -179,6 +237,12 @@ const styles = StyleSheet.create({
     fontSize: typography.pageTitle,
     lineHeight: 30,
   },
+  identitySubtitle: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.small,
+    lineHeight: 20,
+  },
   primaryValue: {
     ...textLtr,
     fontFamily: fonts.extraBold,
@@ -209,6 +273,29 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontWeight: '700',
     fontSize: typography.cardTitle,
+  },
+  fieldGrid: {
+    ...flexRow,
+    flexWrap: 'wrap',
+  },
+  fieldGridCell: {
+    width: '50%',
+    flexGrow: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  fieldGridLabel: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.tiny,
+  },
+  fieldGridValue: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
   },
   fieldRow: {
     ...flexRow,

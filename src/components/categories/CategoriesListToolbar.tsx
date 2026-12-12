@@ -1,12 +1,13 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { AppSearchField, AppChip, AppIcon } from '@/components/ui';
+import React from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppButton, AppChip, AppSearchField } from '@/components/ui';
+import { MadarSurface } from '@/components/madar';
 import { flexRow } from '@/constants/layout';
-import { spacing, radius } from '@/constants/spacing';
-import { useColors } from '@/hooks/useColors';
+import { spacing } from '@/constants/spacing';
+import { numberText } from '@/utils/format';
 import {
+  EMPTY_CATEGORY_FILTERS,
   countActiveCategoryFilters,
-  getActiveCategoryFilterChips,
   type CategoryListFilters,
 } from '@/constants/categoriesLayout';
 
@@ -27,87 +28,81 @@ export function CategoriesListToolbar({
   filters,
   onFiltersChange,
   onOpenFilters,
-  canManage,
-  onAdd,
   searchPlaceholder = 'بحث باسم التصنيف...',
 }: Props) {
-  const c = useColors();
+  const { width } = useWindowDimensions();
+  const tablet = width >= 900;
   const activeCount = countActiveCategoryFilters(filters);
-  const chips = useMemo(() => getActiveCategoryFilterChips(filters), [filters]);
+
+  const clearAll = () => {
+    onQueryChange('');
+    onFiltersChange({ ...EMPTY_CATEGORY_FILTERS });
+  };
 
   return (
-    <View style={{ gap: spacing.sm }}>
-      <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+    <MadarSurface style={styles.commandCard}>
+      <View style={tablet ? styles.rowTablet : styles.rowPhone}>
+        <View style={tablet ? styles.searchTablet : styles.searchPhone}>
           <AppSearchField value={query} onChangeText={onQueryChange} placeholder={searchPlaceholder} compact />
         </View>
-        {onOpenFilters ? (
-          <Pressable
-            onPress={onOpenFilters}
-            style={{
-              ...flexRow,
-              alignItems: 'center',
-              gap: spacing.xs,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-              borderRadius: radius.xl,
-              borderWidth: 1,
-              borderColor: activeCount > 0 ? c.accentBorder : c.borderSubtle,
-              backgroundColor: activeCount > 0 ? c.softPrimary : c.surface,
-              minHeight: 44,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="فتح الفلاتر"
-          >
-            <AppIcon name="tune" size={20} color={activeCount > 0 ? c.accent : c.textMuted} />
-            {activeCount > 0 ? (
-              <View
-                style={{
-                  minWidth: 18,
-                  height: 18,
-                  borderRadius: 9,
-                  backgroundColor: c.accent,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 4,
-                }}
-              >
-                <AppIcon name="filter-list" size={12} color={c.primaryForeground} weight="bold" />
-              </View>
-            ) : null}
-          </Pressable>
-        ) : null}
-        {canManage && onAdd ? (
-          <Pressable
-            onPress={onAdd}
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: radius.xl,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: c.primary,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="إضافة تصنيف"
-          >
-            <AppIcon name="add" size={22} color={c.primaryForeground} weight="bold" />
-          </Pressable>
-        ) : null}
-      </View>
-      {chips.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-          {chips.map((chip) => (
-            <AppChip
-              key={chip.key}
-              label={chip.label}
-              active
-              onPress={() => onFiltersChange(chip.clear(filters))}
-              icon={<AppIcon name="close" size={13} color={c.accent} weight="bold" />}
+
+        <View style={styles.chipsCluster}>
+          <AppChip
+            label="الكل"
+            active={filters.status === 'all'}
+            onPress={() => onFiltersChange({ ...filters, status: 'all' })}
+          />
+          <AppChip
+            label="نشط"
+            active={filters.status === 'active'}
+            onPress={() => onFiltersChange({ ...filters, status: 'active' })}
+          />
+          <AppChip
+            label="غير نشط"
+            active={filters.status === 'inactive'}
+            onPress={() => onFiltersChange({ ...filters, status: 'inactive' })}
+          />
+          {onOpenFilters ? (
+            <AppButton
+              title={activeCount > 0 ? `الترتيب والفلاتر (${numberText(activeCount)})` : 'الترتيب والفلاتر'}
+              size="sm"
+              leftIcon="filter-list"
+              variant={activeCount > 0 ? 'primary' : 'secondary'}
+              onPress={onOpenFilters}
             />
-          ))}
-        </ScrollView>
-      ) : null}
-    </View>
+          ) : null}
+          {activeCount > 0 || query.trim() ? (
+            <AppButton title="مسح" size="sm" variant="ghost" onPress={clearAll} />
+          ) : null}
+        </View>
+      </View>
+    </MadarSurface>
   );
 }
+
+const styles = StyleSheet.create({
+  commandCard: {
+    gap: spacing.sm,
+  },
+  rowTablet: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  rowPhone: {
+    gap: spacing.sm,
+  },
+  searchTablet: {
+    flex: 1,
+    minWidth: 220,
+  },
+  searchPhone: {
+    width: '100%',
+  },
+  chipsCluster: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+});

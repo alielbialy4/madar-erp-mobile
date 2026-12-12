@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppDateRangePicker } from '@/components/ui/AppDateRangePicker';
-import { AppChip } from '@/components/ui';
-import { DashboardSection } from '@/components/dashboard/DashboardSection';
+import { AppBadge, AppChip } from '@/components/ui';
+import { MadarSurface } from '@/components/madar';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -11,7 +11,6 @@ import { useColors } from '@/hooks/useColors';
 import {
   RANGE_PRESETS,
   detectActivePreset,
-  formatShortDate,
   rangeDaysBadge,
 } from './productInsightsUtils';
 import { Text } from '@/components/ui/AppText';
@@ -25,21 +24,21 @@ type Props = {
   onPresetSelect: (days: number) => void;
 };
 
-export function ProductInsightsRangeCard({ range, appliedRange, onRangeChange, onPresetSelect }: Props) {
+export function ProductInsightsRangeCard({ range, onRangeChange, onPresetSelect }: Props) {
   const c = useColors();
-  const styles = useMemo(() => createStyles(c), [c]);
-
+  const { width } = useWindowDimensions();
+  const tablet = width >= 900;
   const activePreset = useMemo(() => detectActivePreset(range.from, range.to), [range.from, range.to]);
   const daysBadge = rangeDaysBadge(range.from, range.to);
 
-  const appliedLabel = appliedRange
-    ? `${formatShortDate(appliedRange.from)} → ${formatShortDate(appliedRange.to)}`
-    : null;
-
   return (
-    <DashboardSection title="الفترة" icon="calendar" iconTone="info" badge={daysBadge} badgeTone="neutral">
-      <View style={styles.body}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetsRow}>
+    <MadarSurface style={styles.card}>
+      <View style={styles.headerRow}>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: c.text }]}>نطاق التحليل الزمني</Text>
+          {daysBadge ? <AppBadge label={daysBadge} tone="info" /> : null}
+        </View>
+        <View style={styles.presetsRow}>
           {RANGE_PRESETS.map((preset) => (
             <AppChip
               key={preset.days}
@@ -48,10 +47,11 @@ export function ProductInsightsRangeCard({ range, appliedRange, onRangeChange, o
               onPress={() => onPresetSelect(preset.days)}
             />
           ))}
-        </ScrollView>
+        </View>
+      </View>
 
+      <View style={tablet ? { maxWidth: 460 } : undefined}>
         <AppDateRangePicker
-          title="تخصيص الفترة"
           fromDate={range.from}
           toDate={range.to}
           onChangeFrom={(from) => onRangeChange('from', from)}
@@ -61,26 +61,35 @@ export function ProductInsightsRangeCard({ range, appliedRange, onRangeChange, o
             onRangeChange('to', to);
           }}
         />
-
-        {appliedLabel ? <Text style={styles.applied}>{appliedLabel}</Text> : null}
       </View>
-    </DashboardSection>
+    </MadarSurface>
   );
 }
 
-function createStyles(c: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    body: { gap: spacing.md },
-    presetsRow: {
-      ...flexRow,
-      gap: spacing.sm,
-      paddingVertical: spacing.xs,
-    },
-    applied: {
-      ...textStart,
-      fontSize: typography.tiny,
-      fontFamily: fonts.medium,
-      color: c.textMuted,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  card: {
+    gap: spacing.sm,
+  },
+  headerRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  titleRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  title: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  presetsRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+});

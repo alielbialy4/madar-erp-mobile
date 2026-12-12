@@ -42,7 +42,26 @@ export function ProductFiltersSheet({
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} title="تصفية المنتجات">
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={rawMaterialMode ? 'تصفية المواد الخام' : 'تصفية المنتجات'}
+      subtitle="حدد التصنيف وحالة المخزون والترتيب المطلوب"
+      size="form"
+      footer={
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppButton title="مسح الفلاتر" variant="secondary" onPress={handleClear} style={{ flex: 1 }} />
+          <AppButton
+            title="تطبيق الفلاتر"
+            onPress={() => {
+              onApply(draft);
+              onClose();
+            }}
+            style={{ flex: 2 }}
+          />
+        </View>
+      }
+    >
       <ProductFiltersPanel
         categories={categories}
         filters={draft}
@@ -52,17 +71,6 @@ export function ProductFiltersSheet({
         rawMaterialMode={rawMaterialMode}
         showResultCount
       />
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
-        <AppButton title="مسح الكل" variant="outline" onPress={handleClear} style={{ flex: 1 }} />
-        <AppButton
-          title="تطبيق"
-          onPress={() => {
-            onApply(draft);
-            onClose();
-          }}
-          style={{ flex: 1 }}
-        />
-      </View>
     </AppBottomSheet>
   );
 }

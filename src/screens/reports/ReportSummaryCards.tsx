@@ -55,14 +55,19 @@ function extractComparisonDelta(
   key: string,
 ): { label: string; up: boolean } | undefined {
   if (!comparison || typeof comparison !== 'object') return undefined;
+  const deltaPercentages = comparison.deltas_pct as Record<string, unknown> | undefined;
   const metricsMap =
     (comparison.metrics as Record<string, unknown> | undefined) ??
     (comparison.deltas as Record<string, unknown> | undefined) ??
     comparison;
   const item = metricsMap?.[key];
-  if (!item || typeof item !== 'object') return undefined;
-  const obj = item as Record<string, unknown>;
-  const pct = obj.pct_change ?? obj.delta_pct ?? obj.percent_change ?? obj.change_pct;
+  const obj = item && typeof item === 'object' ? (item as Record<string, unknown>) : undefined;
+  const pct =
+    deltaPercentages?.[key] ??
+    obj?.pct_change ??
+    obj?.delta_pct ??
+    obj?.percent_change ??
+    obj?.change_pct;
   if (pct === null || pct === undefined || !Number.isFinite(Number(pct))) return undefined;
   const n = Math.round(Number(pct) * 10) / 10;
   const sign = n > 0 ? '+' : n < 0 ? '-' : '';

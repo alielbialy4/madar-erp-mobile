@@ -93,6 +93,71 @@ function computeGiftCardStatus(row: Record<string, unknown>): string {
   return 'active';
 }
 
+function refundsWithChannelDifference(payload: unknown): Record<string, unknown>[] {
+  return reportRows(payload, ['refunds', 'items', 'data'])
+    .map((row) => {
+      const total = Number(row.total ?? 0);
+      const cash = Number(row.cash_refund_amount ?? 0);
+      const nonCash = Number(row.card_refund_amount ?? 0);
+      return {
+        ...row,
+        channel_difference: Math.round((total - cash - nonCash) * 100) / 100,
+      };
+    })
+    .filter((row) => Math.abs(Number(row.channel_difference ?? 0)) > 0.01);
+}
+
+function refundChannelWarning(payload: unknown): string | null {
+  const summary = reportSummary(payload);
+  if (
+    !('total_refunds' in summary) ||
+    !('total_cash_refunds' in summary) ||
+    !('total_card_refunds' in summary)
+  ) {
+    return null;
+  }
+
+  const total = Number(summary.total_refunds ?? 0);
+  const cash = Number(summary.total_cash_refunds ?? 0);
+  const nonCash = Number(summary.total_card_refunds ?? 0);
+  const summaryDifference = Math.round((total - cash - nonCash) * 100) / 100;
+  const data = extractData<Record<string, unknown>>(payload as never);
+  const pagination = (data?.pagination as Record<string, unknown> | undefined) ?? {};
+  const rows = reportRows(payload, ['refunds', 'items', 'data']);
+  const totalRows = Number(pagination.total ?? NaN);
+  const detailDifference = Number.isFinite(totalRows) && totalRows <= rows.length
+    ? Math.round(
+        rows.reduce(
+          (sum, row) =>
+            sum +
+            Number(row.total ?? 0) -
+            Number(row.cash_refund_amount ?? 0) -
+            Number(row.card_refund_amount ?? 0),
+          0,
+        ) * 100,
+      ) / 100
+    : null;
+  const channelsDoNotReconcile = Math.abs(summaryDifference) > 0.01;
+  const detailsDifferFromSummary =
+    detailDifference !== null && Math.abs(detailDifference - summaryDifference) > 0.01;
+
+  if (!channelsDoNotReconcile && !detailsDifferFromSummary) return null;
+
+  const formatAmount = (amount: number) =>
+    Math.abs(amount).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  const summaryNote = channelsDoNotReconcile
+    ? `يختلف إجمالي القنوات النقدية والبطاقات/البنكية عن إجمالي المرتجعات بمقدار ${formatAmount(summaryDifference)} ج.م.`
+    : '';
+  const detailNote = detailsDifferFromSummary && detailDifference !== null
+    ? `وفارق صفوف التفاصيل ${formatAmount(detailDifference)} ج.م.`
+    : '';
+
+  return `تنبيه مطابقة الاسترداد: ${summaryNote}${summaryNote && detailNote ? ' ' : ''}${detailNote}`;
+}
+
 const BLOCKER_LABELS_AR: Record<string, string> = {
   OPEN_SHIFT_BLOCKER: 'توجد وردية مفتوحة حالياً',
   PHYSICAL_REGISTER_PLAN_REQUIRED: 'يتطلب إعداد أجهزة الكاشير الفعلية',
@@ -535,6 +600,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     exportEndpoint: '/reports/refunds',
     exportFormats: ['xlsx', 'csv', 'pdf'],
     chart: { sectionId: 'daily', labelKey: 'date', valueKey: 'total', valueFormat: 'money' },
+    extractBanner: refundChannelWarning,
     metrics: [
       { key: 'total_refunds', label: 'إجمالي المرتجعات', format: 'money', tone: 'danger' },
       { key: 'total_count', label: 'عدد المرتجعات', format: 'number', tone: 'info' },
@@ -573,6 +639,19 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
           { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
           { key: 'quantity', label: 'الكمية', format: 'number' },
           { key: 'total', label: 'المبلغ', format: 'money' },
+        ],
+      },
+      {
+        id: 'channel-differences',
+        title: 'مرتجعات بفروق في قنوات الاسترداد',
+        extractRows: refundsWithChannelDifference,
+        drillDown: (row) => (row.sale_id ? { screen: 'SaleDetail', params: { id: Number(row.sale_id) } } : null),
+        fields: [
+          { key: 'invoice_number', label: 'الفاتورة', format: 'text', primary: true },
+          { key: 'total', label: 'إجمالي المرتجع', format: 'money' },
+          { key: 'cash_refund_amount', label: 'نقدي', format: 'money' },
+          { key: 'card_refund_amount', label: 'غير نقدي', format: 'money' },
+          { key: 'channel_difference', label: 'فرق القنوات', format: 'money' },
         ],
       },
       {

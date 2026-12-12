@@ -458,7 +458,7 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
             label="بحث"
             value={draft.search}
             onChangeText={(search) => patch({ search })}
-            placeholder="اسم أو باركود"
+            placeholder={definition.searchPlaceholder ?? 'اسم أو باركود'}
           />
         ) : null}
 

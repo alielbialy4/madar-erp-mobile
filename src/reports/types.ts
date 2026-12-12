@@ -176,6 +176,7 @@ export type ReportDefinition = {
   useFinancialTabApi?: boolean;
   useAggregates?: boolean;
   filters: ReportFilterKey[];
+  searchPlaceholder?: string;
   metrics: ReportMetric[];
   sections: ReportRowSection[];
   paginated?: boolean;

@@ -1395,6 +1395,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     permission: 'view_reports',
     apiMethod: 'customerAging',
     filters: ['branch', 'search'],
+    searchPlaceholder: 'customers.list.filter.searchPlaceholder',
     clientFilter: true,
     extractBanner: (p) => {
       const s = reportSummary(p);

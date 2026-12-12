@@ -1436,13 +1436,11 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     permission: 'view_reports',
     apiMethod: 'supplierAging',
     filters: ['branch', 'search'],
+    searchPlaceholder: 'suppliers.list.searchPlaceholder',
     clientFilter: true,
-    extractBanner: (p) => {
-      const s = reportSummary(p);
-      return typeof s.note_ar === 'string' && s.note_ar.trim() ? s.note_ar.trim() : null;
-    },
+    extractBanner: () => 'reports.supplierAging.creditNote',
     metrics: [
-      { key: 'total_balance', label: 'إجمالي المستحق', format: 'money', tone: 'danger' },
+      { key: 'total_balance', label: 'reports.supplierAging.openInvoiceBalance', format: 'money', tone: 'danger' },
       { key: 'total_suppliers', label: 'عدد الموردين', format: 'number', tone: 'info' },
       { key: 'current', label: '0 - 30 يوم', format: 'money', tone: 'primary' },
       { key: 'days_30', label: '31 - 60 يوم', format: 'money', tone: 'warning' },
@@ -1459,7 +1457,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         fields: [
           { key: 'name', label: 'المورد', format: 'text', primary: true },
           { key: 'phone', label: 'الهاتف', format: 'text' },
-          { key: 'balance', label: 'الرصيد المستحق', format: 'money' },
+          { key: 'balance', label: 'reports.supplierAging.openInvoiceBalance', format: 'money' },
           { key: 'total_purchases', label: 'إجمالي المشتريات', format: 'money' },
           { key: 'total_paid', label: 'إجمالي المدفوع', format: 'money' },
           { key: 'days', label: 'الأيام', format: 'number' },

@@ -30,7 +30,7 @@ Registered route families are composed by `MainTabs`, `POSStack`, `ProductsStack
 | Employees and payroll | Partial — employee profile, today attendance, saved attendance detail, adjustment form, payroll create/list/detail, self/team commissions, multi-role user form, role catalog and matrix reviewed | Employee create and branch assignment variations, more access filters and additional payroll states |
 | Reports and intelligence | Partial — Reports Center, Sales Dashboard, Sales by Product, Sales Product Detail, Sales by Category, Sales Category Detail, sales and purchase return reports, Tax, Installment, Hourly Sales, Customer Receivables Aging, inventory valuation/movements/expiry/low-stock/count, raw-material report tabs, all recipe report tabs, warehouse utilization, product variants, Treasury, Expense Details, P&L, Budget vs Actual, all 20 unified financial report tabs, saved overview preset, partner performance, Sales Goals, and saved-reports list reviewed | Continue the remaining report catalog and validate less-used filters/drill-downs |
 | Settings and administration | Partial — settings hub, account/profile, branch selector/list, QA branch detail/POS settings/register devices and multi-register readiness/cutover, branch edit/create forms, system users, role catalog and permission matrix, sync, sales channels, activity log, printer setup/diagnostics and import/export inspected read-only | Review remaining advanced branch administration states |
-| Authentication and notifications | Partial — notification inbox and sign-in screen reviewed; supported internal action links now route in mobile; one old sale notification points to a missing QA invoice; unread count remains 6 | Inspect other supported notification targets using already-read entries only; preserve unread state |
+| Authentication and notifications | Partial — notification inbox and sign-in screen reviewed; supported internal action links now route in mobile; two already-read sale notices point to missing QA invoices; unread count remains 6 | Inspect other supported notification targets using already-read entries only; preserve unread state |
 
 ## Completed in this pass
 
@@ -105,6 +105,11 @@ Registered route families are composed by `MainTabs`, `POSStack`, `ProductsStack
 - Live-verified from an already-read sale notice: the mobile row now opens the mapped sale-detail screen and its Back action returns to Notifications. This older QA notice's target currently returns “فاتورة البيع غير موجودة”; no read status was changed, and the inbox remained at 30 total, 6 unread, 24 read. Treat this as a stale/missing QA target rather than evidence to mutate or recreate business data.
 - Opened the sign-in screen in a separate `127.0.0.1` origin so the active Chrome QA session stayed authenticated. The tenant field was prefilled by the local environment; email/password remained blank, and no sign-in was attempted. Closed the isolated tab and retained QA POS Main in the main app.
 - `npm run typecheck` passed after the mobile routing changes. No automated tests, financial actions, uploads, exports, sync actions, or QA-data changes were performed.
+
+## Continuation — already-read notification follow-up (2026-12-13)
+
+- Opened a second already-read sale notice for 171.00 EGP. Its internal action link routed to Sale Detail and returned “فاتورة البيع غير موجودة”; Back returned to Notifications. Together with the first already-read notice, two old sale targets are missing in the QA dataset.
+- Confirmed the inbox still shows 30 total, 6 unread and 24 read. The two low-stock alerts remain unread and were left untouched. No backend/Web changes or business-data mutations were made.
 
 ## Continuation — customer aging filter polish (2026-12-13)
 

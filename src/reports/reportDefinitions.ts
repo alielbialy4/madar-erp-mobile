@@ -1468,10 +1468,10 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
           { key: 'invoice_number', label: 'الفاتورة', format: 'text' },
           { key: 'customer_name', label: 'العميل', format: 'text' },
           { key: 'branch_name', label: 'الفرع', format: 'text' },
-          { key: 'discount_amount', label: 'قيمة الخصم', format: 'money' },
+          { key: 'discount_applied', label: 'قيمة الخصم', format: 'money' },
           { key: 'sale_total', label: 'قيمة الفاتورة', format: 'money' },
-          { key: 'reversal_status', label: 'الحالة', format: 'badge' },
-          { key: 'used_at', label: 'التاريخ', format: 'date' },
+          { key: 'usage_status', label: 'الحالة', format: 'badge' },
+          { key: 'applied_at', label: 'التاريخ', format: 'date' },
         ],
       },
       {

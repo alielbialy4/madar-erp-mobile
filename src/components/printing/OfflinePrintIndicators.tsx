@@ -47,12 +47,19 @@ export function OfflinePrintIndicators({ compact }: { compact?: boolean }) {
       ]}
     >
       <View style={styles.pillRow}>
-        <AppIcon
-          name={showOffline ? 'cloud-off' : 'print'}
-          size={15}
-          color={hasError ? c.danger : c.warning}
-          weight="duotone"
-        />
+        <View
+          style={[
+            styles.iconWell,
+            { backgroundColor: hasError ? c.solidDanger : c.solidWarning },
+          ]}
+        >
+          <AppIcon
+            name={showOffline ? 'cloud-off' : 'print'}
+            size={14}
+            color={c.primaryForeground}
+            weight="bold"
+          />
+        </View>
         {showOffline ? (
           <Text style={[styles.line, { color: c.warning }, textStart]} numberOfLines={1}>
             غير متصل — وضع نقطة البيع المحلي نشط
@@ -85,12 +92,13 @@ export function OfflinePrintIndicators({ compact }: { compact?: boolean }) {
 const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: spacing.xs + 2,
     borderBottomWidth: 1,
   },
   compact: {
-    marginTop: spacing.xs,
-    borderRadius: radius.md,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    borderRadius: radius.lg,
     borderWidth: 1,
   },
   pillRow: {
@@ -98,6 +106,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  iconWell: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   line: {
     fontSize: typography.caption,

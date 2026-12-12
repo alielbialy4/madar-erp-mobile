@@ -46,7 +46,7 @@ export function PosOnlineChip({ compact }: { compact?: boolean }) {
   const styles = useMemo(() => createChipStyles(c), [c]);
   return (
     <View style={[styles.chip, isOnline ? styles.chipOnline : styles.chipOffline, compact && styles.chipCompact]}>
-      <View style={[styles.dot, { backgroundColor: isOnline ? c.success : c.danger }]} />
+      <View style={[styles.dot, { backgroundColor: isOnline ? c.onDarkSuccess : c.onDarkDanger }]} />
       <Text style={[styles.chipText, isOnline ? styles.chipTextOnline : styles.chipTextOffline]}>
         {isOnline ? 'متصل' : 'غير متصل'}
       </Text>
@@ -61,8 +61,8 @@ export function PosShiftChip({ active, label }: { active: boolean; label: string
     <View style={[styles.chip, active ? styles.chipShiftOpen : styles.chipShiftClosed]}>
       <AppIcon
         name={active ? 'check-circle' : 'schedule'}
-        size={14}
-        color={active ? c.success : c.warning}
+        size={13}
+        color={active ? c.onDarkSuccess : c.onDarkWarning}
         weight="fill"
       />
       <Text style={[styles.chipText, active ? styles.chipTextShiftOpen : styles.chipTextShiftClosed]} numberOfLines={1}>
@@ -79,23 +79,23 @@ function createChipStyles(c: AppColors) {
       alignItems: 'center',
       gap: 5,
       paddingHorizontal: spacing.sm,
-      paddingVertical: 5,
-      borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      backgroundColor: c.surface,
-      maxWidth: 140,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      backgroundColor: c.surfaceHeaderControlBg,
+      maxWidth: 150,
     },
-    chipCompact: { paddingHorizontal: 7, paddingVertical: 4 },
-    chipOnline: { borderColor: c.softSuccessBorder, backgroundColor: c.softSuccess },
-    chipOffline: { borderColor: c.softDangerBorder, backgroundColor: c.softDanger },
-    chipShiftOpen: { borderColor: c.softSuccessBorder, backgroundColor: c.softSuccess },
-    chipShiftClosed: { borderColor: c.softWarningBorder, backgroundColor: c.softWarning },
+    chipCompact: { paddingHorizontal: spacing.sm, paddingVertical: 4 },
+    chipOnline: { borderColor: c.onDarkSoftSuccessBorder, backgroundColor: c.onDarkSoftSuccess },
+    chipOffline: { borderColor: c.onDarkSoftDangerBorder, backgroundColor: c.onDarkSoftDanger },
+    chipShiftOpen: { borderColor: c.onDarkSoftSuccessBorder, backgroundColor: c.onDarkSoftSuccess },
+    chipShiftClosed: { borderColor: c.onDarkSoftWarningBorder, backgroundColor: c.onDarkSoftWarning },
     dot: { width: 6, height: 6, borderRadius: 3 },
     chipText: { fontSize: typography.tiny, fontFamily: fonts.bold, fontWeight: '700' },
-    chipTextOnline: { color: c.success },
-    chipTextOffline: { color: c.danger },
-    chipTextShiftOpen: { color: c.success },
-    chipTextShiftClosed: { color: c.warning },
+    chipTextOnline: { color: c.onDarkSoftSuccessFg },
+    chipTextOffline: { color: c.onDarkSoftDangerFg },
+    chipTextShiftOpen: { color: c.onDarkSoftSuccessFg },
+    chipTextShiftClosed: { color: c.onDarkSoftWarningFg },
   });
 }
 
@@ -109,8 +109,8 @@ export function usePosHeaderBarStyle() {
           borderBottomWidth: 1,
           borderBottomColor: c.surfaceHeaderBorder,
           paddingHorizontal: spacing.md,
-          paddingTop: spacing.sm,
-          paddingBottom: spacing.sm,
+          paddingTop: spacing.sm + 2,
+          paddingBottom: spacing.md,
           gap: spacing.sm,
           ...posHeaderElevation(c),
         },

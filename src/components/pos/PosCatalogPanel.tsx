@@ -121,7 +121,7 @@ const ProductTile = React.memo(function ProductTile({
           <AppIcon
             name={inCart > 0 ? 'add-shopping-cart' : 'add'}
             size={17}
-            color={inCart > 0 ? colors.onPrimary : colors.text}
+            color={colors.primaryForeground}
             weight={inCart > 0 ? 'fill' : 'bold'}
           />
         </View>
@@ -448,7 +448,7 @@ function createStyles(c: AppColors, tablet: boolean) {
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.border,
     },
     sectionHeading: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
@@ -510,8 +510,8 @@ function createStyles(c: AppColors, tablet: boolean) {
     productValue: { flex: 1, minWidth: 0, gap: 2 },
     productPrice: { ...textLtr, color: c.text, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: typography.body },
     productQty: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.micro },
-    addMark: { width: 34, height: 34, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceMuted, borderWidth: 1, borderColor: c.borderSubtle },
-    addMarkActive: { backgroundColor: c.accent, borderColor: c.accent },
+    addMark: { width: 34, height: 34, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceNavy, borderWidth: 1, borderColor: c.surfaceNavy },
+    addMarkActive: { backgroundColor: c.primary, borderColor: c.primary },
     pressed: { opacity: 0.78 },
   });
 }

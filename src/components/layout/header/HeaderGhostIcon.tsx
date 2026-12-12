@@ -14,9 +14,10 @@ type Props = {
   badge?: number;
   disabled?: boolean;
   selected?: boolean;
+  filled?: boolean;
 };
 
-export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selected }: Props) {
+export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selected, filled }: Props) {
   const c = useColors();
 
   return (
@@ -33,9 +34,11 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
           backgroundColor: selected
             ? c.primary
             : pressed
-              ? c.surfaceHeaderControlBg
-              : 'transparent',
-          borderColor: selected ? c.primary : 'transparent',
+              ? c.surfaceHeaderControlPressed
+              : filled
+                ? c.surfaceHeaderControlBg
+                : 'transparent',
+          borderColor: selected ? c.primary : filled ? c.surfaceHeaderBorder : 'transparent',
           opacity: disabled ? 0.45 : 1,
         },
       ]}

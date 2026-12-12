@@ -250,6 +250,7 @@ export function PosTabletTopBar({
         <HeaderEndTools
           onNavigate={navigate}
           compact
+          pillIcons
           showLabels={false}
           showSeparators={false}
           include={

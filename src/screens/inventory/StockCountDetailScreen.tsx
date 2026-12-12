@@ -37,6 +37,18 @@ type Nav = NativeStackNavigationProp<MoreStackParamList, 'StockCountDetail'>;
 type Route = RouteProp<MoreStackParamList, 'StockCountDetail'>;
 type Stage = 'entry' | 'review';
 
+function stockCountVarianceTotal(doc: Record<string, unknown>): number {
+  const items = Array.isArray(doc.items) ? (doc.items as Record<string, unknown>[]) : null;
+  if (!items?.length) return Number(doc.variance_total ?? 0);
+  return items.reduce((total, item) => {
+    const systemQuantity = Number(item.system_quantity ?? 0);
+    const countedQuantity = Number(item.counted_quantity ?? 0);
+    return Number.isFinite(systemQuantity) && Number.isFinite(countedQuantity)
+      ? total + Math.abs(countedQuantity - systemQuantity)
+      : total;
+  }, 0);
+}
+
 function StockCountBody({
   doc,
   refresh,
@@ -523,7 +535,7 @@ export function StockCountDetailScreen({ navigation, route }: { navigation: Nav;
         { label: 'رقم المرجع', value: (doc) => inventoryDocumentReference(doc, 'جرد') },
         { label: 'المخزن / المستودع', value: (doc) => asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name) },
         { label: 'تاريخ الجلسة', value: (doc) => dateText(String(doc.created_at ?? '')) },
-        { label: 'إجمالي الفروقات', value: (doc) => numberText(doc.variance_total ?? 0), ltr: true },
+        { label: 'إجمالي الفروقات', value: (doc) => numberText(stockCountVarianceTotal(doc)), ltr: true },
       ]}
     >
       {(doc, { refresh }) => <StockCountBody doc={doc} refresh={refresh} id={id} />}

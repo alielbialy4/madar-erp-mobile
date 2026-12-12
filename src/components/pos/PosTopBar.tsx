@@ -15,7 +15,6 @@ import { HeaderEndTools } from '@/components/layout/header';
 import { BranchSwitcher } from '@/components/layout/BranchSwitcher';
 import { useNavShell } from '@/navigation/NavShellContext';
 import { useImmersiveStore } from '@/store/immersiveStore';
-import { getProductLayoutTier } from '@/constants/productLayout';
 
 type MobileTab = 'catalog' | 'cart';
 
@@ -79,8 +78,8 @@ export function PosTopBar({
   const { i18n } = useTranslation();
   const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
   const L = useCallback((ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar), [lang]);
-  const compact = getProductLayoutTier(width) === 'compactPhone';
-  const splitStatusRow = width < 520;
+  const wideBar = width >= 560;
+  const splitStatusRow = !wideBar;
 
   const menuActions = useMemo(() => {
     const items: { key: string; label: string; icon: string; onPress?: () => void }[] = [];
@@ -156,45 +155,55 @@ export function PosTopBar({
 
   if (immersive) return null;
 
-  const metaParts = [
+  const operatorLabel = [
     cashierName,
     formattedRegLabel ? `${L('صندوق', 'Reg', 'Caisse')} ${formattedRegLabel}` : null,
     formattedSessionLabel,
-    compactSyncedLabel,
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <View style={bar.bar}>
       <View style={styles.mainRow}>
         {onExit ? (
           <Pressable onPress={onExit} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel={L('خروج', 'Exit', 'Quitter')}>
-            <AppIcon name={backArrowIcon()} size={20} color={c.surfaceHeaderFg} />
+            <AppIcon name={backArrowIcon()} size={19} color={c.surfaceHeaderFg} />
           </Pressable>
         ) : null}
 
         <View style={styles.branchSlot}>
-          <BranchSwitcher density="icon" />
+          <BranchSwitcher density={wideBar ? 'pill' : 'icon'} />
         </View>
 
         <View style={styles.identity}>
-          <Text style={bar.title} numberOfLines={1}>{L('نقطة البيع', 'Point of Sale', 'Point de vente')}</Text>
-          {!compact ? (
+          {wideBar ? (
             <Text style={bar.branchName} numberOfLines={1}>
-              {branchName?.trim() || L('بدون فرع', 'No branch', 'Aucune succursale')}
+              {L('نقطة البيع', 'Point of Sale', 'Point de vente')}
             </Text>
-          ) : null}
+          ) : (
+            <>
+              <Text style={styles.eyebrow} numberOfLines={1}>
+                {L('نقطة البيع', 'Point of Sale', 'Point de vente')}
+              </Text>
+              <Text style={bar.branchName} numberOfLines={1}>
+                {branchName?.trim() || L('بدون فرع', 'No branch', 'Aucune succursale')}
+              </Text>
+            </>
+          )}
         </View>
 
-        {!splitStatusRow ? (
+        {wideBar ? (
           <View style={styles.chips}>
             <PosShiftChip active={hasShift} label={shiftLabel} />
-            {!compact ? <PosOnlineChip compact /> : null}
+            <PosOnlineChip compact />
           </View>
         ) : null}
 
         <HeaderEndTools
           onNavigate={navigate}
           compact
+          pillIcons
           showLabels={false}
           showSeparators={false}
           include={
@@ -222,27 +231,41 @@ export function PosTopBar({
             style={styles.menuBtn}
             accessibilityLabel={L('إجراءات الوردية', 'Shift actions', 'Actions du service')}
           >
-            <AppIcon name="more-vert" size={20} color={c.surfaceHeaderFg} weight="bold" />
+            <AppIcon name="more-vert" size={19} color={c.surfaceHeaderFg} weight="bold" />
           </Pressable>
         ) : null}
       </View>
 
-      {splitStatusRow ? (
-        <View style={styles.subStatusRow}>
-          <PosShiftChip active={hasShift} label={shiftLabel} />
-          <PosOnlineChip compact />
-          {branchName?.trim() ? (
-            <Text style={[bar.meta, { flex: 1 }]} numberOfLines={1}>
-              {branchName.trim()}
-            </Text>
+      {splitStatusRow || operatorLabel || compactSyncedLabel ? (
+        <View style={styles.telemetryStrip}>
+          {splitStatusRow ? (
+            <View style={styles.chips}>
+              <PosShiftChip active={hasShift} label={shiftLabel} />
+              <PosOnlineChip compact />
+            </View>
+          ) : null}
+
+          {operatorLabel || compactSyncedLabel ? (
+            <View style={styles.telemetryMetaRow}>
+              {operatorLabel ? (
+                <View style={styles.telemetryItem}>
+                  <AppIcon name="person-outline" size={13} color={c.surfaceNavyAccent} />
+                  <Text style={styles.telemetryText} numberOfLines={1}>
+                    {operatorLabel}
+                  </Text>
+                </View>
+              ) : null}
+              {compactSyncedLabel ? (
+                <View style={styles.telemetryItem}>
+                  <AppIcon name="schedule" size={13} color={c.surfaceNavyAccent} />
+                  <Text style={styles.telemetrySyncText} numberOfLines={1}>
+                    {compactSyncedLabel}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           ) : null}
         </View>
-      ) : null}
-
-      {metaParts.length > 0 && !compact ? (
-        <Text style={bar.meta} numberOfLines={1}>
-          {metaParts.join(' · ')}
-        </Text>
       ) : null}
 
       {showMobileTabs ? (
@@ -251,7 +274,7 @@ export function PosTopBar({
             onPress={() => onMobileTabChange('catalog')}
             style={[styles.segmentItem, mobileTab === 'catalog' && styles.segmentItemActive]}
           >
-            <AppIcon name="grid-view" size={18} color={mobileTab === 'catalog' ? c.primaryForeground : c.surfaceHeaderMuted} weight={mobileTab === 'catalog' ? 'fill' : 'regular'} />
+            <AppIcon name="grid-view" size={17} color={mobileTab === 'catalog' ? c.primaryForeground : c.surfaceHeaderMuted} weight={mobileTab === 'catalog' ? 'fill' : 'regular'} />
             <Text style={[styles.segmentLabel, mobileTab === 'catalog' && styles.segmentLabelActive]}>{L('الكتالوج', 'Catalog', 'Catalogue')}</Text>
           </Pressable>
 
@@ -260,7 +283,7 @@ export function PosTopBar({
             style={[styles.segmentItem, mobileTab === 'cart' && styles.segmentItemActive]}
           >
             <Animated.View style={[styles.cartTabInner, { transform: [{ scale: cartScale }] }]}>
-              <AppIcon name="shopping-cart" size={18} color={mobileTab === 'cart' ? c.primaryForeground : c.surfaceHeaderMuted} weight={mobileTab === 'cart' ? 'fill' : 'regular'} />
+              <AppIcon name="shopping-cart" size={17} color={mobileTab === 'cart' ? c.primaryForeground : c.surfaceHeaderMuted} weight={mobileTab === 'cart' ? 'fill' : 'regular'} />
               <Text style={[styles.segmentLabel, mobileTab === 'cart' && styles.segmentLabelActive]}>{L('السلة', 'Cart', 'Panier')}</Text>
               {cartCount > 0 ? (
                 <View style={[styles.cartBadge, mobileTab === 'cart' && styles.cartBadgeOnActive]}>
@@ -309,7 +332,7 @@ function createStyles(c: AppColors) {
     exitBtn: {
       width: 36,
       height: 36,
-      borderRadius: radius.lg,
+      borderRadius: radius.control,
       backgroundColor: c.surfaceHeaderControlBg,
       borderWidth: 1,
       borderColor: c.surfaceHeaderBorder,
@@ -317,21 +340,66 @@ function createStyles(c: AppColors) {
       justifyContent: 'center',
     },
     identity: { flex: 1, minWidth: 72, gap: 1 },
+    eyebrow: {
+      ...textStart,
+      fontSize: typography.micro,
+      fontFamily: fonts.bold,
+      fontWeight: '700',
+      color: c.surfaceNavyAccent,
+    },
     chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
-    subStatusRow: {
+    telemetryStrip: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 7,
+      borderRadius: radius.lg,
+      backgroundColor: c.surfaceNavy,
+      borderWidth: 1,
+      borderColor: c.surfaceNavyBorder,
+    },
+    telemetryMetaRow: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      flex: 1,
+      minWidth: 160,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    telemetryItem: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.xs,
-      paddingTop: 2,
+      gap: 4,
+      flexShrink: 1,
+    },
+    telemetryText: {
+      ...textStart,
+      fontSize: typography.tiny,
+      fontFamily: fonts.medium,
+      color: c.surfaceHeaderMuted,
+      flexShrink: 1,
+    },
+    telemetrySyncText: {
+      ...textStart,
+      fontSize: typography.tiny,
+      fontFamily: fonts.bold,
+      color: c.surfaceHeaderFg,
     },
     segment: {
       ...flexRow,
-      backgroundColor: c.surfaceHeaderControlBg,
-      borderRadius: radius.xl,
+      backgroundColor: c.surfaceNavy,
+      borderRadius: radius.lg,
       borderWidth: 1,
-      borderColor: c.surfaceHeaderBorder,
+      borderColor: c.surfaceNavyBorder,
       padding: 3,
       gap: 3,
+      width: '100%',
+      maxWidth: 500,
+      alignSelf: 'center',
     },
     segmentItem: {
       flex: 1,
@@ -339,8 +407,8 @@ function createStyles(c: AppColors) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.xs,
-      minHeight: 40,
-      borderRadius: radius.lg,
+      minHeight: 36,
+      borderRadius: radius.md,
     },
     segmentItemActive: {
       backgroundColor: c.primary,
@@ -386,7 +454,7 @@ function createStyles(c: AppColors) {
     menuBtn: {
       width: 36,
       height: 36,
-      borderRadius: radius.lg,
+      borderRadius: radius.control,
       backgroundColor: c.surfaceHeaderControlBg,
       alignItems: 'center',
       justifyContent: 'center',

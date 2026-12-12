@@ -36,6 +36,7 @@ type Props = {
   compact?: boolean;
   showLabels?: boolean;
   showSeparators?: boolean;
+  pillIcons?: boolean;
   include?: HeaderEndToolsInclude;
 };
 
@@ -55,6 +56,7 @@ export function HeaderEndTools({
   compact = false,
   showLabels = false,
   showSeparators = false,
+  pillIcons = false,
   include,
 }: Props) {
   const { t } = useTranslation();
@@ -123,6 +125,7 @@ export function HeaderEndTools({
             label={t('header.notifications')}
             icon="notifications-none"
             badge={unreadCount}
+            filled={pillIcons}
             onPress={() => onNavigate({ kind: 'more', screen: 'Notifications' })}
           />
         ) : null}

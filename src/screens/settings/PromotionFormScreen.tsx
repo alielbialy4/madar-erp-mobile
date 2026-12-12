@@ -1,32 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { promotionsAPI } from '@/api/promotions';
 import { productsAPI } from '@/api/products';
 import { categoriesAPI } from '@/api/categories';
 import { AppBottomSheet, FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
-import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray, extractData } from '@/utils/data';
-import { dateDaysFromNowLocal, todayLocalDateString } from '@/utils/dateLocal';
-import { normalizeYmd } from '@/utils/dateLocal';
+import { dateDaysFromNowLocal, todayLocalDateString, normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
+import { money } from '@/utils/format';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
-import { typography } from '@/constants/typography';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import type { Category, Product } from '@/types/api';
 
 type ScopeType = 'all' | 'products' | 'categories';
 
 export function PromotionFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const id = route.params?.id as string | undefined;
   const user = useAuthStore((s) => s.user);
   const branches = useBranchStore((s) => s.branches);
@@ -330,11 +332,42 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
     );
   }
 
+  const colMinWidth = tablet ? 240 : '100%';
+  const heroRewardLabel =
+    type === 'fixed_discount'
+      ? money(Number(rewardValue) || 0)
+      : type === 'bogo'
+        ? `BOGO ${Number(rewardValue) || 100}%`
+        : `${Number(rewardValue) || 0}%`;
+
   return (
     <FormScreenLayout
       title={id ? 'تعديل عرض' : 'عرض جديد'}
       onBack={navigation.goBack}
+      headerRight={
+        <AppButton
+          title="تقرير العروض"
+          size="sm"
+          variant="secondary"
+          leftIcon="assessment"
+          onPress={() => navigation.navigate('ReportViewer', { reportId: 'marketing-promotions' })}
+        />
+      }
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge
+            label={id ? (isActive ? 'عرض نشط' : 'عرض متوقف') : 'عرض ترويجي جديد'}
+            tone={id ? (isActive ? 'success' : 'danger') : 'info'}
+            dot
+          />
+        </View>
+      }
+      heroTitle={name.trim() || 'إعداد العرض الترويجي'}
+      heroSubtitle="تطبيق تلقائي داخل نقطة البيع والخادم عند استيفاء الشروط"
+      heroAmount={heroRewardLabel}
+      onCancel={navigation.goBack}
       onSave={canManage && !isGlobalPromoBlockedInBranchView ? () => void save() : undefined}
+      saveLabel={id ? 'حفظ التعديلات' : 'إنشاء العرض'}
       saveLoading={busy}
       onDelete={id && canManage && !isGlobalPromoBlockedInBranchView ? () => setDeleteConfirm(true) : undefined}
     >
@@ -344,61 +377,77 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
           message="هذا عرض شامل لكل الفروع. لتعديله أو حذفه، انتقل إلى وضع «كل الفروع» (العرض الشامل)."
         />
       ) : null}
-      {error ? <AppErrorState message={error} /> : null}
-      <FormSection title="تفاصيل العرض" icon="campaign">
-        <Text style={{ color: c.textMuted, fontSize: typography.caption, ...textStart }}>
-          العرض يُعاد احتسابه داخل POS والخادم. النطاق يحدد العناصر المؤهلة للخصم.
-        </Text>
-        <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage && !isGlobalPromoBlockedInBranchView} />
-        <AppSelect
-          label="نطاق الفرع"
-          value={viewMode === 'branch' && !loadedIsGlobalPromo && branch?.id ? String(branch.id) : promotionBranchId}
-          options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
-          onChange={setPromotionBranchId}
-          disabled={viewMode === 'branch'}
-        />
-        <AppSelect
-          label="نوع العرض *"
-          value={type}
-          options={[
-            { label: 'نسبة خصم (%)', value: 'percentage_discount' },
-            { label: 'مبلغ ثابت', value: 'fixed_discount' },
-            { label: 'اشترِ واحصل (BOGO)', value: 'bogo' },
-          ]}
-          onChange={setType}
-        />
-        {type === 'fixed_discount' ? (
-          <AppAmountInput
-            label="مبلغ الخصم *"
-            value={rewardValue}
-            onChangeText={setRewardValue}
-            editable={canManage}
-          />
-        ) : (
-          <AppInput
-            label={type === 'bogo' ? 'نسبة الخصم على القطعة المجانية (%) *' : 'نسبة الخصم (%) *'}
-            value={rewardValue}
-            onChangeText={setRewardValue}
-            keyboardType="decimal-pad"
-            editable={canManage}
-            placeholder={type === 'bogo' ? '100' : '15'}
-          />
-        )}
+      {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
+
+      <FormSection title="تفاصيل العرض" subtitle="اسم الحملة ونوع الامتياز وفترة السريان" icon="campaign">
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage && !isGlobalPromoBlockedInBranchView} />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppSelect
+              label="نطاق الفرع"
+              value={viewMode === 'branch' && !loadedIsGlobalPromo && branch?.id ? String(branch.id) : promotionBranchId}
+              options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
+              onChange={setPromotionBranchId}
+              disabled={viewMode === 'branch'}
+            />
+          </View>
+        </View>
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppSelect
+              label="نوع العرض *"
+              value={type}
+              options={[
+                { label: 'نسبة خصم (%)', value: 'percentage_discount' },
+                { label: 'مبلغ ثابت', value: 'fixed_discount' },
+                { label: 'اشترِ واحصل (BOGO)', value: 'bogo' },
+              ]}
+              onChange={setType}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            {type === 'fixed_discount' ? (
+              <AppAmountInput
+                label="مبلغ الخصم *"
+                value={rewardValue}
+                onChangeText={setRewardValue}
+                editable={canManage}
+              />
+            ) : (
+              <AppInput
+                label={type === 'bogo' ? 'نسبة الخصم على القطعة المجانية (%) *' : 'نسبة الخصم (%) *'}
+                value={rewardValue}
+                onChangeText={setRewardValue}
+                keyboardType="decimal-pad"
+                editable={canManage}
+                placeholder={type === 'bogo' ? '100' : '15'}
+              />
+            )}
+          </View>
+        </View>
         {type === 'bogo' ? (
-          <View style={styles.rowGap}>
-            <View style={{ flex: 1 }}>
+          <View style={styles.twoCol}>
+            <View style={{ flex: 1, minWidth: colMinWidth }}>
               <AppInput label="كمية الشراء" value={buyQty} onChangeText={setBuyQty} keyboardType="number-pad" editable={canManage} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: colMinWidth }}>
               <AppInput label="كمية المكافأة" value={getQty} onChangeText={setGetQty} keyboardType="number-pad" editable={canManage} />
             </View>
           </View>
         ) : null}
-        <AppDatePicker label="تاريخ البداية" value={startDate} onChange={setStartDate} required />
-        <AppDatePicker label="تاريخ النهاية" value={endDate} onChange={setEndDate} minDate={startDate} required />
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppDatePicker label="تاريخ البداية" value={startDate} onChange={setStartDate} required />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppDatePicker label="تاريخ النهاية" value={endDate} onChange={setEndDate} minDate={startDate} required />
+          </View>
+        </View>
       </FormSection>
 
-      <FormSection title="النطاق والشروط" icon="category">
+      <FormSection title="النطاق والشروط" subtitle="العناصر المؤهلة وحدود السلة والكمية" icon="category">
         <AppSelect
           label="نطاق التطبيق"
           value={scopeType}
@@ -416,6 +465,7 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
           <AppButton
             title={`اختيار المنتجات (${productIds.length} محدد)`}
             variant="secondary"
+            leftIcon="inventory-2"
             onPress={() => {
               setPickerSearch('');
               setScopePickerOpen(true);
@@ -426,17 +476,24 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
           <AppButton
             title={`اختيار التصنيفات (${categoryIds.length} محدد)`}
             variant="secondary"
+            leftIcon="category"
             onPress={() => {
               setPickerSearch('');
               setScopePickerOpen(true);
             }}
           />
         ) : null}
-        <AppAmountInput label="حد أدنى لقيمة الطلب (اختياري)" value={minCart} onChangeText={setMinCart} editable={canManage} />
-        <AppInput label="أقل كمية مؤهلة (اختياري)" value={minQuantity} onChangeText={setMinQuantity} keyboardType="number-pad" editable={canManage} />
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppAmountInput label="حد أدنى لقيمة الطلب (اختياري)" value={minCart} onChangeText={setMinCart} editable={canManage} />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppInput label="أقل كمية مؤهلة (اختياري)" value={minQuantity} onChangeText={setMinQuantity} keyboardType="number-pad" editable={canManage} />
+          </View>
+        </View>
       </FormSection>
 
-      <FormSection title="القنوات والتفعيل" icon="tune">
+      <FormSection title="القنوات والتفعيل" subtitle="قنوات البيع المسموحة وترتيب الأولوية" icon="tune">
         <SwitchRow label="متاح لطلبات الصالة" value={dineIn} onValueChange={setDineIn} disabled={!canManage} />
         <SwitchRow label="متاح للاستلام (تيك أواي)" value={takeaway} onValueChange={setTakeaway} disabled={!canManage} />
         <SwitchRow label="متاح للتوصيل" value={delivery} onValueChange={setDelivery} disabled={!canManage} />
@@ -445,17 +502,14 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
         <SwitchRow label="العرض نشط" value={isActive} onValueChange={setIsActive} disabled={!canManage} />
       </FormSection>
 
-      <FormSection title="تقارير" icon="assessment">
-        <AppButton title="تقرير العروض" variant="secondary" onPress={() => navigation.navigate('ReportViewer', { reportId: 'marketing-promotions' })} />
-      </FormSection>
-
       <AppBottomSheet
         visible={scopePickerOpen}
         onClose={() => setScopePickerOpen(false)}
         title={scopeType === 'products' ? 'تحديد المنتجات' : 'تحديد التصنيفات'}
         size="form"
+        footer={<AppButton title="تم الاختيار" onPress={() => setScopePickerOpen(false)} />}
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput label="بحث" value={pickerSearch} onChangeText={setPickerSearch} placeholder="اكتب للاختيار..." />
           {pickerLoading ? <AppLoadingState /> : (
             <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: spacing.xs }}>
@@ -469,11 +523,11 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
                         onPress={() => toggleProductId(pid)}
                         style={[
                           styles.pickRow,
-                          { borderColor: picked ? c.accent : c.border, backgroundColor: picked ? c.accentSoft : c.surface },
+                          { borderColor: picked ? c.accent : c.borderSubtle, backgroundColor: picked ? c.softPrimary : c.surface },
                         ]}
                       >
                         <Text style={{ color: c.text, ...textStart, flex: 1 }}>{prod.name}</Text>
-                        <AppBadge label={picked ? 'محدد' : 'اختر'} tone={picked ? 'info' : 'default'} />
+                        <AppBadge label={picked ? 'محدد ✓' : 'اختر'} tone={picked ? 'info' : 'default'} />
                       </Pressable>
                     );
                   })
@@ -486,17 +540,16 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
                         onPress={() => toggleCategoryId(cid)}
                         style={[
                           styles.pickRow,
-                          { borderColor: picked ? c.accent : c.border, backgroundColor: picked ? c.accentSoft : c.surface },
+                          { borderColor: picked ? c.accent : c.borderSubtle, backgroundColor: picked ? c.softPrimary : c.surface },
                         ]}
                       >
                         <Text style={{ color: c.text, ...textStart, flex: 1 }}>{cat.name}</Text>
-                        <AppBadge label={picked ? 'محدد' : 'اختر'} tone={picked ? 'info' : 'default'} />
+                        <AppBadge label={picked ? 'محدد ✓' : 'اختر'} tone={picked ? 'info' : 'default'} />
                       </Pressable>
                     );
                   })}
             </ScrollView>
           )}
-          <AppButton title="تم الاختيار" onPress={() => setScopePickerOpen(false)} />
         </View>
       </AppBottomSheet>
 
@@ -514,9 +567,10 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
 }
 
 const styles = StyleSheet.create({
-  rowGap: {
+  twoCol: {
     ...flexRow,
-    gap: spacing.sm,
+    flexWrap: 'wrap',
+    gap: spacing.md,
   },
   pickRow: {
     ...flexRow,
@@ -526,6 +580,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
 });

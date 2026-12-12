@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
-import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppDateRangePicker, AppInput, AppPicker, AppSelect } from '@/components/ui';
-import { FinancialRow } from '@/components/madar';
-import { AppErrorState, useToast } from '@/components/feedback';
+import { AppAmountInput, AppBadge, AppButton, AppChip, AppDatePicker, AppDateRangePicker, AppIcon, AppInput, AppPicker, AppSelect } from '@/components/ui';
+import { FinancialRow, MetricBlock } from '@/components/madar';
+import { AppBanner, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { giftCardsAPI } from '@/api/giftCards';
 import { customersAPI } from '@/api/customers';
+import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
@@ -17,7 +18,7 @@ import { extractArray, extractData } from '@/utils/data';
 import { asText, calendarDateText, money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import type { Customer } from '@/types/api';
 
 const STATUS_OPTIONS = [
@@ -60,6 +61,7 @@ function cardStatusTone(status?: unknown): 'success' | 'info' | 'warning' | 'dan
 }
 
 export function GiftCardsScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const branch = useBranchStore((s) => s.activeBranch);
@@ -88,17 +90,27 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeFilterCount = useMemo(
+  const advancedFilterCount = useMemo(
     () =>
       [
-        statusFilter,
         viewMode === 'global' ? filterBranchId : '',
         fromDate,
         toDate,
         sortChoice !== 'created_at:desc' ? sortChoice : '',
       ].filter(Boolean).length,
-    [filterBranchId, fromDate, sortChoice, statusFilter, toDate, viewMode],
+    [filterBranchId, fromDate, sortChoice, toDate, viewMode],
   );
+
+  const hasAnyFilter = Boolean(query.trim() || statusFilter || advancedFilterCount > 0);
+
+  const clearFilters = () => {
+    setQuery('');
+    setStatusFilter('');
+    setFilterBranchId('');
+    setFromDate('');
+    setToDate('');
+    setSortChoice('created_at:desc');
+  };
 
   const listParams = useMemo(() => {
     const [sort_by, sort_dir] = sortChoice.split(':');
@@ -136,7 +148,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
   const customerOptions = useMemo(
     () => [
       { label: 'بدون عميل محدد', value: '' },
-      ...customers.map((cust) => ({ label: `${cust.name}${cust.phone ? ` · ${cust.phone}` : ''}`, value: String(cust.id) })),
+      ...customers.map((cust) => ({ label: `${cust.name}${cust.phone ? ` · \u2066${cust.phone}\u2069` : ''}`, value: String(cust.id) })),
     ],
     [customers],
   );
@@ -181,6 +193,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
   return (
     <ListScreenLayout
       title="بطاقات الهدايا"
+      subtitle="إصدار البطاقات مسبقة الدفع ومتابعة الأرصدة والاسترداد"
       searchValue={query}
       onSearchChange={setQuery}
       searchPlaceholder="بحث بالكود أو الملاحظات..."
@@ -189,45 +202,44 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
       refreshing={refreshing}
       fab={canManage ? { onPress: () => setCreateOpen(true), label: 'إنشاء بطاقة' } : undefined}
       filters={
-        <View style={styles.actions}>
-          <AppButton
-            title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
-            size="sm"
-            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actions}>
+          {STATUS_OPTIONS.map((opt) => (
+            <AppChip
+              key={opt.value || 'all'}
+              label={opt.label}
+              active={statusFilter === opt.value}
+              onPress={() => setStatusFilter(opt.value)}
+            />
+          ))}
+          <AppChip
+            label="الفلاتر"
+            count={advancedFilterCount > 0 ? advancedFilterCount : undefined}
+            active={advancedFilterCount > 0}
             onPress={() => setFiltersOpen(true)}
           />
-          {activeFilterCount > 0 || query.trim() ? (
-            <AppButton
-              title="مسح"
-              size="sm"
-              variant="outline"
-              onPress={() => {
-                setQuery('');
-                setStatusFilter('');
-                setFilterBranchId('');
-                setFromDate('');
-                setToDate('');
-                setSortChoice('created_at:desc');
-              }}
-            />
-          ) : null}
-        </View>
+          {hasAnyFilter ? <AppChip label="مسح" active={false} onPress={clearFilters} /> : null}
+        </ScrollView>
       }
       hero={{
-        eyebrow: 'التسويق',
+        eyebrow: 'التسويق وبرامج العملاء',
         title: 'بطاقات الهدايا',
-        stats: stats
-          ? [
-              { label: 'مصدرة', value: String(stats.total_issued ?? items.length) },
-              { label: 'نشطة', value: String(stats.total_active ?? stats.active_count ?? stats.active ?? 0) },
-              { label: 'رصيد قائم', value: money(stats.total_outstanding_balance ?? stats.total_balance ?? stats.total_remaining ?? 0) },
-              { label: 'مستبدل', value: money(stats.total_redeemed_amount ?? 0) },
-            ]
-          : [{ label: 'البطاقات', value: items.length }],
+        subtitle: 'إصدار البطاقات ومتابعة الرصيد القائم والمستبدل في نقاط البيع',
+        stats: [
+          { label: 'مصدرة', value: Number(stats?.total_issued ?? items.length) },
+          { label: 'نشطة', value: Number(stats?.total_active ?? stats?.active_count ?? stats?.active ?? 0) },
+        ],
         actions: (
           <View style={styles.actions}>
-            {canManage ? <AppButton title="+ بطاقة جديدة" size="sm" onPress={() => setCreateOpen(true)} /> : null}
-            <AppButton title="تقرير بطاقات الهدايا" size="sm" variant="secondary" onPress={() => navigation.navigate('ReportViewer', { reportId: 'gift-cards' })} />
+            {canManage ? (
+              <AppButton title="بطاقة جديدة" size="sm" leftIcon="add" onPress={() => setCreateOpen(true)} />
+            ) : null}
+            <AppButton
+              title="تقرير بطاقات الهدايا"
+              size="sm"
+              variant="secondary"
+              leftIcon="assessment"
+              onPress={() => navigation.navigate('ReportViewer', { reportId: 'gift-cards' })}
+            />
           </View>
         ),
         compact: true,
@@ -244,16 +256,51 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
         emptyCtaLabel={canManage ? 'إنشاء بطاقة' : undefined}
         onEmptyCta={canManage ? () => setCreateOpen(true) : undefined}
         keyExtractor={(item, i) => String(item.id ?? i)}
+        header={
+          stats ? (
+            <View style={styles.kpiRow}>
+              <MetricBlock
+                label="رصيد قائم متاح"
+                value={Number(stats.total_outstanding_balance ?? stats.total_balance ?? stats.total_remaining ?? 0)}
+                currency="ج.م"
+                level="B"
+                tone="info"
+                style={styles.kpiCell}
+              />
+              <MetricBlock
+                label="إجمالي المستبدل"
+                value={Number(stats.total_redeemed_amount ?? 0)}
+                currency="ج.م"
+                level="B"
+                tone="positive"
+                style={styles.kpiCell}
+              />
+            </View>
+          ) : undefined
+        }
         renderItem={({ item, index }) => {
           const curBal = Number(item.current_balance ?? item.remaining_balance ?? 0);
+          const initBal = Number(item.initial_balance ?? 0);
           return (
             <FinancialRow
-              primary={asText(item.code)}
-              secondary={`${money(curBal)} / ${money(item.initial_balance ?? 0)}`}
-              meta={[item.expires_at ? `تنتهي ${calendarDateText(String(item.expires_at))}` : null, item.notes ? String(item.notes) : null].filter(Boolean).join(' · ') || undefined}
+              primary={`\u2066${asText(item.code)}\u2069`}
+              secondary={`القيمة الأصلية: ${money(initBal)}`}
+              meta={
+                [
+                  item.expires_at ? `تنتهي ${calendarDateText(String(item.expires_at))}` : 'بدون تاريخ انتهاء',
+                  item.notes ? String(item.notes) : null,
+                ]
+                  .filter(Boolean)
+                  .join('\u200F · \u200F') || undefined
+              }
+              leading={
+                <View style={[styles.iconBox, { backgroundColor: c.softPrimary, borderColor: c.accentBorder }]}>
+                  <AppIcon name="card-giftcard" size={19} color={c.accent} weight="duotone" />
+                </View>
+              }
               amount={curBal}
               currency="ج.م"
-              status={<AppBadge label={cardStatusLabel(item.status)} tone={cardStatusTone(item.status)} />}
+              status={<AppBadge label={cardStatusLabel(item.status)} tone={cardStatusTone(item.status)} dot />}
               showDivider={index < items.length - 1}
               onPress={() => navigation.navigate('GiftCardDetail', { id: String(item.id) })}
             />
@@ -261,8 +308,27 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
         }}
       />
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية بطاقات الهدايا" size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية بطاقات الهدايا"
+        size="form"
+        footer={
+          <View style={styles.actions}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                clearFilters();
+                setFiltersOpen(false);
+              }}
+            />
+            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
           <AppSelect label="الحالة" value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />
           {viewMode === 'global' ? (
             <AppSelect
@@ -284,27 +350,33 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
               setToDate(to);
             }}
           />
-          <View style={styles.actions}>
-            <AppButton
-              title="مسح الفلاتر"
-              variant="outline"
-              style={{ flex: 1 }}
-              onPress={() => {
-                setQuery('');
-                setStatusFilter('');
-                setFilterBranchId('');
-                setFromDate('');
-                setToDate('');
-                setSortChoice('created_at:desc');
-              }}
-            />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} />
-          </View>
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={createOpen} onClose={() => { if (!busy) setCreateOpen(false); }} title="إصدار بطاقة هدية" size="form">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+      <AppBottomSheet
+        visible={createOpen}
+        onClose={() => { if (!busy) setCreateOpen(false); }}
+        title="إصدار بطاقة هدية"
+        size="form"
+        footer={
+          <View style={styles.actions}>
+            <AppButton
+              title="إلغاء"
+              variant="secondary"
+              style={{ flex: 1 }}
+              disabled={busy}
+              onPress={() => setCreateOpen(false)}
+            />
+            <AppButton
+              title="إصدار البطاقة"
+              style={{ flex: 1 }}
+              onPress={() => void createCard()}
+              loading={busy}
+            />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
           <AppAmountInput label="الرصيد الافتتاحي" value={balance} onChangeText={setBalance} required />
           <AppInput label="كود مخصص (اختياري)" value={code} onChangeText={setCode} autoCapitalize="characters" />
           <AppDatePicker
@@ -328,8 +400,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
             />
           ) : null}
           <AppInput label="ملاحظات (اختياري)" value={notes} onChangeText={setNotes} multiline />
-          {error ? <AppErrorState message={error} /> : null}
-          <AppButton title="إصدار البطاقة" onPress={() => void createCard()} loading={busy} />
+          {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
         </View>
       </AppBottomSheet>
     </ListScreenLayout>
@@ -339,7 +410,28 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   actions: {
     ...flexRow,
+    alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.xs,
+  },
+  kpiRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  kpiCell: {
+    flex: 1,
+    minWidth: 190,
+  },
+  iconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginEnd: spacing.xs,
   },
 });

@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { giftCardsAPI } from '@/api/giftCards';
 import { AppScreen } from '@/components/layout';
-import { AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppBadge, AppButton } from '@/components/ui';
+import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppText as Text } from '@/components/ui/AppText';
-import { DenseRow, DocumentHeader, FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { money, calendarDateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
 import { spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 
 function cardStatusLabel(status?: string): string {
@@ -83,48 +85,112 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
           ? 'warning'
           : 'danger';
   const curBalance = Number(card?.current_balance ?? card?.remaining_balance ?? 0);
+  const initialBalance = Number(card?.initial_balance ?? 0);
+  const usedAmount = Math.max(0, Number((initialBalance - curBalance).toFixed(2)));
   const branch = card?.branch as { name?: string } | undefined;
   const purchasedBy = card?.purchased_by as { name?: string } | undefined;
   const sale = card?.sale as { id?: number; invoice_number?: string } | undefined;
+  const codeText = String(card?.code ?? 'بطاقة هدية');
+  const canCancel = canManage && (status === 'active' || status === 'partially_used');
+
+  const quickActions = [
+    ...(sale?.id
+      ? [
+          {
+            id: 'sale',
+            label: `عرض فاتورة الاستخدام (\u2066${sale.invoice_number ?? `#${sale.id}`}\u2069)`,
+            icon: 'receipt' as const,
+            tone: 'accent' as const,
+            onPress: () => navigation.navigate('SaleDetail', { id: Number(sale.id), invoice: sale.invoice_number }),
+          },
+        ]
+      : []),
+    ...(canCancel
+      ? [
+          {
+            id: 'cancel',
+            label: 'إلغاء البطاقة',
+            icon: 'x-circle' as const,
+            tone: 'danger' as const,
+            onPress: () => setCancelConfirm(true),
+          },
+        ]
+      : []),
+  ];
+
+  const detailCells: { label: string; value: string; full?: boolean }[] = card
+    ? [
+        { label: 'كود البطاقة', value: `\u2066${codeText}\u2069` },
+        { label: 'الحالة', value: cardStatusLabel(status) },
+        { label: 'الصلاحية', value: card.expires_at ? calendarDateText(String(card.expires_at)) : 'غير محدد' },
+        { label: 'الفرع', value: branch?.name ?? 'كل الفروع' },
+        ...(purchasedBy?.name ? [{ label: 'العميل المشتري', value: purchasedBy.name }] : []),
+        ...(sale?.id
+          ? [{ label: 'فاتورة الاستخدام', value: `\u2066${sale.invoice_number ?? `#${sale.id}`}\u2069` }]
+          : []),
+        ...(card.notes ? [{ label: 'ملاحظات', value: String(card.notes), full: true }] : []),
+      ]
+    : [];
 
   return (
-    <AppScreen title={String(card?.code ?? 'بطاقة الهدية')} onBack={navigation.goBack} onRefresh={() => void load()} refreshing={loading}>
+    <AppScreen
+      title={`\u2066${String(card?.code ?? 'بطاقة الهدية')}\u2069`}
+      onBack={navigation.goBack}
+      onRefresh={() => void load()}
+      refreshing={loading}
+    >
+      {loading && !card ? <AppLoadingState /> : null}
       {error && !card ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
       {card ? (
-        <View style={{ gap: spacing.md }}>
-          <DocumentHeader
-            title={String(card.code ?? 'بطاقة هدية')}
-            subtitle={`من ${money(card.initial_balance ?? 0)}${card.expires_at ? ` · ينتهي ${calendarDateText(String(card.expires_at))}` : ''}`}
-            statusLabel={cardStatusLabel(status)}
-            statusTone={tone}
-            amount={curBalance}
-            currency="ج.م"
-          />
+        <View style={styles.container}>
+          <MadarSurface style={{ gap: spacing.md }}>
+            <DocumentHeader
+              title={`\u2066${codeText}\u2069`}
+              subtitle={`القيمة الأصلية: ${money(initialBalance)}`}
+              meta={card.expires_at ? `تنتهي ${calendarDateText(String(card.expires_at))}` : 'صلاحية مفتوحة'}
+              statusLabel={cardStatusLabel(status)}
+              statusTone={tone}
+              amount={curBalance}
+              currency="ج.م"
+            />
+            {quickActions.length > 0 ? (
+              <View style={[styles.actionsWrap, { borderTopColor: c.borderSubtle }]}>
+                <QuickActionBar actions={quickActions} />
+              </View>
+            ) : null}
+          </MadarSurface>
+
+          <View style={styles.kpiRow}>
+            <MetricBlock label="الرصيد المتبقي" value={curBalance} currency="ج.م" level="B" tone="info" style={styles.kpiCell} />
+            <MetricBlock label="القيمة الأصلية" value={initialBalance} currency="ج.م" level="B" style={styles.kpiCell} />
+            <MetricBlock label="المبلغ المستبدل" value={usedAmount} currency="ج.م" level="B" tone="positive" style={styles.kpiCell} />
+          </View>
+
           <MadarSection title="تفاصيل البطاقة">
             <MadarSurface padded={false}>
-              <DenseRow primary="الكود" secondary={String(card.code)} status={<AppBadge label={cardStatusLabel(status)} tone={tone} />} />
-              <FinancialRow primary="الرصيد المتبقي" secondary={`الأصلي: ${money(card.initial_balance ?? 0)}`} amount={curBalance} currency="ج.م" />
-              <DenseRow primary="الصلاحية" secondary={card.expires_at ? calendarDateText(String(card.expires_at)) : 'غير محدد'} />
-              <DenseRow primary="الفرع" secondary={branch?.name ?? 'كل الفروع'} showDivider={Boolean(purchasedBy?.name || card.notes)} />
-              {purchasedBy?.name ? <DenseRow primary="العميل المشتري" secondary={purchasedBy.name} showDivider={Boolean(card.notes)} /> : null}
-              {card.notes ? <DenseRow primary="ملاحظات" secondary={String(card.notes)} showDivider={false} /> : null}
+              <View style={styles.metaGrid}>
+                {detailCells.map((cell) => (
+                  <View
+                    key={cell.label}
+                    style={[
+                      styles.metaCell,
+                      cell.full && { width: '100%' },
+                      { borderColor: c.borderSubtle },
+                    ]}
+                  >
+                    <Text style={[styles.metaLabel, { color: c.textMuted }]}>{cell.label}</Text>
+                    <Text style={[styles.metaValue, { color: c.text }]}>{cell.value}</Text>
+                  </View>
+                ))}
+              </View>
             </MadarSurface>
           </MadarSection>
-          {sale?.id ? (
-            <AppButton
-              title={`عرض فاتورة الاستخدام (${sale.invoice_number ?? `#${sale.id}`})`}
-              variant="secondary"
-              onPress={() => navigation.navigate('SaleDetail', { id: Number(sale.id), invoice: sale.invoice_number })}
-            />
-          ) : null}
-          <Text style={{ color: c.textMuted, fontSize: 12, paddingHorizontal: spacing.xs }}>
-            الاسترداد في نقطة البيع عبر التحقق بالكود — يتطلب اتصالاً عند الدفع.
-          </Text>
-          {canManage && (status === 'active' || status === 'partially_used') ? (
-            <QuickActionBar
-              actions={[{ id: 'cancel', label: 'إلغاء البطاقة', icon: 'x-circle', onPress: () => setCancelConfirm(true), tone: 'danger' }]}
-            />
-          ) : null}
+
+          <AppBanner
+            tone="info"
+            icon="card-giftcard"
+            message="يتم استرداد رصيد بطاقة الهدية في نقطة البيع عبر التحقق بالكود — يتطلب اتصالاً بالشبكة عند الدفع."
+          />
         </View>
       ) : null}
       <ConfirmDialog
@@ -139,3 +205,50 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
     </AppScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    maxWidth: 1080,
+    width: '100%',
+    alignSelf: 'center',
+    gap: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  actionsWrap: {
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+  },
+  kpiRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  kpiCell: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 180,
+  },
+  metaGrid: {
+    ...flexRow,
+    flexWrap: 'wrap',
+  },
+  metaCell: {
+    width: '50%',
+    flexGrow: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  metaLabel: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.tiny,
+  },
+  metaValue: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+});

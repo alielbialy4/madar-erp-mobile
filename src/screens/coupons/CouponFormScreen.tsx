@@ -1,19 +1,26 @@
 import React, { useEffect, useState } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { couponsAPI } from '@/api/coupons';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
-import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { AppAmountInput, AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
+import { AppBanner, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppAmountInput, AppBadge, AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasFeature, hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
+import { money } from '@/utils/format';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 
 export function CouponFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = route.params?.id as string | undefined;
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const user = useAuthStore((s) => s.user);
   const branches = useBranchStore((s) => s.branches);
   const branch = useBranchStore((s) => s.activeBranch);
@@ -185,11 +192,40 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
     );
   }
 
+  const colMinWidth = tablet ? 240 : '100%';
+  const heroDiscountDisplay =
+    type === 'percentage'
+      ? `${Number(value) || 0}%`
+      : money(Number(value) || 0);
+
   return (
     <FormScreenLayout
       title={id ? 'تعديل كوبون' : 'كوبون جديد'}
       onBack={navigation.goBack}
+      headerRight={
+        <AppButton
+          title="تقرير الكوبونات"
+          size="sm"
+          variant="secondary"
+          leftIcon="assessment"
+          onPress={() => navigation.navigate('ReportViewer', { reportId: 'marketing-coupons' })}
+        />
+      }
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge
+            label={id ? (isActive ? 'كوبون نشط' : 'كوبون متوقف') : 'كوبون خصم جديد'}
+            tone={id ? (isActive ? 'success' : 'warning') : 'info'}
+            dot
+          />
+        </View>
+      }
+      heroTitle={code.trim() ? `\u2066${code.trim().toUpperCase()}\u2069` : 'إعداد كود الكوبون'}
+      heroSubtitle={name.trim() || 'حدد نوع الخصم وحدود الاستخدام وفترة الصلاحية'}
+      heroAmount={heroDiscountDisplay}
+      onCancel={navigation.goBack}
       onSave={canManage && !isGlobalBlockedInBranchView ? () => void save() : undefined}
+      saveLabel={id ? 'حفظ التعديلات' : 'إنشاء الكوبون'}
       saveLoading={busy}
       onDelete={id && canManage && !isGlobalBlockedInBranchView ? () => setDeleteConfirm(true) : undefined}
     >
@@ -199,34 +235,65 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
           message="هذا كوبون شامل لكل الفروع. لتعديله أو حذفه، انتقل إلى وضع «كل الفروع»."
         />
       ) : null}
-      {error ? <AppErrorState message={error} /> : null}
-      <FormSection title="بيانات الكوبون" icon="local-offer">
-        <AppInput label="الكود *" value={code} onChangeText={setCode} autoCapitalize="characters" editable={canManage && !id} placeholder="SAVE15" />
-        <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} />
+      {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
+
+      <FormSection title="بيانات الكوبون" subtitle="كود الخصم ونوع الامتياز الممنوح للعميل" icon="local-offer">
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppInput label="الكود *" value={code} onChangeText={setCode} autoCapitalize="characters" editable={canManage && !id} placeholder="SAVE15" />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppInput label="الاسم *" value={name} onChangeText={setName} editable={canManage} placeholder="مثال: خصم الترحيب" />
+          </View>
+        </View>
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppSelect
+              label="نوع الخصم *"
+              value={type}
+              options={[
+                { label: 'نسبة (%)', value: 'percentage' },
+                { label: 'مبلغ ثابت', value: 'fixed' },
+              ]}
+              onChange={setType}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            {type === 'percentage' ? (
+              <AppInput label="النسبة (%) *" value={value} onChangeText={setValue} keyboardType="decimal-pad" editable={canManage} placeholder="10" />
+            ) : (
+              <AppAmountInput label="قيمة الخصم *" value={value} onChangeText={setValue} editable={canManage} />
+            )}
+          </View>
+        </View>
         <AppInput label="الوصف (اختياري)" value={description} onChangeText={setDescription} multiline editable={canManage} />
-        <AppSelect
-          label="نوع الخصم *"
-          value={type}
-          options={[
-            { label: 'نسبة (%)', value: 'percentage' },
-            { label: 'مبلغ ثابت', value: 'fixed' },
-          ]}
-          onChange={setType}
-        />
-        {type === 'percentage' ? (
-          <AppInput label="النسبة (%) *" value={value} onChangeText={setValue} keyboardType="decimal-pad" editable={canManage} placeholder="10" />
-        ) : (
-          <AppAmountInput label="قيمة الخصم *" value={value} onChangeText={setValue} editable={canManage} />
-        )}
       </FormSection>
 
-      <FormSection title="الحدود والقيود" icon="tune">
-        <AppAmountInput label="الحد الأدنى للطلب (اختياري)" value={minOrder} onChangeText={setMinOrder} editable={canManage && !isGlobalBlockedInBranchView} />
-        <AppAmountInput label="أقصى قيمة للخصم (اختياري)" value={maxDiscount} onChangeText={setMaxDiscount} editable={canManage && !isGlobalBlockedInBranchView} />
-        <AppInput label="الحد الأقصى لمرات الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" editable={canManage && !isGlobalBlockedInBranchView} />
-        <AppInput label="أقصى استخدام لكل عميل (اختياري)" value={maxUsesPerCustomer} onChangeText={setMaxUsesPerCustomer} keyboardType="number-pad" editable={canManage && !isGlobalBlockedInBranchView} />
-        <AppDatePicker label="تاريخ البداية (اختياري)" value={startsAt} onChange={setStartsAt} />
-        <AppDatePicker label="تاريخ الانتهاء (اختياري)" value={expiresAt} onChange={setExpiresAt} minDate={startsAt || undefined} />
+      <FormSection title="الحدود والقيود" subtitle="شروط الحد الأدنى ومرات الاستخدام وفترة السريان" icon="tune">
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppAmountInput label="الحد الأدنى للطلب (اختياري)" value={minOrder} onChangeText={setMinOrder} editable={canManage && !isGlobalBlockedInBranchView} />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppAmountInput label="أقصى قيمة للخصم (اختياري)" value={maxDiscount} onChangeText={setMaxDiscount} editable={canManage && !isGlobalBlockedInBranchView} />
+          </View>
+        </View>
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppInput label="الحد الأقصى لمرات الاستخدام (اختياري)" value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" editable={canManage && !isGlobalBlockedInBranchView} />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppInput label="أقصى استخدام لكل عميل (اختياري)" value={maxUsesPerCustomer} onChangeText={setMaxUsesPerCustomer} keyboardType="number-pad" editable={canManage && !isGlobalBlockedInBranchView} />
+          </View>
+        </View>
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppDatePicker label="تاريخ البداية (اختياري)" value={startsAt} onChange={setStartsAt} />
+          </View>
+          <View style={{ flex: 1, minWidth: colMinWidth }}>
+            <AppDatePicker label="تاريخ الانتهاء (اختياري)" value={expiresAt} onChange={setExpiresAt} minDate={startsAt || undefined} />
+          </View>
+        </View>
         <AppSelect
           label="نطاق الفرع"
           value={viewMode === 'branch' && !loadedIsGlobalCoupon && branch?.id ? String(branch.id) : branchId}
@@ -235,10 +302,6 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
           disabled={viewMode === 'branch'}
         />
         <SwitchRow label="الكوبون نشط" value={isActive} onValueChange={setIsActive} disabled={!canManage || isGlobalBlockedInBranchView} />
-      </FormSection>
-
-      <FormSection title="تقارير" icon="assessment">
-        <AppButton title="تقرير الكوبونات" variant="secondary" onPress={() => navigation.navigate('ReportViewer', { reportId: 'marketing-coupons' })} />
       </FormSection>
 
       <ConfirmDialog
@@ -253,3 +316,11 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
     </FormScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  twoCol: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+});

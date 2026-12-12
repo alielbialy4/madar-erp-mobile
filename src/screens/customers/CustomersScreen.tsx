@@ -3,27 +3,30 @@ import { useTranslation } from 'react-i18next';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { customersAPI, type CustomerPayload } from '@/api/customers';
 import { deliveryZonesAPI } from '@/api/deliveryZones';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
-import { AppButton, AppDateRangePicker, AppInput, AppSectionHeader, AppSelect, AppSwitch } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppIcon, AppInput, AppSectionHeader, AppSelect, AppSwitch } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import type { SelectOption } from '@/components/ui/AppSelect';
-import { EntityRow } from '@/components/madar';
+import { FinancialValue } from '@/components/madar';
 import { FormError } from '@/components/forms';
 import { AppInlineAlert } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { CustomerDetailScreen } from '@/screens/customers/CustomerDetailScreen';
+import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useCustomerPhoneLookup } from '@/hooks/useCustomerPhoneLookup';
 import { useListResource } from '@/hooks/useListResource';
 import { isTablet } from '@/constants/responsive';
 import type { Customer, DeliveryZone } from '@/types/api';
 import { extractArray, extractData } from '@/utils/data';
-import { money } from '@/utils/format';
+import { money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { typography } from '@/constants/typography';
 import { flexRow, textStart } from '@/constants/layout';
 import { useBranchStore } from '@/store/branchStore';
 
@@ -49,6 +52,7 @@ const schema = z.object({
 type CustomerForm = z.infer<typeof schema>;
 
 export function CustomersScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const branches = useBranchStore((state) => state.branches);
@@ -321,6 +325,17 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             addCustomer: 'إضافة عميل',
           };
 
+  const debtorsCount = useMemo(
+    () => items.filter((it) => Number(it.debt ?? 0) > 0.005).length,
+    [items],
+  );
+  const walletHoldersCount = useMemo(
+    () => items.filter((it) => Number(it.wallet_balance ?? 0) > 0.005).length,
+    [items],
+  );
+  const hasAnyFilter = Boolean(query.trim() || activeFilterCount > 0);
+  const colMinWidth = tablet ? 220 : '100%';
+
   return (
     <ListScreenLayout
       title="العملاء"
@@ -335,25 +350,75 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
       fab={{ onPress: () => setOpen(true), label: rowLabels.addCustomer }}
+      filters={
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          <AppChip
+            label="الكل"
+            active={!hasDebtFilter && !hasWalletFilter && !hasPointsFilter}
+            onPress={() => {
+              setHasDebtFilter('');
+              setHasWalletFilter('');
+              setHasPointsFilter('');
+            }}
+          />
+          <AppChip
+            label="عليهم مديونية"
+            active={hasDebtFilter === 'yes'}
+            onPress={() => setHasDebtFilter((prev) => (prev === 'yes' ? '' : 'yes'))}
+          />
+          <AppChip
+            label="لديهم محفظة"
+            active={hasWalletFilter === 'yes'}
+            onPress={() => setHasWalletFilter((prev) => (prev === 'yes' ? '' : 'yes'))}
+          />
+          <AppChip
+            label="لديهم نقاط"
+            active={hasPointsFilter === 'yes'}
+            onPress={() => setHasPointsFilter((prev) => (prev === 'yes' ? '' : 'yes'))}
+          />
+          <AppChip
+            label="الأعلى ديناً"
+            active={sortChoice === 'debt:desc'}
+            onPress={() => setSortChoice((prev) => (prev === 'debt:desc' ? 'created_at:desc' : 'debt:desc'))}
+          />
+          <AppChip
+            label={t('customers.list.filter.title')}
+            count={activeFilterCount > 0 ? activeFilterCount : undefined}
+            active={activeFilterCount > 0}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {hasAnyFilter ? <AppChip label={t('Clear')} active={false} onPress={clearFilters} /> : null}
+        </ScrollView>
+      }
       hero={{
-        eyebrow: 'العملاء',
+        eyebrow: 'المبيعات وبرامج العملاء',
         title: 'العملاء',
-        subtitle: 'بحث وتفاصيل ومحفظة وولاء',
-        stats: [{ label: 'العملاء', value: items.length }],
+        subtitle: 'إدارة ملفات العملاء والمحافظ الإلكترونية والمديونيات ونقاط الولاء',
+        stats: [
+          { label: 'العملاء', value: items.length },
+          { label: 'عليهم مديونية', value: debtorsCount },
+          { label: 'لديهم محفظة', value: walletHoldersCount },
+        ],
+        actions: (
+          <View style={styles.filterRow}>
+            <AppButton
+              title={rowLabels.addCustomer}
+              size="sm"
+              leftIcon="add"
+              onPress={() => setOpen(true)}
+            />
+            <AppButton
+              title="تقرير مديونيات العملاء"
+              size="sm"
+              variant="secondary"
+              leftIcon="assessment"
+              onPress={() => navigation.navigate('ReportViewer', { reportId: 'customer-debts' })}
+            />
+          </View>
+        ),
         compact: true,
       }}
     >
-      <View style={{ ...flexRow, gap: spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
-        <AppButton
-          title={activeFilterCount > 0 ? `${t('customers.list.filter.title')} (${activeFilterCount})` : t('customers.list.filter.title')}
-          variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
-          size="sm"
-          onPress={() => setFiltersOpen(true)}
-        />
-        {activeFilterCount > 0 ? (
-          <AppButton title={t('Clear')} variant="secondary" size="sm" onPress={clearFilters} />
-        ) : null}
-      </View>
       <MasterDetailLayout
         emptyTitle="اختر عميلاً"
         emptyMessage="اختر عميلاً من القائمة لمراجعة المحفظة والولاء دون مغادرة الشاشة."
@@ -364,9 +429,9 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             refreshing={refreshing}
             error={error}
             onRefresh={() => {
-        refresh();
-        setDetailRefreshTick((k) => k + 1);
-      }}
+              refresh();
+              setDetailRefreshTick((k) => k + 1);
+            }}
             onEndReached={loadMore}
             emptyTitle="لا يوجد عملاء"
             emptyCtaLabel="إضافة عميل"
@@ -374,23 +439,66 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             keyExtractor={(item) => String(item.id)}
             renderItem={({ item }) => {
               const debtVal = Number(item.debt ?? 0);
-              const ordersCount = item.orders_count ?? item.sales_count ?? 0;
+              const walletVal = Number(item.wallet_balance ?? 0);
+              const pointsVal = Number(item.points_balance ?? 0);
+              const ordersCount = Number(item.orders_count ?? item.sales_count ?? 0);
+              const phoneStr = item.phone ?? item.primary_phone ?? '';
+              const isDebtor = debtVal > 0.005;
+              const isSelected = tablet && selectedId === item.id;
+
               return (
-                <EntityRow
-                  primary={item.name}
-                  secondary={item.phone ?? item.primary_phone ?? undefined}
-                  meta={[
-                    debtVal > 0.005 ? `${rowLabels.debt} ${money(debtVal)}` : null,
-                    `${rowLabels.wallet} ${item.wallet_balance != null ? money(item.wallet_balance) : '—'}`,
-                    `${rowLabels.points} ${item.points_balance ?? 0}`,
-                  ].filter(Boolean).join(' · ')}
-                  amount={debtVal > 0.005 ? debtVal : (item.wallet_balance != null ? item.wallet_balance : undefined)}
-                  currency="ج.م"
-                  badgeLabel={debtVal > 0.005 ? `${rowLabels.debtor} · ${rowLabels.ordersText(Number(ordersCount))}` : rowLabels.ordersText(Number(ordersCount))}
-                  badgeTone={debtVal > 0.005 ? 'danger' : 'neutral'}
-                  selected={tablet && selectedId === item.id}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                   onPress={() => openCustomer(item)}
-                />
+                  style={({ pressed }) => [
+                    styles.customerRow,
+                    { backgroundColor: c.surface, borderBottomColor: c.borderSubtle },
+                    isSelected && {
+                      backgroundColor: c.softPrimary,
+                      borderStartWidth: 3,
+                      borderStartColor: c.accent,
+                    },
+                    pressed && { opacity: 0.92 },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.avatarBox,
+                      {
+                        backgroundColor: isDebtor ? c.softDanger : c.softPrimary,
+                        borderColor: isDebtor ? c.softDangerBorder : c.accentBorder,
+                      },
+                    ]}
+                  >
+                    <AppIcon name="person" size={19} color={isDebtor ? c.danger : c.accent} weight="duotone" />
+                  </View>
+                  <View style={styles.customerMain}>
+                    <View style={styles.customerTopLine}>
+                      <Text style={[styles.customerName, { color: c.text }]} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <FinancialValue
+                        amount={isDebtor ? debtVal : walletVal}
+                        currency="ج.م"
+                        level="inline"
+                        tone={isDebtor ? 'negative' : walletVal > 0.005 ? 'positive' : 'default'}
+                      />
+                    </View>
+                    <View style={styles.customerBottomLine}>
+                      <Text style={[styles.customerPhone, { color: c.textMuted }]} numberOfLines={1}>
+                        {phoneStr ? `\u2066${phoneStr}\u2069` : 'بدون هاتف'}
+                      </Text>
+                      <View style={styles.badgeCluster}>
+                        {isDebtor ? <AppBadge label={rowLabels.debtor} tone="danger" dot /> : null}
+                        <AppBadge label={rowLabels.ordersText(ordersCount)} tone="default" />
+                        {pointsVal > 0 ? (
+                          <AppBadge label={`${numberText(pointsVal)} ${rowLabels.points}`} tone="info" />
+                        ) : null}
+                      </View>
+                    </View>
+                  </View>
+                </Pressable>
               );
             }}
           />
@@ -411,68 +519,132 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
         }
       />
 
-      <AppBottomSheet visible={open} onClose={closeCreate} title={t('customers.create.title')}>
+      <AppBottomSheet
+        visible={open}
+        onClose={closeCreate}
+        title={t('customers.create.title')}
+        size="form"
+        footer={
+          <View style={styles.filterRow}>
+            <AppButton
+              title={t('Cancel')}
+              variant="secondary"
+              style={{ flex: 1 }}
+              disabled={isSubmitting}
+              onPress={closeCreate}
+            />
+            <AppButton
+              title={t('Save')}
+              style={{ flex: 1 }}
+              onPress={submit}
+              loading={isSubmitting}
+            />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
-          <AppSectionHeader title={t('customers.create.title')} />
-          <Controller control={control} name="name" render={({ field }) => <AppInput label={t('customers.create.name')} value={field.value} onChangeText={field.onChange} error={errors.name?.message ? t(errors.name.message) : undefined} />} />
-          <Controller control={control} name="phone" render={({ field }) => <AppInput label={t('customers.create.phone')} value={field.value} onChangeText={field.onChange} error={errors.phone?.message ? t(errors.phone.message) : undefined} keyboardType="phone-pad" maxLength={20} />} />
+          <View style={styles.twoCol}>
+            <View style={{ flex: 1, minWidth: colMinWidth }}>
+              <Controller control={control} name="name" render={({ field }) => <AppInput label={t('customers.create.name')} value={field.value} onChangeText={field.onChange} error={errors.name?.message ? t(errors.name.message) : undefined} />} />
+            </View>
+            <View style={{ flex: 1, minWidth: colMinWidth }}>
+              <Controller control={control} name="phone" render={({ field }) => <AppInput label={t('customers.create.phone')} value={field.value} onChangeText={field.onChange} error={errors.phone?.message ? t(errors.phone.message) : undefined} keyboardType="phone-pad" maxLength={20} />} />
+            </View>
+          </View>
           {phoneMatch ? (
             <View style={{ gap: spacing.sm }}>
               <AppInlineAlert message={t(phoneMatch.kind === 'exact' ? 'customers.create.phoneExactMatch' : 'customers.create.phoneSimilarMatch')} />
               <AppButton
                 title={t('customers.create.useExisting')}
-                variant="outline"
+                variant="secondary"
+                size="sm"
                 onPress={() => openExistingCustomer(phoneMatch.customer.id, phoneMatch.customer.name)}
               />
             </View>
           ) : null}
-          <Controller control={control} name="email" render={({ field }) => <AppInput label={t('customers.create.email')} value={field.value} onChangeText={field.onChange} error={errors.email?.message ? t(errors.email.message) : undefined} keyboardType="email-address" />} />
-          <Controller control={control} name="credit_limit" render={({ field }) => <AppInput label={t('Credit limit')} value={field.value ?? ''} onChangeText={field.onChange} keyboardType="decimal-pad" placeholder={t('Credit limit optional')} />} />
-          <Controller control={control} name="notes" render={({ field }) => <AppInput label={t('customers.create.notesOptional')} value={field.value ?? ''} onChangeText={field.onChange} multiline numberOfLines={3} />} />
+          <View style={styles.twoCol}>
+            <View style={{ flex: 1, minWidth: colMinWidth }}>
+              <Controller control={control} name="email" render={({ field }) => <AppInput label={t('customers.create.email')} value={field.value} onChangeText={field.onChange} error={errors.email?.message ? t(errors.email.message) : undefined} keyboardType="email-address" />} />
+            </View>
+            <View style={{ flex: 1, minWidth: colMinWidth }}>
+              <Controller control={control} name="credit_limit" render={({ field }) => <AppInput label={t('Credit limit')} value={field.value ?? ''} onChangeText={field.onChange} keyboardType="decimal-pad" placeholder={t('Credit limit optional')} />} />
+            </View>
+          </View>
           {viewMode === 'global' ? <AppSelect label={t('customers.create.branch')} value={branchId} options={branchOptions} onChange={setBranchId} required /> : null}
+          <Controller control={control} name="notes" render={({ field }) => <AppInput label={t('customers.create.notesOptional')} value={field.value ?? ''} onChangeText={field.onChange} multiline numberOfLines={3} />} />
           <View style={{ gap: spacing.sm }}>
             <AppSectionHeader title={t('customers.create.extraPhones')} />
             {extraPhones.map((row, index) => (
-              <View key={`phone-${index}`} style={{ gap: spacing.sm }}>
-                <AppInput
-                  label={t('customers.create.phonePlaceholder')}
-                  value={row.phone}
-                  onChangeText={(phone) => setExtraPhones((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, phone } : item))}
-                  keyboardType="phone-pad"
-                  maxLength={20}
-                />
-                <AppSelect
-                  label={t('Type')}
-                  value={row.label}
-                  options={(['whatsapp', 'home', 'work', 'other'] as const).map((label) => ({ label: t(`customers.phones.labels.${label}`), value: label }))}
-                  onChange={(label) => setExtraPhones((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, label: label as ExtraPhoneLabel } : item))}
-                />
+              <View
+                key={`phone-${index}`}
+                style={[styles.subCard, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}
+              >
+                <View style={styles.twoCol}>
+                  <View style={{ flex: 1, minWidth: colMinWidth }}>
+                    <AppInput
+                      label={t('customers.create.phonePlaceholder')}
+                      value={row.phone}
+                      onChangeText={(phone) => setExtraPhones((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, phone } : item))}
+                      keyboardType="phone-pad"
+                      maxLength={20}
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: colMinWidth }}>
+                    <AppSelect
+                      label={t('Type')}
+                      value={row.label}
+                      options={(['whatsapp', 'home', 'work', 'other'] as const).map((label) => ({ label: t(`customers.phones.labels.${label}`), value: label }))}
+                      onChange={(label) => setExtraPhones((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, label: label as ExtraPhoneLabel } : item))}
+                    />
+                  </View>
+                </View>
                 <AppInput
                   label={t('customers.create.notesOptional')}
                   value={row.notes}
                   onChangeText={(notes) => setExtraPhones((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, notes } : item))}
                 />
-                <AppButton
-                  title={t('customers.create.deletePhoneAria')}
-                  variant="outline"
-                  onPress={() => setExtraPhones((current) => current.filter((_, itemIndex) => itemIndex !== index))}
-                />
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <AppButton
+                    title={t('customers.create.deletePhoneAria')}
+                    variant="dangerGhost"
+                    size="sm"
+                    onPress={() => setExtraPhones((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                  />
+                </View>
               </View>
             ))}
-            <AppButton title={t('customers.create.addAnotherPhone')} variant="outline" onPress={() => setExtraPhones((current) => [...current, { phone: '', label: 'whatsapp', notes: '' }])} />
+            <AppButton title={t('customers.create.addAnotherPhone')} variant="secondary" size="sm" leftIcon="add" onPress={() => setExtraPhones((current) => [...current, { phone: '', label: 'whatsapp', notes: '' }])} />
           </View>
-          <View style={{ gap: spacing.sm }}>
+          <View style={[styles.subCard, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
             <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ ...textStart, fontWeight: '700' }}>{t('customers.addresses.addTitle')}</Text>
+              <Text style={{ ...textStart, fontFamily: fonts.bold, color: c.text }}>{t('customers.addresses.addTitle')}</Text>
               <AppSwitch value={includeAddress} onValueChange={setIncludeAddress} />
             </View>
             {includeAddress ? (
-              <View style={{ gap: spacing.sm }}>
-                <AppInput
-                  label={t('customers.form.addressLabel')}
-                  value={createAddress.label}
-                  onChangeText={(label) => setCreateAddress((a) => ({ ...a, label }))}
-                />
+              <View style={{ gap: spacing.sm, paddingTop: spacing.xs }}>
+                <View style={styles.twoCol}>
+                  <View style={{ flex: 1, minWidth: colMinWidth }}>
+                    <AppInput
+                      label={t('customers.form.addressLabel')}
+                      value={createAddress.label}
+                      onChangeText={(label) => setCreateAddress((a) => ({ ...a, label }))}
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: colMinWidth }}>
+                    <AppSelect
+                      label={t('customers.form.deliveryZone')}
+                      value={createAddress.delivery_zone_id}
+                      options={[
+                        { label: t('customers.form.noZone'), value: '' },
+                        ...createZones.map((z) => ({
+                          label: `${z.name}${z.delivery_fee != null ? ` · ${money(z.delivery_fee)}` : ''}`,
+                          value: z.id,
+                        })),
+                      ]}
+                      onChange={(delivery_zone_id) => setCreateAddress((a) => ({ ...a, delivery_zone_id }))}
+                    />
+                  </View>
+                </View>
                 <AppInput
                   label={t('customers.form.address')}
                   value={createAddress.address_line_1}
@@ -484,28 +656,22 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
                   value={createAddress.address_line_2}
                   onChangeText={(address_line_2) => setCreateAddress((a) => ({ ...a, address_line_2 }))}
                 />
-                <AppInput
-                  label={t('customers.form.city')}
-                  value={createAddress.city}
-                  onChangeText={(city) => setCreateAddress((a) => ({ ...a, city }))}
-                />
-                <AppInput
-                  label={t('customers.form.area')}
-                  value={createAddress.area}
-                  onChangeText={(area) => setCreateAddress((a) => ({ ...a, area }))}
-                />
-                <AppSelect
-                  label={t('customers.form.deliveryZone')}
-                  value={createAddress.delivery_zone_id}
-                  options={[
-                    { label: t('customers.form.noZone'), value: '' },
-                    ...createZones.map((z) => ({
-                      label: `${z.name}${z.delivery_fee != null ? ` · ${money(z.delivery_fee)}` : ''}`,
-                      value: z.id,
-                    })),
-                  ]}
-                  onChange={(delivery_zone_id) => setCreateAddress((a) => ({ ...a, delivery_zone_id }))}
-                />
+                <View style={styles.twoCol}>
+                  <View style={{ flex: 1, minWidth: colMinWidth }}>
+                    <AppInput
+                      label={t('customers.form.city')}
+                      value={createAddress.city}
+                      onChangeText={(city) => setCreateAddress((a) => ({ ...a, city }))}
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: colMinWidth }}>
+                    <AppInput
+                      label={t('customers.form.area')}
+                      value={createAddress.area}
+                      onChangeText={(area) => setCreateAddress((a) => ({ ...a, area }))}
+                    />
+                  </View>
+                </View>
                 <AppInput
                   label={t('customers.form.addressNotes')}
                   value={createAddress.notes}
@@ -516,11 +682,33 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
             ) : null}
           </View>
           <FormError message={formError} />
-          <AppButton title={t('Save')} onPress={submit} loading={isSubmitting} />
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('customers.list.filter.title')}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title={t('customers.list.filter.title')}
+        size="form"
+        footer={
+          <View style={styles.filterRow}>
+            <AppButton
+              title={t('Clear')}
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                clearFilters();
+                setFiltersOpen(false);
+              }}
+            />
+            <AppButton
+              title="تطبيق"
+              style={{ flex: 1 }}
+              onPress={() => setFiltersOpen(false)}
+            />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           {viewMode === 'global' ? (
             <AppSelect
@@ -593,9 +781,82 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
               setLastOrderTo(to);
             }}
           />
-          <AppButton title={t('Clear')} variant="outline" onPress={clearFilters} />
         </View>
       </AppBottomSheet>
     </ListScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  filterRow: {
+    ...flexRow,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  twoCol: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  subCard: {
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.sm,
+  },
+  customerRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+  },
+  avatarBox: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  customerMain: {
+    flex: 1,
+    minWidth: 0,
+    gap: 5,
+  },
+  customerTopLine: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  customerName: {
+    ...textStart,
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontSize: typography.body,
+  },
+  customerBottomLine: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  customerPhone: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.small,
+    flexShrink: 1,
+  },
+  badgeCluster: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
+  },
+});

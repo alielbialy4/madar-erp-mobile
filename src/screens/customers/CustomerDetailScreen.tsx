@@ -11,15 +11,16 @@ import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccount
 import { shiftsAPI } from '@/api/shifts';
 import { useBranchStore } from '@/store/branchStore';
 import { useCustomerPhoneLookup } from '@/hooks/useCustomerPhoneLookup';
-import { AppBadge, AppButton, AppInput, AppSectionHeader, AppSelect } from '@/components/ui';
-import { AppErrorState, AppInlineAlert, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBadge, AppButton, AppIcon, AppInput, AppSelect } from '@/components/ui';
+import { AppBanner, AppErrorState, AppInlineAlert, ConfirmDialog, useToast } from '@/components/feedback';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { DenseRow, FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { DenseRow, FinancialRow, FinancialValue, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
+import { useColors } from '@/hooks/useColors';
 import type { Customer, CustomerAddress, DeliveryZone } from '@/types/api';
 import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { calendarDateText, dateText, money } from '@/utils/format';
+import { calendarDateText, dateText, money, numberText } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
 import { createUuid } from '@/utils/uuid';
 import { deliveryStatusLabel } from '@/utils/deliveryStatus';
@@ -27,7 +28,7 @@ import { saleStatusLabel } from '@/utils/saleStatus';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useAuthStore } from '@/store/authStore';
@@ -90,6 +91,7 @@ function loyaltyEntryTitle(row: {
 }
 
 export function CustomerDetailScreen({ route, navigation }: { route: any; navigation: any }) {
+  const c = useColors();
   const { t, i18n } = useTranslation();
   const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
   const L = (ar: string, en: string, fr: string) => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
@@ -889,270 +891,472 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         title={route.params?.name || 'تفاصيل العميل'}
         onBack={navigation.goBack}
         embedded={Boolean(route.params?.embedded)}
+        hideIdentityCard
         loader={customerLoader}
-        fields={[
-          { label: 'الاسم', value: (item) => item.name },
-          { label: 'الهاتف', value: (item) => item.phone ?? item.primary_phone, ltr: true },
-          { label: 'البريد', value: (item) => item.email, ltr: true },
-          {
-            label: 'الفرع',
-            value: (item) =>
-              String(
-                (item as { branch_name?: string; branch?: { name?: string } }).branch_name ??
-                (item as { branch?: { name?: string } }).branch?.name ??
-                branches.find((b) => String(b.id) === String(item.branch_id))?.name ??
-                '—',
-              ),
-          },
-          { label: t('customers.balance.creditBalance'), value: (item) => money(item.balance ?? 0) },
-          { label: 'رصيد المحفظة', value: (item) => item.wallet_balance != null ? money(item.wallet_balance) : '—' },
-          { label: 'الدين', value: (item) => money(item.debt ?? 0) },
-          { label: 'حد الائتمان', value: (item) => item.credit_limit != null && item.credit_limit !== '' ? money(item.credit_limit) : '—' },
-          { label: 'النقاط', value: (item) => String(item.points_balance ?? 0) },
-          {
-            label: 'آخر طلب',
-            value: (item) => {
-              const dt =
-                (item as { last_order_at?: string; latest_order?: { sale_date?: string } }).last_order_at ??
-                (item as { latest_order?: { sale_date?: string } }).latest_order?.sale_date;
-              return dt ? dateText(dt) : '—';
-            },
-          },
-          { label: 'ملاحظات', value: (item) => String(item.notes || '—') },
-        ]}
+        fields={[]}
       >
-        {(item, actions) => (
-          <>
-            <MadarSection title={L('إجراءات العميل', 'Customer actions', 'Actions client')}>
-              <QuickActionBar
-                actions={[
-                  ...(canManageCustomers
-                    ? [{ id: 'edit', label: L('تعديل', 'Edit', 'Modifier'), icon: 'pencil' as const, onPress: () => openEdit(item, actions.refresh) }]
-                    : []),
-                  { id: 'wallet', label: L('المحفظة', 'Wallet', 'Portefeuille'), icon: 'wallet', onPress: () => openWallet(item, actions.refresh), tone: 'accent' },
-                  ...(canManageCustomers
-                    ? [{ id: 'balance', label: t('Add Balance'), icon: 'wallet' as const, onPress: () => openBalanceAdjustment(item, actions.refresh) }]
-                    : []),
-                  ...(Number(item.debt) > 0
-                    ? [{ id: 'debt', label: L('تحصيل دين', 'Collect debt', 'Encaisser la dette'), icon: 'wallet', onPress: () => void openDebtCollection(item, actions.refresh) }]
-                    : []),
-                  ...(canManageLoyalty
-                    ? [{ id: 'loyalty', label: L('تعديل النقاط', 'Adjust points', 'Ajuster les points'), icon: 'wallet' as const, onPress: () => { refreshRef.current = actions.refresh; setLoyaltyError(null); setLoyaltyOpen(true); } }]
-                    : []),
-                  ...(canManageCustomers
-                    ? [{ id: 'delete', label: L('حذف العميل', 'Delete customer', 'Supprimer le client'), icon: 'delete' as const, tone: 'danger' as const, onPress: () => setDeleteConfirmOpen(true) }]
-                    : []),
-                ]}
-              />
-            </MadarSection>
-            <MadarSection title={L('أرقام الهاتف', 'Phone numbers', 'Numéros de téléphone')}>
-              <MadarSurface>
-                {phonesLoading ? <Text style={styles.note}>{t('Loading...')}</Text> : null}
-                {!phonesLoading && phones.length === 0 ? (
-                  <Text style={styles.note}>{item.phone ?? item.primary_phone ?? 'لا توجد أرقام إضافية'}</Text>
-                ) : null}
-                {phones.map((ph) => (
-                  <View key={String(ph.id)} style={{ gap: spacing.xs, paddingVertical: spacing.xs }}>
-                    <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={{ ...textStart, fontWeight: '700' }}>{ph.phone}</Text>
-                      {ph.is_primary ? <AppBadge label="أساسي" tone="success" /> : null}
+        {(item, actions) => {
+          const debtVal = Number(item.debt ?? 0);
+          const walletVal = Number(item.wallet_balance ?? 0);
+          const balanceVal = Number(item.balance ?? 0);
+          const creditLimitVal =
+            item.credit_limit != null && item.credit_limit !== '' ? Number(item.credit_limit) : null;
+          const pointsVal = Number(item.points_balance ?? 0);
+          const primaryPhone = String(item.phone ?? item.primary_phone ?? '').trim();
+          const emailStr = String(item.email ?? '').trim();
+          const branchLabel = String(
+            (item as { branch_name?: string; branch?: { name?: string } }).branch_name ??
+              (item as { branch?: { name?: string } }).branch?.name ??
+              branches.find((b) => String(b.id) === String(item.branch_id))?.name ??
+              '—',
+          );
+          const lastOrderDt =
+            (item as { last_order_at?: string; latest_order?: { sale_date?: string } }).last_order_at ??
+            (item as { latest_order?: { sale_date?: string } }).latest_order?.sale_date;
+          const lastOrderFormatted = lastOrderDt ? dateText(lastOrderDt) : '—';
+          const isDebtor = debtVal > 0.005;
+          const isEmbedded = Boolean(route.params?.embedded);
+
+          const profileMetaCells: { label: string; value: React.ReactNode; full?: boolean }[] = [
+            { label: 'الهاتف الأساسي', value: primaryPhone ? `\u2066${primaryPhone}\u2069` : '—' },
+            { label: 'البريد الإلكتروني', value: emailStr ? `\u2066${emailStr}\u2069` : '—' },
+            { label: 'الفرع', value: branchLabel },
+            {
+              label: t('customers.balance.creditBalance'),
+              value: <FinancialValue amount={balanceVal} currency="ج.م" level="mini" align="start" />,
+            },
+            {
+              label: 'حد الائتمان',
+              value:
+                creditLimitVal != null ? (
+                  <FinancialValue amount={creditLimitVal} currency="ج.م" level="mini" align="start" />
+                ) : (
+                  'غير محدد'
+                ),
+            },
+            { label: 'آخر طلب', value: lastOrderFormatted },
+            ...(item.notes ? [{ label: 'ملاحظات', value: String(item.notes), full: true }] : []),
+          ];
+
+          return (
+            <>
+              <MadarSurface style={{ gap: spacing.md }}>
+                <View style={styles.heroTop}>
+                  <View style={styles.heroIdentity}>
+                    <View
+                      style={[
+                        styles.heroAvatar,
+                        {
+                          backgroundColor: isDebtor ? c.softDanger : c.softPrimary,
+                          borderColor: isDebtor ? c.softDangerBorder : c.accentBorder,
+                        },
+                      ]}
+                    >
+                      <AppIcon name="person" size={22} color={isDebtor ? c.danger : c.accent} weight="duotone" />
                     </View>
-                    {ph.label || ph.notes ? (
-                      <Text style={styles.note}>{[ph.label, ph.notes].filter(Boolean).join(' · ')}</Text>
-                    ) : null}
-                    {canManageCustomers ? (
-                      <View style={styles.actions}>
-                        <AppButton
-                          title="تعديل"
-                          size="sm"
-                          variant="secondary"
-                          onPress={() => {
-                            setPhoneTarget(ph);
-                            setPhoneForm({
-                              phone: ph.phone ?? '',
-                              label: ph.label || 'whatsapp',
-                              notes: ph.notes || '',
-                            });
-                            setPhoneError(null);
-                            setPhoneModalOpen(true);
-                          }}
-                        />
-                        {!ph.is_primary ? (
-                          <>
+                    <View style={styles.heroCopy}>
+                      <View style={styles.heroBadges}>
+                        {isDebtor ? (
+                          <AppBadge label={L('مدين', 'Debtor', 'Débiteur')} tone="danger" dot />
+                        ) : (
+                          <AppBadge label={L('منتظم', 'Good standing', 'En règle')} tone="success" dot />
+                        )}
+                        <AppBadge label={`${numberText(pointsVal)} ${L('نقطة', 'pts', 'pts')}`} tone="info" />
+                      </View>
+                      <Text style={[styles.heroName, { color: c.text }]}>{item.name}</Text>
+                      <Text style={[styles.heroSub, { color: c.textMuted }]}>
+                        {[
+                          primaryPhone ? `\u2066${primaryPhone}\u2069` : null,
+                          emailStr ? `\u2066${emailStr}\u2069` : null,
+                          branchLabel !== '—' ? branchLabel : null,
+                        ]
+                          .filter(Boolean)
+                          .join('\u200F · \u200F')}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={[styles.heroActionsWrap, { borderTopColor: c.borderSubtle }]}>
+                  <QuickActionBar
+                    actions={[
+                      ...(canManageCustomers
+                        ? [{ id: 'edit', label: L('تعديل', 'Edit', 'Modifier'), icon: 'pencil' as const, onPress: () => openEdit(item, actions.refresh) }]
+                        : []),
+                      { id: 'wallet', label: L('المحفظة', 'Wallet', 'Portefeuille'), icon: 'wallet', onPress: () => openWallet(item, actions.refresh), tone: 'accent' },
+                      ...(canManageCustomers
+                        ? [{ id: 'balance', label: t('Add Balance'), icon: 'add-card' as const, onPress: () => openBalanceAdjustment(item, actions.refresh) }]
+                        : []),
+                      ...(debtVal > 0
+                        ? [{ id: 'debt', label: L('تحصيل دين', 'Collect debt', 'Encaisser la dette'), icon: 'payments' as const, onPress: () => void openDebtCollection(item, actions.refresh) }]
+                        : []),
+                      ...(canManageLoyalty
+                        ? [{ id: 'loyalty', label: L('تعديل النقاط', 'Adjust points', 'Ajuster les points'), icon: 'stars' as const, onPress: () => { refreshRef.current = actions.refresh; setLoyaltyError(null); setLoyaltyOpen(true); } }]
+                        : []),
+                      ...(canManageCustomers
+                        ? [{ id: 'delete', label: L('حذف العميل', 'Delete customer', 'Supprimer le client'), icon: 'trash' as const, tone: 'danger' as const, onPress: () => setDeleteConfirmOpen(true) }]
+                        : []),
+                    ]}
+                  />
+                </View>
+              </MadarSurface>
+
+              <View style={styles.kpiGrid}>
+                <MetricBlock
+                  label={L('المديونية المستحقة', 'Outstanding debt', 'Dette impayée')}
+                  value={debtVal}
+                  currency="ج.م"
+                  level="C"
+                  tone={isDebtor ? 'negative' : 'neutral'}
+                  style={isEmbedded ? styles.kpiCellEmbedded : styles.kpiCell}
+                />
+                <MetricBlock
+                  label={L('رصيد المحفظة', 'Wallet balance', 'Solde portefeuille')}
+                  value={walletVal}
+                  currency="ج.م"
+                  level="C"
+                  tone="positive"
+                  style={isEmbedded ? styles.kpiCellEmbedded : styles.kpiCell}
+                />
+                <MetricBlock
+                  label={L('حد الائتمان', 'Credit limit', 'Limite de crédit')}
+                  value={creditLimitVal ?? 0}
+                  currency="ج.م"
+                  hint={creditLimitVal == null ? 'غير محدد' : undefined}
+                  level="C"
+                  tone="info"
+                  style={isEmbedded ? styles.kpiCellEmbedded : styles.kpiCell}
+                />
+                <MetricBlock
+                  label={L('نقاط الولاء', 'Loyalty points', 'Points fidélité')}
+                  value={pointsVal}
+                  level="C"
+                  style={isEmbedded ? styles.kpiCellEmbedded : styles.kpiCell}
+                />
+              </View>
+
+              <MadarSection title={L('بيانات العميل', 'Customer profile', 'Profil client')}>
+                <MadarSurface padded={false}>
+                  <View style={styles.metaGrid}>
+                    {profileMetaCells.map((cell) => (
+                      <View
+                        key={cell.label}
+                        style={[
+                          styles.metaCell,
+                          cell.full && { width: '100%' },
+                          { borderColor: c.borderSubtle },
+                        ]}
+                      >
+                        <Text style={[styles.metaLabel, { color: c.textMuted }]}>{cell.label}</Text>
+                        {typeof cell.value === 'string' ? (
+                          <Text style={[styles.metaValue, { color: c.text }]} numberOfLines={cell.full ? 4 : 2}>
+                            {cell.value}
+                          </Text>
+                        ) : (
+                          cell.value
+                        )}
+                      </View>
+                    ))}
+                  </View>
+                </MadarSurface>
+              </MadarSection>
+
+              <MadarSection
+                title={L('أرقام الهاتف', 'Phone numbers', 'Numéros de téléphone')}
+                action={
+                  canManageCustomers ? (
+                    <AppButton
+                      title={t('customers.create.addAnotherPhone')}
+                      size="sm"
+                      variant="secondary"
+                      leftIcon="add"
+                      onPress={() => {
+                        setPhoneTarget(null);
+                        setPhoneForm({ phone: '', label: 'whatsapp', notes: '' });
+                        setPhoneError(null);
+                        setPhoneModalOpen(true);
+                      }}
+                    />
+                  ) : undefined
+                }
+              >
+                <MadarSurface padded={false}>
+                  {phonesLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                  {!phonesLoading && phones.length === 0 ? (
+                    <DenseRow
+                      primary={primaryPhone ? `\u2066${primaryPhone}\u2069` : 'لا توجد أرقام إضافية'}
+                      secondary="الرقم الأساسي المسجل للعميل"
+                      trailing={primaryPhone ? <AppBadge label="أساسي" tone="success" /> : undefined}
+                      showDivider={false}
+                    />
+                  ) : null}
+                  {phones.map((ph, idx) => (
+                    <View
+                      key={String(ph.id)}
+                      style={[
+                        styles.subItemRow,
+                        idx < phones.length - 1 && { borderBottomWidth: 1, borderBottomColor: c.borderSubtle },
+                      ]}
+                    >
+                      <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+                        <Text style={{ ...textStart, fontFamily: fonts.bold, color: c.text }}>
+                          {`\u2066${ph.phone}\u2069`}
+                        </Text>
+                        {ph.is_primary ? <AppBadge label="أساسي" tone="success" dot /> : null}
+                      </View>
+                      {ph.label || ph.notes ? (
+                        <Text style={[styles.note, { color: c.textMuted }]}>{[ph.label, ph.notes].filter(Boolean).join('\u200F · \u200F')}</Text>
+                      ) : null}
+                      {canManageCustomers ? (
+                        <View style={styles.actions}>
+                          <AppButton
+                            title="تعديل"
+                            size="sm"
+                            variant="secondary"
+                            onPress={() => {
+                              setPhoneTarget(ph);
+                              setPhoneForm({
+                                phone: ph.phone ?? '',
+                                label: ph.label || 'whatsapp',
+                                notes: ph.notes || '',
+                              });
+                              setPhoneError(null);
+                              setPhoneModalOpen(true);
+                            }}
+                          />
+                          {!ph.is_primary ? (
+                            <>
+                              <AppButton
+                                title="تعيين كأساسي"
+                                size="sm"
+                                variant="secondary"
+                                onPress={() => void makePrimaryPhone(String(ph.id))}
+                              />
+                              <AppButton
+                                title="حذف"
+                                size="sm"
+                                variant="dangerGhost"
+                                onPress={() => void removePhone(String(ph.id))}
+                              />
+                            </>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
+                  ))}
+                </MadarSurface>
+              </MadarSection>
+
+              <MadarSection
+                title={t('customers.addresses.title')}
+                action={
+                  canManageCustomers ? (
+                    <AppButton
+                      title={t('customers.addresses.add')}
+                      size="sm"
+                      variant="secondary"
+                      leftIcon="add"
+                      onPress={() => openAddressEditor(item)}
+                      disabled={addressesLoading}
+                    />
+                  ) : undefined
+                }
+              >
+                <MadarSurface padded={false}>
+                  {addressesLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                  {addressesError ? <AppErrorState message={addressesError} onRetry={() => void loadAddresses()} /> : null}
+                  {!addressesLoading && addresses.length === 0 ? (
+                    <DenseRow
+                      primary={t('customers.addresses.empty.title')}
+                      secondary={t('customers.addresses.empty.description')}
+                      showDivider={false}
+                    />
+                  ) : null}
+                  {addresses.map((address, idx) => (
+                    <View
+                      key={address.id}
+                      style={[
+                        styles.subItemRow,
+                        idx < addresses.length - 1 && { borderBottomWidth: 1, borderBottomColor: c.borderSubtle },
+                      ]}
+                    >
+                      <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+                        <Text style={{ ...textStart, fontFamily: fonts.bold, color: c.text }}>
+                          {address.label || t('customers.addresses.fallbackLabel')}
+                        </Text>
+                        {address.is_default ? <AppBadge label={t('customers.addresses.default')} tone="success" dot /> : null}
+                      </View>
+                      <Text style={{ ...textStart, color: c.text }}>
+                        {[address.address_line_1, address.address_line_2, address.area, address.city, address.delivery_zone?.name]
+                          .filter(Boolean)
+                          .join('\u200F · \u200F')}
+                      </Text>
+                      {address.notes ? <Text style={[styles.note, { color: c.textMuted }]}>{address.notes}</Text> : null}
+                      {canManageCustomers ? (
+                        <View style={styles.actions}>
+                          <AppButton
+                            title={t('customers.addresses.editTitle')}
+                            size="sm"
+                            variant="secondary"
+                            onPress={() => openAddressEditor(item, address)}
+                          />
+                          {!address.is_default ? (
                             <AppButton
-                              title="تعيين كأساسي"
+                              title={t('customers.addresses.setDefault')}
                               size="sm"
                               variant="secondary"
-                              onPress={() => void makePrimaryPhone(String(ph.id))}
+                              onPress={() => { setAddressDefaultTarget(address); setAddressDefaultOpen(true); }}
                             />
-                            <AppButton
-                              title="حذف"
-                              size="sm"
-                              variant="danger"
-                              onPress={() => void removePhone(String(ph.id))}
-                            />
-                          </>
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-                {canManageCustomers ? (
-                  <AppButton
-                    title={t('customers.create.addAnotherPhone')}
-                    variant="secondary"
-                    onPress={() => {
-                      setPhoneTarget(null);
-                      setPhoneForm({ phone: '', label: 'whatsapp', notes: '' });
-                      setPhoneError(null);
-                      setPhoneModalOpen(true);
-                    }}
-                  />
-                ) : null}
-              </MadarSurface>
-            </MadarSection>
-
-            <MadarSection title={t('customers.addresses.title')}>
-              <MadarSurface>
-                {addressesLoading ? <Text style={styles.note}>{t('Loading...')}</Text> : null}
-                {addressesError ? <AppErrorState message={addressesError} onRetry={() => void loadAddresses()} /> : null}
-                {!addressesLoading && addresses.length === 0 ? (
-                  <View style={{ gap: spacing.xs }}>
-                    <Text style={{ ...textStart }}>{t('customers.addresses.empty.title')}</Text>
-                    <Text style={styles.note}>{t('customers.addresses.empty.description')}</Text>
-                  </View>
-                ) : null}
-                {addresses.map((address) => (
-                  <View key={address.id} style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
-                    <Text style={{ ...textStart, fontWeight: '700' }}>{address.label || t('customers.addresses.fallbackLabel')}</Text>
-                    <Text style={{ ...textStart }}>
-                      {[address.address_line_1, address.address_line_2, address.area, address.city, address.delivery_zone?.name]
-                        .filter(Boolean).join(' · ')}
-                    </Text>
-                    {address.is_default ? <AppBadge label={t('customers.addresses.default')} tone="success" /> : null}
-                    {address.notes ? <Text style={styles.note}>{address.notes}</Text> : null}
-                    {canManageCustomers ? (
-                      <View style={{ gap: spacing.xs }}>
-                        <AppButton title={t('customers.addresses.editTitle')} variant="secondary" onPress={() => openAddressEditor(item, address)} />
-                        {!address.is_default ? (
+                          ) : null}
                           <AppButton
-                            title={t('customers.addresses.setDefault')}
-                            variant="secondary"
-                            onPress={() => { setAddressDefaultTarget(address); setAddressDefaultOpen(true); }}
+                            title={t('customers.addresses.deleteTitle')}
+                            size="sm"
+                            variant="dangerGhost"
+                            onPress={() => { setAddressDeleteTarget(address); setAddressDeleteOpen(true); }}
                           />
-                        ) : null}
-                        <AppButton
-                          title={t('customers.addresses.deleteTitle')}
-                          variant="danger"
-                          onPress={() => { setAddressDeleteTarget(address); setAddressDeleteOpen(true); }}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-                {canManageCustomers ? <AppButton title={t('customers.addresses.add')} onPress={() => openAddressEditor(item)} disabled={addressesLoading} /> : null}
-              </MadarSurface>
-            </MadarSection>
-            <MadarSection title={L('سجل الديون والرصيد', 'Debt & balance ledger', 'Historique des dettes et soldes')}>
-              <MadarSurface padded={false}>
-                {paymentsLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
-                {!paymentsLoading && paymentRows.length === 0 ? <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد حركات مسجلة.', 'No recorded transactions.', 'Aucune transaction enregistrée.')}</Text> : null}
-                {!paymentsLoading && paymentRows.slice(0, 25).map((row, idx, arr) => (
-                  <FinancialRow
-                    key={String(row.id)}
-                    primary={paymentEntryLabel(row.entry_type)}
-                    secondary={row.payment_date ? calendarDateText(row.payment_date) : dateText(row.created_at)}
-                    meta={[row.invoice_number, row.vault_name].filter(Boolean).join(' • ') || undefined}
-                    amount={Number(row.amount ?? 0)}
-                    currency="ج.م"
-                    showDivider={idx < arr.length - 1}
-                  />
-                ))}
-              </MadarSurface>
-            </MadarSection>
-            <MadarSection title={L('سجل نقاط الولاء', 'Loyalty points history', 'Historique des points de fidélité')}>
-              <MadarSurface padded={false}>
-                {loyaltyLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
-                {!loyaltyLoading && loyaltyRows.length === 0 ? <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد حركات ولاء مسجلة.', 'No loyalty transactions recorded.', 'Aucune transaction de fidélité enregistrée.')}</Text> : null}
-                {!loyaltyLoading && loyaltyRows.map((row, idx) => {
-                  const earned = Number(row.points_earned ?? 0);
-                  const redeemed = Number(row.points_redeemed ?? 0);
-                  const deltaLabel = earned > 0 ? `+${earned} ${L('نقطة', 'pts', 'pts')}` : `-${redeemed} ${L('نقطة', 'pts', 'pts')}`;
-                  return (
+                        </View>
+                      ) : null}
+                    </View>
+                  ))}
+                </MadarSurface>
+              </MadarSection>
+
+              <MadarSection title={L('سجل الديون والرصيد', 'Debt & balance ledger', 'Historique des dettes et soldes')}>
+                <MadarSurface padded={false}>
+                  {paymentsLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                  {!paymentsLoading && paymentRows.length === 0 ? (
                     <DenseRow
-                      key={String(row.id)}
-                      primary={loyaltyEntryTitle(row)}
-                      secondary={dateText(row.created_at)}
-                      trailing={<AppBadge label={deltaLabel} tone={earned > 0 ? 'success' : 'warning'} />}
-                      showDivider={idx < loyaltyRows.length - 1}
+                      primary={L('لا توجد حركات مسجلة.', 'No recorded transactions.', 'Aucune transaction enregistrée.')}
+                      showDivider={false}
                     />
-                  );
-                })}
-              </MadarSurface>
-            </MadarSection>
+                  ) : null}
+                  {!paymentsLoading && paymentRows.slice(0, 25).map((row, idx, arr) => (
+                    <FinancialRow
+                      key={String(row.id)}
+                      primary={paymentEntryLabel(row.entry_type)}
+                      secondary={row.payment_date ? calendarDateText(row.payment_date) : dateText(row.created_at)}
+                      meta={
+                        [
+                          row.invoice_number ? `\u2066${row.invoice_number}\u2069` : null,
+                          row.vault_name ? `\u2066${row.vault_name}\u2069` : null,
+                        ]
+                          .filter(Boolean)
+                          .join('\u200F • \u200F') || undefined
+                      }
+                      amount={Number(row.amount ?? 0)}
+                      currency="ج.م"
+                      showDivider={idx < arr.length - 1}
+                    />
+                  ))}
+                </MadarSurface>
+              </MadarSection>
 
-            <MadarSection title={`${L('فواتير العميل', 'Customer invoices', 'Factures client')} (${customerSales.length})`}>
-              <MadarSurface padded={false}>
-                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
-                {!activityLoading && customerSales.length === 0 ? (
-                  <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد فواتير مبيعات مسجلة لهذا العميل.', 'No sales invoices recorded for this customer.', 'Aucune facture de vente enregistrée pour ce client.')}</Text>
-                ) : null}
-                {!activityLoading &&
-                  customerSales.map((sale, sIdx) => {
-                    const sId = Number(sale.id ?? 0);
-                    const inv = String(sale.invoice_number ?? sId);
+              <MadarSection title={L('سجل نقاط الولاء', 'Loyalty points history', 'Historique des points de fidélité')}>
+                <MadarSurface padded={false}>
+                  {loyaltyLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                  {!loyaltyLoading && loyaltyRows.length === 0 ? (
+                    <DenseRow
+                      primary={L('لا توجد حركات ولاء مسجلة.', 'No loyalty transactions recorded.', 'Aucune transaction de fidélité enregistrée.')}
+                      showDivider={false}
+                    />
+                  ) : null}
+                  {!loyaltyLoading && loyaltyRows.map((row, idx) => {
+                    const earned = Number(row.points_earned ?? 0);
+                    const redeemed = Number(row.points_redeemed ?? 0);
+                    const deltaLabel = earned > 0 ? `\u2066+${earned}\u2069 ${L('نقطة', 'pts', 'pts')}` : `\u2066-${redeemed}\u2069 ${L('نقطة', 'pts', 'pts')}`;
                     return (
-                      <FinancialRow
-                        key={`csale-${sId || sIdx}`}
-                        primary={`${L('فاتورة', 'Invoice', 'Facture')} ${inv}`}
-                        secondary={`${saleStatusLabel(String(sale.status ?? ''))} · ${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
-                        amount={Number(sale.total ?? 0)}
-                        currency="ج.م"
-                        showDivider={sIdx < customerSales.length - 1}
-                        onPress={
-                          sId
-                            ? () => navigation.navigate('SaleDetail', { id: sId, invoice: inv })
-                            : undefined
-                        }
+                      <DenseRow
+                        key={String(row.id)}
+                        primary={loyaltyEntryTitle(row)}
+                        secondary={dateText(row.created_at)}
+                        trailing={<AppBadge label={deltaLabel} tone={earned > 0 ? 'success' : 'warning'} />}
+                        showDivider={idx < loyaltyRows.length - 1}
                       />
                     );
                   })}
-              </MadarSurface>
-            </MadarSection>
+                </MadarSurface>
+              </MadarSection>
 
-            <MadarSection title={`${L('طلبات التوصيل', 'Delivery orders', 'Commandes de livraison')} (${customerDeliveries.length})`}>
-              <MadarSurface padded={false}>
-                {activityLoading ? <Text style={[styles.note, { padding: spacing.md }]}>{t('Loading...')}</Text> : null}
-                {!activityLoading && customerDeliveries.length === 0 ? (
-                  <Text translate={false} style={[styles.note, { padding: spacing.md }]}>{L('لا توجد طلبات توصيل مسجلة لهذا العميل.', 'No delivery orders recorded for this customer.', 'Aucune commande de livraison enregistrée pour ce client.')}</Text>
-                ) : null}
-                {!activityLoading &&
-                  customerDeliveries.map((deliv, dIdx) => {
-                    const dId = String(deliv.id ?? '');
-                    const saleObj = deliv.sale as { invoice_number?: string } | undefined;
-                    return (
-                      <FinancialRow
-                        key={`cdeliv-${dId || dIdx}`}
-                        primary={saleObj?.invoice_number ? `توصيل فاتورة ${saleObj.invoice_number}` : `طلب توصيل ${dId.slice(0, 8)}`}
-                        secondary={`${deliveryStatusLabel(String(deliv.status ?? ''))} · ${dateText(String(deliv.created_at ?? ''))}`}
-                        amount={Number(deliv.delivery_fee ?? 0)}
-                        currency="ج.م"
-                        showDivider={dIdx < customerDeliveries.length - 1}
-                        onPress={
-                          dId
-                            ? () => navigation.navigate('DeliveryDetail', { id: dId })
-                            : undefined
-                        }
-                      />
-                    );
-                  })}
-              </MadarSurface>
-            </MadarSection>
-          </>
-        )}
+              <MadarSection title={`${L('فواتير العميل', 'Customer invoices', 'Factures client')} (${customerSales.length})`}>
+                <MadarSurface padded={false}>
+                  {activityLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                  {!activityLoading && customerSales.length === 0 ? (
+                    <DenseRow
+                      primary={L('لا توجد فواتير مبيعات مسجلة لهذا العميل.', 'No sales invoices recorded for this customer.', 'Aucune facture de vente enregistrée pour ce client.')}
+                      showDivider={false}
+                    />
+                  ) : null}
+                  {!activityLoading &&
+                    customerSales.map((sale, sIdx) => {
+                      const sId = Number(sale.id ?? 0);
+                      const inv = String(sale.invoice_number ?? sId);
+                      return (
+                        <FinancialRow
+                          key={`csale-${sId || sIdx}`}
+                          primary={`${L('فاتورة', 'Invoice', 'Facture')} \u2066${inv}\u2069`}
+                          secondary={`${saleStatusLabel(String(sale.status ?? ''))}\u200F · \u200F${dateText(String(sale.sale_date ?? sale.created_at ?? ''))}`}
+                          amount={Number(sale.total ?? 0)}
+                          currency="ج.م"
+                          showDivider={sIdx < customerSales.length - 1}
+                          onPress={
+                            sId
+                              ? () => navigation.navigate('SaleDetail', { id: sId, invoice: inv })
+                              : undefined
+                          }
+                        />
+                      );
+                    })}
+                </MadarSurface>
+              </MadarSection>
+
+              <MadarSection title={`${L('طلبات التوصيل', 'Delivery orders', 'Commandes de livraison')} (${customerDeliveries.length})`}>
+                <MadarSurface padded={false}>
+                  {activityLoading ? <DenseRow primary={t('Loading...')} showDivider={false} /> : null}
+                  {!activityLoading && customerDeliveries.length === 0 ? (
+                    <DenseRow
+                      primary={L('لا توجد طلبات توصيل مسجلة لهذا العميل.', 'No delivery orders recorded for this customer.', 'Aucune commande de livraison enregistrée pour ce client.')}
+                      showDivider={false}
+                    />
+                  ) : null}
+                  {!activityLoading &&
+                    customerDeliveries.map((deliv, dIdx) => {
+                      const dId = String(deliv.id ?? '');
+                      const saleObj = deliv.sale as { invoice_number?: string } | undefined;
+                      return (
+                        <FinancialRow
+                          key={`cdeliv-${dId || dIdx}`}
+                          primary={saleObj?.invoice_number ? `توصيل فاتورة \u2066${saleObj.invoice_number}\u2069` : `طلب توصيل \u2066#${dId.slice(0, 8).toUpperCase()}\u2069`}
+                          secondary={`${deliveryStatusLabel(String(deliv.status ?? ''))}\u200F · \u200F${dateText(String(deliv.created_at ?? ''))}`}
+                          amount={Number(deliv.delivery_fee ?? 0)}
+                          currency="ج.م"
+                          showDivider={dIdx < customerDeliveries.length - 1}
+                          onPress={
+                            dId
+                              ? () => navigation.navigate('DeliveryDetail', { id: dId })
+                              : undefined
+                          }
+                        />
+                      );
+                    })}
+                </MadarSurface>
+              </MadarSection>
+            </>
+          );
+        }}
       </DetailScreen>
 
-      <AppBottomSheet visible={editOpen} onClose={() => setEditOpen(false)} title={t('customers.update.title')}>
+      <AppBottomSheet
+        visible={editOpen}
+        onClose={() => !editSaving && setEditOpen(false)}
+        title={t('customers.update.title')}
+        size="form"
+        footer={
+          <View style={styles.actions}>
+            <AppButton title={t('Cancel')} variant="secondary" style={{ flex: 1 }} disabled={editSaving} onPress={() => setEditOpen(false)} />
+            <AppButton title="حفظ التعديل" style={{ flex: 1 }} onPress={() => void saveEdit()} loading={editSaving} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <AppInput label={t('customers.create.name')} value={editForm.name} onChangeText={(value) => setEditForm((f) => ({ ...f, name: value }))} />
           <AppInput label={t('customers.create.phone')} value={editForm.phone} onChangeText={(value) => setEditForm((f) => ({ ...f, phone: value }))} keyboardType="phone-pad" maxLength={20} />
@@ -1171,8 +1375,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
               onChange={(value) => setEditForm((f) => ({ ...f, branch_id: value }))}
             />
           ) : null}
-          {editError ? <AppErrorState message={editError} /> : null}
-          <AppButton title="حفظ التعديل" onPress={() => void saveEdit()} loading={editSaving} />
+          {editError ? <AppBanner tone="danger" message={editError} /> : null}
         </View>
       </AppBottomSheet>
 
@@ -1180,6 +1383,17 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         visible={addressOpen}
         onClose={closeAddressEditor}
         title={addressTarget ? t('customers.addresses.editTitle') : t('customers.addresses.addTitle')}
+        size="form"
+        footer={
+          addressNeedsReview ? (
+            <AppButton title={t('customers.addresses.closeAndReview')} variant="secondary" onPress={closeAddressEditor} />
+          ) : (
+            <View style={styles.actions}>
+              <AppButton title={t('Cancel')} variant="secondary" style={{ flex: 1 }} disabled={addressSaving} onPress={closeAddressEditor} />
+              <AppButton title={t('customers.addresses.saveAddress')} style={{ flex: 1 }} onPress={() => void saveAddress()} loading={addressSaving} />
+            </View>
+          )
+        }
       >
         <View style={{ gap: spacing.md }}>
           <AppInput
@@ -1233,33 +1447,48 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             options={[{ label: t('Yes'), value: 'yes' }, { label: t('No'), value: 'no' }]}
             onChange={(value) => setAddressForm((current) => ({ ...current, is_default: value === 'yes' }))}
           />
-          {addressError ? <AppErrorState message={addressError} /> : null}
-          {addressNeedsReview ? (
-            <AppButton title={t('customers.addresses.closeAndReview')} variant="outline" onPress={closeAddressEditor} />
-          ) : (
-            <AppButton title={t('customers.addresses.saveAddress')} onPress={() => void saveAddress()} loading={addressSaving} />
-          )}
+          {addressError ? <AppBanner tone="danger" message={addressError} /> : null}
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={balanceOpen} onClose={closeBalanceAdjustment} title={t('Add Balance')}>
+      <AppBottomSheet
+        visible={balanceOpen}
+        onClose={closeBalanceAdjustment}
+        title={t('Add Balance')}
+        size="form"
+        footer={
+          balanceNeedsReview ? (
+            <AppButton title={t('customers.balance.closeAndReview')} variant="secondary" onPress={closeBalanceAdjustment} />
+          ) : (
+            <View style={styles.actions}>
+              <AppButton title={t('Cancel')} variant="secondary" style={{ flex: 1 }} onPress={closeBalanceAdjustment} />
+              <AppButton
+                title={t('Save')}
+                style={{ flex: 1 }}
+                onPress={() => setBalanceConfirmOpen(true)}
+                disabled={!Number.isFinite(Number(balanceAmount)) || Number(balanceAmount) < 0.01 || (balanceType === 'debit' && !balanceNotes.trim())}
+              />
+            </View>
+          )
+        }
+      >
         <View style={{ gap: spacing.md }}>
-          <Text style={styles.note}>{t('Add balance to customer')} {balanceCustomerName}</Text>
+          <Text style={[styles.note, { color: c.textMuted }]}>{t('Add balance to customer')} {balanceCustomerName}</Text>
           <View style={styles.actions}>
             <AppButton
               title={t('Credit (+ Balance)')}
-              variant={balanceType === 'credit' ? 'primary' : 'outline'}
+              variant={balanceType === 'credit' ? 'primary' : 'secondary'}
               onPress={() => { setBalanceType('credit'); setBalanceError(null); }}
               disabled={balanceNeedsReview}
             />
             <AppButton
               title={t('Debit (+ Debt)')}
-              variant={balanceType === 'debit' ? 'danger' : 'outline'}
+              variant={balanceType === 'debit' ? 'danger' : 'secondary'}
               onPress={() => { setBalanceType('debit'); setBalanceError(null); }}
               disabled={balanceNeedsReview}
             />
           </View>
-          {balanceType === 'debit' ? <Text style={styles.note}>{t('Manual debt warning')}</Text> : null}
+          {balanceType === 'debit' ? <AppBanner tone="warning" message={t('Manual debt warning')} /> : null}
           <AppInput
             label={t('Amount')}
             value={balanceAmount}
@@ -1278,32 +1507,20 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             required={balanceType === 'debit'}
             editable={!balanceNeedsReview}
           />
-          {balanceError ? <AppErrorState message={balanceError} /> : null}
-          {balanceNeedsReview ? (
-            <AppButton title={t('customers.balance.closeAndReview')} variant="outline" onPress={closeBalanceAdjustment} />
-          ) : (
-            <AppButton
-              title={t('Save')}
-              onPress={() => setBalanceConfirmOpen(true)}
-              disabled={!Number.isFinite(Number(balanceAmount)) || Number(balanceAmount) < 0.01 || (balanceType === 'debit' && !balanceNotes.trim())}
-            />
-          )}
+          {balanceError ? <AppBanner tone="danger" message={balanceError} /> : null}
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={walletOpen} onClose={() => setWalletOpen(false)} title="محفظة العميل">
+      <AppBottomSheet visible={walletOpen} onClose={() => setWalletOpen(false)} title="محفظة العميل" size="form">
         <View style={{ gap: spacing.md }}>
-          <MadarSurface>
-            <AppSectionHeader title="رصيد المحفظة" />
-            <Text style={styles.walletBalance}>{money(walletBalance)}</Text>
-          </MadarSurface>
-          {walletError ? <AppErrorState message={walletError} onRetry={() => void loadWallet()} /> : null}
+          <MetricBlock label="رصيد المحفظة الحالي" value={walletBalance} currency="ج.م" level="A" tone="positive" />
+          {walletError ? <AppBanner tone="danger" message={walletError} /> : null}
           {canManageWallet ? (
             <>
               <View style={styles.actions}>
                 <AppButton
                   title="إيداع"
-                  variant={walletAction === 'deposit' ? 'primary' : 'outline'}
+                  variant={walletAction === 'deposit' ? 'primary' : 'secondary'}
                   onPress={() => {
                     setWalletAction('deposit');
                     walletClientUuidRef.current = null;
@@ -1311,7 +1528,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 />
                 <AppButton
                   title="سحب"
-                  variant={walletAction === 'withdraw' ? 'danger' : 'outline'}
+                  variant={walletAction === 'withdraw' ? 'danger' : 'secondary'}
                   onPress={() => {
                     setWalletAction('withdraw');
                     walletClientUuidRef.current = null;
@@ -1341,10 +1558,8 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                     }}
                     onAvailabilityChange={({ sessions }) => setWalletDrawerCount(sessions.length)}
                   />
-                  <AppSelect
-                    label="الحساب المالي *"
-                    value={walletAccountId}
-                    options={walletPaymentSources
+                  {(() => {
+                    const walletOptions = walletPaymentSources
                       .filter((source) => {
                         if (!isCashDrawerPaymentSource(source) || walletDrawerCount === 0) return true;
                         return walletDrawerSession?.drawer?.financial_account_id
@@ -1352,11 +1567,25 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                           : false;
                       })
                       .map((source) => ({
-                        label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
+                        label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · ') || 'حساب مالي',
                         value: String(source.id),
-                      }))}
-                    onChange={setWalletAccountId}
-                  />
+                      }));
+                    const safeWalletValue = walletOptions.some((opt) => opt.value === walletAccountId)
+                      ? walletAccountId
+                      : (walletOptions[0]?.value ?? '');
+                    if (safeWalletValue !== walletAccountId && safeWalletValue) {
+                      setTimeout(() => setWalletAccountId(safeWalletValue), 0);
+                    }
+                    return (
+                      <AppSelect
+                        label="الحساب المالي *"
+                        value={safeWalletValue}
+                        options={walletOptions}
+                        onChange={setWalletAccountId}
+                        placeholder="اختر الحساب المالي"
+                      />
+                    );
+                  })()}
                 </>
               ) : null}
               <AppInput label="الوصف" value={walletDescription} onChangeText={setWalletDescription} />
@@ -1376,37 +1605,57 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           ) : null}
           <MadarSection title="آخر عمليات المحفظة">
             <MadarSurface padded={false}>
-              {walletTransactions.length === 0 ? <Text style={[styles.note, { padding: spacing.md }]}>{walletLoading ? 'جاري التحميل...' : 'لا توجد عمليات'}</Text> : walletTransactions.map((tx, idx) => (
-                <FinancialRow
-                  key={String(tx.id)}
-                  primary={walletTypeLabel(tx.type)}
-                  secondary={dateText(tx.created_at)}
-                  meta={`الرصيد بعد: ${money(tx.balance_after ?? 0)}`}
-                  amount={Number(tx.amount ?? 0)}
-                  currency="ج.م"
-                  status={<AppBadge label={walletTypeLabel(tx.type)} tone={tx.type === 'deposit' || tx.type === 'refund' ? 'success' : 'warning'} />}
-                  showDivider={idx < walletTransactions.length - 1}
-                />
-              ))}
+              {walletTransactions.length === 0 ? (
+                <DenseRow primary={walletLoading ? 'جاري التحميل...' : 'لا توجد عمليات مسجلة'} showDivider={false} />
+              ) : (
+                walletTransactions.map((tx, idx) => (
+                  <FinancialRow
+                    key={String(tx.id)}
+                    primary={walletTypeLabel(tx.type)}
+                    secondary={dateText(tx.created_at)}
+                    meta={`الرصيد بعد: ${money(tx.balance_after ?? 0)}`}
+                    amount={Number(tx.amount ?? 0)}
+                    currency="ج.م"
+                    status={<AppBadge label={walletTypeLabel(tx.type)} tone={tx.type === 'deposit' || tx.type === 'refund' ? 'success' : 'warning'} />}
+                    showDivider={idx < walletTransactions.length - 1}
+                  />
+                ))
+              )}
             </MadarSurface>
           </MadarSection>
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={debtOpen} onClose={() => setDebtOpen(false)} title="تحصيل دين العميل">
+      <AppBottomSheet
+        visible={debtOpen}
+        onClose={() => setDebtOpen(false)}
+        title="تحصيل دين العميل"
+        size="form"
+        footer={
+          <View style={styles.actions}>
+            <AppButton title={t('Cancel')} variant="secondary" style={{ flex: 1 }} onPress={() => setDebtOpen(false)} />
+            <AppButton
+              title="تأكيد التحصيل"
+              style={{ flex: 1 }}
+              onPress={() => setDebtConfirmOpen(true)}
+              disabled={!Number(debtAmount) || Number(debtAmount) <= 0 || !debtPaymentAccountId}
+            />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <AppInput label="المبلغ" value={debtAmount} onChangeText={setDebtAmount} keyboardType="decimal-pad" />
           {(debtLayawayCount > 0 || debtCreditSales.length > 0) ? (
-            <Text style={styles.note}>يُوزَّع المبلغ أولاً على خطط التقسيط النشطة ثم فواتير الآجل المفتوحة.</Text>
+            <Text style={[styles.note, { color: c.textMuted }]}>يُوزَّع المبلغ أولاً على خطط التقسيط النشطة ثم فواتير الآجل المفتوحة.</Text>
           ) : null}
           <View style={styles.actions}>
-            <AppButton title="توزيع تلقائي" size="sm" variant={debtTarget === 'auto' ? 'primary' : 'outline'} onPress={() => setDebtTarget('auto')} />
+            <AppButton title="توزيع تلقائي" size="sm" variant={debtTarget === 'auto' ? 'primary' : 'secondary'} onPress={() => setDebtTarget('auto')} />
             {debtCreditSales.map((sale) => (
               <AppButton
                 key={sale.id}
-                title={`${sale.invoice_number || `#${sale.id}`} (${money(sale.remaining)})`}
+                title={`\u2066${sale.invoice_number || `#${sale.id}`}\u2069 (${money(sale.remaining)})`}
                 size="sm"
-                variant={debtTarget === String(sale.id) ? 'primary' : 'outline'}
+                variant={debtTarget === String(sale.id) ? 'primary' : 'secondary'}
                 onPress={() => {
                   setDebtTarget(String(sale.id));
                   setDebtAmount(String(Number(sale.remaining.toFixed(2))));
@@ -1431,10 +1680,8 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 }}
                 onAvailabilityChange={({ sessions }) => setDrawerSessionCount(sessions.length)}
               />
-              <AppSelect
-                label="حساب التحصيل"
-                value={debtPaymentAccountId}
-                options={debtPaymentSources
+              {(() => {
+                const debtOptions = debtPaymentSources
                   .filter((source) => {
                     if (!isCashDrawerPaymentSource(source) || drawerSessionCount === 0) return true;
                     return drawerSession?.drawer?.financial_account_id
@@ -1442,16 +1689,29 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                       : false;
                   })
                   .map((source) => ({
-                    label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · '),
+                    label: [source.name, source.provider_name, source.masked_identifier].filter(Boolean).join(' · ') || 'حساب تحصيل',
                     value: String(source.id),
-                  }))}
-                onChange={setDebtPaymentAccountId}
-              />
+                  }));
+                const safeDebtValue = debtOptions.some((opt) => opt.value === debtPaymentAccountId)
+                  ? debtPaymentAccountId
+                  : (debtOptions[0]?.value ?? '');
+                if (safeDebtValue !== debtPaymentAccountId && safeDebtValue) {
+                  setTimeout(() => setDebtPaymentAccountId(safeDebtValue), 0);
+                }
+                return (
+                  <AppSelect
+                    label="حساب التحصيل"
+                    value={safeDebtValue}
+                    options={debtOptions}
+                    onChange={setDebtPaymentAccountId}
+                    placeholder="اختر حساب التحصيل"
+                  />
+                );
+              })()}
             </>
           ) : null}
           <AppInput label="ملاحظات" value={debtNotes} onChangeText={setDebtNotes} />
-          {debtError ? <AppErrorState message={debtError} /> : null}
-          <AppButton title="تأكيد التحصيل" onPress={() => setDebtConfirmOpen(true)} disabled={!Number(debtAmount) || Number(debtAmount) <= 0 || !debtPaymentAccountId} />
+          {debtError ? <AppBanner tone="danger" message={debtError} /> : null}
         </View>
       </AppBottomSheet>
 
@@ -1511,7 +1771,18 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         onCancel={() => setWalletConfirmOpen(false)}
       />
 
-      <AppBottomSheet visible={loyaltyOpen} onClose={() => setLoyaltyOpen(false)} title="تعديل نقاط الولاء">
+      <AppBottomSheet
+        visible={loyaltyOpen}
+        onClose={() => !loyaltySubmitting && setLoyaltyOpen(false)}
+        title="تعديل نقاط الولاء"
+        size="form"
+        footer={
+          <View style={styles.actions}>
+            <AppButton title={t('Cancel')} variant="secondary" style={{ flex: 1 }} disabled={loyaltySubmitting} onPress={() => setLoyaltyOpen(false)} />
+            <AppButton title="حفظ تعديل النقاط" style={{ flex: 1 }} onPress={() => void submitLoyaltyAdjust()} loading={loyaltySubmitting} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <AppInput
             label="قيمة التعديل (موجب للإضافة / سالب للخصم) *"
@@ -1526,12 +1797,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             onChangeText={setLoyaltyReason}
             placeholder="تعديل يدوي"
           />
-          {loyaltyError ? <AppErrorState message={loyaltyError} /> : null}
-          <AppButton
-            title="حفظ تعديل النقاط"
-            onPress={() => void submitLoyaltyAdjust()}
-            loading={loyaltySubmitting}
-          />
+          {loyaltyError ? <AppBanner tone="danger" message={loyaltyError} /> : null}
         </View>
       </AppBottomSheet>
 
@@ -1539,6 +1805,13 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         visible={phoneModalOpen}
         onClose={() => !phoneSaving && setPhoneModalOpen(false)}
         title={phoneTarget ? 'تعديل رقم الهاتف' : 'إضافة رقم هاتف'}
+        size="form"
+        footer={
+          <View style={styles.actions}>
+            <AppButton title={t('Cancel')} variant="secondary" style={{ flex: 1 }} disabled={phoneSaving} onPress={() => setPhoneModalOpen(false)} />
+            <AppButton title={t('Save')} style={{ flex: 1 }} onPress={() => void savePhone()} loading={phoneSaving} />
+          </View>
+        }
       >
         <View style={{ gap: spacing.md }}>
           <AppInput
@@ -1559,8 +1832,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
             value={phoneForm.notes}
             onChangeText={(notes) => setPhoneForm((f) => ({ ...f, notes }))}
           />
-          {phoneError ? <AppErrorState message={phoneError} /> : null}
-          <AppButton title={t('Save')} onPress={() => void savePhone()} loading={phoneSaving} />
+          {phoneError ? <AppBanner tone="danger" message={phoneError} /> : null}
         </View>
       </AppBottomSheet>
 
@@ -1580,8 +1852,98 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
 
 function createStyles() {
   return StyleSheet.create({
-    actions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+    actions: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     note: { ...textStart, fontSize: typography.small, fontFamily: fonts.medium },
-    walletBalance: { ...textStart, fontSize: typography.h1, fontFamily: fonts.extraBold, fontWeight: '900' },
+    heroTop: {
+      ...flexRow,
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    heroIdentity: {
+      ...flexRow,
+      alignItems: 'flex-start',
+      gap: spacing.md,
+      flex: 1,
+      minWidth: 0,
+    },
+    heroAvatar: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    heroCopy: {
+      flex: 1,
+      minWidth: 0,
+      gap: 4,
+    },
+    heroBadges: {
+      ...flexRow,
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+    },
+    heroName: {
+      ...textStart,
+      fontFamily: fonts.extraBold,
+      fontWeight: '800',
+      fontSize: typography.h3,
+    },
+    heroSub: {
+      ...textStart,
+      fontFamily: fonts.medium,
+      fontSize: typography.small,
+    },
+    heroActionsWrap: {
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+    },
+    kpiGrid: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    kpiCell: {
+      flexGrow: 1,
+      flexBasis: '22%',
+      minWidth: 148,
+    },
+    kpiCellEmbedded: {
+      flexGrow: 1,
+      flexBasis: '45%',
+      minWidth: 148,
+    },
+    metaGrid: {
+      ...flexRow,
+      flexWrap: 'wrap',
+    },
+    metaCell: {
+      width: '50%',
+      flexGrow: 1,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      gap: 4,
+    },
+    metaLabel: {
+      ...textStart,
+      fontFamily: fonts.medium,
+      fontSize: typography.tiny,
+    },
+    metaValue: {
+      ...textStart,
+      fontFamily: fonts.bold,
+      fontSize: typography.body,
+    },
+    subItemRow: {
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      gap: spacing.xs,
+    },
   });
 }

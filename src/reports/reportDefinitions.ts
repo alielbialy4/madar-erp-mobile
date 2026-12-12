@@ -2161,7 +2161,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     usePartnerApi: true,
     apiMethod: 'comprehensive',
     filters: ['dateRange', 'branch', 'comparison'],
-    chart: { sectionId: 'daily-trend', labelKey: 'date', valueKey: 'total_sales', valueFormat: 'money' },
+    chart: { sectionId: 'daily-trend', labelKey: 'date', valueKey: 'total', valueFormat: 'money' },
     metrics: [
       { key: 'total_sales', label: 'إجمالي المبيعات', format: 'money', tone: 'primary' },
       { key: 'net_sales', label: 'صافي المبيعات', format: 'money', tone: 'success' },
@@ -2215,9 +2215,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily_trend', 'daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'sales_count', label: 'الفواتير', format: 'number' },
-          { key: 'total_sales', label: 'المبيعات', format: 'money' },
-          { key: 'total_expenses', label: 'المصروفات', format: 'money' },
+          { key: 'count', label: 'الفواتير', format: 'number' },
+          { key: 'total', label: 'المبيعات', format: 'money' },
         ],
       },
       {

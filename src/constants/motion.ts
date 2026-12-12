@@ -15,12 +15,21 @@ export const motion = {
     overlay: 260,
     slow: 300,
     shimmer: 1350,
+    // Eclipse Halo X timing specification
+    eclipsePress: 95,
+    eclipseSelect: 215,
+    eclipseIndicatorMorph: 265,
+    eclipseOrbitalArc: 420,
+    eclipseHaloPulse: 460,
   },
   scale: {
     buttonPress: 0.98,
     cardPress: 0.99,
     iconPress: 0.94,
     chipPress: 0.96,
+    eclipseOrbPress: 0.94,
+    eclipseTabPress: 0.95,
+    eclipseIconActive: 1.07,
   },
   spring: {
     /** Classic RN Animated compatibility */
@@ -32,6 +41,7 @@ export const motion = {
     /** Reanimated 4 mass-stiffness-damping presets (no deprecated restThresholds) */
     tactile: { damping: 24, stiffness: 360, mass: 0.8 },
     dock: { damping: 26, stiffness: 310, mass: 0.85 },
+    orbital: { damping: 28, stiffness: 330, mass: 0.82 },
     sheet: { damping: 28, stiffness: 290, mass: 0.9 },
     gentle: { damping: 24, stiffness: 210, mass: 1 },
   },

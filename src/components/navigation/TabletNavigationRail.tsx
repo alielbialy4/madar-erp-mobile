@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
+import { EclipsePosIcon } from '@/components/navigation/eclipse/EclipsePosIcon';
 import { HEADER_CHROME } from '@/constants/headerChrome';
 import { isRtl, sidebarAreaRtl } from '@/constants/layout';
 import {
@@ -295,12 +296,14 @@ export function TabletNavigationRail({
       >
         {destinations.map((dest) => {
           const active = dest.matches(activeTab, activeRoute);
+          const isPos = dest.id === 'rail-pos';
           const label = dest[langKey];
           return (
             <Pressable
               key={dest.id}
               onPress={() => {
-                haptics.selection();
+                if (isPos) haptics.confirm();
+                else haptics.selection();
                 onNavigate(dest.action);
               }}
               accessibilityRole="button"
@@ -311,23 +314,67 @@ export function TabletNavigationRail({
                 pressed && !active && { backgroundColor: SIDEBAR_ITEM_PRESSED_BG },
               ]}
             >
-              <View
-                style={[
-                  styles.destPill,
-                  active && {
-                    backgroundColor: c.dockActivePill,
-                    borderColor: c.primaryPressed,
-                    borderWidth: 1,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name={dest.icon}
-                  size={19}
-                  color={active ? c.dockFgActive : c.dockFgInactive}
-                  weight={active ? 'fill' : 'regular'}
+              {/* Coordinated Eclipse Edge Indicator on content-facing rail border */}
+              {active ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.railEdgeIndicator,
+                    {
+                      backgroundColor: c.eclipseEdgeIndicatorCore,
+                      borderColor: c.eclipseEdgeIndicator,
+                    },
+                  ]}
                 />
-              </View>
+              ) : null}
+
+              {isPos ? (
+                <View
+                  style={[
+                    styles.posMedallionOuter,
+                    {
+                      backgroundColor: c.eclipseOuterHousing,
+                      borderColor: active ? c.eclipseOrbitalHighlight : c.eclipseMetalDark,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.posMedallionCore,
+                      {
+                        backgroundColor: active ? c.eclipseCoreBg : c.eclipseCoreUnselectedBg,
+                        borderColor: active ? c.eclipseCoreRim : c.eclipseMetalDark,
+                      },
+                    ]}
+                  >
+                    <EclipsePosIcon
+                      size={20}
+                      color={c.primaryForeground}
+                      accentColor={c.eclipseMetalLight}
+                      focused={active}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.destPlate,
+                    active && {
+                      backgroundColor: c.eclipseActivePlateBg,
+                      borderColor: c.eclipseActivePlateBorder,
+                      borderWidth: 1,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name={dest.icon}
+                    size={20}
+                    color={active ? c.dockFgActive : c.dockFgInactive}
+                    weight={active ? 'fill' : 'regular'}
+                  />
+                </View>
+              )}
+
               <AppText
                 style={[
                   styles.destLabel,
@@ -432,18 +479,45 @@ const styles = StyleSheet.create({
     gap: spacing.xs + 2,
   },
   destBtn: {
-    width: 64,
-    paddingVertical: 5,
+    width: 66,
+    paddingVertical: 6,
     paddingHorizontal: 2,
     borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
+    position: 'relative',
   },
-  destPill: {
-    width: 44,
-    height: 30,
+  railEdgeIndicator: {
+    position: 'absolute',
+    end: -4,
+    top: 10,
+    width: 3,
+    height: 24,
     borderRadius: radius.pill,
+    borderWidth: 0.5,
+  },
+  destPlate: {
+    width: 44,
+    height: 32,
+    borderRadius: radius.md + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  posMedallionOuter: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    padding: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  posMedallionCore: {
+    width: '100%',
+    height: '100%',
+    borderRadius: radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

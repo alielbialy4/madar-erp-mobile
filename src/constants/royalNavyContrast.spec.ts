@@ -58,6 +58,17 @@ function checkPalette(name: string, scheme: 'light' | 'dark', c: typeof lightCol
   assert.ok(wcagContrast(c.surfaceHeaderMuted, c.surfaceHeader) >= 4.5, `${name}: header muted >= 4.5`);
   assert.ok(wcagContrast(c.dockFgActive, c.dockActivePill) >= 4.5, `${name}: active dock pill >= 4.5`);
   assert.ok(wcagContrast(c.dockFgInactive, c.dockBg) >= 4.5, `${name}: inactive dock label >= 4.5`);
+  // MADAR ECLIPSE HALO X navigation contrast checks
+  assert.ok(wcagContrast(c.dockFgActive, c.eclipseBodyBg) >= 7.0, `${name}: eclipse active label on body >= 7.0`);
+  assert.ok(wcagContrast(c.dockFgActive, c.eclipseActivePlateBg) >= 7.0, `${name}: eclipse active label on plate >= 7.0`);
+  assert.ok(wcagContrast(c.dockFgInactive, c.eclipseBodyBg) >= 4.5, `${name}: eclipse inactive label on body >= 4.5`);
+  assert.ok(wcagContrast(c.primaryForeground, c.eclipseCoreBg) >= 4.5, `${name}: eclipse core foreground >= 4.5`);
+  assert.ok(
+    wcagContrast(c.primaryForeground, c.eclipseCoreUnselectedBg) >= 4.5,
+    `${name}: eclipse calm core foreground >= 4.5`,
+  );
+  assert.ok(wcagContrast(c.eclipseEdgeIndicator, c.eclipseBodyBg) >= 3.0, `${name}: eclipse edge indicator non-text >= 3.0`);
+  assert.ok(wcagContrast(c.eclipseOrbitalHighlight, c.eclipseOuterHousing) >= 3.0, `${name}: eclipse orbital highlight on housing >= 3.0`);
 
   // Every surface tier foregrounds, semantic indicators, soft badges & charts
   for (const tier of ALL_TIERS) {

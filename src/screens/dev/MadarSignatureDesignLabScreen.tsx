@@ -49,10 +49,11 @@ import {
 } from '@/components/madar';
 import { DashboardDonutChart } from '@/components/dashboard/DashboardDonutChart';
 import { RevenueTrendChart } from '@/components/dashboard/RevenueTrendChart';
+import { EclipseHaloDesignLabSection } from '@/components/dev/EclipseHaloDesignLabSection';
 import { useColors } from '@/hooks/useColors';
+import { useThemeStore } from '@/store/themeStore';
 import { useReducedMotion, useReducedMotionStore } from '@/hooks/useReducedMotion';
 import { useLocaleStore } from '@/store/localeStore';
-import { useThemeStore } from '@/store/themeStore';
 import { fonts } from '@/constants/fonts';
 import { iconSizes } from '@/constants/iconMap';
 import { flexRow, textStart } from '@/constants/layout';
@@ -61,7 +62,7 @@ import { textStyle } from '@/constants/textStyles';
 import { typography } from '@/constants/typography';
 import { todayLocalDateString } from '@/utils/dateLocal';
 
-type LabSection = 'all' | 'tokens' | 'actions' | 'forms' | 'overlays' | 'operations';
+type LabSection = 'all' | 'navigation' | 'tokens' | 'actions' | 'forms' | 'overlays' | 'operations';
 type PreviewFrame = 'adaptive' | 'phone' | 'tablet';
 
 const SAMPLE_TREND_DAYS = [
@@ -220,6 +221,7 @@ export function MadarSignatureDesignLabScreen({ navigation }: { navigation: { go
             onChange={(v) => setSection(v as LabSection)}
             tabs={[
               { key: 'all', label: 'الكل' },
+              { key: 'navigation', label: 'Eclipse Halo X' },
               { key: 'tokens', label: 'الألوان والخطوط' },
               { key: 'actions', label: 'الأزرار والبطاقات' },
               { key: 'forms', label: 'النماذج والتقويم' },
@@ -227,6 +229,17 @@ export function MadarSignatureDesignLabScreen({ navigation }: { navigation: { go
               { key: 'operations', label: 'المالية و POS' },
             ]}
           />
+
+          {/* 0. MADAR ECLIPSE HALO X — NAVIGATION PROTOTYPES */}
+          {showSection('navigation') ? (
+            <EclipseHaloDesignLabSection
+              c={c}
+              isDark={theme === 'dark'}
+              language={language.startsWith('fr') ? 'fr' : language.startsWith('en') ? 'en' : 'ar'}
+              reducedMotion={reducedMotion}
+              availableWidth={containerMaxWidth}
+            />
+          ) : null}
 
           {/* 1. TOKENS: COLORS, TYPOGRAPHY, ICONS */}
           {showSection('tokens') ? (

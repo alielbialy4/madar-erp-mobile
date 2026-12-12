@@ -15,6 +15,7 @@ import { AppText } from '@/components/ui/AppText';
 import { flexRow, textStart } from '@/constants/layout';
 import { HEADER_CHROME } from '@/constants/headerChrome';
 import { radius, spacing } from '@/constants/spacing';
+import { TAB_BAR_DOCK_HEIGHT, TAB_BAR_POS_LIFT } from '@/constants/tabBar';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { motion } from '@/constants/motion';
@@ -233,7 +234,7 @@ function PremiumToastPill({
 export function AppToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const { width } = useWindowDimensions();
-  const isTablet = width >= 600;
+  const isSideNav = width >= 768;
   const insets = useSafeAreaInsets();
   const idRef = useRef(0);
   const recentRef = useRef<{ key: string; at: number } | null>(null);
@@ -272,9 +273,9 @@ export function AppToastProvider({ children }: { children: React.ReactNode }) {
         pointerEvents="box-none"
         style={[
           styles.overlay,
-          isTablet
+          isSideNav
             ? { bottom: Math.max(insets.bottom, spacing.xl) }
-            : { bottom: Math.max(insets.bottom, spacing.md) + 74 },
+            : { bottom: Math.max(insets.bottom, spacing.md) + TAB_BAR_DOCK_HEIGHT + TAB_BAR_POS_LIFT + spacing.sm },
         ]}
       >
         {items.map((item, index) => (

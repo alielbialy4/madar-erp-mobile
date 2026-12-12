@@ -121,6 +121,29 @@ export type AppColors = {
   dockActivePill: string;
   dockFgActive: string;
   dockFgInactive: string;
+  // MADAR ECLIPSE HALO X — Precision Metal & Luminous Halo Navigation Tokens
+  eclipseBodyBg: string;
+  eclipseBodyInner: string;
+  eclipseBodyBorder: string;
+  eclipseRimLight: string;
+  eclipseRimMid: string;
+  eclipseOuterHousing: string;
+  eclipseMetalLight: string;
+  eclipseMetalMid: string;
+  eclipseMetalDark: string;
+  eclipseMetalShadow: string;
+  eclipseCoreSeparation: string;
+  eclipseCoreBg: string;
+  eclipseCoreUnselectedBg: string;
+  eclipseCorePressed: string;
+  eclipseCoreRim: string;
+  eclipseOrbitalHighlight: string;
+  eclipseHaloColor: string;
+  eclipseActivePlateBg: string;
+  eclipseActivePlateBorder: string;
+  eclipseEdgeIndicator: string;
+  eclipseEdgeIndicatorCore: string;
+  eclipseAttentionDot: string;
   skeletonBase: string;
   skeletonHighlight: string;
   skeletonNavyBase: string;
@@ -422,10 +445,33 @@ export const lightColors: AppColors = {
   sidebarTextHint: '#B9C9E2',
 
   dockBg: '#101632',
-  dockBorder: '#354664',
+  dockBorder: '#182A4D',
   dockActivePill: '#1D5FD0',
   dockFgActive: '#FFFFFF',
   dockFgInactive: '#B9C9E2',
+
+  eclipseBodyBg: '#101632',
+  eclipseBodyInner: '#172B4D',
+  eclipseBodyBorder: '#182A4D',
+  eclipseRimLight: '#659CFF',
+  eclipseRimMid: '#426CA9',
+  eclipseOuterHousing: '#0A1125',
+  eclipseMetalLight: '#DBEAFF',
+  eclipseMetalMid: '#A9CBFF',
+  eclipseMetalDark: '#426CA9',
+  eclipseMetalShadow: '#182A4D',
+  eclipseCoreSeparation: '#0A1125',
+  eclipseCoreBg: '#1D5FD0',
+  eclipseCoreUnselectedBg: '#184CA6',
+  eclipseCorePressed: '#174EB0',
+  eclipseCoreRim: '#A9CBFF',
+  eclipseOrbitalHighlight: '#79AEFF',
+  eclipseHaloColor: '#79AEFF',
+  eclipseActivePlateBg: '#172B4D',
+  eclipseActivePlateBorder: '#2C4978',
+  eclipseEdgeIndicator: '#79AEFF',
+  eclipseEdgeIndicatorCore: '#DBEAFF',
+  eclipseAttentionDot: '#FF948A',
 
   skeletonBase: '#DCE4F0',
   skeletonHighlight: '#ECF1F8',
@@ -634,6 +680,29 @@ export const darkColors: AppColors = {
   dockFgActive: '#FFFFFF',
   dockFgInactive: '#B9C9E2',
 
+  eclipseBodyBg: '#12203E',
+  eclipseBodyInner: '#1B2F57',
+  eclipseBodyBorder: '#35507D',
+  eclipseRimLight: '#89B8FF',
+  eclipseRimMid: '#5B89D6',
+  eclipseOuterHousing: '#091024',
+  eclipseMetalLight: '#DBEAFF',
+  eclipseMetalMid: '#A9CBFF',
+  eclipseMetalDark: '#426CA9',
+  eclipseMetalShadow: '#182A4D',
+  eclipseCoreSeparation: '#070C1B',
+  eclipseCoreBg: '#1D5FD0',
+  eclipseCoreUnselectedBg: '#19499E',
+  eclipseCorePressed: '#2D6EE0',
+  eclipseCoreRim: '#A9CBFF',
+  eclipseOrbitalHighlight: '#79AEFF',
+  eclipseHaloColor: '#79AEFF',
+  eclipseActivePlateBg: '#1D3357',
+  eclipseActivePlateBorder: '#3E5B8C',
+  eclipseEdgeIndicator: '#79AEFF',
+  eclipseEdgeIndicatorCore: '#DBEAFF',
+  eclipseAttentionDot: '#FF948A',
+
   skeletonBase: '#182A4A',
   skeletonHighlight: '#243D69',
   skeletonNavyBase: '#1D3357',
@@ -796,6 +865,9 @@ export function getColors(scheme: ColorScheme, tenantPrimaryHex?: string | null)
     onPrimary: foreground,
     brandAccent: darkModeSafeAccent,
     dockActivePill: primary,
+    eclipseCoreBg: primary,
+    eclipseCoreUnselectedBg: mix(primary, '#000000', 0.16),
+    eclipseCorePressed: pressed,
     selectedBorder: darkModeSafeAccent,
     focusRing: darkModeSafeAccent,
     softPrimary: soft,

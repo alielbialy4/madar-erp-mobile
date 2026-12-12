@@ -419,13 +419,16 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
           { key: 'product_name', label: 'المنتج', format: 'text', primary: true },
           { key: 'category_name', label: 'التصنيف', format: 'text' },
           { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'gross_revenue', label: 'الإيراد الإجمالي', format: 'money' },
         ],
       },
       {
         id: 'by-branch',
         title: 'حسب الفرع',
-        extractRows: (p) => reportRows(p, ['by_branch']),
+        extractRows: (p) => {
+          const data = extractData<Record<string, unknown>>(p as never) ?? {};
+          return Array.isArray(data.by_branch) ? reportRows(data.by_branch, ['by_branch']) : [];
+        },
         fields: [
           { key: 'branch_name', label: 'الفرع', format: 'text', primary: true },
           { key: 'qty_sold', label: 'الكمية', format: 'number' },
@@ -438,8 +441,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['daily']),
         fields: [
           { key: 'date', label: 'التاريخ', format: 'text', primary: true },
-          { key: 'qty_sold', label: 'الكمية', format: 'number' },
-          { key: 'net_revenue', label: 'صافي المبيعات', format: 'money' },
+          { key: 'qty', label: 'الكمية', format: 'number' },
+          { key: 'net', label: 'صافي المبيعات', format: 'money' },
         ],
       },
     ],

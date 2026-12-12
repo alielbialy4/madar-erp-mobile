@@ -5,7 +5,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { AppBadge, AppButton, AppChip, AppIcon, AppText } from '@/components/ui';
 import { AppDateRangePicker } from '@/components/ui/AppDateRangePicker';
 import { AppInlineAlert } from '@/components/feedback';
-import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { MadarSection, MadarSurface, MetricBlock, FinancialValue } from '@/components/madar';
 import { elevation } from '@/constants/elevation';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -18,6 +18,7 @@ import { useBranchStore } from '@/store/branchStore';
 import { DashboardBarChart } from './DashboardBarChart';
 import { DashboardDataTable, StockStatusBadge } from './DashboardDataTable';
 import { DashboardDonutChart } from './DashboardDonutChart';
+import { DashboardHourlySalesChart } from './DashboardHourlySalesChart';
 import { DashboardListCard } from './DashboardListCard';
 import { RevenueTrendChart } from './RevenueTrendChart';
 import type { DashboardHomeData } from '@/api/dashboard';
@@ -56,6 +57,20 @@ function firstDayOfCurrentMonth(): string {
   return `${y}-${m}-01`;
 }
 
+function paymentMethodMeta(
+  value?: string | null,
+): { icon: 'payments' | 'credit-card' | 'account-balance-wallet' | 'account-balance'; badgeTone: 'success' | 'info' | 'default' | 'neutral' } {
+  const key = (value ?? '').trim().toLowerCase();
+  if (key.includes('cash')) return { icon: 'payments', badgeTone: 'success' };
+  if (key.includes('card') || key.includes('visa') || key.includes('master')) {
+    return { icon: 'credit-card', badgeTone: 'info' };
+  }
+  if (key.includes('wallet') || key.includes('insta') || key.includes('electronic')) {
+    return { icon: 'account-balance-wallet', badgeTone: 'default' };
+  }
+  return { icon: 'account-balance', badgeTone: 'neutral' };
+}
+
 function formatHourLabel(hour: number, lang?: string): string {
   const h = ((Math.floor(hour) % 24) + 24) % 24;
   const h12 = h % 12 === 0 ? 12 : h % 12;
@@ -79,6 +94,7 @@ export function DashboardHomeParityPanel({
   const c = useColors();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
+  const isUltraWide = width >= 1480;
   const { can, hasFeature } = usePermissions();
   const isCompactPhone = width < 375;
   const langPrefix = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
@@ -339,12 +355,21 @@ export function DashboardHomeParityPanel({
       {/* MADAR SIGNATURE Compact Command & Period Bar */}
       <MadarSurface style={styles.filterBarCard}>
         <View style={[styles.filterBarRow, isTablet && styles.filterBarRowTablet]}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.presetRow}
-            style={styles.presetScroll}
-          >
+          <View style={styles.presetCluster}>
+            {isTablet ? (
+              <View style={[styles.periodLeadBadge, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                <AppIcon name="today" size={14} color={c.accent} />
+                <AppText style={[styles.periodLeadText, { color: c.textSecondary }]}>
+                  {langPrefix === 'fr' ? 'Période' : langPrefix === 'en' ? 'Period' : 'الفترة'}
+                </AppText>
+              </View>
+            ) : null}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.presetRow}
+              style={styles.presetScroll}
+            >
             <AppChip
               label={t('ui.dateRange.presets.today', { defaultValue: 'اليوم' })}
               active={activePreset === 'today'}
@@ -373,6 +398,7 @@ export function DashboardHomeParityPanel({
               }}
             />
           </ScrollView>
+          </View>
 
           <View style={[styles.rangePickerSlot, isTablet && styles.rangePickerSlotTablet]}>
             <AppDateRangePicker
@@ -560,11 +586,11 @@ export function DashboardHomeParityPanel({
             variant="line"
           />
 
-          {/* Payment Methods Breakdown (2-column on Tablet) */}
+          {/* Payment Methods Breakdown (2-column only on ultra-wide so 4-col table never clips) */}
           {financial?.available ? (
-            <View style={isTablet && paymentData.length > 0 ? styles.twoColGrid : styles.chartStack}>
+            <View style={isUltraWide && paymentData.length > 0 ? styles.twoColGrid : styles.chartStack}>
               {paymentData.length > 0 ? (
-                <View style={isTablet ? styles.colHalf : undefined}>
+                <View style={isUltraWide ? styles.colHalf : undefined}>
                   <DashboardDonutChart
                     title={t('dashboard.home.paymentMethods')}
                     hint={t('dashboard.home.paymentMethodsHint')}
@@ -572,58 +598,134 @@ export function DashboardHomeParityPanel({
                   />
                 </View>
               ) : null}
-              <View style={isTablet && paymentData.length > 0 ? styles.colHalf : undefined}>
+              <View style={isUltraWide && paymentData.length > 0 ? styles.colHalf : undefined}>
                 <DashboardDataTable
                   title={t('dashboard.home.paymentMethods')}
                   hint={t('dashboard.home.paymentMethodsHint')}
+                  icon="payments"
+                  iconTone="info"
+                  badge={`${paymentMethods.length}`}
                   columns={[
-                    { key: 'method', label: t('dashboard.home.paymentMethod'), flex: 1.2 },
-                    { key: 'collected', label: t('dashboard.home.paidSales'), align: 'end', width: 108 },
-                    { key: 'refunds', label: t('dashboard.home.refunds'), align: 'end', width: 100 },
-                    { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 108 },
+                    { key: 'method', label: t('dashboard.home.paymentMethod'), flex: 1.25 },
+                    { key: 'collected', label: t('dashboard.home.paidSales'), align: 'end', width: 124 },
+                    { key: 'refunds', label: t('dashboard.home.refunds'), align: 'end', width: 112 },
+                    { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 128 },
                   ]}
-                  rows={paymentMethods.map((row) => ({
-                    method: paymentLabel(row.payment_method, t),
-                    collected: money(apiNumber(row.collected)),
-                    refunds: money(apiNumber(row.refunds)),
-                    net: money(apiNumber(row.net_collections ?? row.collected)),
-                  }))}
+                  rows={paymentMethods.map((row) => {
+                    const meta = paymentMethodMeta(row.payment_method);
+                    const collectedVal = apiNumber(row.collected);
+                    const refundsVal = apiNumber(row.refunds);
+                    const netVal = apiNumber(row.net_collections ?? row.collected);
+                    return {
+                      method: (
+                        <View style={styles.entityCellRow}>
+                          <View
+                            style={[
+                              styles.entityCellIcon,
+                              { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+                            ]}
+                          >
+                            <AppIcon name={meta.icon} size={15} color={c.accent} weight="duotone" />
+                          </View>
+                          <AppText style={[styles.entityCellTitle, { color: c.text }]} numberOfLines={1}>
+                            {paymentLabel(row.payment_method, t)}
+                          </AppText>
+                        </View>
+                      ),
+                      collected: (
+                        <FinancialValue amount={collectedVal} currency="ج.م" level="inline" align="end" />
+                      ),
+                      refunds: (
+                        <FinancialValue
+                          amount={refundsVal}
+                          currency="ج.م"
+                          level="inline"
+                          tone={refundsVal > 0 ? 'negative' : 'muted'}
+                          align="end"
+                        />
+                      ),
+                      net: (
+                        <FinancialValue
+                          amount={netVal}
+                          currency="ج.م"
+                          level="inline"
+                          showSign={netVal !== 0}
+                          align="end"
+                        />
+                      ),
+                    };
+                  })}
                   emptyMessage={t('dashboard.home.noPeriodData', { defaultValue: 'لا توجد تحصيلات مسجلة في هذه الفترة' })}
                 />
               </View>
             </View>
           ) : null}
 
-          {/* Hourly Sales & Top Products (2-column on Tablet) */}
+          {/* Hourly Sales (full width below 1480px so all 24 hours render without horizontal clipping) & Top Products */}
           {hourly.length > 0 || topProducts.length > 0 ? (
-            <View style={isTablet && hourly.length > 0 && topProducts.length > 0 ? styles.twoColGrid : styles.chartStack}>
+            <View style={isUltraWide && hourly.length > 0 && topProducts.length > 0 ? styles.twoColGrid : styles.chartStack}>
               {hourly.length > 0 ? (
-                <View style={isTablet && topProducts.length > 0 ? styles.colHalf : undefined}>
-                  <DashboardBarChart
+                <View style={isUltraWide && topProducts.length > 0 ? styles.colHalf : undefined}>
+                  <DashboardHourlySalesChart
                     title={t('dashboard.home.hourlySales')}
                     hint={t('dashboard.home.hourlySalesHint')}
                     data={hourly.map((row) => ({
+                      hour: row.hour,
                       label: row.label?.trim() || formatHourLabel(row.hour, i18n.language),
                       value: apiNumber(row.revenue ?? row.net_revenue),
+                      orders: row.orders,
                     }))}
                   />
                 </View>
               ) : null}
               {topProducts.length > 0 ? (
-                <View style={isTablet && hourly.length > 0 ? styles.colHalf : undefined}>
+                <View style={isUltraWide && hourly.length > 0 ? styles.colHalf : undefined}>
                   <DashboardDataTable
                     title={t('dashboard.home.topProducts')}
                     hint={t('dashboard.home.productsHint')}
+                    icon="star"
+                    iconTone="warning"
                     badge={`${topProducts.length}`}
                     columns={[
-                      { key: 'product', label: t('dashboard.home.product', { defaultValue: 'المنتج' }), flex: 1.4 },
-                      { key: 'qty', label: t('dashboard.home.unitsSold', { defaultValue: 'الكمية' }), align: 'center', width: 84 },
-                      { key: 'revenue', label: t('dashboard.home.netSales', { defaultValue: 'الإيراد' }), align: 'end', width: 112 },
+                      { key: 'product', label: t('dashboard.home.product', { defaultValue: 'المنتج' }), flex: 1.45 },
+                      { key: 'qty', label: t('dashboard.home.unitsSold', { defaultValue: 'الكمية' }), align: 'center', width: 92 },
+                      { key: 'revenue', label: t('dashboard.home.netSales', { defaultValue: 'الإيراد' }), align: 'end', width: 126 },
                     ]}
-                    rows={topProducts.map((row) => ({
-                      product: row.product_name || '—',
-                      qty: numberText(apiNumber(row.quantity)),
-                      revenue: money(apiNumber(row.revenue)),
+                    rows={topProducts.map((row, idx) => ({
+                      product: (
+                        <View style={styles.entityCellRow}>
+                          <View
+                            style={[
+                              styles.rankBadge,
+                              {
+                                backgroundColor: idx === 0 ? c.softPrimary : c.surfaceMuted,
+                                borderColor: idx === 0 ? c.softPrimaryBorder : c.borderSubtle,
+                              },
+                            ]}
+                          >
+                            <AppText
+                              numeric
+                              translate={false}
+                              style={[styles.rankBadgeText, { color: idx === 0 ? c.accent : c.textMuted }]}
+                            >
+                              {idx + 1}
+                            </AppText>
+                          </View>
+                          <AppText style={[styles.entityCellTitle, { color: c.text }]} numberOfLines={2}>
+                            {row.product_name || '—'}
+                          </AppText>
+                        </View>
+                      ),
+                      qty: (
+                        <View style={[styles.countPill, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                          <AppText numeric translate={false} style={[styles.countPillText, { color: c.text }]}>
+                            {numberText(apiNumber(row.quantity))}
+                          </AppText>
+                        </View>
+                      ),
+                      revenue: (
+                        <FinancialValue amount={apiNumber(row.revenue)} currency="ج.م" level="inline" align="end" />
+                      ),
                     }))}
                   />
                 </View>
@@ -631,10 +733,10 @@ export function DashboardHomeParityPanel({
             </View>
           ) : null}
 
-          {/* Top Categories & Financial Accounts (2-column on Tablet) */}
-          <View style={isTablet && topCategories.length > 0 ? styles.twoColGrid : styles.chartStack}>
+          {/* Top Categories & Financial Accounts (2-column only on ultra-wide so 4-col table never clips) */}
+          <View style={isUltraWide && topCategories.length > 0 ? styles.twoColGrid : styles.chartStack}>
             {topCategories.length > 0 ? (
-              <View style={isTablet ? styles.colHalf : undefined}>
+              <View style={isUltraWide ? styles.colHalf : undefined}>
                 <DashboardBarChart
                   title={t('dashboard.home.topCategories')}
                   hint={t('dashboard.home.productsHint')}
@@ -646,24 +748,69 @@ export function DashboardHomeParityPanel({
                 />
               </View>
             ) : null}
-            <View style={isTablet && topCategories.length > 0 ? styles.colHalf : undefined}>
+            <View style={isUltraWide && topCategories.length > 0 ? styles.colHalf : undefined}>
               <DashboardDataTable
                 title={t('dashboard.home.accounts')}
                 hint={t('dashboard.home.accountsHint')}
+                icon="account-balance-wallet"
+                iconTone="info"
+                badge={financial?.available ? `${balances.length}` : undefined}
                 columns={[
-                  { key: 'account', label: t('dashboard.home.account'), flex: 1.4 },
-                  { key: 'method', label: t('dashboard.home.paymentMethod'), width: 100 },
-                  { key: 'balance', label: t('dashboard.home.balance'), align: 'end', width: 112 },
-                  { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 108 },
+                  { key: 'account', label: t('dashboard.home.account'), flex: 1.5 },
+                  { key: 'method', label: t('dashboard.home.paymentMethod'), align: 'center', width: 136 },
+                  { key: 'balance', label: t('dashboard.home.balance'), align: 'end', width: 132 },
+                  { key: 'net', label: t('dashboard.home.netMovement'), align: 'end', width: 132 },
                 ]}
                 rows={
                   financial?.available
-                    ? balances.map((acc) => ({
-                        account: [acc.account, acc.masked_identifier || acc.provider_name].filter(Boolean).join(' · '),
-                        method: acc.payment_method ? paymentLabel(acc.payment_method, t) : '—',
-                        balance: money(apiNumber(acc.current_balance)),
-                        net: money(apiNumber(acc.period_net)),
-                      }))
+                    ? balances.map((acc) => {
+                        const meta = paymentMethodMeta(acc.payment_method);
+                        const subtitle = acc.masked_identifier || acc.provider_name || null;
+                        const balanceVal = apiNumber(acc.current_balance);
+                        const netVal = apiNumber(acc.period_net);
+                        return {
+                          account: (
+                            <View style={styles.entityCellRow}>
+                              <View
+                                style={[
+                                  styles.entityCellIcon,
+                                  { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle },
+                                ]}
+                              >
+                                <AppIcon name={meta.icon} size={16} color={c.accent} weight="duotone" />
+                              </View>
+                              <View style={styles.entityCellCopy}>
+                                <AppText style={[styles.entityCellTitle, { color: c.text }]} numberOfLines={1}>
+                                  {acc.account || '—'}
+                                </AppText>
+                                {subtitle ? (
+                                  <AppText style={[styles.entityCellSubtitle, { color: c.textMuted }]} numberOfLines={1}>
+                                    {subtitle}
+                                  </AppText>
+                                ) : null}
+                              </View>
+                            </View>
+                          ),
+                          method: acc.payment_method ? (
+                            <AppBadge label={paymentLabel(acc.payment_method, t)} tone={meta.badgeTone} />
+                          ) : (
+                            '—'
+                          ),
+                          balance: (
+                            <FinancialValue amount={balanceVal} currency="ج.م" level="inline" align="end" />
+                          ),
+                          net: (
+                            <FinancialValue
+                              amount={netVal}
+                              currency="ج.م"
+                              level="inline"
+                              showSign={netVal !== 0}
+                              tone={netVal === 0 ? 'muted' : 'default'}
+                              align="end"
+                            />
+                          ),
+                        };
+                      })
                     : []
                 }
                 emptyMessage={
@@ -681,9 +828,9 @@ export function DashboardHomeParityPanel({
           </View>
 
           {/* Branch Performance (Global & Branch Views) */}
-          <View style={isTablet && branchPerformance.length > 1 ? styles.twoColGrid : styles.chartStack}>
+          <View style={isUltraWide && branchPerformance.length > 1 ? styles.twoColGrid : styles.chartStack}>
             {branchPerformance.length > 1 ? (
-              <View style={isTablet ? styles.colHalf : undefined}>
+              <View style={isUltraWide ? styles.colHalf : undefined}>
                 <DashboardBarChart
                   title={t('dashboard.home.branchPerformance')}
                   hint={t('dashboard.home.branchPerformanceHint')}
@@ -695,27 +842,79 @@ export function DashboardHomeParityPanel({
                 />
               </View>
             ) : null}
-            <View style={isTablet && branchPerformance.length > 1 ? styles.colHalf : undefined}>
+            <View style={isUltraWide && branchPerformance.length > 1 ? styles.colHalf : undefined}>
               <DashboardDataTable
                 title={t('dashboard.home.branchPerformance')}
                 hint={t('dashboard.home.branchPerformanceHint')}
+                icon="store"
+                iconTone="accent"
                 badge={`${branchPerformance.length}`}
                 columns={[
-                  { key: 'branch', label: t('dashboard.home.branch'), flex: 1.3 },
-                  { key: 'net', label: t('dashboard.home.netSales'), align: 'end', width: 108 },
-                  { key: 'refunds', label: t('dashboard.home.refunds'), align: 'end', width: 96 },
-                  { key: 'orders', label: t('dashboard.home.orders'), align: 'center', width: 76 },
-                  { key: 'avg', label: t('dashboard.home.averageOrder'), align: 'end', width: 100 },
-                  { key: 'share', label: t('dashboard.home.contribution'), align: 'end', width: 76 },
+                  { key: 'branch', label: t('dashboard.home.branch'), flex: 1.4 },
+                  { key: 'net', label: t('dashboard.home.netSales'), align: 'end', width: 132 },
+                  { key: 'refunds', label: t('dashboard.home.refunds'), align: 'end', width: 112 },
+                  { key: 'orders', label: t('dashboard.home.orders'), align: 'center', width: 94 },
+                  { key: 'avg', label: t('dashboard.home.averageOrder'), align: 'end', width: 124 },
+                  { key: 'share', label: t('dashboard.home.contribution'), align: 'end', width: 124 },
                 ]}
-                rows={branchPerformance.map((row) => ({
-                  branch: row.branch_name || '—',
-                  net: money(apiNumber(row.net_revenue)),
-                  refunds: money(apiNumber(row.total_refunds)),
-                  orders: numberText(apiNumber(row.orders_count)),
-                  avg: money(apiNumber(row.avg_order_value)),
-                  share: `${numberText(Number(apiNumber(row.contribution_pct).toFixed(1)))}%`,
-                }))}
+                rows={branchPerformance.map((row) => {
+                  const pct = Math.max(0, Math.min(100, Number(apiNumber(row.contribution_pct).toFixed(1))));
+                  const refundsVal = apiNumber(row.total_refunds);
+                  return {
+                    branch: (
+                      <View style={styles.entityCellRow}>
+                        <View
+                          style={[
+                            styles.entityCellIcon,
+                            { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder },
+                          ]}
+                        >
+                          <AppIcon name="store" size={15} color={c.accent} weight="duotone" />
+                        </View>
+                        <AppText style={[styles.entityCellTitle, { color: c.text }]} numberOfLines={1}>
+                          {row.branch_name || '—'}
+                        </AppText>
+                      </View>
+                    ),
+                    net: (
+                      <FinancialValue amount={apiNumber(row.net_revenue)} currency="ج.م" level="inline" align="end" />
+                    ),
+                    refunds: (
+                      <FinancialValue
+                        amount={refundsVal}
+                        currency="ج.م"
+                        level="inline"
+                        tone={refundsVal > 0 ? 'negative' : 'muted'}
+                        align="end"
+                      />
+                    ),
+                    orders: (
+                      <View style={[styles.countPill, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                        <AppText numeric translate={false} style={[styles.countPillText, { color: c.text }]}>
+                          {numberText(apiNumber(row.orders_count))}
+                        </AppText>
+                      </View>
+                    ),
+                    avg: (
+                      <FinancialValue amount={apiNumber(row.avg_order_value)} currency="ج.م" level="inline" align="end" />
+                    ),
+                    share: (
+                      <View style={styles.shareCell}>
+                        <View style={[styles.shareTrack, { backgroundColor: c.surfaceMuted }]}>
+                          <View
+                            style={[
+                              styles.shareFill,
+                              { width: `${pct}%`, backgroundColor: c.chartPrimary },
+                            ]}
+                          />
+                        </View>
+                        <AppText numeric translate={false} style={[styles.sharePctText, { color: c.text }]}>
+                          {`${numberText(pct)}%`}
+                        </AppText>
+                      </View>
+                    ),
+                  };
+                })}
                 emptyMessage={t('dashboard.home.noPeriodData', { defaultValue: 'لا توجد بيانات أداء فروع في هذه الفترة' })}
               />
             </View>
@@ -725,16 +924,39 @@ export function DashboardHomeParityPanel({
           <DashboardDataTable
             title={t('dashboard.home.shifts')}
             hint={t('dashboard.home.shiftsHint')}
+            icon="point-of-sale"
+            iconTone={openShifts.length > 0 ? 'success' : 'neutral'}
             badge={`${openShifts.length}`}
             badgeTone={openShifts.length > 0 ? 'success' : 'neutral'}
             columns={[
-              { key: 'branch', label: t('dashboard.home.branch'), flex: 1 },
-              { key: 'cashier', label: t('dashboard.home.cashier'), flex: 1 },
-              { key: 'opened', label: t('dashboard.home.openedAt'), width: 132 },
-              { key: 'status', label: t('dashboard.home.status'), align: 'center', width: 92 },
+              { key: 'branch', label: t('dashboard.home.branch'), flex: 1.2 },
+              { key: 'cashier', label: t('dashboard.home.cashier'), flex: 1.1 },
+              { key: 'opened', label: t('dashboard.home.openedAt'), width: 152 },
+              { key: 'status', label: t('dashboard.home.status'), align: 'center', width: 112 },
             ]}
             rows={openShifts.map((shift) => ({
-              branch: shift.branch_name || '—',
+              branch: (
+                <View style={styles.entityCellRow}>
+                  <View
+                    style={[
+                      styles.entityCellIcon,
+                      { backgroundColor: c.softSuccess, borderColor: c.softSuccessBorder },
+                    ]}
+                  >
+                    <AppIcon name="point-of-sale" size={15} color={c.success} weight="duotone" />
+                  </View>
+                  <View style={styles.entityCellCopy}>
+                    <AppText style={[styles.entityCellTitle, { color: c.text }]} numberOfLines={1}>
+                      {shift.branch_name || '—'}
+                    </AppText>
+                    {shift.shift_no != null ? (
+                      <AppText translate={false} style={[styles.entityCellSubtitle, { color: c.textMuted }]}>
+                        {`#${shift.shift_no}`}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </View>
+              ),
               cashier: shift.cashier_name || '—',
               opened: shift.opened_at ? dateText(shift.opened_at) : '—',
               status: <AppBadge label={t('dashboard.status.openShift')} tone="success" />,
@@ -745,9 +967,9 @@ export function DashboardHomeParityPanel({
             }
           />
 
-          {/* Recent Activity & Inventory Alerts (2-column on Tablet) */}
-          <View style={isTablet && inventoryEnabled ? styles.twoColGrid : styles.chartStack}>
-            <View style={isTablet && inventoryEnabled ? styles.colHalf : undefined}>
+          {/* Recent Activity & Inventory Alerts (2-column only on ultra-wide so 4-col alerts table never clips) */}
+          <View style={isUltraWide && inventoryEnabled ? styles.twoColGrid : styles.chartStack}>
+            <View style={isUltraWide && inventoryEnabled ? styles.colHalf : undefined}>
               <DashboardListCard
                 title={t('dashboard.home.recentActivity')}
                 hint={t('dashboard.home.recentActivityHint')}
@@ -769,7 +991,7 @@ export function DashboardHomeParityPanel({
             </View>
 
             {inventoryEnabled ? (
-              <View style={isTablet ? styles.colHalf : undefined}>
+              <View style={isUltraWide ? styles.colHalf : undefined}>
                 <DashboardDataTable
                   title={t('dashboard.home.inventoryAlerts')}
                   hint={t('dashboard.home.inventoryHint')}
@@ -915,6 +1137,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'nowrap',
+  },
+  presetCluster: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  periodLeadBadge: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  periodLeadText: {
+    fontSize: typography.caption,
+    fontFamily: fonts.bold,
   },
   presetScroll: {
     flexGrow: 0,
@@ -1114,5 +1357,85 @@ const styles = StyleSheet.create({
     ...flexRow,
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  entityCellRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+    minWidth: 0,
+  },
+  entityCellIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  entityCellCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  entityCellTitle: {
+    ...textStart,
+    fontSize: typography.small,
+    fontFamily: fonts.bold,
+    lineHeight: 18,
+  },
+  entityCellSubtitle: {
+    ...textStart,
+    fontSize: 11,
+    fontFamily: fonts.regular,
+    lineHeight: 14,
+  },
+  rankBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  rankBadgeText: {
+    fontSize: 11,
+    fontFamily: fonts.bold,
+  },
+  countPill: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    minWidth: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countPillText: {
+    fontSize: 12,
+    fontFamily: fonts.bold,
+  },
+  shareCell: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: spacing.xs + 2,
+  },
+  shareTrack: {
+    width: 44,
+    height: 6,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+  },
+  shareFill: {
+    height: '100%',
+    borderRadius: radius.pill,
+  },
+  sharePctText: {
+    ...textLtr,
+    fontSize: 12,
+    fontFamily: fonts.bold,
+    minWidth: 38,
   },
 });

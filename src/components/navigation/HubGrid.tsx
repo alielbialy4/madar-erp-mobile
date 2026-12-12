@@ -5,50 +5,86 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { resolveSidebarIcon } from '@/constants/sidebarIcons';
 import type { MoreHubItem } from '@/navigation/moreModuleHub';
 import type { AppColors } from '@/constants/colors';
+import { elevation } from '@/constants/elevation';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
+import { chevronForwardIcon } from '@/utils/rtl';
+import { KPI_TONE_STYLES, type KpiTone } from '@/components/dashboard/dashboardStyles';
 
 type Props = {
   items: MoreHubItem[];
   columns: number;
+  toneSeed?: number;
   onItemPress: (item: MoreHubItem) => void;
 };
 
 type IconName = Parameters<typeof AppIcon>[0]['name'];
 
-/**
- * A module hub is a navigation index, not a marketing gallery. Keep every
- * destination in one scannable ledger with a stable icon/title/description axis.
- */
-export function HubGrid({ items, columns, onItemPress }: Props) {
+const ITEM_TONES: readonly KpiTone[] = ['info', 'success', 'warning', 'accent', 'neutral'];
+
+function resolveTone(c: AppColors, tone: KpiTone) {
+  const def = KPI_TONE_STYLES[tone];
+  return {
+    bg: c[def.bg as keyof AppColors] as string,
+    border: c[def.border as keyof AppColors] as string,
+    icon: c[def.icon as keyof AppColors] as string,
+  };
+}
+
+export function HubGrid({ items, columns, toneSeed = 0, onItemPress }: Props) {
   const c = useColors();
-  const styles = useMemo(() => createStyles(c, columns >= 3), [c, columns]);
+  const styles = useMemo(() => createStyles(c), [c]);
+
+  const effectiveCols =
+    columns > 1 && items.length < columns ? Math.max(items.length, 2) : columns;
+  const itemWidth =
+    effectiveCols >= 3 ? '32.3%' : effectiveCols === 2 ? '48.8%' : '100%';
 
   return (
-    <View style={styles.list}>
+    <View style={styles.grid}>
       {items.map((item, index) => {
         const icon = resolveSidebarIcon(item.icon);
         const disabled = !item.nav || item.disabled;
+        const tone = ITEM_TONES[(toneSeed + index) % ITEM_TONES.length];
+        const tc = resolveTone(c, tone);
 
         return (
           <Pressable
             key={item.id}
             onPress={disabled ? undefined : () => onItemPress(item)}
             style={({ pressed }) => [
-              styles.row,
-              index < items.length - 1 && styles.rowDivider,
-              disabled && styles.rowDisabled,
-              pressed && !disabled && styles.rowPressed,
+              styles.card,
+              {
+                width: itemWidth as `${number}%`,
+                maxWidth: itemWidth as `${number}%`,
+                borderColor: pressed && !disabled ? c.softPrimaryBorder : c.borderSubtle,
+                backgroundColor: pressed && !disabled ? c.softPrimary : c.surface,
+              },
+              disabled && styles.cardDisabled,
+              elevation(c, 'sm'),
             ]}
             accessibilityRole="button"
             accessibilityLabel={item.label}
             accessibilityState={{ disabled }}
           >
-            <View style={styles.iconBox}>
-              <AppIcon name={icon as IconName} size={20} weight="duotone" color={disabled ? c.textCaption : c.textMuted} />
+            <View
+              style={[
+                styles.iconBox,
+                {
+                  backgroundColor: disabled ? c.surfaceMuted : tc.bg,
+                  borderColor: disabled ? c.borderSubtle : tc.border,
+                },
+              ]}
+            >
+              <AppIcon
+                name={icon as IconName}
+                size={19}
+                weight="duotone"
+                color={disabled ? c.textCaption : tc.icon}
+              />
             </View>
             <View style={styles.copy}>
               <View style={styles.titleRow}>
@@ -57,10 +93,20 @@ export function HubGrid({ items, columns, onItemPress }: Props) {
                 </Text>
                 {item.badge ? <AppBadge label={item.badge} tone="neutral" /> : null}
               </View>
-              {item.description ? <Text style={styles.description} numberOfLines={1}>{item.description}</Text> : null}
-              {item.disabledReason ? <Text style={styles.disabledReason} numberOfLines={1}>{item.disabledReason}</Text> : null}
+              {item.description ? (
+                <Text style={styles.description} numberOfLines={1}>
+                  {item.description}
+                </Text>
+              ) : null}
+              {item.disabledReason ? (
+                <Text style={styles.disabledReason} numberOfLines={1}>
+                  {item.disabledReason}
+                </Text>
+              ) : null}
             </View>
-            {!disabled ? <AppIcon name="arrow-left" size={17} color={c.textCaption} /> : null}
+            {!disabled ? (
+              <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} />
+            ) : null}
           </Pressable>
         );
       })}
@@ -68,38 +114,58 @@ export function HubGrid({ items, columns, onItemPress }: Props) {
   );
 }
 
-function createStyles(c: AppColors, wide: boolean) {
+function createStyles(c: AppColors) {
   return StyleSheet.create({
-    list: {
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
-      borderRadius: radius.md,
-      overflow: 'hidden',
-    },
-    row: {
+    grid: {
       ...flexRow,
-      minHeight: wide ? 56 : 52,
+      flexWrap: 'wrap',
+      gap: spacing.sm + 2,
+      width: '100%',
+    },
+    card: {
+      ...flexRow,
+      minHeight: 66,
       alignItems: 'center',
       gap: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-      backgroundColor: c.surface,
+      paddingHorizontal: spacing.md + 2,
+      paddingVertical: spacing.sm + 3,
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      overflow: 'hidden',
     },
-    rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.borderSubtle },
-    rowPressed: { backgroundColor: c.surfaceMuted },
-    rowDisabled: { opacity: 0.52 },
+    cardDisabled: { opacity: 0.52 },
     iconBox: {
-      width: 28,
-      height: 28,
+      width: 38,
+      height: 38,
+      borderRadius: radius.lg,
+      borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
+      flexShrink: 0,
     },
     copy: { flex: 1, minWidth: 0, gap: 2 },
-    titleRow: { ...flexRow, alignItems: 'center', gap: spacing.sm },
-    title: { ...textStart, flexShrink: 1, color: c.text, fontFamily: fonts.medium, fontWeight: '600', fontSize: typography.rowPrimary },
+    titleRow: { ...flexRow, alignItems: 'center', gap: spacing.xs + 2 },
+    title: {
+      ...textStart,
+      flexShrink: 1,
+      color: c.text,
+      fontFamily: fonts.bold,
+      fontSize: typography.rowPrimary,
+      lineHeight: 19,
+    },
     titleDisabled: { color: c.textCaption },
-    description: { ...textStart, color: c.textMuted, fontFamily: fonts.regular, fontSize: typography.metadata },
-    disabledReason: { ...textStart, color: c.warning, fontFamily: fonts.medium, fontSize: typography.micro },
+    description: {
+      ...textStart,
+      color: c.textMuted,
+      fontFamily: fonts.regular,
+      fontSize: typography.metadata,
+      lineHeight: 16,
+    },
+    disabledReason: {
+      ...textStart,
+      color: c.warning,
+      fontFamily: fonts.medium,
+      fontSize: typography.micro,
+    },
   });
 }

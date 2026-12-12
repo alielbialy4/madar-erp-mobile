@@ -130,9 +130,36 @@ export function LoginFormPanel({
         topToolsRow: {
           ...flexRow,
           alignItems: 'center',
-          justifyContent: 'flex-end',
+          justifyContent: 'space-between',
+          gap: spacing.sm,
+          marginBottom: isTablet ? spacing.xl : spacing.lg,
+        },
+        envBadge: {
+          ...flexRow,
+          alignItems: 'center',
+          gap: 6,
+          paddingHorizontal: spacing.sm + 2,
+          paddingVertical: 6,
+          borderRadius: radius.pill,
+          borderWidth: 1,
+          borderColor: c.borderSubtle,
+          backgroundColor: c.surface,
+        },
+        envDot: {
+          width: 7,
+          height: 7,
+          borderRadius: radius.pill,
+          backgroundColor: c.success,
+        },
+        envText: {
+          fontSize: typography.tiny,
+          fontFamily: fonts.bold,
+          color: c.textSecondary,
+        },
+        topToolsActions: {
+          ...flexRow,
+          alignItems: 'center',
           gap: spacing.xs + 2,
-          marginBottom: spacing.md,
         },
         fieldBlock: {
           gap: spacing.xs,
@@ -234,27 +261,39 @@ export function LoginFormPanel({
     <View style={styles.root}>
       <View style={styles.inner}>
         <View style={styles.topToolsRow}>
-          <AppButton
-            title={language === 'ar' ? 'EN' : language === 'en' ? 'FR' : 'عربي'}
-            variant="secondary"
-            size="sm"
-            onPress={() => {
-              const next = language === 'ar' ? 'en' : language === 'en' ? 'fr' : 'ar';
-              void setLanguage(next);
-            }}
-          />
-          <AppIconButton
-            icon={theme === 'dark' ? 'light-mode' : 'dark-mode'}
-            variant="secondary"
-            accessibilityLabel={
-              language === 'fr'
-                ? 'Changer de thème'
+          <View style={styles.envBadge}>
+            <View style={styles.envDot} />
+            <Text translate={false} style={styles.envText}>
+              {language === 'fr'
+                ? 'Portail sécurisé'
                 : language === 'en'
-                  ? 'Toggle theme'
-                  : 'تبديل المظهر'
-            }
-            onPress={toggleTheme}
-          />
+                  ? 'Secure Workspace'
+                  : 'بوابة الدخول الآمنة'}
+            </Text>
+          </View>
+          <View style={styles.topToolsActions}>
+            <AppButton
+              title={language === 'ar' ? 'EN' : language === 'en' ? 'FR' : 'عربي'}
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                const next = language === 'ar' ? 'en' : language === 'en' ? 'fr' : 'ar';
+                void setLanguage(next);
+              }}
+            />
+            <AppIconButton
+              icon={theme === 'dark' ? 'light-mode' : 'dark-mode'}
+              variant="secondary"
+              accessibilityLabel={
+                language === 'fr'
+                  ? 'Changer de thème'
+                  : language === 'en'
+                    ? 'Toggle theme'
+                    : 'تبديل المظهر'
+              }
+              onPress={toggleTheme}
+            />
+          </View>
         </View>
         {!isTablet ? (
           <View style={styles.brand}>
@@ -298,6 +337,7 @@ export function LoginFormPanel({
               <View style={styles.fieldBlock}>
                 <AppInput
                   label={authCopy.tenantId}
+                  accessibilityLabel={authCopy.tenantId}
                   value={value}
                   onChangeText={onChange}
                   placeholder={authCopy.tenantIdPlaceholder}
@@ -316,6 +356,7 @@ export function LoginFormPanel({
               <View style={styles.fieldBlock}>
                 <AppInput
                   label={authCopy.email}
+                  accessibilityLabel={authCopy.email}
                   value={value}
                   onChangeText={onChange}
                   placeholder={authCopy.emailPlaceholder}
@@ -338,6 +379,7 @@ export function LoginFormPanel({
               <View style={styles.fieldBlock}>
                 <AppPasswordInput
                   label={authCopy.password}
+                  accessibilityLabel={authCopy.password}
                   value={value}
                   onChangeText={onChange}
                   placeholder={authCopy.passwordPlaceholder}

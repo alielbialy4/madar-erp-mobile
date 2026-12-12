@@ -38,6 +38,8 @@ function getPaletteCopy(lang: string) {
       placeholder: 'Rechercher un module, un écran ou un rapport...',
       empty: 'Aucun résultat trouvé — essayez un autre terme',
       close: 'Fermer',
+      results: 'écrans disponibles',
+      selectHint: 'Appuyez pour ouvrir',
     };
   }
   if (lang.startsWith('en')) {
@@ -45,12 +47,16 @@ function getPaletteCopy(lang: string) {
       placeholder: 'Search modules, screens, or reports...',
       empty: 'No matching screens — try another keyword',
       close: 'Close',
+      results: 'available screens',
+      selectHint: 'Tap to jump',
     };
   }
   return {
     placeholder: 'ابحث عن وحدة، شاشة أو تقرير...',
     empty: 'لا توجد نتائج مطابقة — جرّب كلمة أخرى',
     close: 'إغلاق',
+    results: 'شاشة متاحة',
+    selectHint: 'اضغط للانتقال الفوري',
   };
 }
 
@@ -143,6 +149,15 @@ export function CommandPalette({ visible, onClose, entries, onSelect }: Props) {
               />
             )}
           />
+
+          <View style={styles.footerBar}>
+            <Text style={styles.footerMeta}>
+              {`${filtered.length} ${copy.results}`}
+            </Text>
+            <Text style={styles.footerHint}>
+              {copy.selectHint}
+            </Text>
+          </View>
         </View>
       </RtlModalRoot>
     </Modal>
@@ -170,7 +185,7 @@ function PaletteRow({
         <Text style={styles.rowLabel} numberOfLines={1}>
           {entry.label}
         </Text>
-        {entry.section ? (
+        {entry.section && entry.section !== 'القائمة' && entry.section !== 'Menu' ? (
           <Text style={styles.rowSection} numberOfLines={1}>
             {entry.section}
           </Text>
@@ -239,10 +254,33 @@ function createStyles(c: AppColors) {
       color: c.textMuted,
     },
     list: {
-      flexGrow: 0,
+      flexShrink: 1,
     },
     listContent: {
-      padding: spacing.xs + 2,
+      padding: spacing.sm,
+      paddingBottom: spacing.md,
+      gap: 2,
+    },
+    footerBar: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm + 2,
+      borderTopWidth: 1,
+      borderTopColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
+    },
+    footerMeta: {
+      ...textStart,
+      fontSize: typography.tiny,
+      fontFamily: fonts.bold,
+      color: c.textSecondary,
+    },
+    footerHint: {
+      fontSize: typography.tiny,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
     },
     row: {
       ...flexRow,

@@ -51,12 +51,13 @@ type BranchRowProps = {
   icon: 'public' | 'store';
   title: string;
   subtitle?: string;
+  codeBadge?: string;
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
 };
 
-function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: BranchRowProps) {
+function BranchRow({ icon, title, subtitle, codeBadge, selected, disabled, onPress }: BranchRowProps) {
   const c = useColors();
 
   return (
@@ -66,8 +67,8 @@ function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: Branc
       style={[
         styles.sheetRow,
         {
-          backgroundColor: selected ? c.primarySoftMuted : 'transparent',
-          borderColor: selected ? c.primarySoftBorder : 'transparent',
+          backgroundColor: selected ? c.primarySoftMuted : c.surfaceMuted,
+          borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
           opacity: disabled ? 0.55 : 1,
         },
       ]}
@@ -78,7 +79,7 @@ function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: Branc
         style={[
           styles.sheetIconWell,
           {
-            backgroundColor: selected ? c.primarySoftStrong : c.surfaceMuted,
+            backgroundColor: selected ? c.primarySoftStrong : c.surface,
             borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
           },
         ]}
@@ -86,8 +87,8 @@ function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: Branc
         <AppIcon
           name={icon}
           size={HEADER_CHROME.sheetIconSize}
-          color={selected ? c.primarySoftForeground : c.textMuted}
-          weight={selected ? 'fill' : 'regular'}
+          color={selected ? c.primarySoftForeground : c.accent}
+          weight={selected ? 'fill' : 'duotone'}
         />
       </View>
       <View style={styles.sheetCopy}>
@@ -100,7 +101,37 @@ function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: Branc
           </AppText>
         ) : null}
       </View>
-      {selected ? <AppIcon name="check" size={18} color={c.primarySoftForeground} weight="bold" /> : null}
+      {codeBadge ? (
+        <View
+          style={[
+            styles.codeChip,
+            {
+              backgroundColor: selected ? c.surface : c.surface,
+              borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+            },
+          ]}
+        >
+          <AppText translate={false} style={[styles.codeChipText, { color: selected ? c.accent : c.textSecondary }]}>
+            {codeBadge}
+          </AppText>
+        </View>
+      ) : null}
+      {selected ? (
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: radius.pill,
+            backgroundColor: c.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <AppIcon name="check" size={14} color={c.primaryForeground} weight="bold" />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -118,15 +149,15 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const iconOnly = density === 'icon';
   const compactPhonePill = density === 'pill' && width < 520;
   const mediumPhonePill = density === 'pill' && width < 415;
-  const ultraCompactPill = density === 'pill' && width < 360;
+  const ultraCompactPill = density === 'pill' && width < 355;
   const pillMaxWidth =
     density === 'pill'
       ? ultraCompactPill
-        ? 114
+        ? 148
         : mediumPhonePill
-          ? 132
+          ? 192
           : compactPhonePill
-            ? 172
+            ? 224
             : width >= 1024
               ? 360
               : 280
@@ -216,6 +247,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
     <View
       style={[
         styles.pillIconWell,
+        compactPhonePill && !iconOnly && styles.pillIconWellPhone,
         iconOnly && styles.iconOnlyWell,
         wellTransparent
           ? { backgroundColor: 'transparent', borderColor: 'transparent' }
@@ -280,6 +312,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
 
   const pillStyle = [
     iconOnly ? styles.iconPill : styles.pill,
+    !iconOnly && compactPhonePill ? styles.pillPhoneCompact : null,
     !iconOnly && pillMaxWidth ? { maxWidth: pillMaxWidth, minWidth: pillMinWidth } : null,
     !iconOnly && showSubtitle ? styles.pillTwoLine : styles.pillSingleLine,
     {
@@ -349,17 +382,19 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         {filteredBranches.length === 0 ? (
           <AppText style={[styles.emptyText, { color: c.textMuted }]}>{t('header.noBranches')}</AppText>
         ) : (
-          filteredBranches.map((b) => (
-            <BranchRow
-              key={String(b.id)}
-              icon="store"
-              title={b.name}
-              subtitle={b.code?.trim() || undefined}
-              selected={activeBranch?.id === b.id && viewMode === 'branch'}
-              disabled={switching}
-              onPress={() => void handleSelect(String(b.id))}
-            />
-          ))
+          <View style={{ gap: spacing.xs + 2 }}>
+            {filteredBranches.map((b) => (
+              <BranchRow
+                key={String(b.id)}
+                icon="store"
+                title={b.name}
+                codeBadge={b.code?.trim() || undefined}
+                selected={activeBranch?.id === b.id && viewMode === 'branch'}
+                disabled={switching}
+                onPress={() => void handleSelect(String(b.id))}
+              />
+            ))}
+          </View>
         )}
 
         {switching ? (
@@ -385,6 +420,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     maxWidth: HEADER_CHROME.pillMaxWidth,
     overflow: 'hidden',
+  },
+  pillPhoneCompact: {
+    gap: 5,
+    paddingHorizontal: 7,
   },
   pillSingleLine: {
     height: HEADER_CHROME.pillHeight,
@@ -415,6 +454,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  pillIconWellPhone: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.sm,
   },
   iconOnlyWell: {
     width: HEADER_CHROME.actionIconSize + 2,

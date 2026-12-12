@@ -49,9 +49,9 @@ export function AppText({ style, numeric, align, translate = true, children, ...
   const writingDirection =
     flat?.writingDirection ?? (numeric ? 'ltr' : appWritingDirection);
 
-  const trailingStyle: TextStyle | undefined = (() => {
+  const trailingStyle: TextStyle = (() => {
     if (align != null) return alignmentForProp(align);
-    if (flat?.textAlign != null) return undefined;
+    if (flat?.textAlign != null) return { textAlign: flat.textAlign };
     return textAlignStart;
   })();
 

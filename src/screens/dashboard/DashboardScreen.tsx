@@ -8,6 +8,8 @@ import { DashboardShortcutsHub } from '@/components/dashboard/DashboardShortcuts
 import { BranchDashboardView, type BranchOperationalPayload } from '@/components/dashboard/BranchDashboardView';
 import { GlobalDashboardView, type GlobalAnalyticsPayload } from '@/components/dashboard/GlobalDashboardView';
 import { CashierDashboardView } from '@/components/dashboard/CashierDashboardView';
+import { WaiterDashboardView } from '@/components/dashboard/WaiterDashboardView';
+import { KitchenDashboardView } from '@/components/dashboard/KitchenDashboardView';
 import { dashboardAPI, type DashboardHomeData } from '@/api/dashboard';
 import { useBranchStore } from '@/store/branchStore';
 import { useAuthStore } from '@/store/authStore';
@@ -39,6 +41,9 @@ export function DashboardScreen({ navigation }: Props) {
   const isGlobalView = viewMode === 'global';
   const canAccessBranch = canAccessBranchOperationalDashboard(user);
   const isCashier = hasRole(user, ['cashier']);
+  const isWaiterRole = hasRole(user, ['waiter']) && !canAccessBranch && !isCashier;
+  const isKitchenRole =
+    hasRole(user, ['kitchen', 'kitchen_user']) && !canAccessBranch && !isCashier && !isWaiterRole;
   const branchMode = getDashboardBranchMode(canAccessBranch, isCashier);
 
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
@@ -209,6 +214,10 @@ export function DashboardScreen({ navigation }: Props) {
         />
       ) : branchMode === 'cashier' ? (
         <CashierDashboardView shell={shell} navigation={navigation} />
+      ) : isWaiterRole ? (
+        <WaiterDashboardView shell={shell} navigation={navigation} />
+      ) : isKitchenRole ? (
+        <KitchenDashboardView shell={shell} navigation={navigation} />
       ) : branchMode === 'shortcuts' ? (
         <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
           <DashboardHero

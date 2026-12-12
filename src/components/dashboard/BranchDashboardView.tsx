@@ -1,7 +1,15 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppButton, AppIcon } from '@/components/ui';
 import { AppErrorState } from '@/components/feedback';
 import { AttentionBand, MadarSection, MetricBlock } from '@/components/madar';
+import { elevation } from '@/constants/elevation';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import { Text } from '@/components/ui/AppText';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission, hasRole } from '@/utils/permissions';
 import { DashboardHero } from './DashboardHero';
 import { DashboardScopePill } from './DashboardScopePill';
 import { RevenueTrendChart } from './RevenueTrendChart';
@@ -16,8 +24,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useLocaleStore } from '@/store/localeStore';
 import { useBranchStore } from '@/store/branchStore';
 import { money, numberText } from '@/utils/format';
-import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
 import type { DashboardHomeData } from '@/api/dashboard';
@@ -72,8 +79,22 @@ export function BranchDashboardView({
   onRetry,
 }: Props) {
   const c = useColors();
+  const user = useAuthStore((s) => s.user);
   const { hasFeature } = usePermissions();
   const inventoryEnabled = hasFeature('inventory');
+  const normalizedRoles = (user?.roles ?? []).map((r) =>
+    String(typeof r === 'string' ? r : (r as { name?: string })?.name ?? '').toLowerCase(),
+  );
+  const hasInventoryRoleKeyword = normalizedRoles.some((r) =>
+    /inventory|warehouse|stock|purchas|storekeeper/.test(r),
+  );
+  const isInventorySpecialist =
+    inventoryEnabled &&
+    !user?.is_super_admin &&
+    !hasRole(user, ['owner']) &&
+    (hasInventoryRoleKeyword ||
+      (hasPermission(user, ['manage_inventory', 'manage_purchases']) &&
+        !hasPermission(user, 'process_sales')));
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const language = useLocaleStore((s) => s.language);
   const copy =
@@ -273,6 +294,94 @@ export function BranchDashboardView({
 
       <AttentionBand items={attentionItems} />
 
+      {isInventorySpecialist ? (
+        <View
+          style={[
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: spacing.md,
+              padding: spacing.lg,
+              borderRadius: radius.xxl,
+              borderWidth: 1,
+              backgroundColor: c.surface,
+              borderColor: c.softPrimaryBorder,
+            },
+            elevation(c, 'sm'),
+          ]}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 220 }}>
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: radius.lg,
+                borderWidth: 1,
+                backgroundColor: c.softPrimary,
+                borderColor: c.softPrimaryBorder,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AppIcon name="inventory-2" size={20} color={c.accent} weight="duotone" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={{ ...textStart, fontSize: typography.cardTitle, fontFamily: fonts.extraBold, color: c.text }}>
+                {language === 'en'
+                  ? 'Inventory & Warehouse Operations'
+                  : language === 'fr'
+                    ? 'Opérations de stock & entrepôts'
+                    : 'عمليات المخزون والمستودعات السريعة'}
+              </Text>
+              <Text style={{ ...textStart, fontSize: typography.caption, fontFamily: fonts.regular, color: c.textMuted }}>
+                {language === 'en'
+                  ? 'Manage stock counts, warehouse transfers, adjustments, and purchase receipts.'
+                  : language === 'fr'
+                    ? 'Gérez les inventaires, transferts, ajustements et réceptions.'
+                    : 'وصول مباشر للجرد المخزني والتحويلات والتسويات والمستودعات.'}
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
+            <AppButton
+              title={language === 'en' ? 'Inventory Hub' : language === 'fr' ? 'Centre de stock' : 'مركز المخزون'}
+              variant="primary"
+              size="sm"
+              leftIcon="inventory-2"
+              onPress={() => navigation.navigate('MoreTab', { screen: 'Inventory' })}
+            />
+            <AppButton
+              title={language === 'en' ? 'Stock Counts' : language === 'fr' ? 'Inventaires' : 'الجرد المخزني'}
+              variant="secondary"
+              size="sm"
+              onPress={() => navigation.navigate('MoreTab', { screen: 'StockCountsList' })}
+            />
+            <AppButton
+              title={language === 'en' ? 'Transfers' : language === 'fr' ? 'Transferts' : 'التحويلات'}
+              variant="secondary"
+              size="sm"
+              onPress={() => navigation.navigate('MoreTab', { screen: 'StockTransfersList' })}
+            />
+            {hasPermission(user, 'manage_purchases') ? (
+              <AppButton
+                title={language === 'en' ? 'Purchases' : language === 'fr' ? 'Achats' : 'فواتير الشراء'}
+                variant="secondary"
+                size="sm"
+                onPress={() => navigation.navigate('MoreTab', { screen: 'Purchases' })}
+              />
+            ) : null}
+            <AppButton
+              title={language === 'en' ? 'Warehouses' : language === 'fr' ? 'Entrepôts' : 'المستودعات'}
+              variant="secondary"
+              size="sm"
+              onPress={() => navigation.navigate('MoreTab', { screen: 'Warehouses' })}
+            />
+          </View>
+        </View>
+      ) : null}
+
       <DashboardHomeParityPanel
         data={homeData}
         dateRange={dateRange}
@@ -285,14 +394,23 @@ export function BranchDashboardView({
       />
 
       {/* Active Shift & Dining Hall Operational Panels */}
-      <View style={isTablet ? styles.opsGridTablet : styles.opsStack}>
-        <View style={isTablet ? styles.opsCell : undefined}>
+      {isTablet && totalTables > 0 ? (
+        <View style={styles.opsGridTablet}>
+          <View style={styles.opsCell}>
+            <DashboardShiftPanel shift={effectiveShift} onOpenShift={navigateShifts} onManageShifts={navigateShifts} />
+          </View>
+          <View style={styles.opsCell}>
+            <DashboardDiningPanel dining={dining as { active_tables?: number; total_tables?: number }} />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.opsStack}>
           <DashboardShiftPanel shift={effectiveShift} onOpenShift={navigateShifts} onManageShifts={navigateShifts} />
+          {totalTables > 0 ? (
+            <DashboardDiningPanel dining={dining as { active_tables?: number; total_tables?: number }} />
+          ) : null}
         </View>
-        <View style={isTablet ? styles.opsCell : undefined}>
-          <DashboardDiningPanel dining={dining as { active_tables?: number; total_tables?: number }} />
-        </View>
-      </View>
+      )}
 
       {/* Fallback operational widgets only when DashboardHomeData is unavailable */}
       {!hasHomeParity ? (

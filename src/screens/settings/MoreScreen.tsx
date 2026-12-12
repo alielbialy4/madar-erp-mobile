@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppScreen, ModuleHeader } from '@/components/layout';
-import { AppChip, AppIcon, AppSearchField, AppText as Text } from '@/components/ui';
+import { AppScreen } from '@/components/layout';
+import { AppBadge, AppChip, AppIcon, AppSearchField, AppText as Text } from '@/components/ui';
 import { HubGrid } from '@/components/navigation/HubGrid';
 import { buildMobileSidebarMenu } from '@/navigation/buildSidebarMenu';
 import { buildMoreHubGroups } from '@/navigation/moreModuleHub';
@@ -59,8 +59,8 @@ export function MoreScreen({
             eyebrow: 'Centre des opérations',
             title: 'Modules & Opérations',
             subtitle: 'Accédez directement à chaque module autorisé selon la succursale active.',
-            availableStat: 'Modules actifs',
-            resultsStat: 'Résultats',
+            availableStat: 'modules actifs',
+            resultsStat: 'résultats',
             searchPlaceholder: 'Rechercher un module...',
             quickJump: 'Recherche rapide',
             fullMenu: 'Menu complet',
@@ -73,8 +73,8 @@ export function MoreScreen({
               eyebrow: 'Operations Hub',
               title: 'Modules & Operations',
               subtitle: 'Jump straight into any authorized module for the active branch context.',
-              availableStat: 'Available modules',
-              resultsStat: 'Matches',
+              availableStat: 'available modules',
+              resultsStat: 'matches',
               searchPlaceholder: 'Search modules...',
               quickJump: 'Quick Jump',
               fullMenu: 'Full Menu',
@@ -126,7 +126,8 @@ export function MoreScreen({
         ...group,
         items: group.items.filter(
           (item) =>
-            item.label.toLowerCase().includes(q) || (item.description?.toLowerCase().includes(q) ?? false),
+            item.label.toLowerCase().includes(q) ||
+            (item.description?.toLowerCase().includes(q) ?? false),
         ),
       }))
       .filter((group) => group.items.length > 0);
@@ -141,96 +142,128 @@ export function MoreScreen({
   };
 
   return (
-    <AppScreen title={copy.title} subtitle={copy.eyebrow} noHeader scroll={false} contentStyle={styles.screen}>
-      <View style={styles.frame}>
-        <ModuleHeader
-          eyebrow={copy.eyebrow}
-          title={copy.title}
-          subtitle={copy.subtitle}
-          stats={[{ label: query ? copy.resultsStat : copy.availableStat, value: totalModules }]}
-          compact
-        />
-
-        <View style={[styles.commandCard, elevation(c, 'sm')]}>
-          <View style={tablet ? styles.finderTablet : styles.finder}>
-            <View style={tablet ? styles.searchTablet : undefined}>
-              <AppSearchField
-                value={query}
-                onChangeText={setQuery}
-                placeholder={copy.searchPlaceholder}
-                compact
+    <AppScreen
+      title={copy.title}
+      subtitle={copy.eyebrow}
+      noHeader
+      scroll
+      contentStyle={styles.screen}
+    >
+      {/* Unified Inline Hub Header (No orphaned floating stat pill row) */}
+      <View style={styles.heroHeader}>
+        <View style={styles.heroLead}>
+          <View style={[styles.heroIconWell, { backgroundColor: c.softPrimary, borderColor: c.softPrimaryBorder }]}>
+            <AppIcon name="apps" size={22} color={c.accent} weight="duotone" />
+          </View>
+          <View style={styles.heroCopy}>
+            <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.pageTitle}>{copy.title}</Text>
+              <AppBadge
+                label={`${totalModules} ${query ? copy.resultsStat : copy.availableStat}`}
+                tone="info"
               />
             </View>
-            <View style={styles.quickActions}>
+            <Text style={styles.pageSubtitle} numberOfLines={2}>
+              {copy.subtitle}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.commandCard, elevation(c, 'sm')]}>
+        <View style={tablet ? styles.finderTablet : styles.finder}>
+          <View style={tablet ? styles.searchTablet : undefined}>
+            <AppSearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder={copy.searchPlaceholder}
+              compact
+            />
+          </View>
+          <View style={styles.quickActions}>
+            <Pressable
+              onPress={openCommandPalette}
+              style={({ pressed }) => [
+                styles.quickAction,
+                pressed && { backgroundColor: c.surfaceMuted },
+              ]}
+              accessibilityRole="button"
+            >
+              <AppIcon name="bolt" size={16} color={c.accent} weight="fill" />
+              <Text style={styles.quickActionLabel}>{copy.quickJump}</Text>
+            </Pressable>
+            {!tablet ? (
               <Pressable
-                onPress={openCommandPalette}
-                style={({ pressed }) => [styles.quickAction, pressed && { backgroundColor: c.surfaceMuted }]}
+                onPress={openDrawer}
+                style={({ pressed }) => [
+                  styles.quickAction,
+                  pressed && { backgroundColor: c.surfaceMuted },
+                ]}
                 accessibilityRole="button"
               >
-                <AppIcon name="bolt" size={16} color={c.accent} weight="fill" />
-                <Text style={styles.quickActionLabel}>{copy.quickJump}</Text>
+                <AppIcon name="menu-open" size={16} color={c.textMuted} />
+                <Text style={styles.quickActionLabel}>{copy.fullMenu}</Text>
               </Pressable>
-              {!tablet ? (
-                <Pressable
-                  onPress={openDrawer}
-                  style={({ pressed }) => [styles.quickAction, pressed && { backgroundColor: c.surfaceMuted }]}
-                  accessibilityRole="button"
-                >
-                  <AppIcon name="menu-open" size={16} color={c.textMuted} />
-                  <Text style={styles.quickActionLabel}>{copy.fullMenu}</Text>
-                </Pressable>
-              ) : null}
-            </View>
+            ) : null}
           </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRail}>
-            <AppChip
-              label={`${copy.all} (${totalModules})`}
-              active={groupFilter === 'all'}
-              onPress={() => setGroupFilter('all')}
-            />
-            {allGroups.map((group) => (
-              <AppChip
-                key={group.id}
-                label={`${group.title} (${group.items.length})`}
-                active={groupFilter === group.id}
-                onPress={() => setGroupFilter(group.id)}
-              />
-            ))}
-          </ScrollView>
         </View>
 
         <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRail}
         >
-          {visibleGroups.map((group) => (
-            <View key={group.id} style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionCopy}>
-                  <Text style={styles.sectionTitle}>{group.title}</Text>
-                  <Text style={styles.sectionSubtitle}>{group.subtitle}</Text>
-                </View>
+          <AppChip
+            label={`${copy.all} (${totalModules})`}
+            active={groupFilter === 'all'}
+            onPress={() => setGroupFilter('all')}
+          />
+          {allGroups.map((group) => (
+            <AppChip
+              key={group.id}
+              label={`${group.title} (${group.items.length})`}
+              active={groupFilter === group.id}
+              onPress={() => setGroupFilter(group.id)}
+            />
+          ))}
+        </ScrollView>
+      </View>
+
+      <View style={styles.groupsStack}>
+        {visibleGroups.map((group, gIdx) => (
+          <View key={group.id} style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleLine}>
+                <Text style={styles.sectionTitle}>{group.title}</Text>
                 <View style={styles.countBadge}>
-                  <Text translate={false} style={styles.sectionCount}>
+                  <Text numeric translate={false} style={styles.sectionCount}>
                     {group.items.length}
                   </Text>
                 </View>
               </View>
-              <HubGrid items={group.items} columns={columns} onItemPress={handleItemPress} />
+              {group.subtitle ? (
+                <Text style={styles.sectionSubtitle} numberOfLines={1}>
+                  {group.subtitle}
+                </Text>
+              ) : null}
             </View>
-          ))}
+            <HubGrid
+              items={group.items}
+              columns={columns}
+              toneSeed={gIdx}
+              onItemPress={handleItemPress}
+            />
+          </View>
+        ))}
 
-          {visibleGroups.length === 0 ? (
-            <View style={styles.empty}>
-              <AppIcon name="search-off" size={28} color={c.textCaption} weight="duotone" />
-              <Text style={styles.emptyTitle}>{copy.emptyTitle}</Text>
-              <Text style={styles.emptyText}>{copy.emptySub}</Text>
-            </View>
-          ) : null}
-        </ScrollView>
+        {visibleGroups.length === 0 ? (
+          <View style={styles.empty}>
+            <AppIcon name="search-off" size={28} color={c.textCaption} weight="duotone" />
+            <Text style={styles.emptyTitle}>{copy.emptyTitle}</Text>
+            <Text style={styles.emptyText}>{copy.emptySub}</Text>
+          </View>
+        ) : null}
       </View>
     </AppScreen>
   );
@@ -239,21 +272,71 @@ export function MoreScreen({
 function createStyles(c: AppColors, tablet: boolean) {
   return StyleSheet.create({
     screen: {
-      padding: 0,
-      gap: 0,
-    },
-    frame: {
-      flex: 1,
       width: '100%',
       maxWidth: 1280,
       alignSelf: 'center',
       paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
       paddingTop: spacing.md,
+      gap: spacing.lg,
+    },
+    heroHeader: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
       gap: spacing.md,
+    },
+    heroLead: {
+      ...flexRow,
+      alignItems: 'flex-start',
+      gap: spacing.md,
+      flex: 1,
+      minWidth: 0,
+    },
+    heroIconWell: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      marginTop: 2,
+    },
+    heroCopy: {
+      flex: 1,
+      minWidth: 0,
+      gap: 3,
+    },
+    eyebrow: {
+      ...textStart,
+      fontSize: typography.tiny,
+      fontFamily: fonts.bold,
+      color: c.accent,
+      letterSpacing: 0.3,
+    },
+    titleRow: {
+      ...flexRow,
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    pageTitle: {
+      ...textStart,
+      fontSize: 22,
+      fontFamily: fonts.extraBold,
+      color: c.text,
+      lineHeight: 28,
+    },
+    pageSubtitle: {
+      ...textStart,
+      fontSize: typography.small,
+      fontFamily: fonts.regular,
+      color: c.textMuted,
+      lineHeight: 20,
     },
     commandCard: {
       backgroundColor: c.surface,
-      borderRadius: radius.card,
+      borderRadius: radius.xxl,
       borderWidth: 1,
       borderColor: c.borderSubtle,
       padding: spacing.md,
@@ -268,10 +351,10 @@ function createStyles(c: AppColors, tablet: boolean) {
     searchTablet: {
       flex: 1,
     },
-    quickActions: { ...flexRow, gap: spacing.sm },
+    quickActions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
     quickAction: {
       ...flexRow,
-      minHeight: 38,
+      minHeight: 40,
       paddingHorizontal: spacing.md,
       alignItems: 'center',
       justifyContent: 'center',
@@ -281,30 +364,56 @@ function createStyles(c: AppColors, tablet: boolean) {
       borderRadius: radius.button,
       backgroundColor: c.surface,
     },
-    quickActionLabel: { color: c.text, fontFamily: fonts.bold, fontSize: typography.controlLabel },
+    quickActionLabel: {
+      color: c.text,
+      fontFamily: fonts.bold,
+      fontSize: typography.controlLabel,
+    },
     filterRail: { ...flexRow, gap: spacing.xs + 2 },
-    scroll: { flex: 1, minHeight: 0 },
-    content: { paddingBottom: spacing.xxxl, paddingTop: spacing.xs, gap: spacing.xl },
+    groupsStack: {
+      gap: spacing.xl,
+      paddingBottom: spacing.md,
+    },
     section: { gap: spacing.sm + 2 },
-    sectionHeader: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-    sectionCopy: { flex: 1, minWidth: 0, gap: 2 },
-    sectionTitle: { ...textStart, color: c.text, fontFamily: fonts.extraBold, fontSize: typography.h4 },
-    sectionSubtitle: { ...textStart, color: c.textMuted, fontFamily: fonts.regular, fontSize: typography.caption },
+    sectionHeader: {
+      gap: 2,
+    },
+    sectionTitleLine: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    sectionTitle: {
+      ...textStart,
+      color: c.text,
+      fontFamily: fonts.extraBold,
+      fontSize: typography.h4,
+    },
+    sectionSubtitle: {
+      ...textStart,
+      color: c.textMuted,
+      fontFamily: fonts.regular,
+      fontSize: typography.caption,
+    },
     countBadge: {
       paddingHorizontal: 9,
       paddingVertical: 2,
       borderRadius: radius.pill,
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.softPrimary,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.softPrimaryBorder,
     },
-    sectionCount: { color: c.textMuted, fontFamily: fonts.bold, fontSize: typography.caption },
+    sectionCount: {
+      color: c.accent,
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+    },
     empty: {
       alignItems: 'center',
       gap: spacing.xs + 2,
       paddingVertical: spacing.xxxl,
       backgroundColor: c.surface,
-      borderRadius: radius.card,
+      borderRadius: radius.xxl,
       borderWidth: 1,
       borderColor: c.borderSubtle,
     },

@@ -135,7 +135,7 @@ export function MetricBlock({
       />
 
       {hint ? (
-        <AppText style={[styles.hint, { color: c.textCaption }]} numberOfLines={2}>
+        <AppText style={[styles.hint, { color: c.textCaption }]} numberOfLines={3}>
           {hint}
         </AppText>
       ) : null}

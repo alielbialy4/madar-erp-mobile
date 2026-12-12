@@ -1,12 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppBadge, AppText as Text } from '@/components/ui';
+import { elevation } from '@/constants/elevation';
 import { useColors } from '@/hooks/useColors';
-import { contentAreaRtl, flexRow, textStart, textLtr } from '@/constants/layout';
+import { contentAreaRtl, flexRow, textCenter, textEnd, textLtr, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { DashboardSection } from './DashboardSection';
+import type { KpiTone } from './dashboardStyles';
 
 export type DashboardTableColumn = {
   key: string;
@@ -21,8 +23,11 @@ export type DashboardTableRow = Record<string, React.ReactNode>;
 type Props = {
   title: string;
   hint?: string;
+  icon?: string;
+  iconTone?: KpiTone;
   badge?: string;
   badgeTone?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+  action?: React.ReactNode;
   columns: DashboardTableColumn[];
   rows: DashboardTableRow[];
   emptyMessage?: string;
@@ -30,37 +35,45 @@ type Props = {
   onRowPress?: (row: DashboardTableRow, index: number) => void;
 };
 
-const MIN_TABLE_WIDTH = 640;
+const COMPACT_CARD_BREAKPOINT = 520;
+const FLEX_UNIT_BASE_PX = 148;
 
-function resolveColumnWidths(columns: DashboardTableColumn[], tableWidth: number): number[] {
-  const fixedTotal = columns.reduce((sum, col) => sum + (col.width ?? 0), 0);
-  const flexTotal = columns.reduce((sum, col) => sum + (col.width ? 0 : col.flex ?? 1), 0);
-  const remaining = Math.max(tableWidth - fixedTotal, 0);
+function resolveColumnWidths(columns: DashboardTableColumn[], containerWidth: number): {
+  widths: number[];
+  tableWidth: number;
+} {
+  if (columns.length === 0) return { widths: [], tableWidth: containerWidth };
 
-  const widths = columns.map((col) => {
-    if (col.width) return col.width;
-    const flex = col.flex ?? 1;
-    return Math.max(Math.floor((remaining * flex) / flexTotal), 72);
-  });
+  const baseWidths = columns.map((col) =>
+    col.width ? Math.max(col.width, 76) : Math.max(Math.round(FLEX_UNIT_BASE_PX * (col.flex ?? 1)), 120),
+  );
+  const baseTotal = baseWidths.reduce((sum, w) => sum + w, 0);
+  const tableWidth = Math.max(containerWidth, baseTotal);
 
-  const diff = tableWidth - widths.reduce((sum, w) => sum + w, 0);
-  if (diff !== 0) {
-    for (let i = columns.length - 1; i >= 0; i -= 1) {
-      if (!columns[i].width) {
-        widths[i] += diff;
-        break;
-      }
-    }
+  if (tableWidth <= baseTotal) {
+    return { widths: baseWidths, tableWidth: baseTotal };
   }
 
-  return widths;
+  const scale = tableWidth / baseTotal;
+  const widths = baseWidths.map((w) => Math.floor(w * scale));
+  const diff = tableWidth - widths.reduce((sum, w) => sum + w, 0);
+  if (diff !== 0) {
+    const primaryFlexIdx = columns.findIndex((col) => !col.width);
+    const targetIdx = primaryFlexIdx >= 0 ? primaryFlexIdx : 0;
+    widths[targetIdx] += diff;
+  }
+
+  return { widths, tableWidth };
 }
 
 export function DashboardDataTable({
   title,
   hint,
+  icon = 'table-chart',
+  iconTone = 'info',
   badge,
   badgeTone = 'neutral',
+  action,
   columns,
   rows,
   emptyMessage = 'لا توجد بيانات.',
@@ -76,40 +89,139 @@ export function DashboardDataTable({
     if (w > 0) setContainerWidth(w);
   }, []);
 
-  const tableWidth = Math.max(containerWidth, MIN_TABLE_WIDTH);
-  const columnWidths = useMemo(
-    () => resolveColumnWidths(columns, tableWidth),
-    [columns, tableWidth],
-  );
-  const scrollable = containerWidth > 0 && tableWidth > containerWidth;
+  const useMobileCards =
+    containerWidth > 0 && containerWidth < COMPACT_CARD_BREAKPOINT && columns.length >= 3;
 
-  const renderCell = (col: DashboardTableColumn, width: number, content: React.ReactNode, header?: boolean) => (
+  const { widths: columnWidths, tableWidth } = useMemo(
+    () => resolveColumnWidths(columns, containerWidth),
+    [columns, containerWidth],
+  );
+  const scrollable = !useMobileCards && containerWidth > 0 && tableWidth > containerWidth + 1;
+
+  const renderCellValue = (col: DashboardTableColumn, content: React.ReactNode, forceStart?: boolean) => {
+    const align = forceStart ? 'start' : col.align;
+    if (typeof content === 'string' || typeof content === 'number') {
+      return (
+        <Text
+          style={[
+            styles.cellText,
+            align === 'center' && styles.cellTextCenter,
+            align === 'end' && styles.cellTextEnd,
+          ]}
+          numberOfLines={2}
+        >
+          {String(content)}
+        </Text>
+      );
+    }
+    return (
+      <View
+        style={[
+          styles.cellSlot,
+          align === 'center' && styles.cellSlotCenter,
+          align === 'end' && styles.cellSlotEnd,
+        ]}
+      >
+        {content}
+      </View>
+    );
+  };
+
+  const renderCell = (
+    col: DashboardTableColumn,
+    width: number,
+    content: React.ReactNode,
+    header?: boolean,
+  ) => (
     <View
       key={col.key}
       style={[
-        styles.cell,
+        header ? styles.headerCell : styles.cell,
         { width },
         col.align === 'center' && styles.cellCenter,
         col.align === 'end' && styles.cellEnd,
       ]}
     >
       {header ? (
-        <Text style={styles.headerText}>{col.label}</Text>
-      ) : typeof content === 'string' || typeof content === 'number' ? (
         <Text
           style={[
-            styles.cellText,
-            col.align === 'center' && styles.cellTextCenter,
-            col.align === 'end' && styles.cellTextEnd,
+            styles.headerText,
+            col.align === 'center' && styles.headerTextCenter,
+            col.align === 'end' && styles.headerTextEnd,
           ]}
           numberOfLines={2}
         >
-          {String(content)}
+          {col.label}
         </Text>
       ) : (
-        <View style={[styles.cellSlot, col.align === 'center' && styles.cellSlotCenter, col.align === 'end' && styles.cellSlotEnd]}>
-          {content}
+        renderCellValue(col, content)
+      )}
+    </View>
+  );
+
+  const mobileCardsBody = (
+    <View style={styles.mobileList}>
+      {rows.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={[styles.emptyText, { color: c.textMuted }]}>{emptyMessage}</Text>
         </View>
+      ) : (
+        rows.map((row, rowIdx) => {
+          const primaryCol = columns[0];
+          const secondaryCols = columns.slice(1);
+          const cardBody = (
+            <View
+              style={[
+                styles.mobileCardRow,
+                { borderBottomColor: c.borderSubtle },
+                rowIdx === rows.length - 1 && { borderBottomWidth: 0 },
+              ]}
+            >
+              {primaryCol ? (
+                <View style={styles.mobilePrimaryRow}>
+                  {renderCellValue(primaryCol, row[primaryCol.key], true)}
+                </View>
+              ) : null}
+              <View style={styles.mobileMetricsGrid}>
+                {secondaryCols.map((col) => (
+                  <View key={col.key} style={styles.mobileMetricCell}>
+                    <Text style={styles.mobileMetricLabel} numberOfLines={1}>
+                      {col.label}
+                    </Text>
+                    <View style={styles.mobileMetricValue}>
+                      {typeof row[col.key] === 'string' || typeof row[col.key] === 'number' ? (
+                        <Text
+                          style={[
+                            styles.cellText,
+                            col.align === 'end' && { writingDirection: 'ltr', fontFamily: fonts.bold },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {String(row[col.key])}
+                        </Text>
+                      ) : (
+                        <View style={styles.mobileCustomSlot}>{row[col.key]}</View>
+                      )}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+          );
+
+          return onRowPress ? (
+            <Pressable
+              key={`mrow-${rowIdx}`}
+              onPress={() => onRowPress(row, rowIdx)}
+              accessibilityRole="button"
+              style={({ pressed }) => pressed && { backgroundColor: c.surfaceMuted }}
+            >
+              {cardBody}
+            </Pressable>
+          ) : (
+            <React.Fragment key={`mrow-${rowIdx}`}>{cardBody}</React.Fragment>
+          );
+        })
       )}
     </View>
   );
@@ -125,11 +237,12 @@ export function DashboardDataTable({
         </View>
       ) : (
         rows.map((row, rowIdx) => {
+          const zebraBg = rowIdx % 2 === 1 ? c.background : c.surface;
           const rowView = (
             <View
               style={[
                 styles.dataRow,
-                { borderBottomColor: c.borderSubtle },
+                { borderBottomColor: c.borderSubtle, backgroundColor: zebraBg },
                 rowIdx === rows.length - 1 && { borderBottomWidth: 0 },
               ]}
             >
@@ -141,7 +254,7 @@ export function DashboardDataTable({
               key={`row-${rowIdx}`}
               onPress={() => onRowPress(row, rowIdx)}
               accessibilityRole="button"
-              style={({ pressed }) => pressed && { backgroundColor: c.surfaceMuted }}
+              style={({ pressed }) => pressed && { opacity: 0.88 }}
             >
               {rowView}
             </Pressable>
@@ -154,10 +267,20 @@ export function DashboardDataTable({
   );
 
   return (
-    <DashboardSection title={title} hint={hint} icon="table-chart" iconTone="info" badge={badge} badgeTone={badgeTone}>
+    <DashboardSection
+      title={title}
+      hint={hint}
+      icon={icon}
+      iconTone={iconTone}
+      badge={badge}
+      badgeTone={badgeTone}
+      action={action}
+    >
       <View onLayout={onLayout} style={styles.wrap}>
-        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-          {scrollable ? (
+        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }, elevation(c, 'sm')]}>
+          {useMobileCards ? (
+            mobileCardsBody
+          ) : scrollable ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
               {tableBody}
             </ScrollView>
@@ -165,7 +288,7 @@ export function DashboardDataTable({
             tableBody
           )}
           {footerHint ? (
-            <View style={[styles.footer, { borderTopColor: c.borderSubtle }]}>
+            <View style={[styles.footer, { borderTopColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
               <Text style={[styles.footerText, { color: c.textMuted }]}>{footerHint}</Text>
             </View>
           ) : null}
@@ -189,7 +312,7 @@ function createStyles(c: ReturnType<typeof useColors>) {
     },
     card: {
       borderRadius: radius.xxl,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       overflow: 'hidden',
       width: '100%',
     },
@@ -201,24 +324,34 @@ function createStyles(c: ReturnType<typeof useColors>) {
     },
     headerRow: {
       ...flexRow,
-      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 1,
+      alignItems: 'center',
       width: '100%',
     },
     dataRow: {
       ...flexRow,
-      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 1,
       alignItems: 'center',
+      minHeight: 54,
       width: '100%',
+    },
+    headerCell: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 3,
+      flexShrink: 0,
+      justifyContent: 'center',
     },
     cell: {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm + 2,
       flexShrink: 0,
+      justifyContent: 'center',
     },
     cellCenter: { alignItems: 'center' },
     cellEnd: { alignItems: 'flex-end' },
     cellSlot: {
       width: '100%',
+      alignItems: 'flex-start',
     },
     cellSlotCenter: {
       alignItems: 'center',
@@ -228,24 +361,72 @@ function createStyles(c: ReturnType<typeof useColors>) {
     },
     headerText: {
       ...textStart,
-      fontSize: typography.tiny,
+      width: '100%',
+      fontSize: typography.caption,
       fontFamily: fonts.bold,
-      color: c.textMuted,
+      color: c.textSecondary,
+      lineHeight: 16,
+    },
+    headerTextCenter: {
+      ...textCenter,
+    },
+    headerTextEnd: {
+      ...textEnd,
     },
     cellText: {
       ...textStart,
+      width: '100%',
       fontSize: typography.small,
       fontFamily: fonts.medium,
       color: c.text,
+      lineHeight: 19,
     },
     cellTextCenter: {
-      textAlign: 'center',
-      width: '100%',
+      ...textCenter,
     },
     cellTextEnd: {
-      writingDirection: 'ltr',
       ...textLtr,
+      fontFamily: fonts.bold,
+    },
+    mobileList: {
+      ...contentAreaRtl,
       width: '100%',
+    },
+    mobileCardRow: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      gap: spacing.sm + 2,
+    },
+    mobilePrimaryRow: {
+      width: '100%',
+    },
+    mobileMetricsGrid: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    mobileMetricCell: {
+      flexGrow: 1,
+      flexBasis: '46%',
+      minWidth: 120,
+      backgroundColor: c.surfaceMuted,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.sm + 2,
+      paddingVertical: spacing.xs + 3,
+      gap: 3,
+    },
+    mobileMetricLabel: {
+      ...textStart,
+      fontSize: 11,
+      fontFamily: fonts.medium,
+      color: c.textMuted,
+    },
+    mobileMetricValue: {
+      alignItems: 'flex-start',
+    },
+    mobileCustomSlot: {
+      alignSelf: 'flex-start',
     },
     empty: {
       padding: spacing.xl,
@@ -257,14 +438,13 @@ function createStyles(c: ReturnType<typeof useColors>) {
       textAlign: 'center',
     },
     footer: {
-      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopWidth: 1,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
     },
     footerText: {
-      ...textStart,
-      fontSize: 11,
-      fontFamily: fonts.regular,
+      fontSize: 11.5,
+      fontFamily: fonts.medium,
       textAlign: 'center',
       width: '100%',
     },

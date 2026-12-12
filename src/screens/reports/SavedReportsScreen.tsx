@@ -44,6 +44,12 @@ function normalizeType(value?: string | null): string {
   return String(value ?? '').trim().toLowerCase().replace(/_/g, '-');
 }
 
+function savedBranchId(row: SavedReportRow): string {
+  if (typeof row.branch_id === 'string' && row.branch_id.trim()) return row.branch_id;
+  if (typeof row.filters?.branch_id === 'string') return row.filters.branch_id;
+  return typeof row.branch_id === 'string' ? row.branch_id : '';
+}
+
 const LEGACY_SAVED_TYPE_TO_TAB: Record<string, LegacyTab> = {
   sales: 'comprehensive-sales',
   'comprehensive-sales': 'comprehensive-sales',
@@ -308,7 +314,7 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
     }
     const initialFilters: Record<string, string | number | boolean | undefined> = {
       ...(row.filters ?? {}),
-      ...(row.branch_id && !row.filters?.branch_id ? { branch_id: row.branch_id } : {}),
+      branch_id: savedBranchId(row),
     };
     if (target.kind === 'overview') {
       navigation.navigate('ReportsOverview', { initialFilters });
@@ -391,10 +397,11 @@ export function SavedReportsScreen({ navigation }: { navigation: any }) {
               {rows.map((row) => {
                 const id = String(row.id ?? row._id ?? '');
                 const resolvedTarget = resolveSavedTarget(row);
+                const branchId = savedBranchId(row);
                 const resolvedBranchName =
                   row.branch_name ||
-                  (row.branch_id
-                    ? branches.find((b) => String(b.id) === String(row.branch_id))?.name ?? 'فرع محدد'
+                  (branchId
+                    ? branches.find((b) => String(b.id) === String(branchId))?.name ?? 'فرع محدد'
                     : 'كل الفروع');
                 return (
                   <MadarSurface key={id} style={{ gap: spacing.sm + 2 }}>

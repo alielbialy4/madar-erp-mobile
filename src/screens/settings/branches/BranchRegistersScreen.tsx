@@ -343,7 +343,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
                         canManage
                           ? () => openEdit(reg)
                           : reg.current_session
-                            ? () => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid })
+                            ? () => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid, branchId })
                             : undefined
                       }
                     />
@@ -364,7 +364,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
                             size="sm"
                             variant="secondary"
                             leftIcon="receipt-long"
-                            onPress={() => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid })}
+                            onPress={() => navigation.navigate('RegisterSessionDetail', { id: reg.current_session!.uuid, branchId })}
                           />
                         ) : null}
                       </View>
@@ -452,7 +452,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
                 onPress={() => {
                   const sessionId = editing.current_session!.uuid;
                   setEditing(null);
-                  navigation.navigate('RegisterSessionDetail', { id: sessionId });
+                  navigation.navigate('RegisterSessionDetail', { id: sessionId, branchId });
                 }}
               />
             ) : null}

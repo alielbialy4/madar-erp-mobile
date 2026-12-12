@@ -941,8 +941,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
         extractRows: (p) => reportRows(p, ['by_supplier']),
         fields: [
           { key: 'supplier_name', label: 'المورد', format: 'text', primary: true },
-          { key: 'returned_quantity', label: 'الكمية', format: 'number' },
-          { key: 'returned_amount', label: 'القيمة', format: 'money' },
+          { key: 'quantity', label: 'الكمية', format: 'number' },
+          { key: 'amount', label: 'القيمة', format: 'money' },
         ],
       },
       {

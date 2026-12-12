@@ -73,7 +73,7 @@ export function StockBalanceDetailScreen({ navigation, route }: { navigation: Na
       {loading && !balances.length ? <AppLoadingState /> : null}
       {error ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
       {!error ? (
-        <View style={{ maxWidth: 1080, width: '100%', alignSelf: 'center', gap: spacing.lg }}>
+        <View style={{ maxWidth: 1280, width: '100%', alignSelf: 'center', gap: spacing.lg }}>
           <MadarSurface style={{ gap: spacing.md }}>
             <View style={{ ...flexRow, alignItems: 'center', gap: spacing.md }}>
               <View

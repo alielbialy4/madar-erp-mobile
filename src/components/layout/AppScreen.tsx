@@ -66,7 +66,7 @@ export function AppScreen({
           ? {
               flex: 1,
               width: '100%',
-              maxWidth: 1440,
+              maxWidth: 1280,
               alignSelf: 'center',
               paddingHorizontal: horizontalGutter,
               paddingTop: spacing.lg,
@@ -75,6 +75,9 @@ export function AppScreen({
             }
           : {
               flex: 1,
+              width: '100%',
+              maxWidth: 1280,
+              alignSelf: 'center',
               padding: horizontalGutter,
               gap: spacing.md,
             },

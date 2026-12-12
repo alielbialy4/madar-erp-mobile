@@ -216,13 +216,10 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
 const styles = StyleSheet.create({
   content: {
     gap: spacing.lg,
-    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   contentTablet: {
     gap: spacing.xl,
-    maxWidth: 1200,
-    alignSelf: 'center',
     width: '100%',
   },
   dataWrap: {

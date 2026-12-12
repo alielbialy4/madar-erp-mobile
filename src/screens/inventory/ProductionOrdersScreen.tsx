@@ -295,12 +295,12 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
 
                     <View style={styles.cardBody}>
                       <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' }}>
-                        <Text style={styles.title} numberOfLines={1}>
+                        <Text style={styles.title} numberOfLines={2}>
                           {item.product?.name ?? `منتج #${item.product_id}`}
                         </Text>
                         <AppBadge label={`\u2066${item.reference_no}\u2069`} tone="default" />
                       </View>
-                      <Text style={styles.metaLine} numberOfLines={1}>
+                      <Text style={styles.metaLine} numberOfLines={3}>
                         {[
                           `الكمية: \u2066${numberText(item.quantity)}\u2069 ${item.product?.unit ?? ''}`.trim(),
                           whText,

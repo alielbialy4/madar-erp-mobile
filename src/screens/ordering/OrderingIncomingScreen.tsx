@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { orderingAPI, type StaffOrderingRequest } from '@/api/ordering';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
@@ -22,7 +22,6 @@ import { hasFeature } from '@/utils/permissions';
 import { useTu } from '@/i18n/useTu';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, money } from '@/utils/format';
-import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -41,8 +40,6 @@ function requestTone(status: string): 'default' | 'info' | 'warning' | 'danger' 
 
 export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
   const c = useColors();
-  const { width } = useWindowDimensions();
-  const tablet = isProductTablet(getProductLayoutTier(width));
   const tx = useTu();
   const toast = useToast();
   const isFocused = useIsFocused();
@@ -363,9 +360,6 @@ export function OrderingIncomingScreen({ navigation }: { navigation: any }) {
       <ScrollView
         contentContainerStyle={{
           width: '100%',
-          maxWidth: 1280,
-          alignSelf: 'center',
-          paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
           gap: spacing.sm,
           paddingBottom: spacing.xl,
         }}

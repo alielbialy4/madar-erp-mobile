@@ -61,7 +61,7 @@ export function BranchSwitcherScreen({ onDone }: { onDone?: () => void }) {
       <ScrollView
         contentContainerStyle={{
           width: '100%',
-          maxWidth: 880,
+          maxWidth: 1280,
           alignSelf: 'center',
           gap: spacing.lg,
           paddingBottom: spacing.xxxl,

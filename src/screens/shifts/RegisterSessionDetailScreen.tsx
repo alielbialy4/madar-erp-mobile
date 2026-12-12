@@ -638,7 +638,7 @@ function MoneyInfoRow({
 
 const styles = StyleSheet.create({
   scrollContent: {
-    maxWidth: 1120,
+    maxWidth: 1280,
     width: '100%',
     alignSelf: 'center',
     gap: spacing.lg,

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, ViewStyle, StyleSheet, useWindowDimensions } from 'react-native';
 import { AppScreen } from './AppScreen';
 import { ModuleHero, type ModuleHeroStat } from './ModuleHero';
+import { ListLayoutInsetProvider } from './listLayoutContext';
 import { AppSearchField } from '@/components/ui/AppSearchField';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppFAB } from '@/components/ui/AppFAB';
@@ -144,7 +145,9 @@ export function ListScreenLayout({
           </View>
         ) : null}
 
-        <View style={styles.content}>{children}</View>
+        <View style={[styles.content, styles.frameInset, { paddingHorizontal: horizontalGutter }]}>
+          <ListLayoutInsetProvider value>{children}</ListLayoutInsetProvider>
+        </View>
       </View>
       {fab && !tablet && !hero?.actions ? (
         <AppFAB onPress={fab.onPress} icon={fab.icon} accessibilityLabel={fab.label ?? 'إضافة'} />

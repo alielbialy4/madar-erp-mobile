@@ -121,7 +121,7 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
       {loading && !data ? <AppLoadingState /> : null}
       {error ? <AppErrorState message={error} onRetry={() => void load(page)} /> : null}
       {data ? (
-        <ScrollView contentContainerStyle={{ maxWidth: 1120, width: '100%', alignSelf: 'center', gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xxl }}>
+        <ScrollView contentContainerStyle={{ maxWidth: 1280, width: '100%', alignSelf: 'center', gap: spacing.lg, paddingBottom: spacing.xxl }}>
           <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
             <MetricBlock
               label="الرصيد الحالي (ختامي)"

@@ -1,7 +1,8 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ListScreenLayout } from '@/components/layout';
+import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { AppButton, AppChip, AppIcon, AppSectionHeader, AppText as Text } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppEmptyState, AppInlineAlert, AppSkeletonList, useAppDialog, useToast } from '@/components/feedback';
@@ -48,6 +49,9 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
   const canRecoverLegacy = canManage;
   const legacyReviewScope = `${tenantSlug ?? ''}:${user?.id ?? ''}`;
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const stackBadges = width < 560;
+  const tabBarInset = useTabBarBottomInset(spacing.xl);
 
   const [profiles, setProfiles] = useState<PrinterProfile[]>([]);
   const [legacy, setLegacy] = useState<Awaited<ReturnType<typeof getLegacyPrinterProfileSummaries>>>([]);
@@ -259,9 +263,13 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
         compact: true,
       }}
     >
-      {branchMismatch ? <AppInlineAlert tone="warning" message={t('printerManagement.branchMismatch')} /> : null}
+      <ScrollView
+        contentContainerStyle={{ gap: spacing.lg, paddingBottom: tabBarInset }}
+        showsVerticalScrollIndicator={false}
+      >
+        {branchMismatch ? <AppInlineAlert tone="warning" message={t('printerManagement.branchMismatch')} /> : null}
 
-      <MadarSurface style={styles.toolbarCard}>
+        <MadarSurface style={styles.toolbarCard}>
         <View style={styles.toolbarRow}>
           <AppButton
             title={t('printerManagement.queue')}
@@ -317,6 +325,17 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
               ? `\u2066${profile.bluetoothAddress}\u2069`
               : null;
 
+        const profileBadges = (
+          <View style={[styles.badgesCol, !stackBadges && styles.badgesColEnd]}>
+            {isDefault ? <AppBadge label={t('printerManagement.status.default')} tone="success" dot /> : null}
+            <AppBadge
+              label={t(`printerManagement.status.${profile.enabled ? 'enabled' : 'disabled'}`)}
+              tone={profile.enabled ? 'info' : 'warning'}
+              dot
+            />
+          </View>
+        );
+
         return (
           <MadarSurface key={profile.id} padded={false}>
             <DenseRow
@@ -353,16 +372,8 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
                   />
                 </View>
               }
-              status={
-                <View style={styles.badgesCol}>
-                  {isDefault ? <AppBadge label={t('printerManagement.status.default')} tone="success" dot /> : null}
-                  <AppBadge
-                    label={t(`printerManagement.status.${profile.enabled ? 'enabled' : 'disabled'}`)}
-                    tone={profile.enabled ? 'info' : 'warning'}
-                    dot
-                  />
-                </View>
-              }
+              inlineStatus={stackBadges ? profileBadges : undefined}
+              status={!stackBadges ? profileBadges : undefined}
               showDivider={canManage}
               onPress={canManage ? () => navigation.navigate('PrinterProfileForm', { id: profile.id, branchId }) : undefined}
             />
@@ -435,7 +446,8 @@ export function PrinterProfilesScreen({ navigation, route }: Props) {
         </MadarSurface>
       ) : null}
 
-      {profiles.length === 0 && loading ? <AppSkeletonList rows={3} /> : null}
+        {profiles.length === 0 && loading ? <AppSkeletonList rows={3} /> : null}
+      </ScrollView>
     </ListScreenLayout>
   );
 }
@@ -464,6 +476,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  badgesColEnd: {
+    justifyContent: 'flex-end',
   },
   cardActions: {
     ...flexRow,

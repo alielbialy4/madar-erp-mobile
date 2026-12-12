@@ -82,7 +82,7 @@ export function FormScreenLayout({
         styles.formFrame,
         !scroll && styles.formFrameFill,
         {
-          maxWidth: tablet ? 1120 : undefined,
+          maxWidth: tablet ? 1280 : undefined,
           paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
           paddingBottom: scroll ? spacing.xxl : 0,
         },
@@ -178,7 +178,7 @@ export function FormScreenLayout({
             },
           ]}
         >
-          <View style={[styles.footerInner, { maxWidth: tablet ? 1120 : undefined }]}>
+          <View style={[styles.footerInner, { maxWidth: tablet ? 1280 : undefined }]}>
             {footer ?? (
               <>
                 {onDelete ? (

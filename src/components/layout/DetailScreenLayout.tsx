@@ -81,7 +81,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
       {loading && !data ? <AppSkeletonDetailHero /> : null}
       {error && !data ? <AppErrorState message={error} onRetry={refresh} /> : null}
       {data ? (
-        <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 1080 : undefined }]}>
+        <View style={[styles.frame, { maxWidth: embedded ? undefined : tablet ? 1280 : undefined }]}>
           {!hideIdentityCard ? (
             <View
               style={[

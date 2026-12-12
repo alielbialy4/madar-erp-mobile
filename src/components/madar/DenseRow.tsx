@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 3,
   },
-  body: { flex: 1, gap: 2, minWidth: 0 },
+  body: { flex: 1, gap: 3, minWidth: 110 },
   secondaryLine: { ...flexRow, alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs + 2 },
-  trailing: { alignItems: 'flex-end', gap: 2, flexShrink: 0 },
+  trailing: { alignItems: 'flex-end', gap: 4, flexShrink: 1, maxWidth: '46%' },
 });

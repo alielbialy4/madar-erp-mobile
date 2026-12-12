@@ -118,7 +118,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        container: { maxWidth: 1160, width: '100%', alignSelf: 'center', gap: spacing.lg },
+        container: { maxWidth: 1280, width: '100%', alignSelf: 'center', gap: spacing.lg },
         subtitle: { color: c.textMuted, fontSize: typography.small, ...textStart },
         currentRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
         currentItem: {

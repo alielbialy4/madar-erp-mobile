@@ -4,6 +4,7 @@ import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
+import { useListLayoutInset } from '@/components/layout/listLayoutContext';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 
@@ -52,7 +53,8 @@ export function ResourceList<T>({
   const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
-  const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
+  const insetProvided = useListLayoutInset();
+  const styles = useMemo(() => createStyles(c, tablet, insetProvided), [c, tablet, insetProvided]);
   const contentStyle = useMemo(
     () => [
       styles.content,
@@ -93,16 +95,16 @@ export function ResourceList<T>({
   );
 }
 
-function createStyles(c: AppColors, tablet: boolean) {
+function createStyles(c: AppColors, tablet: boolean, insetProvided: boolean) {
   return StyleSheet.create({
     list: {
       flex: 1,
     },
     content: {
       width: '100%',
-      maxWidth: 1280,
+      maxWidth: insetProvided ? undefined : 1280,
       alignSelf: 'center',
-      paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+      paddingHorizontal: insetProvided ? 0 : tablet ? spacing.xxl : spacing.lg,
       paddingTop: spacing.xs,
       flexGrow: 1,
     },

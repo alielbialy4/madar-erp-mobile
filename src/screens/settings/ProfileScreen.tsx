@@ -163,9 +163,6 @@ export function ProfileScreen() {
       <ScrollView
         contentContainerStyle={{
           width: '100%',
-          maxWidth: 880,
-          alignSelf: 'center',
-          paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
           gap: spacing.xl,
           paddingBottom: spacing.xxxl,
         }}

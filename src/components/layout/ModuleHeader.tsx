@@ -118,7 +118,7 @@ export function ModuleHeader({
                 {title}
               </AppText>
               {subtitle ? (
-                <AppText style={[styles.subtitle, { color: c.textMuted }]} numberOfLines={dense ? 2 : 3}>
+                <AppText style={[styles.subtitle, { color: c.textMuted }]} numberOfLines={3}>
                   {subtitle}
                 </AppText>
               ) : null}
@@ -229,8 +229,10 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
   return StyleSheet.create({
     root: {
       gap: spacing.md,
-      paddingTop: spacing.xs,
-      paddingBottom: spacing.xs,
+      paddingHorizontal: opts.tablet ? spacing.xl : spacing.md,
+      paddingVertical: opts.tablet ? spacing.lg : spacing.md,
+      borderRadius: radius.card,
+      borderWidth: 1,
     },
     headingRow: {
       ...flexRow,
@@ -318,9 +320,10 @@ function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; 
     },
     summaryRailSingle: {
       alignSelf: 'flex-start',
-      minHeight: 42,
+      minHeight: 40,
       paddingVertical: spacing.xs + 2,
-      paddingHorizontal: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.lg,
     },
     stat: {
       flex: 1,

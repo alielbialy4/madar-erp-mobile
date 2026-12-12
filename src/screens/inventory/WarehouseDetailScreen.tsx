@@ -103,7 +103,7 @@ export function WarehouseDetailScreen({ route, navigation }: { route: Route; nav
   return (
     <>
       <AppScreen title="تفاصيل المخزن" noHeader scroll onRefresh={() => void load()} refreshing={loading}>
-        <View style={{ maxWidth: 1120, width: '100%', alignSelf: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg }}>
+        <View style={{ width: '100%', paddingBottom: spacing.xxl, gap: spacing.lg }}>
           <InventoryHero
             eyebrow="المخزن"
             title={warehouse.name}

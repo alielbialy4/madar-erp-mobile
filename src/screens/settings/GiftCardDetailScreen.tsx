@@ -208,7 +208,7 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
 
 const styles = StyleSheet.create({
   container: {
-    maxWidth: 1080,
+    maxWidth: 1280,
     width: '100%',
     alignSelf: 'center',
     gap: spacing.lg,

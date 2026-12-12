@@ -82,6 +82,7 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 0,
     minHeight: 0,
+    paddingEnd: spacing.md,
     borderEndWidth: StyleSheet.hairlineWidth,
   },
   detail: {

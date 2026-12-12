@@ -23,7 +23,7 @@ type Route = RouteProp<ProductsStackParamList, 'CategoryDetail'>;
 export function CategoryDetailScreen({ route, navigation }: { route: Route; navigation: Nav }) {
   const toast = useToast();
   const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
+  const isTablet = width >= 600;
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_categories');
   const rawId = route.params?.id;
@@ -151,7 +151,8 @@ const styles = StyleSheet.create({
   },
   contentTablet: {
     gap: spacing.xl,
-    maxWidth: 1200,
+    paddingHorizontal: spacing.xxl,
+    maxWidth: 1280,
     alignSelf: 'center',
     width: '100%',
   },

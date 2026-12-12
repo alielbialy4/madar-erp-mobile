@@ -456,9 +456,9 @@ export function RegisterManagerDashboardScreen({
 }
 
 const styles = StyleSheet.create({
-  maxContainer: { maxWidth: 1160, width: '100%', alignSelf: 'center' },
+  maxContainer: { maxWidth: 1280, width: '100%', alignSelf: 'center' },
   scrollContent: {
-    maxWidth: 1160,
+    maxWidth: 1280,
     width: '100%',
     alignSelf: 'center',
     gap: spacing.lg,

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flexRow, textStart } from '@/constants/layout';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppTextInput as TextInput } from '@/components/ui/AppTextInput';
 import { salesAPI } from '@/api/sales';
@@ -59,6 +60,7 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
   const [salesRows, setSalesRows] = useState<Record<string, unknown>[]>([]);
   const debouncedSearch = useDebouncedValue(search);
   const toast = useToast();
+  const tabBarInset = useTabBarBottomInset(spacing.xl);
 
   useEffect(() => {
     if (rawSaleId) setPickedSaleId(Number(rawSaleId));
@@ -115,7 +117,11 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
           compact: true,
         }}
       >
-        <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.md }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: tabBarInset, gap: spacing.md }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <AppDateRangePicker
             fromDate={fromDate}
             toDate={toDate}
@@ -170,7 +176,7 @@ export function PartialRefundScreen({ route, navigation }: { route: any; navigat
               })}
             </MadarSurface>
           )}
-        </View>
+        </ScrollView>
       </ListScreenLayout>
     );
   }

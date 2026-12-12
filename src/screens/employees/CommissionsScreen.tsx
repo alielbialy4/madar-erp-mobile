@@ -368,13 +368,13 @@ export function CommissionsScreen({ route, navigation }: { route?: { params?: { 
 
 const styles = StyleSheet.create({
   filterWrap: {
-    maxWidth: 1120,
+    maxWidth: 1280,
     width: '100%',
     alignSelf: 'center',
     gap: spacing.xs,
   },
   scrollContent: {
-    maxWidth: 1120,
+    maxWidth: 1280,
     width: '100%',
     alignSelf: 'center',
     gap: spacing.md,

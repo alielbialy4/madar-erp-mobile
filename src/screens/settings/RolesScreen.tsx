@@ -150,7 +150,7 @@ export function RolesScreen({ navigation }: { navigation: any }) {
       {!loading && !error ? (
         <ScrollView
           contentContainerStyle={{
-            maxWidth: 1120,
+            maxWidth: 1280,
             width: '100%',
             alignSelf: 'center',
             gap: spacing.md,

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { kitchenPrintJobsAPI, type KitchenPrintHealthReport } from '@/api/kitchenPrintJobs';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner, AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
@@ -13,7 +13,6 @@ import { extractData } from '@/utils/data';
 import { asText, dateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { flexRow } from '@/constants/layout';
-import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import { radius, spacing } from '@/constants/spacing';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 
@@ -65,8 +64,6 @@ function workerStatusLabel(status?: string | null): string {
 
 export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
-  const { width } = useWindowDimensions();
-  const tablet = isProductTablet(getProductLayoutTier(width));
   const toast = useToast();
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
@@ -304,9 +301,6 @@ export function KitchenPrintJobsScreen({ navigation }: { navigation: any }) {
         <ScrollView
           contentContainerStyle={{
             width: '100%',
-            maxWidth: 1280,
-            alignSelf: 'center',
-            paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
             gap: spacing.md,
             paddingBottom: spacing.xl,
           }}

@@ -563,7 +563,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
 
 const styles = StyleSheet.create({
   container: {
-    maxWidth: 1120,
+    maxWidth: 1280,
     width: '100%',
     alignSelf: 'center',
     gap: spacing.lg,

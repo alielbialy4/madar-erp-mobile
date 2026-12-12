@@ -7,7 +7,7 @@ import { elevation } from '@/constants/elevation';
 import { radius, spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import { useOptionalGoBack } from '@/hooks/useOptionalGoBack';
-import { getProductLayoutTier, isProductTablet, productContentMaxWidth } from '@/constants/productLayout';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 
 type Props = {
   title: string;
@@ -43,7 +43,7 @@ export function ReportScreenLayout({
       StyleSheet.create({
         frame: {
           width: '100%',
-          maxWidth: productContentMaxWidth(tier),
+          maxWidth: 1280,
           alignSelf: 'center',
           gap: spacing.lg,
           paddingHorizontal: tablet ? spacing.xxl : spacing.lg,

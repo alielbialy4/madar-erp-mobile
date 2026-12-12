@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { suppliersAPI } from '@/api/suppliers';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
-import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppButton, AppInput, AppSectionHeader, AppSwipeRow, AppText } from '@/components/ui';
-import { FinancialRow, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
+import { AppBadge, AppButton, AppChip, AppIcon, AppInput, AppSwipeRow, AppText } from '@/components/ui';
+import { FinancialRow, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { FormError, SwitchRow } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
@@ -16,12 +15,14 @@ import { useListResource } from '@/hooks/useListResource';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
 import { isTablet } from '@/constants/responsive';
-import { money } from '@/utils/format';
+import { asText, money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
-import { textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 
 const createSchema = z.object({
   name: z.string().min(1, 'الاسم مطلوب'),
@@ -286,82 +287,52 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
   };
 
   const previewSupplier = items.find((item) => String(item.id) === String(previewId)) ?? null;
+  const oweCount = useMemo(
+    () => items.filter((it) => Number(it.current_balance ?? it.balance ?? it.opening_balance ?? 0) > 0.009).length,
+    [items],
+  );
 
   return (
     <ListScreenLayout
-      title="الموردين"
-      subtitle="متابعة الموردين والأرصدة وروابط التقارير"
+      title="الموردون"
+      subtitle="متابعة الموردين والأرصدة وروابط التقارير وكشوف الحساب"
       searchValue={query}
       onSearchChange={setQuery}
-      searchPlaceholder="بحث عن الموردين..."
+      searchPlaceholder="بحث باسم المورد أو رقم الهاتف..."
       filters={
         <View style={{ gap: spacing.xs }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingVertical: 2 }}>
-            {BALANCE_FILTER_PILLS.map((pill) => {
-              const active = balanceStatus === pill.key;
-              return (
-                <Pressable
-                  key={pill.key || 'all'}
-                  onPress={() => setBalanceStatus(pill.key)}
-                  style={{
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.xs,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: active ? c.primary : c.borderSubtle,
-                    backgroundColor: active ? c.softPrimary : c.surface,
-                  }}
-                >
-                  <AppText style={{ fontSize: 13, color: active ? c.primary : c.textMuted, fontWeight: active ? '700' : '500' }}>
-                    {pill.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs + 2, paddingVertical: 2 }}>
+            {BALANCE_FILTER_PILLS.map((pill) => (
+              <AppChip
+                key={pill.key || 'all'}
+                label={pill.label}
+                active={balanceStatus === pill.key}
+                onPress={() => setBalanceStatus(pill.key)}
+              />
+            ))}
             {[
               { key: 'created_at:desc', label: 'الأحدث' },
               { key: 'name:asc', label: 'الاسم' },
               { key: 'balance:desc', label: 'الأعلى رصيداً' },
               { key: 'purchases_count:desc', label: 'الأكثر فواتير' },
-            ].map((s) => {
-              const active = sortOption === s.key;
-              return (
-                <Pressable
-                  key={s.key}
-                  onPress={() => setSortOption(s.key)}
-                  style={{
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.xs,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: active ? c.accent : c.borderSubtle,
-                    backgroundColor: active ? c.softPrimary : c.surface,
-                  }}
-                >
-                  <AppText style={{ fontSize: 13, color: active ? c.accent : c.textMuted, fontWeight: active ? '700' : '500' }}>
-                    {s.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+            ].map((s) => (
+              <AppChip
+                key={s.key}
+                label={s.label}
+                active={sortOption === s.key}
+                onPress={() => setSortOption(s.key)}
+              />
+            ))}
             {(query || balanceStatus || sortOption !== 'created_at:desc') ? (
-              <Pressable
+              <AppChip
+                label="مسح الفلاتر"
+                active={false}
                 onPress={() => {
                   setQuery('');
                   setBalanceStatus('');
                   setSortOption('created_at:desc');
                 }}
-                style={{
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.xs,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: c.borderSubtle,
-                  backgroundColor: c.surface,
-                }}
-              >
-                <AppText style={{ fontSize: 13, color: c.danger, fontWeight: '600' }}>مسح الفلاتر</AppText>
-              </Pressable>
+              />
             ) : null}
           </ScrollView>
         </View>
@@ -371,26 +342,32 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
       contentStyle={tablet ? { flex: 1 } : undefined}
       fab={canManage ? { onPress: () => { setFormError(null); setCreateOpen(true); }, label: 'إضافة مورد' } : undefined}
       hero={{
-        eyebrow: 'المشتريات',
-        title: 'الموردين',
-        subtitle: 'متابعة الموردين والأرصدة وروابط التقارير',
-        stats: [{ label: 'الموردين', value: items.length }],
+        eyebrow: 'المشتريات والموردون',
+        title: 'الموردون',
+        subtitle: 'متابعة أرصدة الموردين وفواتير الشراء وكشوف الحسابات',
+        stats: [
+          { label: 'إجمالي الموردين', value: items.length },
+          { label: 'مستحق لهم', value: oweCount, tone: oweCount > 0 ? 'warning' : 'default' },
+        ],
         compact: true,
         actions: (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-            <HeroActionChip
-              label="دفعات الموردين"
-              icon="payments"
-              onPress={() => navigation.navigate('SupplierPayments')}
-            />
+          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
             {canManage ? (
-              <HeroActionChip
-                label="إضافة مورد"
-                icon="add"
+              <AppButton
+                title="إضافة مورد"
+                leftIcon="add"
                 variant="primary"
+                size="sm"
                 onPress={() => { setFormError(null); setCreateOpen(true); }}
               />
             ) : null}
+            <AppButton
+              title="دفعات الموردين"
+              leftIcon="payments"
+              variant="secondary"
+              size="sm"
+              onPress={() => navigation.navigate('SupplierPayments')}
+            />
           </View>
         ),
       }}
@@ -406,17 +383,18 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
             error={error}
             onRefresh={refresh}
             onEndReached={loadMore}
-            emptyTitle="لا توجد موردين"
+            emptyTitle="لا يوجد موردون"
             emptyCtaLabel={canManage ? 'إضافة مورد' : undefined}
             onEmptyCta={canManage ? () => { setFormError(null); setCreateOpen(true); } : undefined}
             keyExtractor={(item, index) => String(item.id ?? index)}
             renderItem={({ item }) => {
               const { signed, info } = balanceMeta(item);
+              const phoneStr = asText(item.phone, '—');
               const card = (
                 <FinancialRow
                   primary={String(item.name ?? 'مورد')}
-                  secondary={String(item.phone ?? '—')}
-                  meta={`${truncateNotes(item.notes)} · ${info.label_ar} · ${item.purchases_count ?? 0} فاتورة`}
+                  secondary={phoneStr !== '—' ? `\u2066${phoneStr}\u2069` : '—'}
+                  meta={`${info.label_ar} • ${numberText(item.purchases_count ?? 0)} فاتورة`}
                   amount={signed}
                   currency="ج.م"
                   amountTone={signed > 0 ? 'negative' : signed < 0 ? 'positive' : 'default'}
@@ -438,70 +416,167 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         }
         detail={
           previewSupplier ? (
-            <View style={{ flex: 1, padding: spacing.lg, gap: spacing.lg }}>
-              <MadarSection title={String(previewSupplier.name ?? 'مورد')}>
-                <AppText style={{ ...textStart, color: c.textMuted }}>
-                  {[previewSupplier.phone, truncateNotes(previewSupplier.notes, 120)].filter(Boolean).join(' · ')}
-                </AppText>
-                {(() => {
-                  const { signed, info } = balanceMeta(previewSupplier);
-                  return (
+            <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+              <MadarSurface style={{ gap: spacing.md }}>
+                <View style={{ ...flexRow, alignItems: 'center', gap: spacing.md }}>
+                  <View
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: radius.xl,
+                      backgroundColor: c.softPrimary,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AppIcon name="local-shipping" size={24} color={c.accent} weight="duotone" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' }}>
+                      <AppText style={{ ...textStart, fontFamily: fonts.extraBold, fontSize: typography.sectionTitle, color: c.text }}>
+                        {String(previewSupplier.name ?? 'مورد')}
+                      </AppText>
+                      <AppBadge
+                        label={previewSupplier.active === false || previewSupplier.is_active === false ? 'غير نشط' : 'نشط'}
+                        tone={previewSupplier.active === false || previewSupplier.is_active === false ? 'warning' : 'success'}
+                        dot
+                      />
+                    </View>
+                    <AppText style={{ ...textStart, fontFamily: fonts.medium, fontSize: typography.small, color: c.textMuted }}>
+                      {[
+                        previewSupplier.phone ? `\u2066${String(previewSupplier.phone)}\u2069` : null,
+                        previewSupplier.contact_person ? String(previewSupplier.contact_person) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ') || 'بدون بيانات تواصل إضافية'}
+                    </AppText>
+                  </View>
+                </View>
+
+                <View style={{ borderTopWidth: 1, borderTopColor: c.borderSubtle, paddingTop: spacing.sm }}>
+                  <QuickActionBar
+                    actions={[
+                      {
+                        id: 'report',
+                        label: 'تقرير المورد',
+                        icon: 'chart-bar',
+                        onPress: () => navigation.navigate('SupplierReport', { id: previewSupplier.id, name: previewSupplier.name }),
+                        tone: 'accent',
+                      },
+                      {
+                        id: 'statement',
+                        label: 'كشف الحساب',
+                        icon: 'receipt',
+                        onPress: () => navigation.navigate('SupplierStatement', { id: previewSupplier.id, name: previewSupplier.name }),
+                      },
+                      ...(canManage
+                        ? [
+                            { id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => openEdit(previewSupplier) },
+                            { id: 'delete', label: 'حذف', icon: 'trash' as const, tone: 'danger' as const, onPress: () => setDeleteTarget(previewSupplier) },
+                          ]
+                        : []),
+                    ]}
+                  />
+                </View>
+              </MadarSurface>
+
+              {(() => {
+                const { signed, info } = balanceMeta(previewSupplier);
+                return (
+                  <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
                     <MetricBlock
                       label={info.label_ar}
-                      value={money(signed)}
-                      hint={`${previewSupplier.purchases_count ?? 0} فاتورة شراء`}
+                      value={signed}
+                      currency="ج.م"
+                      hint="صافي الرصيد الحالي للمورد"
                       level="A"
                       tone={signed > 0 ? 'negative' : signed < 0 ? 'positive' : 'neutral'}
+                      style={{ flex: 1.3, minWidth: 200 }}
                     />
-                  );
-                })()}
-              </MadarSection>
-              <QuickActionBar
-                actions={[
-                  {
-                    id: 'report',
-                    label: 'تقرير',
-                    icon: 'chart-bar',
-                    onPress: () => navigation.navigate('SupplierReport', { id: previewSupplier.id, name: previewSupplier.name }),
-                    tone: 'accent',
-                  },
-                  {
-                    id: 'statement',
-                    label: 'كشف حساب',
-                    icon: 'receipt',
-                    onPress: () => navigation.navigate('SupplierStatement', { id: previewSupplier.id, name: previewSupplier.name }),
-                  },
-                  ...(canManage
-                    ? [
-                        { id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => openEdit(previewSupplier) },
-                        { id: 'delete', label: 'حذف', icon: 'trash' as const, tone: 'danger' as const, onPress: () => setDeleteTarget(previewSupplier) },
-                      ]
-                    : []),
-                ]}
-              />
-              <MadarSurface>
-                <AppText style={{ ...textStart, color: c.textMuted, fontSize: 13 }}>
-                  استخدم التقرير أو كشف الحساب للتفاصيل المحاسبية الكاملة.
-                </AppText>
+                    <MetricBlock
+                      label="فواتير الشراء"
+                      value={Number(previewSupplier.purchases_count ?? 0)}
+                      hint="إجمالي الفواتير المسجلة"
+                      level="B"
+                      style={{ flex: 1, minWidth: 160 }}
+                    />
+                  </View>
+                );
+              })()}
+
+              <MadarSurface padded={false} style={{ overflow: 'hidden' }}>
+                <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, backgroundColor: c.surfaceMuted, borderBottomWidth: 1, borderBottomColor: c.borderSubtle }}>
+                  <AppText style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.cardTitle, color: c.text }}>
+                    بيانات المورد والائتمان
+                  </AppText>
+                </View>
+                <View style={{ ...flexRow, flexWrap: 'wrap' }}>
+                  {[
+                    { label: 'رقم الهاتف', value: previewSupplier.phone ? `\u2066${String(previewSupplier.phone)}\u2069` : '—' },
+                    { label: 'البريد الإلكتروني', value: previewSupplier.email ? `\u2066${String(previewSupplier.email)}\u2069` : '—' },
+                    { label: 'جهة الاتصال', value: asText(previewSupplier.contact_person, '—') },
+                    { label: 'الرقم الضريبي', value: previewSupplier.tax_number ? `\u2066${String(previewSupplier.tax_number)}\u2069` : '—' },
+                    { label: 'الحد الائتماني', value: previewSupplier.credit_limit != null ? money(previewSupplier.credit_limit) : 'غير محدد' },
+                    { label: 'العنوان', value: asText(previewSupplier.address, '—') },
+                    { label: 'الملاحظات', value: asText(previewSupplier.notes, '—'), full: true },
+                  ].map((cell) => (
+                    <View
+                      key={cell.label}
+                      style={{
+                        width: cell.full ? '100%' : '50%',
+                        paddingHorizontal: spacing.lg,
+                        paddingVertical: spacing.md,
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderRightWidth: cell.full ? 0 : StyleSheet.hairlineWidth,
+                        borderColor: c.borderSubtle,
+                        gap: 4,
+                      }}
+                    >
+                      <AppText style={{ ...textStart, fontFamily: fonts.medium, fontSize: typography.tiny, color: c.textMuted }}>
+                        {cell.label}
+                      </AppText>
+                      <AppText style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.small, color: c.text }}>
+                        {cell.value}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
               </MadarSurface>
-            </View>
+            </ScrollView>
           ) : null
         }
       />
 
-      <AppBottomSheet visible={createOpen} onClose={() => setCreateOpen(false)} title="إضافة مورد جديد" size="form">
+      <AppBottomSheet
+        visible={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="إضافة مورد جديد"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إلغاء" variant="outline" onPress={() => setCreateOpen(false)} style={{ flex: 1 }} />
+            <AppButton title="حفظ المورد" onPress={submitCreate} loading={createForm.formState.isSubmitting} style={{ flex: 1.4 }} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
-          <Controller control={createForm.control} name="name" render={({ field }) => (
-            <AppInput label="الاسم" required value={field.value} onChangeText={field.onChange} error={createForm.formState.errors.name?.message} />
-          )} />
-          <Controller control={createForm.control} name="phone" render={({ field }) => (
-            <AppInput label="رقم الهاتف" required value={field.value} onChangeText={field.onChange} keyboardType="phone-pad" error={createForm.formState.errors.phone?.message} />
-          )} />
+          <View style={tablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <Controller control={createForm.control} name="name" render={({ field }) => (
+                <AppInput label="الاسم" required value={field.value} onChangeText={field.onChange} error={createForm.formState.errors.name?.message} />
+              )} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Controller control={createForm.control} name="phone" render={({ field }) => (
+                <AppInput label="رقم الهاتف" required value={field.value} onChangeText={field.onChange} keyboardType="phone-pad" error={createForm.formState.errors.phone?.message} />
+              )} />
+            </View>
+          </View>
           <Controller control={createForm.control} name="opening_balance" render={({ field }) => (
-            <AppInput label="الرصيد الابتدائي" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" placeholder="موجب أو سالب" />
+            <AppInput label="الرصيد الابتدائي" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" placeholder="موجب (مستحق للمورد) أو سالب (دائن لدينا)" />
           )} />
           <Controller control={createForm.control} name="notes" render={({ field }) => (
-            <AppInput label="الملاحظات" value={field.value} onChangeText={field.onChange} multiline numberOfLines={4} />
+            <AppInput label="الملاحظات" value={field.value} onChangeText={field.onChange} multiline numberOfLines={3} />
           )} />
           <AppButton
             title={showCreateExtras ? 'إخفاء البيانات الإضافية' : 'بيانات إضافية (البريد / العنوان / الرقم الضريبي / حد الائتمان)'}
@@ -511,51 +586,104 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
           />
           {showCreateExtras ? (
             <View style={{ gap: spacing.sm }}>
-              <Controller control={createForm.control} name="contact_person" render={({ field }) => (
-                <AppInput label="جهة الاتصال" value={field.value} onChangeText={field.onChange} />
-              )} />
-              <Controller control={createForm.control} name="email" render={({ field }) => (
-                <AppInput label="البريد الإلكتروني" value={field.value} onChangeText={field.onChange} keyboardType="email-address" autoCapitalize="none" />
-              )} />
+              <View style={tablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Controller control={createForm.control} name="contact_person" render={({ field }) => (
+                    <AppInput label="جهة الاتصال" value={field.value} onChangeText={field.onChange} />
+                  )} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Controller control={createForm.control} name="email" render={({ field }) => (
+                    <AppInput label="البريد الإلكتروني" value={field.value} onChangeText={field.onChange} keyboardType="email-address" autoCapitalize="none" />
+                  )} />
+                </View>
+              </View>
               <Controller control={createForm.control} name="address" render={({ field }) => (
                 <AppInput label="العنوان" value={field.value} onChangeText={field.onChange} />
               )} />
-              <Controller control={createForm.control} name="tax_number" render={({ field }) => (
-                <AppInput label="الرقم الضريبي" value={field.value} onChangeText={field.onChange} />
-              )} />
-              <Controller control={createForm.control} name="credit_limit" render={({ field }) => (
-                <AppInput label="الحد الائتماني" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" />
-              )} />
+              <View style={tablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Controller control={createForm.control} name="tax_number" render={({ field }) => (
+                    <AppInput label="الرقم الضريبي" value={field.value} onChangeText={field.onChange} />
+                  )} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Controller control={createForm.control} name="credit_limit" render={({ field }) => (
+                    <AppInput label="الحد الائتماني" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" />
+                  )} />
+                </View>
+              </View>
               <Controller control={createForm.control} name="active" render={({ field }) => (
                 <SwitchRow label="نشط" value={field.value !== false} onValueChange={field.onChange} />
               )} />
             </View>
           ) : null}
           <FormError message={formError} />
-          <AppButton title="حفظ" onPress={submitCreate} loading={createForm.formState.isSubmitting} />
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={editOpen} onClose={() => { setEditOpen(false); setSelected(null); }} title="تحديث المورد" size="form">
+      <AppBottomSheet
+        visible={editOpen}
+        onClose={() => { setEditOpen(false); setSelected(null); }}
+        title="تحديث بيانات المورد"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            {canManage && selected ? (
+              <AppButton
+                title="حذف"
+                variant="dangerGhost"
+                onPress={() => {
+                  const target = selected;
+                  setEditOpen(false);
+                  setSelected(null);
+                  setDeleteTarget(target);
+                }}
+              />
+            ) : null}
+            <AppButton
+              title="تقرير المورد"
+              variant="outline"
+              onPress={() => {
+                if (!selected?.id) return;
+                setEditOpen(false);
+                navigation.navigate('SupplierReport', { id: selected.id, name: selected.name });
+              }}
+              style={{ flex: 1 }}
+            />
+            <AppButton title="حفظ التعديلات" onPress={submitUpdate} loading={updateForm.formState.isSubmitting} style={{ flex: 1.3 }} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           {selected ? (
-            <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: 8, borderWidth: 1, borderColor: c.borderSubtle, backgroundColor: c.surface }}>
-              <AppInput label="الرصيد الابتدائي (قراءة فقط)" value={money(selected.opening_balance ?? 0)} editable={false} />
-              <AppInput
-                label="الرصيد الحالي (قراءة فقط)"
-                value={money(selected.current_balance ?? selected.balance ?? 0)}
-                editable={false}
-              />
+            <View style={{ ...flexRow, gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppInput label="الرصيد الابتدائي (قراءة فقط)" value={money(selected.opening_balance ?? 0)} editable={false} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppInput
+                  label="الرصيد الحالي (قراءة فقط)"
+                  value={money(selected.current_balance ?? selected.balance ?? 0)}
+                  editable={false}
+                />
+              </View>
             </View>
           ) : null}
-          <Controller control={updateForm.control} name="name" render={({ field }) => (
-            <AppInput label="الاسم" required value={field.value} onChangeText={field.onChange} error={updateForm.formState.errors.name?.message} />
-          )} />
-          <Controller control={updateForm.control} name="phone" render={({ field }) => (
-            <AppInput label="رقم الهاتف" required value={field.value} onChangeText={field.onChange} keyboardType="phone-pad" error={updateForm.formState.errors.phone?.message} />
-          )} />
+          <View style={tablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <Controller control={updateForm.control} name="name" render={({ field }) => (
+                <AppInput label="الاسم" required value={field.value} onChangeText={field.onChange} error={updateForm.formState.errors.name?.message} />
+              )} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Controller control={updateForm.control} name="phone" render={({ field }) => (
+                <AppInput label="رقم الهاتف" required value={field.value} onChangeText={field.onChange} keyboardType="phone-pad" error={updateForm.formState.errors.phone?.message} />
+              )} />
+            </View>
+          </View>
           <Controller control={updateForm.control} name="notes" render={({ field }) => (
-            <AppInput label="الملاحظات" value={field.value} onChangeText={field.onChange} multiline numberOfLines={4} />
+            <AppInput label="الملاحظات" value={field.value} onChangeText={field.onChange} multiline numberOfLines={3} />
           )} />
           <AppButton
             title={showEditExtras ? 'إخفاء البيانات الإضافية' : 'بيانات إضافية (البريد / العنوان / الرقم الضريبي / حد الائتمان)'}
@@ -565,49 +693,39 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
           />
           {showEditExtras ? (
             <View style={{ gap: spacing.sm }}>
-              <Controller control={updateForm.control} name="contact_person" render={({ field }) => (
-                <AppInput label="جهة الاتصال" value={field.value} onChangeText={field.onChange} />
-              )} />
-              <Controller control={updateForm.control} name="email" render={({ field }) => (
-                <AppInput label="البريد الإلكتروني" value={field.value} onChangeText={field.onChange} keyboardType="email-address" autoCapitalize="none" />
-              )} />
+              <View style={tablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Controller control={updateForm.control} name="contact_person" render={({ field }) => (
+                    <AppInput label="جهة الاتصال" value={field.value} onChangeText={field.onChange} />
+                  )} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Controller control={updateForm.control} name="email" render={({ field }) => (
+                    <AppInput label="البريد الإلكتروني" value={field.value} onChangeText={field.onChange} keyboardType="email-address" autoCapitalize="none" />
+                  )} />
+                </View>
+              </View>
               <Controller control={updateForm.control} name="address" render={({ field }) => (
                 <AppInput label="العنوان" value={field.value} onChangeText={field.onChange} />
               )} />
-              <Controller control={updateForm.control} name="tax_number" render={({ field }) => (
-                <AppInput label="الرقم الضريبي" value={field.value} onChangeText={field.onChange} />
-              )} />
-              <Controller control={updateForm.control} name="credit_limit" render={({ field }) => (
-                <AppInput label="الحد الائتماني" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" />
-              )} />
+              <View style={tablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Controller control={updateForm.control} name="tax_number" render={({ field }) => (
+                    <AppInput label="الرقم الضريبي" value={field.value} onChangeText={field.onChange} />
+                  )} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Controller control={updateForm.control} name="credit_limit" render={({ field }) => (
+                    <AppInput label="الحد الائتماني" value={field.value} onChangeText={field.onChange} keyboardType="decimal-pad" />
+                  )} />
+                </View>
+              </View>
               <Controller control={updateForm.control} name="active" render={({ field }) => (
                 <SwitchRow label="نشط" value={field.value !== false} onValueChange={field.onChange} />
               )} />
             </View>
           ) : null}
           <FormError message={formError} />
-          <AppButton title="تحديث" onPress={submitUpdate} loading={updateForm.formState.isSubmitting} />
-          <AppButton
-            title="فتح تقرير المورد"
-            variant="secondary"
-            onPress={() => {
-              if (!selected?.id) return;
-              setEditOpen(false);
-              navigation.navigate('SupplierReport', { id: selected.id, name: selected.name });
-            }}
-          />
-          {canManage && selected ? (
-            <AppButton
-              title="حذف المورد"
-              variant="danger"
-              onPress={() => {
-                const target = selected;
-                setEditOpen(false);
-                setSelected(null);
-                setDeleteTarget(target);
-              }}
-            />
-          ) : null}
         </View>
       </AppBottomSheet>
 
@@ -616,6 +734,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         title="حذف المورد"
         message={`حذف «${deleteTarget?.name ?? ''}»؟`}
         confirmLabel="حذف"
+        tone="danger"
         onConfirm={() => void performDelete()}
         onCancel={() => setDeleteTarget(null)}
         loading={deleting}

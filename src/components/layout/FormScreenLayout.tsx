@@ -8,6 +8,7 @@ import { elevation } from '@/constants/elevation';
 import { radius, spacing } from '@/constants/spacing';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { AppText as ProductText } from '@/components/ui/AppText';
+import { FinancialValue } from '@/components/madar/FinancialValue';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
 import { flexRow, textLtr, textStart } from '@/constants/layout';
@@ -110,18 +111,30 @@ export function FormScreenLayout({
               </ProductText>
             ) : null}
           </View>
-          {heroAmount ? (
-            <ProductText
-              numeric={!(/[\u0600-\u06FF]/.test(heroAmount))}
-              style={[
-                styles.contextAmount,
-                /[\u0600-\u06FF]/.test(heroAmount) ? textStart : textLtr,
-                { color: c.text },
-              ]}
-            >
-              {heroAmount}
-            </ProductText>
-          ) : null}
+          {heroAmount ? (() => {
+            const moneyMatch = /^([+-]?[\d,]+(?:\.\d+)?)\s*(ج\.م|ر\.س|د\.إ|د\.ك|EGP|SAR|AED|KWD|USD|EUR|\$)$/i.exec(
+              heroAmount.trim(),
+            );
+            if (moneyMatch) {
+              const numericAmount = Number(moneyMatch[1].replace(/,/g, ''));
+              if (Number.isFinite(numericAmount)) {
+                return <FinancialValue amount={numericAmount} currency={moneyMatch[2]} level="large" />;
+              }
+            }
+            const hasArabic = /[\u0600-\u06FF]/.test(heroAmount);
+            return (
+              <ProductText
+                numeric={!hasArabic}
+                style={[
+                  styles.contextAmount,
+                  hasArabic ? textStart : textLtr,
+                  { color: c.text },
+                ]}
+              >
+                {heroAmount}
+              </ProductText>
+            );
+          })() : null}
         </View>
       ) : null}
       {actions ? <View style={styles.contextActions}>{actions}</View> : null}

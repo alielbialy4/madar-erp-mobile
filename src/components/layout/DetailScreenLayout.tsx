@@ -4,6 +4,7 @@ import type { ApiEnvelope } from '@/types/api';
 import { AppScreen } from './AppScreen';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppText } from '@/components/ui/AppText';
+import { FinancialValue } from '@/components/madar/FinancialValue';
 import { AppErrorState, AppSkeletonDetailHero } from '@/components/feedback';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
@@ -107,6 +108,15 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
                 </View>
                 {heroAmount?.(data) ? (() => {
                   const amt = heroAmount(data)!;
+                  const moneyMatch = /^([+-]?[\d,]+(?:\.\d+)?)\s*(ج\.م|ر\.س|د\.إ|د\.ك|EGP|SAR|AED|KWD|USD|EUR|\$)$/i.exec(
+                    amt.trim(),
+                  );
+                  if (moneyMatch) {
+                    const numericAmount = Number(moneyMatch[1].replace(/,/g, ''));
+                    if (Number.isFinite(numericAmount)) {
+                      return <FinancialValue amount={numericAmount} currency={moneyMatch[2]} level="large" />;
+                    }
+                  }
                   const hasArabic = /[\u0600-\u06FF]/.test(amt);
                   return (
                     <AppText

@@ -6,12 +6,13 @@ import { AppText as Text } from '@/components/ui/AppText';
 import { purchasesAPI, purchaseReturnsAPI } from '@/api/purchases';
 import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
-import { AppButton, AppDatePicker, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import { AppBadge, AppButton, AppDatePicker, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { DenseRow, DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar, FinancialRow } from '@/components/madar';
+import { DenseRow, DocumentHeader, FinancialValue, MadarSection, MadarSurface, MetricBlock, QuickActionBar, FinancialRow } from '@/components/madar';
 import { ConfirmDialog, AppErrorState, AppBanner, useToast } from '@/components/feedback';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useColors } from '@/hooks/useColors';
 import { usePermissions } from '@/hooks/usePermissions';
 import { hasFeature } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
@@ -19,12 +20,15 @@ import { useBranchStore } from '@/store/branchStore';
 import { canCreateSupplierPayment, canReverseSupplierPayment } from '@/utils/supplierPaymentPermissions';
 import { buildSupplierPaymentReversePayload } from '@/utils/supplierPaymentPayload';
 import { resolvePurchaseDisplayBadge } from '@/utils/supplierPaymentLabels';
+import { statusTone } from '@/utils/statusTone';
 import { extractArray, extractData } from '@/utils/data';
 import { calendarDateText, dateText, money, normalizeCurrencyLabel, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { todayLocalDateString } from '@/utils/dateLocal';
 import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { typography } from '@/constants/typography';
 import { purchaseRemainingAmount } from '@/utils/supplierPurchaseFinancials';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
@@ -83,6 +87,7 @@ export function PurchaseDetail({
   onBack?: () => void;
   embedded?: boolean;
 }) {
+  const c = useColors();
   const toast = useToast();
   const { can } = usePermissions();
   const user = useAuthStore((s) => s.user);
@@ -399,47 +404,49 @@ export function PurchaseDetail({
       title="تفاصيل الشراء"
       onBack={onBack}
       embedded={embedded}
+      hideIdentityCard
       loader={loadPurchase}
-      fields={[
-        { label: 'رقم الفاتورة', value: (item) => String(item.invoice_number ?? item.reference_no ?? '—'), ltr: true },
-        { label: 'التاريخ', value: (item) => (item.purchase_date ? calendarDateText(String(item.purchase_date)) : dateText(String(item.created_at ?? ''))) },
-        { label: 'المورد', value: (item) => String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? '—') },
-        { label: 'المستودع', value: (item) => String((item.warehouse as { name?: string } | undefined)?.name ?? item.warehouse_name ?? '—') },
-        { label: 'المجموع الفرعي', value: (item) => money(item.subtotal ?? item.total ?? 0) },
-        { label: 'الضريبة', value: (item) => money(item.tax ?? 0) },
-        { label: 'الخصم', value: (item) => money(item.discount ?? 0) },
-        { label: 'الإجمالي', value: (item) => money(item.total ?? item.subtotal ?? 0) },
-        { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
-        { label: 'إجمالي المطبق على الفاتورة', value: (item) => money(item.applied_amount ?? item.paid ?? 0) },
-        { label: 'مرتجعات مكتملة', value: (item) => money(item.completed_returns_sum ?? 0) },
-        {
-          label: 'رصيد المورد',
-          value: (item) =>
-            item.supplier_balance != null
-              ? money(item.supplier_balance)
-              : (item.supplier as Record<string, unknown> | undefined)?.balance != null
-                ? money((item.supplier as Record<string, unknown>).balance)
-                : '—',
-        },
-        {
-          label: 'الرصيد الدائن المتاح للمورد',
-          value: (item) => (item.supplier_available_credit != null ? money(item.supplier_available_credit) : '—'),
-        },
-        { label: 'أنشئ بواسطة', value: (item) => String((item.user as { name?: string } | undefined)?.name ?? item.created_by_name ?? '—') },
-        { label: 'آخر تحديث بواسطة', value: (item) => String((item.updated_by_user as { name?: string } | undefined)?.name ?? (item.updater as { name?: string } | undefined)?.name ?? '—') },
-        { label: 'الحالة', value: (item) => resolvePurchaseDisplayBadge(item).label },
-        { label: 'ملاحظات', value: (item) => String(item.notes ?? '—') },
-      ]}
+      fields={[]}
     >
       {(purchase, { refresh }) => {
         detailRefreshRef.current = refresh;
         const total = Number(purchase.total ?? purchase.subtotal ?? 0);
+        const subtotalVal = Number(purchase.subtotal ?? total);
+        const taxVal = Number(purchase.tax ?? 0);
+        const discountVal = Number(purchase.discount ?? 0);
         const paid = Number(purchase.paid ?? 0);
+        const appliedVal = Number(purchase.applied_amount ?? paid);
+        const completedReturnsVal = Number(purchase.completed_returns_sum ?? 0);
         const remaining = purchaseRemainingAmount(purchase as Parameters<typeof purchaseRemainingAmount>[0]);
         const items = Array.isArray(purchase.items) ? purchase.items : [];
-        const supplierObj = purchase.supplier as { id?: number; name?: string } | undefined;
+        const supplierObj = purchase.supplier as { id?: number; name?: string; balance?: number } | undefined;
         const supplierId = Number(supplierObj?.id ?? purchase.supplier_id ?? 0);
         const supplierName = String(supplierObj?.name ?? purchase.supplier_name ?? 'مورد');
+        const warehouseName = String(
+          (purchase.warehouse as { name?: string } | undefined)?.name ?? purchase.warehouse_name ?? '—',
+        );
+        const createdByName = String(
+          (purchase.user as { name?: string } | undefined)?.name ?? purchase.created_by_name ?? '—',
+        );
+        const updatedByName = String(
+          (purchase.updated_by_user as { name?: string } | undefined)?.name ??
+            (purchase.updater as { name?: string } | undefined)?.name ??
+            '—',
+        );
+        const docDate = purchase.purchase_date
+          ? calendarDateText(String(purchase.purchase_date))
+          : dateText(String(purchase.created_at ?? ''));
+        const invRef = String(purchase.invoice_number ?? purchase.reference_no ?? `#${id}`);
+        const badge = resolvePurchaseDisplayBadge(purchase);
+        const supplierBal =
+          purchase.supplier_balance != null
+            ? Number(purchase.supplier_balance)
+            : supplierObj?.balance != null
+              ? Number(supplierObj.balance)
+              : null;
+        const supplierCredit =
+          purchase.supplier_available_credit != null ? Number(purchase.supplier_available_credit) : null;
+
         const purchaseBranchId =
           String((purchase.branch as { id?: string } | undefined)?.id ?? purchase.branch_id ?? activeBranchId ?? '') ||
           undefined;
@@ -448,56 +455,101 @@ export function PurchaseDetail({
         }
         const canDelete = canManagePurchases && returnItems.length === 0 && paid <= 0.0001 && paymentActivity.length === 0;
 
+        const docMetaCells: { label: string; value: React.ReactNode; full?: boolean }[] = [
+          { label: 'رقم الفاتورة', value: `\u2066${invRef}\u2069` },
+          { label: 'تاريخ الشراء', value: docDate },
+          { label: 'المورد', value: supplierName },
+          { label: 'المستودع', value: warehouseName },
+          { label: 'المجموع الفرعي', value: <FinancialValue amount={subtotalVal} currency={currencyLabel} level="mini" align="start" /> },
+          {
+            label: 'الضريبة / الخصم',
+            value: `${money(taxVal, currencyLabel)} / ${money(discountVal, currencyLabel)}`,
+          },
+          {
+            label: 'المطبق / المرتجعات',
+            value: `${money(appliedVal, currencyLabel)} / ${money(completedReturnsVal, currencyLabel)}`,
+          },
+          {
+            label: 'رصيد المورد / دائن متاح',
+            value: `${supplierBal != null ? money(supplierBal, currencyLabel) : '—'} / ${supplierCredit != null ? money(supplierCredit, currencyLabel) : '—'}`,
+          },
+          { label: 'أنشئ بواسطة', value: createdByName },
+          { label: 'آخر تحديث بواسطة', value: updatedByName },
+          ...(purchase.notes
+            ? [{ label: 'ملاحظات', value: String(purchase.notes), full: true }]
+            : []),
+        ];
+
         return (
           <>
-            <DocumentHeader
-              title={String(purchase.invoice_number ?? purchase.reference_no ?? `شراء #${id}`)}
-              subtitle={supplierName}
-              meta={purchase.purchase_date ? calendarDateText(String(purchase.purchase_date)) : dateText(String(purchase.created_at ?? ''))}
-              statusLabel={resolvePurchaseDisplayBadge(purchase).label}
-              amount={total}
-              currency={currencyLabel}
-            />
-            <QuickActionBar
-              actions={[
-                ...(canManagePurchases
-                  ? [{ id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => navigation.navigate('EditPurchase', { id }) }]
-                  : []),
-                ...(canPay && remaining > 0.01
-                  ? [{ id: 'pay', label: 'تسجيل دفعة', icon: 'wallet' as const, onPress: () => openPayModal(remaining, purchaseBranchId), tone: 'accent' as const }]
-                  : []),
-                ...(canPay && remaining > 0.01 && supplierId > 0
-                  ? [{ id: 'credit', label: 'رصيد المورد', icon: 'credit-card' as const, onPress: () => void openCreditModal(supplierId, remaining, purchaseBranchId) }]
-                  : []),
-                ...(canCreateReturn && String(purchase.status ?? '') !== 'returned'
-                  ? [{ id: 'return', label: 'مرتجع', icon: 'arrow-u-up-left' as const, onPress: () => navigation.navigate('CreatePurchaseReturn', { purchaseId: id }) }]
-                  : []),
-                ...(supplierId > 0
-                  ? [{ id: 'statement', label: 'كشف المورد', icon: 'receipt' as const, onPress: () => navigation.navigate('SupplierStatement', { id: supplierId, name: supplierName }) }]
-                  : []),
-                {
-                  id: 'movements',
-                  label: 'حركات المخزون',
-                  icon: 'arrows-left-right' as const,
-                  onPress: () =>
-                    navigation.navigate('InventoryList', {
-                      preset: 'movements',
-                      reference_type: 'purchase',
-                      reference_id: String(id),
-                    }),
-                },
-                ...(canDelete
-                  ? [{ id: 'delete', label: 'حذف', icon: 'trash' as const, onPress: () => setDeleteOpen(true), tone: 'danger' as const }]
-                  : []),
-              ]}
-            />
+            <MadarSurface style={{ gap: spacing.md }}>
+              <DocumentHeader
+                title={`\u2066${invRef}\u2069`}
+                subtitle={supplierName}
+                meta={`${docDate}\u200F · \u200F\u2066${warehouseName}\u2069`}
+                statusLabel={badge.label}
+                statusTone={statusTone(badge.toneKey)}
+                amount={total}
+                currency={currencyLabel}
+              />
+              <View style={[styles.actionsDivider, { borderTopColor: c.borderSubtle }]}>
+                <QuickActionBar
+                  actions={[
+                    ...(canManagePurchases
+                      ? [{ id: 'edit', label: 'تعديل', icon: 'pencil' as const, onPress: () => navigation.navigate('EditPurchase', { id }) }]
+                      : []),
+                    ...(canPay && remaining > 0.01
+                      ? [{ id: 'pay', label: 'تسجيل دفعة', icon: 'wallet' as const, onPress: () => openPayModal(remaining, purchaseBranchId), tone: 'accent' as const }]
+                      : []),
+                    ...(canPay && remaining > 0.01 && supplierId > 0
+                      ? [{ id: 'credit', label: 'رصيد المورد', icon: 'credit-card' as const, onPress: () => void openCreditModal(supplierId, remaining, purchaseBranchId) }]
+                      : []),
+                    ...(canCreateReturn && String(purchase.status ?? '') !== 'returned'
+                      ? [{ id: 'return', label: 'مرتجع', icon: 'arrow-u-up-left' as const, onPress: () => navigation.navigate('CreatePurchaseReturn', { purchaseId: id }) }]
+                      : []),
+                    ...(supplierId > 0
+                      ? [{ id: 'statement', label: 'كشف المورد', icon: 'receipt' as const, onPress: () => navigation.navigate('SupplierStatement', { id: supplierId, name: supplierName }) }]
+                      : []),
+                    {
+                      id: 'movements',
+                      label: 'حركات المخزون',
+                      icon: 'arrows-left-right' as const,
+                      onPress: () =>
+                        navigation.navigate('InventoryList', {
+                          preset: 'movements',
+                          reference_type: 'purchase',
+                          reference_id: String(id),
+                        }),
+                    },
+                    ...(canDelete
+                      ? [{ id: 'delete', label: 'حذف', icon: 'trash' as const, onPress: () => setDeleteOpen(true), tone: 'danger' as const }]
+                      : []),
+                  ]}
+                />
+              </View>
+            </MadarSurface>
 
             <MadarSection title="الملخص المالي">
               <View style={styles.metricRow}>
-                <MetricBlock label="المدفوع" value={money(paid)} level="C" tone="positive" style={styles.metric} />
+                <MetricBlock
+                  label="إجمالي الفاتورة"
+                  value={total}
+                  currency={currencyLabel}
+                  level="C"
+                  style={styles.metric}
+                />
+                <MetricBlock
+                  label="المبلغ المدفوع"
+                  value={paid}
+                  currency={currencyLabel}
+                  level="C"
+                  tone="positive"
+                  style={styles.metric}
+                />
                 <MetricBlock
                   label="المتبقي"
-                  value={money(remaining)}
+                  value={remaining}
+                  currency={currencyLabel}
                   level="C"
                   tone={remaining > 0.01 ? 'negative' : 'neutral'}
                   style={styles.metric}
@@ -541,54 +593,104 @@ export function PurchaseDetail({
               })()}
             </MadarSection>
 
-            <MadarSection title="الأصناف">
+            <MadarSection title={`الأصناف (${items.length})`}>
               <MadarSurface padded={false}>
                 {items.length === 0 ? (
-                  <Text style={{ ...textStart, padding: spacing.md }}>لا توجد أصناف</Text>
+                  <DenseRow primary="لا توجد أصناف مسجلة" showDivider={false} />
                 ) : (
-                  items.map((item: Record<string, unknown>, index: number) => (
-                    <FinancialRow
-                      key={String(item.id ?? index)}
-                      primary={String((item.product as { name?: string } | undefined)?.name ?? item.product_name ?? 'صنف')}
-                      secondary={[
-                        `الكمية: ${numberText(item.quantity)}${(item.unit as { name?: string } | undefined)?.name ? ` ${(item.unit as { name?: string }).name}` : ''}`,
-                        item.batch_number ? `تشغيلة ${String(item.batch_number)}` : null,
-                        item.expiry_date ? `صلاحية ${String(item.expiry_date)}` : null,
-                      ].filter(Boolean).join(' · ')}
-                      amount={Number(item.cost_price ?? item.unit_price ?? 0) * Number(item.quantity ?? 1)}
-                      currency={currencyLabel}
-                      showDivider={index < items.length - 1}
-                    />
-                  ))
+                  items.map((item: Record<string, unknown>, index: number) => {
+                    const unitCost = Number(item.cost_price ?? item.unit_price ?? 0);
+                    const qty = Number(item.quantity ?? 1);
+                    const unitLabel = (item.unit as { name?: string } | undefined)?.name ?? '';
+                    return (
+                      <FinancialRow
+                        key={String(item.id ?? index)}
+                        primary={String((item.product as { name?: string } | undefined)?.name ?? item.product_name ?? 'صنف')}
+                        secondary={[
+                          `تكلفة الوحدة: ${money(unitCost, currencyLabel)}`,
+                          item.batch_number ? `تشغيلة \u2066${String(item.batch_number)}\u2069` : null,
+                          item.expiry_date ? `صلاحية \u2066${String(item.expiry_date)}\u2069` : null,
+                        ].filter(Boolean).join(' · ')}
+                        status={
+                          <AppBadge
+                            label={`× ${numberText(qty)}${unitLabel ? ` ${unitLabel}` : ''}`}
+                            tone="info"
+                          />
+                        }
+                        amount={unitCost * qty}
+                        currency={currencyLabel}
+                        showDivider={index < items.length - 1}
+                      />
+                    );
+                  })
                 )}
+              </MadarSurface>
+            </MadarSection>
+
+            <MadarSection title="بيانات المستند">
+              <MadarSurface padded={false}>
+                <View style={styles.metaGrid}>
+                  {docMetaCells.map((cell) => (
+                    <View
+                      key={cell.label}
+                      style={[
+                        styles.metaCell,
+                        cell.full && { width: '100%' },
+                        { borderColor: c.borderSubtle },
+                      ]}
+                    >
+                      <Text style={[styles.metaLabel, { color: c.textMuted }]}>{cell.label}</Text>
+                      {typeof cell.value === 'string' ? (
+                        <Text style={[styles.metaValue, { color: c.text }]} numberOfLines={cell.full ? 4 : 2}>
+                          {cell.value}
+                        </Text>
+                      ) : (
+                        cell.value
+                      )}
+                    </View>
+                  ))}
+                </View>
               </MadarSurface>
             </MadarSection>
 
             <MadarSection title={`سجل الدفعات (${paymentActivity.length})`}>
               <MadarSurface padded={false}>
                 {paymentActivity.length === 0 ? (
-                  <Text style={{ ...textStart, padding: spacing.md }}>لا توجد دفعات مسجلة</Text>
+                  <DenseRow primary="لا توجد دفعات مسجلة" showDivider={false} />
                 ) : (
                   paymentActivity.map((event, idx) => {
                     const isReversed = Boolean(event.is_reversed);
                     const isReversal = String(event.economic_type ?? event.payment_type ?? '').includes('reversal');
                     const canRevRow = canReverse && !isReversed && !isReversal;
                     return (
-                      <DenseRow
+                      <View
                         key={String(event.id ?? idx)}
-                        primary={`${String(event.label_ar ?? event.payment_type_label ?? event.payment_type ?? 'دفعة')} · ${money(event.amount ?? 0)}`}
-                        secondary={[
-                          event.payment_date ? calendarDateText(String(event.payment_date)) : dateText(String(event.date ?? '')),
-                          isReversed ? 'معكوسة' : null,
-                          event.notes ? String(event.notes) : null,
-                        ].filter(Boolean).join(' · ')}
-                        showDivider={idx < paymentActivity.length - 1}
-                        trailing={
-                          canRevRow ? (
+                        style={[
+                          idx < paymentActivity.length - 1 && {
+                            borderBottomWidth: 1,
+                            borderBottomColor: c.borderSubtle,
+                          },
+                        ]}
+                      >
+                        <FinancialRow
+                          primary={String(event.label_ar ?? event.payment_type_label ?? event.payment_type ?? 'دفعة')}
+                          secondary={[
+                            event.payment_date ? calendarDateText(String(event.payment_date)) : dateText(String(event.date ?? '')),
+                            event.notes ? String(event.notes) : null,
+                          ].filter(Boolean).join(' · ')}
+                          status={
+                            isReversed ? <AppBadge label="معكوسة" tone="danger" /> : undefined
+                          }
+                          amount={Number(event.amount ?? 0)}
+                          currency={currencyLabel}
+                          showDivider={false}
+                        />
+                        {canRevRow ? (
+                          <View style={styles.paymentRowAction}>
                             <AppButton
-                              title="عكس"
+                              title="عكس الدفعة"
                               size="sm"
-                              variant="secondary"
+                              variant="dangerGhost"
                               onPress={() => {
                                 reverseClientUuidRef.current = null;
                                 setReverseReason('');
@@ -600,24 +702,34 @@ export function PurchaseDetail({
                                 setReverseTarget(event);
                               }}
                             />
-                          ) : undefined
-                        }
-                      />
+                          </View>
+                        ) : null}
+                      </View>
                     );
                   })
                 )}
               </MadarSurface>
             </MadarSection>
 
-            <MadarSection title="مرتجعات الشراء">
+            <MadarSection
+              title={`مرتجعات الشراء (${returnItems.length})`}
+              action={
+                <AppButton
+                  title="كل المرتجعات"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => navigation.navigate('PurchaseReturnsList')}
+                />
+              }
+            >
               <MadarSurface padded={false}>
                 {returnItems.length === 0 ? (
-                  <Text style={{ ...textStart, padding: spacing.md }}>لا توجد مرتجعات</Text>
+                  <DenseRow primary="لا توجد مرتجعات مرتبطة بهذه الفاتورة" showDivider={false} />
                 ) : (
                   returnItems.map((item, index) => (
                     <FinancialRow
                       key={String(item.id ?? index)}
-                      primary={String(item.reference_no ?? item.id)}
+                      primary={`\u2066${String(item.reference_no ?? `#${item.id}`)}\u2069`}
                       secondary={dateText(String(item.created_at ?? ''))}
                       amount={Number(item.total ?? 0)}
                       currency={currencyLabel}
@@ -627,13 +739,12 @@ export function PurchaseDetail({
                   ))
                 )}
               </MadarSurface>
-              <AppButton title="كل المرتجعات" variant="ghost" size="sm" onPress={() => navigation.navigate('PurchaseReturnsList')} />
             </MadarSection>
 
             <MadarSection title={`السجل الزمني (${timelineEvents.length})`}>
               <MadarSurface padded={false}>
                 {timelineEvents.length === 0 ? (
-                  <Text style={{ ...textStart, padding: spacing.md }}>لا توجد أحداث مسجلة بعد</Text>
+                  <DenseRow primary="لا توجد أحداث مسجلة بعد" showDivider={false} />
                 ) : (
                   timelineEvents.map((ev, idx) => {
                     const evPayload =
@@ -651,7 +762,7 @@ export function PurchaseDetail({
                       actorName || null,
                       evPayload?.amount != null ? `المبلغ: ${money(evPayload.amount)}` : null,
                       evPayload?.purchase_return_id != null
-                        ? `مرتجع #${String(evPayload.purchase_return_id)} (${money(evPayload.total ?? 0)})`
+                        ? `مرتجع \u2066#${String(evPayload.purchase_return_id)}\u2069 (${money(evPayload.total ?? 0)})`
                         : null,
                       ...changes.map((ch) => {
                         const fName = String(ch.field ?? '');
@@ -674,7 +785,29 @@ export function PurchaseDetail({
               </MadarSurface>
             </MadarSection>
 
-            <AppBottomSheet visible={payOpen} onClose={() => !paySubmitting && setPayOpen(false)} title="دفعة على الفاتورة">
+            <AppBottomSheet
+              visible={payOpen}
+              onClose={() => !paySubmitting && setPayOpen(false)}
+              title="دفعة على الفاتورة"
+              size="form"
+              footer={
+                <View style={{ ...flexRow, gap: spacing.sm }}>
+                  <AppButton
+                    title="إلغاء"
+                    variant="secondary"
+                    style={{ flex: 1 }}
+                    disabled={paySubmitting}
+                    onPress={() => setPayOpen(false)}
+                  />
+                  <AppButton
+                    title="تسجيل الدفعة"
+                    style={{ flex: 1 }}
+                    disabled={!payAmount || Number(payAmount) <= 0 || Number(payAmount) > remaining + 0.01 || !paymentAccountId}
+                    onPress={() => setPayConfirm(true)}
+                  />
+                </View>
+              }
+            >
               <View style={{ gap: spacing.md }}>
                 <AppBanner tone="info" message={`المتبقي على الفاتورة: ${money(remaining)}`} />
                 <AppInput label="المبلغ" keyboardType="decimal-pad" value={payAmount} onChangeText={setPayAmount} />
@@ -695,35 +828,70 @@ export function PurchaseDetail({
                 ) : null}
                 <AppInput label="رقم المرجع (اختياري)" value={payReferenceNo} onChangeText={setPayReferenceNo} />
                 <AppInput label="ملاحظات (اختياري)" value={payNotes} onChangeText={setPayNotes} multiline />
-                <AppButton
-                  title="تسجيل"
-                  disabled={!payAmount || Number(payAmount) <= 0 || Number(payAmount) > remaining + 0.01 || !paymentAccountId}
-                  onPress={() => setPayConfirm(true)}
-                />
               </View>
             </AppBottomSheet>
 
-            <AppBottomSheet visible={creditOpen} onClose={() => !creditSubmitting && setCreditOpen(false)} title="تطبيق رصيد المورد الدائن">
+            <AppBottomSheet
+              visible={creditOpen}
+              onClose={() => !creditSubmitting && setCreditOpen(false)}
+              title="تطبيق رصيد المورد الدائن"
+              size="form"
+              footer={
+                <View style={{ ...flexRow, gap: spacing.sm }}>
+                  <AppButton
+                    title="إلغاء"
+                    variant="secondary"
+                    style={{ flex: 1 }}
+                    disabled={creditSubmitting}
+                    onPress={() => setCreditOpen(false)}
+                  />
+                  <AppButton
+                    title="تطبيق الرصيد"
+                    style={{ flex: 1 }}
+                    loading={creditSubmitting}
+                    disabled={
+                      !creditAmount ||
+                      Number(creditAmount) <= 0 ||
+                      Number(creditAmount) > availableCredit + 0.0001 ||
+                      Number(creditAmount) > remaining + 0.01
+                    }
+                    onPress={() => void applySupplierCredit(refresh, remaining)}
+                  />
+                </View>
+              }
+            >
               <View style={{ gap: spacing.md }}>
                 <AppBanner tone="info" message={`الرصيد الدائن المتاح للمورد: ${money(availableCredit)} · المتبقي: ${money(remaining)}`} />
                 <AppInput label="المبلغ المراد تخصيصه" keyboardType="decimal-pad" value={creditAmount} onChangeText={setCreditAmount} />
                 <AppDatePicker label="تاريخ التخصيص" value={creditDate} onChange={setCreditDate} />
                 <AppInput label="ملاحظات" value={creditNotes} onChangeText={setCreditNotes} />
-                <AppButton
-                  title="تطبيق الرصيد"
-                  loading={creditSubmitting}
-                  disabled={
-                    !creditAmount ||
-                    Number(creditAmount) <= 0 ||
-                    Number(creditAmount) > availableCredit + 0.0001 ||
-                    Number(creditAmount) > remaining + 0.01
-                  }
-                  onPress={() => void applySupplierCredit(refresh, remaining)}
-                />
               </View>
             </AppBottomSheet>
 
-            <AppBottomSheet visible={Boolean(reverseTarget)} onClose={() => !reverseSubmitting && setReverseTarget(null)} title="عكس دفعة المورد">
+            <AppBottomSheet
+              visible={Boolean(reverseTarget)}
+              onClose={() => !reverseSubmitting && setReverseTarget(null)}
+              title="عكس دفعة المورد"
+              size="form"
+              footer={
+                <View style={{ ...flexRow, gap: spacing.sm }}>
+                  <AppButton
+                    title="إلغاء"
+                    variant="secondary"
+                    style={{ flex: 1 }}
+                    disabled={reverseSubmitting}
+                    onPress={() => setReverseTarget(null)}
+                  />
+                  <AppButton
+                    title={reverseConfirm ? 'تأكيد العكس نهائياً' : 'متابعة'}
+                    variant={reverseConfirm ? 'danger' : 'primary'}
+                    style={{ flex: 1 }}
+                    loading={reverseSubmitting}
+                    onPress={() => void submitReversePayment(refresh)}
+                  />
+                </View>
+              }
+            >
               <View style={{ gap: spacing.md }}>
                 <Text style={{ ...textStart }}>
                   {`سيتم عكس مبلغ ${money(reverseTarget?.amount ?? 0)}. لا يمكن التراجع بعد التنفيذ.`}
@@ -757,12 +925,6 @@ export function PurchaseDetail({
                   </>
                 ) : null}
                 {reverseError ? <AppBanner tone="danger" message={reverseError} /> : null}
-                <AppButton
-                  title={reverseConfirm ? 'تأكيد العكس نهائياً' : 'متابعة'}
-                  variant={reverseConfirm ? 'danger' : 'primary'}
-                  loading={reverseSubmitting}
-                  onPress={() => void submitReversePayment(refresh)}
-                />
               </View>
             </AppBottomSheet>
 
@@ -809,11 +971,46 @@ export function PurchaseDetail({
 }
 
 const styles = StyleSheet.create({
+  actionsDivider: {
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+  },
   metricRow: {
     ...flexRow,
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   metric: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 150,
+  },
+  metaGrid: {
+    ...flexRow,
+    flexWrap: 'wrap',
+  },
+  metaCell: {
+    width: '50%',
+    flexGrow: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  metaLabel: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: typography.tiny,
+  },
+  metaValue: {
+    ...textStart,
+    fontFamily: fonts.bold,
+    fontSize: typography.body,
+  },
+  paymentRowAction: {
+    ...flexRow,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
 });

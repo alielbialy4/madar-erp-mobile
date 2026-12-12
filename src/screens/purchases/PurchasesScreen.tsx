@@ -5,10 +5,9 @@ import { purchasesAPI } from '@/api/purchases';
 import { suppliersAPI } from '@/api/suppliers';
 import { inventoryAPI } from '@/api/inventory';
 import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
-import { HeroActionChip } from '@/components/layout/HeroActionChip';
-import { AppButton, AppDateRangePicker, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { OperationalRow } from '@/components/madar';
+import { FinancialValue } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { PurchaseDetail } from '@/screens/purchases/PurchaseDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -20,8 +19,8 @@ import { extractArray } from '@/utils/data';
 import { calendarDateText, dateText } from '@/utils/format';
 import { useBranchStore } from '@/store/branchStore';
 import { resolvePurchaseDisplayBadge } from '@/utils/supplierPaymentLabels';
-import { flexRow } from '@/constants/layout';
-import { radius, spacing } from '@/constants/spacing';
+import { flexRow, textStart } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
 
@@ -137,6 +136,8 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
     (toDate ? 1 : 0) +
     (sortOption !== 'purchase_date:desc' ? 1 : 0);
 
+  const hasAnyFilter = Boolean(query || paymentStatus || activeAdvancedCount > 0);
+
   const clearFilters = () => {
     setQuery('');
     setPaymentStatus('');
@@ -168,32 +169,55 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
     () =>
       StyleSheet.create({
         filterRow: { ...flexRow, alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
-        pill: {
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.xs,
-          borderRadius: radius.pill,
-          borderWidth: 1,
-          borderColor: c.borderSubtle,
-          backgroundColor: c.surface,
-        },
-        pillActive: {
-          borderColor: c.primary,
-          backgroundColor: c.softPrimary,
-        },
-        pillText: {
-          fontSize: typography.small,
-          fontFamily: fonts.medium,
-          color: c.textMuted,
-        },
-        pillTextActive: {
-          color: c.primary,
-          fontFamily: fonts.bold,
-        },
+        heroActions: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
         sheetLabel: {
+          ...textStart,
           color: c.textMuted,
           fontSize: typography.small,
           fontFamily: fonts.bold,
           marginBottom: spacing.xs,
+        },
+        purchaseRow: {
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.md,
+          borderBottomWidth: 1,
+          borderBottomColor: c.borderSubtle,
+          backgroundColor: c.surface,
+          gap: 6,
+        },
+        purchaseRowSelected: {
+          backgroundColor: c.softPrimary,
+          borderStartWidth: 3,
+          borderStartColor: c.accent,
+        },
+        purchaseTopLine: {
+          ...flexRow,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: spacing.sm,
+        },
+        purchaseCode: {
+          ...textStart,
+          flex: 1,
+          minWidth: 0,
+          color: c.text,
+          fontFamily: fonts.bold,
+          fontWeight: '700',
+          fontSize: typography.body,
+        },
+        purchaseBottomLine: {
+          ...flexRow,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: spacing.sm,
+        },
+        purchaseSub: {
+          ...textStart,
+          flex: 1,
+          minWidth: 0,
+          color: c.textMuted,
+          fontFamily: fonts.medium,
+          fontSize: typography.small,
         },
       }),
     [c],
@@ -209,30 +233,23 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
       searchPlaceholder="بحث برقم الفاتورة أو المورد..."
       filters={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {PAYMENT_STATUS_PILLS.map((pill) => {
-            const active = paymentStatus === pill.key;
-            return (
-              <Pressable
-                key={pill.key || 'all'}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setPaymentStatus(pill.key)}
-                style={[styles.pill, active && styles.pillActive]}
-              >
-                <Text style={[styles.pillText, active && styles.pillTextActive]}>{pill.label}</Text>
-              </Pressable>
-            );
-          })}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: activeAdvancedCount > 0 }}
+          {PAYMENT_STATUS_PILLS.map((pill) => (
+            <AppChip
+              key={pill.key || 'all'}
+              label={pill.label}
+              active={paymentStatus === pill.key}
+              onPress={() => setPaymentStatus(pill.key)}
+            />
+          ))}
+          <AppChip
+            label="تصفية"
+            count={activeAdvancedCount > 0 ? activeAdvancedCount : undefined}
+            active={activeAdvancedCount > 0}
             onPress={() => setFilterOpen(true)}
-            style={[styles.pill, activeAdvancedCount > 0 && styles.pillActive]}
-          >
-            <Text style={[styles.pillText, activeAdvancedCount > 0 && styles.pillTextActive]}>
-              {activeAdvancedCount > 0 ? `تصفية (${activeAdvancedCount})` : 'تصفية'}
-            </Text>
-          </Pressable>
+          />
+          {hasAnyFilter ? (
+            <AppChip label="مسح الفلاتر" active={false} onPress={clearFilters} />
+          ) : null}
         </ScrollView>
       }
       onRefresh={refresh}
@@ -240,17 +257,40 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
       contentStyle={tablet ? { flex: 1 } : undefined}
       fab={{ onPress: () => navigation.navigate('CreatePurchase'), label: 'إنشاء شراء' }}
       hero={{
-        eyebrow: 'المشتريات',
+        eyebrow: 'المشتريات والموردون',
         title: 'المشتريات',
-        subtitle: 'فواتير الشراء ومرتجعاتها',
+        subtitle: 'فواتير الشراء ومرتجعاتها وتسويات الموردين',
         stats: [{ label: 'فواتير ظاهرة', value: items.length }],
         compact: true,
         actions: (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-            <HeroActionChip label="شراء جديد" icon="add" variant="primary" onPress={() => navigation.navigate('CreatePurchase')} />
-            <HeroActionChip label="الموردون" icon="local-shipping" onPress={() => navigation.navigate('Suppliers')} />
-            <HeroActionChip label="دفعات الموردين" icon="payments" onPress={() => navigation.navigate('SupplierPayments')} />
-            <HeroActionChip label="مرتجعات الشراء" icon="undo" onPress={() => navigation.navigate('PurchaseReturnsList')} />
+          <View style={styles.heroActions}>
+            <AppButton
+              title="شراء جديد"
+              size="sm"
+              leftIcon="add"
+              onPress={() => navigation.navigate('CreatePurchase')}
+            />
+            <AppButton
+              title="الموردون"
+              size="sm"
+              variant="secondary"
+              leftIcon="local-shipping"
+              onPress={() => navigation.navigate('Suppliers')}
+            />
+            <AppButton
+              title="دفعات الموردين"
+              size="sm"
+              variant="secondary"
+              leftIcon="payments"
+              onPress={() => navigation.navigate('SupplierPayments')}
+            />
+            <AppButton
+              title="مرتجعات الشراء"
+              size="sm"
+              variant="secondary"
+              leftIcon="undo"
+              onPress={() => navigation.navigate('PurchaseReturnsList')}
+            />
           </View>
         ),
       }}
@@ -273,17 +313,42 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
             renderItem={({ item }) => {
               const id = Number(item.id);
               const badge = resolvePurchaseDisplayBadge(item);
+              const invNo = String(item.invoice_number ?? item.reference_no ?? `#${item.id}`);
+              const supplierLabel = String(
+                (item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? 'مورد',
+              );
+              const dateLabel = item.purchase_date
+                ? calendarDateText(String(item.purchase_date))
+                : dateText(String(item.created_at ?? ''));
+              const isSelected = tablet && selectedId === id;
               return (
-                <OperationalRow
-                  primary={String(item.invoice_number ?? item.reference_no ?? `شراء ${item.id}`)}
-                  secondary={`${item.purchase_date ? calendarDateText(String(item.purchase_date)) : dateText(String(item.created_at ?? ''))} · ${String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? 'مورد')}`}
-                  amount={Number(item.total ?? item.subtotal ?? 0)}
-                  currency="ج.م"
-                  statusLabel={badge.label}
-                  statusTone={statusTone(badge.toneKey)}
-                  selected={tablet && selectedId === id}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                   onPress={() => openPurchase(id)}
-                />
+                  style={({ pressed }) => [
+                    styles.purchaseRow,
+                    isSelected && styles.purchaseRowSelected,
+                    pressed && { opacity: 0.92 },
+                  ]}
+                >
+                  <View style={styles.purchaseTopLine}>
+                    <Text style={styles.purchaseCode} numberOfLines={1}>
+                      {`\u2066${invNo}\u2069`}
+                    </Text>
+                    <FinancialValue
+                      amount={Number(item.total ?? item.subtotal ?? 0)}
+                      currency="ج.م"
+                      level="inline"
+                    />
+                  </View>
+                  <View style={styles.purchaseBottomLine}>
+                    <Text style={styles.purchaseSub} numberOfLines={1}>
+                      {`${dateLabel} · ${supplierLabel}`}
+                    </Text>
+                    <AppBadge label={badge.label} tone={statusTone(badge.toneKey)} dot />
+                  </View>
+                </Pressable>
               );
             }}
           />
@@ -304,23 +369,42 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
         }
       />
 
-      <AppBottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="تصفية المشتريات">
+      <AppBottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="تصفية المشتريات"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                clearFilters();
+                setFilterOpen(false);
+              }}
+            />
+            <AppButton
+              title="تطبيق"
+              style={{ flex: 1 }}
+              onPress={() => setFilterOpen(false)}
+            />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <View>
             <Text style={styles.sheetLabel}>حالة المرتجع</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-              {RETURN_STATUS_PILLS.map((pill) => {
-                const active = returnStatus === pill.key;
-                return (
-                  <Pressable
-                    key={pill.key || 'all-ret'}
-                    onPress={() => setReturnStatus(pill.key)}
-                    style={[styles.pill, active && styles.pillActive]}
-                  >
-                    <Text style={[styles.pillText, active && styles.pillTextActive]}>{pill.label}</Text>
-                  </Pressable>
-                );
-              })}
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
+              {RETURN_STATUS_PILLS.map((pill) => (
+                <AppChip
+                  key={pill.key || 'all-ret'}
+                  label={pill.label}
+                  active={returnStatus === pill.key}
+                  onPress={() => setReturnStatus(pill.key)}
+                />
+              ))}
             </View>
           </View>
           {isGlobal && branches.length > 1 ? (
@@ -362,22 +446,6 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
             options={SORT_OPTIONS}
             onChange={(val) => setSortOption(val || 'purchase_date:desc')}
           />
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <AppButton
-              title="مسح الفلاتر"
-              variant="outline"
-              style={{ flex: 1 }}
-              onPress={() => {
-                clearFilters();
-                setFilterOpen(false);
-              }}
-            />
-            <AppButton
-              title="تطبيق"
-              style={{ flex: 1 }}
-              onPress={() => setFilterOpen(false)}
-            />
-          </View>
         </View>
       </AppBottomSheet>
     </ListScreenLayout>

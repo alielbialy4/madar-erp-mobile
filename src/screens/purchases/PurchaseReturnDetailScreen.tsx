@@ -1,12 +1,17 @@
 import React, { useCallback, useState } from 'react';
+import { View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { purchaseReturnsAPI } from '@/api/purchases';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
+import { docRowTitle } from '@/components/inventory/ResourceListScreen';
+import { AppBadge } from '@/components/ui';
 import { FinancialRow, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { calendarDateText, dateText, money, numberText, asText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import type { MoreStackParamList } from '@/types/navigation';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'PurchaseReturnDetail'>;
@@ -29,63 +34,70 @@ export function PurchaseReturnDetailScreen({ navigation, route }: { navigation: 
 
   return (
     <DetailScreen
-      title="مرتجع شراء"
+      title="تفاصيل مرتجع الشراء"
       onBack={navigation.goBack}
       loader={loader}
+      heroTitle={(i) => docRowTitle(i, 'مرتجع شراء')}
+      heroSubtitle={(i) => {
+        const sup = asText((i.supplier as Record<string, unknown>)?.name ?? i.supplier_name, '');
+        const inv = asText((i.purchase as Record<string, unknown>)?.invoice_number ?? i.purchase_id, '');
+        return [sup || null, inv ? `فاتورة \u2066${inv}\u2069` : null].filter(Boolean).join(' • ');
+      }}
+      heroAmount={(i) => money(Number(i.total ?? 0))}
       badge={(item) => returnStatusBadge(item.status)}
+      actions={(doc) => {
+        const purchaseId = Number((doc.purchase as Record<string, unknown>)?.id ?? doc.purchase_id ?? 0);
+        const canDelete = String(doc.status ?? '') === 'pending';
+        if (purchaseId <= 0 && !canDelete) return null;
+        return (
+          <QuickActionBar
+            actions={[
+              ...(purchaseId > 0
+                ? [
+                    {
+                      id: 'purchase',
+                      label: 'عرض الفاتورة الأصلية',
+                      icon: 'receipt' as const,
+                      tone: 'accent' as const,
+                      onPress: () => navigation.navigate('PurchaseDetail', { id: purchaseId }),
+                    },
+                  ]
+                : []),
+              ...(canDelete
+                ? [
+                    {
+                      id: 'delete',
+                      label: 'حذف المرتجع',
+                      icon: 'trash' as const,
+                      tone: 'danger' as const,
+                      onPress: () => setConfirmDelete(true),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        );
+      }}
       fields={[
-        { label: 'المرجع', value: (i) => asText(i.reference_no ?? i.id, '—'), ltr: true },
-        {
-          label: 'المورد',
-          value: (i) => asText((i.supplier as Record<string, unknown>)?.name ?? i.supplier_name, '—'),
-        },
+        { label: 'المورد', value: (i) => asText((i.supplier as Record<string, unknown>)?.name ?? i.supplier_name, '—') },
         {
           label: 'رقم فاتورة الشراء',
-          value: (i) =>
-            asText((i.purchase as Record<string, unknown>)?.invoice_number ?? i.purchase_id, '—'),
+          value: (i) => asText((i.purchase as Record<string, unknown>)?.invoice_number ?? `#${i.purchase_id}`, '—'),
           ltr: true,
         },
-        { label: 'تاريخ المرتجع', value: (i) => (i.return_date ? calendarDateText(String(i.return_date)) : dateText(String(i.created_at ?? ''))) },
-        { label: 'الإجمالي', value: (i) => money(i.total ?? 0) },
-        { label: 'السبب', value: (i) => asText(i.reason, '—') },
+        {
+          label: 'تاريخ المرتجع',
+          value: (i) => (i.return_date ? calendarDateText(String(i.return_date)) : dateText(String(i.created_at ?? ''))),
+        },
+        { label: 'سبب الإرجاع', value: (i) => asText(i.reason, '—') },
         { label: 'ملاحظات', value: (i) => asText(i.notes, '—') },
       ]}
     >
       {(doc) => {
         const items = Array.isArray(doc.items) ? (doc.items as Record<string, unknown>[]) : [];
-        const purchaseId = Number((doc.purchase as Record<string, unknown>)?.id ?? doc.purchase_id ?? 0);
-        const canDelete = String(doc.status ?? '') === 'pending';
 
         return (
           <>
-            {(purchaseId > 0 || canDelete) ? (
-              <QuickActionBar
-                actions={[
-                  ...(purchaseId > 0
-                    ? [
-                        {
-                          id: 'purchase',
-                          label: 'عرض الفاتورة',
-                          icon: 'receipt' as const,
-                          onPress: () => navigation.navigate('PurchaseDetail', { id: purchaseId }),
-                        },
-                      ]
-                    : []),
-                  ...(canDelete
-                    ? [
-                        {
-                          id: 'delete',
-                          label: 'حذف المرتجع',
-                          icon: 'trash' as const,
-                          tone: 'danger' as const,
-                          onPress: () => setConfirmDelete(true),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            ) : null}
-
             <MadarSection title={`الأصناف المرتجعة (${items.length})`}>
               <MadarSurface padded={false}>
                 {items.map((it, index) => {
@@ -104,9 +116,14 @@ export function PurchaseReturnDetailScreen({ navigation, route }: { navigation: 
                           it.product_name,
                         'صنف',
                       )}
-                      secondary={`الكمية: ${numberText(qty)} × ${money(cost)}`}
+                      secondary={`تكلفة الوحدة: ${money(cost)}`}
                       amount={lineTotal}
                       currency="ج.م"
+                      leading={
+                        <View style={{ ...flexRow, alignItems: 'center', paddingEnd: spacing.xs }}>
+                          <AppBadge label={`\u2066×${numberText(qty)}\u2069`} tone="info" />
+                        </View>
+                      }
                       showDivider={index < items.length - 1}
                     />
                   );

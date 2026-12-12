@@ -1,22 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { purchaseReturnsAPI, purchasesAPI } from '@/api/purchases';
 import { suppliersAPI } from '@/api/suppliers';
-import { AppBottomSheet, HeroActionChip, ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
-import { DenseRow, FinancialRow, MadarSurface } from '@/components/madar';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppInput, AppSelect } from '@/components/ui';
+import { FinancialRow, MadarSurface } from '@/components/madar';
 import { AppEmptyState, AppLoadingState } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
-import { docRowMeta, docRowSubtitle, docRowTitle } from '@/components/inventory/ResourceListScreen';
+import { docRowTitle } from '@/components/inventory/ResourceListScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuthStore } from '@/store/authStore';
 import { hasFeature } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
-import { asText, calendarDateText, dateText, money, numberText } from '@/utils/format';
+import { asText, calendarDateText, dateText, numberText } from '@/utils/format';
 import { statusTone } from '@/utils/statusTone';
 import { spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
@@ -176,20 +176,33 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
         onRefresh={refresh}
         refreshing={refreshing}
         filters={
-          <AppButton
-            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
-            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
-            size="sm"
-            onPress={() => setFiltersOpen(true)}
-          />
+          <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs + 2, flexGrow: 1 }}>
+              {STATUS_OPTIONS.map((opt) => (
+                <AppChip
+                  key={opt.value || 'all'}
+                  label={opt.label}
+                  active={status === opt.value}
+                  onPress={() => setStatus(opt.value)}
+                />
+              ))}
+            </ScrollView>
+            <AppButton
+              title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+              size="sm"
+              leftIcon="tune"
+              onPress={() => setFiltersOpen(true)}
+            />
+          </View>
         }
         hero={{
-          eyebrow: 'المشتريات',
+          eyebrow: 'المشتريات والموردون',
           title: 'مرتجعات الشراء',
           subtitle: 'مراجعة مرتجعات فواتير الشراء مع التصفية بالتاريخ والمورد والحالة',
           stats: [{ label: 'النتائج المعروضة', value: numberText(items.length) }],
           actions: canCreateReturn ? (
-            <HeroActionChip label="إنشاء مرتجع" icon="add" variant="primary" onPress={openCreatePicker} />
+            <AppButton title="إنشاء مرتجع" leftIcon="add" variant="primary" size="sm" onPress={openCreatePicker} />
           ) : undefined,
           compact: true,
         }}
@@ -209,14 +222,31 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
           renderItem={({ item }) => {
             const rawTotal = Number(item.total_amount ?? item.total ?? 0);
             const st = String(item.status ?? 'completed');
+            const supplierObj = item.supplier as Record<string, unknown> | undefined;
+            const purchaseObj = item.purchase as Record<string, unknown> | undefined;
+            const supplierName = asText(supplierObj?.name ?? item.supplier_name, '');
+            const invNo = asText(purchaseObj?.invoice_number ?? item.purchase_invoice_number, '');
+            const dateStr = item.return_date
+              ? calendarDateText(String(item.return_date))
+              : item.created_at
+                ? dateText(String(item.created_at))
+                : '';
             return (
               <FinancialRow
-                primary={docRowTitle(item, 'مرتجع')}
-                secondary={docRowSubtitle(item)}
-                meta={docRowMeta(item)}
+                primary={docRowTitle(item, 'مرتجع شراء')}
+                secondary={
+                  [
+                    supplierName || null,
+                    invNo ? `فاتورة \u2066${invNo}\u2069` : null,
+                    dateStr || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')
+                }
+                meta={item.reason ? String(item.reason) : undefined}
                 amount={rawTotal}
                 currency="ج.م"
-                status={<AppBadge label={returnStatusLabel(st)} tone={statusTone(st)} />}
+                status={<AppBadge label={returnStatusLabel(st)} tone={statusTone(st)} dot />}
                 onPress={() => navigation.navigate('PurchaseReturnDetail', { id: Number(item.id) })}
               />
             );
@@ -224,8 +254,27 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
         />
       </ListScreenLayout>
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية مرتجعات الشراء">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية مرتجعات الشراء"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="outline"
+              onPress={() => {
+                clearFilters();
+                setFiltersOpen(false);
+              }}
+              style={{ flex: 1 }}
+            />
+            <AppButton title="تطبيق الفلاتر" onPress={() => setFiltersOpen(false)} style={{ flex: 1.3 }} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
           <AppDateRangePicker
             title="فترة المرتجع"
             fromDate={fromDate}
@@ -246,10 +295,6 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
             onChangeText={setPurchaseId}
             keyboardType="number-pad"
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton title="مسح الفلاتر" variant="outline" onPress={clearFilters} style={{ flex: 1 }} />
-            <AppButton title="تطبيق" onPress={() => setFiltersOpen(false)} style={{ flex: 1 }} />
-          </View>
         </View>
       </AppBottomSheet>
 
@@ -259,8 +304,9 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
         title="إنشاء مرتجع شراء"
         subtitle="اختر فاتورة الشراء المراد إرجاع أصناف منها"
         size="form"
+        footer={<AppButton title="إغلاق" variant="outline" onPress={() => setCreateOpen(false)} />}
       >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+        <View style={{ gap: spacing.md }}>
           <AppInput
             label="بحث عن فاتورة شراء"
             value={purchaseSearch}
@@ -286,14 +332,15 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
                 const supplierObj = p.supplier as Record<string, unknown> | undefined;
                 const invNo = asText(p.invoice_number, `#${pId}`);
                 return (
-                  <DenseRow
+                  <FinancialRow
                     key={String(pId || idx)}
-                    primary={`فاتورة ${invNo}`}
+                    primary={`فاتورة \u2066${invNo}\u2069`}
                     secondary={[
                       asText(supplierObj?.name ?? p.supplier_name, 'مورد'),
                       p.purchase_date ? calendarDateText(asText(p.purchase_date, '')) : dateText(asText(p.created_at, '')),
-                    ].join(' · ')}
-                    trailing={<AppBadge label={money(p.total ?? 0)} tone="info" />}
+                    ].join('\u200F • \u200F')}
+                    amount={Number(p.total ?? 0)}
+                    currency="ج.م"
                     onPress={
                       pId
                         ? () => {

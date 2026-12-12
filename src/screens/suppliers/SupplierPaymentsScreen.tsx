@@ -1,12 +1,12 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { supplierPaymentsAPI } from '@/api/supplierPayments';
 import { suppliersAPI } from '@/api/suppliers';
-import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppDatePicker, AppDateRangePicker, AppInput, AppSelect, AppSwitch } from '@/components/ui';
+import { AppBottomSheet, AppScreen, ModuleHeader } from '@/components/layout';
+import { AppBadge, AppButton, AppChip, AppDatePicker, AppDateRangePicker, AppIcon, AppInput, AppSelect, AppSwitch } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
+import { FinancialValue, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppBanner, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
@@ -28,7 +28,7 @@ import {
   buildSupplierPaymentReversePayload,
   isReversibleSupplierPayment,
 } from '@/utils/supplierPaymentPayload';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -388,104 +388,172 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   return (
     <AppScreen
       title="دفعات الموردين"
-      subtitle="سندات الدفع والتسويات والعكس"
+      noHeader
       scroll={false}
-      onBack={navigation.goBack}
-      headerRight={
-        <View style={{ ...flexRow, gap: spacing.xs }}>
-          <AppButton
-            title={activeFilterCount > 0 ? `تصفية (${activeFilterCount})` : 'تصفية'}
-            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
-            size="sm"
-            onPress={() => setFilterOpen(true)}
-          />
-          {canPay ? <AppButton title="دفعة جديدة" size="sm" onPress={openCreate} /> : null}
-          <AppButton title="الموردون" variant="secondary" size="sm" onPress={() => navigation.navigate('Suppliers')} />
-        </View>
-      }
+      contentStyle={{ padding: 0, gap: 0 }}
     >
-      <View style={styles.stats}>
-        <MetricBlock label="دفع من الخزنة" value={money(summary.cash)} level="B" tone="positive" style={styles.stat} />
-        <MetricBlock label="رصيد دائن" value={money(summary.credit)} level="B" tone="info" style={styles.stat} />
-        <MetricBlock label="تسويات" value={money(summary.settlements)} level="B" tone="warning" style={styles.stat} />
-      </View>
+      <View style={{ maxWidth: 1280, width: '100%', alignSelf: 'center', flex: 1 }}>
+        <ResourceList
+          data={items}
+          loading={loading}
+          refreshing={refreshing}
+          error={error}
+          onRefresh={refresh}
+          onEndReached={loadMore}
+          emptyTitle="لا توجد دفعات موردين"
+          emptyCtaLabel={canPay ? 'دفعة جديدة' : undefined}
+          onEmptyCta={canPay ? openCreate : undefined}
+          keyExtractor={(item, index) => `${asText(item.id, 'row')}-${index}`}
+          header={
+            <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.md }}>
+              <ModuleHeader
+                eyebrow="المشتريات والمالية"
+                title="دفعات الموردين"
+                subtitle="سندات الصرف وتخصيص الرصيد الدائن وعكس المدفوعات."
+                onBack={navigation.goBack}
+                onRefresh={() => void refresh()}
+                refreshing={refreshing}
+                compact
+                actions={
+                  <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
+                    {canPay ? (
+                      <AppButton title="دفعة جديدة" leftIcon="add" variant="primary" size="sm" onPress={openCreate} />
+                    ) : null}
+                    <AppButton title="الموردون" leftIcon="local-shipping" variant="secondary" size="sm" onPress={() => navigation.navigate('Suppliers')} />
+                  </View>
+                }
+              />
 
-      <View style={styles.filters}>
-        {METHOD_CHIPS.map((opt) => (
-          <AppChip
-            key={opt.value || 'all'}
-            label={opt.label}
-            active={methodFilter === opt.value}
-            onPress={() => setMethodFilter(opt.value)}
-          />
-        ))}
-      </View>
+              <View style={styles.stats}>
+                <MetricBlock label="دفع من الخزنة" value={summary.cash} currency="ج.م" level="B" tone="positive" style={styles.stat} />
+                <MetricBlock label="رصيد دائن مخصّص" value={summary.credit} currency="ج.م" level="B" tone="info" style={styles.stat} />
+                <MetricBlock label="تسويات رصيد" value={summary.settlements} currency="ج.م" level="B" tone="warning" style={styles.stat} />
+              </View>
 
-      <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.xs }}>
-        <AppBanner
-          tone="info"
-          message="إنشاء دفعة عامة يسجل السند على الحساب المالي المختار مع حماية تلقائية من تكرار الترحيل. التسوية المختلطة وتخصيص الرصيد الدائن تتم من ملف المورد أو الفاتورة."
+              <MadarSurface style={{ gap: spacing.sm }}>
+                <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs + 2, flexGrow: 1 }}>
+                    {METHOD_CHIPS.map((opt) => (
+                      <AppChip
+                        key={opt.value || 'all'}
+                        label={opt.label}
+                        active={methodFilter === opt.value}
+                        onPress={() => setMethodFilter(opt.value)}
+                      />
+                    ))}
+                  </ScrollView>
+                  <AppButton
+                    title={activeFilterCount > 0 ? `الفلاتر (${activeFilterCount})` : 'الفلاتر'}
+                    variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+                    size="sm"
+                    leftIcon="tune"
+                    onPress={() => setFilterOpen(true)}
+                  />
+                </View>
+              </MadarSurface>
+
+              <AppBanner
+                tone="info"
+                message="إنشاء دفعة عامة يسجل السند على الحساب المالي المختار مع حماية تلقائية من تكرار الترحيل. التسوية المختلطة وتخصيص الرصيد الدائن تتم من ملف المورد أو الفاتورة."
+              />
+            </View>
+          }
+          renderItem={({ item }) => {
+            const reversed = !isReversibleSupplierPayment(item);
+            const invRef = item.purchase ? String(item.purchase.invoice_number ?? item.purchase.id) : null;
+            return (
+              <MadarSurface style={styles.card}>
+                <View style={{ ...flexRow, alignItems: 'center', gap: spacing.md }}>
+                  <View
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: radius.lg,
+                      backgroundColor: reversed ? c.softDanger : c.softSuccess,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <AppIcon
+                      name={reversed ? 'history' : 'payments'}
+                      size={20}
+                      color={reversed ? c.danger : c.success}
+                      weight="duotone"
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' }}>
+                      <Text style={styles.title} numberOfLines={1}>
+                        {item.supplier?.name ?? 'مورد غير محدد'}
+                      </Text>
+                      <AppBadge
+                        label={reversed ? 'معكوسة' : paymentLabel(item)}
+                        tone={reversed ? 'danger' : item.payment_type === 'balance_settlement' ? 'warning' : 'info'}
+                        dot
+                      />
+                    </View>
+                    <Text style={styles.meta} numberOfLines={1}>
+                      {[
+                        invRef ? `فاتورة \u2066#${invRef}\u2069` : 'دفعة على الحساب',
+                        item.vault?.name ? `\u2066${item.vault.name}\u2069` : 'بدون خزنة',
+                        item.payment_date ? calendarDateText(item.payment_date) : dateText(item.paid_at ?? item.created_at),
+                        item.creator?.name ? `بواسطة ${item.creator.name}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join('\u200F • \u200F')}
+                    </Text>
+                    {item.notes ? <Text style={styles.notes} numberOfLines={2}>{item.notes}</Text> : null}
+                  </View>
+
+                  <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
+                    <FinancialValue
+                      amount={Number(item.amount ?? 0)}
+                      currency="ج.م"
+                      level="value"
+                      tone={reversed ? 'muted' : 'positive'}
+                    />
+                    {canReverse && !reversed ? (
+                      <AppButton
+                        title="عكس الدفعة"
+                        variant="dangerGhost"
+                        size="sm"
+                        onPress={() => {
+                          reverseIdempotencyRef.current.current = null;
+                          setReverseReason('');
+                          setReverseConfirm(false);
+                          setReverseNeedsCashReturn(Boolean(item.cash_return_required));
+                          setReverseCashReturned(false);
+                          setReverseCashReturnRef('');
+                          setReverseError(null);
+                          setReverseTarget(item);
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                </View>
+              </MadarSurface>
+            );
+          }}
         />
       </View>
 
-      <ResourceList
-        data={items}
-        loading={loading}
-        refreshing={refreshing}
-        error={error}
-        onRefresh={refresh}
-        onEndReached={loadMore}
-        emptyTitle="لا توجد دفعات موردين"
-        emptyCtaLabel={canPay ? 'دفعة جديدة' : undefined}
-        onEmptyCta={canPay ? openCreate : undefined}
-        keyExtractor={(item, index) => `${asText(item.id, 'row')}-${index}`}
-        renderItem={({ item }) => {
-          const reversed = !isReversibleSupplierPayment(item);
-          return (
-            <MadarSurface style={styles.card}>
-              <View style={styles.cardTop}>
-                <AppBadge
-                  label={reversed ? 'معكوسة' : paymentLabel(item)}
-                  tone={reversed ? 'danger' : item.payment_type === 'balance_settlement' ? 'warning' : 'info'}
-                />
-                <Text style={styles.amount}>{money(item.amount ?? 0)}</Text>
-              </View>
-              <Text style={styles.title}>{item.supplier?.name ?? 'مورد غير محدد'}</Text>
-              <Text style={styles.meta}>
-                {item.purchase ? `فاتورة #${item.purchase.invoice_number ?? item.purchase.id}` : 'على الحساب'}
-                {' • '}
-                {item.vault?.name ?? 'بدون خزنة'}
-              </Text>
-              <Text style={styles.meta}>
-                {item.payment_date ? calendarDateText(item.payment_date) : dateText(item.paid_at ?? item.created_at)} • بواسطة {item.creator?.name ?? '—'}
-              </Text>
-              {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
-              {canReverse && !reversed ? (
-                <AppButton
-                  title="عكس الدفعة"
-                  variant="outline"
-                  size="sm"
-                  onPress={() => {
-                    reverseIdempotencyRef.current.current = null;
-                    setReverseReason('');
-                    setReverseConfirm(false);
-                    setReverseNeedsCashReturn(Boolean(item.cash_return_required));
-                    setReverseCashReturned(false);
-                    setReverseCashReturnRef('');
-                    setReverseError(null);
-                    setReverseTarget(item);
-                  }}
-                />
-              ) : null}
-            </MadarSurface>
-          );
-        }}
-      />
-
-      <AppBottomSheet visible={createOpen} onClose={() => !busy && setCreateOpen(false)} title="دفعة مورد جديدة">
+      <AppBottomSheet
+        visible={createOpen}
+        onClose={() => !busy && setCreateOpen(false)}
+        title="دفعة مورد جديدة"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="إلغاء" variant="outline" disabled={busy} onPress={() => setCreateOpen(false)} style={{ flex: 1 }} />
+            <AppButton title="حفظ الدفعة" loading={busy} onPress={() => void submitCreate()} style={{ flex: 1.4 }} />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
           <AppSelect
-            label="المورد"
+            label="المورد *"
             value={supplierId}
             options={suppliers.map((s) => ({ label: s.name, value: String(s.id) }))}
             onChange={setSupplierId}
@@ -499,7 +567,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
             />
           ) : null}
           <AppSelect
-            label="حساب الدفع"
+            label="حساب الدفع *"
             value={accountId}
             options={paymentSources.map((s) => ({
               label: [s.name, s.provider_name, s.masked_identifier].filter(Boolean).join(' - ') || s.id,
@@ -520,12 +588,17 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
               onAvailabilityChange={({ requiredBlocked }) => setDrawerBlocked(requiredBlocked)}
             />
           ) : null}
-          <AppInput label="المبلغ" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-          <AppDatePicker label="تاريخ الدفع" value={paymentDate} onChange={setPaymentDate} />
-          <AppInput label="المرجع" value={referenceNo} onChangeText={setReferenceNo} />
+          <View style={{ ...flexRow, gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <AppInput label="المبلغ *" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppDatePicker label="تاريخ الدفع *" value={paymentDate} onChange={setPaymentDate} />
+            </View>
+          </View>
+          <AppInput label="رقم المرجع (اختياري)" value={referenceNo} onChangeText={setReferenceNo} />
           <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} />
           {createError ? <AppBanner tone="danger" message={createError} /> : null}
-          <AppButton title="حفظ الدفعة" loading={busy} onPress={() => void submitCreate()} />
         </View>
       </AppBottomSheet>
 
@@ -537,13 +610,35 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
           setReverseConfirm(false);
         }}
         title="عكس دفعة المورد"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="إلغاء"
+              variant="outline"
+              disabled={busy}
+              onPress={() => {
+                setReverseTarget(null);
+                setReverseConfirm(false);
+              }}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              title={reverseConfirm ? 'تأكيد العكس نهائياً' : 'متابعة'}
+              variant={reverseConfirm ? 'danger' : 'primary'}
+              loading={busy}
+              onPress={() => void submitReverse()}
+              style={{ flex: 1.4 }}
+            />
+          </View>
+        }
       >
         <View style={{ gap: spacing.md }}>
           <Text style={styles.meta}>
             {reverseTarget?.supplier?.name ?? 'مورد'} · {money(reverseTarget?.amount ?? 0)}
           </Text>
           <AppInput
-            label="سبب العكس"
+            label="سبب العكس *"
             value={reverseReason}
             onChangeText={(v) => {
               setReverseReason(v);
@@ -571,17 +666,34 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
             </>
           ) : null}
           {reverseError ? <AppBanner tone="danger" message={reverseError} /> : null}
-          <AppButton
-            title={reverseConfirm ? 'تأكيد العكس نهائياً' : 'متابعة'}
-            variant={reverseConfirm ? 'danger' : 'primary'}
-            loading={busy}
-            onPress={() => void submitReverse()}
-          />
         </View>
       </AppBottomSheet>
 
-      <AppBottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="تصفية دفعات الموردين">
-        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      <AppBottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="تصفية دفعات الموردين"
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setFilterSupplierId('');
+                setFromDate('');
+                setToDate('');
+                setMethodFilter('');
+                setSortChoice('payment_date:desc');
+                setFilterOpen(false);
+              }}
+            />
+            <AppButton title="تطبيق الفلاتر" style={{ flex: 1.3 }} onPress={() => setFilterOpen(false)} />
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
           <AppSelect
             label="المورد"
             value={filterSupplierId}
@@ -605,24 +717,8 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
               setToDate(to);
             }}
           />
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title="مسح الفلاتر"
-              variant="outline"
-              style={{ flex: 1 }}
-              onPress={() => {
-                setFilterSupplierId('');
-                setFromDate('');
-                setToDate('');
-                setMethodFilter('');
-                setSortChoice('payment_date:desc');
-              }}
-            />
-            <AppButton title="تطبيق" style={{ flex: 1 }} onPress={() => setFilterOpen(false)} />
-          </View>
         </View>
       </AppBottomSheet>
-
     </AppScreen>
   );
 }

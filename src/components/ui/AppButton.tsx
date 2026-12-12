@@ -211,7 +211,11 @@ export function AppButton({
   const flatStyle = StyleSheet.flatten(style);
   const outerLayoutStyle: ViewStyle | undefined = flatStyle
     ? {
-        ...(flatStyle.flex !== undefined ? { flex: flatStyle.flex } : {}),
+        ...(flatStyle.flex !== undefined
+          ? flatStyle.flex === 0
+            ? { flexGrow: 0, flexShrink: 0 }
+            : { flex: flatStyle.flex }
+          : {}),
         ...(flatStyle.flexGrow !== undefined ? { flexGrow: flatStyle.flexGrow } : {}),
         ...(flatStyle.flexShrink !== undefined ? { flexShrink: flatStyle.flexShrink } : {}),
         ...(flatStyle.flexBasis !== undefined ? { flexBasis: flatStyle.flexBasis } : {}),
@@ -232,7 +236,7 @@ export function AppButton({
     : undefined;
   const shouldFillWrapperWidth = Boolean(
     fullWidth ||
-      flatStyle?.flex !== undefined ||
+      (typeof flatStyle?.flex === 'number' && flatStyle.flex > 0) ||
       (typeof flatStyle?.flexGrow === 'number' && flatStyle.flexGrow > 0) ||
       flatStyle?.width !== undefined,
   );

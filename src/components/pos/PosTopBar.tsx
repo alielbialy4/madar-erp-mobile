@@ -71,7 +71,7 @@ export function PosTopBar({
   const { navigate } = useNavShell();
   const immersive = useImmersiveStore((s) => s.enabled);
   const { width } = useWindowDimensions();
-  const compact = getProductLayoutTier(width) === 'compactPhone';
+  const compact = width < 430 || getProductLayoutTier(width) === 'compactPhone';
 
   const menuActions = useMemo(() => {
     const items: { key: string; label: string; icon: keyof typeof MaterialIcons.glyphMap; onPress?: () => void }[] = [];
@@ -112,10 +112,15 @@ export function PosTopBar({
 
   return (
     <View style={bar.bar}>
-      <View style={styles.mainRow}>
+      <View style={[styles.mainRow, width < 360 && styles.mainRowCompact]}>
         {onExit ? (
-          <Pressable onPress={onExit} style={styles.exitBtn} accessibilityRole="button" accessibilityLabel="خروج">
-            <MaterialIcons name={backArrowIcon()} size={20} color={c.text} />
+          <Pressable
+            onPress={onExit}
+            style={[styles.exitBtn, width < 360 && styles.iconBtnCompact]}
+            accessibilityRole="button"
+            accessibilityLabel="خروج"
+          >
+            <MaterialIcons name={backArrowIcon()} size={width < 360 ? 18 : 20} color={c.text} />
           </Pressable>
         ) : null}
 
@@ -123,17 +128,19 @@ export function PosTopBar({
           <BranchSwitcher density="icon" />
         </View>
 
-        <View style={styles.identity}>
-          <Text style={bar.title}>نقطة البيع</Text>
-          {!compact ? (
+        {!compact ? (
+          <View style={styles.identity}>
+            <Text style={bar.title} numberOfLines={1}>نقطة البيع</Text>
             <Text style={bar.branchName} numberOfLines={1}>
               {branchName?.trim() || 'بدون فرع'}
             </Text>
-          ) : null}
-        </View>
+          </View>
+        ) : (
+          <View style={{ flex: 1, minWidth: 0 }} />
+        )}
 
         <View style={styles.chips}>
-          <PosShiftChip active={hasShift} label={shiftLabel} />
+          <PosShiftChip active={hasShift} label={width < 360 ? (hasShift ? 'نشطة' : 'مغلقة') : shiftLabel} />
           {!compact ? <PosOnlineChip compact /> : null}
         </View>
 
@@ -142,12 +149,16 @@ export function PosTopBar({
           compact
           showLabels={false}
           showSeparators={false}
-          include={{ search: false, notifications: true }}
+          include={{ search: false, language: false, theme: false, fullscreen: false, user: false, notifications: true }}
         />
 
         {menuActions.length > 0 ? (
-          <Pressable onPress={() => setMenuOpen(true)} style={styles.menuBtn} accessibilityLabel="إجراءات الوردية">
-            <MaterialIcons name="more-vert" size={22} color={c.text} />
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            style={[styles.menuBtn, width < 360 && styles.iconBtnCompact]}
+            accessibilityLabel="إجراءات الوردية"
+          >
+            <MaterialIcons name="more-vert" size={width < 360 ? 20 : 22} color={c.text} />
           </Pressable>
         ) : null}
       </View>
@@ -218,6 +229,8 @@ function createStyles(c: AppColors) {
 
   return StyleSheet.create({
     mainRow: { ...flexRow, alignItems: 'center', gap: spacing.sm },
+    mainRowCompact: { gap: 4 },
+    iconBtnCompact: { width: 32, height: 32 },
     branchSlot: { flexShrink: 0 },
     exitBtn: {
       width: 36,
@@ -230,7 +243,7 @@ function createStyles(c: AppColors) {
       justifyContent: 'center',
     },
     identity: { flex: 1, minWidth: 0, gap: 1 },
-    chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
+    chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
     segment: {
       ...flexRow,
       backgroundColor: c.surfaceMuted,

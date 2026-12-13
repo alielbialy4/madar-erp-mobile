@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     minHeight: HEADER_CHROME.actionSize,
     paddingHorizontal: spacing.xs,
     borderRadius: HEADER_CHROME.actionRadius,
-    maxWidth: 148,
+    maxWidth: 180,
   },
   avatar: {
     width: HEADER_CHROME.avatarSize,
@@ -186,6 +186,6 @@ const styles = StyleSheet.create({
     ...textStart,
     fontFamily: fonts.medium,
     fontSize: typography.small,
-    maxWidth: 100,
+    maxWidth: 132,
   },
 });

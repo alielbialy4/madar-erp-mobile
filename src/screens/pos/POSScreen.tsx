@@ -159,6 +159,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const loadCatalog = usePosStore((state) => state.loadCatalog);
   const addProduct = usePosStore((state) => state.addProduct);
   const updateQuantity = usePosStore((state) => state.updateQuantity);
+  const updateLineNotes = usePosStore((state) => state.updateLineNotes);
   const markKitchenPrintedLines = usePosStore((state) => state.markKitchenPrintedLines);
   const removeLine = usePosStore((state) => state.removeLine);
   const clearCart = usePosStore((state) => state.clearCart);
@@ -1700,6 +1701,21 @@ export function POSScreen({ navigation }: { navigation: any }) {
       onReprintKitchen: kitchenPrintEnabled ? reprintKitchenAction : undefined,
       pendingTakeawayActive: Boolean(activePendingTakeawaySaleId),
       onPrintTableInvoice: selectedTable ? printTableInvoiceAction : undefined,
+      allowManualDiscount,
+      manualDiscount,
+      manualDiscountPercent,
+      onManualDiscountChange: handleManualDiscountAmountChange,
+      onManualDiscountPercentChange: handleManualDiscountPercentChange,
+      allowCoupons,
+      couponCode,
+      onCouponCodeChange: setCouponCode,
+      appliedCoupon,
+      onValidateCoupon: () => void validateCoupon(),
+      onRemoveCoupon: removeCoupon,
+      orderNotes: notes,
+      onOrderNotesChange: setNotes,
+      onUpdateLineNotes: updateLineNotes,
+      couponMessage,
       kitchenPrintEnabled,
     }),
     [
@@ -1844,7 +1860,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
               />
             </View>
           ) : (
-        <View style={[styles.workspace, { paddingBottom: tabBarInset }]}>
+        <View style={[styles.workspace, { paddingBottom: !isTablet ? tabBarInset + 32 : tabBarInset }]}>
           {showCart ? (
             <View style={[styles.cartCol, styles.fullCol]}>
               <PosOrderPanel
@@ -2229,8 +2245,8 @@ const styles = StyleSheet.create({
   centered: { flex: 1, minHeight: 0, padding: spacing.lg, justifyContent: 'center' },
   workspace: { flex: 1, minHeight: 0, padding: spacing.md, gap: spacing.md },
   catalogCol: { flex: 1, minWidth: 0 },
-  cartCol: { flex: 1, minWidth: 0 },
-  fullCol: { flex: 1 },
+  cartCol: { flex: 1, minWidth: 0, minHeight: 0 },
+  fullCol: { flex: 1, minHeight: 0 },
   offlineTablet: { paddingHorizontal: spacing.md },
   sheet: { gap: spacing.md },
   walletInfo: { ...textStart, fontSize: 12, fontFamily: fonts.bold, fontWeight: '700' },

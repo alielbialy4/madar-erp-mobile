@@ -96,6 +96,9 @@ export type MoreStackParamList = {
   RequisitionsList: undefined;
   RequisitionDetail: { id: string };
   RequisitionCreate: undefined;
+  ProductionOrders: undefined;
+  OrderingIncoming: undefined;
+  OrderingSettings: undefined;
   Purchases: undefined;
   PurchaseDetail: { id: number; embedded?: boolean };
   CreatePurchase: undefined;

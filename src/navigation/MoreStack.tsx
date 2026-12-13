@@ -37,6 +37,9 @@ import { ReorderRuleFormScreen } from '@/screens/inventory/ReorderRuleFormScreen
 import { RequisitionsListScreen } from '@/screens/inventory/RequisitionsListScreen';
 import { RequisitionCreateScreen } from '@/screens/inventory/RequisitionCreateScreen';
 import { RequisitionDetailScreen } from '@/screens/inventory/RequisitionDetailScreen';
+import { ProductionOrdersScreen } from '@/screens/inventory/ProductionOrdersScreen';
+import { OrderingIncomingScreen } from '@/screens/dining/OrderingIncomingScreen';
+import { OrderingSettingsScreen } from '@/screens/dining/OrderingSettingsScreen';
 import { StockBalanceDetailScreen } from '@/screens/inventory/StockBalanceDetailScreen';
 import { InventoryMovementDetailScreen } from '@/screens/inventory/InventoryMovementDetailScreen';
 import { PurchasesScreen } from '@/screens/purchases/PurchasesScreen';
@@ -181,6 +184,9 @@ export function MoreStack() {
       <Stack.Screen name="RequisitionsList" component={RequisitionsListScreen} />
       <Stack.Screen name="RequisitionCreate" component={RequisitionCreateScreen} />
       <Stack.Screen name="RequisitionDetail" component={RequisitionDetailScreen} />
+      <Stack.Screen name="ProductionOrders" component={ProductionOrdersScreen} />
+      <Stack.Screen name="OrderingIncoming" component={OrderingIncomingScreen} />
+      <Stack.Screen name="OrderingSettings" component={OrderingSettingsScreen} />
       <Stack.Screen name="Warehouses" component={WarehousesScreen} />
       <Stack.Screen name="WarehouseDetail" component={WarehouseDetailScreen} />
       <Stack.Screen name="WarehouseForm" component={WarehouseFormScreen} />

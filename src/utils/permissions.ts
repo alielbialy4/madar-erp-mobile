@@ -35,6 +35,16 @@ export function canAccessBranchOperationalDashboard(user: User | null | undefine
   );
 }
 
+export function normalizeFeatureList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.filter((v): v is string => typeof v === 'string');
+  if (raw && typeof raw === 'object') {
+    return Object.entries(raw as Record<string, unknown>)
+      .filter(([, enabled]) => Boolean(enabled))
+      .map(([key]) => key);
+  }
+  return [];
+}
+
 export function hasFeature(user: User | null | undefined, feature?: string): boolean {
   if (!feature) return true;
   if (!user) return false;
@@ -42,7 +52,10 @@ export function hasFeature(user: User | null | undefined, feature?: string): boo
   const plan = user.plan_access;
   if (!plan) return true;
   if (plan.can_operate === false) return false;
-  const features = [...(plan.features ?? []), ...(plan.enabled_features ?? [])];
+  const features = [
+    ...normalizeFeatureList(plan.features),
+    ...normalizeFeatureList(plan.enabled_features),
+  ];
   if (features.length === 0) return true;
   return features.includes(feature);
 }

@@ -47,6 +47,7 @@ export type BranchSettingsForm = {
   service_charge_apply_to: ServiceChargeApplyTo;
   service_charge_label: string;
   allow_pos_discount: boolean;
+  max_pos_manual_discount_percent: string;
   allow_pos_coupon: boolean;
   pos_accepted_payment_methods: {
     cash: boolean;
@@ -100,6 +101,7 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     service_charge_apply_to: 'dine_in',
     service_charge_label: 'رسوم الخدمة',
     allow_pos_discount: true,
+    max_pos_manual_discount_percent: '',
     allow_pos_coupon: true,
     pos_accepted_payment_methods: {
       cash: true,
@@ -184,6 +186,10 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     service_charge_apply_to: serviceApply,
     service_charge_label: String(obj.service_charge_label ?? 'رسوم الخدمة'),
     allow_pos_discount: !falsyFlag(obj.allow_pos_discount),
+    max_pos_manual_discount_percent:
+      obj.max_pos_manual_discount_percent != null && String(obj.max_pos_manual_discount_percent).trim() !== ''
+        ? String(obj.max_pos_manual_discount_percent)
+        : '',
     allow_pos_coupon: !falsyFlag(obj.allow_pos_coupon),
     pos_accepted_payment_methods: (() => {
       const rawPolicy = obj.pos_accepted_payment_methods;
@@ -253,6 +259,12 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     service_charge_apply_to: form.service_charge_apply_to,
     service_charge_label: form.service_charge_label.trim() || 'رسوم الخدمة',
     allow_pos_discount: form.allow_pos_discount,
+    max_pos_manual_discount_percent: (() => {
+      const trimmed = form.max_pos_manual_discount_percent.trim();
+      if (trimmed === '') return null;
+      const n = Number(trimmed);
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : null;
+    })(),
     allow_pos_coupon: form.allow_pos_coupon,
     pos_accepted_payment_methods: { ...form.pos_accepted_payment_methods },
     customer_receipt_font_size: parseInt(form.customer_receipt_font_size, 10),

@@ -11,6 +11,7 @@ export type BranchManageRow = {
   contact_info?: { phone?: string | null; email?: string | null } | null;
   status: BranchStatus;
   is_main: boolean;
+  register_mode?: 'legacy_shared_drawer' | 'multi_register' | string;
   warehouse_id?: string | null;
   vault_id?: string | null;
   default_warehouse_id?: string | null;

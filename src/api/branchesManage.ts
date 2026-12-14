@@ -41,6 +41,7 @@ export type BranchSettingsPatch = {
   service_charge_apply_to?: 'dine_in' | 'delivery' | 'takeaway' | 'all';
   service_charge_label?: string;
   allow_pos_discount?: boolean;
+  max_pos_manual_discount_percent?: number | null;
   allow_pos_coupon?: boolean;
   pos_accepted_payment_methods?: {
     cash: boolean;
@@ -78,6 +79,10 @@ export const branchesManageAPI = {
   delete: (id: string) => del(`/branches/${id}`),
   updateStatus: (id: string, status: string) => patch(`/branches/${id}/status`, { status }),
   summary: (id: string) => get<BranchSummary>(`/branches/${id}/summary`),
+  posPaymentReadiness: (id: string) =>
+    get<{ policy_active?: boolean; eligible_account_counts?: Record<string, number> }>(
+      `/branches/${id}/pos-payment-readiness`,
+    ),
   patchSettings: (id: string, settings: BranchSettingsPatch) =>
     patch<{ id: string; settings: Record<string, unknown> }>(`/branches/${id}/settings`, { settings }),
   uploadReceiptLogo: (id: string, image: PickedImage) => {

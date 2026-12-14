@@ -35,7 +35,15 @@ export function DashboardHero({
       <View style={styles.topRow}>
         {/* Brand / Dashboard Identity */}
         <View style={styles.brandCluster}>
-          <View style={[styles.brandCircle, { backgroundColor: c.brandAccent }]}>
+          <View
+            style={[
+              styles.brandCircle,
+              {
+                backgroundColor: c.brandAccent,
+                borderColor: 'rgba(255,255,255,0.22)',
+              },
+            ]}
+          >
             <MaterialIcons name="insights" size={18} color="#FFFFFF" />
           </View>
           <View style={styles.titleCol}>
@@ -67,10 +75,13 @@ export function DashboardHero({
             accessibilityLabel="تحديث"
             style={({ pressed }) => [
               styles.capsuleIconBtn,
-              { opacity: isLoading ? 0.45 : pressed ? 0.65 : 1 },
+              {
+                backgroundColor: pressed ? c.surfaceMuted : 'transparent',
+                opacity: isLoading ? 0.45 : 1,
+              },
             ]}
           >
-            <MaterialIcons name="refresh" size={18} color={c.signatureNavy} />
+            <MaterialIcons name="refresh" size={16} color={c.signatureNavy} />
           </Pressable>
         </View>
       </View>
@@ -90,8 +101,8 @@ export function DashboardHero({
 const styles = StyleSheet.create({
   wrapper: {
     marginHorizontal: -spacing.lg,
-    marginTop: -spacing.xs,
-    paddingTop: spacing.md + 2,
+    marginTop: -spacing.sm,
+    paddingTop: spacing.md + 4,
     gap: spacing.sm + 2,
   },
   topRow: {
@@ -110,9 +121,10 @@ const styles = StyleSheet.create({
     minWidth: 180,
   },
   brandCircle: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: radius.pill,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -141,10 +153,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    height: 32,
+    paddingHorizontal: 11,
     gap: 8,
     flexShrink: 0,
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   capsuleTime: {
     ...flexRow,
@@ -179,9 +196,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   sheetLip: {
-    height: 16,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    height: 18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     marginTop: spacing.xs,
+    marginBottom: -spacing.md,
   },
 });

@@ -106,15 +106,28 @@ function fallbackForNameKey(key: string): (typeof REPORT_FALLBACK)[keyof typeof 
   return REPORT_FALLBACK.unspecified;
 }
 
+function resolvePath(obj: Record<string, unknown>, path: string): unknown {
+  if (path in obj && obj[path] !== null && obj[path] !== undefined) return obj[path];
+  if (!path.includes('.')) return undefined;
+  let cur: unknown = obj;
+  for (const part of path.split('.')) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
 export function metricValue(summary: Record<string, unknown>, key: string): unknown {
   const camel = key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-  if (key in summary && summary[key] !== null && summary[key] !== undefined) return summary[key];
-  if (camel in summary && summary[camel] !== null && summary[camel] !== undefined) return summary[camel];
+  const direct = resolvePath(summary, key);
+  if (direct !== null && direct !== undefined) return direct;
+  const camelDirect = resolvePath(summary, camel);
+  if (camelDirect !== null && camelDirect !== undefined) return camelDirect;
   const nested = summary.summary;
   if (nested && typeof nested === 'object') {
     const n = nested as Record<string, unknown>;
-    if (key in n) return n[key] ?? 0;
-    if (camel in n) return n[camel] ?? 0;
+    const nestedVal = resolvePath(n, key) ?? resolvePath(n, camel);
+    if (nestedVal !== null && nestedVal !== undefined) return nestedVal;
   }
   return 0;
 }
@@ -132,7 +145,7 @@ export function formatRowField(
   field: { key: string; format?: string },
   formatters: { money: (v: unknown) => string; number: (v: unknown) => string; date: (v?: string | null) => string; text: (v: unknown, f?: string) => string },
 ): string {
-  const raw = row[field.key];
+  const raw = resolvePath(row, field.key) ?? row[field.key];
   switch (field.format) {
     case 'money':
       return formatters.money(raw);

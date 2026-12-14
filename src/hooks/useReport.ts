@@ -78,11 +78,38 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
       if (Number(row.revenue ?? 0) > Number(peak?.revenue ?? 0)) peak = row;
     }
     const total = list.reduce((acc, r) => acc + Number(r.revenue ?? 0), 0);
+    const rawPeak = summary.peak_hour;
+    const peakHourVal =
+      rawPeak && typeof rawPeak === 'object'
+        ? (rawPeak as { hour?: number | string }).hour
+        : (rawPeak ?? peak?.hour ?? '—');
+    const peakRevVal =
+      rawPeak && typeof rawPeak === 'object'
+        ? (rawPeak as { net_revenue?: number }).net_revenue
+        : (summary.peak_revenue ?? peak?.revenue ?? 0);
     return normalizeMetrics({
-      peak_hour: peak?.hour ?? '—',
-      peak_revenue: peak?.revenue ?? 0,
-      total_revenue: total,
       ...summary,
+      peak_hour: peakHourVal != null ? `${peakHourVal}:00` : '—',
+      peak_revenue: peakRevVal ?? 0,
+      total_revenue: summary.net_revenue ?? summary.gross_revenue ?? total,
+    });
+  }
+  if (definition.id === 'suppliers-payments') {
+    const data = extractData<Record<string, unknown>>(payload as never) ?? {};
+    const list = Array.isArray(data.payments) ? (data.payments as Record<string, unknown>[]) : [];
+    const activeRows = list.filter((r) => r.is_active_forward !== false);
+    const cashTotal = activeRows
+      .filter((r) => r.is_cash === true || r.payment_method === 'cash')
+      .reduce((sum, r) => sum + Number(r.amount ?? 0), 0);
+    const bankTotal = activeRows
+      .filter((r) => r.is_cash === false && r.payment_method !== 'cash')
+      .reduce((sum, r) => sum + Number(r.amount ?? 0), 0);
+    return normalizeMetrics({
+      ...summary,
+      total_payments: list.length,
+      total_amount: summary.total_amount ?? summary.money_paid_amount ?? 0,
+      cash_total: summary.cash_total ?? cashTotal,
+      bank_total: summary.bank_total ?? bankTotal,
     });
   }
   if (definition.id === 'inventory-valuation') {

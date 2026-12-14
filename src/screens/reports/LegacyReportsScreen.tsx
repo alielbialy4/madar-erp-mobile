@@ -50,37 +50,142 @@ const ROW_KEYS: Record<LegacyTab, string[]> = {
   suppliers: ['suppliers', 'data'],
   employees: ['employees', 'data'],
   payments: ['payments', 'data'],
-  'profit-loss': ['lines', 'items', 'data'],
+  'profit-loss': ['daily_data', 'lines', 'items', 'data'],
   inventory: ['products', 'items', 'data'],
   comprehensive: ['rows', 'items', 'data'],
 };
 
+function comprehensiveRows(payload: unknown): Record<string, unknown>[] {
+  const s = reportSummary(payload) as Record<string, Record<string, unknown> | undefined>;
+  if (!s || typeof s !== 'object') return [];
+  const rows: Record<string, unknown>[] = [];
+  if (s.sales) rows.push({ name: 'المبيعات', total: s.sales.total ?? 0, amount: s.sales.total_paid ?? 0, status: `${s.sales.count ?? 0} عملية` });
+  if (s.refunds) rows.push({ name: 'المرتجعات', total: s.refunds.total ?? 0, amount: s.refunds.total ?? 0, status: 'مرتجع' });
+  if (s.purchases) rows.push({ name: 'المشتريات', total: s.purchases.total ?? 0, amount: s.purchases.total ?? 0, status: `${s.purchases.count ?? 0} فاتورة` });
+  if (s.products) rows.push({ name: 'قيمة المخزون', total: s.products.inventory_value ?? 0, amount: s.products.inventory_value ?? 0, status: `${s.products.active ?? 0} منتج` });
+  if (s.customers) rows.push({ name: 'ديون العملاء', total: s.customers.total_debts ?? 0, amount: s.customers.total_debts ?? 0, status: `${s.customers.total ?? 0} عميل` });
+  if (s.profit) rows.push({ name: 'صافي الربح', total: s.profit.amount ?? 0, amount: s.profit.revenue ?? 0, status: `${s.profit.margin ?? 0}%` });
+  return rows;
+}
+
 function legacyDefinition(tab: LegacyTab): ReportDefinition {
-  const metrics: ReportDefinition['metrics'] =
-    tab === 'comprehensive-sales'
-      ? [
-          { key: 'total_sales', label: 'إجمالي المبيعات', format: 'money', tone: 'primary' },
-          { key: 'total_paid', label: 'المدفوع', format: 'money', tone: 'success' },
-          { key: 'total_transactions', label: 'عدد العمليات', format: 'number', tone: 'info' },
-        ]
-      : tab === 'inventory'
-        ? [
-            { key: 'total_inventory_value', label: 'قيمة المخزون', format: 'money', tone: 'primary' },
-            { key: 'low_stock_count', label: 'منخفض المخزون', format: 'number', tone: 'warning' },
-          ]
-        : tab === 'profit-loss'
-          ? [
-              { key: 'total_revenue', label: 'الإيرادات', format: 'money', tone: 'success' },
-              { key: 'total_expenses', label: 'المصروفات', format: 'money', tone: 'danger' },
-              { key: 'net_profit', label: 'صافي الربح', format: 'money', tone: 'primary' },
-            ]
-          : tab === 'comprehensive'
-            ? [
-                { key: 'sales.total', label: 'المبيعات', format: 'money', tone: 'primary' },
-                { key: 'purchases.total', label: 'المشتريات', format: 'money', tone: 'warning' },
-                { key: 'profit.amount', label: 'الربح', format: 'money', tone: 'success' },
-              ]
-          : [{ key: 'total', label: 'الإجمالي', format: 'money', tone: 'primary' }];
+  const metricsByTab: Record<LegacyTab, ReportDefinition['metrics']> = {
+    'comprehensive-sales': [
+      { key: 'total_sales', label: 'إجمالي المبيعات', format: 'money', tone: 'primary' },
+      { key: 'total_paid', label: 'المدفوع', format: 'money', tone: 'success' },
+      { key: 'total_transactions', label: 'عدد العمليات', format: 'number', tone: 'info' },
+    ],
+    'comprehensive-purchases': [
+      { key: 'total_purchases', label: 'إجمالي المشتريات', format: 'money', tone: 'primary' },
+      { key: 'total_paid', label: 'المدفوع', format: 'money', tone: 'success' },
+      { key: 'total_remaining', label: 'المتبقي', format: 'money', tone: 'warning' },
+    ],
+    products: [
+      { key: 'total_products', label: 'إجمالي المنتجات', format: 'number', tone: 'info' },
+      { key: 'inventory_value', label: 'قيمة المخزون', format: 'money', tone: 'primary' },
+      { key: 'low_stock_products', label: 'منخفض المخزون', format: 'number', tone: 'warning' },
+    ],
+    customers: [
+      { key: 'total_customers', label: 'إجمالي العملاء', format: 'number', tone: 'info' },
+      { key: 'total_debts', label: 'إجمالي الديون', format: 'money', tone: 'danger' },
+    ],
+    suppliers: [
+      { key: 'total_suppliers', label: 'إجمالي الموردين', format: 'number', tone: 'info' },
+      { key: 'active_suppliers', label: 'الموردون النشطون', format: 'number', tone: 'success' },
+    ],
+    employees: [
+      { key: 'total_employees', label: 'إجمالي الموظفين', format: 'number', tone: 'info' },
+      { key: 'cashier_count', label: 'الكاشيرية', format: 'number', tone: 'primary' },
+      { key: 'admin_count', label: 'الإداريون', format: 'number', tone: 'warning' },
+    ],
+    payments: [
+      { key: 'total_payments', label: 'إجمالي المدفوعات', format: 'money', tone: 'primary' },
+      { key: 'cash_payments', label: 'نقدي', format: 'money', tone: 'success' },
+      { key: 'total_count', label: 'العمليات', format: 'number', tone: 'info' },
+    ],
+    inventory: [
+      { key: 'total_inventory_value', label: 'قيمة المخزون', format: 'money', tone: 'primary' },
+      { key: 'low_stock_count', label: 'منخفض المخزون', format: 'number', tone: 'warning' },
+    ],
+    'profit-loss': [
+      { key: 'revenue', label: 'صافي الإيرادات', format: 'money', tone: 'success' },
+      { key: 'expenses', label: 'المصروفات', format: 'money', tone: 'danger' },
+      { key: 'profit', label: 'صافي الربح', format: 'money', tone: 'primary' },
+    ],
+    comprehensive: [
+      { key: 'sales.total', label: 'المبيعات', format: 'money', tone: 'primary' },
+      { key: 'purchases.total', label: 'المشتريات', format: 'money', tone: 'warning' },
+      { key: 'profit.amount', label: 'الربح', format: 'money', tone: 'success' },
+    ],
+  };
+
+  const fieldsByTab: Record<LegacyTab, ReportDefinition['sections'][number]['fields']> = {
+    'comprehensive-sales': [
+      { key: 'invoice_number', label: 'رقم الفاتورة', format: 'text', primary: true },
+      { key: 'total', label: 'المبلغ', format: 'money' },
+      { key: 'paid', label: 'المدفوع', format: 'money' },
+      { key: 'status', label: 'الحالة', format: 'badge' },
+      { key: 'payment_type', label: 'الدفع', format: 'text' },
+      { key: 'sale_date', label: 'التاريخ', format: 'date' },
+    ],
+    'comprehensive-purchases': [
+      { key: 'invoice_number', label: 'رقم الفاتورة', format: 'text', primary: true },
+      { key: 'total', label: 'الإجمالي', format: 'money' },
+      { key: 'paid', label: 'المدفوع', format: 'money' },
+      { key: 'status', label: 'الحالة', format: 'badge' },
+      { key: 'purchase_date', label: 'التاريخ', format: 'date' },
+    ],
+    products: [
+      { key: 'name', label: 'المنتج', format: 'text', primary: true },
+      { key: 'total_revenue', label: 'المبيعات', format: 'money' },
+      { key: 'selling_price', label: 'سعر البيع', format: 'money' },
+      { key: 'stock_quantity', label: 'الرصيد', format: 'number' },
+      { key: 'total_sold', label: 'المباع', format: 'number' },
+    ],
+    customers: [
+      { key: 'name', label: 'العميل', format: 'text', primary: true },
+      { key: 'total_spent', label: 'إجمالي الإنفاق', format: 'money' },
+      { key: 'debt', label: 'المديونية', format: 'money' },
+      { key: 'total_orders', label: 'الطلبات', format: 'number' },
+      { key: 'phone', label: 'الهاتف', format: 'text' },
+    ],
+    suppliers: [
+      { key: 'name', label: 'المورد', format: 'text', primary: true },
+      { key: 'purchases_total', label: 'المشتريات', format: 'money' },
+      { key: 'purchases_paid', label: 'المدفوع', format: 'money' },
+      { key: 'total_orders', label: 'الفواتير', format: 'number' },
+      { key: 'phone', label: 'الهاتف', format: 'text' },
+    ],
+    employees: [
+      { key: 'name', label: 'الموظف', format: 'text', primary: true },
+      { key: 'total_sales', label: 'المبيعات', format: 'money' },
+      { key: 'average_sale', label: 'المتوسط', format: 'money' },
+      { key: 'total_transactions', label: 'العمليات', format: 'number' },
+      { key: 'role', label: 'الدور', format: 'badge' },
+    ],
+    payments: [
+      { key: 'payment_method', label: 'الطريقة', format: 'text', primary: true },
+      { key: 'amount', label: 'المبلغ', format: 'money' },
+      { key: 'created_at', label: 'التاريخ', format: 'date' },
+    ],
+    inventory: [
+      { key: 'name', label: 'المنتج', format: 'text', primary: true },
+      { key: 'total', label: 'القيمة', format: 'money' },
+      { key: 'stock_quantity', label: 'الكمية', format: 'number' },
+    ],
+    'profit-loss': [
+      { key: 'date', label: 'التاريخ', format: 'text', primary: true },
+      { key: 'revenue', label: 'الإيرادات', format: 'money' },
+      { key: 'expenses', label: 'المصروفات', format: 'money' },
+      { key: 'profit', label: 'الربح', format: 'money' },
+    ],
+    comprehensive: [
+      { key: 'name', label: 'البند', format: 'text', primary: true },
+      { key: 'total', label: 'الإجمالي', format: 'money' },
+      { key: 'amount', label: 'الصافي / المحصل', format: 'money' },
+      { key: 'status', label: 'التفاصيل', format: 'text' },
+    ],
+  };
 
   return {
     id: 'legacy-comprehensive',
@@ -93,20 +198,13 @@ function legacyDefinition(tab: LegacyTab): ReportDefinition {
     apiMethod: TABS.find((t) => t.id === tab)?.apiMethod ?? 'comprehensiveSales',
     filters: ['dateRange', 'branch', 'customer', 'supplier', 'cashier', 'status', 'paymentMethod', 'perPage'],
     paginated: tab === 'products' || tab === 'customers',
-    metrics,
+    metrics: metricsByTab[tab],
     sections: [
       {
         id: 'rows',
         title: 'البيانات',
-        extractRows: (p) => reportRows(p, ROW_KEYS[tab]),
-        fields: [
-          { key: 'name', label: 'الاسم', format: 'text', primary: true },
-          { key: 'total', label: 'المبلغ', format: 'money' },
-          { key: 'amount', label: 'قيمة', format: 'money' },
-          { key: 'status', label: 'الحالة', format: 'badge' },
-          { key: 'payment_type', label: 'الدفع', format: 'text' },
-          { key: 'created_at', label: 'التاريخ', format: 'date' },
-        ],
+        extractRows: (p) => (tab === 'comprehensive' ? comprehensiveRows(p) : reportRows(p, ROW_KEYS[tab])),
+        fields: fieldsByTab[tab],
       },
     ],
   };

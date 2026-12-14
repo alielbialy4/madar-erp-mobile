@@ -18,6 +18,37 @@ const formatters = {
   text: asText,
 };
 
+const REPORT_BADGE_LABELS_AR: Record<string, string> = {
+  current: 'حالي',
+  '1_30': '١-٣٠ يوم',
+  '31_60': '٣١-٦٠ يوم',
+  '61_90': '٦١-٩٠ يوم',
+  '90_plus': '+٩٠ يوم',
+  days_1_30: '١-٣٠ يوم',
+  days_31_60: '٣١-٦٠ يوم',
+  days_61_90: '٦١-٩٠ يوم',
+  days_90_plus: '+٩٠ يوم',
+  active: 'نشط',
+  inactive: 'غير نشط',
+  completed: 'مكتمل',
+  pending: 'معلق',
+  cancelled: 'ملغي',
+  refunded: 'مرتجع',
+  partially_refunded: 'مرتجع جزئياً',
+  paid: 'مدفوع',
+  partial: 'مدفوع جزئياً',
+  unpaid: 'غير مدفوع',
+  credit: 'آجل',
+  open: 'مفتوح',
+  closed: 'مغلق',
+  posted: 'مرحّل',
+  draft: 'مسودة',
+};
+
+function localizeReportBadge(value: string): string {
+  return REPORT_BADGE_LABELS_AR[value] ?? value;
+}
+
 type Props = {
   section: ReportRowSection;
   rows: Record<string, unknown>[];
@@ -48,7 +79,7 @@ function ReportDataRow({ row, fields, titleKey, metaKey, tablet }: { row: Record
             return (
               <View key={field.key} style={styles.field}>
                 <AppText style={styles.label}>{field.label}</AppText>
-                <AppBadge label={value} tone="info" />
+                <AppBadge label={localizeReportBadge(value)} tone="info" />
               </View>
             );
           }

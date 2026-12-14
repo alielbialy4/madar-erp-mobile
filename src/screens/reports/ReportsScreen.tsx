@@ -28,6 +28,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
   const styles = useMemo(() => createStyles(c), [c]);
   const { can, hasFeature } = usePermissions();
   const [query, setQuery] = useState('');
+  const [activeGroup, setActiveGroup] = useState<ReportGroupId | 'all'>('all');
   const [recent, setRecent] = useState<ReportId[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -70,6 +71,11 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
     [items, recent],
   );
 
+  const visibleGroups = useMemo(
+    () => (activeGroup === 'all' ? grouped : grouped.filter((entry) => entry.group.id === activeGroup)),
+    [activeGroup, grouped],
+  );
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     void storageGet<ReportId[]>(RECENT_KEY)
@@ -88,6 +94,42 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
     >
       <View style={styles.searchArea}>
         <AppSearchField value={query} onChangeText={setQuery} placeholder="ابحث باسم التقرير أو مخرجاته..." compact />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupFilterRow}>
+          <Pressable
+            onPress={() => setActiveGroup('all')}
+            style={[
+              styles.groupChip,
+              {
+                backgroundColor: activeGroup === 'all' ? c.signatureNavy : c.surface,
+                borderColor: activeGroup === 'all' ? c.signatureNavy : c.border,
+              },
+            ]}
+          >
+            <AppText style={[styles.groupChipText, { color: activeGroup === 'all' ? c.onPrimary : c.text }]}>
+              الكل ({items.length})
+            </AppText>
+          </Pressable>
+          {grouped.map(({ group, items: groupItems }) => {
+            const active = activeGroup === group.id;
+            return (
+              <Pressable
+                key={group.id}
+                onPress={() => setActiveGroup(group.id)}
+                style={[
+                  styles.groupChip,
+                  {
+                    backgroundColor: active ? c.primary : c.surface,
+                    borderColor: active ? c.primary : c.border,
+                  },
+                ]}
+              >
+                <AppText style={[styles.groupChipText, { color: active ? c.onPrimary : c.text }]}>
+                  {group.title} ({groupItems.length})
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
         {recentItems.length ? (
           <View style={styles.recentBlock}>
             <AppText style={styles.overline}>فُتح مؤخرًا</AppText>
@@ -128,7 +170,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
           </MadarSection>
         ) : null}
 
-        {grouped.map(({ group, items: groupItems }) => (
+        {visibleGroups.map(({ group, items: groupItems }) => (
           <MadarSection key={group.id} title={group.title} action={<AppText style={styles.count}>{groupItems.length}</AppText>}>
             <MadarSurface padded={false}>
               {groupItems.map((item, index) => (
@@ -205,6 +247,17 @@ function createStyles(c: AppColors) {
       borderColor: c.borderSubtle,
     },
     recentLabel: { ...textStart, flexShrink: 1, color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.caption },
+    groupFilterRow: { ...flexRow, gap: spacing.xs, paddingVertical: 2 },
+    groupChip: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 7,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+    },
+    groupChipText: {
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+    },
     scroll: { flex: 1, minHeight: 0 },
     content: { paddingHorizontal: spacing.md, paddingVertical: spacing.md, paddingBottom: spacing.xxxl, gap: spacing.lg },
     count: { color: c.textCaption, fontFamily: fonts.bold, fontSize: typography.caption },

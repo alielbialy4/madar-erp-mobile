@@ -26,7 +26,7 @@ export function ReportScreenLayout({ title, subtitle, onBack, children, filters,
       alignSelf: 'center',
       gap: spacing.lg,
       paddingHorizontal: spacing.lg,
-      paddingBottom: spacing.xxxl,
+      paddingBottom: 112,
     },
     filterBar: {
       paddingVertical: spacing.sm,

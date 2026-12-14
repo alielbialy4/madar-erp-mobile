@@ -116,8 +116,9 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
   return (
     <View style={ds.page}>
       <DashboardHero
+        eyebrow="القيادة المركزية · جميع الفروع"
         title="لوحة التحكم الشاملة"
-        subtitle="مركز عمليات — إيراد اليوم يقود، والاستثناءات تظهر قبل الزخرفة."
+        subtitle="متابعة الأداء الموحد والإيرادات وحالة الفروع اللحظية"
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={shell.isLoading}

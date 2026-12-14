@@ -278,9 +278,8 @@ export function NotificationsScreen() {
       subtitle="مركز التنبيهات والتحديثات"
       onRefresh={refresh}
       refreshing={refreshing}
-      commandsInlineOnPhone
-      filters={topSummaryAndFilters}
     >
+      <View style={styles.topSection}>{topSummaryAndFilters}</View>
       <ResourceList
         data={filteredItems}
         loading={loading}
@@ -381,10 +380,17 @@ export function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  topSection: {
+    width: '100%',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
   headerStack: {
+    width: '100%',
     gap: spacing.sm,
   },
   summaryCard: {
+    width: '100%',
     borderRadius: radius.lg,
     borderWidth: 1,
     paddingHorizontal: spacing.md,

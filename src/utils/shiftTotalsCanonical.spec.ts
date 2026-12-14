@@ -9,6 +9,7 @@ import {
   preferDrawerCashRefundOutflows,
   preferShiftNetSalesActivity,
   preferShiftTotalRefunds,
+  resolveShiftOpeningCash,
   withCanonicalShiftTotals,
 } from './shiftTotalsCanonical';
 
@@ -57,5 +58,31 @@ assert.equal(enriched.allocated_cash_refunds, '100');
 // Aliases remain for temporary backward compatibility
 assert.equal(enriched.total_refunds, '999');
 assert.equal(enriched.cash_refunds, '1');
+
+// Multi-register opening float resolution (DEF-013)
+assert.equal(
+  resolveShiftOpeningCash({
+    multiRegister: true,
+    shiftStartingCash: '0.0000',
+    branchOpening: '500.0000',
+  }),
+  '500.0000',
+);
+assert.equal(
+  resolveShiftOpeningCash({
+    multiRegister: true,
+    shiftStartingCash: '0.0000',
+    sessions: [{ opening_cash: '300' }, { opening_cash: '200' }],
+  }),
+  '500.0000',
+);
+assert.equal(
+  resolveShiftOpeningCash({
+    multiRegister: false,
+    shiftStartingCash: '150.0000',
+    branchOpening: '500.0000',
+  }),
+  '150.0000',
+);
 
 console.log('shiftTotalsCanonical.spec.ts OK');

@@ -65,6 +65,22 @@ function run() {
   assert.equal(noShift.ok, false);
   if (!noShift.ok) assert.equal(noShift.error, 'no_open_shift');
 
+  const withRegister = buildDriverSettlementPayload({
+    driverId: 'd1',
+    deliveryIds: ['del-1'],
+    amountReceived: '10',
+    depositTarget: 'current_drawer',
+    hasOpenShift: true,
+    clientUuid: 'u4',
+    posRegisterId: 'reg-9',
+    registerSessionId: 'sess-9',
+  });
+  assert.equal(withRegister.ok, true);
+  if (withRegister.ok) {
+    assert.equal(withRegister.payload.pos_register_id, 'reg-9');
+    assert.equal(withRegister.payload.register_session_id, 'sess-9');
+  }
+
   console.log('driverSettlementPayload.spec.ts: ok');
 }
 

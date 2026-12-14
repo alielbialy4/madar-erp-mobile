@@ -67,7 +67,7 @@ export function ProductsReorderScreen({ navigation }: { navigation: Nav }) {
     try {
       await categoriesAPI.reorderProducts(
         Number(categoryId),
-        items.map((p, i) => ({ id: p.id, sort_order: i })),
+        items.map((p, i) => ({ id: p.id, sort_order: i + 1 })),
       );
       navigation.goBack();
     } catch (err) {

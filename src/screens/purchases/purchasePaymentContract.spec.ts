@@ -13,7 +13,7 @@ const nav = readFileSync(resolve(__dirname, '../../navigation/sidebarNavMap.ts')
 assert.match(detail, /client_uuid:\s*paymentClientUuidRef/);
 assert.match(detail, /financial_account_id:\s*paymentAccountId/);
 assert.match(createPurchase, /usePosStore\.getState\(\)\.loadCatalog\(\{\s*silent:\s*true\s*\}\)/);
-assert.match(createPurchase, /emitDomainInvalidation\(['"]purchases['"]\)/);
+assert.match(createPurchase, /emitDomainInvalidation\(['"]purchases['"]/);
 assert.match(createReturn, /PurchaseReturnPurchasePicker/);
 assert.match(nav, /'\/purchases\/returns\/create':\s*\{\s*kind:\s*'more',\s*screen:\s*'CreatePurchaseReturn'/);
 

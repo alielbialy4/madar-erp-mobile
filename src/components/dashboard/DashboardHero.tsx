@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
@@ -21,7 +21,6 @@ type Props = {
 export function DashboardHero({
   eyebrow,
   title,
-  subtitle,
   scopeBadges,
   lastUpdatedLabel,
   isLoading,
@@ -29,194 +28,160 @@ export function DashboardHero({
   quickActions,
 }: Props) {
   const c = useColors();
-  const { width } = useWindowDimensions();
-  const isWide = width >= 720;
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: c.signatureNavy,
-          borderColor: c.elevatedNavy,
-        },
-      ]}
-    >
-      {/* Signature Orange top editorial accent bar */}
-      <View style={[styles.topAccentBar, { backgroundColor: c.brandAccent }]} />
-
-      <View style={styles.body}>
-        <View style={[styles.headerRow, isWide && styles.headerRowWide]}>
-          {/* Title & Context Block */}
-          <View style={styles.titleBlock}>
-            <View style={styles.eyebrowRow}>
-              <View style={[styles.liveDot, { backgroundColor: c.brandAccent }]} />
-              <AppText style={[styles.eyebrow, { color: c.iceSilver }]}>
-                {eyebrow ?? 'مركز القيادة التنفيذي'}
-              </AppText>
-            </View>
-            <AppText style={styles.title} numberOfLines={2}>
+    <View style={[styles.wrapper, { backgroundColor: c.signatureNavy }]}>
+      {/* Top Minimalist Header Row (Behance / Pancake style) */}
+      <View style={styles.topRow}>
+        {/* Brand / Dashboard Identity */}
+        <View style={styles.brandCluster}>
+          <View style={[styles.brandCircle, { backgroundColor: c.brandAccent }]}>
+            <MaterialIcons name="insights" size={18} color="#FFFFFF" />
+          </View>
+          <View style={styles.titleCol}>
+            <AppText style={styles.title} numberOfLines={1}>
               {title}
             </AppText>
-            {subtitle ? (
-              <AppText style={[styles.subtitle, { color: c.iceSilver }]} numberOfLines={2}>
-                {subtitle}
+            {eyebrow ? (
+              <AppText style={[styles.eyebrow, { color: c.iceSilver }]} numberOfLines={1}>
+                {eyebrow}
               </AppText>
             ) : null}
           </View>
-
-          {/* Meta & Refresh Cluster */}
-          <View style={[styles.controlsBlock, isWide && styles.controlsBlockWide]}>
-            <View style={[styles.metaChip, { backgroundColor: c.elevatedNavy }]}>
-              <MaterialIcons name="schedule" size={13} color={c.iceSilver} />
-              <AppText style={[styles.metaText, { color: c.iceSilver }]}>
-                {`آخر تحديث ${lastUpdatedLabel}`}
-              </AppText>
-            </View>
-            <Pressable
-              onPress={onRefresh}
-              disabled={isLoading}
-              accessibilityRole="button"
-              accessibilityLabel="تحديث"
-              style={({ pressed }) => [
-                styles.refreshBtn,
-                {
-                  backgroundColor: c.brandAccent,
-                  opacity: isLoading ? 0.65 : pressed ? 0.85 : 1,
-                },
-              ]}
-            >
-              <MaterialIcons name="refresh" size={15} color="#FFFFFF" />
-              <AppText style={styles.refreshBtnText}>
-                {isLoading ? 'جاري التحديث...' : 'تحديث'}
-              </AppText>
-            </Pressable>
-          </View>
         </View>
 
-        {/* Scope Pills Row */}
-        {scopeBadges ? (
-          <View style={[styles.badgesWrap, { borderTopColor: 'rgba(214,226,245,0.14)' }]}>
-            {scopeBadges}
+        {/* Floating White Pill Capsule for Controls */}
+        <View style={styles.whiteCapsule}>
+          <View style={styles.capsuleTime}>
+            <MaterialIcons name="schedule" size={14} color={c.signatureNavy} />
+            <AppText style={[styles.capsuleTimeText, { color: c.signatureNavy }]}>
+              {lastUpdatedLabel}
+            </AppText>
           </View>
-        ) : null}
-
-        {/* Optional Quick Actions */}
-        {quickActions ? (
-          <View style={[styles.quickActionsWrap, { borderTopColor: 'rgba(214,226,245,0.14)' }]}>
-            {quickActions}
-          </View>
-        ) : null}
+          <View style={[styles.capsuleDivider, { backgroundColor: c.border }]} />
+          <Pressable
+            onPress={onRefresh}
+            disabled={isLoading}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="تحديث"
+            style={({ pressed }) => [
+              styles.capsuleIconBtn,
+              { opacity: isLoading ? 0.45 : pressed ? 0.65 : 1 },
+            ]}
+          >
+            <MaterialIcons name="refresh" size={18} color={c.signatureNavy} />
+          </Pressable>
+        </View>
       </View>
+
+      {/* Optional Scope Pills inside Navy Header */}
+      {scopeBadges ? <View style={styles.badgesRow}>{scopeBadges}</View> : null}
+
+      {/* Optional Quick Actions */}
+      {quickActions ? <View style={styles.quickActionsRow}>{quickActions}</View> : null}
+
+      {/* Curved White Sheet Lip transitioning into Dashboard Content */}
+      <View style={[styles.sheetLip, { backgroundColor: c.background }]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    overflow: 'hidden',
-    marginTop: spacing.xs,
+  wrapper: {
+    marginHorizontal: -spacing.lg,
+    marginTop: -spacing.xs,
+    paddingTop: spacing.md + 2,
+    gap: spacing.sm + 2,
   },
-  topAccentBar: {
-    height: 3.5,
-    width: '100%',
-  },
-  body: {
-    padding: spacing.md + 2,
-    gap: spacing.sm + 4,
-  },
-  headerRow: {
-    gap: spacing.sm + 4,
-  },
-  headerRowWide: {
+  topRow: {
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    flexWrap: 'wrap',
   },
-  titleBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  eyebrowRow: {
+  brandCluster: {
     ...flexRow,
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.sm + 2,
+    flex: 1,
+    minWidth: 180,
   },
-  liveDot: {
-    width: 7,
-    height: 7,
+  brandCircle: {
+    width: 36,
+    height: 36,
     borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
-  eyebrow: {
-    fontFamily: fonts.bold,
-    fontSize: 11,
-    letterSpacing: 0.2,
-    ...textStart,
+  titleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
   },
   title: {
     color: '#FFFFFF',
     fontFamily: fonts.extraBold,
-    fontSize: 21,
-    lineHeight: 28,
+    fontSize: 17,
+    lineHeight: 22,
     ...textStart,
   },
-  subtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 12.5,
-    lineHeight: 18,
-    opacity: 0.9,
+  eyebrow: {
+    fontFamily: fonts.medium,
+    fontSize: 11.5,
+    lineHeight: 16,
+    opacity: 0.88,
     ...textStart,
   },
-  controlsBlock: {
+  whiteCapsule: {
     ...flexRow,
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.xs + 2,
-  },
-  controlsBlockWide: {
-    justifyContent: 'flex-end',
-    flexShrink: 0,
-  },
-  metaChip: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: 5,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    gap: 8,
+    flexShrink: 0,
   },
-  metaText: {
-    fontFamily: fonts.medium,
+  capsuleTime: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 4,
+  },
+  capsuleTimeText: {
+    fontFamily: fonts.bold,
     fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
-  refreshBtn: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 7,
+  capsuleDivider: {
+    width: 1,
+    height: 14,
+  },
+  capsuleIconBtn: {
+    width: 24,
+    height: 24,
     borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  refreshBtnText: {
-    color: '#FFFFFF',
-    fontFamily: fonts.bold,
-    fontSize: 12,
-  },
-  badgesWrap: {
+  badgesRow: {
     ...flexRow,
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.xs + 2,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
   },
-  quickActionsWrap: {
+  quickActionsRow: {
     width: '100%',
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+  },
+  sheetLip: {
+    height: 16,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    marginTop: spacing.xs,
   },
 });

@@ -39,10 +39,13 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
         size={HEADER_CHROME.actionIconSize}
         color={selected ? c.primarySoftForeground : c.text}
       />
-      {badge ? (
-        <View style={[styles.badge, { backgroundColor: c.danger, borderColor: c.surfaceHeader }]}>
-          <AppText style={[styles.badgeText, { color: c.onPrimary }]}>
-            {badge > 99 ? '99+' : badge}
+      {typeof badge === 'number' && badge > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[styles.badge, { backgroundColor: c.danger, borderColor: c.surfaceHeader }]}
+        >
+          <AppText allowFontScaling={false} style={[styles.badgeText, { color: c.onPrimary }]}>
+            {badge > 99 ? '99+' : String(badge)}
           </AppText>
         </View>
       ) : null}
@@ -61,15 +64,23 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
-    top: -2,
-    end: -2,
-    minWidth: 16,
-    height: 16,
+    top: 2,
+    end: 2,
+    minWidth: 15,
+    height: 15,
     borderRadius: radius.pill,
     borderWidth: 1.5,
-    paddingHorizontal: 3,
+    paddingHorizontal: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fonts.bold, fontSize: 8, lineHeight: 10 },
+  badgeText: {
+    fontFamily: fonts.bold,
+    fontSize: 9,
+    lineHeight: 11,
+    writingDirection: 'ltr',
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    includeFontPadding: false,
+  },
 });

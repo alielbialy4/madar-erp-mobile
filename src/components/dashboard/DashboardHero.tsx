@@ -102,8 +102,8 @@ const styles = StyleSheet.create({
   wrapper: {
     marginHorizontal: -spacing.lg,
     marginTop: -spacing.sm,
-    paddingTop: spacing.md + 4,
-    gap: spacing.sm + 2,
+    paddingTop: spacing.xl + 4,
+    gap: spacing.md,
   },
   topRow: {
     ...flexRow,
@@ -196,10 +196,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   sheetLip: {
-    height: 18,
+    height: 20,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    marginTop: spacing.xs,
+    marginTop: spacing.sm + 4,
     marginBottom: -spacing.md,
   },
 });

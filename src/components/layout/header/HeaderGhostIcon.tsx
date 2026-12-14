@@ -50,7 +50,11 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
             },
           ]}
         >
-          <AppText allowFontScaling={false} style={styles.badgeText}>
+          <AppText
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={[styles.badgeText, badge > 99 && styles.badgeTextCompact]}
+          >
             {badge > 99 ? '99+' : String(badge)}
           </AppText>
         </View>
@@ -71,13 +75,13 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
-    top: -1,
-    end: -4,
-    minWidth: 15,
-    height: 15,
-    borderRadius: radius.pill,
+    top: 0,
+    end: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 999,
     borderWidth: 1.5,
-    paddingHorizontal: 3.5,
+    paddingHorizontal: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -90,5 +94,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
     includeFontPadding: false,
+  },
+  badgeTextCompact: {
+    fontSize: 7.5,
+    lineHeight: 9,
   },
 });

@@ -1,12 +1,13 @@
 import React from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { ListScreenLayout } from '@/components/layout';
-import { AppSectionHeader } from '@/components/ui';
-import { DenseRow, MadarSurface } from '@/components/madar';
-import { AppText as Text } from '@/components/ui/AppText';
-import { AppInlineAlert } from '@/components/feedback';
+import { Platform, ScrollView } from 'react-native';
+import { AppScreen } from '@/components/layout';
+import {
+  SettingsNavigationRow,
+  SettingsSection,
+  SettingsStatusBanner,
+  SettingsValueRow,
+} from '@/components/settings/SettingsPrimitives';
 import { useBranchPrintSummary } from '@/hooks/useBranchPrintSummary';
-import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -15,102 +16,118 @@ type Props = NativeStackScreenProps<MoreStackParamList, 'BranchPrintHub'>;
 
 export function BranchPrintHubScreen({ navigation, route }: Props) {
   const branchId = String(route.params?.id ?? '');
-  const c = useColors();
   const printSummary = useBranchPrintSummary(branchId);
-  const transportHint =
-    Platform.OS === 'ios'
-      ? 'على iOS: الشبكة (IP:9100) أو AirPrint. على ويندوز يستخدم الفرونت اسم طابعة النظام.'
-      : 'على أندرويد: الشبكة (IP:9100) أو بلوتوث. على ويندوز يستخدم الفرونت اسم طابعة النظام.';
 
-  const statusLine = printSummary.loading
-    ? 'جاري التحميل…'
-    : [
-        printSummary.hasDefaultReceipt
-          ? `إيصال: ${printSummary.defaultReceiptName}`
-          : '⚠ لم تُحدَّد طابعة إيصال',
-        printSummary.autoPrintReceipt ? 'طباعة تلقائية ✓' : 'طباعة يدوية',
-        printSummary.enableKitchenPrint ? 'مطبخ ✓' : 'مطبخ ✗',
-        `${printSummary.printerCount} طابعة جهاز`,
-      ].join(' · ');
+  const platformTransportBanner =
+    Platform.OS === 'web'
+      ? {
+          title: 'الطباعة عبر متصفح الويب',
+          message:
+            'تُحفظ إعدادات الفاتورة وتوجيه المطبخ على السيرفر لجميع الأجهزة. الطباعة المباشرة عبر الشبكة (IP) أو البلوتوث تتطلب تطبيق الجوال الأصلي (iOS أو Android).',
+        }
+      : Platform.OS === 'ios'
+        ? {
+            title: 'خيارات الطباعة على iOS',
+            message: 'يدعم هذا الجهاز طابعات الشبكة الحرارية (IP:9100) وAirPrint لطابعات النظام.',
+          }
+        : {
+            title: 'خيارات الطباعة على Android',
+            message: 'يدعم هذا الجهاز طابعات الشبكة الحرارية (IP:9100) وطابعات البلوتوث المقترنة.',
+          };
 
   return (
-    <ListScreenLayout
-      title="الطباعة"
-      subtitle={printSummary.branchName ?? branchId}
+    <AppScreen
+      title="الطباعة والإيصالات"
+      subtitle={printSummary.branchName ?? ''}
       onBack={navigation.goBack}
-      hero={{
-        eyebrow: 'إعدادات الفرع',
-        title: 'الطباعة والإيصالات',
-        subtitle: statusLine,
-        compact: true,
-      }}
     >
-      <ScrollView contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.xl }}>
-        <AppInlineAlert tone="info" message={transportHint} />
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}>
+        <SettingsStatusBanner
+          title={platformTransportBanner.title}
+          message={platformTransportBanner.message}
+          tone="info"
+        />
+
         {printSummary.useServerKitchenQueue ? (
-          <AppInlineAlert
+          <SettingsStatusBanner
+            title="طابور طباعة السيرفر مفعّل"
+            message="تُرسل تذاكر المطبخ عبر السيرفر ولن تُطبع محلياً من هذا الجهاز. يمكنك تعديل ذلك من إعدادات الإيصال والسلوك."
             tone="warning"
-            message="طابور طباعة السيرفر مفعّل — الموبايل لن يطبع تذاكر مطبخ محلياً. عطّله هنا إذا تستخدم IP على الجهاز."
           />
         ) : null}
-        <View
-          style={{
-            gap: spacing.xs,
-            padding: spacing.md,
-            borderRadius: 12,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: c.borderSubtle,
-            backgroundColor: c.surfaceMuted,
-          }}
+
+        <SettingsSection
+          title="حالة الطباعة في هذا الفرع"
+          icon="fact-check"
+          badge={printSummary.hasDefaultReceipt ? 'طابعة محددة' : 'بحاجة لإعداد'}
+          badgeTone={printSummary.hasDefaultReceipt ? 'success' : 'warning'}
         >
-          <Text style={{ color: c.text, fontWeight: '600' }}>قائمة التحقق على هذا الجهاز</Text>
-          <Text style={{ color: printSummary.hasDefaultReceipt ? c.success : c.warning }}>
-            {printSummary.hasDefaultReceipt ? '✓' : '○'} ملف كاشير (IP) + اختياره في إعدادات الإيصال
-          </Text>
-          <Text style={{ color: printSummary.enableKitchenPrint ? c.text : c.textMuted }}>
-            {printSummary.enableKitchenPrint ? '✓' : '○'} ملفات مطبخ محلية + ربط سجلات السيرفر
-          </Text>
-          <Text style={{ color: printSummary.autoPrintReceipt ? c.success : c.textMuted }}>
-            {printSummary.autoPrintReceipt ? '✓' : '○'} طباعة إيصال تلقائياً بعد البيع
-          </Text>
-          <Text style={{ color: c.textMuted }}>○ توجيه المطبخ (تصنيف/منتج → طابعة)</Text>
-        </View>
-        <AppSectionHeader title="مثل تبويب الطباعة في الويب" />
-        <MadarSurface padded={false}>
-          <DenseRow
-            primary="إعدادات الإيصال والسلوك"
-            secondary="طباعة تلقائية، محتوى الإيصال، أحجام الخط"
-            onPress={() => navigation.navigate('BranchPrintSettings', { id: branchId })}
-            showDivider
+          <SettingsValueRow
+            label="طابعة الإيصال الافتراضية"
+            value={
+              printSummary.hasDefaultReceipt
+                ? (printSummary.defaultReceiptName ?? 'محددة')
+                : 'غير محددة'
+            }
+            tone={printSummary.hasDefaultReceipt ? 'success' : 'warning'}
           />
-          <DenseRow
-            primary="طابعات هذا الجهاز"
-            secondary={`${printSummary.printerCount} ملف · شبكة · بلوتوث · AirPrint`}
-            onPress={() => navigation.navigate('PrinterProfiles', { branchId })}
-            showDivider
+          <SettingsValueRow
+            label="الطباعة التلقائية بعد البيع"
+            value={printSummary.autoPrintReceipt ? 'مفعّلة' : 'يدوية'}
+            tone={printSummary.autoPrintReceipt ? 'success' : 'neutral'}
           />
-          <DenseRow
-            primary="طابعات المطبخ (السيرفر)"
-            secondary="سجلات المطبخ على السيرفر + ربط بالجهاز"
-            onPress={() => navigation.navigate('BranchKitchenPrinters', { branchId })}
-            showDivider
+          <SettingsValueRow
+            label="طباعة تذاكر المطبخ"
+            value={printSummary.enableKitchenPrint ? 'مفعّلة' : 'معطّلة'}
+            tone={printSummary.enableKitchenPrint ? 'success' : 'neutral'}
           />
-          <DenseRow
-            primary="توجيه المطبخ"
-            secondary="تصنيفات · منتجات · محطات · طابعات"
-            onPress={() => navigation.navigate('BranchKitchenRouting', { branchId })}
-            showDivider
-          />
-          <DenseRow
-            primary="تشخيص الطباعة"
-            secondary="اختبار اتصال وقائمة انتظار"
-            onPress={() => navigation.navigate('PrinterDiagnostics', { branchId })}
+          <SettingsValueRow
+            label="طابعات هذا الجهاز"
+            value={`${printSummary.printerCount} طابعة`}
             showDivider={false}
           />
-        </MadarSurface>
+        </SettingsSection>
+
+        <SettingsSection
+          title="إعدادات الطباعة والتوجيه"
+          description="تحكّم في شكل الفاتورة، طابعات الكاشير، وطابعات المطبخ"
+          icon="print"
+        >
+          <SettingsNavigationRow
+            title="تصميم الإيصال وسلوك الطباعة"
+            subtitle="الشعار، التذييل، أحجام الخط، والطباعة التلقائية"
+            icon="receipt-long"
+            iconTone="accent"
+            onPress={() => navigation.navigate('BranchPrintSettings', { id: branchId })}
+          />
+          <SettingsNavigationRow
+            title="طابعات هذا الجهاز"
+            subtitle={
+              Platform.OS === 'web'
+                ? 'إدارة ملفات الطابعات (التنفيذ الفعلي على أجهزة iOS/Android)'
+                : `${printSummary.printerCount} طابعة مسجلة`
+            }
+            icon="devices"
+            iconTone="info"
+            onPress={() => navigation.navigate('PrinterProfiles', { branchId })}
+          />
+          <SettingsNavigationRow
+            title="طابعات المطبخ"
+            subtitle="إدارة طابعات المطبخ المسجلة للفرع"
+            icon="restaurant"
+            iconTone="neutral"
+            onPress={() => navigation.navigate('BranchKitchenPrinters', { branchId })}
+          />
+          <SettingsNavigationRow
+            title="توجيه أصناف المطبخ"
+            subtitle="تحديد طابعة أو محطة المطبخ لكل تصنيف أو صنف"
+            icon="alt-route"
+            iconTone="neutral"
+            onPress={() => navigation.navigate('BranchKitchenRouting', { branchId })}
+            showDivider={false}
+          />
+        </SettingsSection>
       </ScrollView>
-    </ListScreenLayout>
+    </AppScreen>
   );
 }
-
-

@@ -103,6 +103,7 @@ export async function enqueueOfflinePrintJobs(
 export async function saveOfflinePosOrder(input: {
   payload: SalePayload;
   branchId: string;
+  tenantSlug?: string | null;
   shiftId?: string | null;
   cashierId?: number | null;
   coupon?: Coupon | null;
@@ -125,6 +126,7 @@ export async function saveOfflinePosOrder(input: {
   const order = await addPendingOrder({
     payload: input.payload,
     branchId: input.branchId,
+    tenantSlug: input.tenantSlug,
     shiftId: input.shiftId,
     cashierId: input.cashierId,
     coupon: input.coupon,

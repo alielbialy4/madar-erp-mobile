@@ -4,6 +4,10 @@
  */
 import { storageGetArray, storageSet } from '@/services/storage/async';
 import { storageKeys } from '@/services/storage/keys';
+import {
+  recordMatchesOfflineOwner,
+  stampOfflineOwnerFields,
+} from '@/services/offline/offlineOwnership';
 import { createUuid } from '@/utils/uuid';
 import type { PendingTakeawayDraftPayload } from '@/api/pendingTakeaway';
 
@@ -32,6 +36,8 @@ export type PendingTakeawayJournalOrder = {
   clientUuid: string;
   branchId: string;
   tenantId: string | null;
+  tenant_slug?: string | null;
+  user_id?: number | null;
   origin: 'local' | 'server';
   saleId: number | null;
   cartRevision: number | null;
@@ -85,13 +91,18 @@ export function unsyncedJournalOps(order: PendingTakeawayJournalOrder): PendingT
 }
 
 export async function listPendingTakeawayJournalOrders(branchId?: string | null): Promise<PendingTakeawayJournalOrder[]> {
-  const rows = await readAll();
+  const rows = (await readAll()).filter((row) =>
+    recordMatchesOfflineOwner({
+      tenant_slug: row.tenant_slug ?? row.tenantId,
+      user_id: row.user_id,
+    }),
+  );
   if (!branchId) return rows;
   return rows.filter((row) => row.branchId === branchId);
 }
 
 export async function getPendingTakeawayJournalOrder(clientUuid: string): Promise<PendingTakeawayJournalOrder | null> {
-  const rows = await readAll();
+  const rows = await listPendingTakeawayJournalOrders();
   return rows.find((row) => row.clientUuid === clientUuid) ?? null;
 }
 
@@ -110,10 +121,13 @@ export async function ensurePendingTakeawayJournalOrder(input: {
   const rows = await readAll();
   const existing = rows.find((row) => row.clientUuid === input.clientUuid);
   if (existing) return existing;
+  const owner = stampOfflineOwnerFields({ tenantSlug: input.tenantId ?? null });
   const created: PendingTakeawayJournalOrder = {
     clientUuid: input.clientUuid,
     branchId: input.branchId,
-    tenantId: input.tenantId ?? null,
+    tenantId: input.tenantId ?? owner.tenant_slug ?? null,
+    tenant_slug: owner.tenant_slug,
+    user_id: owner.user_id,
     origin: input.origin ?? 'local',
     saleId: input.saleId ?? null,
     cartRevision: null,

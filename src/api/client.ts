@@ -2,6 +2,10 @@ import { create, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { env } from '@/config/env';
 import type { ApiEnvelope, AuthSession, Branch } from '@/types/api';
 import { secureGet, storageGet, storageKeys } from '@/services/storage';
+import {
+  registerBackendReachabilityProbe,
+  useNetworkStore,
+} from '@/store/networkStore';
 
 type UnauthorizedHandler = () => Promise<void> | void;
 
@@ -19,6 +23,20 @@ export const apiClient = create({
     'Content-Type': 'application/json',
     'Accept-Language': 'ar',
   },
+});
+
+registerBackendReachabilityProbe(async () => {
+  try {
+    await apiClient.request({
+      url: '/ping',
+      method: 'HEAD',
+      timeout: 3500,
+      validateStatus: (status) => status >= 200 && status < 500,
+    });
+    return true;
+  } catch (err) {
+    return Boolean((err as AxiosError | undefined)?.response);
+  }
 });
 
 async function getTenantSlug(session?: AuthSession | null): Promise<string | null> {
@@ -49,9 +67,24 @@ apiClient.interceptors.request.use(async (config) => {
 });
 
 let permissionsRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let unauthorizedInFlight: Promise<void> | null = null;
+
+export function cancelPendingPermissionRefresh(): void {
+  if (permissionsRefreshTimer) {
+    clearTimeout(permissionsRefreshTimer);
+    permissionsRefreshTimer = null;
+  }
+}
+
+function isAuthLifecycleUrl(url?: string): boolean {
+  if (!url) return false;
+  const clean = url.split('?')[0] ?? '';
+  return /\/auth\/(login|mobile-login|logout)$/.test(clean);
+}
 
 apiClient.interceptors.response.use(
   (response) => {
+    useNetworkStore.getState().reportBackendReachable();
     const reqUrl = String(response.config?.url ?? '');
     if (reqUrl.includes('/auth/me') || reqUrl.includes('/auth/login')) {
       return response;
@@ -77,8 +110,24 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: AxiosError<ApiEnvelope>) => {
-    if (error.response?.status === 401 && unauthorizedHandler) {
-      await unauthorizedHandler();
+    const code = String(error.code ?? '').toUpperCase();
+    const canceled = code === 'ERR_CANCELED' || error.name === 'CanceledError' || error.name === 'AbortError';
+    if (error.response) {
+      useNetworkStore.getState().reportBackendReachable();
+    } else if (!canceled) {
+      useNetworkStore.getState().reportBackendUnreachable();
+    }
+    if (
+      error.response?.status === 401 &&
+      unauthorizedHandler &&
+      !isAuthLifecycleUrl(error.config?.url)
+    ) {
+      if (!unauthorizedInFlight) {
+        unauthorizedInFlight = Promise.resolve(unauthorizedHandler()).finally(() => {
+          unauthorizedInFlight = null;
+        });
+      }
+      await unauthorizedInFlight;
     }
     return Promise.reject(error);
   },

@@ -6,7 +6,7 @@ import {
   getOrdersForSync,
   markOrderSynced,
   markOrdersSyncing,
-  removePendingOrders,
+  quarantinePendingOrder,
   resetOrdersToPending,
   resetSyncingOrdersToPending,
   toApiOfflineOrder,
@@ -14,6 +14,7 @@ import {
 import { getOfflineQueue, markOfflineMutationFailed, removeOfflineMutations } from '@/services/offline/queue';
 import { apiClient } from '@/api/client';
 import { printEngine } from '@/services/printing/printEngine';
+import { normalizeApiError } from '@/utils/errors';
 import type { OfflinePosOrderRecord } from '@/types/offline';
 
 let syncing = false;
@@ -33,15 +34,14 @@ function getOpenShiftId(): string | null | undefined {
 }
 
 function reloadPosCatalog(): void {
+  if (!useBranchStore.getState().activeBranch?.id) return;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  void require('@/store/posStore').usePosStore.getState().loadCatalog();
+  void require('@/store/posStore').usePosStore.getState().loadCatalog({ silent: true });
 }
 
 export function canSync(): { ok: boolean; reason?: string } {
   const token = getAuthToken();
-  const branch = useBranchStore.getState().activeBranch;
   if (!token) return { ok: false, reason: 'لا يوجد جلسة دخول' };
-  if (!branch?.id) return { ok: false, reason: 'يجب اختيار فرع' };
   return { ok: true };
 }
 
@@ -64,49 +64,51 @@ export async function syncOfflineMutations(): Promise<SyncResult> {
       });
       done.add(item.id);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'فشل المزامنة';
-      errors.push(`${item.url}: ${message}`);
-      await markOfflineMutationFailed(item.id, message);
+      const normalized = normalizeApiError(err);
+      errors.push(`${item.url}: ${normalized.message}`);
+      if (normalized.category === 'auth') {
+        break;
+      }
+      await markOfflineMutationFailed(item.id, normalized.message);
     }
   }
   await removeOfflineMutations(done);
   return { pushed: done.size, errors };
 }
 
-export async function syncPendingPosOrders(): Promise<SyncResult> {
+export async function syncPendingPosOrders(options?: { ignoreBackoff?: boolean }): Promise<SyncResult> {
   const guard = canSync();
   if (!guard.ok) return { pushed: 0, errors: [], skipped: true };
 
   try {
     await resetSyncingOrdersToPending();
 
-    const rawOrders = (await getOrdersForSync()).filter((o) => o.status === 'pending' || o.status === 'failed');
+    const rawOrders = await getOrdersForSync({ ignoreBackoff: options?.ignoreBackoff });
     if (!rawOrders.length) return { pushed: 0, errors: [] };
 
     const errors: string[] = [];
     let pushed = 0;
-    const dropBroken = new Set<string>();
     const toSend: OfflinePosOrderRecord[] = [];
 
     for (const raw of rawOrders) {
       const fixed = coercePendingOrderForSync(raw);
       if (!fixed) {
-        const id = raw.client_uuid || raw.client_order_id;
-        if (id) dropBroken.add(id);
-        errors.push(`${id || '—'}: طلب بدون بنود — تُزال من المزامنة المحلية`);
+        const id = raw.client_order_id || raw.client_uuid;
+        const msg = 'طلب محلي بدون بنود صالحة — تم إيقافه للمراجعة';
+        if (id) {
+          await quarantinePendingOrder(id, msg, 'invalid_offline_items');
+        }
+        errors.push(`${id || '—'}: ${msg}`);
         continue;
       }
       const branchId = String(fixed.branch_id || '').trim();
       if (!branchId) {
-        errors.push(`${fixed.client_uuid}: طلب بدون فرع — لا يمكن مزامنته بأمان`);
-        await failPendingOrder(fixed.client_order_id, 'Missing branch_id');
+        const msg = 'طلب بدون فرع — لا يمكن مزامنته بأمان';
+        errors.push(`${fixed.client_uuid}: ${msg}`);
+        await quarantinePendingOrder(fixed.client_order_id, msg, 'missing_branch_id');
         continue;
       }
       toSend.push(fixed);
-    }
-
-    if (dropBroken.size > 0) {
-      await removePendingOrders(dropBroken);
     }
 
     if (!toSend.length) {
@@ -145,16 +147,17 @@ export async function syncPendingPosOrders(): Promise<SyncResult> {
             done.add(row.client_uuid);
             pushed += 1;
             await markOrderSynced(row.client_uuid, row.sale_id, row.invoice_number ?? null);
-          } else if (row.status === 'error') {
+          } else if (row.status === 'conflict' || row.status === 'error') {
             const msg = row.message ?? 'فشل مزامنة الطلب';
+            const errorCode = row.code ?? (row.status === 'conflict' ? 'conflict' : 'server_rejected');
             errors.push(`${row.client_uuid}: ${msg}`);
             failed.add(row.client_uuid);
-            await failPendingOrder(row.client_uuid, msg);
+            await quarantinePendingOrder(row.client_uuid, msg, errorCode);
           } else if (row.client_uuid) {
             const msg = `استجابة غير متوقعة من الخادم (${row.status ?? 'unknown'})`;
             errors.push(`${row.client_uuid}: ${msg}`);
             failed.add(row.client_uuid);
-            await failPendingOrder(row.client_uuid, msg);
+            await failPendingOrder(row.client_uuid, msg, { scheduleBackoff: true });
           }
         }
 
@@ -164,17 +167,41 @@ export async function syncPendingPosOrders(): Promise<SyncResult> {
           errors.push(...unhandled.map((id) => `${id}: ${msg}`));
           await resetOrdersToPending(unhandled, msg);
         }
-
-        await removePendingOrders(done);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'فشل مزامنة طلبات نقطة البيع';
-        errors.push(message);
-        await resetOrdersToPending(clientIds, message);
+        const normalized = normalizeApiError(err);
+        errors.push(normalized.message);
+        if (normalized.category === 'auth') {
+          await resetOrdersToPending(clientIds, normalized.message);
+          break;
+        }
+        if (
+          normalized.category === 'validation' ||
+          normalized.category === 'conflict' ||
+          normalized.category === 'client'
+        ) {
+          await Promise.all(
+            clientIds.map((id) =>
+              quarantinePendingOrder(id, normalized.message, normalized.code ?? normalized.category),
+            ),
+          );
+        } else {
+          await Promise.all(
+            clientIds.map((id) =>
+              failPendingOrder(id, normalized.message, {
+                errorCode: normalized.code,
+                scheduleBackoff: true,
+              }),
+            ),
+          );
+        }
       }
     }
 
     if (pushed > 0) {
       reloadPosCatalog();
+      void import('@/services/cache/domainInvalidation').then(({ emitDomainInvalidation }) =>
+        emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers'),
+      );
     }
 
     return { pushed, errors };
@@ -182,12 +209,12 @@ export async function syncPendingPosOrders(): Promise<SyncResult> {
     if (__DEV__) {
       console.error('[sync] syncPendingPosOrders failed', err instanceof Error ? err.stack : err);
     }
-    const message = err instanceof Error ? err.message : 'فشل مزامنة طلبات نقطة البيع';
-    return { pushed: 0, errors: [message] };
+    const normalized = normalizeApiError(err);
+    return { pushed: 0, errors: [normalized.message] };
   }
 }
 
-export async function syncAll(): Promise<SyncResult> {
+export async function syncAll(options?: { ignoreBackoff?: boolean }): Promise<SyncResult> {
   if (syncing) return { pushed: 0, errors: [], skipped: true };
   const guard = canSync();
   if (!guard.ok) return { pushed: 0, errors: guard.reason ? [guard.reason] : [], skipped: true };
@@ -198,8 +225,8 @@ export async function syncAll(): Promise<SyncResult> {
     const branchId = useBranchStore.getState().activeBranch?.id ?? null;
     const [mutations, pos, takeaway] = await Promise.all([
       syncOfflineMutations(),
-      syncPendingPosOrders(),
-      flushPendingTakeawayJournal(branchId),
+      syncPendingPosOrders({ ignoreBackoff: options?.ignoreBackoff }),
+      branchId ? flushPendingTakeawayJournal(branchId) : Promise.resolve({ flushed: 0, errors: [], conflicts: 0 }),
     ]);
     void printEngine.processPendingQueue();
     const result = {

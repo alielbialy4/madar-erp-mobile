@@ -69,7 +69,7 @@ type PosState = {
   catalogSettings: Record<string, unknown>;
   openShiftId: string | null;
   defaultWarehouseId: string | null;
-  loadCatalog: () => Promise<void>;
+  loadCatalog: (opts?: { silent?: boolean }) => Promise<void>;
   addProduct: (
     product: Product,
     selectedOptions?: CartLineSelectedOption[],
@@ -77,6 +77,7 @@ type PosState = {
     unitId?: number | null,
   ) => void;
   updateQuantity: (lineKey: string, delta: number) => void;
+  updateLineNotes: (lineKey: string, notes: string) => void;
   removeLine: (lineKey: string) => void;
   clearCart: () => void;
   setCustomer: (customer: Customer | null) => void;
@@ -235,7 +236,7 @@ function applyCatalogToState(catalog: import('@/types/api').PosCatalog, lastSync
     coupons: catalog.coupons ?? [],
     promotions: (catalog.promotions ?? []) as CatalogPromotion[],
     deliveryZones: catalog.delivery_zones ?? [],
-    salesChannels: (catalog.sales_channels ?? []).filter((channel) => channel?.is_active !== false),
+    salesChannels: (Array.isArray(catalog.sales_channels) ? catalog.sales_channels : []).filter((channel) => channel?.is_active !== false),
     financialAccounts: catalog.financial_accounts ?? [],
     catalogSettings: resolvePosCatalogSettings(catalog),
     openShiftId: catalog.open_shift?.id ? String(catalog.open_shift.id) : null,
@@ -278,8 +279,8 @@ export const usePosStore = create<PosState>((set, get) => ({
   openShiftId: null,
   defaultWarehouseId: null,
 
-  loadCatalog: async () => {
-    set({ loading: true, error: null });
+  loadCatalog: async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) set({ loading: true, error: null });
     const branchId = useBranchStore.getState().activeBranch?.id;
     const request = catalogScopeRequests.begin(branchId);
     const isCurrentScope = () => catalogScopeRequests.isCurrent(
@@ -410,6 +411,15 @@ export const usePosStore = create<PosState>((set, get) => ({
       cart: state.cart
         .map((line) => (cartLineKey(line) === lineKey ? { ...line, quantity: Math.max(0, line.quantity + delta) } : line))
         .filter((line) => line.quantity > 0),
+    }));
+  },
+
+  updateLineNotes: (lineKey, notes) => {
+    const trimmed = notes.trim();
+    set((state) => ({
+      cart: state.cart.map((line) =>
+        cartLineKey(line) === lineKey ? { ...line, notes: trimmed ? notes : undefined } : line,
+      ),
     }));
   },
 
@@ -698,11 +708,13 @@ export const usePosStore = create<PosState>((set, get) => ({
         };
       }
       try {
-        const user = useAuthStore.getState().user;
+        const authState = useAuthStore.getState();
+        const user = authState.user;
         const branch = useBranchStore.getState().activeBranch;
         await saveOfflinePosOrder({
           payload,
           branchId,
+          tenantSlug: authState.tenantSlug ?? null,
           shiftId,
           cashierId: user?.id ?? null,
           coupon: get().appliedCoupon?.coupon ?? null,
@@ -739,6 +751,8 @@ export const usePosStore = create<PosState>((set, get) => ({
         const settleRes = await diningAPI.settleOrder(settleTable.tableId, {
           client_op_id: clientUuid,
           price_defining_options_version: 1,
+          pos_register_id: payload.pos_register_id,
+          register_session_id: payload.register_session_id,
           payment_type: payload.payment_type,
           paid: salePaid,
           ...(payload.payment_type === 'cash'
@@ -818,7 +832,11 @@ export const usePosStore = create<PosState>((set, get) => ({
           };
           get().clearCart();
           schedulePostCheckoutPrint(printInput, extras?.onPrintComplete);
+          void import('@/services/cache/domainInvalidation').then(({ emitDomainInvalidation }) =>
+            emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers'),
+          );
           void triggerBackgroundSync();
+          void get().loadCatalog({ silent: true });
           return {
             ok: true,
             message: settleRes.message || 'تم تحصيل طلب الطاولة بنجاح',
@@ -892,7 +910,11 @@ export const usePosStore = create<PosState>((set, get) => ({
         };
         get().clearCart();
         schedulePostCheckoutPrint(printInput, extras?.onPrintComplete);
+        void import('@/services/cache/domainInvalidation').then(({ emitDomainInvalidation }) =>
+          emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers'),
+        );
         void triggerBackgroundSync();
+        void get().loadCatalog({ silent: true });
         return {
           ok: true,
           message: response.message || 'تمت عملية البيع بنجاح',
@@ -901,6 +923,53 @@ export const usePosStore = create<PosState>((set, get) => ({
       }
       return { ok: false, message: response.message || 'لا يمكن تنفيذ هذه العملية حالياً' };
     } catch (error) {
+      const axiosLike = error as { response?: unknown; code?: string; name?: string };
+      const isCanceled =
+        String(axiosLike?.code ?? '').toUpperCase() === 'ERR_CANCELED' ||
+        axiosLike?.name === 'CanceledError' ||
+        axiosLike?.name === 'AbortError';
+      const isNetworkDrop = Boolean(
+        error && typeof error === 'object' && !axiosLike.response && !isCanceled,
+      );
+      if (
+        isNetworkDrop &&
+        !extras?.diningTableId &&
+        paymentType !== 'layaway' &&
+        !(loyaltyPoints > 0 || extras?.giftCard)
+      ) {
+        try {
+          const authState = useAuthStore.getState();
+          const user = authState.user;
+          const branch = useBranchStore.getState().activeBranch;
+          await saveOfflinePosOrder({
+            payload,
+            branchId,
+            tenantSlug: authState.tenantSlug ?? null,
+            shiftId,
+            cashierId: user?.id ?? null,
+            coupon: get().appliedCoupon?.coupon ?? null,
+            couponDiscount: get().appliedCoupon?.discount,
+            cartLines: cart,
+            products: get().products.map((p) => ({
+              id: p.id,
+              name: p.name,
+              category_id: p.category_id ?? null,
+            })),
+            branchName: branch?.name,
+            cashierName: user?.name,
+            catalogSettings: get().catalogSettings,
+            priceDefiningOptionsVersion,
+          });
+          await get().refreshPendingOrders();
+          get().clearCart();
+          return { ok: false, queued: true, message: OFFLINE_SAVE_MESSAGE };
+        } catch (offlineErr) {
+          return {
+            ok: false,
+            message: offlineErr instanceof Error ? offlineErr.message : normalizeApiError(error).message,
+          };
+        }
+      }
       return { ok: false, message: normalizeApiError(error).message };
     }
   },

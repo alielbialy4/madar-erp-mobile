@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import type { AuthSession, User } from '@/types/api';
 import { authAPI } from '@/api/auth';
 import { tenantAPI } from '@/api/tenant';
-import { setUnauthorizedHandler } from '@/api/client';
+import { cancelPendingPermissionRefresh, setUnauthorizedHandler } from '@/api/client';
 import { secureGet, secureSet, storageKeys, storageSet } from '@/services/storage';
 import { clearLocalSessionData } from '@/services/session/clearLocalSessionData';
+import { setActiveOfflineOwner } from '@/services/offline/offlineOwnership';
 import { normalizeApiError } from '@/utils/errors';
 import { useBranchStore } from './branchStore';
 import { useThemeStore } from './themeStore';
@@ -48,6 +49,10 @@ async function refreshTenantThemeColor(): Promise<void> {
     // Theme color is cosmetic; auth/bootstrap should never fail because it cannot load.
   }
 }
+
+setActiveOfflineOwner(null);
+
+let clearSessionInFlight: Promise<void> | null = null;
 
 export const useAuthStore = create<AuthState>((set, get) => {
   setUnauthorizedHandler(async () => {
@@ -99,8 +104,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
         if (!token || !user) throw new Error(response.message || 'تعذر تسجيل الدخول');
         const session: AuthSession = { token, user, tenant_slug: slug || undefined };
         await persistSession(session);
-        set({ token, user, tenantSlug: slug || null, loading: false });
+        set({ token, user, tenantSlug: slug || null, loading: false, bootstrapping: true });
         await useBranchStore.getState().bootstrap(user);
+        set({ bootstrapping: false });
+        void import('./posStore').then(({ usePosStore }) => usePosStore.getState().refreshPendingOrders());
         void refreshTenantThemeColor();
         return true;
       } catch (error) {
@@ -114,10 +121,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
       const token = get().token;
       if (!token) return;
       const response = await authAPI.me();
+      if (get().token !== token) return;
       const user = response.data?.user;
       if (user) {
         const session: AuthSession = { token, user, tenant_slug: get().tenantSlug ?? undefined };
         await persistSession(session);
+        if (get().token !== token) return;
         set({ user, bootstrapping: false });
         await useBranchStore.getState().bootstrap(user);
       } else {
@@ -137,8 +146,28 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     clearLocalSession: async () => {
-      await clearLocalSessionData();
-      set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
+      if (!clearSessionInFlight) {
+        clearSessionInFlight = (async () => {
+          cancelPendingPermissionRefresh();
+          setActiveOfflineOwner(null);
+          await clearLocalSessionData();
+          set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
+        })().finally(() => {
+          clearSessionInFlight = null;
+        });
+      }
+      await clearSessionInFlight;
     },
   };
+});
+
+useAuthStore.subscribe((state) => {
+  if (state.token && state.user) {
+    setActiveOfflineOwner({
+      tenantSlug: state.tenantSlug,
+      userId: state.user.id,
+    });
+  } else {
+    setActiveOfflineOwner(null);
+  }
 });

@@ -1,10 +1,16 @@
 import { storageGet, storageKeys, storageSet } from '@/services/storage';
+import {
+  recordMatchesOfflineOwner,
+  stampOfflineOwnerFields,
+} from '@/services/offline/offlineOwnership';
 import { createUuid } from '@/utils/uuid';
 
 export type OfflineMutation = {
   id: string;
   client_uuid: string;
   idempotency_key: string;
+  tenant_slug?: string | null;
+  user_id?: number | null;
   url: string;
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   payload?: unknown;
@@ -15,14 +21,22 @@ export type OfflineMutation = {
   last_error?: string | null;
 };
 
-export async function getOfflineQueue(): Promise<OfflineMutation[]> {
+async function readAllOfflineMutations(): Promise<OfflineMutation[]> {
   return (await storageGet<OfflineMutation[]>(storageKeys.offlineQueue)) ?? [];
 }
 
+export async function getOfflineQueue(): Promise<OfflineMutation[]> {
+  const all = await readAllOfflineMutations();
+  return all.filter((item) => recordMatchesOfflineOwner(item));
+}
+
 export async function enqueueOfflineMutation(input: Omit<OfflineMutation, 'id' | 'client_uuid' | 'idempotency_key' | 'created_at_local' | 'retry_count' | 'status'>): Promise<OfflineMutation> {
-  const queue = await getOfflineQueue();
+  const queue = await readAllOfflineMutations();
+  const owner = stampOfflineOwnerFields({ tenantSlug: input.tenant_slug, userId: input.user_id });
   const row: OfflineMutation = {
     ...input,
+    tenant_slug: owner.tenant_slug,
+    user_id: owner.user_id,
     id: createUuid(),
     client_uuid: createUuid(),
     idempotency_key: createUuid(),
@@ -35,19 +49,20 @@ export async function enqueueOfflineMutation(input: Omit<OfflineMutation, 'id' |
 }
 
 export async function removeOfflineMutations(ids: Set<string>): Promise<void> {
-  const queue = await getOfflineQueue();
+  const queue = await readAllOfflineMutations();
   await storageSet(storageKeys.offlineQueue, queue.filter((item) => !ids.has(item.id)));
 }
 
 export async function markOfflineMutationFailed(id: string, message: string): Promise<void> {
-  const queue = await getOfflineQueue();
+  const queue = await readAllOfflineMutations();
   await storageSet(storageKeys.offlineQueue, queue.map((item) => item.id === id ? { ...item, retry_count: item.retry_count + 1, status: 'failed', last_error: message } : item));
 }
 
 export async function requeueOfflineMutations(ids?: Set<string>): Promise<number> {
-  const queue = await getOfflineQueue();
+  const queue = await readAllOfflineMutations();
   let count = 0;
   const next = queue.map((item) => {
+    if (!recordMatchesOfflineOwner(item)) return item;
     if (item.status !== 'failed') return item;
     if (ids && !ids.has(item.id)) return item;
     count += 1;

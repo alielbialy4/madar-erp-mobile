@@ -15,12 +15,26 @@ import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useTu } from '@/i18n/useTu';
+import { hasPermission } from '@/utils/permissions';
 
 export function SettingsScreen({ navigation }: { navigation: any }) {
   const tx = useTu();
   const c = useColors();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const activeBranch = useBranchStore((state) => state.activeBranch);
+  const viewMode = useBranchStore((state) => state.viewMode);
+  const canUsers = hasPermission(user, ['manage_users', 'view_users', 'access_admin_routes']);
+  const canBranches = hasPermission(user, ['manage_branches', 'view_branches', 'access_admin_routes']);
+  const canAdmin = hasPermission(user, ['access_admin_routes']);
+  const canCoupons = hasPermission(user, ['manage_coupons', 'access_admin_routes']);
+  const canPromotions = hasPermission(user, ['manage_promotions', 'access_admin_routes']);
+  const hasAdminRows =
+    canUsers ||
+    (canBranches && (viewMode === 'global' || Boolean(activeBranch?.id))) ||
+    (canAdmin && viewMode === 'global') ||
+    canCoupons ||
+    canPromotions;
   const [branchMode, setBranchMode] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [editingPassword, setEditingPassword] = useState(false);
@@ -172,19 +186,43 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           </MadarSurface>
         </View>
 
-        <View style={{ gap: spacing.sm }}>
-          <AppSectionHeader title={tx('الإدارة')} />
-          <MadarSurface padded={false}>
-            <DenseRow primary={tx('المستخدمون')} secondary={tx('إدارة الحسابات والأدوار')} onPress={() => navigation.navigate('Users')} showDivider />
-            <DenseRow primary={tx('الفروع')} secondary={tx('إعدادات POS والضريبة لكل فرع')} onPress={() => navigation.navigate('BranchesList')} showDivider />
-            <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('قراءة بيانات الشركة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
-            <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
-            <DenseRow primary={tx('النسخ الاحتياطي')} secondary={tx('ويب فقط — سبب التعطيل')} onPress={() => navigation.navigate('BackupInfo')} showDivider />
-            <DenseRow primary={tx('الكوبونات')} onPress={() => navigation.navigate('Coupons')} showDivider />
-            <DenseRow primary={tx('العروض')} onPress={() => navigation.navigate('Promotions')} showDivider />
-            <DenseRow primary={tx('بطاقات الهدايا')} onPress={() => navigation.navigate('GiftCards')} showDivider={false} />
-          </MadarSurface>
-        </View>
+        {hasAdminRows ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppSectionHeader title={tx('الإدارة')} />
+            <MadarSurface padded={false}>
+              {canUsers ? (
+                <DenseRow primary={tx('المستخدمون')} secondary={tx('إدارة الحسابات والأدوار')} onPress={() => navigation.navigate('Users')} showDivider />
+              ) : null}
+              {canBranches && (viewMode === 'global' || activeBranch?.id) ? (
+                <DenseRow
+                  primary={viewMode === 'global' ? tx('الفروع') : tx('إعدادات الفرع و POS')}
+                  secondary={tx('إعدادات POS والضريبة لكل فرع')}
+                  onPress={() => {
+                    if (viewMode === 'global') navigation.navigate('BranchesList');
+                    else if (activeBranch?.id) navigation.navigate('BranchPosSettings', { id: activeBranch.id });
+                  }}
+                  showDivider
+                />
+              ) : null}
+              {canAdmin && viewMode === 'global' ? (
+                <>
+                  <DenseRow primary={tx('إعدادات المستأجر')} secondary={tx('قراءة بيانات الشركة')} onPress={() => navigation.navigate('TenantSettings')} showDivider />
+                  <DenseRow primary={tx('سجل النشاط')} secondary={tx('بحث وتصفية الأحداث')} onPress={() => navigation.navigate('ActivityLogs')} showDivider />
+                  <DenseRow primary={tx('النسخ الاحتياطي')} secondary={tx('ويب فقط — سبب التعطيل')} onPress={() => navigation.navigate('BackupInfo')} showDivider />
+                </>
+              ) : null}
+              {canCoupons ? (
+                <DenseRow primary={tx('الكوبونات')} onPress={() => navigation.navigate('Coupons')} showDivider />
+              ) : null}
+              {canPromotions ? (
+                <DenseRow primary={tx('العروض')} onPress={() => navigation.navigate('Promotions')} showDivider />
+              ) : null}
+              {canCoupons || canPromotions ? (
+                <DenseRow primary={tx('بطاقات الهدايا')} onPress={() => navigation.navigate('GiftCards')} showDivider={false} />
+              ) : null}
+            </MadarSurface>
+          </View>
+        ) : null}
 
         <View style={{ gap: spacing.sm }}>
           <AppSectionHeader title={tx('النظام')} />
@@ -212,8 +250,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
 
       <ConfirmDialog
         visible={logoutConfirm}
-        title={tx('تسجيل الخروج')}
-        message={tx('سيتم تسجيل خروجك من التطبيق.')}
+        title={tx('تأكيد الخروج')}
+        message={tx('هل تريد إنهاء الجلسة الحالية من التطبيق؟')}
         confirmLabel={tx('خروج')}
         onConfirm={() => {
           setLogoutConfirm(false);

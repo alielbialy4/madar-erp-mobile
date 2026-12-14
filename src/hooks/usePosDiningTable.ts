@@ -57,15 +57,25 @@ export function usePosDiningTable({
   linesRef.current = lines;
 
   const loadActiveOrder = useCallback(
-    async (tableId: string): Promise<{ sale: Record<string, unknown>; table: PosDiningTableSelection } | null> => {
+    async (tableId: string): Promise<{ sale: Record<string, unknown> | null; table: PosDiningTableSelection } | null> => {
       const response = await diningAPI.getActiveOrder(tableId);
+      const responseRoot = response as unknown as Record<string, unknown>;
+      const rootGen = responseRoot.table_draft_generation != null ? Number(responseRoot.table_draft_generation) : null;
       const sale = extractData<Record<string, unknown>>(response);
-      if (!sale?.id) return null;
+      if (!sale?.id) {
+        return Number.isFinite(rootGen)
+          ? { sale: null, table: { id: tableId, draftGeneration: Math.trunc(rootGen as number) } }
+          : null;
+      }
+      const mergedSale = {
+        ...sale,
+        table_draft_generation: responseRoot.table_draft_generation ?? sale.table_draft_generation,
+      };
       return {
-        sale,
+        sale: mergedSale,
         table: {
           id: tableId,
-          ...saleMetaFromServer(sale),
+          ...saleMetaFromServer(mergedSale),
         },
       };
     },
@@ -102,8 +112,12 @@ export function usePosDiningTable({
   }, []);
 
   const setDiningTable = useCallback(
-    async (table: PosDiningTableSelection | null, options?: { forceRelease?: boolean }) => {
+    async (
+      table: PosDiningTableSelection | null,
+      options?: { forceRelease?: boolean; skipServerRelease?: boolean },
+    ) => {
       const skipSavingCurrentTable = options?.forceRelease === true;
+      const skipServerRelease = options?.skipServerRelease === true;
       const hadLinesBeforeClear = linesRef.current.length > 0;
       const previousTableId = selectedTable?.id ?? null;
 
@@ -125,15 +139,17 @@ export function usePosDiningTable({
             try {
               const loaded = await loadActiveOrder(table.id);
               if (loaded) {
-                const ctx = cartContextFromSale(loaded.sale);
-                if (ctx.lines.length > 0) {
-                  restoreCart(ctx);
-                  restored = true;
+                if (loaded.sale) {
+                  const ctx = cartContextFromSale(loaded.sale);
+                  if (ctx.lines.length > 0) {
+                    restoreCart(ctx);
+                    restored = true;
+                  }
+                  await removeCartForTable(table.id);
+                  const ids = await markTableLocallyOccupied(table.id);
+                  onLocallyOccupiedChange?.(ids);
                 }
                 nextTable = { ...table, ...loaded.table };
-                await removeCartForTable(table.id);
-                const ids = await markTableLocallyOccupied(table.id);
-                onLocallyOccupiedChange?.(ids);
               }
             } catch {
               /* fall back to cache */
@@ -153,8 +169,10 @@ export function usePosDiningTable({
           }
         } else if (previousTableId) {
           const shouldRelease = skipSavingCurrentTable || !hadLinesBeforeClear;
-          if (shouldRelease && online) {
+          if (shouldRelease && online && !skipServerRelease && selectedTable?.activeOrderId) {
             diningAPI.releaseForPos(previousTableId).catch((err) => {
+              const status = (err as { response?: { status?: number } })?.response?.status;
+              if (status === 422) return;
               onError?.(
                 `تعذر تحرير الطاولة على الخادم — قد تبقى مشغولة مركزياً. ${normalizeApiError(err).message}`,
               );
@@ -208,10 +226,13 @@ export function usePosDiningTable({
         if (online) {
           try {
             const loaded = await loadActiveOrder(target.id);
-            if (loaded) {
+            if (loaded?.sale) {
               restoreCart(cartContextFromSale(loaded.sale));
               setSelectedTableRaw({ ...nextTable, ...loaded.table });
               return;
+            }
+            if (loaded?.table) {
+              nextTable = { ...nextTable, ...loaded.table };
             }
           } catch {
             /* fall through */
@@ -264,10 +285,12 @@ export function usePosDiningTable({
       if (online) {
         try {
           const loaded = await loadActiveOrder(target.id);
-          if (loaded) {
+          if (loaded?.sale) {
             loadedFromServer = true;
             const ctx = cartContextFromSale(loaded.sale);
             targetLines = ctx.lines;
+            nextTarget = { ...nextTarget, ...loaded.table };
+          } else if (loaded?.table) {
             nextTarget = { ...nextTarget, ...loaded.table };
           }
         } catch {

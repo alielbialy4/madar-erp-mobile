@@ -309,7 +309,16 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
               </View>
               <View style={styles.currentItem}>
                 <Text style={styles.currentLabel}>نقدية الافتتاح</Text>
-                <FinancialValue amount={currentShift.starting_cash ?? 0} currency="ج.م" level="inline" align="start" />
+                <FinancialValue
+                  amount={
+                    (currentShift as { effective_opening_cash?: string | null }).effective_opening_cash ??
+                    currentShift.starting_cash ??
+                    0
+                  }
+                  currency="ج.م"
+                  level="inline"
+                  align="start"
+                />
               </View>
               <View style={styles.currentItem}>
                 <Text style={styles.currentLabel}>وقت الافتتاح</Text>
@@ -370,7 +379,7 @@ export function ShiftScreen({ navigation }: ShiftScreenProps) {
                   key={row.id}
                   title={formatShiftLabel(row, row.id, row.branch?.name)}
                   subtitle={`${row.branch?.name ?? '—'} · ${row.user?.name ?? row.user_id}`}
-                  meta={money(row.drawer_balance ?? row.starting_cash ?? 0)}
+                  meta={money(row.drawer_balance ?? row.effective_opening_cash ?? row.starting_cash ?? 0)}
                   badge={statusBadge(row.status)}
                   onPress={canViewShiftSummary ? () => openSummary(row) : undefined}
                   showChevron={canViewShiftSummary}

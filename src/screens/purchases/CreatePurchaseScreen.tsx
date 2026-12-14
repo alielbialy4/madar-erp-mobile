@@ -4,6 +4,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { purchasesAPI } from '@/api/purchases';
 import type { PurchasePayload } from '@/api/purchases';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { suppliersAPI } from '@/api/suppliers';
 import { productsAPI } from '@/api/products';
@@ -234,6 +235,7 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
           ...(item.variant_id ? { variant_id: item.variant_id } : {}),
         })),
         subtotal,
+        total,
         paid: paidAmount,
         ...(paidAmount > 0 && paymentAccountId ? { financial_account_id: paymentAccountId } : {}),
         ...(notes ? { notes } : {}),
@@ -242,6 +244,10 @@ export function CreatePurchaseScreen({ navigation }: { route: any; navigation: a
         ...(invoiceNumber ? { invoice_number: invoiceNumber } : {}),
       };
       await purchasesAPI.create(payload);
+      emitDomainInvalidation('purchases', 'suppliers', 'inventory', 'vaults');
+      void import('@/store/posStore').then(({ usePosStore }) => {
+        void usePosStore.getState().loadCatalog({ silent: true });
+      });
       void hapticSuccess();
       toast.success('تم إنشاء الشراء بنجاح');
       clientUuidRef.current = null;

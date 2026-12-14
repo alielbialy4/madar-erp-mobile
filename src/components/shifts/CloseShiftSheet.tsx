@@ -8,6 +8,7 @@ import { extractArray, extractData } from '@/utils/data';
 import { printShiftSummaryForShift } from '@/services/printing/shiftSummaryPrint';
 import { normalizeApiError } from '@/utils/errors';
 import { money } from '@/utils/format';
+import { resolveShiftOpeningCash } from '@/utils/shiftTotalsCanonical';
 import { buildOpenNextShiftPayload } from '@/utils/shiftOpenPayload';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
@@ -173,12 +174,18 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
       .list({ active_only: true })
       .then((res) => {
         const list = extractArray<Record<string, unknown>>(res);
-        setVaults(list);
-        const preferred = shift.vault_id ? String(shift.vault_id) : null;
+        const shiftVaultId = shift.vault_id ? String(shift.vault_id) : '';
+        const candidateVaults = list.filter((v) => String(v.id) !== shiftVaultId);
+        setVaults(candidateVaults);
+        if (candidateVaults.length === 0) {
+          setDepositVaultId(null);
+          setDepositFollowsActual(false);
+          setDepositAmount('0');
+          return;
+        }
         setDepositVaultId((prev) => {
-          if (prev && list.some((v) => String(v.id) === prev)) return prev;
-          if (preferred && list.some((v) => String(v.id) === preferred)) return preferred;
-          return list[0]?.id ? String(list[0].id) : null;
+          if (prev && candidateVaults.some((v) => String(v.id) === prev)) return prev;
+          return candidateVaults[0]?.id ? String(candidateVaults[0].id) : null;
         });
       })
       .catch(() => setVaults([]));
@@ -401,10 +408,27 @@ export function CloseShiftSheet({ visible, shift, isAdmin, onClose, onSuccess }:
                 النقد يُعدّ في الدرج؛ الإيداع إلى الخزنة يتم عند الإغلاق.
               </AppText>
             ) : null}
-            <ShiftKpiRow
-              label="نقدية الافتتاح"
-              value={money(closeTotals ? summary?.shift.starting_cash : preview?.starting_cash ?? 0)}
-            />
+            {(() => {
+              const isMulti =
+                summary?.mode === 'multi_register' ||
+                preview?.mode === 'multi_register' ||
+                String((shift as Record<string, unknown> | null)?.mode ?? '') === 'multi_register';
+              const resolvedOpening = resolveShiftOpeningCash({
+                multiRegister: isMulti,
+                shiftStartingCash: closeTotals ? summary?.shift.starting_cash : preview?.starting_cash,
+                effectiveOpeningCash:
+                  summary?.shift.effective_opening_cash ?? preview?.effective_opening_cash,
+                previewStartingCash: preview?.starting_cash,
+                branchOpening: summary?.branch_totals?.opening,
+                sessions: summary?.sessions,
+              });
+              return (
+                <ShiftKpiRow
+                  label={isMulti ? 'عهدة افتتاح نقاط البيع' : 'نقدية الافتتاح'}
+                  value={money(resolvedOpening)}
+                />
+              );
+            })()}
             {closeTotals ? (
               <>
                 <ShiftKpiRow label="مبيعات نقدية (الدرج)" value={money(closeTotals.cash_sales)} tone="success" />

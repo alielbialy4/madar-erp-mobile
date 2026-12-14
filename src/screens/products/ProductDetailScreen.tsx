@@ -3,6 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { AppErrorState, ConfirmDialog } from '@/components/feedback';
 import { AppScreen } from '@/components/layout';
 import { ProductDetailHero } from '@/components/products/ProductDetailHero';
@@ -160,6 +161,11 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(
+    () => subscribeDomainInvalidation(['products', 'inventory'], () => { void load(); }),
+    [load],
+  );
 
   const contentStyle = useMemo(
     () => [styles.content, isTablet && styles.contentTablet],

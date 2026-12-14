@@ -7,6 +7,7 @@ export type PurchasePayload = {
   purchase_date: string;
   items: { product_id: number; quantity: number; cost_price: number; unit_id?: number; production_date?: string; expiry_date?: string; batch_number?: string; variant_id?: string | null }[];
   subtotal: number;
+  total?: number;
   tax?: number;
   discount?: number;
   paid: number;

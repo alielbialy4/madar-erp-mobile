@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -19,7 +20,6 @@ import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
 import { rootRtl, textStart } from '@/constants/layout';
 import { responsive } from '@/constants/responsive';
 import { spacing } from '@/constants/spacing';
-import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useTu } from '@/i18n/useTu';
 import { couponsAPI } from '@/api/coupons';
@@ -27,6 +27,7 @@ import { revalidateAppliedCoupon, validateCouponOffline } from '@/api/couponOffl
 import { giftCardsAPI } from '@/api/giftCards';
 import { cashDrawerAPI } from '@/api/cashDrawer';
 import { shiftsAPI } from '@/api/shifts';
+import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
 import { walletAPI } from '@/api/wallet';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -82,6 +83,8 @@ import {
   isTableOrderConflictError,
   normalizeApiError,
 } from '@/utils/errors';
+import { loadCachedActiveShift, saveCachedActiveShift } from '@/services/offline/catalogCache';
+import { shouldUseOfflineShiftFallback } from './offlineShiftHydration';
 import { getLocallyOccupiedTables, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
 import { isKitchenPrintEnabled, printKitchenFromCart } from '@/services/pos/posKitchenPrint';
 import { printTablePreInvoiceFromCart } from '@/services/pos/posTablePreInvoicePrint';
@@ -134,8 +137,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const dialog = useAppDialog();
   const { width } = useWindowDimensions();
   const isTablet = width >= responsive.tabletMinSplit;
-  const tabBarInset = useTabBarBottomInset(spacing.sm);
   const user = useAuthStore((s) => s.user);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const products = usePosStore((state) => state.products);
   const categories = usePosStore((state) => state.categories);
@@ -201,7 +204,23 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [deliveryCollectionMethod, setDeliveryCollectionMethod] =
     useState<DeliveryCollectionMethod>(DEFAULT_DELIVERY_COLLECTION_METHOD);
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
-  const [posNotice, setPosNotice] = useState<string | null>(null);
+  const setPosNotice = useCallback(
+    (message: string | null) => {
+      if (!message) return;
+      const tone =
+        /تعذر|فشل|خطأ|غير كافية|لا يمكن|مغلقة|يجب فتح|اختر فرعاً|اختر طاولة|السلة فارغة|تحتاج|غير مفعلة|لم يُعثر/.test(
+          message,
+        )
+          ? 'error'
+          : /محلياً|معلق|مؤقت/.test(message)
+            ? 'warning'
+            : /تم |بنجاح|استعادة|تحصيل/.test(message)
+              ? 'success'
+              : 'info';
+      toast.show(message, tone);
+    },
+    [toast],
+  );
   const [submitting, setSubmitting] = useState(false);
   const checkoutLockRef = useRef(false);
   const checkoutClientUuidRef = useRef<string | null>(null);
@@ -715,17 +734,35 @@ export function POSScreen({ navigation }: { navigation: any }) {
       return;
     }
     setShiftLoading(true);
+    const branchId = activeBranch.id;
+    if (!useNetworkStore.getState().isOnline) {
+      const cached = await loadCachedActiveShift(branchId, tenantSlug);
+      setShift(cached);
+      setShiftError(cached ? null : 'تعذر التحقق من الوردية دون اتصال.');
+      setShiftLoading(false);
+      return;
+    }
     try {
-      const response = await shiftsAPI.current(activeBranch.id);
-      setShift((response.data as ActiveShift | null) ?? null);
+      const response = await shiftsAPI.current(branchId);
+      const nextShift = (response.data as ActiveShift | null) ?? null;
+      await saveCachedActiveShift(branchId, nextShift, tenantSlug);
+      setShift(nextShift);
       setShiftError(null);
     } catch (err) {
-      setShift(null);
-      setShiftError(normalizeApiError(err).message);
+      const norm = normalizeApiError(err);
+      if (shouldUseOfflineShiftFallback(useNetworkStore.getState().isOnline, norm.status)) {
+        const cached = await loadCachedActiveShift(branchId, tenantSlug);
+        setShift(cached);
+        setShiftError(cached ? null : norm.message);
+      } else {
+        await saveCachedActiveShift(branchId, null, tenantSlug);
+        setShift(null);
+        setShiftError(norm.message);
+      }
     } finally {
       setShiftLoading(false);
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch?.id, tenantSlug]);
 
   useEffect(() => {
     let mounted = true;
@@ -798,6 +835,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const shiftLabel = shift ? tx('وردية نشطة') : tx('لا توجد وردية');
 
+  const isFocused = useIsFocused();
   const needOpenShift = Boolean(activeBranch?.id) && !shiftLoading && !shift;
   const registerMode = String(
     (activeBranch?.settings as any)?.register_mode
@@ -815,9 +853,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
     void (async () => {
       const reg = await getSelectedPosRegisterId();
       const sess = await getActiveRegisterSessionId();
-      setRegisterLabel(reg);
+      setRegisterLabel(reg ? reg.slice(0, 8) : null);
       setSessionLabel(sess);
       setRegisterSessionReady(Boolean(reg && sess));
+      if (reg && activeBranch?.id) {
+        void posRegistersAPI.list(activeBranch.id).then((list: MobilePosRegister[]) => {
+          const found = list.find((r: MobilePosRegister) => r.uuid === reg);
+          if (found) setRegisterLabel(found.code ? `${found.code}` : found.name);
+        }).catch(() => {});
+      }
       setSessionDrawerAccountId(await getCachedSessionDrawerFaId({
         branchId: activeBranch?.id ?? null,
         registerId: reg,
@@ -1319,7 +1363,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setNeedsDelivery(false);
       if (selectedTable?.id) {
         await releaseLocalTable(selectedTable.id);
-        await setDiningTable(null, { forceRelease: true });
+        await setDiningTable(null, { forceRelease: true, skipServerRelease: Boolean(result.ok) });
       }
       setDeliveryZoneId('');
       setDeliveryAddress('');
@@ -1765,10 +1809,16 @@ export function POSScreen({ navigation }: { navigation: any }) {
           shiftLabel={shiftLabel}
           hasShift={!!shift}
           cashierName={user?.name}
+          registerLabel={registerMode === 'multi_register' ? registerLabel : null}
           lastSyncedLabel={lastSyncedLabel}
           onExitPos={handleExitPos}
           onCashMovement={openCashMovement}
           onOpenTables={openTables}
+          onCloseRegisterSession={
+            registerMode === 'multi_register' && registerSessionReady
+              ? () => setCloseRegisterOpen(true)
+              : undefined
+          }
           {...shiftToolbarProps}
           {...(POS_HOLD_CARTS_ENABLED
             ? {
@@ -1776,7 +1826,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
                 onSaveHoldCart: cartPanelProps.onSaveHoldCart,
               }
             : {})}
-          posNotice={posNotice}
           activeBranch={activeBranch}
           loading={loading}
           products={products}
@@ -1827,21 +1876,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
             {...shiftToolbarProps}
           />
           <OfflinePrintIndicators compact />
-          {posNotice ? (
-            <Text
-              style={[
-                styles.noticeText,
-                {
-                  color: c.info,
-                  backgroundColor: c.surface,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: c.info,
-                },
-              ]}
-            >
-              {posNotice}
-            </Text>
-          ) : null}
           {!activeBranch ? (
             <View style={styles.centered}>
               <AppEmptyState title="اختر فرعاً أولاً" message="نقطة البيع تحتاج فرعاً نشطاً." />
@@ -1860,7 +1894,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
               />
             </View>
           ) : (
-        <View style={[styles.workspace, { paddingBottom: !isTablet ? tabBarInset + 32 : tabBarInset }]}>
+        <View style={[styles.workspace, { paddingBottom: showCatalog && !isTablet ? 0 : spacing.sm }]}>
           {showCart ? (
             <View style={[styles.cartCol, styles.fullCol]}>
               <PosOrderPanel
@@ -1888,6 +1922,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
                 onBarcodeScan={handleBarcodeScan}
                 refreshing={catalogRefreshing}
                 onRefresh={() => void refreshCatalog()}
+                bottomInset={spacing.xl}
               />
             </View>
           ) : null}
@@ -1948,7 +1983,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
         customerName={selectedCustomer?.name ?? null}
         financialAccounts={financialAccounts}
         hasOpenShift={Boolean(shift)}
-        branchSettings={activeBranch?.settings ?? null}
+        branchSettings={
+          Object.keys(catalogSettings ?? {}).length > 0
+            ? { ...(activeBranch?.settings ?? {}), ...catalogSettings }
+            : (activeBranch?.settings ?? null)
+        }
         shiftVaultId={shift?.vault_id ?? null}
         registerMode={registerMode}
         sessionDrawerAccountId={sessionDrawerAccountId}
@@ -1983,7 +2022,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         }}
         needsDelivery={needsDelivery}
         onNeedsDeliveryChange={(value) => {
-          if (value) void setDiningTable(null, { forceRelease: true });
+          if (value && selectedTable) void setDiningTable(null, { forceRelease: true });
           setNeedsDelivery(value);
           if (!value) {
             setDeliveryZoneId('');
@@ -2102,7 +2141,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       ) : null}
 
       <OpenShiftSheet
-        visible={needOpenShift}
+        visible={isFocused && needOpenShift}
         branchId={activeBranch?.id ?? null}
         mode="required"
         registerMode={registerMode === 'multi_register' ? 'multi_register' : 'legacy_shared_drawer'}
@@ -2112,12 +2151,20 @@ export function POSScreen({ navigation }: { navigation: any }) {
       />
 
       <RegisterSessionGateSheet
-        visible={needRegisterSession}
+        visible={isFocused && needRegisterSession}
         branchId={activeBranch?.id ?? null}
+        onExitPos={handleExitPos}
         onReady={() => {
           setRegisterSessionReady(true);
           void (async () => {
-            setRegisterLabel(await getSelectedPosRegisterId());
+            const regId = await getSelectedPosRegisterId();
+            setRegisterLabel(regId ? regId.slice(0, 8) : null);
+            if (regId && activeBranch?.id) {
+              void posRegistersAPI.list(activeBranch.id).then((list: MobilePosRegister[]) => {
+                const found = list.find((r: MobilePosRegister) => r.uuid === regId);
+                if (found) setRegisterLabel(found.code ? `${found.code}` : found.name);
+              }).catch(() => {});
+            }
             setSessionLabel(await getActiveRegisterSessionId());
             setSessionDrawerAccountId(await getCachedSessionDrawerFaId({
               branchId: activeBranch?.id ?? null,
@@ -2161,6 +2208,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           tax={checkoutTotals.tax}
           cartTotal={effectiveTotal}
           salesChannelId={salesChannelId}
+          onSaved={clearCartContext}
           onClose={() => setHoldCartsOpen(false)}
           onRestore={(data) => {
             restoreCartContext({
@@ -2244,7 +2292,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, minHeight: 0 },
   centered: { flex: 1, minHeight: 0, padding: spacing.lg, justifyContent: 'center' },
   workspace: { flex: 1, minHeight: 0, padding: spacing.md, gap: spacing.md },
-  catalogCol: { flex: 1, minWidth: 0 },
+  catalogCol: { flex: 1, minWidth: 0, minHeight: 0 },
   cartCol: { flex: 1, minWidth: 0, minHeight: 0 },
   fullCol: { flex: 1, minHeight: 0 },
   offlineTablet: { paddingHorizontal: spacing.md },
@@ -2254,12 +2302,4 @@ const styles = StyleSheet.create({
   couponRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   couponApplied: { ...textStart, fontWeight: '700', fontFamily: fonts.bold },
   sheetMsg: { ...textStart, fontWeight: '600', fontSize: 13, fontFamily: fonts.medium },
-  noticeText: {
-    ...textStart,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    fontWeight: '700',
-    fontSize: 12,
-    fontFamily: fonts.bold,
-  },
 });

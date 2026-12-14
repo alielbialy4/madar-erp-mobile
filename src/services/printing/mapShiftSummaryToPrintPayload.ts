@@ -6,6 +6,7 @@ import { normalizeShiftSummary } from '@/utils/shiftSummaryNormalize';
 import {
   preferShiftNetSalesActivity,
   preferShiftTotalRefunds,
+  resolveShiftOpeningCash,
 } from '@/utils/shiftTotalsCanonical';
 
 export function mapShiftSummaryToPrintPayload(
@@ -26,10 +27,18 @@ export function buildShiftCloseReportPayload(
   const totalRefunds = preferShiftTotalRefunds(t);
   const netActivity = preferShiftNetSalesActivity(t);
 
+  const openingCash = resolveShiftOpeningCash({
+    multiRegister: data.mode === 'multi_register',
+    shiftStartingCash: shift.starting_cash,
+    effectiveOpeningCash: shift.effective_opening_cash,
+    branchOpening: data.branch_totals?.opening,
+    sessions: data.sessions,
+  });
+
   const sections: ShiftCloseReportPayload['sections'] = [
     {
       title: labels.openingBalance,
-      rows: [{ label: labels.openingBalance, value: money(shift.starting_cash), bold: true }],
+      rows: [{ label: labels.openingBalance, value: money(openingCash), bold: true }],
     },
     {
       title: labels.revenueSummary,

@@ -62,6 +62,7 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     purchasesAPI.getAll,
     listParams,
+    { refreshOnFocus: true, invalidateDomains: ['purchases'] },
   );
 
   useEffect(() => {

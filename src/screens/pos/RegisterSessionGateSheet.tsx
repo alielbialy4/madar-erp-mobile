@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppInput, AppSelect } from '@/components/ui';
@@ -23,7 +24,11 @@ import { hasPermission } from '@/utils/permissions';
 import { isRegisterOccupiedByAnotherCashier } from '@/utils/registerSessionIdentity';
 import { seedLocalKitchenPrintSequence } from '@/services/pos/printSequenceScope';
 import { useColors } from '@/hooks/useColors';
-import { spacing } from '@/constants/spacing';
+import { fonts } from '@/constants/fonts';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import { elevation } from '@/constants/elevation';
 
 type CashierOption = {
   id: number;
@@ -36,6 +41,7 @@ type CashierOption = {
 type Props = {
   visible: boolean;
   branchId?: string | null;
+  onExitPos?: () => void;
   onReady: () => void;
 };
 
@@ -64,7 +70,7 @@ async function persistSessionDrawerCache(
   });
 }
 
-export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) {
+export function RegisterSessionGateSheet({ visible, branchId, onExitPos, onReady }: Props) {
   const { t } = useTranslation();
   const s = usePosSheetStyles();
   const c = useColors();
@@ -75,22 +81,22 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
   const [printSequenceStart, setPrintSequenceStart] = useState('1');
   const [cashiers, setCashiers] = useState<CashierOption[]>([]);
   const [cashierUserId, setCashierUserId] = useState<string>('');
-  const catalogSettings = usePosStore((s) => s.catalogSettings);
+  const catalogSettings = usePosStore((state) => state.catalogSettings);
   const printSeqMode = parsePrintSequenceMode(catalogSettings?.print_sequence_mode);
   const printSeqMax = catalogSettings?.print_sequence_max != null ? String(catalogSettings.print_sequence_max) : '';
   const [error, setError] = useState<string | null>(null);
   const [pairWarning, setPairWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const canAssignCashier = useMemo(() => {
-    if (!cashiers.length) return false;
-    return (
+  const canAssignOthers = useMemo(
+    () =>
       hasPermission(user, 'open_register_session_for_others') ||
       hasPermission(user, 'configure_pos_registers') ||
       hasPermission(user, 'access_admin_routes') ||
-      Boolean(user?.is_super_admin)
-    );
-  }, [cashiers.length, user]);
+      Boolean(user?.is_super_admin),
+    [user],
+  );
+  const canAssignCashier = useMemo(() => Boolean(cashiers.length && canAssignOthers), [cashiers.length, canAssignOthers]);
 
   const availableCashiers = useMemo(
     () =>
@@ -110,13 +116,17 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
         const rows = (await posRegistersAPI.list()).filter((r) => r.is_active);
         if (cancelled) return;
         setRegisters(rows);
-        try {
-          const usersRes = await settingsAPI.getUsers({ per_page: 100 });
-          if (!cancelled) {
-            setCashiers(extractArray<CashierOption>(usersRes));
+        if (canAssignOthers) {
+          try {
+            const usersRes = await settingsAPI.getUsers({ per_page: 100 });
+            if (!cancelled) {
+              setCashiers(extractArray<CashierOption>(usersRes));
+            }
+          } catch {
+            if (!cancelled) setCashiers([]);
           }
-        } catch {
-          if (!cancelled) setCashiers([]);
+        } else {
+          setCashiers([]);
         }
         const deviceId = await getOrCreateMobilePosDeviceId();
         const pairing = await posRegistersAPI.validatePairing({ device_uuid: deviceId });
@@ -152,7 +162,7 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
     return () => {
       cancelled = true;
     };
-  }, [visible, onReady, branchId, user?.id, printSeqMode]);
+  }, [visible, onReady, branchId, user?.id, printSeqMode, canAssignOthers]);
 
   const selected = registers.find((r) => r.uuid === registerId);
   const occupiedByAnother = isRegisterOccupiedByAnotherCashier(selected?.current_session, user?.id);
@@ -161,6 +171,14 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
     if (!registerId || selected?.current_session) return;
     setOpeningCash('');
   }, [registerId, selected?.uuid, selected?.current_session]);
+
+  const handleSelectRegister = (nextRegister: MobilePosRegister) => {
+    setRegisterId(nextRegister.uuid);
+    setError(null);
+    if (!nextRegister.current_session) {
+      setOpeningCash('');
+    }
+  };
 
   const submit = async () => {
     if (!registerId) {
@@ -246,25 +264,379 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={() => undefined} dismissable={false}>
-      <PosSheetHeader title={t('pos.registerGate.title')} />
-      <View style={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
-        <Text style={s.sheetSubtitle}>{t('pos.registerGate.pairingNote')}</Text>
-        <AppSelect
-          label={t('pos.registerGate.register')}
-          value={registerId}
-          onChange={(v) => {
-            setRegisterId(v);
-            const next = registers.find((r) => r.uuid === v);
-            if (!next?.current_session) setOpeningCash('');
+    <AppBottomSheet
+      visible={visible}
+      onClose={() => undefined}
+      dismissable={false}
+      bottomPadding={Platform.OS === 'web' ? spacing.lg : undefined}
+      headerContent={
+        <View
+          style={{
+            ...flexRow,
+            alignItems: 'center',
+            gap: spacing.md,
+            paddingBottom: spacing.md,
+            marginBottom: spacing.xs,
+            borderBottomWidth: 1,
+            borderBottomColor: c.borderSubtle,
           }}
-          options={registers.map((r) => ({
-            value: r.uuid,
-            label: `${r.code} — ${r.name}${r.current_session ? ` (${t('pos.registerGate.yourOpenSession')})` : ''}`,
-          }))}
-        />
-        {!selected?.current_session ? (
-          <>
+        >
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: radius.lg,
+              backgroundColor: c.heroNavy,
+              borderWidth: 1,
+              borderColor: c.elevatedNavy,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialIcons name="point-of-sale" size={22} color={c.primaryForeground} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <PosSheetHeader
+              title={t('pos.registerGate.title')}
+              subtitle={t('pos.registerGate.pairingNote')}
+            />
+          </View>
+          {onExitPos ? (
+            <Pressable
+              onPress={onExitPos}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={t('Close') || 'إغلاق'}
+              style={({ pressed }) => ({
+                width: 34,
+                height: 34,
+                borderRadius: radius.pill,
+                backgroundColor: pressed ? c.borderSubtle : c.surfaceMuted,
+                borderWidth: 1,
+                borderColor: c.borderSubtle,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                opacity: busy ? 0.5 : 1,
+              })}
+            >
+              <MaterialIcons name="close" size={18} color={c.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
+      }
+      footer={
+        <View style={s.footerBar}>
+          {occupiedByAnother && onExitPos ? (
+            <View style={{ ...flexRow, gap: spacing.sm, alignItems: 'center' }}>
+              <AppButton
+                title={t('pos.registerGate.occupiedByBtn')}
+                variant="secondary"
+                disabled
+                style={{ flex: 2 }}
+              />
+              <AppButton
+                title={t('Back') || 'رجوع'}
+                variant="outline"
+                disabled={busy}
+                onPress={onExitPos}
+                style={{ flex: 1 }}
+              />
+            </View>
+          ) : (
+            <AppButton
+              title={
+                occupiedByAnother
+                  ? t('pos.registerGate.occupiedByBtn')
+                  : selected?.current_session
+                    ? t('pos.registerGate.resumeSession')
+                    : t('pos.registerGate.openSession')
+              }
+              variant={occupiedByAnother ? 'secondary' : 'primary'}
+              loading={busy}
+              disabled={occupiedByAnother}
+              onPress={() => void submit()}
+              fullWidth
+            />
+          )}
+        </View>
+      }
+    >
+      <View style={{ gap: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.xs }}>
+        <View style={s.section}>
+          <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 }}>
+            <Text style={s.sectionLabel}>{t('pos.registerGate.register')}</Text>
+            {registers.length > 0 ? (
+              <View
+                style={{
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 2,
+                  borderRadius: radius.pill,
+                  backgroundColor: c.surfaceMuted,
+                  borderWidth: 1,
+                  borderColor: c.borderSubtle,
+                }}
+              >
+                <Text style={{ fontSize: 11, fontFamily: fonts.bold, fontWeight: '700', color: c.textMuted }}>
+                  {registers.length}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={{ gap: spacing.sm }}>
+            {registers.map((r) => {
+              const isSelected = r.uuid === registerId;
+              const hasSession = Boolean(r.current_session);
+              const isOccupied = isRegisterOccupiedByAnotherCashier(r.current_session, user?.id);
+              const cashierLabel = String(r.current_session?.cashier?.name || r.current_session?.cashier?.id || '');
+              const badgeText = hasSession
+                ? isOccupied
+                  ? t('pos.registerGate.occupiedByShort', { cashier: cashierLabel })
+                  : t('pos.registerGate.yourOpenSession')
+                : t('pos.registerGate.available');
+
+              const badgeBg = hasSession
+                ? isOccupied
+                  ? c.softDanger
+                  : c.softSuccess
+                : c.softInfo;
+              const badgeBorder = hasSession
+                ? isOccupied
+                  ? c.softDangerBorder
+                  : c.softSuccessBorder
+                : c.softInfoBorder;
+              const badgeFg = hasSession
+                ? isOccupied
+                  ? c.danger
+                  : c.success
+                : c.heroNavy;
+
+              const cardBorder = isSelected
+                ? isOccupied
+                  ? c.danger
+                  : c.accent
+                : c.border;
+              const cardBg = isSelected
+                ? isOccupied
+                  ? c.softDanger
+                  : c.primarySoftMuted
+                : c.surface;
+
+              const tileBg = isOccupied
+                ? c.softDanger
+                : isSelected
+                  ? c.primarySoftStrong
+                  : c.surfaceMuted;
+              const tileBorder = isOccupied
+                ? c.softDangerBorder
+                : isSelected
+                  ? c.primarySoftBorder
+                  : c.borderSubtle;
+              const tileFg = isOccupied
+                ? c.danger
+                : isSelected
+                  ? c.accent
+                  : c.heroNavy;
+
+              return (
+                <Pressable
+                  key={r.uuid}
+                  onPress={() => handleSelectRegister(r)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected, disabled: false }}
+                  style={({ pressed }) => [
+                    {
+                      ...flexRow,
+                      alignItems: 'center',
+                      gap: spacing.md,
+                      paddingVertical: spacing.sm + 4,
+                      paddingHorizontal: spacing.md,
+                      borderRadius: radius.xl,
+                      borderWidth: isSelected ? 1.5 : 1,
+                      borderColor: pressed && !isSelected ? c.borderStrong : cardBorder,
+                      backgroundColor: pressed && !isSelected ? c.surfaceMuted : cardBg,
+                    },
+                    isSelected && !isOccupied ? elevation(c, 'sm') : null,
+                  ]}
+                >
+                  <View
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: radius.lg,
+                      backgroundColor: tileBg,
+                      borderWidth: 1,
+                      borderColor: tileBorder,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <MaterialIcons
+                      name={isOccupied ? 'lock-outline' : 'point-of-sale'}
+                      size={20}
+                      color={tileFg}
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        ...textStart,
+                        fontFamily: fonts.bold,
+                        fontWeight: '700',
+                        fontSize: typography.body,
+                        color: c.text,
+                      }}
+                    >
+                      {r.code} — {r.name}
+                    </Text>
+
+                    <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+                      <View
+                        style={{
+                          ...flexRow,
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 2,
+                          borderRadius: radius.pill,
+                          backgroundColor: badgeBg,
+                          borderWidth: 1,
+                          borderColor: badgeBorder,
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: 3,
+                            backgroundColor: badgeFg,
+                          }}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontFamily: fonts.bold,
+                            fontWeight: '700',
+                            fontSize: 11,
+                            color: badgeFg,
+                          }}
+                        >
+                          {badgeText}
+                        </Text>
+                      </View>
+                      {r.drawer?.name ? (
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            ...textStart,
+                            fontFamily: fonts.medium,
+                            fontSize: typography.metadata,
+                            color: c.textMuted,
+                          }}
+                        >
+                          · {r.drawer.name}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <View
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: radius.pill,
+                      borderWidth: 1.5,
+                      borderColor: isSelected
+                        ? isOccupied
+                          ? c.danger
+                          : c.accent
+                        : c.borderStrong,
+                      backgroundColor: isSelected
+                        ? isOccupied
+                          ? c.danger
+                          : c.accent
+                        : c.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {isSelected ? (
+                      <MaterialIcons
+                        name={isOccupied ? 'lock' : 'check'}
+                        size={13}
+                        color={c.primaryForeground}
+                      />
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {!selected ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.surface,
+              backgroundColor: c.surfaceMuted,
+              borderWidth: 1,
+              borderColor: c.borderSubtle,
+            }}
+          >
+            <MaterialIcons name="touch-app" size={18} color={c.primary} />
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, fontFamily: fonts.medium, color: c.textMuted }}>
+              {t('pos.registerGate.choosePrompt')}
+            </Text>
+          </View>
+        ) : null}
+
+        {selected?.current_session && !occupiedByAnother ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.md,
+              borderRadius: radius.surface,
+              backgroundColor: c.softSuccess,
+              borderWidth: 1,
+              borderColor: c.softSuccessBorder,
+            }}
+          >
+            <MaterialIcons name="verified-user" size={20} color={c.success} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={{ ...textStart, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, color: c.success }}>
+                {t('pos.registerGate.yourOpenSession')} · {selected.code} — {selected.name}
+              </Text>
+              {selected.drawer?.name ? (
+                <Text style={{ ...textStart, fontFamily: fonts.medium, fontSize: typography.metadata, color: c.textMuted }}>
+                  {selected.drawer.name}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {selected && !selected.current_session ? (
+          <View
+            style={{
+              backgroundColor: c.surfaceMuted,
+              borderRadius: radius.surface,
+              borderWidth: 1,
+              borderColor: c.borderSubtle,
+              padding: spacing.md,
+              gap: spacing.md,
+            }}
+          >
             <AppInput
               label={t('pos.registerGate.openingCash')}
               value={openingCash}
@@ -287,7 +659,12 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
               />
             ) : null}
             {printSeqMode === 'wrap_from_one' && printSeqMax ? (
-              <Text style={s.sheetSubtitle}>تذاكر المطبخ: 1–{printSeqMax}</Text>
+              <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+                <MaterialIcons name="confirmation-number" size={16} color={c.primary} />
+                <Text style={{ ...textStart, fontSize: typography.small, fontFamily: fonts.medium, color: c.textMuted }}>
+                  تذاكر المطبخ: <Text style={{ ...textLtr, fontFamily: fonts.bold, color: c.text }}>1–{printSeqMax}</Text>
+                </Text>
+              </View>
             ) : null}
             {printSeqMode === 'manual_start' ? (
               <AppInput
@@ -297,35 +674,101 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady }: Props) 
                 keyboardType="number-pad"
               />
             ) : null}
-            {registers
-              .filter((r) => r.current_session?.print_sequence_start != null)
-              .map((r) => (
-                <Text key={r.uuid} style={s.sheetSubtitle}>
-                  {r.name} بدأ من {r.current_session?.print_sequence_start}، آخر طلب {r.current_session?.print_sequence_last ?? r.current_session?.print_sequence_start}
-                </Text>
-              ))}
-            <Text style={s.sheetSubtitle}>{t('pos.registerGate.openingCashIndependent')}</Text>
-          </>
+            <View
+              style={{
+                ...flexRow,
+                alignItems: 'flex-start',
+                gap: spacing.sm,
+                padding: spacing.sm,
+                borderRadius: radius.md,
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.borderSubtle,
+              }}
+            >
+              <MaterialIcons name="info-outline" size={16} color={c.primary} style={{ marginTop: 2 }} />
+              <Text style={{ ...textStart, flex: 1, fontSize: typography.metadata, lineHeight: 18, fontFamily: fonts.medium, color: c.textMuted }}>
+                {t('pos.registerGate.openingCashIndependent')}
+              </Text>
+            </View>
+          </View>
         ) : null}
+
         {occupiedByAnother ? (
-          <Text style={{ color: c.danger }}>
-            {t('pos.registerGate.occupiedByAnother', {
-              cashier: String(
-                selected?.current_session?.cashier?.name ||
-                  selected?.current_session?.cashier?.id ||
-                  'كاشير آخر',
-              ),
-            }) || 'هذا السجل مفتوح بواسطة كاشير آخر.'}
-          </Text>
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.md,
+              borderRadius: radius.xl,
+              backgroundColor: c.softDanger,
+              borderWidth: 1,
+              borderColor: c.softDangerBorder,
+            }}
+          >
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: radius.md,
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.softDangerBorder,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MaterialIcons name="lock-outline" size={18} color={c.danger} />
+            </View>
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, lineHeight: 20, fontFamily: fonts.bold, color: c.danger }}>
+              {t('pos.registerGate.occupiedByAnother', {
+                cashier: String(
+                  selected?.current_session?.cashier?.name ||
+                    selected?.current_session?.cashier?.id ||
+                    'كاشير آخر',
+                ),
+              }) || 'هذا السجل مفتوح بواسطة كاشير آخر.'}
+            </Text>
+          </View>
         ) : null}
-        {pairWarning ? <Text style={{ color: c.warning }}>{pairWarning}</Text> : null}
-        {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
-        <AppButton
-          title={selected?.current_session ? t('pos.registerGate.resumeSession') : t('pos.registerGate.openSession')}
-          loading={busy}
-          disabled={occupiedByAnother}
-          onPress={() => void submit()}
-        />
+
+        {pairWarning ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.xl,
+              backgroundColor: c.softWarning,
+              borderWidth: 1,
+              borderColor: c.softWarningBorder,
+            }}
+          >
+            <MaterialIcons name="warning-amber" size={18} color={c.warning} />
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, lineHeight: 20, fontFamily: fonts.bold, color: c.warning }}>{pairWarning}</Text>
+          </View>
+        ) : null}
+
+        {error ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.xl,
+              backgroundColor: c.softDanger,
+              borderWidth: 1,
+              borderColor: c.softDangerBorder,
+            }}
+          >
+            <MaterialIcons name="error-outline" size={18} color={c.danger} />
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, lineHeight: 20, fontFamily: fonts.bold, color: c.danger }}>{error}</Text>
+          </View>
+        ) : null}
       </View>
     </AppBottomSheet>
   );

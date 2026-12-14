@@ -66,6 +66,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     suppliersAPI.getAll,
     params,
+    { refreshOnFocus: true, invalidateDomains: ['suppliers', 'purchases'] },
   );
 
   const createForm = useForm<CreateForm>({

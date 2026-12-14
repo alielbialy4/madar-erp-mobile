@@ -265,7 +265,15 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       });
       const rows = (response.data ?? []).filter((source) => source.is_available !== false);
       setDebtPaymentSources(rows);
-      if (rows[0]?.id) setDebtPaymentAccountId(String(rows.find((source) => source.is_default)?.id ?? rows[0].id));
+      const cachedDrawerFaId = await (await import('@/services/storage/registerSessionContext')).getCachedSessionDrawerFaId({
+        branchId: activeBranch.id,
+      });
+      const preferred =
+        (cachedDrawerFaId ? rows.find((source) => String(source.id) === String(cachedDrawerFaId)) : undefined) ??
+        rows.find((source) => isCashDrawerPaymentSource(source)) ??
+        rows.find((source) => source.is_default) ??
+        rows[0];
+      if (preferred?.id) setDebtPaymentAccountId(String(preferred.id));
     } catch {
       setDebtPaymentSources([]);
     }

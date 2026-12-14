@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { PosFlexGrid, posGridColumns } from '@/components/pos/PosFlexGrid';
@@ -83,39 +83,49 @@ const ProductTile = React.memo(function ProductTile({
       accessibilityState={{ disabled: !channelPrepared }}
       accessibilityLabel={`${product.name}، ${displayPrice}${inCart ? `، ${numberText(inCart)} في السلة` : ''}`}
     >
-      <View style={styles.productTop}>
+      <View style={[styles.productMedia, inCart > 0 && styles.productMediaSelected]}>
         {thumb ? (
           <Image source={{ uri: thumb }} style={styles.productThumb} contentFit="cover" recyclingKey={thumb} />
         ) : (
           <View style={styles.productThumbPlaceholder}>
-            <Text style={styles.productLetter}>{product.name.charAt(0)}</Text>
+            <View style={[styles.productMonogramCircle, { backgroundColor: inCart > 0 ? colors.primary : colors.heroNavy }]}>
+              <Text style={[styles.productLetter, { color: colors.onPrimary }]}>{product.name.charAt(0)}</Text>
+            </View>
           </View>
         )}
-        <View style={styles.productState}>
-          {inCart > 0 ? <AppBadge label={`×${numberText(inCart)} في السلة`} tone="info" /> : null}
-          {low ? <AppBadge label="مخزون منخفض" tone="warning" /> : null}
-          {!low && recipe ? <AppBadge label="وصفة" tone="warning" /> : null}
-          {!low && !recipe && hasOptions ? <AppBadge label="خيارات" tone="neutral" /> : null}
-        </View>
+        {inCart > 0 ? (
+          <View style={[styles.inCartPill, { backgroundColor: colors.primary }]}>
+            <Text style={[styles.inCartPillText, { color: colors.onPrimary }]}>×{numberText(inCart)}</Text>
+          </View>
+        ) : null}
+        {(low || recipe || hasOptions) ? (
+          <View style={styles.mediaBadgeTop}>
+            {low ? <AppBadge label="منخفض" tone="warning" /> : null}
+            {!low && recipe ? <AppBadge label="وصفة" tone="info" /> : null}
+            {!low && !recipe && hasOptions ? <AppBadge label="خيارات" tone="neutral" /> : null}
+          </View>
+        ) : null}
       </View>
-      <Text style={styles.productName} numberOfLines={2} translate={false}>
-        {product.name}
-      </Text>
-      <View style={styles.productFooter}>
-        <View style={styles.productValue}>
-          <Text style={styles.productPrice} numberOfLines={1} translate={false}>
-            {displayPrice}
-          </Text>
-          <Text style={styles.productQty} numberOfLines={1}>
-            {qty == null ? 'غير مخزني' : `${numberText(qty)} متاح`}
-          </Text>
-        </View>
-        <View style={[styles.addMark, inCart > 0 && styles.addMarkActive]}>
-          <MaterialIcons
-            name={inCart > 0 ? 'add-shopping-cart' : 'add'}
-            size={18}
-            color={inCart > 0 ? colors.accent : colors.text}
-          />
+      <View style={styles.productBody}>
+        <Text style={styles.productName} numberOfLines={2} translate={false}>
+          {product.name}
+        </Text>
+        <View style={styles.productFooter}>
+          <View style={styles.productValue}>
+            <Text style={[styles.productPrice, inCart > 0 && { color: colors.primary }]} numberOfLines={1} translate={false}>
+              {displayPrice}
+            </Text>
+            <Text style={styles.productQty} numberOfLines={1}>
+              {qty == null ? 'غير مخزني' : `${numberText(qty)} متاح`}
+            </Text>
+          </View>
+          <View style={[styles.addMark, inCart > 0 && styles.addMarkActive]}>
+            <MaterialIcons
+              name={inCart > 0 ? 'add-shopping-cart' : 'add'}
+              size={18}
+              color={colors.onPrimary}
+            />
+          </View>
         </View>
       </View>
     </Pressable>
@@ -156,7 +166,7 @@ const CategoryTile = React.memo(function CategoryTile({
         <Text style={styles.categoryName} numberOfLines={2} translate={false}>
           {item.name}
         </Text>
-        <Text style={styles.categoryCount}>{numberText(count)} منتج</Text>
+        <Text style={styles.categoryCount}>{`${numberText(count)}\u00A0منتج`}</Text>
       </View>
       <MaterialIcons name={chevronForwardIcon()} size={18} color={colors.textCaption} />
     </Pressable>
@@ -184,6 +194,7 @@ type Props = {
   activeCategoryName?: string | null;
   variant?: 'default' | 'tablet';
   containerWidth?: number;
+  bottomInset?: number;
 };
 
 function PosCatalogPanelInner({
@@ -205,12 +216,14 @@ function PosCatalogPanelInner({
   activeCategoryName,
   variant = 'default',
   containerWidth = 0,
+  bottomInset,
 }: Props) {
   const c = useColors();
+  const { width: winWidth } = useWindowDimensions();
   const salesChannelId = usePosStore((state) => state.salesChannelId);
   const tablet = variant === 'tablet';
   const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
-  const gridWidth = containerWidth > 0 ? containerWidth : 640;
+  const gridWidth = containerWidth > 0 ? containerWidth : winWidth;
   const columns = posGridColumns(gridWidth, tablet);
   const isSearching = query.trim().length > 0;
   const showCategoryRoot = showCategoryCards && !isSearching;
@@ -250,12 +263,12 @@ function PosCatalogPanelInner({
         />
       </View>
       <Pressable
-        style={styles.scanButton}
+        style={[styles.scanButton, Boolean(onBarcodeScan && query.trim()) && { backgroundColor: c.signatureNavy, borderColor: c.signatureNavy }]}
         accessibilityLabel="قراءة باركود"
         onPress={tryBarcodeSubmit}
         disabled={!onBarcodeScan || !query.trim()}
       >
-        <MaterialIcons name="qr-code-scanner" size={22} color={c.textMuted} />
+        <MaterialIcons name="qr-code-scanner" size={22} color={onBarcodeScan && query.trim() ? c.onPrimary : c.primary} />
       </Pressable>
     </View>
   );
@@ -266,7 +279,7 @@ function PosCatalogPanelInner({
         <Text style={styles.sectionTitle} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.sectionMeta}>{numberText(count)} عنصر</Text>
+        <Text style={styles.sectionMeta}>{`${numberText(count)}\u00A0عنصر`}</Text>
       </View>
       {showExitCategory ? (
         <AppButton title="التصنيفات" variant="outline" size="sm" onPress={onExitCategory} />
@@ -346,6 +359,7 @@ function PosCatalogPanelInner({
           data={categoryCards}
           columns={columns}
           containerWidth={gridWidth}
+          bottomPadding={bottomInset}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={categoryHeader}
           ListEmptyComponent={<AppEmptyState title="لا توجد تصنيفات" message="لا توجد أقسام متاحة في هذا الفرع." />}
@@ -361,6 +375,7 @@ function PosCatalogPanelInner({
         data={products}
         columns={columns}
         containerWidth={gridWidth}
+        bottomPadding={bottomInset}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={productHeader}
         refreshing={refreshing}
@@ -388,77 +403,129 @@ function createStyles(c: AppColors, tablet: boolean) {
     scanButton: {
       width: 44,
       height: 44,
-      borderRadius: radius.md,
+      borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      backgroundColor: c.softPrimary,
+      borderWidth: 1,
       borderColor: c.border,
     },
     sectionHeading: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     sectionCopy: { flex: 1, minWidth: 0, gap: 2 },
     sectionTitle: { ...textStart, color: c.text, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: tablet ? typography.sectionTitle : typography.cardTitle },
     sectionMeta: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.caption },
-    chipsRow: { ...flexRow, gap: spacing.sm, paddingVertical: spacing.xs },
+    chipsRow: { ...flexRow, gap: spacing.xs, paddingVertical: spacing.xs },
     chip: {
-      minHeight: 36,
+      minHeight: 38,
       justifyContent: 'center',
       paddingHorizontal: spacing.md,
-      borderRadius: radius.control,
+      borderRadius: radius.pill,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.border,
     },
-    chipActive: { backgroundColor: c.surface, borderColor: c.accent, borderWidth: 1.5 },
-    chipText: { color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.small, writingDirection: appWritingDirection },
-    chipTextActive: { color: c.accent, fontFamily: fonts.bold, fontWeight: '700' },
+    chipActive: { backgroundColor: c.signatureNavy, borderColor: c.signatureNavy, borderWidth: 1 },
+    chipText: { color: c.textMuted, fontFamily: fonts.bold, fontSize: typography.small, writingDirection: appWritingDirection },
+    chipTextActive: { color: c.onPrimary, fontFamily: fonts.bold, fontWeight: '700' },
     categoryTile: {
       ...flexRow,
-      minHeight: tablet ? 94 : 88,
+      minHeight: tablet ? 90 : 82,
       alignItems: 'center',
       gap: spacing.sm,
       padding: spacing.md,
-      borderRadius: radius.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radius.xl,
+      borderWidth: 1,
       borderColor: c.border,
       backgroundColor: c.surface,
       overflow: 'hidden',
     },
-    categoryThumb: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.input },
-    categoryThumbPlaceholder: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceMuted },
+    categoryThumb: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.lg },
+    categoryThumbPlaceholder: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: c.softPrimary },
     categoryBody: { flex: 1, minWidth: 0, gap: 3 },
     categoryName: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, lineHeight: 18 },
     categoryCount: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.micro },
     productTile: {
-      minHeight: tablet ? 164 : 150,
-      gap: spacing.sm,
-      padding: spacing.md,
-      borderRadius: radius.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      minHeight: tablet ? 196 : 184,
+      borderRadius: radius.xl,
+      borderWidth: 1,
       borderColor: c.border,
       backgroundColor: c.surface,
       overflow: 'hidden',
     },
     productTileSelected: {
-      borderColor: c.accent,
-      borderWidth: 1.5,
+      borderColor: c.primary,
+      borderWidth: 2,
       backgroundColor: c.surface,
     },
     productTileDisabled: {
       opacity: 0.55,
     },
-    productTop: { ...flexRow, alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
-    productThumb: { width: 48, height: 48, borderRadius: radius.input },
-    productThumbPlaceholder: { width: 48, height: 48, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceMuted },
-    productLetter: { color: c.textMuted, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: typography.cardTitle },
-    productState: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: spacing.xs },
+    productMedia: {
+      height: tablet ? 96 : 86,
+      width: '100%',
+      backgroundColor: c.softPrimary,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    productMediaSelected: {
+      backgroundColor: c.surfaceMuted,
+    },
+    productThumb: { width: '100%', height: '100%' },
+    productThumbPlaceholder: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.softPrimary,
+    },
+    productMonogramCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    productLetter: { fontFamily: fonts.extraBold, fontWeight: '800', fontSize: 18 },
+    inCartPill: {
+      position: 'absolute',
+      top: spacing.xs,
+      start: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+    },
+    inCartPillText: {
+      fontFamily: fonts.extraBold,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    mediaBadgeTop: {
+      position: 'absolute',
+      top: spacing.xs,
+      end: spacing.xs,
+      gap: 4,
+    },
+    productBody: {
+      flex: 1,
+      padding: spacing.md,
+      gap: spacing.sm,
+      justifyContent: 'space-between',
+    },
     productName: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, lineHeight: 19, minHeight: 38 },
-    productFooter: { ...flexRow, alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm, marginTop: 'auto' },
+    productFooter: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     productValue: { flex: 1, minWidth: 0, gap: 2 },
     productPrice: { ...textLtr, color: c.text, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: typography.body },
     productQty: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.micro },
-    addMark: { width: 32, height: 32, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
-    addMarkActive: { backgroundColor: c.surface, borderColor: c.accent },
-    pressed: { opacity: 0.78 },
+    addMark: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.primary,
+    },
+    addMarkActive: {
+      backgroundColor: c.signatureNavy,
+    },
+    pressed: { opacity: 0.85 },
   });
 }

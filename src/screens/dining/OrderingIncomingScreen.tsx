@@ -17,7 +17,8 @@ import { hasPermission } from '@/utils/permissions';
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'OrderingIncoming'>;
 
 const STATUS_TABS = [
-  { key: 'pending', label: 'قيد الانتظار' },
+  { key: 'submitted', label: 'قيد الانتظار' },
+  { key: 'seen', label: 'تمت المشاهدة' },
   { key: 'accepted', label: 'مقبولة' },
   { key: 'rejected', label: 'مرفوضة' },
   { key: 'all', label: 'الكل' },
@@ -28,7 +29,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
   const user = useAuthStore((s) => s.user);
   const canAct = hasPermission(user, ['manage_ordering', 'process_sales', 'manage_dining']);
 
-  const [statusFilter, setStatusFilter] = useState<string>('pending');
+  const [statusFilter, setStatusFilter] = useState<string>('submitted');
   const [items, setItems] = useState<StaffOrderingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -140,7 +141,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
               <Text style={{ color: c.textMuted, fontSize: 13 }}>
                 {item.customer_name || 'عميل طاولة'} · الإجمالي: {Number(item.quoted_total ?? 0).toFixed(2)}
               </Text>
-              {canAct && (item.status === 'pending' || item.status === 'seen') ? (
+              {canAct && (item.status === 'submitted' || item.status === 'seen') ? (
                 <View style={styles.actions}>
                   <AppButton
                     title="قبول وتحويل للفاتورة"

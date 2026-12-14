@@ -22,6 +22,10 @@ const schema = z.object({
   name: z.string().min(2, 'اسم العميل مطلوب'),
   phone: z.string().min(6, 'رقم الهاتف مطلوب'),
   email: z.string().email('البريد الإلكتروني غير صحيح').optional().or(z.literal('')),
+  credit_limit: z.string().optional().refine(
+    (v) => !v || !v.trim() || (Number.isFinite(Number(v)) && Number(v) >= 0),
+    'حد الائتمان غير صالح',
+  ),
 });
 
 type CustomerForm = z.infer<typeof schema>;
@@ -36,13 +40,23 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
   const [formError, setFormError] = useState<string | null>(null);
   const debounced = useDebouncedValue(query);
   const params = useMemo(() => ({ search: debounced }), [debounced]);
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Customer & Record<string, unknown>>(customersAPI.getAll, params);
-  const { control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<CustomerForm>({ resolver: zodResolver(schema), defaultValues: { name: '', phone: '', email: '' } });
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Customer & Record<string, unknown>>(
+    customersAPI.getAll,
+    params,
+    { refreshOnFocus: true, invalidateDomains: ['customers', 'sales'] },
+  );
+  const { control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<CustomerForm>({ resolver: zodResolver(schema), defaultValues: { name: '', phone: '', email: '', credit_limit: '' } });
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      await customersAPI.create({ name: values.name, phone: values.phone, email: values.email || undefined });
+      const creditParsed = values.credit_limit?.trim() ? Number(values.credit_limit) : undefined;
+      await customersAPI.create({
+        name: values.name,
+        phone: values.phone,
+        email: values.email || undefined,
+        ...(creditParsed !== undefined ? { credit_limit: creditParsed } : {}),
+      });
       setOpen(false);
       reset();
       await refresh();
@@ -125,14 +139,18 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
         }
       />
 
-      <AppBottomSheet visible={open} onClose={() => setOpen(false)}>
-        <View style={{ gap: spacing.md }}>
+      <AppBottomSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        footer={<AppButton title="حفظ العميل" onPress={submit} loading={isSubmitting} />}
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
           <AppSectionHeader title="إضافة عميل" />
           <Controller control={control} name="name" render={({ field }) => <AppInput label="الاسم" value={field.value} onChangeText={field.onChange} error={errors.name?.message} />} />
           <Controller control={control} name="phone" render={({ field }) => <AppInput label="الهاتف" value={field.value} onChangeText={field.onChange} error={errors.phone?.message} keyboardType="phone-pad" />} />
           <Controller control={control} name="email" render={({ field }) => <AppInput label="البريد الإلكتروني" value={field.value} onChangeText={field.onChange} error={errors.email?.message} keyboardType="email-address" />} />
+          <Controller control={control} name="credit_limit" render={({ field }) => <AppInput label="حد الائتمان (ج.م)" value={field.value ?? ''} onChangeText={field.onChange} error={errors.credit_limit?.message} keyboardType="decimal-pad" placeholder="اختياري" />} />
           <FormError message={formError} />
-          <AppButton title="حفظ العميل" onPress={submit} loading={isSubmitting} />
         </View>
       </AppBottomSheet>
     </ListScreenLayout>

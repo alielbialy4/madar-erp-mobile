@@ -31,8 +31,90 @@ import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
 import { getProductLayoutTier, productContentMaxWidth } from '@/constants/productLayout';
 
-type Props = NativeStackScreenProps<MoreStackParamList, 'FinancialAccountDetail'>;
+type Props = NativeStackScreenProps<MoreStackParamList, 'FinancialAccountDetail'> & {
+  onMutated?: () => void;
+};
 type Action = 'deposit' | 'withdraw' | 'transfer';
+
+const TRANSACTION_TYPE_LABELS_AR: Record<string, string> = {
+  opening_balance: 'رصيد افتتاحي',
+  transfer_in: 'تحويل وارد',
+  transfer_out: 'تحويل صادر',
+  external_deposit: 'إيداع خارجي',
+  external_withdrawal: 'سحب خارجي',
+  deposit: 'إيداع',
+  withdrawal: 'سحب',
+  sale: 'تحصيل مبيعات',
+  sale_payment: 'تحصيل مبيعات',
+  sale_collection: 'تحصيل مبيعات',
+  customer_collection: 'تحصيل مديونية عميل',
+  layaway_collection: 'تحصيل حجز',
+  customer_wallet_deposit: 'إيداع محفظة عميل',
+  customer_wallet_withdrawal: 'سحب محفظة عميل',
+  pos_refund: 'مرتجع مبيعات',
+  refund: 'مرتجع مبيعات',
+  refund_payment: 'دفع مرتجع',
+  operating_expense: 'مصروف تشغيلي',
+  expense: 'مصروف',
+  expense_payment: 'صرف مصروف',
+  payroll_payment: 'صرف رواتب',
+  payroll: 'صرف رواتب',
+  supplier_payment: 'سداد مورد',
+  purchase: 'شراء',
+  purchase_payment: 'سداد مشتريات',
+  purchase_payment_reversal: 'عكس سداد مشتريات',
+  purchase_return: 'مرتجع مشتريات',
+  shift_settlement: 'تسوية وردية',
+  shift_close_settlement: 'تسوية إغلاق الوردية',
+  shift_opening_float: 'عُهدة افتتاح وردية',
+  shift_close_transfer_in: 'تحويل إغلاق وردية وارد',
+  shift_close_transfer_out: 'تحويل إغلاق وردية صادر',
+  shift_shortage: 'عجز وردية',
+  shift_overage: 'زيادة وردية',
+  owner_drawing: 'مسحوبات مالك',
+  owner_contribution: 'مساهمة رأس مال',
+  capital_contribution: 'مساهمة رأس مال',
+  capital_adjustment_in: 'تسوية رأس مال (وارد)',
+  capital_adjustment_out: 'تسوية رأس مال (صادر)',
+  loan_received: 'قرض مستلم',
+  loan_proceeds: 'حصيلة تمويل',
+  loan_repayment: 'سداد أصل قرض',
+  loan_principal_repayment: 'سداد أصل قرض',
+  loan_interest: 'فوائد قرض',
+  loan_interest_payment: 'فائدة قرض',
+  asset_purchase: 'شراء أصل',
+  delivery_collection: 'تحصيل توصيل',
+  reversal_in: 'عكس حركة وارد',
+  reversal_out: 'عكس حركة صادر',
+  manual_adjustment: 'تسوية يدوية',
+  manual_adjustment_in: 'تسوية رصيد واردة',
+  manual_adjustment_out: 'تسوية رصيد صادرة',
+  adjustment: 'تسوية',
+  other_external_source: 'مصدر خارجي آخر',
+  other_external_use: 'استخدام خارجي آخر',
+};
+
+function localizeTransactionType(raw?: unknown): string {
+  const key = String(raw ?? '').trim();
+  if (!key) return 'حركة مالية';
+  const normalized = key.toLowerCase().replace(/[\s-]+/g, '_');
+  if (TRANSACTION_TYPE_LABELS_AR[normalized]) {
+    return TRANSACTION_TYPE_LABELS_AR[normalized];
+  }
+  return key.replace(/_/g, ' ');
+}
+
+function localizePaymentMethod(method?: unknown): string | null {
+  const s = String(method ?? '').trim().toLowerCase();
+  if (!s) return null;
+  if (s === 'electronic_wallet' || s === 'wallet' || s === 'e_wallet') return 'محفظة إلكترونية';
+  if (s === 'instapay') return 'إنستاباي';
+  if (s === 'cash') return 'نقدي';
+  if (s === 'bank' || s === 'bank_transfer') return 'تحويل بنكي';
+  if (s === 'card' || s === 'card_terminal' || s === 'visa') return 'بطاقة بنكية';
+  if (s === 'payment_gateway') return 'بوابة دفع';
+  return String(method);
+}
 
 const VIEW_PERMISSIONS = ['view_account_transactions', 'view_account_balances', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
 const DEPOSIT_PERMISSIONS = ['create_external_deposit', 'create_deposit', 'record_capital_contribution', 'record_loan_movement', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'];
@@ -56,7 +138,7 @@ function FinancialTransactionRow({ row }: { row: FinancialAccountTransaction }) 
   const directionLabel = outgoing ? 'صادر' : row.direction === 'in' ? 'وارد' : 'حركة';
   return (
     <FinancialRow
-      primary={String(row.transaction_type ?? row.type ?? 'حركة مالية')}
+      primary={localizeTransactionType(row.transaction_type ?? row.type)}
       secondary={[directionLabel, row.branch?.name, row.note, row.reference].filter(Boolean).join(' · ')}
       meta={dateText(row.occurred_at)}
       amount={Math.abs(Number(row.amount ?? 0))}
@@ -67,7 +149,7 @@ function FinancialTransactionRow({ row }: { row: FinancialAccountTransaction }) 
   );
 }
 
-export function FinancialAccountDetailScreen({ route, navigation }: Props) {
+export function FinancialAccountDetailScreen({ route, navigation, onMutated }: Props) {
   const c = useColors();
   const embedded = Boolean((route.params as { embedded?: boolean } | undefined)?.embedded);
   const { width } = useWindowDimensions();
@@ -206,6 +288,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
       setConfirmVisible(false);
       completeIdempotencyAttempt(actionIdempotencyKeyRef);
       await refreshAll();
+      onMutated?.();
     } catch (err) {
       setActionError(normalizeApiError(err).message);
     } finally {
@@ -270,7 +353,7 @@ export function FinancialAccountDetailScreen({ route, navigation }: Props) {
             <View style={{ gap: spacing.md, paddingBottom: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.borderSubtle }}>
               <DocumentHeader
                 title={account.name}
-                subtitle={[account.provider_name, account.payment_method, account.masked_identifier].filter(Boolean).join(' · ')}
+                subtitle={[account.provider_name, localizePaymentMethod(account.payment_method), account.masked_identifier].filter(Boolean).join(' · ')}
                 statusLabel={active ? 'نشط' : 'متوقف'}
                 statusTone={active ? 'success' : 'danger'}
                 amount={account.balance == null ? '—' : Number(account.balance)}

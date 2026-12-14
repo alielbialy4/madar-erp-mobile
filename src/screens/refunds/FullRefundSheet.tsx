@@ -11,6 +11,7 @@ import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import type { Sale } from '@/types/api';
 import { registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { createUuid } from '@/utils/uuid';
 import { money } from '@/utils/format';
@@ -156,6 +157,7 @@ export function FullRefundSheet({ visible, sale, branchId, onClose, onRefunded }
             };
       const response = await salesAPI.refund(Number(sale.id), body);
       clientUuidRef.current = null;
+      emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers');
       setConfirmOpen(false);
       onRefunded(response.message || 'تم تسجيل الاسترداد الكامل');
       onClose();

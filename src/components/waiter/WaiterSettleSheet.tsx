@@ -57,7 +57,7 @@ export function WaiterSettleSheet({ visible, total, customerId, busy, onClose, o
     setNotice(null);
     void financialAccountsAPI
       .paymentSources({
-        operation: 'sale',
+        operation: 'sale_collection',
         branch_id: branchId,
         amount: total,
         include_unavailable: true,
@@ -122,6 +122,12 @@ export function WaiterSettleSheet({ visible, total, customerId, busy, onClose, o
       title="تحصيل الطلب"
       subtitle={`المطلوب ${money(amountDue)}`}
       size="form"
+      footer={
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppButton title="إلغاء" variant="secondary" style={{ flex: 1 }} onPress={onClose} disabled={busy} />
+          <AppButton title="تأكيد التحصيل" style={{ flex: 2 }} onPress={() => void submit()} loading={busy} />
+        </View>
+      }
     >
       <View style={{ gap: spacing.md }}>
         {notice ? <AppBanner tone="danger" message={notice} onDismiss={() => setNotice(null)} /> : null}
@@ -172,8 +178,6 @@ export function WaiterSettleSheet({ visible, total, customerId, busy, onClose, o
         )}
 
         <AppInput label="ملاحظات (اختياري)" value={notes} onChangeText={setNotes} multiline />
-        <AppButton title="تأكيد التحصيل" onPress={() => void submit()} loading={busy} />
-        <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={busy} />
       </View>
     </AppBottomSheet>
   );

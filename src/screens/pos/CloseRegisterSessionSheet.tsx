@@ -60,7 +60,7 @@ export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props)
       setPendingLocal(
         pending.filter(
           (o) =>
-            (o.status === 'pending' || o.status === 'failed') &&
+            (o.status === 'pending' || o.status === 'failed' || o.status === 'quarantined') &&
             String(o.register_session_id || '') === String(sessionId || ''),
         ).length,
       );
@@ -125,19 +125,42 @@ export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props)
   const varianceAfterClose = closedSession?.variance ?? null;
 
   return (
-    <AppBottomSheet visible={visible} onClose={dismiss}>
+    <AppBottomSheet
+      visible={visible}
+      onClose={dismiss}
+      footer={
+        closedSession ? (
+          <AppButton title="تم" onPress={dismiss} />
+        ) : (
+          <AppButton
+            title={force ? 'إغلاق قسري للجلسة' : 'إغلاق الجلسة'}
+            loading={busy}
+            disabled={!force && pendingLocal > 0}
+            onPress={() => void close()}
+          />
+        )
+      }
+    >
       <PosSheetHeader title="إغلاق جلسة نقطة البيع" />
-      <View style={{ gap: spacing.sm, paddingBottom: spacing.lg }}>
+      <View style={{ gap: spacing.sm, paddingBottom: spacing.md }}>
         {closedSession ? (
-          <>
+          <View style={{ gap: spacing.xs }}>
             <Text style={s.sheetSubtitle}>تم إغلاق الجلسة{force ? ' قسرياً' : ''}.</Text>
-            <Text style={s.sheetSubtitle}>المتوقع: {expectedAfterClose != null ? money(Number(expectedAfterClose)) : '—'}</Text>
-            <Text style={s.sheetSubtitle}>المعدود: {money(Number(countedAfterClose || 0))}</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={s.sheetSubtitle}>المتوقع</Text>
+              <Text style={s.sheetSubtitle}>{expectedAfterClose != null ? money(Number(expectedAfterClose)) : '—'}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={s.sheetSubtitle}>المعدود</Text>
+              <Text style={s.sheetSubtitle}>{money(Number(countedAfterClose || 0))}</Text>
+            </View>
             {varianceAfterClose != null ? (
-              <Text style={s.sheetSubtitle}>الفرق: {money(Number(varianceAfterClose))}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={s.sheetSubtitle}>الفرق</Text>
+                <Text style={s.sheetSubtitle}>{money(Number(varianceAfterClose))}</Text>
+              </View>
             ) : null}
-            <AppButton title="تم" onPress={dismiss} />
-          </>
+          </View>
         ) : (
           <>
             <Text style={s.sheetSubtitle}>
@@ -159,12 +182,6 @@ export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props)
             ) : null}
             <Text style={s.sheetSubtitle}>إغلاق الجلسة تسوية فقط ولا يختلق تسوية درج فرع موحّدة.</Text>
             {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
-            <AppButton
-              title={force ? 'إغلاق قسري للجلسة' : 'إغلاق الجلسة'}
-              loading={busy}
-              disabled={!force && pendingLocal > 0}
-              onPress={() => void close()}
-            />
           </>
         )}
       </View>

@@ -99,7 +99,10 @@ function StockCountBody({
         batch_id: batchId,
         product_name: asText((item.product as Record<string, unknown>)?.name ?? item.product_name, 'منتج'),
         system_quantity: Number(item.system_quantity ?? 0),
-        counted_quantity: String(item.counted_quantity ?? 0),
+        counted_quantity: (() => {
+          const n = Number(item.counted_quantity ?? 0);
+          return Number.isFinite(n) && Number.isInteger(n) ? String(n) : String(item.counted_quantity ?? 0);
+        })(),
         variant_sku: (item.variant as Record<string, unknown>)?.sku
           ? String((item.variant as Record<string, unknown>).sku)
           : null,

@@ -551,7 +551,7 @@ export function PosPaymentModal({
         },
         mainCol: { flex: 1, minWidth: 0, minHeight: 0 },
         scroll: { flex: 1, minHeight: 0 },
-        scrollContent: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.lg },
+        scrollContent: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xxl },
         footer: {
           flexShrink: 0,
           zIndex: 2,
@@ -675,12 +675,133 @@ export function PosPaymentModal({
               الرصيد: {pointsBalance ?? 0} نقطة — سعر النقطة: {money(loyaltyEgpPerPoint)}
             </Text>
           ) : null}
-          {paymentType === 'cash' && paidAmount > 0 ? (
-            <Text style={[local.hint, cashChange > 0 && { color: c.success, fontFamily: fonts.bold }]}>
-              {cashChange > 0
-                ? `الباقي للعميل: ${money(cashChange)}`
-                : `المتبقي للتحصيل: ${money(Math.max(0, cashDue - paidAmount))}`}
-            </Text>
+          {paymentType === 'cash' ? (
+            <View style={{ gap: spacing.xs }}>
+              <View style={{ ...flexRow, gap: spacing.xs }}>
+                <View
+                  style={{
+                    flex: 1,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: c.borderSubtle,
+                    backgroundColor: c.surfaceMuted,
+                    paddingVertical: 6,
+                    paddingHorizontal: 8,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 10.5, fontFamily: fonts.medium, color: c.textMuted }}>المطلوب</Text>
+                  <Text style={{ fontSize: 13, fontFamily: fonts.extraBold, color: c.text }}>{money(cashDue)}</Text>
+                </View>
+                <View
+                  style={{
+                    flex: 1,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: c.borderSubtle,
+                    backgroundColor: c.surfaceMuted,
+                    paddingVertical: 6,
+                    paddingHorizontal: 8,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 10.5, fontFamily: fonts.medium, color: c.textMuted }}>النقد المطبق</Text>
+                  <Text style={{ fontSize: 13, fontFamily: fonts.extraBold, color: c.text }}>
+                    {money(Math.min(paidAmount, cashDue))}
+                  </Text>
+                </View>
+              </View>
+
+              {cashDue - paidAmount > 0.005 ? (
+                <View
+                  style={{
+                    borderRadius: radius.lg,
+                    borderWidth: 1,
+                    borderColor: c.softWarningBorder,
+                    backgroundColor: c.softWarning,
+                    paddingVertical: spacing.sm,
+                    paddingHorizontal: spacing.md,
+                    alignItems: 'center',
+                    gap: 2,
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, color: c.warning }}>المتبقي للتحصيل</Text>
+                  <Text style={{ fontSize: 20, fontFamily: fonts.extraBold, fontWeight: '800', color: c.warning }}>
+                    {money(Math.max(0, cashDue - paidAmount))}
+                  </Text>
+                </View>
+              ) : cashChange > 0.005 ? (
+                <View
+                  style={{
+                    borderRadius: radius.lg,
+                    borderWidth: 1.5,
+                    borderColor: c.softSuccessBorder,
+                    backgroundColor: c.softSuccess,
+                    paddingVertical: spacing.sm,
+                    paddingHorizontal: spacing.md,
+                    alignItems: 'center',
+                    gap: 2,
+                  }}
+                >
+                  <View style={{ ...flexRow, alignItems: 'center', gap: 5 }}>
+                    <MaterialIcons name="payments" size={16} color={c.success} />
+                    <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: c.success }}>الباقي للعميل</Text>
+                  </View>
+                  <Text style={{ fontSize: 22, fontFamily: fonts.extraBold, fontWeight: '800', color: c.success }}>
+                    {money(cashChange)}
+                  </Text>
+                  <Text style={{ fontSize: 10.5, fontFamily: fonts.medium, color: c.success }}>يُسلّم للعميل</Text>
+                </View>
+              ) : (
+                <View
+                  style={{
+                    borderRadius: radius.lg,
+                    borderWidth: 1,
+                    borderColor: c.borderSubtle,
+                    backgroundColor: c.surfaceMuted,
+                    paddingVertical: spacing.xs + 2,
+                    paddingHorizontal: spacing.md,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: c.text }}>
+                    {`المبلغ مضبوط · ${money(0)}`}
+                  </Text>
+                </View>
+              )}
+
+              <View style={{ ...flexRow, flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                <Pressable
+                  onPress={() => onPaidChange(String(Math.round(cashDue * 100) / 100))}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: radius.md,
+                    backgroundColor: c.softPrimary,
+                    borderWidth: 1,
+                    borderColor: c.softPrimaryBorder,
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, color: c.brandAccent }}>مضبوط</Text>
+                </Pressable>
+                {[50, 100, 200, 500, 1000].map((bill) => (
+                  <Pressable
+                    key={bill}
+                    onPress={() => onPaidChange(String(bill))}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: radius.md,
+                      backgroundColor: c.surface,
+                      borderWidth: 1,
+                      borderColor: c.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontFamily: fonts.bold, color: c.text }}>{bill}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
           ) : null}
         </PosSheetSection>
       ) : null}
@@ -1012,26 +1133,64 @@ export function PosPaymentModal({
         {allowManualDiscount || allowCoupons ? (
           <PosSheetSection label="خصومات وكوبونات">
             {allowManualDiscount ? (
-              <InputRow>
-                <InputCol>
-                  <AppInput
-                    label="خصم %"
-                    keyboardType="decimal-pad"
-                    value={manualDiscountPercent}
-                    onChangeText={onManualDiscountPercentChange}
-                    placeholder="0"
-                  />
-                </InputCol>
-                <InputCol>
-                  <AppInput
-                    label="خصم مبلغ"
-                    keyboardType="decimal-pad"
-                    value={manualDiscount}
-                    onChangeText={onManualDiscountChange}
-                    placeholder="0.00"
-                  />
-                </InputCol>
-              </InputRow>
+              <>
+                <View style={{ ...flexRow, flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                  {[0, 5, 10, 15, 20].map((pct) => {
+                    const curPct = parseFloat(manualDiscountPercent || '0') || 0;
+                    const isPctActive = pct === 0 ? (parseFloat(manualDiscount || '0') || 0) === 0 : Math.abs(curPct - pct) < 0.01;
+                    return (
+                      <Pressable
+                        key={pct}
+                        onPress={() => {
+                          if (pct === 0) {
+                            onManualDiscountChange('0');
+                          } else {
+                            onManualDiscountPercentChange(String(pct));
+                          }
+                        }}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: radius.md,
+                          borderWidth: 1,
+                          borderColor: isPctActive ? c.primary : c.border,
+                          backgroundColor: isPctActive ? c.primary : c.surface,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontFamily: fonts.bold,
+                            color: isPctActive ? c.primaryForeground : c.textMuted,
+                          }}
+                        >
+                          {pct === 0 ? 'بدون خصم' : `${pct}%`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <InputRow>
+                  <InputCol>
+                    <AppInput
+                      label="خصم %"
+                      keyboardType="decimal-pad"
+                      value={manualDiscountPercent}
+                      onChangeText={onManualDiscountPercentChange}
+                      placeholder="0"
+                    />
+                  </InputCol>
+                  <InputCol>
+                    <AppInput
+                      label="خصم مبلغ"
+                      keyboardType="decimal-pad"
+                      value={manualDiscount}
+                      onChangeText={onManualDiscountChange}
+                      placeholder="0.00"
+                    />
+                  </InputCol>
+                </InputRow>
+              </>
             ) : null}
             {allowCoupons ? (
               !appliedCoupon ? (

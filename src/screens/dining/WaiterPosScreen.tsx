@@ -257,12 +257,17 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
               }}
               onSendKitchen={() => void sendKitchen()}
               onSettle={() => setSettleOpen(true)}
-              onOpenTableOrder={() =>
+              onOpenTableOrder={() => {
+                const tableId = selected.id;
+                const tableName = selected.name;
+                setSheetMode(null);
+                setSelected(null);
+                setActiveOrder(null);
                 navigation.navigate('DiningTableOrder', {
-                  tableId: selected.id,
-                  tableName: selected.name,
-                })
-              }
+                  tableId,
+                  tableName,
+                });
+              }}
             />
           )
         ) : null}

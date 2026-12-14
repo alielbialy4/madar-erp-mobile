@@ -35,6 +35,7 @@ type Props = {
   cartTotal: number;
   /** When set, save/restore are blocked (web `holdRequiresDirect`). */
   salesChannelId?: string | null;
+  onSaved?: () => void;
   onRestore: (data: {
     lines: CartLine[];
     customer: Customer | null;
@@ -55,6 +56,7 @@ export function HoldCartsSheet({
   tax = 0,
   cartTotal,
   salesChannelId = null,
+  onSaved,
   onRestore,
 }: Props) {
   const c = useColors();
@@ -109,6 +111,7 @@ export function HoldCartsSheet({
     if (res.ok) {
       setCartName('');
       setPaidAdvance('');
+      onSaved?.();
       setMode('list');
       void refresh();
     }

@@ -33,6 +33,7 @@ export type WaiterTableRow = {
   name: string;
   number?: string;
   capacity?: number;
+  shape?: string | null;
   status: string;
   grouped_into_table_id?: string | null;
   dining_hall?: { id: string; name: string };
@@ -41,6 +42,7 @@ export type WaiterTableRow = {
     id: number;
     total?: number;
     status?: string;
+    items_count?: number | null;
     merged_table_sources?: MergedTableSource[] | null;
   } | null;
 };
@@ -404,7 +406,7 @@ export function WaiterTablesGrid({
           const orderPreview = table.current_order
             ? {
                 orderId: table.current_order.id,
-                itemCount: 0,
+                itemCount: Number(table.current_order.items_count ?? 0),
                 total: Number(table.current_order.total ?? 0),
                 isLocalOnly: false,
               }
@@ -427,6 +429,7 @@ export function WaiterTablesGrid({
                 name={name}
                 hallLine={hallLine}
                 capacity={table.capacity}
+                shape={table.shape ?? 'square'}
                 effectiveStatus={effectiveStatusKey}
                 hasServerOrder={hasServerOrder(table)}
                 linkedTableSources={table.linked_table_sources ?? undefined}

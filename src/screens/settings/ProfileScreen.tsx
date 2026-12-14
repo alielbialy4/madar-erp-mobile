@@ -96,8 +96,8 @@ export function ProfileScreen({ navigation }: { navigation?: any }) {
 
       <ConfirmDialog
         visible={logoutConfirm}
-        title="تسجيل الخروج"
-        message="سيتم تسجيل خروجك من التطبيق."
+        title="تأكيد الخروج"
+        message="هل تريد إنهاء الجلسة الحالية من التطبيق؟"
         confirmLabel="خروج"
         onConfirm={() => {
           setLogoutConfirm(false);

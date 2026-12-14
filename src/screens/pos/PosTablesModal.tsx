@@ -79,12 +79,11 @@ const STATUS_FILTER_LABELS: Record<StatusKey, string> = {
 };
 
 function gridColumns(width: number): number {
-  if (width >= 1280) return 8;
-  if (width >= 1024) return 7;
-  if (width >= 768) return 6;
-  if (width >= 640) return 5;
-  if (width >= 480) return 4;
-  return 3;
+  if (width >= 1280) return 6;
+  if (width >= 1024) return 5;
+  if (width >= 768) return 4;
+  if (width >= 540) return 3;
+  return 2;
 }
 
 function isMergedSource(entry: unknown): entry is MergedTableSource {
@@ -219,11 +218,13 @@ function renderTableCard(
     isOnline: boolean;
     dragMode: TableDragMode | null;
     dragSourceId: string | null;
+    pickActionActive: boolean;
     dropParticipants: TableDropParticipant[];
     hoverTargetId: string | null;
     cardWidth: number;
     registerLayout: (id: string, rect: import('@/hooks/useTableCardDragDrop').LayoutRect) => void;
     startDrag: ReturnType<typeof useTableCardDragDrop>['startDrag'];
+    onTapAction: (mode: TableDragMode, id: string, name: string) => void;
     selectTableContext: (t: TableRow) => void;
     setMessage: (m: string) => void;
     load: () => Promise<void>;
@@ -255,6 +256,7 @@ function renderTableCard(
         tableId={tableId}
         name={name}
         capacity={Number(table.capacity ?? 0)}
+        shape={table.shape ?? 'square'}
         effectiveStatus={effectiveStatusKey}
         hasServerOrder={hasServerOrder(table)}
         linkedTableSources={table.linked_table_sources ?? []}
@@ -268,13 +270,17 @@ function renderTableCard(
         compact
         showHallLine={false}
         dragMode={ctx.dragMode}
-        isValidDrop={validDrop && ctx.hoverTargetId === tableId}
+        isValidDrop={validDrop && (ctx.pickActionActive || ctx.hoverTargetId === tableId)}
         isDimmed={isDimmed}
+        isActionSource={ctx.dragSourceId === tableId}
         onSelect={() => ctx.selectTableContext(table)}
         onRegisterLayout={ctx.registerLayout}
         onStartDrag={ctx.startDrag}
+        onTapAction={ctx.onTapAction}
         onRelease={
-          hasServerOrder(table) || (table.linked_table_sources?.length ?? 0) > 0
+          effectiveStatusKey === 'occupied' ||
+          hasServerOrder(table) ||
+          (table.linked_table_sources?.length ?? 0) > 0
             ? () => {
                 if (!ctx.isOnline) {
                   ctx.setMessage('يتطلب اتصالاً بالخادم');
@@ -325,6 +331,9 @@ export function PosTablesModal({
   const [gridWidth, setGridWidth] = useState(0);
   const [actionLoading, setActionLoading] = useState(false);
   const [optimisticMerged, setOptimisticMerged] = useState<Record<string, MergedTableSource[]>>({});
+  const [pickAction, setPickAction] = useState<{ mode: TableDragMode; sourceId: string; sourceName: string } | null>(
+    null,
+  );
 
   const gridCols = gridColumns(windowWidth);
   const gridGap = 10;
@@ -538,8 +547,41 @@ export function PosTablesModal({
     handleDrop,
   );
 
-  const dragMode = session?.mode ?? null;
-  const dragSourceId = session?.sourceId ?? null;
+  const dragMode = session?.mode ?? pickAction?.mode ?? null;
+  const dragSourceId = session?.sourceId ?? pickAction?.sourceId ?? null;
+
+  const handleTapAction = useCallback(
+    (mode: TableDragMode, sourceId: string, sourceName: string) => {
+      setPickAction((cur) => {
+        if (cur && cur.sourceId === sourceId && cur.mode === mode) return null;
+        return { mode, sourceId, sourceName };
+      });
+    },
+    [],
+  );
+
+  const handleSelectOrCompleteAction = useCallback(
+    (table: TableRow) => {
+      if (pickAction) {
+        const targetId = String(table.id);
+        if (targetId === pickAction.sourceId) {
+          setPickAction(null);
+          return;
+        }
+        const source = dropParticipants.find((t) => t.id === pickAction.sourceId);
+        const target = dropParticipants.find((t) => t.id === targetId);
+        if (source && target && isValidDropTarget(pickAction.mode, source, target)) {
+          const currentPick = pickAction;
+          setPickAction(null);
+          void handleDrop({ mode: currentPick.mode, sourceId: currentPick.sourceId, targetId });
+          return;
+        }
+        return;
+      }
+      selectTableContext(table);
+    },
+    [pickAction, dropParticipants, handleDrop, selectTableContext],
+  );
 
   const cardCtx = {
     s,
@@ -552,12 +594,14 @@ export function PosTablesModal({
     isOnline,
     dragMode,
     dragSourceId,
+    pickActionActive: Boolean(pickAction),
     dropParticipants,
     hoverTargetId,
     cardWidth,
     registerLayout,
     startDrag,
-    selectTableContext,
+    onTapAction: handleTapAction,
+    selectTableContext: handleSelectOrCompleteAction,
     setMessage,
     load,
   };
@@ -566,24 +610,75 @@ export function PosTablesModal({
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaView style={s.overlay} edges={['top', 'bottom']}>
         <View style={s.headerCard}>
-          <View style={s.headerTop}>
-            <Pressable onPress={onClose} style={s.backBtn} accessibilityLabel="رجوع">
-              <MaterialIcons name={backArrowIcon()} size={22} color={c.text} />
-            </Pressable>
-            <View style={s.headerIcon}>
-              <MaterialIcons name="table-restaurant" size={22} color={c.primary} />
+          <View style={[s.headerBar, windowWidth < 700 && s.headerBarStacked]}>
+            <View style={s.headerIdentity}>
+              <Pressable onPress={onClose} style={s.backBtn} accessibilityLabel="رجوع">
+                <MaterialIcons name={backArrowIcon()} size={20} color={c.text} />
+              </Pressable>
+              <View style={s.headerIcon}>
+                <MaterialIcons name="table-restaurant" size={20} color={c.brandAccent} />
+              </View>
+              <View style={s.headerText}>
+                <View style={s.headerTitleRow}>
+                  <Text style={s.headerTitle}>الطاولات</Text>
+                  <View style={s.headerCountPill}>
+                    <Text style={s.headerCountText}>{`${numberText(rootTables.length)} طاولة`}</Text>
+                  </View>
+                  {!isOnline ? (
+                    <View style={s.headerOfflinePill}>
+                      <Text style={s.headerOfflineText}>غير متصل</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+              {windowWidth < 700 ? (
+                <Pressable
+                  onPress={() => void load()}
+                  style={s.backBtn}
+                  disabled={loading}
+                  accessibilityLabel="تحديث الطاولات"
+                >
+                  <MaterialIcons name="refresh" size={19} color={loading ? c.textMuted : c.text} />
+                </Pressable>
+              ) : null}
             </View>
-            <View style={s.headerText}>
-              <Text style={s.headerTitle}>الطاولات</Text>
-              <Text style={s.headerSubtitle}>
-                {numberText(rootTables.length)} الكل
-                {!isOnline ? ' · غير متصل' : ''}
-              </Text>
+
+            <View style={s.headerActions}>
+              {halls.length > 1 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={s.hallTrack}
+                  style={s.hallScroll}
+                >
+                  {hallOptions.map((opt) => {
+                    const active = hallFilter === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.value}
+                        onPress={() => setHallFilter(opt.value)}
+                        style={[s.hallPill, active && s.hallPillActive]}
+                      >
+                        <Text style={[s.hallPillText, active && s.hallPillTextActive]} numberOfLines={1}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              ) : null}
+              {windowWidth >= 700 ? (
+                <Pressable
+                  onPress={() => void load()}
+                  style={s.backBtn}
+                  disabled={loading}
+                  accessibilityLabel="تحديث الطاولات"
+                >
+                  <MaterialIcons name="refresh" size={19} color={loading ? c.textMuted : c.text} />
+                </Pressable>
+              ) : null}
             </View>
           </View>
-          {halls.length > 1 ? (
-            <AppSelect label="الصالة" value={hallFilter} options={hallOptions} onChange={setHallFilter} variant="soft" />
-          ) : null}
         </View>
 
         {!isOnline ? (
@@ -599,6 +694,26 @@ export function PosTablesModal({
         {message ? (
           <View style={s.bannerWrap}>
             <AppBanner tone="danger" message={message} />
+          </View>
+        ) : null}
+
+        {pickAction ? (
+          <View style={[s.bannerWrap, s.pickBanner]}>
+            <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs, flex: 1 }}>
+              <MaterialIcons
+                name={pickAction.mode === 'merge' ? 'link' : 'swap-horiz'}
+                size={18}
+                color={c.brandAccent}
+              />
+              <Text style={s.pickBannerText} numberOfLines={2}>
+                {pickAction.mode === 'merge'
+                  ? `اختر الطاولة المطلوب دمجها مع «${pickAction.sourceName}»`
+                  : `اختر الطاولة الوجهة لنقل طلب «${pickAction.sourceName}»`}
+              </Text>
+            </View>
+            <Pressable onPress={() => setPickAction(null)} style={s.pickCancelBtn}>
+              <Text style={s.pickCancelText}>إلغاء</Text>
+            </Pressable>
           </View>
         ) : null}
 
@@ -637,7 +752,7 @@ export function PosTablesModal({
             data={virtualRows}
             keyExtractor={(item) => item.key}
             onLayout={(e) => {
-              const w = e.nativeEvent.layout.width - spacing.lg * 2;
+              const w = e.nativeEvent.layout.width - spacing.lg * 2 - spacing.md * 2;
               if (w > 0 && w !== gridWidth) setGridWidth(w);
             }}
             removeClippedSubviews
@@ -650,13 +765,17 @@ export function PosTablesModal({
                 return (
                   <View style={s.sectionHeader}>
                     <Text style={s.sectionTitle}>{item.hallName}</Text>
-                    <Text style={s.sectionCount}>{numberText(item.count)}</Text>
+                    <View style={s.sectionCountPill}>
+                      <Text style={s.sectionCount}>{numberText(item.count)}</Text>
+                    </View>
                   </View>
                 );
               }
               return (
-                <View style={[s.grid, { gap: gridGap }]}>
-                  {item.tables.map((table) => renderTableCard(table, cardCtx))}
+                <View style={s.floorCanvas}>
+                  <View style={[s.grid, { gap: gridGap }]}>
+                    {item.tables.map((table) => renderTableCard(table, cardCtx))}
+                  </View>
                 </View>
               );
             }}
@@ -703,35 +822,61 @@ function createStyles(c: AppColors) {
       marginHorizontal: spacing.md,
       marginTop: spacing.sm,
       marginBottom: spacing.sm,
-      padding: spacing.md,
-      borderRadius: radius.xxl,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
+      borderRadius: radius.xl,
       borderWidth: 1,
       borderColor: c.borderSubtle,
       backgroundColor: c.surface,
+    },
+    headerBar: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    headerBarStacked: {
+      flexDirection: 'column',
+      alignItems: 'stretch',
       gap: spacing.sm,
     },
-    headerTop: { ...flexRow, alignItems: 'center', gap: spacing.sm },
+    headerIdentity: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+      flexShrink: 0,
+    },
+    headerActions: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.sm,
+      flexShrink: 1,
+      minWidth: 0,
+    },
     backBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.lg,
+      width: 38,
+      height: 38,
+      borderRadius: radius.md,
       borderWidth: 1,
       borderColor: c.borderSubtle,
       backgroundColor: c.surfaceMuted,
       alignItems: 'center',
       justifyContent: 'center',
+      flexShrink: 0,
     },
     headerIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.lg,
-      backgroundColor: c.primarySoftMuted,
+      width: 38,
+      height: 38,
+      borderRadius: radius.md,
+      backgroundColor: c.softPrimary,
       borderWidth: 1,
-      borderColor: c.primarySoftBorder,
+      borderColor: c.softPrimaryBorder,
       alignItems: 'center',
       justifyContent: 'center',
+      flexShrink: 0,
     },
-    headerText: { flex: 1, minWidth: 0, gap: 2 },
+    headerText: { flexShrink: 1, minWidth: 0 },
+    headerTitleRow: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
     headerTitle: {
       ...textStart,
       fontSize: typography.sectionTitle,
@@ -739,15 +884,95 @@ function createStyles(c: AppColors) {
       fontWeight: '800',
       color: c.text,
     },
-    headerSubtitle: {
-      ...textStart,
-      fontSize: typography.tiny,
-      fontFamily: fonts.medium,
+    headerCountPill: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: radius.pill,
+      backgroundColor: c.surfaceMuted,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+    },
+    headerCountText: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
       color: c.textMuted,
+    },
+    headerOfflinePill: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: radius.pill,
+      backgroundColor: c.softWarning,
+      borderWidth: 1,
+      borderColor: c.softWarningBorder,
+    },
+    headerOfflineText: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      color: c.warning,
+    },
+    hallScroll: { flexGrow: 0 },
+    hallTrack: {
+      ...flexRow,
+      ...appContentDirection,
+      alignItems: 'center',
+      gap: 4,
+      padding: 3,
+      borderRadius: radius.lg,
+      backgroundColor: c.surfaceMuted,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+    },
+    hallPill: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: radius.md,
+    },
+    hallPillActive: {
+      backgroundColor: c.signatureNavy,
+    },
+    hallPillText: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      color: c.textMuted,
+    },
+    hallPillTextActive: {
+      color: c.primaryForeground,
     },
     bannerWrap: {
       marginHorizontal: spacing.md,
       marginBottom: spacing.sm,
+    },
+    pickBanner: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.softPrimaryBorder,
+      backgroundColor: c.softPrimary,
+    },
+    pickBannerText: {
+      ...textStart,
+      flex: 1,
+      fontSize: typography.small,
+      fontFamily: fonts.bold,
+      color: c.text,
+    },
+    pickCancelBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: radius.md,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    pickCancelText: {
+      fontSize: typography.caption,
+      fontFamily: fonts.bold,
+      color: c.text,
     },
     filtersRow: {
       flexGrow: 0,
@@ -755,7 +980,7 @@ function createStyles(c: AppColors) {
     },
     filtersScroll: {
       ...flexRow,
-      direction: appContentDirection.direction,
+      ...appContentDirection,
       alignItems: 'center',
       gap: spacing.xs,
       paddingHorizontal: spacing.md,
@@ -764,7 +989,7 @@ function createStyles(c: AppColors) {
     },
     filterChip: {
       ...flexRow,
-      direction: appContentDirection.direction,
+      ...appContentDirection,
       alignItems: 'center',
       alignSelf: 'center',
       gap: 4,
@@ -794,18 +1019,35 @@ function createStyles(c: AppColors) {
     loadingText: { fontSize: typography.small, fontFamily: fonts.medium, color: c.textMuted },
     emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl },
     scroll: { flex: 1 },
-    scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
+    scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
     sectionHeader: {
       ...flexRow,
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: spacing.sm,
+      gap: spacing.xs,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xs,
       marginBottom: spacing.xs,
       borderBottomWidth: 1,
       borderBottomColor: c.borderSubtle,
     },
-    sectionTitle: { ...textStart, fontSize: typography.body, fontFamily: fonts.bold, color: c.text },
-    sectionCount: { fontSize: typography.small, fontFamily: fonts.medium, color: c.textMuted },
+    sectionTitle: { ...textStart, fontSize: typography.body, fontFamily: fonts.extraBold, color: c.text },
+    sectionCountPill: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: radius.pill,
+      backgroundColor: c.surfaceMuted,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+    },
+    sectionCount: { fontSize: 10.5, fontFamily: fonts.bold, color: c.textMuted },
+    floorCanvas: {
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      borderRadius: radius.xl,
+      backgroundColor: c.surfaceMuted,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
     grid: { ...flexRow, ...rtlDirection, flexWrap: 'wrap', alignItems: 'flex-start' },
     gridItem: { flexGrow: 0, flexShrink: 0 },
     dragOverlay: { flex: 1, backgroundColor: 'transparent' },

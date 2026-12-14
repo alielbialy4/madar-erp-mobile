@@ -1,14 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText as Text } from '@/components/ui/AppText';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { PosCatalogPanel, PosOrderPanel, PosTabletSplit, PosTabletTopBar } from '@/components/pos';
 import { OfflinePrintIndicators } from '@/components/printing/OfflinePrintIndicators';
-import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import type { Branch, Product } from '@/types/api';
 import type { CartLine } from '@/store/posStore';
-import { appWritingDirection, appTextAlignStart } from '@/constants/layout';
 
 type CategoryItem = { id: string; name: string; image?: string | null };
 
@@ -50,6 +47,7 @@ type Props = {
   shiftLabel: string;
   hasShift?: boolean;
   cashierName?: string | null;
+  registerLabel?: string | null;
   lastSyncedLabel?: string | null;
   onExitPos: () => void;
   onCashMovement: () => void;
@@ -58,9 +56,9 @@ type Props = {
   onSaveHoldCart?: () => void;
   onShiftSummary?: () => void;
   onCloseShift?: () => void;
+  onCloseRegisterSession?: () => void;
   onOpenDrawer?: () => void;
   openDrawerBusy?: boolean;
-  posNotice: string | null;
   activeBranch: Branch | null;
   loading: boolean;
   products: Product[];
@@ -90,6 +88,7 @@ export function PosTabletScreenInner({
   shiftLabel,
   hasShift,
   cashierName,
+  registerLabel,
   lastSyncedLabel,
   onExitPos,
   onCashMovement,
@@ -98,9 +97,9 @@ export function PosTabletScreenInner({
   onSaveHoldCart,
   onShiftSummary,
   onCloseShift,
+  onCloseRegisterSession,
   onOpenDrawer,
   openDrawerBusy,
-  posNotice,
   activeBranch,
   loading,
   products,
@@ -125,7 +124,6 @@ export function PosTabletScreenInner({
   onRefreshCatalog,
   cartPanelProps,
 }: Props) {
-  const c = useColors();
   const [catalogWidth, setCatalogWidth] = useState(0);
 
   const handleCatalogWidthChange = useCallback((width: number) => {
@@ -142,6 +140,7 @@ export function PosTabletScreenInner({
         shiftLabel={shiftLabel}
         hasShift={hasShift}
         cashierName={cashierName}
+        registerLabel={registerLabel}
         lastSyncedLabel={lastSyncedLabel}
         onExitPos={onExitPos}
         onCashMovement={onCashMovement}
@@ -150,29 +149,12 @@ export function PosTabletScreenInner({
         onSaveHoldCart={onSaveHoldCart}
         onShiftSummary={onShiftSummary}
         onCloseShift={onCloseShift}
+        onCloseRegisterSession={onCloseRegisterSession}
         onOpenDrawer={onOpenDrawer}
         openDrawerBusy={openDrawerBusy}
       />
 
-      <View style={styles.offlineTablet}>
-        <OfflinePrintIndicators compact />
-      </View>
-
-      {posNotice ? (
-        <Text
-          style={[
-            styles.noticeText,
-            {
-              color: c.info,
-              backgroundColor: c.surface,
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderBottomColor: c.info,
-            },
-          ]}
-        >
-          {posNotice}
-        </Text>
-      ) : null}
+      <OfflinePrintIndicators compact />
 
       {!activeBranch ? (
         <View style={styles.centered}>
@@ -231,13 +213,4 @@ export const PosTabletScreen = React.memo(PosTabletScreenInner);
 const styles = StyleSheet.create({
   workspace: { flex: 1, minHeight: 0 },
   centered: { flex: 1, minHeight: 0, padding: spacing.lg, justifyContent: 'center' },
-  offlineTablet: { paddingHorizontal: spacing.md },
-  noticeText: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    fontWeight: '700',
-    fontSize: 12,
-    writingDirection: appWritingDirection,
-    textAlign: appTextAlignStart,
-  },
 });

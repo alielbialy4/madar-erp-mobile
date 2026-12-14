@@ -1,7 +1,7 @@
 import { designColors } from '@/constants/colors';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { KitchenPrintContent } from '@/components/printing/KitchenPrintContent';
 import { ReceiptCaptureLiteProvider } from '@/components/printing/receiptCaptureLite';
@@ -209,6 +209,10 @@ export function PrintCaptureHost() {
     });
     return () => registerPrintCapture(null);
   }, [dequeueNextJob]);
+
+  if (Platform.OS === 'web' && !renderJob) {
+    return null;
+  }
 
   const displayJob: PrintCaptureJob =
     renderJob ??

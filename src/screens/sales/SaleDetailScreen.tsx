@@ -18,6 +18,8 @@ import { paymentTypeLabel } from '@/utils/paymentLabels';
 import { saleStatusBadgeTone, saleStatusLabel } from '@/utils/saleStatus';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
+import { usePermissions } from '@/hooks/usePermissions';
 
 export function SaleDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawId = route.params?.id;
@@ -59,6 +61,8 @@ export function SaleDetail({
   embedded?: boolean;
 }) {
   const branchId = useBranchStore((s) => s.activeBranch?.id);
+  const { can } = usePermissions();
+  const canRefund = can(['process_refunds', 'access_admin_routes']);
   const [fullRefundOpen, setFullRefundOpen] = useState(false);
   const [fullRefundSale, setFullRefundSale] = useState<(Sale & Record<string, unknown>) | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
@@ -96,6 +100,7 @@ export function SaleDetail({
 
   const handleFullRefunded = async (msg: string) => {
     setMessage(msg);
+    void usePosStore.getState().loadCatalog({ silent: true });
     if (!branchId) return;
     try {
       const printResult = await printSaleReceiptLocal(id, branchId, {
@@ -144,7 +149,7 @@ export function SaleDetail({
                 ...(canSplitSale(sale)
                   ? [{ id: 'split', label: 'تقسيم', icon: 'rows', onPress: () => setSplitOpen(true) }]
                   : []),
-                ...(sale.status === 'completed' || sale.status === 'partially_refunded'
+                ...(canRefund && (sale.status === 'completed' || sale.status === 'partially_refunded')
                   ? [
                       { id: 'partial', label: 'استرداد جزئي', icon: 'arrow-u-up-left', onPress: () => navigation.navigate('PartialRefund', { saleId: id }) },
                       {

@@ -1,7 +1,7 @@
 import { posAPI } from '@/api/pos';
 import type { Coupon, Customer } from '@/types/api';
 import type { CartLine } from '@/store/posStore';
-import { cartTotals } from '@/store/posStore';
+import { cartTotals, usePosStore } from '@/store/posStore';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
@@ -52,6 +52,7 @@ function buildCartItemsPayload(cart: CartLine[]) {
     const lineSub = line.quantity * inclusiveUnit;
     return {
       product_id: line.product_id,
+      product_name: line.product_name,
       quantity: line.quantity,
       unit_price: inclusiveUnit,
       discount: line.discount ?? 0,
@@ -215,10 +216,12 @@ export async function restoreHeldCart(item: HeldCartListItem): Promise<RestoredH
   const cartData = extractData<Record<string, unknown>>(response);
   if (!cartData) throw new Error('تعذر استعادة السلة');
 
+  const catalogProducts = usePosStore.getState().products;
   const rawItems = Array.isArray(cartData.cart_items) ? cartData.cart_items : [];
-  const lines: CartLine[] = rawItems.map((item: Record<string, unknown>) =>
-    hydrateCartLineFromServerItem(item),
-  );
+  const lines: CartLine[] = rawItems.map((item: Record<string, unknown>) => {
+    const fallbackName = catalogProducts.find((p) => p.id === Number(item.product_id))?.name;
+    return hydrateCartLineFromServerItem(item, fallbackName);
+  });
 
   const meta = (cartData.hold_meta ?? {}) as Record<string, unknown>;
   const manualDisc =

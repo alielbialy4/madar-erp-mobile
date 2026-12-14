@@ -42,6 +42,17 @@ export type BranchSettingsPatch = {
   service_charge_label?: string;
   allow_pos_discount?: boolean;
   allow_pos_coupon?: boolean;
+  pos_accepted_payment_methods?: {
+    cash: boolean;
+    card: boolean;
+    electronic_wallet: boolean;
+    instapay: boolean;
+    bank_transfer: boolean;
+    payment_gateway: boolean;
+    wallet: boolean;
+    credit: boolean;
+    layaway: boolean;
+  };
   customer_receipt_font_size?: number;
   kitchen_ticket_font_size?: number;
   shift_close_font_size?: number;

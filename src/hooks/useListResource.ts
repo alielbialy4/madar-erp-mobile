@@ -1,11 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import type { ApiEnvelope, ListParams, PaginationMeta } from '@/types/api';
 import { extractArray, extractPagination, mergeListRowsById } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import {
+  subscribeDomainInvalidation,
+  type InvalidatedDomain,
+} from '@/services/cache/domainInvalidation';
 
 type Loader<T> = (params: ListParams) => Promise<ApiEnvelope<T[]>>;
 
-export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {}) {
+type UseListResourceOptions = {
+  refreshOnFocus?: boolean;
+  invalidateDomains?: InvalidatedDomain[];
+};
+
+export function useListResource<T>(
+  loader: Loader<T>,
+  baseParams: ListParams = {},
+  options?: UseListResourceOptions,
+) {
   const [items, setItems] = useState<T[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | undefined>();
   const [loading, setLoading] = useState(true);
@@ -13,18 +27,25 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pageRef = useRef(1);
+  const hasMountedFocusRef = useRef(false);
+  const dirtyRef = useRef(false);
 
   const stableParams = useMemo(() => JSON.stringify(baseParams), [baseParams]);
+  const refreshOnFocus = Boolean(options?.refreshOnFocus);
+  const domainsKey = useMemo(
+    () => (options?.invalidateDomains ?? []).join(','),
+    [options?.invalidateDomains],
+  );
 
   const load = useCallback(
-    async (nextPage = 1, mode: 'replace' | 'append' = 'replace') => {
+    async (nextPage = 1, mode: 'replace' | 'append' = 'replace', silent = false) => {
       const isFirstPage = nextPage === 1;
-      if (mode === 'replace' && isFirstPage) {
+      if (mode === 'replace' && isFirstPage && !silent) {
         setLoading(true);
         setRefreshing(true);
       }
       if (mode === 'append') setLoadingMore(true);
-      setError(null);
+      if (!silent) setError(null);
       try {
         const parsed = JSON.parse(stableParams) as ListParams;
         const params = { ...parsed, page: nextPage, per_page: parsed.per_page ?? 20 };
@@ -34,10 +55,11 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
         setPagination(meta);
         setItems((current) => (mode === 'append' ? mergeListRowsById(current, rows) : mergeListRowsById([], rows)));
         pageRef.current = nextPage;
+        dirtyRef.current = false;
       } catch (err) {
-        setError(normalizeApiError(err).message);
+        if (!silent) setError(normalizeApiError(err).message);
       } finally {
-        if (mode === 'replace' && isFirstPage) {
+        if (mode === 'replace' && isFirstPage && !silent) {
           setLoading(false);
           setRefreshing(false);
         }
@@ -51,6 +73,30 @@ export function useListResource<T>(loader: Loader<T>, baseParams: ListParams = {
     pageRef.current = 1;
     void load(1, 'replace');
   }, [load]);
+
+  useEffect(() => {
+    if (!domainsKey) return undefined;
+    const domains = domainsKey.split(',').filter(Boolean) as InvalidatedDomain[];
+    return subscribeDomainInvalidation(domains, () => {
+      dirtyRef.current = true;
+      pageRef.current = 1;
+      void load(1, 'replace', true);
+    });
+  }, [domainsKey, load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasMountedFocusRef.current) {
+        hasMountedFocusRef.current = true;
+        return undefined;
+      }
+      if (refreshOnFocus || dirtyRef.current) {
+        pageRef.current = 1;
+        void load(1, 'replace', true);
+      }
+      return undefined;
+    }, [load, refreshOnFocus]),
+  );
 
   const refresh = useCallback(() => {
     pageRef.current = 1;

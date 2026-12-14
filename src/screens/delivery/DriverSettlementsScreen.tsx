@@ -7,12 +7,14 @@ import {
   type DriverSettlementQueueDriver,
   type DriverSettlementUnsettledRow,
 } from '@/api/driverSettlements';
+import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { AppBadge, AppButton, AppChip, AppInput, AppSelect, AppListItem } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AttentionBand, MadarSurface } from '@/components/madar';
 import { AppBanner, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
+import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import { useListResource } from '@/hooks/useListResource';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
@@ -25,6 +27,10 @@ import {
   idempotencyKeyForAttempt,
   resolveIdempotencyAttemptAfterError,
 } from '@/utils/idempotencyAttempt';
+import {
+  buildDriverSettlementMoneyContext,
+  driverSettlementRegisterSessionRequired,
+} from '@/utils/buildDriverSettlementMoneyContext';
 import { buildDriverSettlementPayload } from '@/utils/driverSettlementPayload';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 import { spacing } from '@/constants/spacing';
@@ -34,6 +40,9 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   const toast = useToast();
   const user = useAuthStore((s) => s.user);
   const branchId = useBranchStore((s) => s.activeBranch?.id ?? null);
+  const shiftMode = String(
+    useBranchStore((s) => s.activeBranch?.settings?.register_mode) ?? 'legacy_shared_drawer',
+  );
   const canManage = hasPermission(user, ['manage_driver_settlements', 'manage_delivery', 'manage_drivers']);
 
   const loader = useCallback(
@@ -56,7 +65,11 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [loadingUnsettled, setLoadingUnsettled] = useState(false);
+  const [drawerSessionId, setDrawerSessionId] = useState('');
+  const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
+  const [drawerBlocked, setDrawerBlocked] = useState(false);
   const idempotencyRef = useRef<{ current: string | null }>({ current: null });
+  const needsRegisterSession = shiftMode === 'multi_register' && depositTarget === 'current_drawer';
 
   const dueTotal = useMemo(
     () =>
@@ -75,6 +88,9 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     setAmountReceived('');
     setNotes('');
     setConfirmVault(false);
+    setDrawerSessionId('');
+    setDrawerSession(null);
+    setDrawerBlocked(false);
     idempotencyRef.current.current = null;
     try {
       const res = await driverSettlementsAPI.queue(branchId ? { branch_id: branchId } : undefined);
@@ -141,6 +157,22 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
   };
 
   const submit = async () => {
+    const moneyContext = buildDriverSettlementMoneyContext({
+      shiftMode,
+      depositTarget,
+      drawerSession,
+    });
+    if (
+      driverSettlementRegisterSessionRequired({
+        shiftMode,
+        depositTarget,
+        moneyContext,
+      }) ||
+      (needsRegisterSession && drawerBlocked)
+    ) {
+      setFormError('اختر جلسة درج مفتوحة قبل إيداع تسوية السائق في الدرج.');
+      return;
+    }
     const built = buildDriverSettlementPayload({
       branchId,
       driverId,
@@ -152,6 +184,8 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
       hasOpenShift: Boolean(depositContext?.open_shift),
       notes,
       clientUuid: idempotencyKeyForAttempt(idempotencyRef.current),
+      posRegisterId: moneyContext.pos_register_id ?? null,
+      registerSessionId: moneyContext.register_session_id ?? null,
     });
     if (!built.ok) {
       const messages = {
@@ -281,11 +315,23 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
               />
             </View>
             {depositTarget === 'current_drawer' ? (
-              <Text style={textStart}>
-                {depositContext?.open_shift
-                  ? `وردية #${depositContext.open_shift.shift_no ?? '—'} · ${depositContext.open_shift.vault_name ?? 'درج'}`
-                  : 'لا توجد وردية مفتوحة'}
-              </Text>
+              <>
+                <Text style={textStart}>
+                  {depositContext?.open_shift
+                    ? `وردية #${depositContext.open_shift.shift_no ?? '—'} · ${depositContext.open_shift.vault_name ?? 'درج'}`
+                    : 'لا توجد وردية مفتوحة'}
+                </Text>
+                <RegisterDrawerSessionPicker
+                  visible={needsRegisterSession}
+                  required={needsRegisterSession}
+                  value={drawerSessionId}
+                  onChange={(sessionId, session) => {
+                    setDrawerSessionId(sessionId);
+                    setDrawerSession(session);
+                  }}
+                  onAvailabilityChange={(info) => setDrawerBlocked(info.requiredBlocked)}
+                />
+              </>
             ) : (
               <>
                 <AppSelect

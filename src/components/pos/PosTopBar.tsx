@@ -12,6 +12,7 @@ import { backArrowIcon } from '@/utils/rtl';
 import { PosOnlineChip, PosShiftChip, usePosHeaderBarStyle } from '@/components/pos/posHeaderUi';
 import { HeaderEndTools } from '@/components/layout/header';
 import { BranchSwitcher } from '@/components/layout/BranchSwitcher';
+import { PosHeaderMetaRow } from './PosHeaderMetaRow';
 import { useNavShell } from '@/navigation/NavShellContext';
 import { useImmersiveStore } from '@/store/immersiveStore';
 import { getProductLayoutTier } from '@/constants/productLayout';
@@ -103,13 +104,6 @@ export function PosTopBar({
 
   if (immersive) return null;
 
-  const metaParts = [
-    cashierName,
-    registerLabel ? `نقطة ${registerLabel}` : null,
-    sessionLabel ? `جلسة ${sessionLabel.slice(0, 8)}` : null,
-    lastSyncedLabel ? `مزامنة ${lastSyncedLabel}` : null,
-  ].filter(Boolean);
-
   return (
     <View style={bar.bar}>
       <View style={[styles.mainRow, width < 360 && styles.mainRowCompact]}>
@@ -128,7 +122,13 @@ export function PosTopBar({
           <BranchSwitcher density="icon" />
         </View>
 
-        {!compact ? (
+        {width < 360 ? (
+        <View style={{ ...flexRow, alignItems: 'center', paddingTop: 2 }}>
+          <PosShiftChip active={hasShift} label={shiftLabel} />
+        </View>
+      ) : null}
+
+      {!compact ? (
           <View style={styles.identity}>
             <Text style={bar.title} numberOfLines={1}>نقطة البيع</Text>
             <Text style={bar.branchName} numberOfLines={1}>
@@ -140,7 +140,7 @@ export function PosTopBar({
         )}
 
         <View style={styles.chips}>
-          <PosShiftChip active={hasShift} label={width < 360 ? (hasShift ? 'نشطة' : 'مغلقة') : shiftLabel} />
+          {width >= 360 ? <PosShiftChip active={hasShift} label={shiftLabel} /> : null}
           {!compact ? <PosOnlineChip compact /> : null}
         </View>
 
@@ -163,10 +163,18 @@ export function PosTopBar({
         ) : null}
       </View>
 
-      {metaParts.length > 0 && !compact ? (
-        <Text style={bar.meta} numberOfLines={1}>
-          {metaParts.join(' · ')}
-        </Text>
+      {width < 360 ? (
+        <View style={{ ...flexRow, alignItems: 'center', paddingTop: 2 }}>
+          <PosShiftChip active={hasShift} label={shiftLabel} />
+        </View>
+      ) : null}
+
+      {!compact ? (
+        <PosHeaderMetaRow
+          cashierName={cashierName}
+          registerLabel={registerLabel}
+          lastSyncedLabel={lastSyncedLabel}
+        />
       ) : null}
 
       {showMobileTabs ? (
@@ -228,7 +236,7 @@ function createStyles(c: AppColors) {
   });
 
   return StyleSheet.create({
-    mainRow: { ...flexRow, alignItems: 'center', gap: spacing.sm },
+    mainRow: { ...flexRow, alignItems: 'center', gap: spacing.sm, width: '100%', minWidth: 0 },
     mainRowCompact: { gap: 4 },
     iconBtnCompact: { width: 32, height: 32 },
     branchSlot: { flexShrink: 0 },

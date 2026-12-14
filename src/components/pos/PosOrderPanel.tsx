@@ -746,11 +746,14 @@ function createStyles(c: AppColors, isTablet: boolean) {
   return StyleSheet.create({
     panel: {
       flex: 1,
+      width: '100%',
+      maxWidth: '100%',
       backgroundColor: c.surface,
       borderWidth: 0,
       borderRadius: 0,
       minWidth: 0,
       minHeight: 0,
+      overflow: 'hidden',
     },
     ticketBanner: {
       paddingHorizontal: spacing.lg,
@@ -1027,6 +1030,9 @@ function createStyles(c: AppColors, isTablet: boolean) {
       textAlign: 'right',
     },
     footer: {
+      width: '100%',
+      minWidth: 0,
+      overflow: 'hidden',
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
       paddingHorizontal: spacing.md,
@@ -1036,12 +1042,16 @@ function createStyles(c: AppColors, isTablet: boolean) {
       flexShrink: 0,
     },
     totalsSection: {
+      width: '100%',
+      minWidth: 0,
       gap: spacing.xs,
       paddingVertical: spacing.sm,
       backgroundColor: c.surface,
     },
     summaryRow: {
       ...flexRow,
+      width: '100%',
+      minWidth: 0,
       justifyContent: 'space-between',
       alignItems: 'center',
       gap: spacing.sm,
@@ -1049,12 +1059,15 @@ function createStyles(c: AppColors, isTablet: boolean) {
     },
     summaryLabel: {
       ...textStart,
+      flex: 1,
+      minWidth: 0,
       color: c.textMuted,
       fontSize: typography.small,
       fontFamily: fonts.medium,
       fontWeight: '500',
     },
     summaryValue: {
+      flexShrink: 0,
       color: c.text,
       fontSize: typography.body,
       fontFamily: fonts.bold,
@@ -1126,12 +1139,15 @@ function createStyles(c: AppColors, isTablet: boolean) {
     alertInfoText: { ...textStart, color: c.info, fontSize: typography.tiny, fontFamily: fonts.bold, fontWeight: '700' },
     checkoutRow: {
       ...flexRow,
+      width: '100%',
+      minWidth: 0,
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: spacing.xs,
     },
     checkoutBtn: {
       flex: 1,
       minWidth: 0,
+      flexShrink: 1,
       borderRadius: radius.md,
     },
     toolsWrap: {

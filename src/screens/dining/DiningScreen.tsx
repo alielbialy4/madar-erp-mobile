@@ -35,6 +35,7 @@ export function DiningScreen({ navigation }: { navigation: any }) {
 
   const [tables, setTables] = useState<TableRow[]>([]);
   const [halls, setHalls] = useState<DiningHall[]>([]);
+  const [selectedHallId, setSelectedHallId] = useState<string>('all');
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +83,11 @@ export function DiningScreen({ navigation }: { navigation: any }) {
     return [...map.values()];
   }, [halls, tables]);
 
+  const visibleGroups = useMemo(
+    () => (selectedHallId === 'all' ? grouped : grouped.filter((g) => g.hallId === selectedHallId)),
+    [grouped, selectedHallId],
+  );
+
   const counts = useMemo(
     () => ({
       available: statusCounts.available ?? tables.filter((t) => t.status === 'available').length,
@@ -107,21 +113,59 @@ export function DiningScreen({ navigation }: { navigation: any }) {
       </View>
       <View style={styles.legendRow}>
         {(['available', 'occupied', 'reserved'] as const).map((s) => (
-          <View key={s} style={styles.legendItem}>
+          <View key={s} style={[styles.legendPill, { backgroundColor: c.surface, borderColor: c.border }]}>
             <View style={[styles.dot, { backgroundColor: tableStatusColor(c, s) }]} />
-            <Text style={{ fontSize: 12, color: c.text }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: c.text }}>
               {tableStatusLabel(s)} ({counts[s]})
             </Text>
           </View>
         ))}
       </View>
+      {grouped.length > 1 ? (
+        <View style={styles.hallTabsRow}>
+          <Pressable
+            onPress={() => setSelectedHallId('all')}
+            style={[
+              styles.hallTab,
+              {
+                backgroundColor: selectedHallId === 'all' ? c.signatureNavy : c.surface,
+                borderColor: selectedHallId === 'all' ? c.signatureNavy : c.border,
+              },
+            ]}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: selectedHallId === 'all' ? c.onPrimary : c.text }}>
+              الكل ({tables.length})
+            </Text>
+          </Pressable>
+          {grouped.map((g) => {
+            const active = selectedHallId === g.hallId;
+            return (
+              <Pressable
+                key={g.hallId}
+                onPress={() => setSelectedHallId(g.hallId)}
+                style={[
+                  styles.hallTab,
+                  {
+                    backgroundColor: active ? c.signatureNavy : c.surface,
+                    borderColor: active ? c.signatureNavy : c.border,
+                  },
+                ]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? c.onPrimary : c.text }}>
+                  {g.hallName} ({g.tables.length})
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       {loading ? <AppLoadingState /> : null}
       {error ? <AppErrorState message={error} onRetry={load} /> : null}
       {!loading && !error && activeBranch ? (
-        grouped.length === 0 ? (
+        visibleGroups.length === 0 ? (
           <AppEmptyState title="لا توجد قاعات أو طاولات" />
         ) : (
-          grouped.map((group) => (
+          visibleGroups.map((group) => (
             <MadarSection key={group.hallId} title={group.hallName}>
               {canManage && group.hallId !== 'unknown' ? (
                 <View style={styles.hallActions}>
@@ -140,53 +184,78 @@ export function DiningScreen({ navigation }: { navigation: any }) {
                 </View>
               ) : null}
               <View style={styles.grid}>
-                {group.tables.map((table) => (
-                  <Pressable
-                    key={table.id}
-                    onPress={() =>
-                      navigation.navigate('DiningTableOrder', {
-                        tableId: table.id,
-                        tableName: table.name ?? String(table.number ?? table.id),
-                      })
-                    }
-                    onLongPress={
-                      canManage
-                        ? () =>
-                            navigation.navigate('DiningTableForm', {
-                              hallId: table.dining_hall_id ?? table.dining_hall?.id ?? group.hallId,
-                              tableId: table.id,
-                              name: table.name,
-                              number: table.number,
-                              capacity: table.capacity,
-                              shape: table.shape,
-                              status: table.status,
-                            })
-                        : undefined
-                    }
-                    style={({ pressed }) => [
-                      styles.tableTile,
-                      {
-                        borderColor: tableStatusColor(c, table.status),
-                        backgroundColor: c.surface,
-                        opacity: pressed ? 0.9 : 1,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.tableName, { color: c.text }]} numberOfLines={1}>
-                      {table.name || `طاولة ${table.number ?? table.id}`}
-                    </Text>
-                    <AppBadge label={tableStatusLabel(table.status)} tone={tableStatusTone(table.status)} />
-                    <Text style={{ fontSize: 11, color: c.textMuted }}>{table.capacity ?? '—'} أشخاص</Text>
-                    {table.current_order ? (
-                      <Text style={{ fontSize: 11, color: c.text, fontWeight: '700' }}>
-                        طلب #{table.current_order.id}
-                      </Text>
-                    ) : null}
-                    {canManage ? (
-                      <Text style={{ fontSize: 10, color: c.textMuted }}>اضغط مطولاً للتعديل</Text>
-                    ) : null}
-                  </Pressable>
-                ))}
+                {group.tables.map((table) => {
+                  const isOccupied = table.status === 'occupied';
+                  const isReserved = table.status === 'reserved';
+                  return (
+                    <Pressable
+                      key={table.id}
+                      onPress={() =>
+                        navigation.navigate('DiningTableOrder', {
+                          tableId: table.id,
+                          tableName: table.name ?? String(table.number ?? table.id),
+                        })
+                      }
+                      onLongPress={
+                        canManage
+                          ? () =>
+                              navigation.navigate('DiningTableForm', {
+                                hallId: table.dining_hall_id ?? table.dining_hall?.id ?? group.hallId,
+                                tableId: table.id,
+                                name: table.name,
+                                number: table.number,
+                                capacity: table.capacity,
+                                shape: table.shape,
+                                status: table.status,
+                              })
+                          : undefined
+                      }
+                      style={({ pressed }) => [
+                        styles.tableTile,
+                        {
+                          borderColor: isOccupied ? c.primary : tableStatusColor(c, table.status),
+                          backgroundColor: c.surface,
+                          opacity: pressed ? 0.9 : 1,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.tableHeadStrip,
+                          {
+                            backgroundColor: isOccupied
+                              ? c.heroNavy
+                              : isReserved
+                                ? c.softWarning
+                                : c.surfaceMuted,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.tableName,
+                            { color: isOccupied ? c.onPrimary : c.text },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {table.name || `طاولة ${table.number ?? table.id}`}
+                        </Text>
+                        <AppBadge label={tableStatusLabel(table.status)} tone={tableStatusTone(table.status)} />
+                      </View>
+                      <View style={styles.tableBody}>
+                        <Text style={{ fontSize: 12, color: c.textMuted }}>{table.capacity ?? '—'} ضيوف</Text>
+                        {table.current_order ? (
+                          <Text style={{ fontSize: 12, color: c.primary, fontWeight: '700' }}>
+                            طلب #{table.current_order.id}
+                          </Text>
+                        ) : null}
+                        {canManage ? (
+                          <Text style={{ fontSize: 10, color: c.textCaption }}>اضغط مطولاً للتعديل</Text>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
             </MadarSection>
           ))
@@ -200,20 +269,46 @@ const styles = StyleSheet.create({
   banner: { marginBottom: spacing.sm },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   hallActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.md },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  legendPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  hallTabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
+  hallTab: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tableTile: {
     width: '30%',
-    minWidth: 100,
+    minWidth: 132,
     flexGrow: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderStartWidth: 3,
-    borderRadius: 10,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    overflow: 'hidden',
+    alignItems: 'stretch',
+  },
+  tableHeadStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 8,
+  },
+  tableBody: {
     padding: spacing.sm,
     gap: 4,
     alignItems: 'flex-start',
   },
-  tableName: { fontWeight: '700', fontSize: 14 },
+  tableName: { fontWeight: '700', fontSize: 14, flex: 1 },
 });

@@ -22,6 +22,7 @@ type Props = NativeStackScreenProps<MoreStackParamList, 'BranchDetail'>;
 export function BranchDetailScreen({ route, navigation }: Props) {
   const id = String(route.params?.id ?? '');
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const viewMode = useBranchStore((s) => s.viewMode);
   const switchBranch = useBranchStore((s) => s.switchBranch);
   const printSummary = useBranchPrintSummary(id);
   const { can, hasFeature } = usePermissions();
@@ -125,12 +126,14 @@ export function BranchDetailScreen({ route, navigation }: Props) {
 
         <AppSectionHeader title="الإعدادات" />
         <MadarSurface padded={false}>
-          <DenseRow
-            primary="بيانات الفرع"
-            secondary="الاسم، الكود، المخزن، الخزينة"
-            onPress={() => navigation.navigate('BranchForm', { id })}
-            showDivider
-          />
+          {viewMode === 'global' ? (
+            <DenseRow
+              primary="بيانات الفرع"
+              secondary="الاسم، الكود، المخزن، الخزينة"
+              onPress={() => navigation.navigate('BranchForm', { id })}
+              showDivider
+            />
+          ) : null}
           <DenseRow
             primary="إعدادات POS"
             secondary="ضريبة، رسوم خدمة، خصومات"

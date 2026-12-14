@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { View } from 'react-native';
+import { emitDomainInvalidation, subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { shiftsAPI } from '@/api/shifts';
@@ -20,6 +22,7 @@ import { normalizeApiError } from '@/utils/errors';
 import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
+import { usePermissions } from '@/hooks/usePermissions';
 import { typography } from '@/constants/typography';
 
 type MovementType = 'deposit' | 'withdraw' | 'transfer';
@@ -38,6 +41,12 @@ const WITHDRAW_CLASSES: { label: string; value: VaultWithdrawClassification }[] 
 
 export function VaultsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
+  const { can } = usePermissions();
+  const canDeposit = can(['create_external_deposit', 'create_deposit', 'manage_treasuries', 'access_admin_routes']);
+  const canWithdraw = can(['create_external_withdrawal', 'create_withdrawal', 'manage_treasuries', 'access_admin_routes']);
+  const canTransfer = can(['create_transfer', 'manage_treasuries', 'access_admin_routes']);
+  const canViewTransactions = can(['view_account_transactions', 'manage_treasuries', 'access_admin_routes']);
+  const canManageShifts = can(['manage_shifts', 'access_admin_routes']);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const [vaults, setVaults] = useState<Record<string, unknown>[]>([]);
   const [shift, setShift] = useState<Record<string, unknown> | null>(null);
@@ -57,6 +66,8 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const idempotencyRef = useRef<string | null>(null);
 
+  const firstFocusRef = useRef(true);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -75,6 +86,20 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
   }, [activeBranch?.id]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => subscribeDomainInvalidation(
+    ['vaults', 'sales', 'expenses', 'purchases', 'shifts'],
+    () => { void load(); },
+  ), [load]);
+
+  useFocusEffect(useCallback(() => {
+    if (firstFocusRef.current) {
+      firstFocusRef.current = false;
+      return undefined;
+    }
+    void load();
+    return undefined;
+  }, [load]));
 
   const transferTargets = useMemo(
     () => vaults
@@ -148,6 +173,7 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
       }
       idempotencyRef.current = null;
       setMovementOpen(false);
+      emitDomainInvalidation('vaults', 'shifts');
       void load();
     } catch (err) {
       setMovementError(normalizeApiError(err).message);
@@ -177,8 +203,12 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
         ],
         actions: (
           <>
-            <AppButton title="إدارة الورديات" variant="secondary" onPress={() => navigation.navigate('ShiftManagement')} />
-            <AppButton title="الحركات" variant="outline" onPress={() => navigation.navigate('VaultTransactions')} />
+            {canManageShifts ? (
+              <AppButton title="إدارة الورديات" variant="secondary" onPress={() => navigation.navigate('ShiftManagement')} />
+            ) : null}
+            {canViewTransactions ? (
+              <AppButton title="الحركات" variant="outline" onPress={() => navigation.navigate('VaultTransactions')} />
+            ) : null}
           </>
         ),
       }}
@@ -215,11 +245,13 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
                   currency="ج.م"
                   status={<AppBadge label={item.is_active === false ? 'غير نشطة' : 'نشطة'} tone={item.is_active === false ? 'warning' : 'success'} />}
                 />
-                <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>
-                  <AppButton title="إيداع" variant="primary" onPress={() => openMovement(item, 'deposit')} style={{ flexGrow: 1 }} />
-                  <AppButton title="سحب" variant="secondary" onPress={() => openMovement(item, 'withdraw')} style={{ flexGrow: 1 }} />
-                  <AppButton title="تحويل" variant="outline" onPress={() => openMovement(item, 'transfer')} style={{ flexGrow: 1 }} />
-                </View>
+                {(canDeposit || canWithdraw || canTransfer) ? (
+                  <View style={{ ...flexRow, gap: spacing.sm, flexWrap: 'wrap' }}>
+                    {canDeposit ? <AppButton title="إيداع" variant="primary" onPress={() => openMovement(item, 'deposit')} style={{ flexGrow: 1 }} /> : null}
+                    {canWithdraw ? <AppButton title="سحب" variant="secondary" onPress={() => openMovement(item, 'withdraw')} style={{ flexGrow: 1 }} /> : null}
+                    {canTransfer ? <AppButton title="تحويل" variant="outline" onPress={() => openMovement(item, 'transfer')} style={{ flexGrow: 1 }} /> : null}
+                  </View>
+                ) : null}
               </View>
             )}
           />

@@ -18,6 +18,7 @@ import {
 } from '@/components/products/productFormUtils';
 import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
 import type {
   Category,
@@ -391,7 +392,12 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         units: baseUnits,
         opening_stock: !isEdit && isStockMode ? openingStock.filter((r) => r.warehouse_id) : undefined,
         option_groups: isEdit && !rawMaterialMode ? normalizedGroups : rawMaterialMode ? [] : normalizedGroups.length ? normalizedGroups : undefined,
-        recipes: !rawMaterialMode && effectiveInventoryMode === 'recipe_product' ? normalizedRecipes : undefined,
+        recipes:
+          !rawMaterialMode && effectiveInventoryMode === 'recipe_product'
+            ? normalizedRecipes
+            : !rawMaterialMode && effectiveInventoryMode === 'stock_product' && (isEdit || normalizedRecipes.length > 0)
+              ? normalizedRecipes
+              : undefined,
       };
     },
     [
@@ -500,10 +506,15 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       const payload = buildPayload(recipeResult.rows);
       if (isEdit && id) await productsAPI.update(id, payload);
       else await productsAPI.create(payload);
+      emitDomainInvalidation('products');
       return null;
     } catch (e) {
-      setFormError(normalizeApiError(e).message);
-      return null;
+      const msg = normalizeApiError(e).message;
+      const apiErr: ProductFormValidationError = { message: msg, sectionKey: 'basics' };
+      setFormError(msg);
+      setSectionError(msg);
+      setErrorSectionKey('basics');
+      return apiErr;
     } finally {
       setSubmitting(false);
     }

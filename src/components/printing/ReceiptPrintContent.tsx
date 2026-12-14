@@ -325,7 +325,7 @@ function ReceiptPrintContentInner({ payload, paperWidth, onAssetsReady }: Props)
 const styles = StyleSheet.create({
   root: {
     backgroundColor: designColors.white,
-    direction: appContentDirection.direction,
+    ...appContentDirection,
   },
   rootLite: {
     backgroundColor: designColors.white,

@@ -40,14 +40,26 @@ export function PosBranchMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
   );
 }
 
+const FRONT_ONLINE_SOLID = '#15803D';
+const FRONT_SOLID_FG = '#FFFFFF';
+const FRONT_SOLID_DOT = 'rgba(255,255,255,0.9)';
+
 export function PosOnlineChip({ compact }: { compact?: boolean }) {
   const c = useColors();
   const isOnline = useNetworkStore((s) => s.isOnline);
   const styles = useMemo(() => createChipStyles(c), [c]);
   return (
-    <View style={[styles.chip, isOnline ? styles.chipOnline : styles.chipOffline, compact && styles.chipCompact]}>
-      <View style={[styles.dot, { backgroundColor: isOnline ? c.success : c.danger }]} />
-      <Text style={[styles.chipText, isOnline ? styles.chipTextOnline : styles.chipTextOffline]}>
+    <View
+      accessibilityRole="text"
+      style={[styles.chip, isOnline ? styles.chipOnline : styles.chipOffline, compact && styles.chipCompact]}
+    >
+      <View style={[styles.dot, { backgroundColor: FRONT_SOLID_DOT }]} />
+      <MaterialIcons
+        name={isOnline ? 'wifi' : 'wifi-off'}
+        size={compact ? 12 : 13}
+        color={FRONT_SOLID_FG}
+      />
+      <Text style={[styles.chipText, styles.chipTextSolid]} numberOfLines={1}>
         {isOnline ? 'متصل' : 'غير متصل'}
       </Text>
     </View>
@@ -60,8 +72,8 @@ export function PosShiftChip({ active, label }: { active: boolean; label: string
   return (
     <View style={[styles.chip, active ? styles.chipShiftOpen : styles.chipShiftClosed]}>
       <MaterialIcons
-        name={active ? 'check-circle' : 'schedule'}
-        size={14}
+        name={active ? 'verified' : 'schedule'}
+        size={13}
         color={active ? c.success : c.warning}
       />
       <Text style={[styles.chipText, active ? styles.chipTextShiftOpen : styles.chipTextShiftClosed]} numberOfLines={1}>
@@ -77,22 +89,32 @@ function createChipStyles(c: AppColors) {
       ...flexRow,
       alignItems: 'center',
       gap: 5,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 5,
-      borderRadius: radius.control,
-      borderWidth: StyleSheet.hairlineWidth,
-      backgroundColor: c.surface,
-      maxWidth: 140,
+      height: 26,
+      paddingHorizontal: 9,
+      borderRadius: 999,
+      borderWidth: 1,
+      maxWidth: 148,
     },
-    chipCompact: { paddingHorizontal: 7, paddingVertical: 4 },
-    chipOnline: { borderColor: c.success },
-    chipOffline: { borderColor: c.danger },
-    chipShiftOpen: { borderColor: c.success },
-    chipShiftClosed: { borderColor: c.warning },
-    dot: { width: 6, height: 6, borderRadius: 3 },
-    chipText: { fontSize: typography.tiny, fontFamily: fonts.bold, fontWeight: '700' },
-    chipTextOnline: { color: c.success },
-    chipTextOffline: { color: c.danger },
+    chipCompact: { height: 24, paddingHorizontal: 8, gap: 4 },
+    chipOnline: {
+      backgroundColor: FRONT_ONLINE_SOLID,
+      borderColor: 'transparent',
+    },
+    chipOffline: {
+      backgroundColor: c.danger,
+      borderColor: 'transparent',
+    },
+    chipShiftOpen: {
+      backgroundColor: c.softSuccess,
+      borderColor: c.softSuccessBorder,
+    },
+    chipShiftClosed: {
+      backgroundColor: c.softWarning,
+      borderColor: c.softWarningBorder,
+    },
+    dot: { width: 7, height: 7, borderRadius: 3.5 },
+    chipText: { fontSize: 11, fontFamily: fonts.bold, fontWeight: '700' },
+    chipTextSolid: { color: FRONT_SOLID_FG },
     chipTextShiftOpen: { color: c.success },
     chipTextShiftClosed: { color: c.warning },
   });

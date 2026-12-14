@@ -48,6 +48,17 @@ export type BranchSettingsForm = {
   service_charge_label: string;
   allow_pos_discount: boolean;
   allow_pos_coupon: boolean;
+  pos_accepted_payment_methods: {
+    cash: boolean;
+    card: boolean;
+    electronic_wallet: boolean;
+    instapay: boolean;
+    bank_transfer: boolean;
+    payment_gateway: boolean;
+    wallet: boolean;
+    credit: boolean;
+    layaway: boolean;
+  };
   customer_receipt_font_size: string;
   kitchen_ticket_font_size: string;
   shift_close_font_size: string;
@@ -90,6 +101,17 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     service_charge_label: 'رسوم الخدمة',
     allow_pos_discount: true,
     allow_pos_coupon: true,
+    pos_accepted_payment_methods: {
+      cash: true,
+      card: true,
+      electronic_wallet: true,
+      instapay: true,
+      bank_transfer: true,
+      payment_gateway: true,
+      wallet: true,
+      credit: true,
+      layaway: true,
+    },
     customer_receipt_font_size: String(DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -163,6 +185,24 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     service_charge_label: String(obj.service_charge_label ?? 'رسوم الخدمة'),
     allow_pos_discount: !falsyFlag(obj.allow_pos_discount),
     allow_pos_coupon: !falsyFlag(obj.allow_pos_coupon),
+    pos_accepted_payment_methods: (() => {
+      const rawPolicy = obj.pos_accepted_payment_methods;
+      if (!rawPolicy || typeof rawPolicy !== 'object' || Array.isArray(rawPolicy)) {
+        return { ...base.pos_accepted_payment_methods };
+      }
+      const p = rawPolicy as Record<string, unknown>;
+      return {
+        cash: p.cash === true,
+        card: p.card === true,
+        electronic_wallet: p.electronic_wallet === true,
+        instapay: p.instapay === true,
+        bank_transfer: p.bank_transfer === true,
+        payment_gateway: p.payment_gateway === true,
+        wallet: p.wallet === true,
+        credit: p.credit === true,
+        layaway: p.layaway === true,
+      };
+    })(),
     customer_receipt_font_size: String(obj.customer_receipt_font_size ?? DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(obj.kitchen_ticket_font_size ?? DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(obj.shift_close_font_size ?? DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -214,6 +254,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     service_charge_label: form.service_charge_label.trim() || 'رسوم الخدمة',
     allow_pos_discount: form.allow_pos_discount,
     allow_pos_coupon: form.allow_pos_coupon,
+    pos_accepted_payment_methods: { ...form.pos_accepted_payment_methods },
     customer_receipt_font_size: parseInt(form.customer_receipt_font_size, 10),
     kitchen_ticket_font_size: parseInt(form.kitchen_ticket_font_size, 10),
     shift_close_font_size: parseInt(form.shift_close_font_size, 10),

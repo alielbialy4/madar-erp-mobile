@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { financialAccountsAPI } from '@/api/financialAccounts';
 import { ListScreenLayout, MasterDetailLayout } from '@/components/layout';
@@ -23,6 +24,16 @@ type Navigation = {
   navigate: (screen: 'FinancialAccountDetail', params: { id: string; name?: string }) => void;
 };
 
+function paymentMethodLabel(method?: unknown): string | null {
+  const s = String(method ?? '').trim().toLowerCase();
+  if (!s) return null;
+  if (s === 'electronic_wallet' || s === 'wallet' || s === 'e_wallet') return 'محفظة إلكترونية';
+  if (s === 'instapay') return 'إنستاباي';
+  if (s === 'cash') return 'نقدي';
+  if (s === 'bank' || s === 'bank_transfer') return 'تحويل بنكي';
+  if (s === 'card' || s === 'card_terminal' || s === 'visa') return 'بطاقة بنكية';
+  return String(method);
+}
 function accountCapabilities(account: FinancialAccount): string {
   return [
     account.allow_sales !== false ? 'مبيعات' : null,
@@ -39,6 +50,22 @@ function accountScope(account: FinancialAccount): string {
   return 'نطاق غير محدد';
 }
 
+function isAccountDefault(account: FinancialAccount): boolean {
+  return Boolean(
+    account.is_default ||
+      (account as { is_default_for_branch?: boolean }).is_default_for_branch ||
+      (account.branch_scope === 'all_branches' && account.is_default_global) ||
+      account.branch_links?.some((link) => link.is_active !== false && link.is_default),
+  );
+}
+
+function hasReconciliationWarning(account: FinancialAccount): boolean {
+  const rec = account.reconciliation as { has_warning?: boolean } | boolean | null | undefined;
+  if (!rec) return false;
+  if (typeof rec === 'boolean') return rec;
+  return Boolean(rec.has_warning);
+}
+
 function FinancialAccountRow({
   account,
   onPress,
@@ -51,6 +78,8 @@ function FinancialAccountRow({
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
   const active = account.is_active !== false;
+  const isDefault = isAccountDefault(account);
+  const hasWarning = hasReconciliationWarning(account);
   const hasBalance = account.balance != null;
   const capabilities = accountCapabilities(account);
 
@@ -74,17 +103,17 @@ function FinancialAccountRow({
         <View style={styles.titleRow}>
           <AppText style={styles.title} numberOfLines={1}>{account.name}</AppText>
           <AppBadge
-            label={!active ? 'متوقف' : account.is_default ? 'افتراضي' : 'نشط'}
-            tone={!active ? 'danger' : account.is_default ? 'info' : 'success'}
+            label={!active ? 'متوقف' : isDefault ? 'افتراضي' : 'نشط'}
+            tone={!active ? 'danger' : isDefault ? 'info' : 'success'}
           />
         </View>
         <AppText style={styles.identity} numberOfLines={1}>
-          {[account.provider_name, account.masked_identifier, account.payment_method].filter(Boolean).join(' · ') || 'حساب مالي'}
+          {[account.provider_name, account.masked_identifier, paymentMethodLabel(account.payment_method)].filter(Boolean).join(' · ') || 'حساب مالي'}
         </AppText>
         <AppText style={styles.scope} numberOfLines={1}>
           {accountScope(account)}{capabilities ? ` · ${capabilities}` : ''}
         </AppText>
-        {account.reconciliation ? (
+        {hasWarning ? (
           <View style={styles.warningRow}>
             <MaterialIcons name="warning-amber" size={14} color={c.warning} />
             <AppText style={styles.warning}>يحتاج مراجعة مطابقة</AppText>
@@ -107,6 +136,8 @@ function FinancialAccountRow({
 }
 
 export function FinancialAccountsScreen({ navigation }: { navigation: Navigation }) {
+  const c = useColors();
+  const styles = useMemo(() => createStyles(c), [c]);
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
   const [query, setQuery] = useState('');
@@ -118,10 +149,24 @@ export function FinancialAccountsScreen({ navigation }: { navigation: Navigation
     financialAccountsAPI.list,
     params,
   );
+  const mountedOnceRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!mountedOnceRef.current) {
+        mountedOnceRef.current = true;
+        return;
+      }
+      void refresh();
+    }, [refresh]),
+  );
 
   const activeCount = items.filter((account) => account.is_active !== false).length;
   const balanceCount = items.filter((account) => account.balance != null).length;
-  const warningCount = items.filter((account) => Boolean(account.reconciliation)).length;
+  const warningCount = items.filter((account) => hasReconciliationWarning(account)).length;
+  const totalVisibleLiquidity = items.reduce((sum, account) => {
+    const val = Number(account.balance);
+    return Number.isFinite(val) ? sum + val : sum;
+  }, 0);
 
   const openAccount = (account: FinancialAccount) => {
     if (tablet) {
@@ -156,6 +201,21 @@ export function FinancialAccountsScreen({ navigation }: { navigation: Navigation
         compact: true,
       }}
     >
+      <View style={styles.liquidityCardWrap}>
+        <View style={[styles.liquidityCard, { backgroundColor: c.heroNavy, borderColor: c.elevatedNavy }]}>
+          <View style={styles.liquidityTop}>
+            <AppText style={[styles.liquidityLabel, { color: c.iceSilver }]}>إجمالي السيولة المرئية</AppText>
+            {warningCount > 0 ? (
+              <View style={[styles.liquidityWarnPill, { backgroundColor: c.danger }]}>
+                <AppText style={[styles.liquidityWarnText, { color: c.onPrimary }]}>
+                  {`${warningCount} تحتاج مطابقة`}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+          <FinancialValue amount={totalVisibleLiquidity} currency="ج.م" level="hero" align="start" tone="inverse" />
+        </View>
+      </View>
       <MasterDetailLayout
         emptyTitle="اختر حسابًا"
         emptyMessage="اختر حسابًا من القائمة لمراجعة الرصيد والحركة دون مغادرة الشاشة."
@@ -183,6 +243,7 @@ export function FinancialAccountsScreen({ navigation }: { navigation: Navigation
           selectedId ? (
             <FinancialAccountDetailScreen
               key={selectedId}
+              onMutated={refresh}
               route={{
                 key: `embedded-${selectedId}`,
                 name: 'FinancialAccountDetail',
@@ -217,16 +278,48 @@ function createStyles(c: ReturnType<typeof useColors>) {
       backgroundColor: c.surface,
     },
     rowSelected: {
-      backgroundColor: c.surfaceMuted,
+      backgroundColor: c.softPrimary,
       borderStartWidth: 3,
-      borderStartColor: c.accent,
+      borderStartColor: c.primary,
     },
     rowPressed: { backgroundColor: c.surfaceMuted },
     accountMark: {
-      width: 28,
-      height: 28,
+      width: 40,
+      height: 40,
+      borderRadius: radius.lg,
+      backgroundColor: c.surfaceMuted,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    liquidityCardWrap: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.sm,
+    },
+    liquidityCard: {
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      padding: spacing.lg,
+      gap: spacing.xs,
+    },
+    liquidityTop: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    liquidityLabel: {
+      ...textStart,
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
+    },
+    liquidityWarnPill: {
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+    },
+    liquidityWarnText: {
+      fontFamily: fonts.bold,
+      fontSize: 11,
     },
     body: { flex: 1, minWidth: 0, gap: 2 },
     titleRow: { ...flexRow, alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },

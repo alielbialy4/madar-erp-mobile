@@ -5,7 +5,7 @@ export type ParsedStockCountQuantity =
 export function parseStockCountQuantity(raw: string | number): ParsedStockCountQuantity {
   const value = String(raw ?? '').trim();
   if (!value) return { ok: false, value: 0, error: 'أدخل الكمية المعدودة.' };
-  if (!/^\d+$/.test(value)) {
+  if (!/^\d+(?:\.0+)?$/.test(value)) {
     return { ok: false, value: 0, error: 'الكمية يجب أن تكون عددًا صحيحًا غير سالب.' };
   }
   const parsed = Number(value);

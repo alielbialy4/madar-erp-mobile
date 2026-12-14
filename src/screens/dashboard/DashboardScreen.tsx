@@ -11,7 +11,7 @@ import { useBranchStore } from '@/store/branchStore';
 import { useAuthStore } from '@/store/authStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { canAccessBranchOperationalDashboard } from '@/utils/permissions';
+import { canAccessBranchOperationalDashboard, hasPermission } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
 import { useTu } from '@/i18n/useTu';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -27,8 +27,12 @@ export function DashboardScreen({ navigation }: Props) {
   const user = useAuthStore((s) => s.user);
   const viewMode = useBranchStore((s) => s.viewMode);
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branchLoading = useBranchStore((s) => s.loading);
   const isGlobalView = viewMode === 'global';
   const canAccessBranch = canAccessBranchOperationalDashboard(user);
+  const canViewGlobalAnalytics = Boolean(
+    user?.is_super_admin || hasPermission(user, ['view_dashboard', 'view_reports', 'access_admin_routes']),
+  );
 
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [globalData, setGlobalData] = useState<GlobalAnalyticsPayload | null>(null);
@@ -51,7 +55,7 @@ export function DashboardScreen({ navigation }: Props) {
       if (!silent) setLoading(true);
       setError(null);
       try {
-        if (isGlobalView) {
+        if (isGlobalView && canViewGlobalAnalytics) {
           const res = await dashboardAPI.getGlobalAnalytics();
           setGlobalData((extractData<GlobalAnalyticsPayload>(res) ?? {}) as GlobalAnalyticsPayload);
           setBranchData(null);
@@ -71,7 +75,7 @@ export function DashboardScreen({ navigation }: Props) {
         setRefreshing(false);
       }
     },
-    [isGlobalView, canAccessBranch, activeBranch?.id],
+    [isGlobalView, canViewGlobalAnalytics, canAccessBranch, activeBranch?.id],
   );
 
   useEffect(() => {
@@ -132,7 +136,7 @@ export function DashboardScreen({ navigation }: Props) {
       ) : (
         <BranchDashboardView
           data={branchData}
-          loading={loading}
+          loading={loading || branchLoading || (!branchData && !error)}
           error={error}
           shell={shell}
           navigation={navigation}

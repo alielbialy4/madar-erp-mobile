@@ -51,7 +51,7 @@ export function SyncStatusScreen() {
     const counts = countByStatus(orders);
     setOrders(orders);
     setPendingCount(counts.pending);
-    setFailedCount(counts.failed);
+    setFailedCount(counts.failed + counts.quarantined);
     await refreshPrint();
   }, [refreshPrint]);
 
@@ -82,7 +82,9 @@ export function SyncStatusScreen() {
     setClearing(true);
     try {
       const orders = await getPendingOrders();
-      const failedIds = new Set(orders.filter((o) => o.status === 'failed').map((o) => o.client_uuid));
+      const failedIds = new Set(
+        orders.filter((o) => o.status === 'failed' || o.status === 'quarantined').map((o) => o.client_uuid),
+      );
       await removePendingOrders(failedIds);
       await refreshPendingOrders();
       await loadPending();
@@ -158,7 +160,7 @@ export function SyncStatusScreen() {
     }
   };
 
-  const failedOrders = orders.filter((order) => order.status === 'failed');
+  const failedOrders = orders.filter((order) => order.status === 'failed' || order.status === 'quarantined');
 
   return (
     <AppScreen title="حالة المزامنة">

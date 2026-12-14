@@ -61,7 +61,8 @@ export function ProductFormFields({
   const f = form;
 
   const isStockMode = f.rawMaterialMode || f.inventoryMode === 'stock_product';
-  const showRecipeNav = !f.rawMaterialMode && f.inventoryMode === 'recipe_product';
+  const showRecipeNav = !f.rawMaterialMode && (f.inventoryMode === 'recipe_product' || f.inventoryMode === 'stock_product');
+  const isStockBomMode = !f.rawMaterialMode && f.inventoryMode === 'stock_product';
   const showModifiersNav = !f.rawMaterialMode;
 
   const canEditSellable = !f.rawMaterialMode && (f.productRole === 'sellable_product' || f.inventoryMode === 'recipe_product');
@@ -75,10 +76,12 @@ export function ProductFormFields({
   const priceIsDefinedByOption = f.optionGroups.some((group) => group.price_behavior === 'defines_base_price');
 
   const recipeSubtitle = useMemo(() => {
-    if (recipeCount === 0) return 'أضف مكونات الخصم عند البيع';
+    if (recipeCount === 0) {
+      return isStockBomMode ? 'اختياري: مكونات أمر التصنيع (BOM)' : 'أضف مكونات الخصم عند البيع';
+    }
     const costPart = recipeCost != null ? ` · ${money(recipeCost)}` : '';
     return `${recipeCount} مكون${costPart}`;
-  }, [recipeCount, recipeCost]);
+  }, [recipeCount, recipeCost, isStockBomMode]);
 
   const modifiersSubtitle = useMemo(() => {
     if (modifierCount === 0) return 'حجم، إضافات، تخصيصات نقطة البيع';
@@ -331,7 +334,7 @@ export function ProductFormFields({
       {showRecipeNav ? (
         <View ref={(node) => setSectionRef(sectionRefs, 'recipe', node)}>
           <FormNavRow
-            title="مكونات الوصفة"
+            title={isStockBomMode ? 'وصفة التصنيع (BOM)' : 'مكونات الوصفة'}
             subtitle={recipeSubtitle}
             onPress={() => navigation.navigate('ProductFormRecipe')}
             hasError={f.errorSectionKey === 'recipe'}

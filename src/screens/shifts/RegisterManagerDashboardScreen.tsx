@@ -14,6 +14,24 @@ import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
 
+const REGISTER_STATUS_LABELS: Record<string, string> = {
+  idle: 'خامل',
+  open: 'مفتوح',
+  closed: 'مغلق',
+  ok: 'متطابق',
+  balanced: 'متوازن',
+  shortage: 'عجز',
+  overage: 'زيادة',
+  review_required: 'يحتاج مراجعة',
+  needs_review: 'يحتاج مراجعة',
+  mismatch: 'يحتاج مراجعة',
+};
+
+function registerStatusText(status?: string | null): string | undefined {
+  if (!status) return undefined;
+  return REGISTER_STATUS_LABELS[status] ?? status;
+}
+
 const money = (value: unknown) =>
   value === null || value === undefined || value === ''
     ? '—'
@@ -147,10 +165,10 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
                           ? `الكاشير: ${r.current_session.cashier?.name ?? '—'} · المتوقع ${money(r.current_session.expected_cash)}`
                           : 'خامل'
                       }
-                      meta={r.reconciliation_status ?? undefined}
+                      meta={registerStatusText(r.reconciliation_status)}
                       status={
                         r.reconciliation_status && r.reconciliation_status !== 'ok'
-                          ? <AppBadge label={r.reconciliation_status} tone="warning" />
+                          ? <AppBadge label={registerStatusText(r.reconciliation_status) ?? r.reconciliation_status} tone="warning" />
                           : undefined
                       }
                       onPress={

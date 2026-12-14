@@ -93,6 +93,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           'service_charge_label',
           'allow_pos_discount',
           'allow_pos_coupon',
+          'pos_accepted_payment_methods',
         ]),
       );
       await loadCatalog();
@@ -213,6 +214,37 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           value={settings.allow_pos_coupon}
           onValueChange={(v) => setSettings((s) => ({ ...s, allow_pos_coupon: v }))}
         />
+      </FormSection>
+
+      <FormSection title="طرق الدفع المقبولة في POS" icon="payments">
+        {(
+          [
+            ['cash', 'نقدي'],
+            ['card', 'بطاقة / شبكة'],
+            ['electronic_wallet', 'محفظة إلكترونية'],
+            ['instapay', 'إنستا باي'],
+            ['bank_transfer', 'تحويل بنكي'],
+            ['payment_gateway', 'بوابة دفع'],
+            ['wallet', 'محفظة العميل'],
+            ['credit', 'آجل'],
+            ['layaway', 'تقسيط'],
+          ] as const
+        ).map(([key, label]) => (
+          <SwitchRow
+            key={key}
+            label={label}
+            value={settings.pos_accepted_payment_methods[key]}
+            onValueChange={(v) =>
+              setSettings((s) => ({
+                ...s,
+                pos_accepted_payment_methods: {
+                  ...s.pos_accepted_payment_methods,
+                  [key]: v,
+                },
+              }))
+            }
+          />
+        ))}
       </FormSection>
     </FormScreenLayout>
   );

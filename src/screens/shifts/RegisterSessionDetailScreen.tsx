@@ -27,11 +27,24 @@ function metricLabel(key: string): string {
   const labels: Record<string, string> = {
     opening_cash: 'نقدية الافتتاح',
     cash_sales: 'المبيعات نقداً',
+    card_sales: 'مبيعات البطاقة',
+    instapay_sales: 'مبيعات إنستا باي',
+    wallet_sales: 'مبيعات المحافظ',
     card_tips: 'إكراميات البطاقات',
     refunds: 'المرتجعات',
+    cash_refunds: 'مرتجعات نقدية',
     payouts: 'مدفوعات صادرة',
+    expenses: 'مصروفات',
+    cash_in: 'حركات نقدية واردة',
+    cash_out: 'حركات نقدية صادرة',
+    cash_drops: 'إيداعات خزنة',
     cash_movements_in: 'حركات نقدية واردة',
     cash_movements_out: 'حركات نقدية صادرة',
+    debt_cash: 'تحصيل ديون نقدي',
+    layaway_cash: 'دفعات تقسيط نقدي',
+    wallet_deposits: 'إيداعات محافظ',
+    wallet_withdrawals: 'مسحوبات محافظ',
+    cod_cash: 'تحصيل توصيل نقدي',
     expected_cash: 'النقد المتوقع',
     counted_cash: 'النقد المعدود',
     variance: 'الفرق',
@@ -111,7 +124,11 @@ export function RegisterSessionDetailScreen({ route, navigation }: { route: { pa
     <ListScreenLayout title="تفاصيل جلسة الدرج" subtitle={session?.register ? `${session.register.code ?? ''} ${session.register.name ?? ''}` : undefined}>
       {error ? <AppBanner tone="danger" message={error} /> : null}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ gap: spacing.md, paddingBottom: 112, paddingHorizontal: spacing.xs }}
+        showsVerticalScrollIndicator={false}
+      >
         {isOpen ? (
           <AppBanner tone="warning" message="الجلسة مفتوحة — العد يكون أعمى عن النقد المتوقع حتى الإغلاق." />
         ) : null}
@@ -204,7 +221,7 @@ function InfoRow({ label, value, mono, tone }: { label: string; value: string; m
   return (
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={[mono ? styles.mono : undefined, toneColor ? { color: toneColor } : undefined]} numberOfLines={1}>
+      <Text style={[styles.infoValue, mono ? styles.mono : undefined, toneColor ? { color: toneColor } : undefined]} numberOfLines={1}>
         {value}
       </Text>
     </View>
@@ -214,14 +231,17 @@ function InfoRow({ label, value, mono, tone }: { label: string; value: string; m
 const styles = StyleSheet.create({
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   infoRow: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: spacing.md,
+    width: '100%',
+    minWidth: 0,
     paddingVertical: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'rgba(128,128,128,0.15)',
   },
-  infoLabel: { flexShrink: 1 },
+  infoLabel: { flexShrink: 1, minWidth: 0 },
+  infoValue: { flexShrink: 1, maxWidth: '60%', textAlign: 'left' },
   mono: { fontVariant: ['tabular-nums'] },
 });

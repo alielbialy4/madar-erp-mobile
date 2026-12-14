@@ -15,6 +15,7 @@ import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { decideRefundClientUuidLifecycle } from '@/utils/refundClientUuidLifecycle';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -22,6 +23,7 @@ import type { Sale } from '@/types/api';
 import { createUuid } from '@/utils/uuid';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
@@ -299,10 +301,12 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
           : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
       });
       setSubmitNotice({ message: response.message || 'تم تسجيل الاسترداد الجزئي بنجاح', tone: 'success' });
+      emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers');
       clientUuidRef.current = null;
       setConfirmOpen(false);
       setDrawerElectronicConfirmOpen(false);
       await reload();
+      void usePosStore.getState().loadCatalog({ silent: true });
       if (branchId) {
         const refundId = Number((response as any)?.data?.id ?? 0) || undefined;
         const printResult = await printSaleReceiptLocal(saleId, branchId, {

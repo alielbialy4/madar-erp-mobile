@@ -23,6 +23,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { extractArray } from '@/utils/data';
 import { isManualExpenseCategory } from '@/utils/expenseCategories';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { validateExpenseSplit, type ExpenseSplitDraft } from '@/utils/expenseFinancials';
 import { createUuid } from '@/utils/uuid';
 import { money } from '@/utils/format';
@@ -228,6 +229,7 @@ export function ExpenseCreateScreen({ navigation }: Props) {
 
       const response = await expensesAPI.create(payload);
       const createdId = response.data?.id;
+      emitDomainInvalidation('expenses', 'vaults', 'shifts');
       clientUuidRef.current = null;
       toast.success(paymentState === 'paid' ? 'تم تسجيل المصروف وحركات الدفع' : 'تم تسجيل المصروف كمبلغ مستحق');
       if (createdId) navigation.replace('ExpenseDetail', { id: createdId });

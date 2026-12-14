@@ -6,6 +6,7 @@ import { posRegistersAPI, type EligibleRegisterMoneySession } from '@/api/posReg
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -63,7 +64,9 @@ export function RegisterDrawerSessionPicker({
 }: Props) {
   const c = useColors();
   const { user, can } = usePermissions();
-  const registerMode = String(useBranchStore((state) => state.activeBranch?.settings?.register_mode) ?? 'legacy_shared_drawer');
+  const branchRegisterMode = useBranchStore((state) => state.activeBranch?.settings?.register_mode);
+  const catalogRegisterMode = usePosStore((state) => state.catalogSettings?.register_mode);
+  const registerMode = String(branchRegisterMode ?? catalogRegisterMode ?? 'legacy_shared_drawer');
   const showPicker = visible && registerMode === 'multi_register';
   const [sessions, setSessions] = useState<EligibleRegisterMoneySession[]>([]);
   const [loading, setLoading] = useState(false);

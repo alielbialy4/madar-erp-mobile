@@ -141,7 +141,9 @@ export function normalizeRecipesForSave(
   rawMaterialMode: boolean,
   active: boolean,
 ): { rows: ProductRecipeInput[]; error: string | null } {
-  if (rawMaterialMode || inventoryMode !== 'recipe_product') return { rows: [], error: null };
+  if (rawMaterialMode || (inventoryMode !== 'recipe_product' && inventoryMode !== 'stock_product')) {
+    return { rows: [], error: null };
+  }
   const rows: ProductRecipeInput[] = [];
   const seen = new Set<string>();
   for (const row of recipes) {
@@ -167,7 +169,11 @@ export function normalizeRecipesForSave(
       is_active: row.is_active !== false,
     });
   }
-  if (active && !rows.some((row) => row.is_active !== false && row.modifier_option_id == null)) {
+  if (
+    inventoryMode === 'recipe_product' &&
+    active &&
+    !rows.some((row) => row.is_active !== false && row.modifier_option_id == null)
+  ) {
     return { rows: [], error: 'يجب إضافة مكون أساسي واحد على الأقل للمنتج بوصفة' };
   }
   return { rows, error: null };

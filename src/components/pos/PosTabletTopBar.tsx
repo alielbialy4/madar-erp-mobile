@@ -19,6 +19,7 @@ import {
 } from '@/components/pos/posHeaderUi';
 import { HeaderEndTools } from '@/components/layout/header';
 import { BranchSwitcher } from '@/components/layout/BranchSwitcher';
+import { PosHeaderMetaRow } from './PosHeaderMetaRow';
 import { useNavShell } from '@/navigation/NavShellContext';
 import { useImmersiveStore } from '@/store/immersiveStore';
 
@@ -26,6 +27,7 @@ type Props = {
   shiftLabel: string;
   hasShift?: boolean;
   cashierName?: string | null;
+  registerLabel?: string | null;
   lastSyncedLabel?: string | null;
   onExitPos: () => void;
   onSaveHoldCart?: () => void;
@@ -34,6 +36,7 @@ type Props = {
   onOpenTables?: () => void;
   onShiftSummary?: () => void;
   onCloseShift?: () => void;
+  onCloseRegisterSession?: () => void;
   onOpenDrawer?: () => void;
   openDrawerBusy?: boolean;
 };
@@ -61,12 +64,14 @@ function QuickAction({
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.quickActionBtn, accent && styles.quickActionAccent]}
+      style={({ pressed }) => [
+        styles.quickActionBtn,
+        accent && styles.quickActionAccent,
+        pressed && { opacity: 0.85 },
+      ]}
       accessibilityRole="button"
     >
-      <View style={[styles.quickActionIcon, accent && styles.quickActionIconAccent]}>
-        <MaterialIcons name={icon} size={18} color={accent ? c.accent : c.text} />
-      </View>
+      <MaterialIcons name={icon} size={16} color={accent ? c.onPrimary : c.text} />
       <Text style={[styles.quickActionLabel, accent && styles.quickActionLabelAccent]} numberOfLines={1}>
         {label}
       </Text>
@@ -78,6 +83,7 @@ export function PosTabletTopBar({
   shiftLabel,
   hasShift = false,
   cashierName,
+  registerLabel,
   lastSyncedLabel,
   onExitPos,
   onSaveHoldCart,
@@ -86,6 +92,7 @@ export function PosTabletTopBar({
   onOpenTables,
   onShiftSummary,
   onCloseShift,
+  onCloseRegisterSession,
   onOpenDrawer,
   openDrawerBusy = false,
 }: Props) {
@@ -99,13 +106,17 @@ export function PosTabletTopBar({
   const immersive = useImmersiveStore((s) => s.enabled);
 
   const branchLabel = viewMode === 'global' ? 'كل الفروع' : activeBranch?.name ?? 'بدون فرع';
-  const metaParts = [cashierName, lastSyncedLabel ? `آخر مزامنة ${lastSyncedLabel}` : null].filter(Boolean);
 
   const menuActions = useMemo(() => {
     const items: MenuAction[] = [];
+    if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
+    if (onCloseRegisterSession) {
+      items.push({ key: 'close-register', label: 'إغلاق جلسة نقطة البيع', icon: 'point-of-sale', onPress: onCloseRegisterSession });
+    }
+    if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
     if (onCashMovement) items.push({ key: 'cash', label: 'حركة نقدية', icon: 'payments', onPress: onCashMovement });
     return items;
-  }, [onCashMovement]);
+  }, [onCashMovement, onCloseRegisterSession, onCloseShift, onShiftSummary]);
 
   const toolbarActions = useMemo(() => {
     const items: {
@@ -115,7 +126,13 @@ export function PosTabletTopBar({
       onPress?: () => void;
       accent?: boolean;
     }[] = [];
-    if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
+    if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, accent: true });
+    if (onOpenHoldCarts && POS_HOLD_CARTS_ENABLED) {
+      items.push({ key: 'hold-list', label: 'السلات', icon: 'inventory-2', onPress: onOpenHoldCarts });
+    }
+    if (onSaveHoldCart && POS_HOLD_CARTS_ENABLED) {
+      items.push({ key: 'hold-save', label: 'حفظ', icon: 'pause-circle-outline', onPress: onSaveHoldCart });
+    }
     if (onOpenDrawer) {
       items.push({
         key: 'drawer',
@@ -124,14 +141,8 @@ export function PosTabletTopBar({
         onPress: openDrawerBusy ? undefined : onOpenDrawer,
       });
     }
+    if (onShiftSummary) items.push({ key: 'summary', label: 'ملخص الوردية', icon: 'summarize', onPress: onShiftSummary });
     if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
-    if (onOpenTables) items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, accent: true });
-    if (onOpenHoldCarts && POS_HOLD_CARTS_ENABLED) {
-      items.push({ key: 'hold-list', label: 'السلات', icon: 'inventory-2', onPress: onOpenHoldCarts });
-    }
-    if (onSaveHoldCart && POS_HOLD_CARTS_ENABLED) {
-      items.push({ key: 'hold-save', label: 'حفظ', icon: 'pause-circle-outline', onPress: onSaveHoldCart });
-    }
     return items;
   }, [onShiftSummary, onOpenDrawer, openDrawerBusy, onCloseShift, onOpenTables, onOpenHoldCarts, onSaveHoldCart]);
 
@@ -151,47 +162,42 @@ export function PosTabletTopBar({
         <View style={styles.main}>
           <View style={styles.center}>
             <View style={styles.centerTop}>
-              <Text style={bar.branchName} numberOfLines={1}>
-                {branchLabel}
-              </Text>
               <View style={styles.chips}>
                 <PosShiftChip active={hasShift} label={shiftLabel} />
                 <PosOnlineChip compact />
               </View>
             </View>
-            {metaParts.length > 0 ? (
-              <Text style={bar.meta} numberOfLines={1}>
-                {metaParts.join(' · ')}
-              </Text>
-            ) : null}
+            <PosHeaderMetaRow
+              cashierName={cashierName}
+              registerLabel={registerLabel}
+              lastSyncedLabel={lastSyncedLabel}
+              compact
+            />
           </View>
 
           {toolbarActions.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.actionsScroll}
-              contentContainerStyle={[styles.actionsRow, rtlDirection]}
-            >
-              {toolbarActions.map((action) => (
-                <QuickAction
-                  key={action.key}
-                  label={action.label}
-                  icon={action.icon}
-                  onPress={action.onPress}
-                  accent={action.accent}
-                />
-              ))}
-            </ScrollView>
+            <View style={styles.actionsWrap}>
+              <View style={[styles.actionsRow, rtlDirection]}>
+                {toolbarActions.map((action) => (
+                  <QuickAction
+                    key={action.key}
+                    label={action.label}
+                    icon={action.icon}
+                    onPress={action.onPress}
+                    accent={action.accent}
+                  />
+                ))}
+              </View>
+            </View>
           ) : null}
         </View>
 
         <HeaderEndTools
           onNavigate={navigate}
-          compact={false}
-          showLabels
-          showSeparators
-          include={{ search: false, notifications: true }}
+          compact
+          showLabels={false}
+          showSeparators={false}
+          include={{ search: false, language: false, fullscreen: false, notifications: true }}
         />
 
         {menuActions.length > 0 ? (
@@ -230,33 +236,40 @@ function createStyles(c: AppColors) {
     bar: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      gap: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
       backgroundColor: c.surfaceHeader ?? c.surface,
       borderBottomWidth: 1,
       borderBottomColor: c.borderSubtle,
       minHeight: 60,
+      overflow: 'hidden',
       ...posHeaderElevation(c),
     },
-    branchSlot: { flexShrink: 1, maxWidth: 220, minWidth: 0 },
+    branchSlot: { flexShrink: 0, overflow: 'hidden' },
     main: {
       flex: 1,
       minWidth: 0,
+      overflow: 'hidden',
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: spacing.xs,
+    },
+    actionsWrap: {
+      flex: 1,
+      minWidth: 0,
     },
     actionsScroll: {
       flex: 1,
       minWidth: 0,
-      flexGrow: 1,
     },
     actionsRow: {
       ...flexRow,
+      flexWrap: 'wrap',
       alignItems: 'center',
-      gap: spacing.md,
+      gap: 4,
       paddingVertical: 2,
+      paddingHorizontal: 2,
     },
     exitBtn: {
       width: 40,
@@ -269,47 +282,34 @@ function createStyles(c: AppColors) {
       borderColor: c.danger,
       flexShrink: 0,
     },
-    center: { flexShrink: 1, minWidth: 88, maxWidth: '38%', gap: 2 },
-    centerTop: { ...flexRow, alignItems: 'center', gap: spacing.sm },
-    chips: { ...flexRow, alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
+    center: { flexShrink: 0, minWidth: 110, overflow: 'hidden', gap: 4, justifyContent: 'center' },
+    centerTop: { ...flexRow, alignItems: 'center', gap: 4 },
+    chips: { ...flexRow, alignItems: 'center', gap: 4, flexShrink: 0 },
     quickActionBtn: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: radius.control,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
+      gap: 3,
+      height: 28,
+      paddingHorizontal: spacing.xs + 1,
+      borderRadius: radius.pill,
+      backgroundColor: c.background,
+      borderWidth: 1,
+      borderColor: c.border,
       flexShrink: 0,
     },
     quickActionAccent: {
-      backgroundColor: c.surface,
-      borderColor: c.accent,
-    },
-    quickActionIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.control,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
-    },
-    quickActionIconAccent: {
-      borderColor: c.accent,
+      backgroundColor: c.primary,
+      borderColor: c.primary,
     },
     quickActionLabel: {
       ...textStart,
-      fontSize: typography.tiny,
+      fontSize: typography.caption,
       fontFamily: fonts.bold,
       fontWeight: '700',
       color: c.text,
     },
     quickActionLabelAccent: {
-      color: c.accent,
+      color: c.onPrimary,
     },
     menuBtn: {
       width: 40,

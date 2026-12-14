@@ -165,8 +165,8 @@ export function WaiterOrderViewSheet({
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.md, maxHeight: '85%' },
-  head: { borderRadius: radius.xl, borderWidth: 1, overflow: 'hidden' },
+  root: { gap: spacing.md },
+  head: { borderRadius: radius.xl, borderWidth: 1, overflow: 'hidden', flexShrink: 0 },
   headTop: { ...flexRow, alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md },
   headLabel: { ...flexRow, alignItems: 'center', gap: 4, marginBottom: 4 },
   headLabelText: { fontSize: typography.tiny, fontFamily: fonts.bold },
@@ -243,10 +243,10 @@ const styles = StyleSheet.create({
   lineName: { flex: 1, fontSize: typography.small, fontFamily: fonts.bold, ...textStart },
   linePrice: { fontSize: typography.small, fontFamily: fonts.extraBold },
   lineNotes: { fontSize: typography.tiny, fontFamily: fonts.medium, marginTop: 4, ...textStart },
-  summary: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.md },
+  summary: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.md, flexShrink: 0 },
   summaryRow: { ...flexRow, justifyContent: 'space-between', alignItems: 'center' },
   summaryTotal: { fontSize: typography.sectionTitle, fontFamily: fonts.extraBold },
-  actions: { gap: spacing.sm, paddingTop: spacing.xs },
+  actions: { gap: spacing.sm, paddingTop: spacing.xs, flexShrink: 0 },
   actionRow: { ...flexRow, gap: spacing.sm },
   halfBtn: { flex: 1 },
 });

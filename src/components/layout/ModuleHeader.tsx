@@ -40,12 +40,12 @@ export function ModuleHeader({ eyebrow, title, subtitle, stats, actions, onRefre
       disabled={refreshing}
       accessibilityRole="button"
       accessibilityLabel="تحديث البيانات"
-      style={({ pressed }) => [styles.refreshAction, pressed && styles.pressed, refreshing && styles.disabled]}
+      style={({ pressed }) => [styles.refreshCapsule, pressed && styles.pressed, refreshing && styles.disabled]}
     >
       {refreshing ? (
-        <ActivityIndicator size="small" color={c.textMuted} />
+        <ActivityIndicator size="small" color={c.signatureNavy} />
       ) : (
-        <MaterialIcons name="refresh" size={18} color={c.textMuted} />
+        <MaterialIcons name="refresh" size={16} color={c.signatureNavy} />
       )}
       {!dense ? <AppText style={styles.refreshLabel}>تحديث</AppText> : null}
     </Pressable>
@@ -53,124 +53,193 @@ export function ModuleHeader({ eyebrow, title, subtitle, stats, actions, onRefre
 
   return (
     <View style={styles.root}>
-      <View style={styles.headingRow}>
-        <View style={styles.copy}>
-          {eyebrow ? <AppText style={styles.eyebrow}>{eyebrow}</AppText> : null}
-          <AppText style={styles.title} numberOfLines={2}>{title}</AppText>
-          {subtitle ? <AppText style={styles.subtitle} numberOfLines={dense ? 2 : 3}>{subtitle}</AppText> : null}
+      <View style={[styles.topAccentBar, { backgroundColor: c.brandAccent }]} />
+
+      <View style={styles.body}>
+        <View style={styles.headingRow}>
+          <View style={styles.copy}>
+            {eyebrow ? (
+              <View style={styles.eyebrowRow}>
+                <View style={[styles.eyebrowDot, { backgroundColor: c.brandAccent }]} />
+                <AppText style={styles.eyebrow} numberOfLines={1}>{eyebrow}</AppText>
+              </View>
+            ) : null}
+            <AppText style={styles.title} numberOfLines={2}>{title}</AppText>
+            {subtitle ? (
+              <AppText style={styles.subtitle} numberOfLines={dense ? 2 : 3}>{subtitle}</AppText>
+            ) : null}
+          </View>
+          {refreshAction}
         </View>
-        {refreshAction}
+
+        {stats?.length ? (
+          <View style={styles.statsGrid}>
+            {stats.map((stat, index) => {
+              const accent = toneColor(stat.tone);
+              return (
+                <View key={`${stat.label}-${index}`} style={styles.statTile}>
+                  <View style={styles.statValueRow}>
+                    <View style={[styles.statDot, { backgroundColor: accent }]} />
+                    <AppText
+                      style={[styles.statValue, { color: accent }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {stat.value}
+                    </AppText>
+                  </View>
+                  <AppText style={styles.statLabel} numberOfLines={1}>{stat.label}</AppText>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {actions ? <View style={styles.actionRail}>{actions}</View> : null}
       </View>
-
-      {stats?.length ? (
-        <View style={styles.summaryRail}>
-          {stats.map((stat, index) => (
-            <View key={`${stat.label}-${index}`} style={[styles.stat, index > 0 && styles.statDivider]}>
-              <AppText style={[styles.statValue, { color: toneColor(c, stat.tone) }]} numberOfLines={1} adjustsFontSizeToFit>
-                {stat.value}
-              </AppText>
-              <AppText style={styles.statLabel} numberOfLines={2}>{stat.label}</AppText>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {actions ? <View style={styles.actionRail}>{actions}</View> : null}
     </View>
   );
 }
 
-function toneColor(c: ReturnType<typeof useColors>, tone: ModuleHeaderStat['tone']): string {
-  if (tone === 'success') return c.success;
-  if (tone === 'warning') return c.warning;
-  if (tone === 'danger') return c.danger;
-  return c.text;
+function toneColor(tone: ModuleHeaderStat['tone']): string {
+  if (tone === 'success') return '#34D399';
+  if (tone === 'warning') return '#FBBF24';
+  if (tone === 'danger') return '#F87171';
+  return '#FFFFFF';
 }
 
 function createStyles(c: ReturnType<typeof useColors>, opts: { tablet: boolean; dense: boolean }) {
   return StyleSheet.create({
     root: {
-      gap: opts.dense ? spacing.sm : spacing.md,
-      paddingVertical: opts.dense ? spacing.sm : spacing.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
+      borderRadius: radius.xl,
+      backgroundColor: c.signatureNavy,
+      borderWidth: 1,
+      borderColor: c.elevatedNavy,
+      overflow: 'hidden',
+      marginTop: spacing.xs,
+    },
+    topAccentBar: {
+      height: 3.5,
+      width: '100%',
+    },
+    body: {
+      paddingHorizontal: opts.dense ? spacing.md : spacing.lg,
+      paddingVertical: opts.dense ? spacing.md : spacing.md + 4,
+      gap: opts.dense ? spacing.sm + 2 : spacing.md,
     },
     headingRow: {
       ...flexRow,
       alignItems: 'flex-start',
       justifyContent: 'space-between',
-      gap: spacing.lg,
+      gap: spacing.md,
     },
-    copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+    copy: { flex: 1, minWidth: 0, gap: 4 },
+    eyebrowRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 6,
+    },
+    eyebrowDot: {
+      width: 6.5,
+      height: 6.5,
+      borderRadius: radius.pill,
+    },
     eyebrow: {
       ...textStart,
-      color: c.textCaption,
+      color: c.iceSilver,
       fontFamily: fonts.bold,
-      fontSize: typography.micro,
-      letterSpacing: 0.6,
+      fontSize: 11,
+      letterSpacing: 0.3,
     },
     title: {
       ...textStart,
-      color: c.text,
+      color: '#FFFFFF',
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      fontSize: opts.tablet ? 24 : opts.dense ? 19 : 21,
-      lineHeight: opts.tablet ? 32 : 28,
+      fontSize: opts.tablet ? 22 : opts.dense ? 18 : 20,
+      lineHeight: opts.tablet ? 29 : 26,
     },
     subtitle: {
       ...textStart,
-      color: c.textMuted,
+      color: c.iceSilver,
       fontFamily: fonts.regular,
       fontSize: typography.small,
-      lineHeight: 20,
+      lineHeight: 19,
+      opacity: 0.88,
     },
-    summaryRail: {
+    statsGrid: {
       ...flexRow,
-      minHeight: 62,
-      alignItems: 'stretch',
-      borderRadius: radius.lg,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderSubtle,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.sm,
+      flexWrap: 'wrap',
+      gap: spacing.xs + 2,
     },
-    stat: {
+    statTile: {
       flex: 1,
-      minWidth: 0,
-      justifyContent: 'center',
-      gap: 1,
-      paddingHorizontal: opts.tablet ? spacing.md : spacing.sm,
+      minWidth: opts.dense ? 110 : 128,
+      borderRadius: radius.md,
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      borderWidth: 1,
+      borderColor: 'rgba(214, 226, 245, 0.16)',
+      paddingHorizontal: spacing.sm + 4,
+      paddingVertical: spacing.xs + 4,
+      gap: 2,
+    },
+    statValueRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 6,
+    },
+    statDot: {
+      width: 6,
+      height: 6,
+      borderRadius: radius.pill,
+      flexShrink: 0,
     },
     statValue: {
       ...textLtr,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      fontSize: typography.cardTitle,
+      fontSize: opts.dense ? 16 : 18,
       lineHeight: 22,
+      fontVariant: ['tabular-nums'],
     },
     statLabel: {
       ...textStart,
-      color: c.textMuted,
+      color: c.iceSilver,
       fontFamily: fonts.medium,
-      fontSize: typography.caption,
-      lineHeight: 15,
+      fontSize: 11.5,
+      lineHeight: 16,
+      opacity: 0.9,
     },
-    statDivider: { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: c.border },
-    actionRail: { ...flexRow, alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    refreshAction: {
+    actionRail: {
       ...flexRow,
-      minHeight: 40,
       alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.md,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      paddingTop: spacing.xs + 2,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: 'rgba(214, 226, 245, 0.14)',
     },
-    refreshLabel: { color: c.textMuted, fontFamily: fonts.bold, fontSize: typography.caption },
-    pressed: { backgroundColor: c.surfaceMuted },
+    refreshCapsule: {
+      ...flexRow,
+      height: 32,
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 11,
+      borderRadius: radius.pill,
+      backgroundColor: '#FFFFFF',
+      flexShrink: 0,
+      shadowColor: '#000000',
+      shadowOpacity: 0.14,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 2,
+    },
+    refreshLabel: {
+      color: c.signatureNavy,
+      fontFamily: fonts.bold,
+      fontSize: 11.5,
+    },
+    pressed: { opacity: 0.8 },
     disabled: { opacity: 0.55 },
   });
 }

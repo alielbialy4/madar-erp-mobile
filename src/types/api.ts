@@ -542,6 +542,8 @@ export type ActiveShift = {
   vault_id: string;
   opened_at?: string;
   starting_cash?: string | number;
+  register_opening_cash?: string | number | null;
+  effective_opening_cash?: string | number | null;
   expected_cash?: string | number | null;
   drawer_ledger_enabled?: boolean;
   accounting_model?: 'shift_drawer_ledger' | 'legacy_vault_shift';

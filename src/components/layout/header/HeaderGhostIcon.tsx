@@ -42,9 +42,15 @@ export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selecte
       {typeof badge === 'number' && badge > 0 ? (
         <View
           pointerEvents="none"
-          style={[styles.badge, { backgroundColor: c.danger, borderColor: c.surfaceHeader }]}
+          style={[
+            styles.badge,
+            {
+              backgroundColor: c.brandAccent,
+              borderColor: c.surfaceHeader,
+            },
+          ]}
         >
-          <AppText allowFontScaling={false} style={[styles.badgeText, { color: c.onPrimary }]}>
+          <AppText allowFontScaling={false} style={styles.badgeText}>
             {badge > 99 ? '99+' : String(badge)}
           </AppText>
         </View>
@@ -61,11 +67,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'visible',
   },
   badge: {
     position: 'absolute',
-    top: 2,
-    end: 2,
+    top: -1,
+    end: -4,
     minWidth: 15,
     height: 15,
     borderRadius: radius.pill,
@@ -75,9 +82,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
+    color: '#FFFFFF',
     fontFamily: fonts.bold,
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: 8.5,
+    lineHeight: 10,
     writingDirection: 'ltr',
     textAlign: 'center',
     fontVariant: ['tabular-nums'],

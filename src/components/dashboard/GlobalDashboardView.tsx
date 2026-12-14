@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { AppBadge } from '@/components/ui';
 import { AppErrorState } from '@/components/feedback';
 import { AttentionBand, MadarSection, MetricBlock } from '@/components/madar';
@@ -41,6 +42,7 @@ type Props = {
 
 export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Props) {
   const c = useColors();
+  const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
   const ds = useMemo(() => createDashboardStyles(c), [c]);
@@ -96,6 +98,7 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
           title: `${numberText(lowStock.length)} تنبيه مخزون عبر الفروع`,
           detail: 'راجع المنتجات المنخفضة قبل تأثيرها على المبيعات.',
           tone: 'warning' as const,
+          onPress: () => navigation.navigate('ProductsTab'),
         }
       : null,
     monthExpenses > 0 && monthRevenue > 0 && monthExpenses / monthRevenue >= 0.35
@@ -104,6 +107,7 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
           title: 'ضغط مصروفات مرتفع هذا الشهر',
           detail: `${money(monthExpenses)} مصروف مقابل ${money(monthRevenue)} إيراد`,
           tone: 'danger' as const,
+          onPress: () => navigation.navigate('MoreTab', { screen: 'Expenses' }),
         }
       : null,
   ].filter(Boolean) as {
@@ -111,6 +115,7 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
     title: string;
     detail?: string;
     tone?: 'warning' | 'danger' | 'info';
+    onPress?: () => void;
   }[];
 
   return (

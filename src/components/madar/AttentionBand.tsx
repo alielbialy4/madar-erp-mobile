@@ -37,9 +37,11 @@ export function AttentionBand({ title = 'يتطلب انتباهك', items }: Pr
           <Pressable
             key={item.id}
             onPress={item.onPress}
+            disabled={!item.onPress}
+            accessibilityRole={item.onPress ? 'button' : undefined}
             style={({ pressed }) => [
               styles.item,
-              { borderColor: c.borderSubtle, opacity: pressed ? 0.75 : 1 },
+              { borderColor: c.borderSubtle, opacity: item.onPress && pressed ? 0.75 : 1 },
             ]}
           >
             <View style={[styles.rail, { backgroundColor: toneColor }]} />
@@ -53,7 +55,7 @@ export function AttentionBand({ title = 'يتطلب انتباهك', items }: Pr
                 </AppText>
               ) : null}
             </View>
-            <AppIcon name="caret-right" size={16} color={c.textCaption} />
+            {item.onPress ? <AppIcon name="caret-right" size={16} color={c.textCaption} /> : null}
           </Pressable>
         );
       })}

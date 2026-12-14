@@ -1,7 +1,7 @@
 import type { PrintJobRecord } from '@/types/printing';
 
 export const STALE_PRINTING_JOB_MS = 120_000;
-export const STALE_PRINTING_JOB_MESSAGE = 'انتهت مهلة الطباعة — أعد المحاولة';
+export const STALE_PRINTING_JOB_MESSAGE = 'توقفت الطباعة أثناء الإرسال. قد تكون الورقة خرجت بالفعل؛ تحقق قبل طلب نسخة أخرى.';
 
 export function shouldRecoverPrintingJob(
   job: PrintJobRecord,

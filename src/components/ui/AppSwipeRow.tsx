@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from './AppIcon';
 import { flexRow } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { spacing, radius } from '@/constants/spacing';
@@ -10,7 +10,7 @@ import { AppText } from './AppText';
 
 type Action = {
   label: string;
-  icon?: keyof typeof MaterialIcons.glyphMap;
+  icon?: string;
   tone?: 'default' | 'danger';
   onPress: () => void;
 };
@@ -39,7 +39,7 @@ function ActionButton({ action, align }: { action: Action; align: 'start' | 'end
       }}
       accessibilityLabel={action.label}
     >
-      {action.icon ? <MaterialIcons name={action.icon} size={20} color={c.primaryForeground} /> : null}
+      {action.icon ? <AppIcon name={action.icon} size={20} color={c.primaryForeground} /> : null}
       <AppText style={{ color: c.primaryForeground, fontFamily: fonts.bold, fontSize: 11, marginTop: 2 }}>{action.label}</AppText>
     </Pressable>
   );

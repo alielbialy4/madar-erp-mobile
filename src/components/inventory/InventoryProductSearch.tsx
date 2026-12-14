@@ -15,7 +15,16 @@ import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 
-type ProductRow = { id: number; name?: string; barcode?: string | null };
+type ProductRow = {
+  id: number;
+  name?: string;
+  barcode?: string | null;
+  cost_price?: number;
+  selling_price?: number;
+  inventory_mode?: string | null;
+  product_role?: string | null;
+  track_expiry?: boolean;
+};
 
 type Props = {
   onSelect: (product: ProductRow) => void;
@@ -37,8 +46,22 @@ export function InventoryProductSearch({ onSelect, placeholder = 'اسم أو ب
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await get('/products', { search: query, per_page: 20 });
-        setResults(extractArray<ProductRow>(res));
+        const res = await get('/products/search', {
+          query,
+          context: 'inventory',
+          include_raw_materials: 1,
+          limit: 25,
+        }).catch(() =>
+          get('/products', {
+            search: query,
+            include_raw_materials: 1,
+            per_page: 25,
+          }),
+        );
+        const rows = extractArray<ProductRow>(res).filter(
+          (item) => item.inventory_mode !== 'non_stock' && item.product_role !== 'service',
+        );
+        setResults(rows);
       } catch {
         setResults([]);
       } finally {

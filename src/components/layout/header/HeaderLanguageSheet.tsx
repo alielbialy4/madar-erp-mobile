@@ -10,7 +10,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 const OPTIONS: { code: AppLanguage; label: string; hint: string }[] = [
   { code: 'ar', label: 'العربية', hint: 'Arabic' },
@@ -43,8 +43,8 @@ export function HeaderLanguageSheet({ visible, onClose }: Props) {
             style={({ pressed }) => [
               styles.row,
               {
-                backgroundColor: selected ? c.primarySoftMuted : pressed ? c.surfaceMuted : 'transparent',
-                borderColor: selected ? c.primarySoftBorder : 'transparent',
+                backgroundColor: selected ? c.selectedSurface : pressed ? c.surfaceMuted : 'transparent',
+                borderColor: selected ? c.selectedBorder : 'transparent',
               },
             ]}
           >
@@ -52,15 +52,15 @@ export function HeaderLanguageSheet({ visible, onClose }: Props) {
               style={[
                 styles.codeWell,
                 {
-                  backgroundColor: selected ? c.primarySoftStrong : c.surfaceMuted,
-                  borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
+                  backgroundColor: selected ? c.primary : c.surfaceSecondary,
+                  borderColor: selected ? c.primary : c.borderSubtle,
                 },
               ]}
             >
               <AppText
                 style={[
                   styles.code,
-                  { color: selected ? c.primarySoftForeground : c.textMuted },
+                  { color: selected ? c.primaryForeground : c.textMuted },
                 ]}
               >
                 {option.code.toUpperCase()}
@@ -70,7 +70,7 @@ export function HeaderLanguageSheet({ visible, onClose }: Props) {
               <AppText style={[styles.label, { color: c.text }]}>{option.label}</AppText>
               <AppText style={[styles.hint, { color: c.textMuted }]}>{option.hint}</AppText>
             </View>
-            {selected ? <MaterialIcons name="check" size={20} color={c.primarySoftForeground} /> : null}
+            {selected ? <AppIcon name="check" size={18} color={c.primary} weight="bold" /> : null}
           </Pressable>
         );
       })}

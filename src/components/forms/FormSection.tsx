@@ -1,16 +1,18 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppSwitch } from '@/components/ui/AppSwitch';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
+import { elevation } from '@/constants/elevation';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import type { AppColors } from '@/constants/colors';
 import { Text } from '@/components/ui/AppText';
+import { tu } from '@/i18n/tu';
 
-type IconName = ComponentProps<typeof MaterialIcons>['name'];
+type IconName = string;
 
 type Props = {
   title: string;
@@ -24,10 +26,10 @@ export function FormSection({ title, subtitle, icon, children }: Props) {
   const styles = useMemo(() => createFormSectionStyles(c), [c]);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, elevation(c, 'sm')]}>
       <View style={styles.header}>
         <View style={styles.iconWrap}>
-          <MaterialIcons name={icon} size={22} color={c.accent} />
+          <AppIcon name={icon} size={18} color={c.accent} weight="duotone" />
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>
@@ -39,7 +41,13 @@ export function FormSection({ title, subtitle, icon, children }: Props) {
   );
 }
 
-export function SwitchRow({ label, hint, value, onValueChange, disabled }: {
+export function SwitchRow({
+  label,
+  hint,
+  value,
+  onValueChange,
+  disabled,
+}: {
   label: string;
   hint?: string;
   value: boolean;
@@ -50,32 +58,53 @@ export function SwitchRow({ label, hint, value, onValueChange, disabled }: {
   const styles = useMemo(() => createFormSectionStyles(c), [c]);
 
   return (
-    <View style={[styles.switchRow, disabled && { opacity: 0.5 }]}>
+    <Pressable
+      onPress={() => {
+        if (!disabled) onValueChange(!value);
+      }}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={tu(label)}
+      accessibilityState={{ checked: Boolean(value), disabled: Boolean(disabled) }}
+      {...({ 'aria-checked': Boolean(value) } as Record<string, unknown>)}
+      style={[styles.switchRow, disabled && { opacity: 0.5 }]}
+    >
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.switchLabel}>{label}</Text>
         {hint ? <Text style={styles.switchHint}>{hint}</Text> : null}
       </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        disabled={disabled}
-        trackColor={{ false: c.border, true: c.accent }}
-      />
-    </View>
+      <View pointerEvents="none">
+        <AppSwitch
+          value={value}
+          onValueChange={onValueChange}
+          disabled={disabled}
+          decorative
+          trackColor={{ false: c.border, true: c.accent }}
+        />
+      </View>
+    </Pressable>
   );
 }
 
 function createFormSectionStyles(c: AppColors) {
   return StyleSheet.create({
     card: {
-      borderRadius: radius.lg,
+      borderRadius: radius.card,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.borderSubtle,
       overflow: 'hidden',
-      gap: spacing.md,
     },
-    header: { ...flexRow, alignItems: 'center', gap: spacing.md, padding: spacing.md, paddingBottom: 0 },
+    header: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: c.borderSubtle,
+      backgroundColor: c.surface,
+    },
     iconWrap: {
       width: 34,
       height: 34,
@@ -83,8 +112,10 @@ function createFormSectionStyles(c: AppColors) {
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.softPrimary,
+      borderWidth: 1,
+      borderColor: c.softPrimaryBorder,
     },
-    headerText: { flex: 1, gap: 2 },
+    headerText: { flex: 1, gap: 1 },
     title: {
       ...textStart,
       fontSize: typography.cardTitle,
@@ -98,12 +129,21 @@ function createFormSectionStyles(c: AppColors) {
       fontFamily: fonts.regular,
       color: c.textMuted,
     },
-    body: { padding: spacing.md, paddingTop: spacing.sm, gap: spacing.md },
-    switchRow: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+    body: {
+      padding: spacing.lg,
+      gap: spacing.md,
+    },
+    switchRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      paddingVertical: spacing.xs,
+    },
     switchLabel: {
       ...textStart,
       fontSize: typography.body,
-      fontFamily: fonts.medium,
+      fontFamily: fonts.bold,
       color: c.text,
     },
     switchHint: {

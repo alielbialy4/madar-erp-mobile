@@ -1,9 +1,10 @@
 import React from 'react';
-import { ScrollView, View , useWindowDimensions } from 'react-native';
-import { PremiumHeroPanel } from '@/components/layout/PremiumHeroPanel';
+import { ScrollView, View } from 'react-native';
+import { ModuleHeader, type ModuleHeaderStat } from '@/components/layout/ModuleHeader';
 import { HeroActionChip } from '@/components/layout/HeroActionChip';
 import { HeroStatPill } from '@/components/layout/HeroStatPill';
 import { HeroRefreshFooter } from '@/components/layout/HeroRefreshFooter';
+import { useLocaleStore } from '@/store/localeStore';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 
@@ -18,6 +19,7 @@ type Props = {
   onAdd?: () => void;
   onReorder?: () => void;
   onProducts?: () => void;
+  onBack?: () => void;
   compact?: boolean;
   statsOnly?: boolean;
   showActions?: boolean;
@@ -34,79 +36,101 @@ export function CategoriesHero({
   onAdd,
   onReorder,
   onProducts,
-  compact: compactProp,
+  onBack,
+  compact = true,
   statsOnly = false,
   showActions = false,
 }: Props) {
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
-  const compact = compactProp ?? width < 600;
+  const language = useLocaleStore((s) => s.language);
+  const copy =
+    language === 'fr'
+      ? {
+          eyebrow: 'Catalogue',
+          title: 'Catégories',
+          subtitle: 'Organisez votre catalogue de produits — l’ordre ici apparaît en caisse.',
+          total: 'Total',
+          active: 'Actives',
+          inactive: 'Inactives',
+          products: 'Produits',
+          productsAction: 'Produits',
+          reorder: 'Ordre POS',
+          newCategory: 'Nouvelle catégorie',
+          meta: `${totalCount} catégories`,
+        }
+      : language === 'en'
+        ? {
+            eyebrow: 'Catalog',
+            title: 'Categories',
+            subtitle: 'Organize your product catalog — display order here appears in POS.',
+            total: 'Total',
+            active: 'Active',
+            inactive: 'Inactive',
+            products: 'Products',
+            productsAction: 'Products',
+            reorder: 'POS Order',
+            newCategory: 'New Category',
+            meta: `${totalCount} categories`,
+          }
+        : {
+            eyebrow: 'الكتالوج',
+            title: 'التصنيفات',
+            subtitle: 'نظّم كتالوج المنتجات — الترتيب هنا يظهر في نقطة البيع.',
+            total: 'إجمالي التصنيفات',
+            active: 'نشط',
+            inactive: 'غير نشط',
+            products: 'إجمالي المنتجات',
+            productsAction: 'المنتجات',
+            reorder: 'ترتيب POS',
+            newCategory: 'تصنيف جديد',
+            meta: `${totalCount} تصنيف في القائمة`,
+          };
 
-  const badges = (
+  const stats: ModuleHeaderStat[] = [
+    { label: copy.total, value: totalCount },
+    { label: copy.active, value: activeCount, tone: 'success' },
+    { label: copy.inactive, value: inactiveCount, tone: inactiveCount > 0 ? 'warning' : 'default' },
+    ...(productsTotal > 0 ? [{ label: copy.products, value: productsTotal }] : []),
+  ];
+
+  const actionNodes = (
     <>
-      <HeroStatPill label="إجمالي" value={totalCount} compact />
-      <HeroStatPill label="نشط" value={activeCount} tone="success" compact />
-      <HeroStatPill label="غير نشط" value={inactiveCount} tone="warning" compact />
-      {productsTotal > 0 ? (
-        <HeroStatPill label="منتجات" value={productsTotal} compact />
-      ) : null}
-    </>
-  );
-
-  const actions = (
-    <ScrollView
-      horizontal={!isTablet}
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ ...flexRow, gap: spacing.sm, flexWrap: isTablet ? 'wrap' : undefined }}
-    >
       {onProducts ? (
-        <HeroActionChip label="المنتجات" icon="inventory-2" onPress={onProducts} />
+        <HeroActionChip label={copy.productsAction} icon="inventory-2" onPress={onProducts} />
       ) : null}
       {canManage && onReorder ? (
-        <HeroActionChip label="ترتيب POS" icon="swap-vert" onPress={onReorder} />
+        <HeroActionChip label={copy.reorder} icon="swap-vert" onPress={onReorder} />
       ) : null}
       {canManage && onAdd ? (
-        <HeroActionChip label="تصنيف جديد" icon="add" variant="primary" onPress={onAdd} />
+        <HeroActionChip label={copy.newCategory} icon="add" variant="primary" onPress={onAdd} />
       ) : null}
-    </ScrollView>
+    </>
   );
 
   if (statsOnly) {
     return (
       <View style={{ gap: spacing.sm }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-          {badges}
+          {stats.map((s) => (
+            <HeroStatPill key={s.label} label={s.label} value={s.value} tone={s.tone} compact />
+          ))}
         </ScrollView>
-        {showActions ? actions : null}
-        <HeroRefreshFooter
-          metaText={`${totalCount} تصنيف في القائمة`}
-          onRefresh={onRefresh}
-          isLoading={isLoading}
-        />
+        {showActions ? <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>{actionNodes}</View> : null}
+        <HeroRefreshFooter metaText={copy.meta} onRefresh={onRefresh} isLoading={isLoading} />
       </View>
     );
   }
 
-  const rail = (
-    <View style={{ width: '100%', gap: spacing.sm }}>
-      <View style={{ width: '100%' }}>{actions}</View>
-      <HeroRefreshFooter
-        metaText={`${totalCount} تصنيف في القائمة`}
-        onRefresh={onRefresh}
-        isLoading={isLoading}
-      />
-    </View>
-  );
-
   return (
-    <PremiumHeroPanel
-      eyebrow="الكتالوج"
-      title="التصنيفات"
-      subtitle="نظّم كتالوج المنتجات — الترتيب هنا يظهر في نقطة البيع."
-      badges={badges}
-      rail={rail}
+    <ModuleHeader
+      eyebrow={copy.eyebrow}
+      title={copy.title}
+      subtitle={copy.subtitle}
+      stats={stats}
+      actions={actionNodes}
+      onBack={onBack}
+      onRefresh={onRefresh}
+      refreshing={isLoading}
       compact={compact}
-      edgeInset={false}
     />
   );
 }

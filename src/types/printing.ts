@@ -25,10 +25,10 @@ export type PrinterProfile = {
   connection_type: PrinterConnectionType;
   paper_width: PaperWidth;
   branch_id?: string | null;
-  ip?: string;
+  ip?: string | null;
   port: number;
-  bluetoothAddress?: string;
-  airprintName?: string;
+  bluetoothAddress?: string | null;
+  airprintName?: string | null;
   mode: PrinterMode;
   encoding: EscPosEncoding;
   code_page_preset?: CodePagePreset;
@@ -36,6 +36,15 @@ export type PrinterProfile = {
   characters_per_line: number;
   cut_paper: boolean;
   enabled: boolean;
+  /** Device and tenant boundary for local printer configuration. Legacy profiles have no owner. */
+  owner?: {
+    tenant_slug: string;
+    device_id: string;
+  };
+  test_evidence?: {
+    status: 'sent' | 'physical_confirmed' | 'failed';
+    tested_at: string;
+  } | null;
 };
 
 export type PrintJobType = 'receipt' | 'kitchen' | 'refund' | 'shift_summary';
@@ -46,6 +55,11 @@ export type PrintJobRecord = {
   id: string;
   local_order_id?: string | null;
   server_sale_id?: number | null;
+  /** Branch snapshot prevents queued output from crossing branch context changes. */
+  branch_id?: string | null;
+  /** Captured active/global branch mode fences jobs created across a branch switch. */
+  branch_context_id?: string | null;
+  branch_context_global_view?: boolean;
   type: PrintJobType;
   printer_profile_id: string;
   payload_snapshot: Record<string, unknown>;
@@ -55,6 +69,12 @@ export type PrintJobRecord = {
   created_at: string;
   printing_at?: string | null;
   printed_at?: string | null;
+  /** Jobs are private to the signed-in employee on this tenant/device. */
+  owner?: {
+    tenant_slug: string;
+    device_id: string;
+    user_id: number;
+  };
 };
 
 export type ReceiptLineOptionGroup = {

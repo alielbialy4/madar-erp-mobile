@@ -1,5 +1,6 @@
 import type { ListParams } from '@/types/api';
 import { del, get, post, put } from './client';
+import { downloadApiFileToDevice, type SavedFileResult } from '@/utils/fileTransfer';
 
 export const suppliersAPI = {
   getAll: (params?: ListParams) =>
@@ -10,4 +11,9 @@ export const suppliersAPI = {
   delete: (id: number | string) => del(`/suppliers/${id}`),
   report: (id: number | string, params?: ListParams) => get(`/suppliers/${id}/report`, params),
   statement: (id: number | string, params?: ListParams) => get<Record<string, unknown>>(`/suppliers/${id}/statement`, params),
+  downloadStatementCsvToDevice: (id: number | string): Promise<SavedFileResult> =>
+    downloadApiFileToDevice(`/suppliers/${id}/statement`, `supplier-${id}-statement.csv`, {
+      params: { export_all: 1, format: 'csv' },
+      dialogTitle: `supplier-${id}-statement.csv`,
+    }),
 };

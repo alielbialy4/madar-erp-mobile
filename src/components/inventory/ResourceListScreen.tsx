@@ -1,13 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { View, useWindowDimensions } from 'react-native';
 import { InventoryHero } from '@/components/inventory/InventoryHero';
+import { InventoryListCard } from '@/components/inventory/InventoryListCard';
 import { InventoryListShell } from '@/components/inventory/InventoryListShell';
 import type { InventoryTableConfig } from '@/components/inventory/inventoryTableConfig';
 import { DOC_LIST_SURFACES } from '@/components/inventory/inventoryListPresets';
-import type { InventoryListSurface } from '@/components/inventory/inventoryListPresets';
+import type { InventoryFilterKey, InventoryListSurface } from '@/components/inventory/inventoryListPresets';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 import { AppBadge } from '@/components/ui';
+import { spacing } from '@/constants/spacing';
 import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 
 export { docRowMeta, docRowSubtitle, docRowTitle } from '@/components/inventory/inventoryDocRow';
@@ -30,7 +31,7 @@ type Props = {
     meta?: string;
     badgeLabel?: string;
     badgeTone?: 'default' | 'success' | 'warning' | 'danger' | 'info';
-    icon?: React.ComponentProps<typeof MaterialIcons>['name'];
+    icon?: string;
   };
   emptyTitle: string;
   emptyMessage?: string;
@@ -53,28 +54,30 @@ export function ResourceListScreen({
   emptyMessage,
 }: Props) {
   const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
   const [listItems, setListItems] = useState<Record<string, unknown>[]>([]);
   const [refreshingHero, setRefreshingHero] = useState(false);
   const [shellKey, setShellKey] = useState(0);
 
   const tableConfigOverride = useMemo<InventoryTableConfig>(() => ({
     columns: [
-      { key: 'ref', label: 'العنصر', flex: 1.4 },
+      { key: 'ref', label: 'المرجع / العنصر', flex: 1.5 },
       { key: 'detail', label: 'التفاصيل', flex: 2 },
-      { key: 'meta', label: 'البيان', align: 'end', width: 88 },
-      { key: 'status', label: 'الحالة', width: 96 },
+      { key: 'meta', label: 'البيان', align: 'end', width: 104 },
+      { key: 'status', label: 'الحالة', width: 104 },
     ],
     mapRow: (row) => {
       const mapped = mapRow(row);
+      const rawTitle = mapped.title.trim();
+      const isolatedTitle = /^[A-Za-z0-9#/_.:-]+$/.test(rawTitle) ? `\u2066${rawTitle}\u2069` : mapped.title;
       return {
-        ref: mapped.title,
+        ref: isolatedTitle,
         detail: mapped.subtitle || '—',
         meta: mapped.meta || '—',
         status: mapped.badgeLabel ? (
           <AppBadge
             label={inventoryStatusLabel(mapped.badgeLabel)}
             tone={mapped.badgeTone ?? 'default'}
+            dot
           />
         ) : '—',
       };
@@ -84,15 +87,20 @@ export function ResourceListScreen({
   const docSurface = surface in DOC_LIST_SURFACES ? DOC_LIST_SURFACES[surface as 'transfers' | 'adjustments'] : null;
   const resolvedSearchParam = searchParam ?? docSurface?.searchParam ?? 'search';
   const resolvedSearchEnabled =
-    searchEnabled ?? (surface === 'stockCounts' || surface === 'transfers' || surface === 'adjustments');
-  const supportedFilters =
+    searchEnabled ??
+    (surface === 'stockCounts' ||
+      surface === 'transfers' ||
+      surface === 'adjustments' ||
+      surface === 'requisitions' ||
+      surface === 'reorderRules');
+  const supportedFilters: InventoryFilterKey[] =
     docSurface?.supportedFilters ??
     (surface === 'stockCounts'
-      ? ['status', 'warehouse_id', 'date_from', 'date_to']
+      ? ['branch_id', 'status', 'warehouse_id', 'date_from', 'date_to', 'sort_option']
       : surface === 'reorderRules'
-        ? ['branch_id']
+        ? ['branch_id', 'is_active', 'low_stock_only', 'sort_option']
         : surface === 'requisitions'
-          ? ['status']
+          ? ['branch_id', 'status', 'date_from', 'date_to', 'sort_option']
           : []);
 
   const hero = (
@@ -101,6 +109,11 @@ export function ResourceListScreen({
       title={title}
       subtitle={subtitle}
       stats={[{ label: 'العناصر', value: listItems.length }]}
+      chips={
+        headerAction
+          ? [{ label: headerAction.label, icon: 'add', onPress: headerAction.onPress, primary: true }]
+          : []
+      }
       metaLabel={`${listItems.length} عنصر`}
       isLoading={refreshingHero}
       onRefresh={() => {
@@ -108,14 +121,29 @@ export function ResourceListScreen({
         setShellKey((k) => k + 1);
         setTimeout(() => setRefreshingHero(false), 400);
       }}
-      statsOnly={!isTablet}
       compact
+      onBack={onBack}
     />
   );
 
   const listLoader = useCallback(
     (params: ListParams) => loader({ ...extraParams, ...params }),
     [loader, extraParams],
+  );
+
+  const renderCard = useCallback(
+    (row: Record<string, unknown>) => {
+      const mapped = mapRow(row);
+      return (
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <InventoryListCard
+            {...mapped}
+            onPress={onItemPress ? () => onItemPress(row) : undefined}
+          />
+        </View>
+      );
+    },
+    [mapRow, onItemPress],
   );
 
   return (
@@ -135,7 +163,8 @@ export function ResourceListScreen({
       emptyTitle={emptyTitle}
       emptyMessage={emptyMessage}
       onItemsChange={setListItems}
-      layout="table"
+      layout={width >= 768 ? 'table' : 'cards'}
+      renderItem={renderCard}
       tableConfigOverride={tableConfigOverride}
       onItemPress={onItemPress}
     />

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import { flexRow } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
@@ -35,7 +35,7 @@ export function PosOrderModeToggle({
         disabled={disabled}
         style={[s.segmentItem, !isDineIn && s.segmentItemActive]}
       >
-        <MaterialIcons name="shopping-bag" size={18} color={!isDineIn ? c.primary : c.textMuted} />
+        <AppIcon name="shopping-bag" size={18} color={!isDineIn ? c.primary : c.textMuted} weight={!isDineIn ? 'fill' : 'regular'} />
         <Text style={[s.segmentLabel, !isDineIn && s.segmentLabelActive]}>تيك أواي</Text>
       </Pressable>
       <Pressable
@@ -43,7 +43,7 @@ export function PosOrderModeToggle({
         disabled={disabled}
         style={[s.segmentItem, isDineIn && s.segmentItemActive]}
       >
-        <MaterialIcons name="table-restaurant" size={18} color={isDineIn ? c.primary : c.textMuted} />
+        <AppIcon name="table-restaurant" size={18} color={isDineIn ? c.primary : c.textMuted} weight={isDineIn ? 'fill' : 'regular'} />
         <Text style={[s.segmentLabel, isDineIn && s.segmentLabelActive]} numberOfLines={1}>
           {hallLabel}
         </Text>

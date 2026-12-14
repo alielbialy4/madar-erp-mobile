@@ -23,7 +23,7 @@ type Route = RouteProp<ProductsStackParamList, 'CategoryDetail'>;
 export function CategoryDetailScreen({ route, navigation }: { route: Route; navigation: Nav }) {
   const toast = useToast();
   const { width } = useWindowDimensions();
-  const isTablet = width >= 900;
+  const isTablet = width >= 600;
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_categories');
   const rawId = route.params?.id;
@@ -98,7 +98,7 @@ export function CategoryDetailScreen({ route, navigation }: { route: Route; navi
     <>
       <AppScreen
         title={screenTitle}
-        onBack={navigation.goBack}
+        noHeader
         scroll
         onRefresh={() => void load({ silent: true })}
         refreshing={refreshing}
@@ -109,6 +109,7 @@ export function CategoryDetailScreen({ route, navigation }: { route: Route; navi
             <CategoryDetailHero
               category={category}
               canManage={canManage}
+              onBack={navigation.goBack}
               onProducts={() => navigation.navigate('ProductsHome', { category_id: id })}
               onEdit={canManage ? () => navigation.navigate('CategoryForm', { id }) : undefined}
               onDelete={canManage ? () => setDeleteOpen(true) : undefined}
@@ -150,7 +151,8 @@ const styles = StyleSheet.create({
   },
   contentTablet: {
     gap: spacing.xl,
-    maxWidth: 1200,
+    paddingHorizontal: spacing.xxl,
+    maxWidth: 1280,
     alignSelf: 'center',
     width: '100%',
   },

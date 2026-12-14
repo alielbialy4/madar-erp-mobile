@@ -50,7 +50,6 @@ export async function requestBluetoothPermissions(): Promise<boolean> {
     const r = await PermissionsAndroid.requestMultiple([
       PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
       PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
     ]);
     return Object.values(r).every((v) => v === PermissionsAndroid.RESULTS.GRANTED);
   } catch {

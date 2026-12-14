@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
-import { flexRow, textStart } from '@/constants/layout';
+import { appWritingDirection, flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
@@ -18,8 +19,12 @@ export function HeroRefreshFooter({
   metaText,
   onRefresh,
   isLoading,
-  refreshLabel = 'تحديث',
+  refreshLabel,
 }: Props) {
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const resolvedRefreshLabel =
+    refreshLabel ?? (lang === 'en' ? 'Refresh' : lang === 'fr' ? 'Actualiser' : 'تحديث');
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
 
@@ -38,11 +43,14 @@ export function HeroRefreshFooter({
           disabled={isLoading}
           style={({ pressed }) => [styles.refreshBtn, flexRow, pressed && { opacity: 0.85 }]}
           accessibilityRole="button"
-          accessibilityLabel={refreshLabel}
+          accessibilityLabel={resolvedRefreshLabel}
         >
-          {isLoading ? <ActivityIndicator size="small" color={c.textMuted} /> : null}
-          <MaterialIcons name="refresh" size={16} color={c.textMuted} />
-          <AppText style={styles.refreshLabel}>{refreshLabel}</AppText>
+          {isLoading ? (
+            <ActivityIndicator size="small" color={c.textMuted} />
+          ) : (
+            <AppIcon name="refresh" size={15} color={c.textMuted} />
+          )}
+          <AppText style={styles.refreshLabel}>{resolvedRefreshLabel}</AppText>
         </Pressable>
       ) : null}
     </View>
@@ -69,15 +77,15 @@ function createStyles(c: ReturnType<typeof useColors>) {
       fontSize: 11,
       fontFamily: fonts.medium,
       color: c.textCaption,
-      writingDirection: 'ltr',
+      writingDirection: appWritingDirection,
     },
     refreshBtn: {
       gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radius.md,
+      paddingHorizontal: spacing.sm + 2,
+      minHeight: 34,
+      borderRadius: radius.control,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.border,
       alignItems: 'center',
     },

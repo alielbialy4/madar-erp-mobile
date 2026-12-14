@@ -1,65 +1,111 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { paymentsAPI, type PaymentLedgerRow } from '@/api/payments';
-import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { AppBadge, AppButton, AppDateRangePicker, AppInput } from '@/components/ui';
-import { AppText } from '@/components/ui/AppText';
-import { MadarSurface, MetricBlock } from '@/components/madar';
-import { AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
+import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppIcon, AppInput, AppSelect } from '@/components/ui';
+import { FinancialRow, MetricBlock } from '@/components/madar';
+import { AppErrorState } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
-import { useListResource } from '@/hooks/useListResource';
 import { useColors } from '@/hooks/useColors';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useListResource } from '@/hooks/useListResource';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { dateText, money } from '@/utils/format';
-import { spacing } from '@/constants/spacing';
-import { typography } from '@/constants/typography';
-import { fonts } from '@/constants/fonts';
-import { flexRow, textStart } from '@/constants/layout';
+import { dateText } from '@/utils/format';
+import { radius, spacing } from '@/constants/spacing';
+import { flexRow } from '@/constants/layout';
 
 function methodLabel(method?: string | null) {
   switch (method) {
-    case 'cash': return 'نقدي';
-    case 'card': return 'بطاقة';
+    case 'cash':
+      return 'نقدي';
+    case 'card':
+      return 'بطاقة';
+    case 'credit':
+      return 'آجل';
+    case 'instapay':
+      return 'إنستا باي';
     case 'bank':
-    case 'bank_transfer': return 'تحويل بنكي';
-    case 'wallet': return 'محفظة';
-    default: return method || 'غير محدد';
+    case 'bank_transfer':
+      return 'تحويل بنكي';
+    case 'wallet':
+    case 'electronic_wallet':
+      return 'محفظة إلكترونية';
+    case 'payment_gateway':
+      return 'بوابة دفع';
+    case 'balance_adjustment':
+      return 'تسوية رصيد';
+    case 'debt_collection':
+      return 'تحصيل دين';
+    case 'gift_card':
+      return 'بطاقة هدية';
+    default:
+      return method || 'غير محدد';
   }
 }
 
+const METHOD_OPTIONS = [
+  { label: 'كل طرق الدفع', value: '' },
+  { label: 'نقدي', value: 'cash' },
+  { label: 'بطاقة بنكية', value: 'card' },
+  { label: 'إنستا باي', value: 'instapay' },
+  { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
+  { label: 'آجل', value: 'credit' },
+  { label: 'تحويل بنكي', value: 'bank_transfer' },
+  { label: 'بوابة دفع', value: 'payment_gateway' },
+];
+
+const SORT_OPTIONS = [
+  { label: 'الأحدث أولاً', value: 'id:desc' },
+  { label: 'الأقدم أولاً', value: 'id:asc' },
+  { label: 'الأعلى مبلغاً', value: 'amount:desc' },
+  { label: 'الأقل مبلغاً', value: 'amount:asc' },
+];
+
 export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
   const c = useColors();
-  const styles = useMemo(() => createStyles(c), [c]);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [sortKey, setSortKey] = useState('id:desc');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [grandTotal, setGrandTotal] = useState<string>('0 ج.م');
+  const [grandTotalAmount, setGrandTotalAmount] = useState<number>(0);
   const [totalsError, setTotalsError] = useState<string | null>(null);
 
-  const params = useMemo(() => ({
-    limit: 20,
-    filter: {
-      invoice_number: invoiceNumber || null,
-      phone_number: phoneNumber || null,
-      start_date: fromDate || null,
-      end_date: toDate || null,
-    },
-  }), [fromDate, invoiceNumber, phoneNumber, toDate]);
+  const debouncedInvoice = useDebouncedValue(invoiceNumber);
+  const [sortBy, sortDirection] = sortKey.split(':') as [string, 'asc' | 'desc'];
 
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<PaymentLedgerRow & Record<string, unknown>>(
-    paymentsAPI.getAll,
-    params,
+  const params = useMemo(
+    () => ({
+      limit: 20,
+      sort_by: sortBy || 'id',
+      sort_direction: sortDirection || 'desc',
+      filter: {
+        invoice_number: debouncedInvoice.trim() || null,
+        phone_number: phoneNumber.trim() || null,
+        payment_method: paymentMethod || null,
+        start_date: fromDate || null,
+        end_date: toDate || null,
+      },
+    }),
+    [debouncedInvoice, fromDate, paymentMethod, phoneNumber, sortBy, sortDirection, toDate],
   );
+
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<
+    PaymentLedgerRow & Record<string, unknown>
+  >(paymentsAPI.getAll, params);
 
   const loadTotals = useCallback(async () => {
     try {
-      const response = await paymentsAPI.getSafeTotals({ start_date: fromDate || null, end_date: toDate || null });
+      const response = await paymentsAPI.getSafeTotals({
+        start_date: fromDate || null,
+        end_date: toDate || null,
+      });
       const data = extractData(response);
-      setGrandTotal(money(data?.grand_total ?? 0));
+      setGrandTotalAmount(Number(data?.grand_total ?? 0));
       setTotalsError(null);
     } catch (err) {
       setTotalsError(normalizeApiError(err).message);
@@ -74,28 +120,71 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
     await Promise.all([refresh(), loadTotals()]);
   }, [loadTotals, refresh]);
 
+  useFocusRefresh(refreshAll);
+
+  const advancedFilterCount = [
+    phoneNumber.trim(),
+    fromDate,
+    toDate,
+    sortKey !== 'id:desc' ? sortKey : '',
+  ].filter(Boolean).length;
+
+  const hasAnyFilter = Boolean(invoiceNumber.trim() || paymentMethod || advancedFilterCount > 0);
+
+  const clearFilters = () => {
+    setInvoiceNumber('');
+    setPhoneNumber('');
+    setPaymentMethod('');
+    setFromDate('');
+    setToDate('');
+    setSortKey('id:desc');
+  };
+
+  const visibleSum = useMemo(
+    () => items.reduce((acc, row) => acc + Number(row.amount ?? 0), 0),
+    [items],
+  );
+
   return (
-    <AppScreen
-      title="المدفوعات"
-      subtitle="دفعات الفواتير مع فلاتر الويب الأساسية"
-      scroll={false}
+    <ListScreenLayout
+      title="سجل المدفوعات"
+      subtitle="دفعات الفواتير المسجلة عبر نقاط البيع والأقساط"
+      noHeader
+      commandsInlineOnPhone
       onBack={navigation.goBack}
-      headerRight={(
-        <View style={styles.headerActions}>
-          <Pressable onPress={() => setFiltersOpen(true)} accessibilityRole="button" accessibilityLabel="فلاتر">
-            <MaterialIcons name="filter-list" size={24} color={c.text} />
-          </Pressable>
-          <Pressable onPress={() => void refreshAll()} accessibilityRole="button" accessibilityLabel="تحديث">
-            <MaterialIcons name="refresh" size={24} color={c.accent} />
-          </Pressable>
-        </View>
-      )}
+      searchValue={invoiceNumber}
+      onSearchChange={setInvoiceNumber}
+      searchPlaceholder="بحث برقم الفاتورة..."
+      onRefresh={() => void refreshAll()}
+      refreshing={refreshing}
+      filters={
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actions}>
+          {METHOD_OPTIONS.slice(0, 6).map((opt) => (
+            <AppChip
+              key={opt.value || 'all'}
+              label={opt.label}
+              active={paymentMethod === opt.value}
+              onPress={() => setPaymentMethod(opt.value)}
+            />
+          ))}
+          <AppChip
+            label="الفلاتر"
+            count={advancedFilterCount > 0 ? advancedFilterCount : undefined}
+            active={advancedFilterCount > 0}
+            onPress={() => setFiltersOpen(true)}
+          />
+          {hasAnyFilter ? <AppChip label="مسح" active={false} onPress={clearFilters} /> : null}
+        </ScrollView>
+      }
+      hero={{
+        eyebrow: 'المالية والتحصيل',
+        title: 'سجل المدفوعات',
+        subtitle: 'سجل قراءة موحد لتحصيلات المبيعات وطرق السداد',
+        compact: true,
+        stats: [{ label: 'دفعات معروضة', value: items.length }],
+      }}
     >
-      <View style={styles.statWrap}>
-        <MetricBlock label="الإجمالي" value={grandTotal} level="A" tone="info" />
-      </View>
       {totalsError ? <AppErrorState message={totalsError} onRetry={() => void loadTotals()} /> : null}
-      {loading && items.length === 0 ? <AppLoadingState variant="skeleton" skeletonRows={8} /> : null}
       <ResourceList
         data={items}
         loading={loading}
@@ -103,57 +192,163 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
         error={error}
         onRefresh={() => void refreshAll()}
         onEndReached={loadMore}
-        emptyTitle="لا توجد مدفوعات"
+        emptyTitle="لا توجد مدفوعات مطابقة"
         keyExtractor={(item, index) => `${String(item.id)}-${index}`}
-        renderItem={({ item }) => {
-          const invoice = item.invoice?.invoice_number ?? `Payment #${item.id}`;
-          const clientName = item.invoice?.client?.name ?? item.client_name ?? 'N/A';
-          const clientPhone = item.invoice?.client?.phone_number ?? item.client_phone ?? '';
-          const method = item.payment_method ?? item.payment_type;
+        header={
+          <View style={styles.kpiRow}>
+            <MetricBlock
+              label="الإجمالي الكلي للمدفوعات"
+              value={grandTotalAmount}
+              currency="ج.م"
+              level="B"
+              tone="info"
+              style={styles.kpiCell}
+            />
+            <MetricBlock
+              label="إجمالي النتائج المعروضة"
+              value={visibleSum}
+              currency="ج.م"
+              level="B"
+              tone="positive"
+              style={styles.kpiCell}
+            />
+          </View>
+        }
+        renderItem={({ item, index }) => {
+          const row = item as PaymentLedgerRow & {
+            sale_id?: number;
+            invoice?: {
+              id?: number;
+              invoice_number?: string | null;
+              client?: { name?: string | null; phone_number?: string | null } | null;
+            } | null;
+          };
+          const rawInvoice = row.invoice?.invoice_number;
+          const displayTitle = rawInvoice
+            ? `فاتورة \u2066${rawInvoice}\u2069`
+            : `دفعة تحصيل \u2066#${row.id}\u2069`;
+          const saleId = Number(row.sale_id ?? row.invoice?.id ?? 0);
+          const clientName = row.invoice?.client?.name ?? row.client_name ?? 'عميل نقدي';
+          const clientPhone = row.invoice?.client?.phone_number ?? row.client_phone ?? '';
+          const method = row.payment_method ?? row.payment_type;
           return (
-            <MadarSurface style={styles.card}>
-              <View style={styles.cardTop}>
-                <AppBadge label={methodLabel(method)} tone={method === 'cash' ? 'success' : 'info'} />
-                <AppText style={styles.invoice}>{invoice}</AppText>
-              </View>
-              <AppText style={styles.title}>{clientName}</AppText>
-              <AppText style={styles.meta}>{clientPhone || 'بدون هاتف'} • {dateText(item.created_at)}</AppText>
-              <AppText style={styles.amount}>{money(item.amount ?? 0)}</AppText>
-            </MadarSurface>
+            <FinancialRow
+              primary={displayTitle}
+              secondary={[clientName, clientPhone ? `\u2066${clientPhone}\u2069` : null].filter(Boolean).join('\u200F · \u200F')}
+              meta={dateText(row.created_at)}
+              leading={
+                <View style={[styles.iconBox, { backgroundColor: c.softSuccess, borderColor: c.softSuccessBorder }]}>
+                  <AppIcon name="payments" size={18} color={c.success} weight="duotone" />
+                </View>
+              }
+              amount={Number(row.amount ?? 0)}
+              currency="ج.م"
+              amountTone="positive"
+              status={
+                <AppBadge
+                  label={methodLabel(method)}
+                  tone={method === 'cash' ? 'success' : 'info'}
+                  dot
+                />
+              }
+              showDivider={index < items.length - 1}
+              onPress={
+                saleId ? () => navigation.navigate('SaleDetail', { id: saleId, invoice: rawInvoice ?? `#${row.id}` }) : undefined
+              }
+            />
           );
         }}
       />
 
-      <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="تصفية المدفوعات">
+      <AppBottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="تصفية وترتيب المدفوعات"
+        size="form"
+        footer={
+          <View style={styles.actions}>
+            <AppButton
+              title="مسح الفلاتر"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                clearFilters();
+                setFiltersOpen(false);
+              }}
+            />
+            <AppButton
+              title="تطبيق"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setFiltersOpen(false);
+                void refreshAll();
+              }}
+            />
+          </View>
+        }
+      >
         <View style={{ gap: spacing.md }}>
-          <AppInput label="رقم الفاتورة" value={invoiceNumber} onChangeText={setInvoiceNumber} />
-          <AppInput label="رقم الهاتف" value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" />
+          <AppInput
+            label="رقم الفاتورة"
+            value={invoiceNumber}
+            onChangeText={setInvoiceNumber}
+            placeholder="بحث برقم الفاتورة..."
+          />
+          <AppInput
+            label="رقم الهاتف"
+            value={phoneNumber}
+            onChangeText={setPhoneNumber}
+            keyboardType="phone-pad"
+            placeholder="بحث برقم هاتف العميل..."
+          />
+          <AppSelect
+            label="طريقة الدفع"
+            value={paymentMethod}
+            options={METHOD_OPTIONS}
+            onChange={setPaymentMethod}
+          />
           <AppDateRangePicker
             fromDate={fromDate}
             toDate={toDate}
             onChangeFrom={setFromDate}
             onChangeTo={setToDate}
+            onApplyRange={(from, to) => {
+              setFromDate(from);
+              setToDate(to);
+            }}
           />
-          <View style={styles.actions}>
-            <AppButton title="مسح" variant="outline" onPress={() => { setInvoiceNumber(''); setPhoneNumber(''); setFromDate(''); setToDate(''); }} />
-            <AppButton title="تطبيق" onPress={() => { setFiltersOpen(false); void refreshAll(); }} />
-          </View>
+          <AppSelect label="الترتيب" value={sortKey} options={SORT_OPTIONS} onChange={setSortKey} />
         </View>
       </AppBottomSheet>
-    </AppScreen>
+    </ListScreenLayout>
   );
 }
 
-function createStyles(c: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    headerActions: { ...flexRow, gap: spacing.md },
-    statWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-    card: { gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.sm },
-    cardTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'center' },
-    invoice: { color: c.textMuted, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.label },
-    title: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.body },
-    meta: { ...textStart, color: c.textMuted, fontSize: typography.small },
-    amount: { ...textStart, color: c.success, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.body },
-    actions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
-  });
-}
+const styles = StyleSheet.create({
+  kpiRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  kpiCell: {
+    flex: 1,
+    minWidth: 190,
+  },
+  actions: {
+    ...flexRow,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginEnd: spacing.xs,
+  },
+});

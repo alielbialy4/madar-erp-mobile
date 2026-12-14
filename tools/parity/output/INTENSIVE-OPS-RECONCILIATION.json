@@ -1,0 +1,256 @@
+{
+    "reconciled_at": "2026-12-11T11:06:37+03:00",
+    "baseline_captured_at": "2026-12-11T06:53:09+03:00",
+    "status": "RECONCILED_ZERO_DISCREPANCIES",
+    "anomaly_count": 0,
+    "anomalies": [],
+    "campaign_persisted_deltas": {
+        "online_sales_finalized": 220,
+        "offline_sales_synced": 55,
+        "total_sales_finalized": 275,
+        "dining_orders": 56,
+        "delivery_orders": 30,
+        "kitchen_ticket_submissions": 156,
+        "purchases": 20,
+        "purchase_returns": 10,
+        "warehouse_transfers": 25,
+        "stock_adjustments": 20,
+        "stock_counts": 12,
+        "manufacturing_orders": 10,
+        "sales_returns": 25,
+        "customer_collections_or_wallet": 42,
+        "supplier_payments": 21,
+        "driver_settlements": 15,
+        "expenses": 25,
+        "financial_movements_or_transfers": 41,
+        "closed_shift_lifecycles": 16
+    },
+    "campaign_sales_rollup": {
+        "count": 275,
+        "gross_subtotal": "50479.5000",
+        "discount_total": "4309.6300",
+        "tax_total": "5263.7000",
+        "service_charge_total": "963.1200",
+        "delivery_fee_total": "960.0000",
+        "grand_total": "53636.8900",
+        "paid_total": "53146.4700",
+        "unpaid_credit_delta": "490.4200"
+    },
+    "current_financial_accounts": {
+        "01a26202-a3a5-7e7e-a42e-72ccd3a5e185": {
+            "id": "01a26202-a3a5-7e7e-a42e-72ccd3a5e185",
+            "name": "QA Card Terminal Visa",
+            "account_type": "clearing",
+            "payment_method": "card",
+            "current_balance": "9239.9600",
+            "ledger_calculated_balance": "9239.9600",
+            "raw_inflows": "10045.7700",
+            "raw_outflows": "805.8100",
+            "raw_net": "9239.9600"
+        },
+        "01a256a3-4781-71fb-880e-bded3ff9a735": {
+            "id": "01a256a3-4781-71fb-880e-bded3ff9a735",
+            "name": "QA Drawer R1",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "18344.0700",
+            "ledger_calculated_balance": "18344.0700",
+            "raw_inflows": "19883.8100",
+            "raw_outflows": "1539.7400",
+            "raw_net": "18344.0700"
+        },
+        "01a256a3-47a3-79f3-bcfd-f686a16209ae": {
+            "id": "01a256a3-47a3-79f3-bcfd-f686a16209ae",
+            "name": "QA Drawer R2",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "5106.4200",
+            "ledger_calculated_balance": "5106.4200",
+            "raw_inflows": "5106.4200",
+            "raw_outflows": "0.0000",
+            "raw_net": "5106.4200"
+        },
+        "01a26203-7761-7bfb-9ee1-465c5e6124d8": {
+            "id": "01a26203-7761-7bfb-9ee1-465c5e6124d8",
+            "name": "QA Electronic Wallet",
+            "account_type": "electronic_wallet",
+            "payment_method": "electronic_wallet",
+            "current_balance": "990.1900",
+            "ledger_calculated_balance": "990.1900",
+            "raw_inflows": "7973.5400",
+            "raw_outflows": "6983.3500",
+            "raw_net": "990.1900"
+        },
+        "01a26203-4a62-7800-9850-31d94e10a974": {
+            "id": "01a26203-4a62-7800-9850-31d94e10a974",
+            "name": "QA InstaPay Account",
+            "account_type": "instapay",
+            "payment_method": "instapay",
+            "current_balance": "14836.8200",
+            "ledger_calculated_balance": "14836.8200",
+            "raw_inflows": "23969.7400",
+            "raw_outflows": "9132.9200",
+            "raw_net": "14836.8200"
+        },
+        "01a256a3-4382-7b74-afea-e17c5653a18c": {
+            "id": "01a256a3-4382-7b74-afea-e17c5653a18c",
+            "name": "QA POS Card Vault",
+            "account_type": "cash",
+            "payment_method": "cash",
+            "current_balance": "695.0000",
+            "ledger_calculated_balance": "695.0000",
+            "raw_inflows": "825.0000",
+            "raw_outflows": "130.0000",
+            "raw_net": "695.0000"
+        },
+        "01a256a3-437f-75ce-908b-552717aa4700": {
+            "id": "01a256a3-437f-75ce-908b-552717aa4700",
+            "name": "QA POS Main Vault",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "15661.5100",
+            "ledger_calculated_balance": "15661.5100",
+            "raw_inflows": "33701.5100",
+            "raw_outflows": "18040.0000",
+            "raw_net": "15661.5100"
+        },
+        "01a256a3-4384-711e-abce-9ce076bd0ee2": {
+            "id": "01a256a3-4384-711e-abce-9ce076bd0ee2",
+            "name": "QA Secondary Main Vault",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "10007.2500",
+            "ledger_calculated_balance": "10007.2500",
+            "raw_inflows": "11062.2500",
+            "raw_outflows": "1055.0000",
+            "raw_net": "10007.2500"
+        },
+        "01a252e4-327e-7760-baf8-ecfd12d1ecd9": {
+            "id": "01a252e4-327e-7760-baf8-ecfd12d1ecd9",
+            "name": "صندوق نقطة البيع الرئيسي",
+            "account_type": "cash_drawer",
+            "payment_method": "cash",
+            "current_balance": "3785.3000",
+            "ledger_calculated_balance": "3785.3000",
+            "raw_inflows": "4723.5800",
+            "raw_outflows": "938.2800",
+            "raw_net": "3785.3000"
+        }
+    },
+    "current_warehouses": {
+        "01a252e4-327b-7251-a7a7-192cd01778fc": {
+            "id": "01a252e4-327b-7251-a7a7-192cd01778fc",
+            "code": "WH-001",
+            "name": "المخزن الرئيسي",
+            "total_quantity": "2597.7998"
+        },
+        "01a256a3-436f-7e9f-94da-f067fb765187": {
+            "id": "01a256a3-436f-7e9f-94da-f067fb765187",
+            "code": "WH-QA-POS-BACKUP",
+            "name": "QA POS Backup Warehouse",
+            "total_quantity": "1372.0000"
+        },
+        "01a256a3-436c-7062-b67f-3cd9c965f781": {
+            "id": "01a256a3-436c-7062-b67f-3cd9c965f781",
+            "code": "WH-QA-POS-MAIN",
+            "name": "QA POS Main Warehouse",
+            "total_quantity": "5434.2000"
+        },
+        "01a2633a-01c8-7170-b242-9d4dc9c379ac": {
+            "id": "01a2633a-01c8-7170-b242-9d4dc9c379ac",
+            "code": "WH-QA-SEC-COLD",
+            "name": "مخزن التبريد الثانوي QA",
+            "total_quantity": "1347.0000"
+        },
+        "01a256a3-4371-710a-929b-1c3334059874": {
+            "id": "01a256a3-4371-710a-929b-1c3334059874",
+            "code": "WH-QA-SEC-MAIN",
+            "name": "QA Secondary Main Warehouse",
+            "total_quantity": "3908.3500"
+        }
+    },
+    "current_customers": {
+        "1": {
+            "id": 1,
+            "name": "QA Customer",
+            "debt": "0.0000",
+            "wallet_balance": "225.0000",
+            "points_balance": 17
+        },
+        "3": {
+            "id": 3,
+            "name": "عميل مشترك ويب QA",
+            "debt": "450.6100",
+            "wallet_balance": "312.0700",
+            "points_balance": 355
+        },
+        "4": {
+            "id": 4,
+            "name": "عميل كاشير سريع QA",
+            "debt": "0.0000",
+            "wallet_balance": "150.0000",
+            "points_balance": 214
+        },
+        "5": {
+            "id": 5,
+            "name": "عميل اختبار QA BR1",
+            "debt": "0.0000",
+            "wallet_balance": "275.0000",
+            "points_balance": 21
+        },
+        "6": {
+            "id": 6,
+            "name": "عميل التوافق المتزامن QA",
+            "debt": "0.0000",
+            "wallet_balance": "0.0000",
+            "points_balance": 0
+        }
+    },
+    "current_suppliers": {
+        "1": {
+            "id": 1,
+            "name": "QA Supplier",
+            "opening_balance": "0.0000",
+            "current_balance": "532.0000",
+            "unpaid_purchases_remaining": "532.0000"
+        },
+        "3": {
+            "id": 3,
+            "name": "مورد اللحوم المشترك QA",
+            "opening_balance": "0.0000",
+            "current_balance": "4402.5000",
+            "unpaid_purchases_remaining": "5072.5000"
+        },
+        "4": {
+            "id": 4,
+            "name": "مورد المشروبات والتغليف QA",
+            "opening_balance": "0.0000",
+            "current_balance": "3716.0000",
+            "unpaid_purchases_remaining": "4716.0000"
+        }
+    },
+    "current_drivers": [],
+    "current_gift_cards": {
+        "1": {
+            "id": 1,
+            "code": "QA-GIFT-500",
+            "initial_balance": "500.0000",
+            "current_balance": "228.1100",
+            "status": "partially_used"
+        },
+        "2": {
+            "id": 2,
+            "code": "QA-GIFT-2000",
+            "initial_balance": "2000.0000",
+            "current_balance": "0.0000",
+            "status": "used"
+        },
+        "3": {
+            "id": 3,
+            "code": "QA-GIFT-1000",
+            "initial_balance": "1000.0000",
+            "current_balance": "720.0000",
+            "status": "partially_used"
+        }
+    }
+}

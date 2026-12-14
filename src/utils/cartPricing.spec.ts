@@ -147,4 +147,26 @@ const packagedPriceProduct = {
 } as Product;
 assert.equal(priceDefiningOptionUnitPrice(packagedPriceProduct, 150, 2), 900);
 
+const explicitUnitProduct = {
+  selling_price: 100,
+  units: [
+    { id: 1, name: 'Piece', factor_to_base: 1, is_base: true },
+    { id: 2, name: 'Box', factor_to_base: 6, is_base: false, selling_price: 540 },
+  ],
+} as Product;
+assert.equal(unitSellingPrice(explicitUnitProduct, null, 2), 540);
+
+const explicitPromoUnitProduct = {
+  selling_price: 100,
+  is_promotional: true,
+  promotional_price: 80,
+  promotional_start_date: '2020-01-01',
+  promotional_end_date: '2099-12-31',
+  units: [
+    { id: 1, name: 'Piece', factor_to_base: 1, is_base: true },
+    { id: 2, name: 'Box', factor_to_base: 6, is_base: false, selling_price: 500 },
+  ],
+} as Product;
+assert.equal(unitSellingPrice(explicitPromoUnitProduct, null, 2), 400);
+
 console.log('cartPricing.spec.ts: OK');

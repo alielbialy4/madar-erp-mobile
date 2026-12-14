@@ -1,5 +1,6 @@
 import type { WaiterOrderItem } from '@/api/waiter';
 import { cartLineKey, type CartLine } from '@/store/posStore';
+import { lineUnitPriceWithOptions } from '@/utils/cartPricing';
 import type { Product } from '@/types/api';
 
 function unitFactorForLine(line: CartLine, products: Product[]): number {
@@ -34,7 +35,7 @@ export function waiterLinesToApiItems(
     return {
       product_id: line.product_id,
       quantity: line.quantity,
-      unit_price: line.unit_price,
+      unit_price: lineUnitPriceWithOptions(line),
       notes: notesByLineKey[key]?.trim() || line.notes?.trim() || undefined,
       variant_id: line.variant_id ?? undefined,
       unit_id: line.unit_id ?? undefined,

@@ -27,9 +27,11 @@ export type BranchManageRow = {
   sections_count?: number;
   warehouses?: { id: string; name: string; code: string; status: string }[];
   vaults?: { id: string; name: string; is_active: boolean }[];
-  dining_halls?: { id: string; name: string; is_active: boolean; tables?: { id: string }[] }[];
+  dining_halls?: { id: string; name: string; is_active: boolean; tables?: { id: string; number?: number; capacity?: number; status?: string }[] }[];
   sections?: { id: string; name: string; type: string; is_active: boolean }[];
   settings?: Record<string, unknown> | null;
+  register_mode?: 'legacy_shared_drawer' | 'multi_register';
+  active_register_count?: number;
 };
 
 export type BranchSummary = {

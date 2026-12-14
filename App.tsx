@@ -10,6 +10,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import { I18nextProvider } from 'react-i18next';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
+import { formatDocumentTitle } from './src/navigation/routeTitles';
 import { useAuthStore } from './src/store/authStore';
 import { useNetworkStore } from './src/store/networkStore';
 import { useThemeStore } from './src/store/themeStore';
@@ -65,8 +66,13 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      await localeBootstrap();
-      if (!cancelled) setLocaleReady(true);
+      try {
+        await localeBootstrap();
+      } catch {
+        // Keep the login shell renderable if stored locale initialization fails.
+      } finally {
+        if (!cancelled) setLocaleReady(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -86,16 +92,18 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
+  const bootColors = useMemo(() => getColors(theme, primaryHex), [primaryHex, theme]);
+
   if (!localeReady) {
     return (
-      <View style={[styles.root, styles.boot]}>
-        <ActivityIndicator />
+      <View style={[styles.root, styles.boot, { backgroundColor: bootColors.background }]}>
+        <ActivityIndicator color={bootColors.primary} />
       </View>
     );
   }
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: bootColors.background }]}>
       <I18nextProvider i18n={i18n}>
         <RtlProvider>
           <FontProvider>
@@ -103,18 +111,29 @@ export default function App() {
               <AppToastProvider>
                 <AppDialogProvider>
                   <PrintCaptureHost />
-                  <NavigationContainer
-                    ref={navigationRef}
-                    direction={isRtl ? 'rtl' : 'ltr'}
-                    theme={navTheme}
-                    key={language}
+                  <React.Suspense
+                    fallback={
+                      <View style={[styles.root, styles.boot, { backgroundColor: bootColors.background }]}>
+                        <ActivityIndicator color={bootColors.primary} />
+                      </View>
+                    }
                   >
-                    <RootNavigator />
-                    <StatusBar
-                      style={theme === 'dark' ? 'light' : 'dark'}
-                      hidden={immersive}
-                    />
-                  </NavigationContainer>
+                    <NavigationContainer
+                      ref={navigationRef}
+                      direction={isRtl ? 'rtl' : 'ltr'}
+                      theme={navTheme}
+                      key={language}
+                      documentTitle={{
+                        formatter: (options, route) => formatDocumentTitle(options as Record<string, unknown> | undefined, route as { name?: string; params?: Record<string, unknown> } | undefined),
+                      }}
+                    >
+                      <RootNavigator />
+                      <StatusBar
+                        style={theme === 'dark' ? 'light' : 'dark'}
+                        hidden={immersive}
+                      />
+                    </NavigationContainer>
+                  </React.Suspense>
                 </AppDialogProvider>
               </AppToastProvider>
             </SafeAreaProvider>

@@ -6,7 +6,7 @@ export type RequisitionStatus = 'draft' | 'submitted' | 'approved' | 'rejected' 
 export const requisitionsAPI = {
   list: (params?: ListParams) => get<Record<string, unknown>[]>('/inventory/requisitions', params),
   get: (id: string) => get<Record<string, unknown>>(`/inventory/requisitions/${id}`),
-  create: (payload: { notes?: string; items: { product_id: number; quantity: number }[]; branch_id?: string }) =>
+  create: (payload: { notes?: string; items: { product_id: number; quantity: number; notes?: string }[]; branch_id?: string }) =>
     post<Record<string, unknown>>('/inventory/requisitions', payload),
   update: (id: string, payload: Partial<{ notes: string; items: { product_id: number; quantity: number }[] }>) =>
     put<Record<string, unknown>>(`/inventory/requisitions/${id}`, payload),

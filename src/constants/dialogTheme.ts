@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { AppColors } from '@/constants/colors';
 import { ALERT_DIALOG } from '@/constants/alertChrome';
 import { elevation } from '@/constants/elevation';

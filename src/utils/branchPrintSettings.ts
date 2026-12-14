@@ -37,6 +37,8 @@ export type BranchPrintSettingsNormalized = {
   receipt_email: string;
   receipt_return_policy: string;
   print_shift_close_report: boolean;
+  shift_close_summary_type: 'compact' | 'detailed';
+  cash_drawer_printer_name: string;
   customer_receipt_font_size: number;
   kitchen_ticket_font_size: number;
   shift_close_font_size: number;
@@ -107,6 +109,8 @@ export function normalizeBranchPrintSettings(
     receipt_email: typeof r.receipt_email === 'string' ? r.receipt_email : '',
     receipt_return_policy: typeof r.receipt_return_policy === 'string' ? r.receipt_return_policy : '',
     print_shift_close_report: boolSetting('print_shift_close_report', false),
+    shift_close_summary_type: r.shift_close_summary_type === 'detailed' ? 'detailed' : 'compact',
+    cash_drawer_printer_name: typeof r.cash_drawer_printer_name === 'string' ? r.cash_drawer_printer_name : '',
     customer_receipt_font_size: clampPrintFontSize(r.customer_receipt_font_size, 'customer'),
     kitchen_ticket_font_size: clampPrintFontSize(r.kitchen_ticket_font_size, 'kitchen'),
     shift_close_font_size: clampPrintFontSize(r.shift_close_font_size, 'customer'),

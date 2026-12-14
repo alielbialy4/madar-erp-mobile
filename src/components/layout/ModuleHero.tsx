@@ -15,10 +15,23 @@ type Props = {
   onRefresh?: () => void;
   refreshing?: boolean;
   actions?: React.ReactNode;
+  headerRight?: React.ReactNode;
+  onBack?: () => void;
   compact?: boolean;
 };
 
-export function ModuleHero({ eyebrow, title, subtitle, stats, onRefresh, refreshing, actions, compact }: Props) {
+export function ModuleHero({
+  eyebrow,
+  title,
+  subtitle,
+  stats,
+  onRefresh,
+  refreshing,
+  actions,
+  headerRight,
+  onBack,
+  compact,
+}: Props) {
   return (
     <ModuleHeader
       eyebrow={eyebrow}
@@ -26,6 +39,8 @@ export function ModuleHero({ eyebrow, title, subtitle, stats, onRefresh, refresh
       subtitle={subtitle}
       stats={stats}
       actions={actions}
+      headerRight={headerRight}
+      onBack={onBack}
       onRefresh={onRefresh}
       refreshing={refreshing}
       compact={compact}

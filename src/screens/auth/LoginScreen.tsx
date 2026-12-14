@@ -22,7 +22,6 @@ import { responsive } from '@/constants/responsive';
 import { env } from '@/config/env';
 import { useAuthStore } from '@/store/authStore';
 import { useColors } from '@/hooks/useColors';
-import { useLocaleStore } from '@/store/localeStore';
 
 type LoginForm = {
   tenant_slug?: string;
@@ -33,7 +32,6 @@ type LoginForm = {
 export function LoginScreen() {
   const { t } = useTranslation();
   const c = useColors();
-  const language = useLocaleStore((s) => s.language);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
@@ -49,10 +47,22 @@ export function LoginScreen() {
     () =>
       z.object({
         tenant_slug: z.string().optional(),
-        email: z.string().min(1, t('auth.emailRequired')).email(t('auth.emailInvalid')),
+        email: z
+          .string()
+          .min(1, t('auth.emailRequired'))
+          .refine(
+            (val) => {
+              const trimmed = val.trim();
+              if (/^\+?[\d\s\-()]{7,20}$/.test(trimmed) && /\d{6,}/.test(trimmed.replace(/\D/g, ''))) {
+                return true;
+              }
+              return z.string().email().safeParse(trimmed).success;
+            },
+            { message: t('auth.emailInvalid') },
+          ),
         password: z.string().min(6, t('auth.passwordMinLength')),
       }),
-    [t, language],
+    [t],
   );
 
   const keyboardVerticalOffset = Platform.OS === 'ios' ? insets.top : 0;
@@ -80,8 +90,10 @@ export function LoginScreen() {
 
   const submit = handleSubmit(async (values) => {
     setSuccessMessage(null);
+    const identifier = values.email.trim();
+    const isPhone = !identifier.includes('@') && /^\+?[\d\s\-()]{7,20}$/.test(identifier);
     const ok = await login({
-      email: values.email,
+      ...(isPhone ? { phone: identifier } : { email: identifier }),
       password: values.password,
       tenant_slug: values.tenant_slug?.trim() || undefined,
     });

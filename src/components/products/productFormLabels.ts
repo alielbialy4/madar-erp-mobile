@@ -34,11 +34,14 @@ export const INVENTORY_MODE_HINTS: Record<string, { title: string; body: string 
 
 export const SELLABLE_ROLE_OPTIONS = [
   { label: 'منتج قابل للبيع', value: 'sellable_product' },
+  { label: 'نصف مصنع', value: 'semi_finished' },
+  { label: 'مادة خام', value: 'raw_material' },
+  { label: 'مواد تغليف', value: 'packaging_material' },
   { label: 'خدمة', value: 'service' },
 ] as const;
 
 export const RAW_MATERIAL_ROLE_OPTIONS = [
-  { label: 'خامة', value: 'raw_material' },
+  { label: 'مادة خام', value: 'raw_material' },
   { label: 'مواد تغليف', value: 'packaging_material' },
   { label: 'نصف مصنع', value: 'semi_finished' },
 ] as const;

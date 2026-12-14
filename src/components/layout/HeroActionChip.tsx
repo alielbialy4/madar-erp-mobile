@@ -1,37 +1,44 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
+import { elevation } from '@/constants/elevation';
 import { flexRow } from '@/constants/layout';
-import { spacing, radius } from '@/constants/spacing';
+import { controlHeight, spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 
-type IconName = keyof typeof MaterialIcons.glyphMap;
+type IconName = string;
 
 type Props = {
   label: string;
   icon?: IconName;
   variant?: 'primary' | 'secondary';
-  /** Stretch to fill an equal-width slot in a row. */
   fill?: boolean;
   onPress: () => void;
 };
 
 export function HeroActionChip({ label, icon, variant = 'secondary', fill, onPress }: Props) {
   const c = useColors();
+  const s = useSurface();
   const isPrimary = variant === 'primary';
-  const styles = useMemo(() => createStyles(c, isPrimary, fill), [c, isPrimary, fill]);
+  const styles = useMemo(() => createStyles(c, s.isDark, isPrimary, fill), [c, s.isDark, isPrimary, fill]);
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.chip, elevation(c, 'sm'), pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
       {icon ? (
-        <MaterialIcons name={icon} size={18} color={isPrimary ? c.primaryForeground : c.textMuted} />
+        <AppIcon
+          name={icon}
+          size={17}
+          color={isPrimary ? c.primaryForeground : s.actionSecondaryFg}
+          weight={isPrimary ? 'bold' : 'duotone'}
+        />
       ) : null}
       <AppText style={styles.label} numberOfLines={1}>
         {label}
@@ -40,31 +47,41 @@ export function HeroActionChip({ label, icon, variant = 'secondary', fill, onPre
   );
 }
 
-function createStyles(c: ReturnType<typeof useColors>, isPrimary: boolean, fill?: boolean) {
+function createStyles(
+  c: ReturnType<typeof useColors>,
+  onDarkSurface: boolean,
+  isPrimary: boolean,
+  fill?: boolean,
+) {
+  const secBg = onDarkSurface ? c.actionDarkSecondaryBg : c.actionSecondaryBg;
+  const secPressed = onDarkSurface ? c.actionDarkSecondaryPressed : c.actionSecondaryPressed;
+  const secFg = onDarkSurface ? c.actionDarkSecondaryFg : c.actionSecondaryFg;
+  const secBorder = onDarkSurface ? c.actionDarkSecondaryBorder : c.actionSecondaryBg;
+
   return StyleSheet.create({
     chip: {
       ...flexRow,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: spacing.xs,
+      gap: spacing.xs + 2,
       paddingHorizontal: fill ? spacing.sm : spacing.lg,
-      paddingVertical: spacing.sm + 2,
-      borderRadius: radius.md,
-      minHeight: 42,
-      ...(fill ? { flex: 1, minWidth: 0 } : {}),
+      paddingVertical: spacing.xs + 2,
+      borderRadius: radius.button,
+      minHeight: controlHeight.button - 4,
+      ...(fill ? { flexGrow: 1, flexShrink: 0, minWidth: 112 } : {}),
       ...(isPrimary
-        ? { backgroundColor: c.primary }
+        ? { backgroundColor: c.primary, borderWidth: 1, borderColor: c.primary }
         : {
-            backgroundColor: c.surface,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: c.border,
+            backgroundColor: secBg,
+            borderWidth: 1,
+            borderColor: secBorder,
           }),
     },
-    pressed: { backgroundColor: isPrimary ? c.primaryPressed : c.surfaceMuted },
+    pressed: { backgroundColor: isPrimary ? c.primaryPressed : secPressed },
     label: {
       fontSize: 13,
-      fontFamily: isPrimary ? fonts.bold : fonts.medium,
-      color: isPrimary ? c.primaryForeground : c.text,
+      fontFamily: fonts.bold,
+      color: isPrimary ? c.primaryForeground : secFg,
     },
   });
 }

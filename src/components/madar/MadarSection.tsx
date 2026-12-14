@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { textStyle } from '@/constants/textStyles';
@@ -15,13 +15,13 @@ type Props = {
 
 /** Section grouping via typography + spacing — not a card. */
 export function MadarSection({ title, action, children, style }: Props) {
-  const c = useColors();
+  const s = useSurface();
   return (
     <View style={[styles.root, style]}>
       {title || action ? (
         <View style={styles.header}>
           {title ? (
-            <AppText style={[textStyle('sectionTitle'), { color: c.text, flex: 1 }]} numberOfLines={1}>
+            <AppText style={[textStyle('sectionTitle'), { color: s.text, flex: 1 }]} numberOfLines={1}>
               {title}
             </AppText>
           ) : <View style={{ flex: 1 }} />}

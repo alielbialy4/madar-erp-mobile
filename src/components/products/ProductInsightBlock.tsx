@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import type { ComponentProps } from 'react';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -9,7 +8,7 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { Text } from '@/components/ui/AppText';
 
-type IconName = ComponentProps<typeof MaterialIcons>['name'];
+type IconName = string;
 
 type Row = { key: string; label: string; value: string };
 
@@ -27,7 +26,7 @@ export function ProductInsightBlock({ title, icon, rows, emptyMessage }: Props) 
   return (
     <View style={styles.block}>
       <View style={styles.blockHeader}>
-        <MaterialIcons name={icon} size={20} color={c.accent} />
+        <AppIcon name={icon} size={20} color={c.accent} weight="duotone" />
         <Text style={styles.blockTitle}>{title}</Text>
       </View>
       {rows.length === 0 ? (

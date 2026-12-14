@@ -1,11 +1,14 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { productsAPI } from '@/api/products';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppButton, AppDecimalValueInput, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
+import { FinancialValue, MadarSurface } from '@/components/madar';
+import { AppEmptyState } from '@/components/feedback';
 import { extractArray, extractData } from '@/utils/data';
-import { money } from '@/utils/format';
+import { money, numberText } from '@/utils/format';
+import { fonts } from '@/constants/fonts';
+import { typography } from '@/constants/typography';
 import { spacing, radius } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import {
@@ -15,7 +18,7 @@ import {
   recipeScopeKey,
 } from './productFormUtils';
 import type { Product, ProductOptionGroupInput, ProductRecipeInput } from '@/types/api';
-import { appTextAlignStart } from '@/constants/layout';
+import { appTextAlignStart, flexRow } from '@/constants/layout';
 
 type WarehouseOption = { id: string; name: string };
 
@@ -41,6 +44,14 @@ const emptyRow = (): ProductRecipeInput => ({
   is_active: true,
 });
 
+const RECIPE_INGREDIENT_ROLES = new Set(['raw_material', 'packaging_material', 'semi_finished']);
+
+function canUseAsRecipeIngredient(product: Product): boolean {
+  return product.track_inventory !== false && (
+    product.is_recipe_ingredient === true || RECIPE_INGREDIENT_ROLES.has(String(product.product_role ?? ''))
+  );
+}
+
 export function ProductRecipeBuilder({
   recipes,
   onChange,
@@ -53,9 +64,62 @@ export function ProductRecipeBuilder({
 }: Props) {
   const c = useColors();
   const [searchQuery, setSearchQuery] = useState('');
+  const [preloadedIngredients, setPreloadedIngredients] = useState<Product[]>([]);
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
-  const [expandedDetails, setExpandedDetails] = useState<Set<number>>(new Set());
+  const [expandedDetails, setExpandedDetails] = useState<Set<number>>(() => {
+    const initial = new Set<number>();
+    recipes.forEach((row, idx) => {
+      if (row.variant_id != null || row.modifier_option_id != null || row.warehouse_id != null) {
+        initial.add(idx);
+      }
+    });
+    return initial;
+  });
+
+  useEffect(() => {
+    setExpandedDetails((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      recipes.forEach((row, idx) => {
+        if (
+          (row.variant_id != null || row.modifier_option_id != null || row.warehouse_id != null) &&
+          !next.has(idx)
+        ) {
+          next.add(idx);
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [recipes]);
+
+  const filterEligibleIngredients = useCallback(
+    (list: Product[]) =>
+      list.filter(
+        (p) =>
+          inventoryModeOf(p) === 'stock_product' &&
+          canUseAsRecipeIngredient(p) &&
+          (!currentProductId || Number(p.id) !== Number(currentProductId)),
+      ),
+    [currentProductId],
+  );
+
+  useEffect(() => {
+    let active = true;
+    void productsAPI
+      .getAll({ per_page: 200, include_raw_materials: 1, active: 1 })
+      .then((res) => {
+        if (!active) return;
+        const list = filterEligibleIngredients(extractArray<Product>(res));
+        setPreloadedIngredients(list);
+        setSearchResults((prev) => (prev.length > 0 ? prev : list));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [filterEligibleIngredients]);
 
   const duplicateKeys = useMemo(() => {
     const counts = new Map<string, number>();
@@ -72,26 +136,30 @@ export function ProductRecipeBuilder({
   const runSearch = useCallback(
     async (q: string) => {
       setSearchQuery(q);
-      if (q.trim().length < 3) {
-        setSearchResults([]);
+      const trimmed = q.trim();
+      if (!trimmed) {
+        setSearchResults(preloadedIngredients);
+        return;
+      }
+      if (trimmed.length < 2) {
+        const lower = trimmed.toLowerCase();
+        setSearchResults(
+          preloadedIngredients.filter((p) => String(p.name ?? '').toLowerCase().includes(lower)),
+        );
         return;
       }
       setSearching(true);
       try {
-        const res = await productsAPI.search(q.trim(), { context: 'recipe', per_page: 40 });
-        const list = extractArray<Product>(res).filter(
-          (p) =>
-            inventoryModeOf(p) === 'stock_product' &&
-            (!currentProductId || Number(p.id) !== Number(currentProductId)),
-        );
+        const res = await productsAPI.search(trimmed, { context: 'recipe', per_page: 50 });
+        const list = filterEligibleIngredients(extractArray<Product>(res));
         setSearchResults(list);
       } catch {
-        setSearchResults([]);
+        setSearchResults(preloadedIngredients);
       } finally {
         setSearching(false);
       }
     },
-    [currentProductId],
+    [filterEligibleIngredients, preloadedIngredients],
   );
 
   const ingredientOptions = useMemo(() => {
@@ -136,7 +204,9 @@ export function ProductRecipeBuilder({
 
   const selectIngredient = async (idx: number, rawValue: string) => {
     const id = Number(rawValue) || 0;
-    let ingredient = searchResults.find((p) => Number(p.id) === id);
+    let ingredient =
+      searchResults.find((p) => Number(p.id) === id) ??
+      preloadedIngredients.find((p) => Number(p.id) === id);
     if (!ingredient && id) {
       try {
         const res = await productsAPI.getById(id);
@@ -152,7 +222,7 @@ export function ProductRecipeBuilder({
         ? {
             id: ingredient.id,
             name: ingredient.name,
-            avg_cost: ingredient.cost_price,
+            avg_cost: ingredient.avg_cost ?? ingredient.cost_price,
             cost_price: ingredient.cost_price,
             units: ingredient.units,
           }
@@ -162,24 +232,62 @@ export function ProductRecipeBuilder({
     });
   };
 
+  const resolvedTotalCost = Number(recipeCostPreview ?? estimatedTotal ?? 0);
+
   return (
     <View style={{ gap: spacing.md }}>
-      {recipeCostPreview != null || estimatedTotal != null ? (
-        <Text style={{ color: c.accent, fontWeight: '700', textAlign: appTextAlignStart }}>
-          تكلفة الوصفة التقديرية: {money(recipeCostPreview ?? estimatedTotal ?? 0)}
-          {recipeCostPreview != null && estimatedTotal != null && Math.abs(recipeCostPreview - estimatedTotal) > 0.01
-            ? ` (محسوبة: ${money(estimatedTotal)})`
-            : ''}
-        </Text>
-      ) : null}
+      <MadarSurface
+        style={{
+          ...flexRow,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: spacing.md,
+          backgroundColor: c.softPrimary,
+          borderColor: c.softPrimaryBorder,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+          <Text style={{ color: c.text, fontFamily: fonts.bold, fontSize: typography.body, textAlign: appTextAlignStart }}>
+            تكلفة الوصفة التقديرية للوحدة
+          </Text>
+          <Text style={{ color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.caption, textAlign: appTextAlignStart }}>
+            {recipeCostPreview != null && estimatedTotal != null && Math.abs(recipeCostPreview - estimatedTotal) > 0.01
+              ? `محسوبة من أسعار الشراء الحالية (${money(estimatedTotal)})`
+              : 'مجموع تكلفة الخامات المحددة شامل نسبة الهالك المعياري'}
+          </Text>
+        </View>
+        <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
+          <FinancialValue amount={resolvedTotalCost} currency="ج.م" level="large" />
+          <AppButton
+            title="إضافة مكون"
+            leftIcon="add"
+            size="sm"
+            onPress={() => onChange([...recipes, emptyRow()])}
+          />
+        </View>
+      </MadarSurface>
 
-      <AppInput
-        label="بحث المكونات"
-        value={searchQuery}
-        onChangeText={(v) => void runSearch(v)}
-        placeholder="اكتب 3 أحرف على الأقل"
-      />
-      {searching ? <Text style={{ color: c.textMuted, textAlign: appTextAlignStart }}>جاري البحث...</Text> : null}
+      <MadarSurface style={{ gap: spacing.sm }}>
+        <AppInput
+          label="بحث سريع في كتالوج الخامات"
+          value={searchQuery}
+          onChangeText={(v) => void runSearch(v)}
+          placeholder="ابحث باسم الخامة لتصفية قائمة المكونات..."
+        />
+        {searching ? <Text style={{ color: c.textMuted, textAlign: appTextAlignStart }}>جاري البحث...</Text> : null}
+      </MadarSurface>
+
+      {recipes.length === 0 ? (
+        <MadarSurface>
+          <AppEmptyState
+            title="لا توجد مكونات في الوصفة بعد"
+            message="أضف الخامات ومقاديرها ليتم خصمها تلقائياً من المخزن واحتساب تكلفة الصنف."
+            ctaLabel="إضافة أول مكون"
+            onCtaPress={() => onChange([...recipes, emptyRow()])}
+          />
+        </MadarSurface>
+      ) : null}
 
       {recipes.map((row, idx) => {
         const isDup = row.ingredient_product_id ? duplicateKeys.has(recipeScopeKey(row)) : false;
@@ -197,17 +305,48 @@ export function ProductRecipeBuilder({
             style={{
               gap: spacing.sm,
               borderWidth: 1,
-              borderColor: isDup ? c.danger : c.borderSubtle,
-              borderRadius: radius.lg,
+              borderColor: isDup ? c.softDangerBorder : c.borderSubtle,
+              borderRadius: radius.card,
               padding: spacing.md,
-              backgroundColor: isDup ? c.danger + '08' : c.surface,
+              backgroundColor: isDup ? c.softDanger : c.surface,
             }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: isDup ? c.danger : c.textMuted }}>مكون #{idx + 1}</Text>
-              {rowCost > 0 ? (
-                <Text style={{ color: c.textMuted, fontSize: 12 }}>≈ {money(rowCost)}</Text>
-              ) : null}
+            <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+              <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+                <View
+                  style={{
+                    minWidth: 28,
+                    height: 28,
+                    paddingHorizontal: 6,
+                    borderRadius: radius.sm,
+                    backgroundColor: isDup ? c.softDanger : c.softPrimary,
+                    borderWidth: 1,
+                    borderColor: isDup ? c.softDangerBorder : c.softPrimaryBorder,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text numeric style={{ color: isDup ? c.danger : c.primary, fontFamily: fonts.extraBold, fontSize: typography.caption }}>
+                    {numberText(idx + 1)}
+                  </Text>
+                </View>
+                <Text style={{ color: isDup ? c.danger : c.text, fontFamily: fonts.bold, fontSize: typography.body }}>
+                  {row.ingredient_product?.name || `مكون رقم ${numberText(idx + 1)}`}
+                </Text>
+                {isDup ? <AppBadge label="مكرر" tone="danger" dot /> : null}
+              </View>
+              <View style={{ ...flexRow, alignItems: 'center', gap: spacing.sm }}>
+                {rowCost > 0 ? (
+                  <FinancialValue amount={rowCost} currency="ج.م" level="inline" />
+                ) : null}
+                <AppButton
+                  title="حذف"
+                  leftIcon="delete-outline"
+                  size="sm"
+                  variant="dangerGhost"
+                  onPress={() => onChange(recipes.filter((_, i) => i !== idx))}
+                />
+              </View>
             </View>
             {isDup ? (
               <Text style={{ color: c.danger, fontSize: 12, textAlign: appTextAlignStart }}>مكون مكرر في نفس النطاق</Text>
@@ -218,28 +357,37 @@ export function ProductRecipeBuilder({
               options={ingredientOptions}
               onChange={(value) => void selectIngredient(idx, value)}
             />
-            <AppInput
-              label="الكمية"
-              value={String(row.quantity || '')}
-              onChangeText={(v) => updateRow(idx, { quantity: Number(v) || 0 })}
-              keyboardType="decimal-pad"
-            />
-            <AppSelect
-              label="الوحدة"
-              value={row.unit_id ? String(row.unit_id) : null}
-              options={unitOptions}
-              onChange={(value) => {
-                const unit =
-                  row.ingredient_product?.units?.find((u) => String(u.id) === String(value)) ?? row.unit ?? null;
-                updateRow(idx, { unit_id: Number(value) || 0, unit: unit ?? undefined });
-              }}
-            />
-            <AppInput
-              label="هالك %"
-              value={String(row.waste_percentage ?? 0)}
-              onChangeText={(v) => updateRow(idx, { waste_percentage: Number(v) || 0 })}
-              keyboardType="decimal-pad"
-            />
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <View style={{ flex: 1, minWidth: 120 }}>
+                <AppDecimalValueInput
+                  label="الكمية"
+                  value={row.quantity}
+                  emptyWhenZero
+                  fallbackValue={0}
+                  onChangeValue={(v) => updateRow(idx, { quantity: v ?? 0 })}
+                />
+              </View>
+              <View style={{ flex: 1.2, minWidth: 140 }}>
+                <AppSelect
+                  label="الوحدة"
+                  value={row.unit_id ? String(row.unit_id) : null}
+                  options={unitOptions}
+                  onChange={(value) => {
+                    const unit =
+                      row.ingredient_product?.units?.find((u) => String(u.id) === String(value)) ?? row.unit ?? null;
+                    updateRow(idx, { unit_id: Number(value) || 0, unit: unit ?? undefined });
+                  }}
+                />
+              </View>
+              <View style={{ flex: 0.9, minWidth: 110 }}>
+                <AppDecimalValueInput
+                  label="هالك %"
+                  value={row.waste_percentage ?? 0}
+                  fallbackValue={0}
+                  onChangeValue={(v) => updateRow(idx, { waste_percentage: v ?? 0 })}
+                />
+              </View>
+            </View>
             {(variantOptions.length > 1 || modifierOptions.length > 1 || warehouses.length > 0) ? (
               <>
                 <Pressable
@@ -251,58 +399,59 @@ export function ProductRecipeBuilder({
                       return next;
                     });
                   }}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                  style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.xs }}
                 >
                   <Text style={{ color: c.accent, fontSize: 13 }}>تفاصيل النطاق (متغير / إضافة / مخزن)</Text>
-                  <MaterialIcons
+                  <AppIcon
                     name={expandedDetails.has(idx) ? 'expand-less' : 'expand-more'}
-                    size={20}
+                    size={18}
                     color={c.textMuted}
                   />
                 </Pressable>
                 {expandedDetails.has(idx) ? (
-                  <>
+                  <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
                     {variantOptions.length > 1 ? (
-                      <AppSelect
-                        label="المتغير"
-                        value={row.variant_id ?? ''}
-                        options={variantOptions}
-                        onChange={(value) => updateRow(idx, { variant_id: value || null })}
-                      />
+                      <View style={{ flex: 1, minWidth: 160 }}>
+                        <AppSelect
+                          label="المتغير"
+                          value={row.variant_id ?? ''}
+                          options={variantOptions}
+                          onChange={(value) => updateRow(idx, { variant_id: value || null })}
+                        />
+                      </View>
                     ) : null}
                     {modifierOptions.length > 1 ? (
-                      <AppSelect
-                        label="الإضافة"
-                        value={row.modifier_option_id != null ? String(row.modifier_option_id) : ''}
-                        options={modifierOptions}
-                        onChange={(value) => updateRow(idx, { modifier_option_id: value ? Number(value) : null })}
-                      />
+                      <View style={{ flex: 1, minWidth: 160 }}>
+                        <AppSelect
+                          label="الإضافة"
+                          value={row.modifier_option_id != null ? String(row.modifier_option_id) : ''}
+                          options={modifierOptions}
+                          onChange={(value) => updateRow(idx, { modifier_option_id: value ? Number(value) : null })}
+                        />
+                      </View>
                     ) : null}
                     {warehouses.length > 0 ? (
-                      <AppSelect
-                        label="المخزن"
-                        value={row.warehouse_id ?? ''}
-                        options={[{ label: 'مخزن البيع', value: '' }, ...warehouses.map((w) => ({ label: w.name, value: w.id }))]}
-                        onChange={(value) => updateRow(idx, { warehouse_id: value || null })}
-                      />
+                      <View style={{ flex: 1, minWidth: 160 }}>
+                        <AppSelect
+                          label="المخزن"
+                          value={row.warehouse_id ?? ''}
+                          options={[{ label: 'مخزن البيع', value: '' }, ...warehouses.map((w) => ({ label: w.name, value: w.id }))]}
+                          onChange={(value) => updateRow(idx, { warehouse_id: value || null })}
+                        />
+                      </View>
                     ) : null}
-                  </>
+                  </View>
                 ) : null}
               </>
             ) : null}
-            <AppButton
-              title="حذف المكون"
-              variant="outline"
-              onPress={() => onChange(recipes.filter((_, i) => i !== idx))}
-            />
           </View>
         );
       })}
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        <AppButton title="إضافة مكون" variant="secondary" onPress={() => onChange([...recipes, emptyRow()])} />
+      <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+        <AppButton title="إضافة مكون" leftIcon="add" variant="secondary" onPress={() => onChange([...recipes, emptyRow()])} />
         {onAddRawMaterial ? (
-          <AppButton title="إضافة خامة جديدة" variant="outline" onPress={onAddRawMaterial} />
+          <AppButton title="إضافة خامة جديدة" variant="secondary" onPress={onAddRawMaterial} />
         ) : null}
       </View>
     </View>

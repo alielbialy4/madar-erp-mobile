@@ -93,7 +93,8 @@ export async function testTcpConnection(ip: string, port: number): Promise<void>
 
     client.on('error', (err) => {
       clearTimeout(timer);
-      finish(new PrintTransportError('TCP_CONNECT_FAILED', err?.message ?? 'الطابعة غير متصلة'));
+      const causeCode = err && typeof err === 'object' && 'code' in err && typeof err.code === 'string' ? err.code : undefined;
+      finish(new PrintTransportError('TCP_CONNECT_FAILED', err?.message ?? 'الطابعة غير متصلة', causeCode));
     });
   });
 }

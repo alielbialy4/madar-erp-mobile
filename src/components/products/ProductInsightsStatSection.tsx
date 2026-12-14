@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { DashboardSection } from '@/components/dashboard/DashboardSection';
-import { money, numberText, dateText } from '@/utils/format';
+import { moneyNumberText, numberText, dateText } from '@/utils/format';
 import { formatReturnRate } from './productInsightsUtils';
 import { ProductInsightsMetric, type MetricKind } from './ProductInsightsMetric';
 import { spacing } from '@/constants/spacing';
@@ -39,8 +39,8 @@ export function ProductInsightsStatSection(props: Props) {
         iconTone: 'success' as const,
         items: [
           { label: 'كمية مباعة', value: numberText(sales.qty_sold), kind: 'qty' as const, tone: 'success' as const },
-          { label: 'إجمالي المبيعات', value: money(sales.total_amount).replace(' ج.م', ''), kind: 'money' as const, tone: 'success' as const },
-          { label: 'متوسط سعر الوحدة', value: money(sales.avg_unit_price).replace(' ج.م', ''), kind: 'money' as const },
+          { label: 'إجمالي المبيعات', value: moneyNumberText(sales.total_amount), kind: 'money' as const, tone: 'success' as const },
+          { label: 'متوسط سعر الوحدة', value: moneyNumberText(sales.avg_unit_price), kind: 'money' as const },
           { label: 'عدد الطلبات', value: numberText(sales.orders_count), kind: 'count' as const },
           { label: 'آخر عملية بيع', value: sales.last_sale_at ? dateText(sales.last_sale_at) : '—', kind: 'date' as const },
         ] satisfies StatItem[],
@@ -55,7 +55,7 @@ export function ProductInsightsStatSection(props: Props) {
         iconTone: 'danger' as const,
         items: [
           { label: 'كمية مرتجعة', value: numberText(returns.qty_refunded), kind: 'qty' as const, tone: 'danger' as const },
-          { label: 'مبلغ الاسترداد', value: money(returns.refund_amount).replace(' ج.م', ''), kind: 'money' as const, tone: 'danger' as const },
+          { label: 'مبلغ الاسترداد', value: moneyNumberText(returns.refund_amount), kind: 'money' as const, tone: 'danger' as const },
           { label: 'نسبة المرتجع', value: formatReturnRate(returns.return_rate).replace('%', ''), kind: 'percent' as const, tone: 'warning' as const },
           { label: 'مرتجع للمورد', value: numberText(returns.qty_returned_to_supplier), kind: 'qty' as const },
           { label: 'آخر مرتجع', value: returns.last_return_at ? dateText(returns.last_return_at) : '—', kind: 'date' as const },
@@ -70,8 +70,8 @@ export function ProductInsightsStatSection(props: Props) {
       iconTone: 'warning' as const,
       items: [
         { label: 'كمية مشتراة', value: numberText(purchases.qty_purchased), kind: 'qty' as const, tone: 'warning' as const },
-        { label: 'إجمالي التكلفة', value: money(purchases.total_cost).replace(' ج.م', ''), kind: 'money' as const, tone: 'warning' as const },
-        { label: 'متوسط تكلفة الوحدة', value: money(purchases.avg_unit_cost).replace(' ج.م', ''), kind: 'money' as const },
+        { label: 'إجمالي التكلفة', value: moneyNumberText(purchases.total_cost), kind: 'money' as const, tone: 'warning' as const },
+        { label: 'متوسط تكلفة الوحدة', value: moneyNumberText(purchases.avg_unit_cost), kind: 'money' as const },
         { label: 'عدد فواتير الشراء', value: numberText(purchases.purchase_count), kind: 'count' as const },
         { label: 'آخر عملية شراء', value: purchases.last_purchase_at ? dateText(purchases.last_purchase_at) : '—', kind: 'date' as const },
       ] satisfies StatItem[],

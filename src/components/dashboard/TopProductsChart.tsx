@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
+import { SurfaceProvider } from '@/providers/SurfaceContext';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -38,55 +39,73 @@ export function TopProductsChart({ products }: Props) {
       badge={`${slice.length}`}
       badgeTone="success"
     >
-      <View
-        style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
-      >
-        {slice.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد مبيعات منتجات بعد</Text>
-            <Text style={[styles.emptyHint, { color: c.textMuted }]}>ستظهر البيانات عند تسجيل مبيعات.</Text>
-          </View>
-        ) : (
-          <View style={styles.list}>
-            {slice.map((p, i) => {
-              const qty = Number(p.total_sold ?? 0);
-              const pct = Math.max(4, (qty / maxValue) * 100);
-              const name = String(p.product_name ?? p.name ?? '—');
-              return (
-                <View key={`${name}-${i}`} style={styles.row}>
-                  <View style={[styles.rank, { backgroundColor: c.surface, borderColor: c.border }]}>
-                    <Text style={[styles.rankText, { color: c.textMuted }]}>{i + 1}</Text>
-                  </View>
-                  <View style={styles.rowBody}>
-                    <View style={[styles.nameRow, flexRow]}>
-                      <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
-                        {name}
-                      </Text>
-                      <Text style={[styles.qty, { color: c.text }]}>{numberText(qty)}</Text>
+      <SurfaceProvider tier="light">
+        <View
+          style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}
+        >
+          {slice.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد مبيعات منتجات بعد</Text>
+              <Text style={[styles.emptyHint, { color: c.textMuted }]}>ستظهر البيانات عند تسجيل مبيعات.</Text>
+            </View>
+          ) : (
+            <View style={styles.list}>
+              {slice.map((p, i) => {
+                const qty = Number(p.total_sold ?? 0);
+                const pct = Math.max(4, (qty / maxValue) * 100);
+                const name = String(p.product_name ?? p.name ?? '—');
+                return (
+                  <View key={`${name}-${i}`} style={styles.row}>
+                    <View
+                      style={[
+                        styles.rank,
+                        {
+                          backgroundColor: i === 0 ? c.softPrimary : c.surfaceMuted,
+                          borderColor: i === 0 ? c.softPrimaryBorder : c.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <Text numeric style={[styles.rankText, { color: i === 0 ? c.accent : c.textMuted }]}>{i + 1}</Text>
                     </View>
-                    <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}>
-                      <View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.primary }]} />
+                    <View style={styles.rowBody}>
+                      <View style={[styles.nameRow, flexRow]}>
+                        <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+                          {name}
+                        </Text>
+                        <Text numeric style={[styles.qty, { color: c.text }]}>{numberText(qty)}</Text>
+                      </View>
+                      <View style={[styles.track, { backgroundColor: c.surfaceMuted }]}>
+                        <View
+                          style={[
+                            styles.fill,
+                            {
+                              width: `${pct}%`,
+                              backgroundColor: c.chartPrimary,
+                            },
+                          ]}
+                        />
+                      </View>
                     </View>
                   </View>
-                </View>
-              );
-            })}
-            {sparse ? (
-              <Text style={[styles.sparseHint, { color: c.textMuted }]}>
-                بيانات محدودة — {numberText(slice.length)} منتج فقط
-              </Text>
-            ) : null}
-          </View>
-        )}
-      </View>
+                );
+              })}
+              {sparse ? (
+                <Text style={[styles.sparseHint, { color: c.textMuted }]}>
+                  بيانات محدودة — {numberText(slice.length)} منتج فقط
+                </Text>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </SurfaceProvider>
     </DashboardSection>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
+    borderWidth: 1,
     padding: spacing.md,
     width: '100%',
     overflow: 'hidden',

@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { cartLineKey, type CartLine } from '@/store/posStore';
 import type { CartLineSelectedOption, Product } from '@/types/api';
-import { unitMeta, unitSellingPrice } from '@/utils/posUnitPrice';
+import { buildCatalogLinePricing } from '@/utils/cartPricing';
+import { unitMeta } from '@/utils/posUnitPrice';
 
 export function useWaiterCart() {
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -16,11 +17,12 @@ export function useWaiterCart() {
       const variantId = variant?.id ?? null;
       const uMeta = unitMeta(product, unitId);
       const resolvedUnitId = uMeta?.id ?? null;
+      const pricing = buildCatalogLinePricing(product, variantId, resolvedUnitId, selectedOptions);
       const newLineKey = cartLineKey({
         product_id: product.id,
         variant_id: variantId,
         unit_id: resolvedUnitId,
-        selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
+        selected_options: pricing.selectedOptions,
       });
 
       setCart((current) => {
@@ -36,12 +38,13 @@ export function useWaiterCart() {
             product_id: product.id,
             product_name: product.name,
             quantity: 1,
-            unit_price: unitSellingPrice(product, variantId, resolvedUnitId),
+            unit_price: pricing.lineUnitPrice,
             discount: 0,
             unit_id: resolvedUnitId,
+            unit_factor: uMeta?.factor_to_base != null ? Number(uMeta.factor_to_base) || 1 : 1,
             variant_id: variantId,
             variant_name: variant?.name ?? null,
-            selected_options: selectedOptions && selectedOptions.length > 0 ? selectedOptions : undefined,
+            selected_options: pricing.selectedOptions,
           },
         ];
       });

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import type { ApiEnvelope, ListParams } from '@/types/api';
 import { ListScreenLayout } from '@/components/layout/ListScreenLayout';
 import { AppBadge } from '@/components/ui/AppBadge';
@@ -90,6 +91,7 @@ export function ListScreenTemplate<T extends Record<string, unknown>>({
     [debounced, params, searchParam],
   );
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<T>(loader, listParams);
+  useFocusRefresh(refresh);
   const stats = heroStats ?? [{ label: 'العناصر', value: items.length }];
 
   return (

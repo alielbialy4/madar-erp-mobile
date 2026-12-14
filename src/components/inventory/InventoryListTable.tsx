@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
 import type { DashboardTableColumn } from '@/components/dashboard/DashboardDataTable';
 import { useColors } from '@/hooks/useColors';
@@ -136,7 +136,7 @@ export function InventoryTableDataRow({
       ))}
       {showChevron ? (
         <View style={styles.chevronCell}>
-          <MaterialIcons name={chevronForwardIcon()} size={20} color={c.textCaption} />
+          <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} />
         </View>
       ) : null}
     </View>

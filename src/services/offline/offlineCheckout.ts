@@ -12,6 +12,7 @@ import { isServerKitchenPrintQueueEnabled } from '@/services/pos/posKitchenPrint
 import { normalizeBranchPrintSettings } from '@/utils/branchPrintSettings';
 import type { CartLine } from '@/store/posStore';
 import { priceDefiningOptionsCapabilityError } from '@/utils/priceDefiningOptionsCompatibility';
+import { stampServiceChargePolicySnapshot } from '@/utils/serviceChargePolicySnapshot';
 
 export const OFFLINE_SAVE_MESSAGE =
   'تم حفظ الطلب محلياً وسيتم مزامنته عند عودة الاتصال';
@@ -106,6 +107,8 @@ export async function saveOfflinePosOrder(input: {
   tenantSlug?: string | null;
   shiftId?: string | null;
   cashierId?: number | null;
+  ownerUserId?: number | null;
+  ownerTenantSlug?: string | null;
   coupon?: Coupon | null;
   couponDiscount?: number;
   cartLines: CartLine[];
@@ -113,6 +116,7 @@ export async function saveOfflinePosOrder(input: {
   branchName?: string;
   cashierName?: string;
   catalogSettings?: Record<string, unknown> | null;
+  serviceChargePolicySnapshot?: string | null;
   priceDefiningOptionsVersion?: number | null;
 }): Promise<{ order: OfflinePosOrderRecord; message: string }> {
   const compatibilityError = priceDefiningOptionsCapabilityError(
@@ -124,11 +128,13 @@ export async function saveOfflinePosOrder(input: {
   if (!check.ok) throw new Error(check.message);
 
   const order = await addPendingOrder({
-    payload: input.payload,
+    payload: stampServiceChargePolicySnapshot(input.payload, input.serviceChargePolicySnapshot),
     branchId: input.branchId,
     tenantSlug: input.tenantSlug,
     shiftId: input.shiftId,
     cashierId: input.cashierId,
+    ownerUserId: input.ownerUserId,
+    ownerTenantSlug: input.ownerTenantSlug,
     coupon: input.coupon,
     couponDiscount: input.couponDiscount,
     posRegisterId: input.payload.pos_register_id,

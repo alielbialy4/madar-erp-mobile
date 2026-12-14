@@ -65,9 +65,8 @@ export function WarehousesScreen({ navigation }: { navigation: Nav }) {
       canManage={canManageDirectory}
       onAdd={canManageDirectory ? () => navigation.navigate('WarehouseForm', {}) : undefined}
       readOnlyHint={directoryReadOnlyHint}
-      statsOnly={!isTablet}
-      showActions={Boolean(canManageDirectory && !isTablet)}
       compact
+      onBack={navigation.goBack}
     />
   );
 

@@ -7,6 +7,7 @@ import {
   warmupNativePrinter,
 } from './androidNativeThermalPrinter';
 import { recordPrintTimingSync, recordReceiptPrintPathSync } from './printDiagnostics';
+import { assertProfileExecutionCurrent } from './printerScope';
 
 export async function warmupForNativePrint(profile: PrinterProfile): Promise<void> {
   if (
@@ -35,7 +36,9 @@ export async function tryNativePrintAfterCapture(
   let lastError: string | null = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
+      await assertProfileExecutionCurrent(profile);
       await printReceiptNativeFromCapture(captured, profile);
+      await assertProfileExecutionCurrent(profile);
       recordReceiptPrintPathSync(profile.id, profile.name, 'raster', null);
       recordPrintTimingSync({ native_fallback_reason: null, print_path: 'native_android' });
       return true;

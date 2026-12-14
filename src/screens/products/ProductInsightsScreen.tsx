@@ -37,7 +37,9 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
   const isTablet = width >= 900;
   const activeBranch = useBranchStore((s) => s.activeBranch);
 
-  const id = route.params.id;
+  const id = Number(
+    route.params?.id ?? (route.params as { productId?: number | string } | undefined)?.productId ?? 0,
+  );
   const [range, setRange] = useState(() => buildRangePreset(DEFAULT_RANGE_DAYS));
   const [movementsPage, setMovementsPage] = useState(1);
   const [payload, setPayload] = useState<ProductInsightsPayload | null>(null);
@@ -106,7 +108,7 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
   return (
     <AppScreen
       title={screenTitle}
-      onBack={navigation.goBack}
+      noHeader
       scroll
       onRefresh={() => void load({ silent: true })}
       refreshing={refreshing}
@@ -118,6 +120,7 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
           branchName={activeBranch?.name}
           totalQuantity={payload?.inventory.total_quantity}
           onRefresh={() => void load({ silent: true })}
+          onBack={navigation.goBack}
           isLoading={refreshing}
           loading={isInitialLoad}
           lastUpdatedAt={lastUpdatedAt}
@@ -213,13 +216,10 @@ export function ProductInsightsScreen({ navigation, route }: { navigation: Nav; 
 const styles = StyleSheet.create({
   content: {
     gap: spacing.lg,
-    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   contentTablet: {
     gap: spacing.xl,
-    maxWidth: 1200,
-    alignSelf: 'center',
     width: '100%',
   },
   dataWrap: {

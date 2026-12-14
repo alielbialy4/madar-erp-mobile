@@ -12,7 +12,7 @@ const SCREENS = path.join(ROOT, 'src/screens');
 const THRESHOLDS = {
   minListLayoutScreens: 20,
   minFormLayoutScreens: 12,
-  maxAppListItemInScreens: 45,
+  maxAppListItemInScreens: 0,
   maxCrudListScreenImports: 0,
   maxParityModuleRoutes: 1,
 };

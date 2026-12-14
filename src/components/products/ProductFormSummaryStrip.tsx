@@ -10,6 +10,7 @@ import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { useColors } from '@/hooks/useColors';
+import { useLocaleStore } from '@/store/localeStore';
 
 type Props = {
   form: ProductFormState;
@@ -17,6 +18,7 @@ type Props = {
 
 export function ProductFormSummaryStrip({ form }: Props) {
   const c = useColors();
+  const language = useLocaleStore((s) => s.language);
   const styles = useMemo(() => createStyles(c), [c]);
 
   const displayName = form.name.trim() || (form.rawMaterialMode ? 'خامة جديدة' : 'منتج جديد');
@@ -29,6 +31,18 @@ export function ProductFormSummaryStrip({ form }: Props) {
     form.recipeCostPreview ?? estimateTotalRecipeCost(form.recipes) ?? null;
 
   const modifierCount = form.optionGroups.filter((g) => g.title.trim()).length;
+  const recipeText =
+    language === 'fr'
+      ? `${recipeCount} ${recipeCount === 1 ? 'ingrédient' : 'ingrédients'}`
+      : language === 'en'
+        ? `${recipeCount} ${recipeCount === 1 ? 'ingredient' : 'ingredients'}`
+        : `${recipeCount} مكون`;
+  const modifierText =
+    language === 'fr'
+      ? `${modifierCount} ${modifierCount === 1 ? 'groupe d’options' : 'groupes d’options'}`
+      : language === 'en'
+        ? `${modifierCount} ${modifierCount === 1 ? 'option group' : 'option groups'}`
+        : `${modifierCount} مجموعة خيارات`;
 
   return (
     <View style={styles.strip}>
@@ -45,12 +59,12 @@ export function ProductFormSummaryStrip({ form }: Props) {
           </View>
         ) : null}
         {recipeCount > 0 ? (
-          <Text style={styles.hint}>
-            {recipeCount} مكون{recipeCost != null ? ` · ${money(recipeCost)}` : ''}
+          <Text translate={false} style={styles.hint}>
+            {recipeText}{recipeCost != null ? ` · ${money(recipeCost)}` : ''}
           </Text>
         ) : null}
         {modifierCount > 0 ? (
-          <Text style={styles.hint}>{modifierCount} مجموعة خيارات</Text>
+          <Text translate={false} style={styles.hint}>{modifierText}</Text>
         ) : null}
       </View>
     </View>

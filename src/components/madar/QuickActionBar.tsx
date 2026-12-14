@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useColors } from '@/hooks/useColors';
+import { useSurface } from '@/providers/SurfaceContext';
 import { flexRow } from '@/constants/layout';
 import { controlHeight, radius, spacing } from '@/constants/spacing';
 import { textStyle } from '@/constants/textStyles';
@@ -24,40 +25,68 @@ type Props = {
 
 export function QuickActionBar({ actions }: Props) {
   const c = useColors();
+  const s = useSurface();
   if (!actions.length) return null;
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <View style={styles.row}>
       {actions.map((action) => {
-        const color =
-          action.tone === 'danger' ? c.danger
-            : action.tone === 'accent' ? c.accent
-              : c.text;
+        const isDanger = action.tone === 'danger';
+        const isAccent = action.tone === 'accent';
+        const bg = isDanger
+          ? c.solidDanger
+          : isAccent
+            ? c.primary
+            : s.actionSecondaryBg;
+        const pressedBg = isDanger
+          ? c.danger
+          : isAccent
+            ? c.primaryPressed
+            : s.actionSecondaryPressed;
+        const fg = isDanger || isAccent ? c.primaryForeground : s.actionSecondaryFg;
+        const border = isDanger
+          ? c.solidDanger
+          : isAccent
+            ? c.primary
+            : s.isDark
+              ? s.actionSecondaryBorder
+              : s.actionSecondaryBg;
         return (
           <Pressable
             key={action.id}
             onPress={action.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
             style={({ pressed }) => [
               styles.btn,
               {
-                backgroundColor: c.surface,
-                borderColor: c.border,
-                opacity: pressed ? 0.8 : 1,
+                backgroundColor: pressed ? pressedBg : bg,
+                borderColor: border,
               },
             ]}
           >
-            {action.icon ? <AppIcon name={action.icon} size={16} color={color} /> : null}
-            <AppText style={[textStyle('controlLabel'), { color }]}>{action.label}</AppText>
+            {action.icon ? (
+              <AppIcon
+                name={action.icon}
+                size={17}
+                color={fg}
+                weight={isAccent ? 'bold' : 'duotone'}
+              />
+            ) : null}
+            <AppText style={[textStyle('controlLabel'), { color: fg, fontWeight: '700' }]}>
+              {action.label}
+            </AppText>
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
     ...flexRow,
+    flexWrap: 'wrap',
     gap: spacing.sm,
     paddingVertical: spacing.xs,
   },
@@ -68,6 +97,6 @@ const styles = StyleSheet.create({
     minHeight: controlHeight.chip + 12,
     paddingHorizontal: spacing.md,
     borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
 });

@@ -34,6 +34,10 @@ function normalizeLineItem(raw: unknown): LineItem | null {
     unit_price,
     discount: Number.isFinite(discount) ? discount : 0,
     variant_id,
+    ...(typeof r.channel_price_token === 'string' && r.channel_price_token.trim()
+      ? { channel_price_token: r.channel_price_token.trim() }
+      : {}),
+    ...(typeof r.notes === 'string' && r.notes.trim() ? { notes: r.notes.trim() } : {}),
     selected_options: Array.isArray(r.selected_options) ? (r.selected_options as LineItem['selected_options']) : undefined,
   };
 }

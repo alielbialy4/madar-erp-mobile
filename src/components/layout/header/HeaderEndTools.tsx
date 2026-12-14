@@ -36,6 +36,7 @@ type Props = {
   compact?: boolean;
   showLabels?: boolean;
   showSeparators?: boolean;
+  pillIcons?: boolean;
   include?: HeaderEndToolsInclude;
 };
 
@@ -55,6 +56,7 @@ export function HeaderEndTools({
   compact = false,
   showLabels = false,
   showSeparators = false,
+  pillIcons = false,
   include,
 }: Props) {
   const { t } = useTranslation();
@@ -123,6 +125,7 @@ export function HeaderEndTools({
             label={t('header.notifications')}
             icon="notifications-none"
             badge={unreadCount}
+            filled={pillIcons}
             onPress={() => onNavigate({ kind: 'more', screen: 'Notifications' })}
           />
         ) : null}
@@ -135,15 +138,17 @@ export function HeaderEndTools({
             style={({ pressed }) => [
               styles.userBtn,
               {
-                backgroundColor: pressed ? c.surfaceMuted : 'transparent',
+                backgroundColor: pressed ? c.surfaceHeaderControlPressed : c.surfaceHeaderControlBg,
+                borderWidth: 1,
+                borderColor: c.surfaceHeaderBorder,
               },
             ]}
           >
             <View style={[styles.avatar, { backgroundColor: c.primary }]}>
-              <AppText style={[styles.avatarText, { color: c.onPrimary }]}>{initial}</AppText>
+              <AppText translate={false} align="center" style={[styles.avatarText, { color: c.primaryForeground }]}>{initial}</AppText>
             </View>
             {showLabels ? (
-              <AppText style={[styles.userName, { color: c.text }]} numberOfLines={1}>
+              <AppText style={[styles.userName, { color: c.surfaceHeaderFg }]} numberOfLines={1}>
                 {userName}
               </AppText>
             ) : null}
@@ -181,7 +186,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: fonts.bold, fontSize: 11 },
+  avatarText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: HEADER_CHROME.avatarSize,
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
   userName: {
     ...textStart,
     fontFamily: fonts.medium,

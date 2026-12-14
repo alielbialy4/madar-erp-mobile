@@ -1,11 +1,15 @@
 import { useCallback } from 'react';
 import { useAuthStore } from '@/store/authStore';
-import { hasFeature, hasPermission } from '@/utils/permissions';
+import { hasAllPermissions, hasFeature, hasPermission } from '@/utils/permissions';
 
 export function usePermissions() {
   const user = useAuthStore((state) => state.user);
   const can = useCallback(
     (permission?: string | string[]) => hasPermission(user, permission),
+    [user],
+  );
+  const canAll = useCallback(
+    (permissions?: string[]) => hasAllPermissions(user, permissions),
     [user],
   );
   const checkFeature = useCallback(
@@ -15,6 +19,7 @@ export function usePermissions() {
   return {
     user,
     can,
+    canAll,
     hasFeature: checkFeature,
   };
 }

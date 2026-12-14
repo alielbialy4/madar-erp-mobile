@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { View, useWindowDimensions } from 'react-native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { inventoryAPI } from '@/api/inventory';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
@@ -14,6 +15,8 @@ import { AppBanner, ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
 import type { MoreStackParamList } from '@/types/navigation';
 import { Text } from '@/components/ui/AppText';
@@ -35,11 +38,13 @@ type AdjustmentItem = {
 export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const ui = useMemo(() => createInventoryUiStyles(c), [c]);
   const [warehouses, setWarehouses] = useState<SelectOption[]>([]);
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
-  const [type, setType] = useState<string>('addition');
-  const [reason, setReason] = useState<string>('count');
+  const [type, setType] = useState<string>('subtraction');
+  const [reason, setReason] = useState<string>('damage');
   const [items, setItems] = useState<AdjustmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +99,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
           product_id: product.id,
           product_name: product.name ?? 'منتج',
           quantity: '1',
-          unit_cost: String(product.cost_price ?? product.selling_price ?? 0),
+          unit_cost: String(product.cost_price ?? 0),
           variant_id: null,
           batch_id: null,
         },
@@ -103,19 +108,46 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
   };
 
   const applyLotToItem = (itemKey: string, lot: InventoryLotSelection) => {
+    setItems((prev) => {
+      const target = prev.find((row) => row.key === itemKey);
+      if (!target) return prev;
+      const nextKey = stockCountLineKey(target.product_id, lot.variant_id, lot.batch_id);
+      const duplicate = prev.find((row) => row.key === nextKey && row.key !== itemKey);
+      if (duplicate) {
+        return prev
+          .filter((row) => row.key !== itemKey)
+          .map((row) =>
+            row.key === nextKey
+              ? { ...row, quantity: String(Number(row.quantity || 0) + Number(target.quantity || 0)) }
+              : row,
+          );
+      }
+      return prev.map((row) =>
+        row.key === itemKey
+          ? {
+              ...row,
+              key: nextKey,
+              variant_id: lot.variant_id,
+              batch_id: lot.batch_id,
+              variant_sku: lot.variant_sku ?? null,
+              batch_number: lot.batch_number ?? null,
+            }
+          : row,
+      );
+    });
+  };
+
+  const handleWarehouseChange = (nextWarehouseId: string | null) => {
+    setWarehouseId(nextWarehouseId);
     setItems((prev) =>
-      prev.map((row) => {
-        if (row.key !== itemKey) return row;
-        const nextKey = stockCountLineKey(row.product_id, lot.variant_id, lot.batch_id);
-        return {
-          ...row,
-          key: nextKey,
-          variant_id: lot.variant_id,
-          batch_id: lot.batch_id,
-          variant_sku: lot.variant_sku ?? null,
-          batch_number: lot.batch_number ?? null,
-        };
-      }),
+      prev.map((row) => ({
+        ...row,
+        key: stockCountLineKey(row.product_id, null, null),
+        variant_id: null,
+        batch_id: null,
+        variant_sku: null,
+        batch_number: null,
+      })),
     );
   };
 
@@ -202,7 +234,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
       saveLoading={submitting}
       saveDisabled={submitting || (!createdId && !canSubmit)}
       cancelLabel={createdId ? 'العودة للسجل' : 'إلغاء'}
-      onCancel={navigation.goBack}
+      onCancel={() => (createdId ? navigation.navigate('StockAdjustmentsList') : navigation.goBack())}
     >
       <AppBanner
         tone={createdId ? 'warning' : 'info'}
@@ -215,17 +247,25 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
 
       {createdId ? (
         <FormSection title="ملخص المسودة" subtitle="هذه هي البيانات المحفوظة في التسوية المنشأة" icon="fact-check">
-          <Text style={ui.hint}>النوع: {typeLabel}</Text>
-          <Text style={ui.hint}>السبب: {reasonLabel}</Text>
-          <Text style={ui.hint}>عدد الأصناف: {items.length}</Text>
+          <Text style={ui.hint}>{`النوع: ${typeLabel}`}</Text>
+          <Text style={ui.hint}>{`السبب: ${reasonLabel}`}</Text>
+          <Text style={ui.hint}>{`عدد الأصناف: ${items.length}`}</Text>
           <Text style={ui.successInline}>تم إنشاء المسودة بنجاح</Text>
         </FormSection>
       ) : (
         <>
           <FormSection title="نطاق التسوية" subtitle="المخزن ونوع التصحيح والسبب التشغيلي" icon="edit">
-            <AppSelect label="المخزن" value={warehouseId} options={warehouses} onChange={setWarehouseId} />
-            <AppSelect label="النوع" value={type} options={typeOptions} onChange={setType} />
-            <AppSelect label="السبب" value={reason} options={reasonOptions} onChange={setReason} />
+            <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ flex: 1.3 }}>
+                <AppSelect label="المخزن" value={warehouseId} options={warehouses} onChange={handleWarehouseChange} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppSelect label="النوع" value={type} options={typeOptions} onChange={setType} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppSelect label="السبب" value={reason} options={reasonOptions} onChange={setReason} />
+              </View>
+            </View>
           </FormSection>
 
           <FormSection title="إضافة الأصناف" subtitle="ابحث ثم اضغط لإضافة الصنف إلى المسودة" icon="search">
@@ -264,7 +304,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
                         onChangeText={(v) =>
                           setItems(items.map((row, i) => (i === index ? { ...row, quantity: v } : row)))
                         }
-                        keyboardType="numeric"
+                        keyboardType="decimal-pad"
                         error={Number(item.quantity) > 0 ? undefined : 'أدخل كمية أكبر من صفر'}
                       />
                     </View>
@@ -275,7 +315,7 @@ export function StockAdjustmentScreen({ navigation }: { navigation: Nav }) {
                         onChangeText={(v) =>
                           setItems(items.map((row, i) => (i === index ? { ...row, unit_cost: v } : row)))
                         }
-                        keyboardType="numeric"
+                        keyboardType="decimal-pad"
                         error={Number(item.unit_cost) >= 0 ? undefined : 'لا يمكن أن تكون التكلفة سالبة'}
                       />
                     </View>

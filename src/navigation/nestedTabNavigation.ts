@@ -1,5 +1,8 @@
 import { CommonActions, type NavigationState, type PartialState } from '@react-navigation/native';
 import { navigationRef, notifyScopeResetListeners } from './navigationRef';
+import { getAllowedModesForMoreScreen, isViewModeAllowed } from './viewModeRoutePolicy';
+import { useBranchStore } from '@/store/branchStore';
+import type { MoreStackParamList } from '@/types/navigation';
 
 export function getNestedStackIndex(
   state: NavigationState | PartialState<NavigationState> | undefined,
@@ -24,13 +27,62 @@ export function popTabStackToRoot(navigation: TabNavigate, tabName: string, root
   return true;
 }
 
-/** Full app navigation reset after global↔branch scope change (mirrors web `window.location.reload`). */
+function hasRecordSpecificParam(params: unknown): boolean {
+  if (!params || typeof params !== 'object') return false;
+  const rec = params as Record<string, unknown>;
+  return (
+    rec.id !== undefined ||
+    rec.saleId !== undefined ||
+    rec.purchaseId !== undefined ||
+    rec.tableId !== undefined ||
+    rec.shiftId !== undefined
+  );
+}
+
+/** Full app navigation reset after global↔branch scope change (mirrors web `window.location.reload` on current page). */
 export function resetAppNavigationOnScopeChange(): void {
   if (!navigationRef.isReady()) return;
 
+  const nextViewMode = useBranchStore.getState().viewMode;
+  const rootState = navigationRef.getRootState();
+  const activeTabRoute = rootState?.routes?.[rootState.index ?? 0];
+  const activeTabName = activeTabRoute?.name ?? 'DashboardTab';
+
+  let nextTabIndex = 0;
+  let moreRoutes: Array<{ name: string; params?: Record<string, unknown> }> = [{ name: 'MoreHome' }];
+
+  if (activeTabName === 'POSTab' && nextViewMode === 'branch') {
+    nextTabIndex = 1;
+  } else if (activeTabName === 'ProductsTab') {
+    nextTabIndex = 2;
+  } else if (activeTabName === 'SalesTab') {
+    nextTabIndex = 3;
+  } else if (activeTabName === 'MoreTab') {
+    nextTabIndex = 4;
+    const moreState = activeTabRoute?.state;
+    const topMore = moreState?.routes?.[moreState.index ?? 0];
+    if (
+      topMore?.name &&
+      topMore.name !== 'MoreHome' &&
+      !hasRecordSpecificParam(topMore.params) &&
+      isViewModeAllowed(
+        getAllowedModesForMoreScreen(topMore.name as keyof MoreStackParamList),
+        nextViewMode,
+      )
+    ) {
+      moreRoutes = [
+        { name: 'MoreHome' },
+        {
+          name: topMore.name,
+          ...(topMore.params ? { params: topMore.params as Record<string, unknown> } : {}),
+        },
+      ];
+    }
+  }
+
   navigationRef.dispatch(
     CommonActions.reset({
-      index: 0,
+      index: nextTabIndex,
       routes: [
         { name: 'DashboardTab' },
         {
@@ -47,7 +99,7 @@ export function resetAppNavigationOnScopeChange(): void {
         },
         {
           name: 'MoreTab',
-          state: { index: 0, routes: [{ name: 'MoreHome' }] },
+          state: { index: moreRoutes.length - 1, routes: moreRoutes },
         },
       ],
     }),

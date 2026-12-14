@@ -1,5 +1,6 @@
 /**
- * Apply Tajawal as the default font for all Text / TextInput nodes.
+ * Apply MADAR Unified Tajawal Typography across all prose, controls, inputs,
+ * financial values, and numeric metrics.
  * Direction defaults follow APP_IS_RTL (ar → rtl, en/fr → ltr).
  */
 import { Platform, Text, TextInput, type TextStyle } from 'react-native';
@@ -12,8 +13,8 @@ let directionDefaultsApplied = false;
 let fontsApplied = false;
 
 const WEB_FONT_FAMILY =
-  'Tajawal_400Regular, Tajawal_500Medium, Tajawal_700Bold, Tajawal, system-ui, sans-serif';
-const WEB_FONT_ID = 'madar-tajawal-global';
+  "'Tajawal', Tajawal_500Medium, Tajawal_400Regular, Tajawal_700Bold, sans-serif";
+const WEB_FONT_ID = 'madar-signature-typography-global';
 
 type WithDefaultProps = { defaultProps?: { style?: TextStyle } };
 const T = Text as typeof Text & WithDefaultProps;
@@ -34,42 +35,46 @@ function applyWebTypography() {
   const root = document.getElementById('root');
   if (root) root.style.fontFamily = WEB_FONT_FAMILY;
 
-  const existing = document.getElementById(WEB_FONT_ID);
-  if (existing) return;
-
-  const style = document.createElement('style');
-  style.id = WEB_FONT_ID;
-  // Direction comes from html/body/root `dir` (applyWebDocumentDirection) — do not hard-lock RTL.
+  let style = document.getElementById(WEB_FONT_ID) as HTMLStyleElement | null;
+  if (!style) {
+    style = document.createElement('style');
+    style.id = WEB_FONT_ID;
+    document.head.appendChild(style);
+  }
   style.textContent = `
     html, body, #root {
       font-family: ${WEB_FONT_FAMILY};
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
     input, textarea, select, button {
       font-family: ${WEB_FONT_FAMILY};
     }
+    input:focus-visible, textarea:focus-visible, select:focus-visible, [role="button"]:focus-visible, button:focus-visible {
+      outline: 2px solid var(--madar-focus-ring, rgba(22, 119, 237, 0.7));
+      outline-offset: 2px;
+    }
     [data-numeric="true"] {
       direction: ltr;
-      unicode-bidi: embed;
+      unicode-bidi: isolate;
+      font-variant-numeric: tabular-nums lining-nums;
     }
   `;
-  document.head.appendChild(style);
 }
 
-/** Direction-aware text defaults — safe before fonts load. */
 export function applyEarlyRtlDefaults() {
+  applyWebTypography();
   if (directionDefaultsApplied) return;
   directionDefaultsApplied = true;
 
   const dirStyle = defaultDirectionTextStyle();
   T.defaultProps = { ...(T.defaultProps ?? {}), style: dirStyle };
   I.defaultProps = { ...(I.defaultProps ?? {}), style: { ...dirStyle, fontSize: typography.body } };
-
-  applyWebTypography();
 }
 
-/** Full Tajawal defaults — call after fonts are loaded. */
 export function applyGlobalTypography() {
   applyEarlyRtlDefaults();
+  applyWebTypography();
   if (fontsApplied) return;
   fontsApplied = true;
 

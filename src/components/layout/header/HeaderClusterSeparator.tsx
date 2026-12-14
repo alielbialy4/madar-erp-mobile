@@ -5,7 +5,7 @@ import { HEADER_CHROME } from '@/constants/headerChrome';
 
 export function HeaderClusterSeparator() {
   const c = useColors();
-  return <View style={[styles.sep, { backgroundColor: c.borderSubtle }]} />;
+  return <View style={[styles.sep, { backgroundColor: c.surfaceHeaderBorder }]} />;
 }
 
 const styles = StyleSheet.create({

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { ConfirmDialog } from '@/components/feedback';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppButton, AppIcon, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { cashMovementsAPI, type CashMovementSource } from '@/api/cashMovements';
@@ -12,10 +12,15 @@ import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
-import { registerMoneyContextFields, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
+import { registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
-import { spacing } from '@/constants/spacing';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useColors } from '@/hooks/useColors';
+import { flexRow, textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
 
 type MovementType = 'cash_in' | 'cash_out';
 
@@ -27,7 +32,12 @@ type Props = {
 };
 
 export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 560;
   const s = usePosSheetStyles();
+  const { can } = usePermissions();
+  const canViewExpectedCash = can(['view_shift_discrepancy', 'view_shift_Discrepancy', 'manage_shifts', 'access_admin_routes']);
   const drawerLedger = Boolean(shift?.drawer_ledger_enabled);
   const [type, setType] = useState<MovementType>('cash_in');
   const [source, setSource] = useState<CashMovementSource>('drawer');
@@ -41,6 +51,7 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
   const [drawerSessionId, setDrawerSessionId] = useState('');
   const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
   const [drawerSessionCount, setDrawerSessionCount] = useState(0);
+  const [drawerRequiredBlocked, setDrawerRequiredBlocked] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -132,8 +143,8 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
       setError('اختر الخزنة.');
       return;
     }
-    if ((source === 'drawer' || source === 'drop_to_vault') && drawerSessionCount > 0 && !drawerSessionId) {
-      setError('اختر درجاً مفتوحاً.');
+    if ((source === 'drawer' || source === 'drop_to_vault') && (drawerRequiredBlocked || (drawerSessionCount > 0 && !drawerSessionId))) {
+      setError(drawerSessionCount === 0 ? 'لا توجد جلسة كاشير مفتوحة لتسجيل الحركة على الدرج.' : 'اختر درجاً مفتوحاً.');
       return;
     }
     setError(null);
@@ -154,7 +165,7 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
         idempotency_key: idempotencyKeyForAttempt(idempotencyKeyRef),
         ...((source === 'drawer' || source === 'drop_to_vault')
           ? await registerMoneyContextFromSession(drawerSession)
-          : await registerMoneyContextFields()),
+          : {}),
       });
       completeIdempotencyAttempt(idempotencyKeyRef);
       setConfirm(false);
@@ -171,8 +182,29 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
 
   return (
     <>
-      <AppBottomSheet visible={visible} onClose={onClose}>
-        <View style={{ gap: spacing.md }}>
+      <AppBottomSheet
+        visible={visible}
+        onClose={onClose}
+        size="form"
+        footer={
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={saving} fullWidth />
+            </View>
+            <View style={{ flex: 2 }}>
+              <AppButton
+                title={type === 'cash_in' ? 'تسجيل إيداع نقدي' : 'تسجيل سحب نقدي'}
+                variant={type === 'cash_out' ? 'danger' : 'primary'}
+                leftIcon="payments"
+                onPress={requestConfirm}
+                disabled={!shift || saving}
+                fullWidth
+              />
+            </View>
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.sm + 2 }}>
           <PosSheetHeader
             title="حركة نقدية"
             subtitle={
@@ -181,10 +213,25 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
                 : 'تسجيل إيداع أو سحب على خزنة الوردية.'
             }
           />
-          {shift?.drawer_ledger_enabled && shift.expected_cash != null ? (
-            <View style={s.warningBanner}>
-              <Text style={s.warningText}>
-                نقد متوقع في الدرج: {money(shift.expected_cash)}
+          {shift?.drawer_ledger_enabled && canViewExpectedCash && shift.expected_cash != null ? (
+            <View
+              style={{
+                ...flexRow,
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                borderRadius: radius.lg,
+                borderWidth: 1,
+                borderColor: c.softInfoBorder,
+                backgroundColor: c.softInfo,
+              }}
+            >
+              <Text style={{ ...textStart, fontFamily: fonts.bold, fontSize: typography.caption, color: c.info }}>
+                النقد المتوقع في الدرج
+              </Text>
+              <Text style={{ fontFamily: fonts.extraBold, fontSize: typography.small, color: c.info }}>
+                {money(shift.expected_cash)}
               </Text>
             </View>
           ) : null}
@@ -198,15 +245,43 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
               <Text style={s.errorText}>{error}</Text>
             </View>
           ) : null}
-          <AppSelect
-            label="النوع"
-            value={type}
-            onChange={(value) => setType(value as MovementType)}
-            options={[
-              { label: 'إيداع نقدي', value: 'cash_in' },
-              { label: 'سحب نقدي', value: 'cash_out' },
-            ]}
-          />
+
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            {(
+              [
+                { key: 'cash_in' as const, label: 'إيداع نقدي', icon: 'add-circle-outline', tone: c.success, softBg: c.softSuccess, softBorder: c.softSuccessBorder },
+                { key: 'cash_out' as const, label: 'سحب نقدي', icon: 'remove-circle-outline', tone: c.danger, softBg: c.softDanger, softBorder: c.softDangerBorder },
+              ]
+            ).map((opt) => {
+              const active = type === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => setType(opt.key)}
+                  style={{
+                    flex: 1,
+                    ...flexRow,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: spacing.xs,
+                    minHeight: 42,
+                    borderRadius: radius.lg,
+                    borderWidth: active ? 1.5 : 1,
+                    borderColor: active ? opt.tone : c.borderSubtle,
+                    backgroundColor: active ? opt.softBg : c.surfaceMuted,
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <AppIcon name={opt.icon} size={17} color={active ? opt.tone : c.textMuted} weight={active ? 'fill' : 'regular'} />
+                  <Text style={{ fontFamily: fonts.bold, fontSize: typography.small, color: active ? opt.tone : c.text }}>
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
           {drawerLedger ? (
             <AppSelect
               label="المصدر / الوجهة"
@@ -218,14 +293,16 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
           {(source === 'drawer' || source === 'drop_to_vault') ? (
             <RegisterDrawerSessionPicker
               visible={visible}
-              hideWhenEmpty
               required
               value={drawerSessionId}
               onChange={(id, session) => {
                 setDrawerSessionId(id);
                 setDrawerSession(session);
               }}
-              onAvailabilityChange={({ sessions }) => setDrawerSessionCount(sessions.length)}
+              onAvailabilityChange={({ sessions, requiredBlocked }) => {
+                setDrawerSessionCount(sessions.length);
+                setDrawerRequiredBlocked(requiredBlocked);
+              }}
             />
           ) : null}
           {(source === 'vault' || source === 'drop_to_vault') && vaults.length > 0 ? (
@@ -236,16 +313,22 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
               onChange={setVaultId}
             />
           ) : null}
-          <AppInput
-            label="المبلغ"
-            required
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-          />
-          <AppInput label="السبب" required value={reason} onChangeText={setReason} placeholder="سبب الحركة" />
-          <AppButton title="تسجيل الحركة" onPress={requestConfirm} disabled={!shift || saving} />
+
+          <View style={isWide ? { ...flexRow, gap: spacing.sm, alignItems: 'flex-start' } : { gap: spacing.sm }}>
+            <View style={isWide ? { flex: 1 } : undefined}>
+              <AppInput
+                label="المبلغ"
+                required
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+              />
+            </View>
+            <View style={isWide ? { flex: 1.5 } : undefined}>
+              <AppInput label="السبب" required value={reason} onChangeText={setReason} placeholder="سبب الحركة" />
+            </View>
+          </View>
         </View>
       </AppBottomSheet>
 

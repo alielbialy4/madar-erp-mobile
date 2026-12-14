@@ -32,6 +32,10 @@ async function readStoredLanguage(): Promise<AppLanguage> {
 }
 
 async function reloadApp(): Promise<void> {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.location.reload();
+    return;
+  }
   try {
     await Updates.reloadAsync();
     return;
@@ -46,9 +50,6 @@ async function reloadApp(): Promise<void> {
     }
   } catch {
     /* fall through */
-  }
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    window.location.reload();
   }
 }
 

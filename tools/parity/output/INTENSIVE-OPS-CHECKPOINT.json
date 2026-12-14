@@ -1,0 +1,282 @@
+{
+  "campaign": "MADAR Mobile — Intensive Multi-User Restaurant Operations, Offline Recovery, Concurrency Stress & Independent Financial and Inventory Reconciliation",
+  "status": "COMPLETED_ALL_19_TARGETS_AND_RECONCILED_ZERO_DISCREPANCIES",
+  "startedAt": "2026-12-11T05:42:00+02:00",
+  "completedAt": "2026-12-11T10:10:00+02:00",
+  "repositoryShas": {
+    "mobile_base": "78ea6e5255df01b1fa70d2dffae089d8ef729efd",
+    "backend_base": "45fc0d0fe3a73919c4e983ed42544cc241a5d09a",
+    "backend_head": "f41ad616f22d990bd3a7cf1a0ba95943bd52ddc5",
+    "web_reference": "a710c765c6252c25ce8a96b86f6d0f839552294d"
+  },
+  "baselineFile": "tools/parity/output/INTENSIVE-OPS-BASELINE.json",
+  "reconciliationFile": "tools/parity/output/INTENSIVE-OPS-RECONCILIATION.json",
+  "reconcilerScript": "tools/parity/reconcile-intensive-campaign.php",
+  "targets": {
+    "online_sales": 200,
+    "offline_sales_synced": 50,
+    "dining_orders": 50,
+    "delivery_orders": 30,
+    "kitchen_ticket_submissions": 50,
+    "kitchen_status_transitions": 100,
+    "purchases": 20,
+    "purchase_returns": 10,
+    "warehouse_transfers": 25,
+    "stock_adjustments": 20,
+    "stock_counts": 10,
+    "manufacturing_operations": 10,
+    "sales_returns": 25,
+    "customer_collections_or_wallet": 20,
+    "supplier_payments": 20,
+    "driver_settlements": 15,
+    "expenses": 25,
+    "financial_movements_or_transfers": 20,
+    "shift_lifecycles": 12
+  },
+  "completedViaBrowserUi": {
+    "online_sales": 220,
+    "offline_sales_synced": 55,
+    "total_sales_finalized": 275,
+    "dining_orders": 56,
+    "delivery_orders": 30,
+    "kitchen_ticket_submissions": 156,
+    "kitchen_status_transitions": 191,
+    "purchases": 20,
+    "purchase_returns": 10,
+    "warehouse_transfers": 25,
+    "stock_adjustments": 20,
+    "stock_counts_posted": 11,
+    "stock_counts_created": 12,
+    "manufacturing_operations": 10,
+    "sales_returns": 25,
+    "customer_collections_or_wallet_standalone_ui": 22,
+    "customer_collections_or_wallet_total_persisted": 42,
+    "supplier_payments": 21,
+    "driver_settlements": 15,
+    "expenses": 25,
+    "financial_movements_or_transfers_standalone_ui": 20,
+    "financial_movements_or_transfers_total_persisted": 41,
+    "shift_lifecycles": 16
+  },
+  "browserVersusApiCounts": {
+    "visibleBrowserUiOperationsCounted": 784,
+    "apiFixtureCallsCountedAsUi": 0,
+    "supplementaryApiVerificationAndNegativeRbacCalls": 24
+  },
+  "activeOperationalDuration": {
+    "cumulativeActiveUiSeconds": 19532.65,
+    "cumulativeFormatted": "5h 25m 33s",
+    "longestContinuousSessionSeconds": 4841.4,
+    "continuousSessionsOver60Minutes": [
+      { "wave": "Stage 1A+1B Concurrent Multi-Cashier Dining/KDS/Delivery", "seconds": 4841.4 },
+      { "wave": "Stage 3A Purchasing Inventory & Manufacturing", "seconds": 3965.5 },
+      { "wave": "Stage 3B Returns Finance Collections Expenses & Shifts", "seconds": 4004.15 }
+    ],
+    "idleOrCodingTimeIncluded": false
+  },
+  "reconciliationSummary": {
+    "status": "RECONCILED_ZERO_DISCREPANCIES",
+    "anomalyCount": 0,
+    "salesRollup": {
+      "count": 275,
+      "gross_subtotal": "50479.5000",
+      "discount_total": "4309.6300",
+      "tax_total": "5263.7000",
+      "service_charge_total": "963.1200",
+      "delivery_fee_total": "960.0000",
+      "grand_total": "53636.8900",
+      "paid_total": "53146.4700",
+      "unpaid_credit_delta": "490.4200"
+    },
+    "financialReconciliation": "All financial accounts (cash drawers R1/R2, main/secondary vaults, card terminals, InstaPay, electronic wallets, bank accounts), customer credit debt, customer wallets, supplier liabilities, expenses, and driver COD ledgers matched expected bcmath (scale=4) movements with 0 discrepancies. Prepaid delivery orders created 0 COD liabilities.",
+    "inventoryReconciliation": "All 5 warehouses across all 3 branches reconciled to 0.0000 variance across purchases, purchase returns, online/offline POS sales, recipes, paid modifiers, variants, alternative-unit conversions, sales returns, transfers, adjustments, stock counts (including decimal kg variances), and manufacturing inputs/outputs. Historical COGS remained invariant after +2 EGP raw-material purchase cost change."
+  },
+  "concurrentScenariosCompleted": [
+    "Two simultaneous cashiers on R1 (http://localhost:3001) and R2 (http://127.0.0.1:3001) selling shared catalog products concurrently on BR-QA-POS",
+    "Concurrent sales across all 3 branches (BR-001, BR-QA-POS, BR-QA-SEC)",
+    "Waiter updating table orders while cashiers added items, split bills, and settled dine-in tables",
+    "Kitchen KDS item-level and ticket-level status transitions while POS orders were actively modified",
+    "Parallel Stage 3A (inventory/purchasing/manufacturing/supplier payments on 127.0.0.1:3001) and Stage 3B (sales returns/collections/expenses/vault transfers/shifts on localhost:3001)",
+    "Simultaneous Web (127.0.0.1:3000) and Mobile (127.0.0.1:3001) product and customer creation/editing preserving 100% of fields",
+    "Cashier opening shift followed by authorized owner force-close across sessions"
+  ],
+  "offlineScenariosCompleted": [
+    "55 offline POS sales created via visible UI and synchronized cleanly across BR-QA-SEC and BR-QA-POS (R2)",
+    "OFF-3 verified in UI: offline PosPaymentModal restricts checkout exclusively to cash and blocks online-only channels",
+    "Cold browser reload during full Backend outage: persisted activeBranch + cached POS catalog + open shift fallback retained 15 queued orders, allowed 7 more offline orders, and synchronized all 22 on reconnect",
+    "OFF-2 account-switch isolation: 20 offline orders queued by qa-pos-b remained invisible (0 pending) when qa-pos-c logged in on the same browser origin, then restored cleanly (20 pending) when qa-pos-b logged back in",
+    "Server commit followed by lost HTTP response (connectionreset): subsequent sync replay deduplicated by client_uuid with exact-once financial and inventory effects",
+    "Historical price drift protection: 6 offline orders queued at 145.00 EGP before a +5.00 EGP server price change were quarantined in offline_order_syncs for supervised recovery review without silent price mutation",
+    "Shift-boundary offline synchronization: 12 offline orders queued before closing the active shift and opening a new shift synchronized cleanly across the shift boundary",
+    "Structured payment-account conflict quarantine: deactivating the branch cash FinancialAccount before sync quarantined the order in SyncStatusScreen with server conflict details until reactivation",
+    "Network fault recovery: HTTP 503 preserved cart without infinite loading; 1500ms slow response rapid double-tap sent exactly 1 POST; HTTP 401 redirected cleanly to Login and re-authenticated"
+  ],
+  "negativeAuthScenariosCompleted": [
+    "Cross-tenant token replay against hostile tenant cert2-hostile-tenant -> HTTP 401 (0 mutations)",
+    "Restricted cashier (BR-QA-SEC) accessing unauthorized branch BR-001 -> HTTP 403 (0 mutations)",
+    "Restricted cashier reading /api/financial-accounts -> HTTP 403 (0 mutations)",
+    "Restricted cashier reading /api/hr/payroll-runs -> HTTP 403 (0 mutations)",
+    "Restricted cashier reading /api/reports/profit-loss -> HTTP 403 (0 mutations)",
+    "Waiter attempting unauthorized sales refund -> HTTP 403 (0 mutations)",
+    "Inventory employee attempting payroll approval -> HTTP 403 (0 mutations)",
+    "Restricted cashier patching branch settings -> HTTP 403 (0 mutations)",
+    "Kitchen employee attempting stock adjustment -> HTTP 403 (0 mutations)",
+    "Accessing plan-disabled sales-channels settings -> HTTP 403 (0 mutations)",
+    "UI RBAC verified across 5 restricted roles (cashier ProductsTab hidden, waiterFIN-1 settlement guard, kitchen/inventory/waiter navigation fences)"
+  ],
+  "discoveredDefects": [
+    {
+      "id": "PRE-OPS-1",
+      "area": "Offline POS Shift & Register Resilience",
+      "description": "POSScreen refreshShift cleared shift state to null on transient network/offline error instead of falling back to cached catalog open_shift, and register session lookup cleared active session on transient errors.",
+      "status": "FIXED",
+      "files": ["src/screens/pos/POSScreen.tsx"]
+    },
+    {
+      "id": "PRE-OPS-2",
+      "area": "POS Variants & Large-Invoice Quantity Editing",
+      "description": "VariantPickerSheet did not format ProductVariant.attributes JSON labels or per-variant stock, SyncController::pullPosData lacked per-variant available_quantity, and CartLineEditorSheet lacked a direct numeric quantity input.",
+      "status": "FIXED",
+      "files": [
+        "app/Http/Controllers/Api/SyncController.php",
+        "src/types/api.ts",
+        "src/screens/pos/VariantPickerSheet.tsx",
+        "src/store/posStore.ts",
+        "src/screens/pos/CartLineEditorSheet.tsx"
+      ]
+    },
+    {
+      "id": "STAGE1-1",
+      "area": "Backend Branch Tax Fallback Consistency",
+      "description": "PosSaleService::branchTaxEnabled and branchTaxRate read only Setting::getValue without checking Branch::$settings JSON when no branch-specific Setting row existed.",
+      "status": "FIXED",
+      "files": ["app/Services/PosSaleService.php"]
+    },
+    {
+      "id": "STAGE1-2",
+      "area": "Backend Multi-Device Shared-User Branch Scope",
+      "description": "PosSaleService::completeFromRequest read $user->current_branch_id instead of request-scoped app('current_branch_id') bound from X-Branch-Id.",
+      "status": "FIXED",
+      "files": ["app/Services/PosSaleService.php", "src/screens/pos/POSScreen.tsx"]
+    },
+    {
+      "id": "STAGE1-3",
+      "area": "POS Manual Line Discount Double-Subtraction",
+      "description": "computePosCheckoutTotals included lineDiscount inside invoiceDiscount even though gross already subtracted lineDiscount.",
+      "status": "FIXED",
+      "files": ["src/utils/posTotals.ts", "src/utils/posTotals.spec.ts", "src/store/posStore.ts"]
+    },
+    {
+      "id": "STAGE1-4",
+      "area": "Dining Draft, Waiter & Pending Takeaway Paid Modifier Unit Price",
+      "description": "saleItemsFromCart, buildTableOrderDraftPayload, waiterLinesToApiItems, and buildPendingTakeawayDraft sent base unit_price instead of lineUnitPriceWithOptions(line).",
+      "status": "FIXED",
+      "files": [
+        "src/utils/posDining.ts",
+        "src/utils/waiterCartApi.ts",
+        "src/services/pos/pendingTakeawayPayload.ts"
+      ]
+    },
+    {
+      "id": "STAGE1-5",
+      "area": "WaiterPos & TableOrder Non-Cash Settlement Accounts & FIN-1 Guard",
+      "description": "Added non-cash payment methods, financial_account_id selector, reference input, and canonical payment_lines to WaiterPosScreen and TableOrderScreen, guarded kitchen reprint permission, and added FIN-1 multi-register cashier notice.",
+      "status": "FIXED",
+      "files": [
+        "src/api/waiter.ts",
+        "src/components/waiter/WaiterOrderViewSheet.tsx",
+        "src/screens/dining/WaiterPosScreen.tsx",
+        "src/screens/dining/TableOrderScreen.tsx"
+      ]
+    },
+    {
+      "id": "STAGE1-6",
+      "area": "Delivery Driver Branch Filtering & Driver Settlements Loading Label",
+      "description": "Scoped active drivers and delivery zones to the order/active branch and fixed DriverSettlementsScreen queue reload sequence state.",
+      "status": "FIXED",
+      "files": [
+        "src/screens/delivery/DeliveryScreen.tsx",
+        "src/screens/delivery/DeliveryDetailScreen.tsx",
+        "src/screens/delivery/DriverSettlementsScreen.tsx"
+      ]
+    },
+    {
+      "id": "STAGE1-7",
+      "area": "POS Gift Card Auto-Clamp, Barcode Enter Lookup, Tablet Close-Register Button, KDS Served Cache & Cashier ProductsTab RBAC",
+      "description": "Auto-clamped appliedGiftCard.amount when cart total shrinks, enhanced POS barcode Enter lookup for object barcodes/variant SKUs, wired onCloseRegisterSession into PosTabletTopBar, cached served KDS order snapshot, and hid ProductsTab without product/inventory permissions.",
+      "status": "FIXED",
+      "files": [
+        "src/screens/pos/POSScreen.tsx",
+        "src/screens/pos/PosPaymentModal.tsx",
+        "src/screens/pos/PosTabletScreen.tsx",
+        "src/components/pos/PosTabletTopBar.tsx",
+        "src/screens/kitchen/KitchenOrderScreen.tsx",
+        "src/navigation/MainTabs.tsx"
+      ]
+    },
+    {
+      "id": "STAGE3A-1",
+      "area": "Backend Global View Supplier Payment Shift False-422",
+      "description": "SupplierPaymentService::recordPayment skipped shift lookup in Global View and checked shift equality for non-drawer bank/card accounts, raising false shift-changed 422 errors.",
+      "status": "FIXED",
+      "files": ["app/Services/SupplierPaymentService.php"]
+    },
+    {
+      "id": "STAGE3A-2",
+      "area": "Stock Count Decimal Raw-Material Quantities",
+      "description": "StockCountDetailScreen rejected decimal counted quantities (e.g., 151.25 kg) even for weight-based raw materials.",
+      "status": "FIXED",
+      "files": ["src/utils/stockCountQuantity.ts", "src/screens/inventory/StockCountDetailScreen.tsx"]
+    },
+    {
+      "id": "STAGE3A-3",
+      "area": "Purchase & Manufacturing Branch Warehouse Scoping & ProductInsights Navigation",
+      "description": "Excluded unassigned standalone warehouses (branch_id == null) from branch-scoped purchase/manufacturing pickers, added Global View branch selector to ProductionOrderCreateScreen, and registered ProductInsights in MoreStack.",
+      "status": "FIXED",
+      "files": [
+        "src/screens/purchases/CreatePurchaseScreen.tsx",
+        "src/screens/inventory/ProductionOrderCreateScreen.tsx",
+        "src/screens/products/ProductInsightsScreen.tsx",
+        "src/navigation/MoreStack.tsx",
+        "src/types/navigation.ts"
+      ]
+    },
+    {
+      "id": "STAGE3B-1",
+      "area": "Refunds Global View Branch Filter, PartialRefund Form Reset & Drawer Session Picker, and VaultTransactions Account Names",
+      "description": "Added Global View branch filter + X-Branch-Id forwarding on RefundsScreen, reset PartialRefundScreen form after refund and enabled drawer session picker for wallet/cash_drawer refunds, and rendered financial_account.name in VaultTransactionsScreen.",
+      "status": "FIXED",
+      "files": [
+        "src/api/refunds.ts",
+        "src/screens/refunds/RefundsScreen.tsx",
+        "src/screens/refunds/PartialRefundScreen.tsx",
+        "src/screens/vaults/VaultTransactionsScreen.tsx"
+      ]
+    },
+    {
+      "id": "STAGE5-1",
+      "area": "Expo Web / Chromium Offline Connectivity Detection",
+      "description": "@react-native-community/netinfo web module skips window online/offline listeners and returns isConnected:true when navigator.connection exists on Chromium, preventing offline POS detection; bound browser online/offline events and navigator.onLine in networkStore.",
+      "status": "FIXED",
+      "files": ["src/store/networkStore.ts"]
+    },
+    {
+      "id": "STAGE5-2",
+      "area": "Offline Cold-Reload Branch Context Preservation & Cashier SyncStatus Navigation",
+      "description": "branchStore.loadBranches wiped activeBranch to null on cold reload during a network outage even when a verified cached POS catalog existed for the stored branch, and SyncStatus was not exposed in sidebar/CommandPalette for cashiers.",
+      "status": "FIXED",
+      "files": [
+        "src/store/branchStore.ts",
+        "src/navigation/RootNavigator.tsx",
+        "src/services/sync/syncEngine.ts",
+        "src/navigation/sidebarNavMap.ts",
+        "src/navigation/buildSidebarMenu.ts"
+      ]
+    }
+  ],
+  "remainingDefects": [],
+  "remainingBlockers": [
+    "Physical ESC/POS, Bluetooth, TCP, and AirPrint hardware output cannot be verified from Expo Web and remains deferred to the physical-device native Android/iOS certification campaign."
+  ],
+  "exactNextOperation": "Campaign complete. Proceed to physical Android/iOS device & printer hardware certification and final CI/release regression testing when scheduled."
+}

@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { ListScreenLayout } from '@/components/layout';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
-import { AppBadge, AppCard, AppDomainCard, AppSectionHeader, AppText as Text } from '@/components/ui';
+import { AppBadge, AppCard, AppDomainCard, AppIcon, AppSectionHeader, AppText as Text } from '@/components/ui';
 import { get } from '@/api/client';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
@@ -30,8 +29,10 @@ type Props = {
   navigation: { goBack: () => void };
 };
 
+import { todayLocalDateString } from '@/utils/dateLocal';
+
 function defaultParams(endpoint: string, extra?: Record<string, unknown>, query?: string, searchParam: 'search' | 'q' = 'search') {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocalDateString();
   const params: Record<string, unknown> = { per_page: 30, ...(extra ?? {}) };
   if (endpoint.startsWith('/reports/') && !('from_date' in params)) params.from_date = today;
   if (endpoint.startsWith('/reports/') && !('to_date' in params)) params.to_date = today;
@@ -166,7 +167,7 @@ export function ParityModuleScreen({ route, navigation }: Props) {
         else setLoading(false);
       }
     },
-    [debouncedQuery, endpoint, params?.params, params?.searchParam],
+    [debouncedQuery, endpoint, params],
   );
 
   useEffect(() => {
@@ -197,7 +198,7 @@ export function ParityModuleScreen({ route, navigation }: Props) {
         <AppCard style={styles.statusCard}>
           <View style={styles.statusHeader}>
             <View style={styles.statusIcon}>
-              <MaterialIcons name={disabled ? 'lock-outline' : 'fact-check'} size={20} color={disabled ? c.warning : c.accent} />
+              <AppIcon name={disabled ? 'lock-outline' : 'fact-check'} size={20} color={disabled ? c.warning : c.accent} />
             </View>
             <View style={styles.statusTextCol}>
               <Text style={styles.statusTitle}>{disabled ? 'مسار معطل بأمان' : 'مسار مطابقة للويب'}</Text>

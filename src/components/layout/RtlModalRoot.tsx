@@ -12,5 +12,9 @@ export function RtlModalRoot({ children, style }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: modalRtl,
+  root: {
+    ...modalRtl,
+    width: '100%',
+    height: '100%',
+  },
 });

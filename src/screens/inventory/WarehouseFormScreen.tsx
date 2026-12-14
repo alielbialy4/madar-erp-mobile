@@ -1,21 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { warehousesAPI } from '@/api/inventory';
 import { FormScreenLayout } from '@/components/layout';
-import { FormSection , FormError } from '@/components/forms';
-import { useToast } from '@/components/feedback';
-import { AppInput, AppSelect } from '@/components/ui';
-import { AppText as UiText, Text } from '@/components/ui/AppText';
+import { FormSection, FormError } from '@/components/forms';
+import { AppBanner, AppSkeletonFormSection, useToast } from '@/components/feedback';
+import { AppBadge, AppInput, AppSelect } from '@/components/ui';
+import { AppText as UiText } from '@/components/ui/AppText';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
 import { useInventoryDirectoryAccess } from '@/hooks/useInventoryDirectoryAccess';
-import { textStart } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 import type { Warehouse } from '@/types/api';
 import type { MoreStackParamList } from '@/types/navigation';
-import { useColors } from '@/hooks/useColors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { spacing } from '@/constants/spacing';
 
@@ -23,8 +21,8 @@ type Nav = NativeStackNavigationProp<MoreStackParamList, 'WarehouseForm'>;
 type Route = RouteProp<MoreStackParamList, 'WarehouseForm'>;
 
 export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; route: Route }) {
-  const c = useColors();
-  const ui = useMemo(() => createInventoryUiStyles(c), [c]);
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   const { canManage } = useInventoryDirectoryAccess();
   const toast = useToast();
   const id = route.params?.id;
@@ -65,16 +63,16 @@ export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; ro
 
   const save = async () => {
     if (!canManage) return;
-    if (name.trim().length < 2) {
+    if (!name.trim()) {
       setFormError('اسم المخزن مطلوب');
       return;
     }
     setSubmitting(true);
     setFormError(null);
-    const payload = {
+    const payload: Partial<Warehouse> = {
       name: name.trim(),
       code: code.trim() || undefined,
-      location: location.trim() || undefined,
+      location: location.trim() || (isEdit ? null : undefined),
       status,
     };
     try {
@@ -118,27 +116,44 @@ export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; ro
     <FormScreenLayout
       title={isEdit ? 'تعديل مخزن' : 'إضافة مخزن'}
       onBack={navigation.goBack}
-      heroTitle={isEdit ? 'تعديل مخزن' : 'مخزن جديد'}
-      heroSubtitle="يُربط المخزن بالفرع من إعدادات الفرع (المخزن الافتراضي) كما في الويب."
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge label={isEdit ? 'تعديل سجل' : 'سجل جديد'} tone="info" />
+        </View>
+      }
+      heroTitle={isEdit ? (name.trim() || 'تعديل بيانات المخزن') : 'تعريف مخزن جديد'}
+      heroSubtitle="يُربط المخزن بالفرع من إعدادات الفرع (المخزن الافتراضي) لتنظيم الأرصدة والتحويلات."
       onSave={() => void save()}
+      onCancel={navigation.goBack}
       saveLoading={submitting || loading}
       saveLabel={isEdit ? 'حفظ التعديلات' : 'إنشاء المخزن'}
     >
       {loading ? (
-        <View style={{ padding: spacing.xxl, alignItems: 'center' }}>
-          <ActivityIndicator />
-        </View>
+        <AppSkeletonFormSection />
       ) : (
         <>
-          <FormSection title="بيانات المخزن" subtitle="الاسم والكود والموقع" icon="warehouse">
-            <AppInput label="اسم المخزن *" value={name} onChangeText={setName} placeholder="مثال: المخزن الرئيسي" />
-            <AppInput label="الكود" value={code} onChangeText={setCode} placeholder="يُولَّد تلقائياً إن تُرك فارغاً" />
-            <AppInput label="الموقع" value={location} onChangeText={setLocation} placeholder="مثال: الطابق الأرضي" />
-            <AppSelect label="الحالة" value={status} options={statusOptions} onChange={setStatus} />
+          <FormSection title="بيانات المخزن الأساسية" subtitle="الاسم والكود التعريفي والموقع التشغيلي" icon="warehouse">
+            <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <AppInput label="اسم المخزن *" value={name} onChangeText={setName} placeholder="مثال: المخزن الرئيسي" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppInput label="الكود" value={code} onChangeText={setCode} placeholder="يُولَّد تلقائياً إن تُرك فارغاً" />
+              </View>
+            </View>
+            <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <AppInput label="الموقع" value={location} onChangeText={setLocation} placeholder="مثال: الطابق الأرضي" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppSelect label="الحالة" value={status} options={statusOptions} onChange={setStatus} />
+              </View>
+            </View>
           </FormSection>
-          <Text style={ui.formNote}>
-            ملاحظة: ربط المخزن بفرع معيّن يتم من شاشة إدارة الفروع على الويب.
-          </Text>
+          <AppBanner
+            tone="info"
+            message="ملاحظة: ربط المخزن كـ «مخزن افتراضي» لفرع معيّن يتم من شاشة إدارة الفروع."
+          />
           <FormError message={formError} />
         </>
       )}

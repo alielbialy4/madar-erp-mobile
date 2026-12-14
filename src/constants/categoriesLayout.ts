@@ -4,10 +4,12 @@ export type CategoryStatusFilter = 'all' | 'active' | 'inactive';
 
 export type CategoryListFilters = {
   status: CategoryStatusFilter;
+  sort_option?: string;
 };
 
 export const EMPTY_CATEGORY_FILTERS: CategoryListFilters = {
   status: 'all',
+  sort_option: 'sort_order:asc',
 };
 
 export function getCategoryGridColumns(width: number, height: number): number {
@@ -18,7 +20,9 @@ export function getCategoryGridColumns(width: number, height: number): number {
 }
 
 export function countActiveCategoryFilters(filters: CategoryListFilters): number {
-  return filters.status === 'all' ? 0 : 1;
+  let count = filters.status === 'all' ? 0 : 1;
+  if (filters.sort_option && filters.sort_option !== 'sort_order:asc') count += 1;
+  return count;
 }
 
 export type ActiveCategoryFilterChip = {
@@ -43,10 +47,22 @@ export function getActiveCategoryFilterChips(filters: CategoryListFilters): Acti
   ];
 }
 
-export function categoryFiltersToApiParams(filters: CategoryListFilters): { active?: number } {
-  if (filters.status === 'active') return { active: 1 };
-  if (filters.status === 'inactive') return { active: 0 };
-  return {};
+export function categoryFiltersToApiParams(filters: CategoryListFilters): {
+  active?: number;
+  sort_by?: string;
+  sort_dir?: 'asc' | 'desc';
+} {
+  const out: { active?: number; sort_by?: string; sort_dir?: 'asc' | 'desc' } = {};
+  if (filters.status === 'active') out.active = 1;
+  if (filters.status === 'inactive') out.active = 0;
+  if (filters.sort_option && filters.sort_option !== 'sort_order:asc') {
+    const [sort_by, sort_dir] = filters.sort_option.split(':') as [string, 'asc' | 'desc'];
+    if (sort_by) {
+      out.sort_by = sort_by;
+      out.sort_dir = sort_dir || 'asc';
+    }
+  }
+  return out;
 }
 
 export function categoryListStats(items: { active?: boolean; products_count?: number | string | null }[]) {

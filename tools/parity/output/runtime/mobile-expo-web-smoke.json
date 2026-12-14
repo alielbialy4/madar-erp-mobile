@@ -1,0 +1,133 @@
+{
+  "checkedAt": "2026-12-08T05:26:03.510Z",
+  "mode": "single Chromium page; visible Arabic login controls; synthetic nonexistent QA identity",
+  "appUrl": "http://127.0.0.1:3001",
+  "apiOrigin": "http://127.0.0.1:8082",
+  "tenantSlug": "mobile-phase02-qa-20261208",
+  "credentialData": "synthetic nonexistent email and sentinel password; not a real account",
+  "allowedOrigins": [
+    "http://127.0.0.1:3001",
+    "http://127.0.0.1:8082"
+  ],
+  "documentStatus": 200,
+  "loginValidation": {
+    "httpStatus": 422,
+    "applicationStatus": "error",
+    "responseKeys": [
+      "errors",
+      "message",
+      "status"
+    ],
+    "validationFieldNames": [
+      "email"
+    ],
+    "validationErrorCount": 1,
+    "tenantHeader": "mobile-phase02-qa-20261208",
+    "tenantResolved": true,
+    "authenticationSucceeded": false
+  },
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "documentHeight": 800,
+    "htmlDir": "rtl",
+    "htmlLang": "ar"
+  },
+  "blockedOrigins": [],
+  "consoleErrors": [],
+  "expectedConsoleSignals": [
+    "Expected HTTP 422 validation response"
+  ],
+  "requestFailures": [],
+  "expectedAbortedDevReloads": 3,
+  "requests": [
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/node_modules/expo/AppEntry.bundle"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "HEAD",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/"
+    },
+    {
+      "method": "HEAD",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/"
+    },
+    {
+      "method": "HEAD",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "GET",
+      "origin": "http://127.0.0.1:3001",
+      "path": "/assets/"
+    },
+    {
+      "method": "POST",
+      "origin": "http://127.0.0.1:8082",
+      "path": "/api/auth/login"
+    }
+  ],
+  "screenshot": "tools/parity/output/runtime/mobile-login-validation.png",
+  "trace": "tools/parity/output/runtime/mobile-phase02-login-validation.zip"
+}

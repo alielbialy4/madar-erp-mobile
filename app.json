@@ -5,8 +5,13 @@
     "version": "1.0.0",
     "orientation": "default",
     "scheme": "madarpos",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0E21"
+    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -54,7 +59,6 @@
     },
     "plugins": [
       "expo-font",
-      "@react-native-community/datetimepicker",
       "expo-dev-client"
     ],
     "owner": "gamalxd"

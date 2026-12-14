@@ -1,29 +1,30 @@
 import type { ComponentProps } from 'react';
 import type { AppBadge } from '@/components/ui/AppBadge';
+import { i18n } from '@/i18n';
 
 type BadgeTone = NonNullable<ComponentProps<typeof AppBadge>['tone']>;
 
-const SALE_STATUS_LABELS: Record<string, string> = {
-  completed: 'مكتملة',
-  complete: 'مكتملة',
-  pending: 'معلقة',
-  refunded: 'مرجعة',
-  partially_refunded: 'مرجعة جزئياً',
-  partial: 'جزئية',
-  cancelled: 'ملغاة',
-  canceled: 'ملغاة',
-  served: 'مقدّمة',
-  preparing: 'قيد التحضير',
-  ready: 'جاهزة',
-  void: 'ملغاة',
-  voided: 'ملغاة',
-  failed: 'فاشلة',
-  draft: 'مسودة',
-  open: 'مفتوحة',
-  closed: 'مغلقة',
-  paid: 'مدفوعة',
-  unpaid: 'غير مدفوعة',
-  credit: 'آجل',
+const SALE_STATUS_LABELS: Record<string, { ar: string; en: string; fr: string }> = {
+  completed: { ar: 'مكتملة', en: 'Completed', fr: 'Terminée' },
+  complete: { ar: 'مكتملة', en: 'Completed', fr: 'Terminée' },
+  pending: { ar: 'معلقة', en: 'Pending', fr: 'En attente' },
+  refunded: { ar: 'مرجعة', en: 'Refunded', fr: 'Remboursée' },
+  partially_refunded: { ar: 'مرجعة جزئياً', en: 'Partially refunded', fr: 'Partiellement remboursée' },
+  partial: { ar: 'جزئية', en: 'Partial', fr: 'Partielle' },
+  cancelled: { ar: 'ملغاة', en: 'Cancelled', fr: 'Annulée' },
+  canceled: { ar: 'ملغاة', en: 'Cancelled', fr: 'Annulée' },
+  served: { ar: 'مقدّمة', en: 'Served', fr: 'Servie' },
+  preparing: { ar: 'قيد التحضير', en: 'Preparing', fr: 'En préparation' },
+  ready: { ar: 'جاهزة', en: 'Ready', fr: 'Prête' },
+  void: { ar: 'ملغاة', en: 'Void', fr: 'Annulée' },
+  voided: { ar: 'ملغاة', en: 'Voided', fr: 'Annulée' },
+  failed: { ar: 'فاشلة', en: 'Failed', fr: 'Échouée' },
+  draft: { ar: 'مسودة', en: 'Draft', fr: 'Brouillon' },
+  open: { ar: 'مفتوحة', en: 'Open', fr: 'Ouverte' },
+  closed: { ar: 'مغلقة', en: 'Closed', fr: 'Fermée' },
+  paid: { ar: 'مدفوعة', en: 'Paid', fr: 'Payée' },
+  unpaid: { ar: 'غير مدفوعة', en: 'Unpaid', fr: 'Impayée' },
+  credit: { ar: 'آجل', en: 'Credit', fr: 'Crédit' },
 };
 
 function normalizeStatusKey(status: string): string {
@@ -33,7 +34,12 @@ function normalizeStatusKey(status: string): string {
 export function saleStatusLabel(status: string | null | undefined): string {
   if (!status?.trim()) return '—';
   const key = normalizeStatusKey(status);
-  return SALE_STATUS_LABELS[key] ?? status;
+  const entry = SALE_STATUS_LABELS[key];
+  if (!entry) return status;
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  if (lang === 'fr') return entry.fr;
+  if (lang === 'en') return entry.en;
+  return entry.ar;
 }
 
 export function saleStatusBadgeTone(status: string | null | undefined): BadgeTone {

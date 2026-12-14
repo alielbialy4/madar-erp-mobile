@@ -2,17 +2,19 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { Control, FieldErrors } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppButton, AppInput, AppPasswordInput } from '@/components/ui';
+import { AppButton, AppIcon, AppIconButton, AppInput, AppPasswordInput } from '@/components/ui';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { authCopy } from '@/constants/authCopy';
+import { elevation } from '@/constants/elevation';
 import { flexRow, textStart, appTextAlignStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, shadows, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useColors } from '@/hooks/useColors';
 import { responsive } from '@/constants/responsive';
+import { useThemeStore } from '@/store/themeStore';
+import { useLocaleStore } from '@/store/localeStore';
 
 export type LoginFormValues = {
   tenant_slug?: string;
@@ -42,6 +44,10 @@ export function LoginFormPanel({
   onFieldFocus,
 }: Props) {
   const c = useColors();
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
+  const language = useLocaleStore((s) => s.language);
+  const setLanguage = useLocaleStore((s) => s.setLanguage);
   const { width, height } = useWindowDimensions();
   const isTablet = width >= responsive.tabletMinSplit;
   const compact = keyboardOpen && !isTablet;
@@ -74,6 +80,8 @@ export function LoginFormPanel({
           height: compact ? 52 : 64,
           borderRadius: radius.xxl,
           backgroundColor: c.darkNavy,
+          borderWidth: 1,
+          borderColor: c.border,
           alignItems: 'center',
           justifyContent: 'center',
           ...shadows.md,
@@ -112,12 +120,46 @@ export function LoginFormPanel({
         card: {
           borderWidth: 1,
           borderColor: c.borderSubtle,
-          borderRadius: radius.xxl,
+          borderRadius: radius.feature,
           backgroundColor: c.surface,
           paddingHorizontal: spacing.xl,
           paddingVertical: spacing.xl,
           gap: spacing.lg,
-          ...shadows.card,
+          ...elevation(c, 'md'),
+        },
+        topToolsRow: {
+          ...flexRow,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: spacing.sm,
+          marginBottom: isTablet ? spacing.xl : spacing.lg,
+        },
+        envBadge: {
+          ...flexRow,
+          alignItems: 'center',
+          gap: 6,
+          paddingHorizontal: spacing.sm + 2,
+          paddingVertical: 6,
+          borderRadius: radius.pill,
+          borderWidth: 1,
+          borderColor: c.borderSubtle,
+          backgroundColor: c.surface,
+        },
+        envDot: {
+          width: 7,
+          height: 7,
+          borderRadius: radius.pill,
+          backgroundColor: c.success,
+        },
+        envText: {
+          fontSize: typography.tiny,
+          fontFamily: fonts.bold,
+          color: c.textSecondary,
+        },
+        topToolsActions: {
+          ...flexRow,
+          alignItems: 'center',
+          gap: spacing.xs + 2,
         },
         fieldBlock: {
           gap: spacing.xs,
@@ -218,23 +260,56 @@ export function LoginFormPanel({
   return (
     <View style={styles.root}>
       <View style={styles.inner}>
-        {isTablet ? (
-          <View style={[styles.brand, { alignItems: 'flex-start' }]}>
-            <View style={styles.logoMark}>
-              <BrandLogo height={28} inverted />
-            </View>
-            <Text style={styles.tabletBrandName}>{authCopy.brandName}</Text>
-            <Text style={styles.tabletBrandContext} translate={false}>منصة التشغيل والإدارة</Text>
+        <View style={styles.topToolsRow}>
+          <View style={styles.envBadge}>
+            <View style={styles.envDot} />
+            <Text translate={false} style={styles.envText}>
+              {language === 'fr'
+                ? 'Portail sécurisé'
+                : language === 'en'
+                  ? 'Secure Workspace'
+                  : 'بوابة الدخول الآمنة'}
+            </Text>
           </View>
-        ) : (
+          <View style={styles.topToolsActions}>
+            <AppButton
+              title={language === 'ar' ? 'EN' : language === 'en' ? 'FR' : 'عربي'}
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                const next = language === 'ar' ? 'en' : language === 'en' ? 'fr' : 'ar';
+                void setLanguage(next);
+              }}
+            />
+            <AppIconButton
+              icon={theme === 'dark' ? 'light-mode' : 'dark-mode'}
+              variant="secondary"
+              accessibilityLabel={
+                language === 'fr'
+                  ? 'Changer de thème'
+                  : language === 'en'
+                    ? 'Toggle theme'
+                    : 'تبديل المظهر'
+              }
+              onPress={toggleTheme}
+            />
+          </View>
+        </View>
+        {!isTablet ? (
           <View style={styles.brand}>
             <View style={styles.logoMark}>
               <BrandLogo height={compact ? 24 : 28} inverted />
             </View>
             <Text style={styles.brandName}>{authCopy.brandName}</Text>
-            <Text style={styles.brandContext} translate={false}>منصة التشغيل والإدارة</Text>
+            <Text style={styles.brandContext} translate={false}>
+              {language === 'fr'
+                ? 'Plateforme d’opérations et de gestion'
+                : language === 'en'
+                  ? 'Operations & Management Platform'
+                  : 'منصة التشغيل والإدارة'}
+            </Text>
           </View>
-        )}
+        ) : null}
 
         <View style={isTablet ? styles.tabletHeader : styles.header}>
           <Text style={isTablet ? styles.tabletHeading : styles.heading}>{authCopy.loginHeading}</Text>
@@ -262,6 +337,7 @@ export function LoginFormPanel({
               <View style={styles.fieldBlock}>
                 <AppInput
                   label={authCopy.tenantId}
+                  accessibilityLabel={authCopy.tenantId}
                   value={value}
                   onChangeText={onChange}
                   placeholder={authCopy.tenantIdPlaceholder}
@@ -280,12 +356,13 @@ export function LoginFormPanel({
               <View style={styles.fieldBlock}>
                 <AppInput
                   label={authCopy.email}
+                  accessibilityLabel={authCopy.email}
                   value={value}
                   onChangeText={onChange}
                   placeholder={authCopy.emailPlaceholder}
                   autoCapitalize="none"
-                  keyboardType="email-address"
-                  autoComplete="email"
+                  keyboardType="default"
+                  autoComplete="username"
                   error={errors.email?.message}
                   required
                   prefixIcon="mail-outline"
@@ -302,6 +379,7 @@ export function LoginFormPanel({
               <View style={styles.fieldBlock}>
                 <AppPasswordInput
                   label={authCopy.password}
+                  accessibilityLabel={authCopy.password}
                   value={value}
                   onChangeText={onChange}
                   placeholder={authCopy.passwordPlaceholder}
@@ -326,7 +404,7 @@ export function LoginFormPanel({
           </View>
 
           <View style={styles.secureRow}>
-            <MaterialIcons name="verified-user" size={14} color={c.textCaption} />
+            <AppIcon name="verified-user" size={15} color={c.accent} weight="duotone" />
             <Text style={styles.secureText}>{authCopy.tenantHint}</Text>
           </View>
         </View>

@@ -1,4 +1,5 @@
-import { storageGet, storageKeys, storageSet } from '@/services/storage';
+import { storageGet, storageSet } from '@/services/storage';
+import { assertPrinterOwnerUnchanged, getCurrentPrinterOwner, printDiagnosticsStorageKey } from './printerScope';
 import {
   emptyTiming,
   mergePrintTiming,
@@ -57,13 +58,22 @@ const empty: PrintDiagnosticState = {
 let flushScheduled = false;
 
 export async function flushPrintDiagnostics(): Promise<void> {
+  const owner = await getCurrentPrinterOwner();
+  if (!owner) {
+    resetPendingPrintDiagnostics();
+    return;
+  }
   const flushStartedAt = Date.now();
   const current = await getPrintDiagnostics();
   const mergedTiming = mergePrintTiming(current.timing, {
     ...peekPendingTiming(),
     diagnostics_flush_ms: Date.now() - flushStartedAt,
   });
-  await storageSet(storageKeys.printDiagnostics, {
+  try { await assertPrinterOwnerUnchanged(owner); } catch {
+    resetPendingPrintDiagnostics();
+    return;
+  }
+  await storageSet(printDiagnosticsStorageKey(owner), {
     ...current,
     ...peekPendingState(),
     timing: mergedTiming,
@@ -82,8 +92,11 @@ export function scheduleFlushPrintDiagnostics(): void {
 }
 
 export async function recordPrintTiming(partial: Partial<PrintTimingSnapshot>): Promise<void> {
+  const owner = await getCurrentPrinterOwner();
+  if (!owner) return;
   const current = await getPrintDiagnostics();
-  await storageSet(storageKeys.printDiagnostics, {
+  await assertPrinterOwnerUnchanged(owner);
+  await storageSet(printDiagnosticsStorageKey(owner), {
     ...current,
     timing: {
       ...current.timing,
@@ -108,7 +121,10 @@ export async function recordCaptureSuccess(profileId: string, profileName: strin
 }
 
 export async function getPrintDiagnostics(): Promise<PrintDiagnosticState> {
-  const stored = await storageGet<PrintDiagnosticState>(storageKeys.printDiagnostics);
+  const owner = await getCurrentPrinterOwner();
+  if (!owner) return empty;
+  const stored = await storageGet<PrintDiagnosticState>(printDiagnosticsStorageKey(owner));
+  try { await assertPrinterOwnerUnchanged(owner); } catch { return empty; }
   const merged = { ...empty, ...(stored ?? {}) };
   return {
     ...merged,

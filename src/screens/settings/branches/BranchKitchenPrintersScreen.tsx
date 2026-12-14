@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   kitchenPrintersAPI,
   type KitchenPrinter,
@@ -8,14 +9,14 @@ import {
 import { ListScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import {
+  AppBadge,
   AppButton,
+  AppIcon,
   AppInput,
-  AppListItem,
   AppSelect,
 } from '@/components/ui';
-import { MadarSection, MadarSurface } from '@/components/madar';
-import { AppText as Text } from '@/components/ui/AppText';
-import { AppErrorState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
+import { DenseRow, MadarSurface } from '@/components/madar';
+import { AppEmptyState, AppErrorState, AppInlineAlert, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import {
   getServerPrinterMap,
   mapServerPrinterToLocal,
@@ -24,7 +25,7 @@ import { getPrinterProfilesStrict } from '@/services/printing/printerProfiles';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
 import { normalizeApiError } from '@/utils/errors';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { flexRow } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import type { PrinterProfile } from '@/types/printing';
@@ -48,10 +49,11 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
   const branchId = String(route.params?.branchId ?? '');
   const c = useColors();
   const toast = useToast();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 700;
   const user = useAuthStore((s) => s.user);
   const canManage =
     Boolean(user?.is_super_admin) ||
-    hasPermission(user, 'manage_branches') ||
     hasPermission(user, 'manage_kitchen');
 
   const [printers, setPrinters] = useState<KitchenPrinter[]>([]);
@@ -61,12 +63,11 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<KitchenPrinterPayload | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<KitchenPrinter | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     if (!branchId) return;
-    setLoading(true);
-    setError(null);
     try {
       const [list, profiles, map] = await Promise.all([
         kitchenPrintersAPI.list(branchId),
@@ -83,15 +84,17 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
     }
   }, [branchId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const localOptions = useMemo<SelectOption[]>(
     () => [
-      { label: '— اختر طابعة محلية —', value: '' },
+      { label: '— اختر طابعة محلية على هذا الجهاز —', value: '' },
       ...localProfiles.map((p) => ({
-        label: `${p.name}${p.ip ? ` · ${p.ip}` : ''}`,
+        label: `${p.name}${p.ip ? ` · \u2066${p.ip}\u2069` : ''}`,
         value: p.id,
       })),
     ],
@@ -150,6 +153,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
         name: draft.name.trim(),
         printer_name: draft.printer_name.trim(),
         copies_count: Math.max(1, Math.min(5, Number(draft.copies_count) || 1)),
+        sort_order: Math.max(0, Number(draft.sort_order) || 0),
         notes: (draft.notes || '').trim() || null,
       };
       if (editingId) {
@@ -161,6 +165,8 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
         toast.success('تم إضافة طابعة المطبخ');
       }
       cancelEdit();
+      setLoading(true);
+      setError(null);
       await load();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -175,7 +181,32 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
     try {
       await kitchenPrintersAPI.remove(printer.id);
       toast.success('تم حذف الطابعة');
+      setDeleteTarget(null);
       if (editingId === printer.id) cancelEdit();
+      setLoading(true);
+      setError(null);
+      await load();
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleActive = async (printer: KitchenPrinter) => {
+    if (!canManage) return;
+    setSaving(true);
+    try {
+      await kitchenPrintersAPI.update(printer.id, {
+        name: printer.name,
+        printer_name: printer.printer_name,
+        is_active: !printer.is_active,
+        auto_print_enabled: printer.auto_print_enabled,
+        copies_count: printer.copies_count,
+        sort_order: printer.sort_order,
+        notes: printer.notes ?? null,
+      });
+      toast.success(printer.is_active ? 'تم تعطيل الطابعة' : 'تم تفعيل الطابعة');
       await load();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -187,7 +218,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
   const onMapLocal = async (serverPrinterId: string, localId: string) => {
     await mapServerPrinterToLocal(branchId, serverPrinterId, localId || null);
     setServerMap(await getServerPrinterMap(branchId));
-    toast.success('تم ربط الطابعة بالجهاز');
+    toast.success('تم ربط الطابعة بهذا الجهاز');
   };
 
   if (!branchId) {
@@ -209,130 +240,273 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
   return (
     <ListScreenLayout
       title="طابعات المطبخ"
-      subtitle="سجلات السيرفر"
+      subtitle="إدارة طابعات التحضير وربطها بالطابعات المحلية"
       onBack={navigation.goBack}
-      onRefresh={() => void load()}
+      onRefresh={() => {
+        setLoading(true);
+        setError(null);
+        void load();
+      }}
       refreshing={loading}
       hero={{
-        eyebrow: 'الفرع',
+        eyebrow: 'الطباعة والتحضير',
         title: 'طابعات المطبخ',
-        subtitle: 'مثل قسم طابعات المطبخ في إعدادات الفرع على الويب',
+        subtitle: 'تعريف طابعات المطبخ والبار وربطها بملفات الشبكة أو البلوتوث على هذا الجهاز',
+        stats: [{ label: 'طابعات المطبخ', value: printers.length }],
+        actions: canManage ? (
+          <AppButton
+            title={draft && !editingId ? 'إلغاء الإضافة' : 'طابعة مطبخ جديدة'}
+            variant={draft && !editingId ? 'secondary' : 'primary'}
+            size="sm"
+            leftIcon={draft && !editingId ? 'close' : 'add'}
+            onPress={() => (draft && !editingId ? cancelEdit() : startCreate())}
+          />
+        ) : undefined,
         compact: true,
       }}
     >
-      <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
-        {error ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
+      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+        {error ? (
+          <AppErrorState
+            message={error}
+            onRetry={() => {
+              setLoading(true);
+              setError(null);
+              void load();
+            }}
+          />
+        ) : null}
 
         <AppInlineAlert
           tone="info"
-          message="كل طابعة مطبخ على السيرفر تحتاج ربطاً بملف IP (أو بلوتوث) على هذا الجهاز — مثل الفرونت لكن عبر server map بدل اسم ويندوز."
+          message="اربط كل طابعة مطبخ مسجّلة للفرع بملف طابعة محلي (IP أو بلوتوث) على هذا الجهاز لتوجيه تذاكر التحضير إليها مباشرة."
         />
         {printers.some((p) => p.is_active && !serverMap[p.id]) ? (
           <AppInlineAlert
             tone="warning"
-            message="يوجد سجل مطبخ نشط بدون ربط محلي — لن تُطبع أصنافه حتى تربطه بملف الطابعة."
-          />
-        ) : null}
-
-        {canManage ? (
-          <AppButton
-            title={draft && !editingId ? 'إلغاء الإضافة' : 'إضافة طابعة مطبخ'}
-            variant="secondary"
-            onPress={() => (draft && !editingId ? cancelEdit() : startCreate())}
+            message="توجد طابعة مطبخ نشطة غير مربوطة بملف طابعة محلي على هذا الجهاز — اختر الطابعة المحلية المقابلة لكل سجل أدناه."
           />
         ) : null}
 
         {draft ? (
-          <FormSection title={editingId ? 'تعديل طابعة' : 'طابعة جديدة'} icon="print">
+          <FormSection title={editingId ? 'تعديل طابعة المطبخ' : 'إضافة طابعة مطبخ جديدة'} icon="print">
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput
+                  label="اسم الطابعة (مثال: مطبخ المشويات)"
+                  required
+                  value={draft.name}
+                  onChangeText={(t) => setDraft((d) => (d ? { ...d, name: t } : d))}
+                />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppSelect
+                  label="طابعة محلية على هذا الجهاز"
+                  value={localProfiles.find((p) => p.name === draft.printer_name)?.id ?? ''}
+                  options={localOptions}
+                  onChange={(v) => onPickLocalForDraft(v)}
+                />
+              </View>
+            </View>
+
             <AppInput
-              label="اسم النظام"
-              value={draft.name}
-              onChangeText={(t) => setDraft((d) => (d ? { ...d, name: t } : d))}
-            />
-            <AppSelect
-              label="طابعة محلية على هذا الجهاز"
-              value={localProfiles.find((p) => p.name === draft.printer_name)?.id ?? ''}
-              options={localOptions}
-              onChange={(v) => onPickLocalForDraft(v)}
-            />
-            <AppInput
-              label="معرّف الطابعة (للسيرفر)"
+              label="معرّف الطابعة على النظام"
+              required
               value={draft.printer_name}
               onChangeText={(t) => setDraft((d) => (d ? { ...d, printer_name: t } : d))}
               placeholder="يُملأ تلقائياً عند اختيار طابعة محلية"
             />
+
+            <View style={isWide ? styles.twoCol : styles.stackCol}>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput
+                  label="عدد النسخ (1–5)"
+                  value={String(draft.copies_count ?? 1)}
+                  onChangeText={(t) =>
+                    setDraft((d) => (d ? { ...d, copies_count: parseInt(t.replace(/\D/g, ''), 10) || 1 } : d))
+                  }
+                  keyboardType="number-pad"
+                />
+              </View>
+              <View style={isWide ? styles.col : undefined}>
+                <AppInput
+                  label="ترتيب العرض"
+                  value={String(draft.sort_order ?? 0)}
+                  onChangeText={(t) =>
+                    setDraft((d) => (d ? { ...d, sort_order: parseInt(t.replace(/\D/g, ''), 10) || 0 } : d))
+                  }
+                  keyboardType="number-pad"
+                />
+              </View>
+            </View>
+
             <SwitchRow
-              label="نشطة"
+              label="طابعة نشطة"
               value={draft.is_active ?? true}
               onValueChange={(v) => setDraft((d) => (d ? { ...d, is_active: v } : d))}
             />
             <SwitchRow
-              label="طباعة تلقائية"
+              label="طباعة تلقائية عند إرسال الطلب"
               value={draft.auto_print_enabled ?? true}
               onValueChange={(v) => setDraft((d) => (d ? { ...d, auto_print_enabled: v } : d))}
             />
-            <AppInput
-              label="عدد النسخ (1–5)"
-              value={String(draft.copies_count ?? 1)}
-              onChangeText={(t) =>
-                setDraft((d) => (d ? { ...d, copies_count: parseInt(t.replace(/\D/g, ''), 10) || 1 } : d))
-              }
-              keyboardType="number-pad"
-            />
+
             <AppInput
               label="ملاحظات"
               value={draft.notes ?? ''}
               onChangeText={(t) => setDraft((d) => (d ? { ...d, notes: t } : d))}
               multiline
             />
-            <View style={{ ...flexRow, gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <AppButton title="حفظ" onPress={() => void save()} loading={saving} disabled={!canManage} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppButton title="إلغاء" variant="secondary" onPress={cancelEdit} />
-              </View>
+
+            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
+              <AppButton title="حفظ الطابعة" onPress={() => void save()} loading={saving} disabled={!canManage} />
+              <AppButton title="إلغاء" variant="secondary" onPress={cancelEdit} />
+              <AppButton
+                title="تعريف ملف طابعة محلي جديد"
+                variant="ghost"
+                leftIcon="add"
+                onPress={() =>
+                  navigation.navigate('PrinterProfileForm', { branchId, presetRole: 'kitchen' })
+                }
+              />
             </View>
-            <AppButton
-              title="إضافة طابعة محلية جديدة"
-              variant="outline"
-              onPress={() =>
-                navigation.navigate('PrinterProfileForm', { branchId, presetRole: 'kitchen' })
-              }
-            />
           </FormSection>
         ) : null}
 
         {printers.length === 0 ? (
           <MadarSurface>
-            <Text style={{ color: c.textMuted }}>لا توجد طابعات مطبخ على السيرفر لهذا الفرع.</Text>
+            <AppEmptyState
+              title="لا توجد طابعات مطبخ مضافة لهذا الفرع"
+              ctaLabel={canManage && !draft ? 'طابعة مطبخ جديدة' : undefined}
+              onCtaPress={canManage && !draft ? startCreate : undefined}
+            />
           </MadarSurface>
         ) : (
-          printers.map((printer) => (
-            <MadarSurface key={printer.id}>
-              <AppListItem
-                title={printer.name}
-                subtitle={`${printer.printer_name} · ${printer.is_active ? 'نشطة' : 'معطّلة'}`}
-                onPress={canManage ? () => startEdit(printer) : undefined}
-              />
-              <AppSelect
-                label="ربط بجهاز هذا الجهاز"
-                value={serverMap[printer.id] ?? ''}
-                options={localOptions}
-                onChange={(v) => void onMapLocal(printer.id, v)}
-              />
-              {canManage ? (
-                <AppButton
-                  title="حذف"
-                  variant="danger"
-                  onPress={() => void remove(printer)}
-                  loading={saving}
+          printers.map((printer) => {
+            const mappedLocalId = serverMap[printer.id] ?? '';
+            return (
+              <MadarSurface key={printer.id} style={{ gap: spacing.md }}>
+                <DenseRow
+                  leading={
+                    <View
+                      style={[
+                        styles.iconWell,
+                        {
+                          backgroundColor: printer.is_active ? c.softPrimary : c.surfaceMuted,
+                          borderColor: printer.is_active ? c.softPrimaryBorder : c.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="kitchen"
+                        size={18}
+                        color={printer.is_active ? c.accent : c.textMuted}
+                        weight="duotone"
+                      />
+                    </View>
+                  }
+                  primary={`\u2068${printer.name}\u2069`}
+                  secondary={[
+                    `\u2068${printer.printer_name}\u2069`,
+                    printer.auto_print_enabled ? 'طباعة تلقائية' : 'طباعة يدوية',
+                    `النسخ: \u2066${printer.copies_count ?? 1}\u2069`,
+                    `الترتيب: \u2066${printer.sort_order ?? 0}\u2069`,
+                    printer.notes ? `ملاحظة: ${printer.notes}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  status={
+                    <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+                      <AppBadge
+                        label={mappedLocalId ? 'مربوطة بالجهاز' : 'غير مربوطة'}
+                        tone={mappedLocalId ? 'info' : 'warning'}
+                      />
+                      <AppBadge
+                        label={printer.is_active ? 'نشطة' : 'معطّلة'}
+                        tone={printer.is_active ? 'success' : 'neutral'}
+                        dot
+                      />
+                    </View>
+                  }
+                  showDivider={false}
+                  style={{ paddingHorizontal: 0 }}
+                  onPress={canManage ? () => startEdit(printer) : undefined}
                 />
-              ) : null}
-            </MadarSurface>
-          ))
+
+                <View style={isWide ? { maxWidth: 440 } : undefined}>
+                  <AppSelect
+                    label="الطابعة المحلية المربوطة على هذا الجهاز"
+                    value={mappedLocalId}
+                    options={localOptions}
+                    onChange={(v) => void onMapLocal(printer.id, v)}
+                  />
+                </View>
+
+                {canManage ? (
+                  <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs + 2 }}>
+                    <AppButton
+                      title="تعديل"
+                      size="sm"
+                      variant="secondary"
+                      leftIcon="edit"
+                      onPress={() => startEdit(printer)}
+                    />
+                    <AppButton
+                      title={printer.is_active ? 'تعطيل' : 'تفعيل'}
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => void toggleActive(printer)}
+                      loading={saving}
+                    />
+                    <AppButton
+                      title="حذف"
+                      size="sm"
+                      variant="dangerGhost"
+                      onPress={() => setDeleteTarget(printer)}
+                      disabled={saving}
+                    />
+                  </View>
+                ) : null}
+              </MadarSurface>
+            );
+          })
         )}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={Boolean(deleteTarget)}
+        title="حذف طابعة المطبخ"
+        message={deleteTarget ? `هل أنت متأكد من حذف طابعة «${deleteTarget.name}»؟` : ''}
+        confirmLabel="حذف"
+        loading={saving}
+        onConfirm={() => {
+          if (deleteTarget) void remove(deleteTarget);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </ListScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWell: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  twoCol: {
+    ...flexRow,
+    gap: spacing.md,
+  },
+  stackCol: {
+    gap: spacing.md,
+  },
+  col: {
+    flex: 1,
+    minWidth: 0,
+  },
+});

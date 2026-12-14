@@ -1,0 +1,63 @@
+{
+  "loginSucceeded": true,
+  "branchLoadedWithoutRetry": true,
+  "desktop": {
+    "width": 1280,
+    "documentWidth": 1280,
+    "bodyWidth": 1280,
+    "branch": true,
+    "shift": true,
+    "retry": false
+  },
+  "phone": {
+    "width": 390,
+    "documentWidth": 390,
+    "bodyWidth": 390,
+    "branch": true,
+    "shift": true
+  },
+  "uiLogout": true,
+  "blockedExternalOrigins": [],
+  "apiRequests": [
+    {
+      "method": "POST",
+      "path": "/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/branches"
+    },
+    {
+      "method": "GET",
+      "path": "/api/shifts/current"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tenant/theme"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout"
+    }
+  ],
+  "apiResponses": [
+    {
+      "status": 200,
+      "path": "/api/auth/login"
+    },
+    {
+      "status": 200,
+      "path": "/api/auth/branches"
+    },
+    {
+      "status": 200,
+      "path": "/api/shifts/current"
+    },
+    {
+      "status": 403,
+      "path": "/api/tenant/theme"
+    }
+  ],
+  "pageErrors": [],
+  "financialOrInventoryMutations": 0
+}

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { DashboardSection } from '@/components/dashboard/DashboardSection';
-import { money, numberText } from '@/utils/format';
+import { moneyNumberText, numberText } from '@/utils/format';
 import { ProductInsightsMetric, type MetricKind } from './ProductInsightsMetric';
 import { spacing } from '@/constants/spacing';
 import type { InsightsProduct } from '@/types/productInsights';
@@ -26,13 +26,13 @@ export function ProductInsightsMetaCard({ product }: Props) {
     if (product.barcode) rows.push({ label: 'الباركود', value: product.barcode, kind: 'text' });
     rows.push({
       label: 'سعر البيع الحالي',
-      value: money(product.effective_price).replace(' ج.م', ''),
+      value: moneyNumberText(product.effective_price),
       kind: 'money',
     });
     if (product.is_promotional && product.promotional_price !== null) {
       rows.push({
         label: 'سعر العرض',
-        value: money(product.promotional_price).replace(' ج.م', ''),
+        value: moneyNumberText(product.promotional_price),
         kind: 'money',
       });
     }

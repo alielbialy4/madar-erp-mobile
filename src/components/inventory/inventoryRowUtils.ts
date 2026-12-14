@@ -1,5 +1,51 @@
+import { i18n } from '@/i18n';
 import { asText, dateText, money, numberText } from '@/utils/format';
 import type { InventoryListPresetKey } from '@/types/navigation';
+
+const MOVEMENT_TYPE_LABELS_AR: Record<string, string> = {
+  sale: 'بيع',
+  sale_return: 'مرتجع بيع',
+  refund: 'مرتجع بيع',
+  purchase: 'شراء',
+  purchase_receipt: 'استلام مشتريات',
+  purchase_return: 'مرتجع شراء',
+  manual_in: 'إدخال يدوي',
+  manual_out: 'إخراج يدوي',
+  in: 'إدخال مخزني',
+  out: 'إخراج مخزني',
+  adjustment: 'تسوية مخزون',
+  stock_adjustment: 'تسوية مخزون',
+  adjustment_in: 'تسوية إضافة',
+  adjustment_out: 'تسوية خصم',
+  transfer: 'تحويل مخزني',
+  stock_transfer: 'تحويل مخزني',
+  transfer_in: 'تحويل وارد',
+  transfer_out: 'تحويل صادر',
+  stock_transfer_in: 'تحويل وارد',
+  stock_transfer_out: 'تحويل صادر',
+  production: 'أمر إنتاج',
+  production_in: 'إنتاج تام',
+  production_output: 'إنتاج تام',
+  production_out: 'استهلاك إنتاج',
+  production_consumption: 'استهلاك تصنيع',
+  recipe_consumption: 'استهلاك وصفة',
+  opening_stock: 'رصيد افتتاحي',
+  opening_balance: 'رصيد افتتاحي',
+  stock_count: 'جرد مخزني',
+  stock_count_adjustment: 'تسوية جرد',
+  waste: 'تالف / هالك',
+  damage: 'تالف / هالك',
+  expired: 'منتهي الصلاحية',
+};
+
+export function inventoryMovementTypeLabel(rawType?: unknown, fallbackLabel?: unknown): string {
+  if (typeof fallbackLabel === 'string' && fallbackLabel.trim() && !/^[a-z_]+$/i.test(fallbackLabel.trim())) {
+    return fallbackLabel.trim();
+  }
+  const key = String(rawType ?? '').trim();
+  if (!key) return typeof fallbackLabel === 'string' && fallbackLabel.trim() ? fallbackLabel.trim() : 'حركة';
+  return MOVEMENT_TYPE_LABELS_AR[key] ?? key;
+}
 
 export type InventoryCardModel = {
   title: string;
@@ -10,17 +56,34 @@ export type InventoryCardModel = {
 };
 
 export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<string, unknown>): InventoryCardModel {
+  const lang = (i18n.language || 'ar').slice(0, 2);
+  const qtyWord = lang === 'fr' ? 'Qté' : lang === 'en' ? 'Qty' : 'الكمية';
+  const stockBadge = (qty: number) =>
+    qty <= 0
+      ? lang === 'fr'
+        ? 'Rupture'
+        : lang === 'en'
+          ? 'Out'
+          : 'نفد'
+      : lang === 'fr'
+        ? 'En stock'
+        : lang === 'en'
+          ? 'In stock'
+          : 'رصيد';
+
   switch (preset) {
     case 'balances': {
       const qty = Number(row.quantity ?? 0);
       const product = row.product as Record<string, unknown> | undefined;
+      const whName = row.warehouse_name ?? (row.warehouse as Record<string, unknown> | undefined)?.name;
+      const subParts = Array.from(
+        new Set([whName ? String(whName) : null, row.branch_name ? String(row.branch_name) : null].filter(Boolean)),
+      );
       return {
-        title: asText(row.product_name ?? product?.name ?? row.name, 'منتج'),
-        subtitle: [row.warehouse_name, (row.warehouse as Record<string, unknown> | undefined)?.name, row.branch_name]
-          .filter(Boolean)
-          .join(' • ') || 'مخزن',
-        meta: `الكمية: ${numberText(qty)}${row.category_name ? ` • ${row.category_name}` : ''}`,
-        badgeLabel: asText(row.balance_status_label_ar, qty <= 0 ? 'نفد' : 'رصيد'),
+        title: asText(row.product_name ?? product?.name ?? row.name, lang === 'fr' ? 'Produit' : lang === 'en' ? 'Product' : 'منتج'),
+        subtitle: subParts.join(' • ') || (lang === 'fr' ? 'Entrepôt' : lang === 'en' ? 'Warehouse' : 'مخزن'),
+        meta: `${qtyWord}: ${numberText(qty)}${row.category_name ? ` • ${row.category_name}` : ''}`,
+        badgeLabel: lang === 'ar' ? asText(row.balance_status_label_ar, stockBadge(qty)) : stockBadge(qty),
         badgeTone: qty <= 0 ? 'danger' : 'success',
       };
     }
@@ -34,27 +97,42 @@ export function mapInventoryRow(preset: InventoryListPresetKey, row: Record<stri
         badgeTone: row.is_active === false ? 'warning' : 'success',
       };
     }
-    case 'movements':
+    case 'movements': {
+      const wh = row.warehouse as Record<string, unknown> | undefined;
+      const moveLabel = inventoryMovementTypeLabel(
+        row.movement_type ?? row.type,
+        row.movement_type_label_ar ?? row.movement_type_label,
+      );
       return {
-        title: asText(row.product_name ?? row.movement_type_label ?? row.movement_type, 'حركة'),
+        title: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name ?? moveLabel, 'حركة'),
         subtitle: [
-          row.warehouse_name,
+          row.warehouse_name ?? wh?.name,
           row.occurred_at ? dateText(String(row.occurred_at)) : undefined,
         ]
           .filter(Boolean)
           .join(' • '),
         meta: `التغير: ${numberText(row.delta ?? row.quantity ?? 0)}`,
-        badgeLabel: asText(row.movement_type ?? row.type, 'حركة'),
+        badgeLabel: moveLabel,
         badgeTone: 'info',
       };
+    }
     case 'expiry': {
       const days = Number(row.days_to_expiry ?? 0);
       const expired = row.status === 'expired' || days < 0;
+      const wh = row.warehouse as Record<string, unknown> | undefined;
+      const statusText =
+        expired
+          ? 'منتهي'
+          : row.status === 'near_expiry'
+            ? 'قريب الانتهاء'
+            : row.status === 'valid'
+              ? 'صالح'
+              : 'تنبيه';
       return {
-        title: asText(row.product_name, 'منتج'),
-        subtitle: `${asText(row.warehouse_name, 'مخزن')} • دفعة ${asText(row.batch_number, '—')}`,
+        title: asText(row.product_name ?? (row.product as Record<string, unknown> | undefined)?.name, 'منتج'),
+        subtitle: `${asText(row.warehouse_name ?? wh?.name, 'مخزن')} • دفعة ${asText(row.batch_number, '—')}`,
         meta: expired ? 'منتهية' : `متبقي ${numberText(days)} يوم`,
-        badgeLabel: asText(row.status, expired ? 'منتهي' : 'تنبيه'),
+        badgeLabel: statusText,
         badgeTone: expired ? 'danger' : 'warning',
       };
     }

@@ -1,14 +1,17 @@
 import React, { RefObject } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppScreen } from './AppScreen';
 import { AppButton } from '@/components/ui/AppButton';
 import { useColors } from '@/hooks/useColors';
-import { spacing } from '@/constants/spacing';
+import { elevation } from '@/constants/elevation';
+import { radius, spacing } from '@/constants/spacing';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { AppText as ProductText } from '@/components/ui/AppText';
+import { FinancialValue } from '@/components/madar/FinancialValue';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
-import { textLtr, textStart } from '@/constants/layout';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 
 type Props = {
@@ -47,11 +50,11 @@ export function FormScreenLayout({
   actions,
   children,
   footer,
-  saveLabel = 'حفظ',
+  saveLabel,
   onSave,
   saveLoading,
   saveDisabled,
-  cancelLabel = 'إلغاء',
+  cancelLabel,
   onCancel,
   deleteLabel,
   onDelete,
@@ -59,45 +62,134 @@ export function FormScreenLayout({
   scrollRef,
 }: Props) {
   const c = useColors();
+  const { i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
+  const defaultSaveLabel =
+    saveLabel ?? (lang.startsWith('fr') ? 'Enregistrer' : lang.startsWith('en') ? 'Save' : 'حفظ');
+  const defaultCancelLabel =
+    cancelLabel ?? (lang.startsWith('fr') ? 'Annuler' : lang.startsWith('en') ? 'Cancel' : 'إلغاء');
+  const defaultDeleteLabel =
+    deleteLabel ?? (lang.startsWith('fr') ? 'Supprimer' : lang.startsWith('en') ? 'Delete' : 'حذف');
+
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
   const tabInset = useTabBarBottomInset(spacing.md);
   const showFooter = Boolean(footer ?? onSave ?? onCancel ?? onDelete);
 
-  return (
-    <AppScreen title={title} subtitle={subtitle} onBack={onBack} headerRight={headerRight} scroll={scroll} scrollRef={scrollRef} contentStyle={{ padding: 0, gap: 0 }}>
-      <View
-        style={[
-          styles.formFrame,
-          {
-            maxWidth: tablet ? 840 : undefined,
-            paddingBottom: showFooter ? tabInset + 88 : tabInset,
-          },
-        ]}
-      >
-        {(heroTitle || heroSubtitle || heroAmount || heroBadge) ? (
-          <View style={[styles.context, { borderBottomColor: c.border }]}>
-            <View style={styles.contextCopy}>
-              {heroBadge}
-              {heroTitle ? <ProductText style={[styles.contextTitle, { color: c.text }]}>{heroTitle}</ProductText> : null}
-              {heroSubtitle ? <ProductText style={[styles.contextSubtitle, { color: c.textMuted }]}>{heroSubtitle}</ProductText> : null}
-            </View>
-            {heroAmount ? <ProductText style={[styles.contextAmount, { color: c.text }]}>{heroAmount}</ProductText> : null}
+  const formInner = (
+    <View
+      style={[
+        styles.formFrame,
+        !scroll && styles.formFrameFill,
+        {
+          maxWidth: tablet ? 1280 : undefined,
+          paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+          paddingBottom: scroll ? spacing.xxl : 0,
+        },
+      ]}
+    >
+      {heroTitle || heroSubtitle || heroAmount || heroBadge ? (
+        <View
+          style={[
+            styles.contextCard,
+            { backgroundColor: c.surface, borderColor: c.borderSubtle },
+            elevation(c, 'sm'),
+          ]}
+        >
+          <View style={styles.contextCopy}>
+            {typeof heroBadge === 'string' ? (
+              <ProductText style={[styles.contextBadgeText, { color: c.accent }]}>{heroBadge}</ProductText>
+            ) : (
+              heroBadge
+            )}
+            {heroTitle ? (
+              <ProductText style={[styles.contextTitle, { color: c.text }]}>{heroTitle}</ProductText>
+            ) : null}
+            {heroSubtitle ? (
+              <ProductText style={[styles.contextSubtitle, { color: c.textMuted }]}>
+                {heroSubtitle}
+              </ProductText>
+            ) : null}
           </View>
-        ) : null}
-        {actions ? <View style={styles.contextActions}>{actions}</View> : null}
-        <View style={styles.sections}>{children}</View>
-      </View>
+          {heroAmount ? (() => {
+            const moneyMatch = /^([+-]?[\d,]+(?:\.\d+)?)\s*(ج\.م|ر\.س|د\.إ|د\.ك|EGP|SAR|AED|KWD|USD|EUR|\$)$/i.exec(
+              heroAmount.trim(),
+            );
+            if (moneyMatch) {
+              const numericAmount = Number(moneyMatch[1].replace(/,/g, ''));
+              if (Number.isFinite(numericAmount)) {
+                return <FinancialValue amount={numericAmount} currency={moneyMatch[2]} level="large" />;
+              }
+            }
+            const hasArabic = /[\u0600-\u06FF]/.test(heroAmount);
+            return (
+              <ProductText
+                numeric={!hasArabic}
+                style={[
+                  styles.contextAmount,
+                  hasArabic ? textStart : textLtr,
+                  { color: c.text },
+                ]}
+              >
+                {heroAmount}
+              </ProductText>
+            );
+          })() : null}
+        </View>
+      ) : null}
+      {actions ? <View style={styles.contextActions}>{actions}</View> : null}
+      <View style={[styles.sections, !scroll && styles.sectionsFill]}>{children}</View>
+    </View>
+  );
+
+  return (
+    <AppScreen
+      title={title}
+      subtitle={subtitle}
+      onBack={onBack}
+      headerRight={headerRight}
+      scroll={false}
+      contentStyle={{ padding: 0, gap: 0, maxWidth: undefined }}
+    >
+      {scroll ? (
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scrollViewport}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: showFooter ? spacing.xxxl : tabInset + spacing.md }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {formInner}
+        </ScrollView>
+      ) : (
+        formInner
+      )}
+
       {showFooter ? (
-        <View style={[styles.footerShell, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: tabInset }]}>
-          <View style={[styles.footerInner, { maxWidth: tablet ? 840 : undefined }]}>
+        <View
+          style={[
+            styles.footerDocked,
+            {
+              borderTopColor: c.border,
+              backgroundColor: c.surface,
+              paddingHorizontal: tablet ? spacing.xxl : spacing.lg,
+              paddingBottom: Math.max(tabInset, spacing.md),
+            },
+          ]}
+        >
+          <View style={[styles.footerInner, { maxWidth: tablet ? 1280 : undefined }]}>
             {footer ?? (
               <>
-                {onDelete ? <AppButton title={deleteLabel ?? 'حذف'} variant="dangerGhost" onPress={onDelete} /> : null}
+                {onDelete ? (
+                  <AppButton title={defaultDeleteLabel} variant="dangerGhost" onPress={onDelete} />
+                ) : (
+                  <View />
+                )}
                 <View style={styles.footerPrimaryGroup}>
                   {onCancel ? (
                     <AppButton
-                      title={cancelLabel}
+                      title={defaultCancelLabel}
                       variant="secondary"
                       onPress={onCancel}
                       style={styles.cancelButton}
@@ -105,12 +197,12 @@ export function FormScreenLayout({
                   ) : null}
                   {onSave ? (
                     <AppButton
-                      title={saveLabel}
+                      title={defaultSaveLabel}
                       onPress={onSave}
                       loading={saveLoading}
                       disabled={saveDisabled}
-                      style={{ flex: 2 }}
-                      fullWidth
+                      style={tablet ? styles.saveButtonTablet : styles.saveButtonPhone}
+                      fullWidth={!tablet}
                     />
                   ) : null}
                 </View>
@@ -124,44 +216,66 @@ export function FormScreenLayout({
 }
 
 const styles = StyleSheet.create({
+  scrollViewport: {
+    flex: 1,
+    minHeight: 0,
+  },
   formFrame: {
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    gap: spacing.xl,
+    paddingTop: spacing.lg,
+    gap: spacing.lg,
   },
-  context: {
-    flexDirection: 'row',
+  formFrameFill: {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  contextCard: {
+    ...flexRow,
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    borderWidth: 1,
   },
   contextCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
-  contextTitle: { ...textStart, fontFamily: fonts.bold, fontSize: typography.sectionTitle },
+  contextBadgeText: { ...textStart, fontFamily: fonts.bold, fontSize: typography.tiny },
+  contextTitle: { ...textStart, fontFamily: fonts.bold, fontSize: typography.h4 },
   contextSubtitle: { ...textStart, fontFamily: fonts.regular, fontSize: typography.small, lineHeight: 20 },
-  contextAmount: { ...textLtr, fontFamily: fonts.extraBold, fontSize: typography.metric, lineHeight: 34 },
-  contextActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  sections: { gap: spacing.xl },
+  contextAmount: { ...textLtr, fontFamily: fonts.extraBold, fontSize: typography.metric, lineHeight: 32 },
+  contextActions: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm },
+  sections: { gap: spacing.lg },
+  sectionsFill: { flex: 1, minHeight: 0, overflow: 'hidden' },
   footerShell: {
     position: 'absolute',
     start: 0,
     end: 0,
     bottom: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    borderTopWidth: 1,
+    paddingTop: spacing.md,
+  },
+  footerDocked: {
+    borderTopWidth: 1,
+    paddingTop: spacing.md,
+    flexShrink: 0,
   },
   footerInner: {
     width: '100%',
     alignSelf: 'center',
-    flexDirection: 'row',
+    ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  footerPrimaryGroup: { flex: 1, flexDirection: 'row', gap: spacing.sm },
-  cancelButton: { minWidth: 96, flexShrink: 0 },
+  footerPrimaryGroup: {
+    flex: 1,
+    ...flexRow,
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
+  },
+  cancelButton: { minWidth: 104, flexShrink: 0 },
+  saveButtonPhone: { flex: 1 },
+  saveButtonTablet: { minWidth: 164 },
 });

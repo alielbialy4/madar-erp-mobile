@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { AppButton } from '@/components/ui';
+import { AppButton, AppIcon } from '@/components/ui';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -25,15 +24,15 @@ export function InventoryLineItemCard({ title, onRemove, children, totalHint }: 
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.iconWrap}>
-          <MaterialIcons name="inventory-2" size={20} color={c.accent} />
+          <AppIcon name="inventory-2" size={20} color={c.accent} weight="duotone" />
         </View>
         <View style={styles.titleCol}>
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
-          {totalHint ? <Text style={styles.total}>{totalHint}</Text> : null}
+          {totalHint ? <Text numeric style={styles.total}>{totalHint}</Text> : null}
         </View>
-        <AppButton title="حذف" variant="danger" size="sm" onPress={onRemove} />
+        <AppButton title="حذف" variant="dangerGhost" size="sm" onPress={onRemove} />
       </View>
       <View style={styles.body}>{children}</View>
     </View>

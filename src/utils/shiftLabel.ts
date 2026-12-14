@@ -12,13 +12,13 @@ export function formatShiftLabel(
   const shiftNo = shift?.shift_no;
 
   if (branchName && shiftNo != null && String(shiftNo).trim() !== '') {
-    return `${branchName} #${shiftNo}`;
+    return `\u2068${branchName}\u2069\u200F · \u200Fوردية \u2066#${shiftNo}\u2069`;
   }
   if (shiftNo != null && String(shiftNo).trim() !== '') {
-    return `#${shiftNo}`;
+    return `وردية \u2066#${shiftNo}\u2069`;
   }
   if (fallbackShiftId) {
-    return `#${String(fallbackShiftId).slice(-6)}`;
+    return `\u2066#${String(fallbackShiftId).slice(-6).toUpperCase()}\u2069`;
   }
   return '—';
 }

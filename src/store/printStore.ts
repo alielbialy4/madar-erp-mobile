@@ -34,6 +34,11 @@ export const usePrintStore = create<PrintState>((set) => ({
   failedCount: 0,
   refresh: async () => {
     try {
+      const { useAuthStore } = await import('@/store/authStore');
+      const authAtStart = useAuthStore.getState();
+      const tenantAtStart = authAtStart.tenantSlug;
+      const userAtStart = authAtStart.user?.id ?? null;
+      if (!authAtStart.token || !tenantAtStart || !userAtStart) return;
       await recoverStalePrintJobs();
       const branchId = useBranchStore.getState().activeBranch?.id ?? null;
       const [jobs, profiles, diagnostics] = await Promise.all([
@@ -41,6 +46,11 @@ export const usePrintStore = create<PrintState>((set) => ({
         getPrinterProfiles(branchId),
         getPrintDiagnostics(),
       ]);
+      const authNow = useAuthStore.getState();
+      if (
+        !authNow.token || authNow.tenantSlug !== tenantAtStart || authNow.user?.id !== userAtStart ||
+        (useBranchStore.getState().activeBranch?.id ?? null) !== branchId
+      ) return;
       const counts = countPrintJobs(jobs);
       set({
         jobs,

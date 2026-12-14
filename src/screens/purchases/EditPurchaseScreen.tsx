@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { purchasesAPI, type PurchasePayload } from '@/api/purchases';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppDatePicker, AppInput, AppListItem } from '@/components/ui';
+import { AppBadge, AppDatePicker, AppInput } from '@/components/ui';
+import { FinancialRow, MadarSurface } from '@/components/madar';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
 import { extractData } from '@/utils/data';
-import { money, asText, numberText } from '@/utils/format';
+import { apiDateToYmd, money, asText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { textStart } from '@/constants/layout';
+import { fonts } from '@/constants/fonts';
+import { flexRow, textStart } from '@/constants/layout';
+import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import { useColors } from '@/hooks/useColors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -32,15 +36,18 @@ type Line = {
 export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const toast = useToast();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const tablet = isProductTablet(getProductLayoutTier(width));
   const purchaseId = route.params.id;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [paid, setPaid] = useState('0');
   const [notes, setNotes] = useState('');
   const [purchaseDate, setPurchaseDate] = useState('');
   const [supplierName, setSupplierName] = useState('');
-  const [supplierId, setSupplierId] = useState(0);
+  const [purchaseNumber, setPurchaseNumber] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -55,10 +62,12 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
           return;
         }
         const supplier = data.supplier as Record<string, unknown> | undefined;
-        setSupplierId(Number(supplier?.id ?? data.supplier_id ?? 0));
         setSupplierName(asText(supplier?.name ?? data.supplier_name, 'مورد'));
-        setInvoiceNumber(asText(data.invoice_number, `#${purchaseId}`));
-        setPurchaseDate(String(data.purchase_date ?? data.created_at ?? '').slice(0, 10));
+        setPurchaseNumber(asText(data.purchase_number ?? data.reference_no, `#${purchaseId}`));
+        setInvoiceNumber(data.invoice_number != null ? String(data.invoice_number) : '');
+        const rawDate = String(data.purchase_date ?? data.created_at ?? '');
+        setPurchaseDate(apiDateToYmd(rawDate) ?? rawDate.slice(0, 10));
+        setServerTotal(data.total != null ? Number(data.total) : null);
         setPaid(String(data.paid ?? 0));
         setNotes(String(data.notes ?? ''));
         setLines(
@@ -78,28 +87,61 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
   }, [purchaseId]);
 
   const subtotal = useMemo(() => lines.reduce((s, l) => s + l.quantity * l.cost_price, 0), [lines]);
+  const effectiveTotal = serverTotal ?? subtotal;
   const styles = useMemo(() => StyleSheet.create({
+    twoColRow: {
+      ...flexRow,
+      flexWrap: 'wrap',
+      gap: spacing.md,
+    },
+    twoColItem: {
+      flex: 1,
+      minWidth: tablet ? 240 : '100%',
+    },
+    readonlyTile: {
+      flex: 1,
+      minWidth: tablet ? 220 : '100%',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 2,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      backgroundColor: c.surfaceMuted,
+      gap: 4,
+    },
+    readonlyLabel: {
+      ...textStart,
+      color: c.textMuted,
+      fontFamily: fonts.medium,
+      fontSize: typography.tiny,
+    },
+    readonlyValue: {
+      ...textStart,
+      color: c.text,
+      fontFamily: fonts.bold,
+      fontSize: typography.body,
+    },
     line: {
-      gap: spacing.sm,
+      gap: spacing.xs,
       padding: spacing.md,
-      borderRadius: radius.md,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
       backgroundColor: c.surface,
     },
-    lineMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-    meta: { ...textStart, color: c.textMuted, fontSize: typography.small },
+    lineMeta: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+    meta: { ...textStart, color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.small },
     batch: { ...textStart, color: c.textCaption, fontSize: typography.tiny },
-  }), [c]);
+  }), [c, tablet]);
 
   const save = async () => {
     setConfirmVisible(false);
     setSubmitting(true);
     try {
       const payload: Partial<PurchasePayload> = {
-        supplier_id: supplierId,
         purchase_date: purchaseDate,
-        notes: notes.trim() || undefined,
+        invoice_number: invoiceNumber.trim() || null,
+        notes: notes.trim() || null,
       };
       await purchasesAPI.update(purchaseId, payload);
       toast.success('تم تحديث فاتورة الشراء');
@@ -127,13 +169,20 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
     );
   }
 
+  const displayRef = invoiceNumber || purchaseNumber || `#${purchaseId}`;
+
   return (
     <FormScreenLayout
       title="تعديل بيانات الشراء"
       onBack={navigation.goBack}
-      heroTitle={invoiceNumber || `فاتورة #${purchaseId}`}
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge label="فاتورة مرحّلة" tone="info" />
+        </View>
+      }
+      heroTitle={`\u2066${displayRef}\u2069`}
       heroSubtitle={supplierName}
-      heroAmount={money(subtotal)}
+      heroAmount={money(effectiveTotal)}
       saveLabel="حفظ البيانات"
       onSave={() => setConfirmVisible(true)}
       saveLoading={submitting}
@@ -143,28 +192,63 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       <AppBanner
         tone="info"
         icon="lock-outline"
-        message="الفاتورة مرحّلة. يمكنك تعديل التاريخ والملاحظات فقط؛ الأصناف والكميات والتكلفة والمدفوع محمية للحفاظ على المخزون والقيود المالية."
+        message="الفاتورة مرحّلة. يمكنك تعديل رقم فاتورة المورد والتاريخ والملاحظات فقط؛ المورد والأصناف والكميات والتكلفة والمدفوع محمية للحفاظ على المخزون والقيود المالية."
       />
 
       <FormSection title="بيانات المستند" subtitle="الحقول المسموح تعديلها بعد الترحيل" icon="edit-note">
-        <AppListItem title="المورد" meta={supplierName} />
-        <AppDatePicker label="تاريخ الشراء" value={purchaseDate} onChange={setPurchaseDate} />
+        <View style={styles.twoColRow}>
+          <View style={styles.readonlyTile}>
+            <Text style={styles.readonlyLabel}>مرجع الشراء</Text>
+            <Text style={styles.readonlyValue}>{`\u2066${purchaseNumber || `#${purchaseId}`}\u2069`}</Text>
+          </View>
+          <View style={styles.readonlyTile}>
+            <Text style={styles.readonlyLabel}>المورد</Text>
+            <Text style={styles.readonlyValue}>{supplierName}</Text>
+          </View>
+        </View>
+        <View style={styles.twoColRow}>
+          <View style={styles.twoColItem}>
+            <AppInput
+              label="رقم فاتورة المورد"
+              value={invoiceNumber}
+              onChangeText={setInvoiceNumber}
+              placeholder="اختياري — رقم الفاتورة الورقية أو الضريبية"
+            />
+          </View>
+          <View style={styles.twoColItem}>
+            <AppDatePicker label="تاريخ الشراء" value={purchaseDate} onChange={setPurchaseDate} />
+          </View>
+        </View>
         <AppInput label="ملاحظات" value={notes} onChangeText={setNotes} multiline />
       </FormSection>
 
       <FormSection title="التسوية المالية" subtitle="للقراءة فقط — استخدم تدفق دفعات المورد لأي حركة جديدة" icon="payments">
-        <AppListItem title="إجمالي الفاتورة" meta={money(subtotal)} />
-        <AppListItem title="المدفوع المسجل" meta={money(Number(paid) || 0)} />
-        <AppListItem title="المتبقي" meta={money(Math.max(0, subtotal - (Number(paid) || 0)))} />
+        <MadarSurface padded={false}>
+          <FinancialRow primary="إجمالي الفاتورة" amount={effectiveTotal} currency="ج.م" />
+          <FinancialRow primary="المدفوع المسجل" amount={Number(paid) || 0} currency="ج.م" amountTone="positive" />
+          <FinancialRow
+            primary="المتبقي"
+            amount={Math.max(0, effectiveTotal - (Number(paid) || 0))}
+            currency="ج.م"
+            amountTone={effectiveTotal - (Number(paid) || 0) > 0.01 ? 'negative' : 'default'}
+            showDivider={false}
+          />
+        </MadarSurface>
       </FormSection>
 
       <FormSection title="الأصناف المرحّلة" subtitle={`${numberText(lines.length)} سطر — للقراءة فقط`} icon="inventory-2">
         {lines.map((line, index) => (
           <View key={`${line.product_id}-${index}`} style={styles.line}>
-            <AppListItem title={line.product_name} meta={money(line.quantity * line.cost_price)} />
+            <FinancialRow
+              primary={line.product_name}
+              amount={line.quantity * line.cost_price}
+              currency="ج.م"
+              showDivider={false}
+              style={{ paddingHorizontal: 0 }}
+            />
             <View style={styles.lineMeta}>
-              <Text style={styles.meta}>الكمية: {numberText(line.quantity)}</Text>
-              <Text style={styles.meta}>تكلفة الوحدة: {money(line.cost_price)}</Text>
+              <Text numeric style={styles.meta}>الكمية: {numberText(line.quantity)}</Text>
+              <Text numeric style={styles.meta}>تكلفة الوحدة: {money(line.cost_price)}</Text>
             </View>
             {line.batch_number || line.production_date || line.expiry_date ? (
               <Text style={styles.batch}>
@@ -178,7 +262,7 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
       <ConfirmDialog
         visible={confirmVisible}
         title="حفظ بيانات المستند"
-        message="سيتم تحديث التاريخ والملاحظات فقط. لن تتغير الأصناف أو المخزون أو التسوية المالية."
+        message="سيتم تحديث رقم فاتورة المورد والتاريخ والملاحظات فقط. لن يتغير المورد أو الأصناف أو المخزون أو التسوية المالية."
         confirmLabel="حفظ"
         loading={submitting}
         onCancel={() => setConfirmVisible(false)}

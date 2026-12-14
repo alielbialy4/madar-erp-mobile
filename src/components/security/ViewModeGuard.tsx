@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { CommonActions, useNavigation } from '@react-navigation/native';
-import { AppButton, AppText } from '@/components/ui';
+import { useTranslation } from 'react-i18next';
+import { AppButton, AppIcon, AppText } from '@/components/ui';
+import { AppSkeletonList } from '@/components/feedback';
 import { flexRow, textStart } from '@/constants/layout';
-import { backArrowIcon } from '@/utils/rtl';
+import { chevronForwardIcon } from '@/utils/rtl';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -20,6 +21,9 @@ type ViewModeGuardProps = {
 };
 
 export function ViewModeGuard({ allowedModes, children }: ViewModeGuardProps) {
+  const { i18n } = useTranslation();
+  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
+  const L = <T,>(ar: T, en: T, fr: T): T => (lang === 'fr' ? fr : lang === 'en' ? en : ar);
   const c = useColors();
   const viewMode = useBranchStore((s) => s.viewMode);
   const branches = useBranchStore((s) => s.branches);
@@ -51,7 +55,6 @@ export function ViewModeGuard({ allowedModes, children }: ViewModeGuardProps) {
       setError(null);
       try {
         await switchBranch(branchId);
-        navigation.dispatch(CommonActions.navigate({ name: 'POSTab' }));
       } catch (err) {
         setError(normalizeApiError(err).message);
       } finally {
@@ -62,30 +65,35 @@ export function ViewModeGuard({ allowedModes, children }: ViewModeGuardProps) {
     return (
       <View style={[styles.root, { backgroundColor: c.background }]}>
         <View style={styles.frame}>
-          <View style={[styles.iconWell, { backgroundColor: c.surfaceMuted }]}>
-            <MaterialIcons name="store" size={24} color={c.textMuted} />
+          <View style={[styles.iconWell, { backgroundColor: c.selectedSurface }]}>
+            <AppIcon name="store" size={24} color={c.accent} weight="duotone" />
           </View>
           <View style={styles.copy}>
-            <AppText style={[styles.eyebrow, { color: c.textCaption }]}>سياق التشغيل</AppText>
-            <AppText style={[styles.title, { color: c.text }]}>اختر فرعًا لبدء العمل</AppText>
+            <AppText style={[styles.eyebrow, { color: c.textCaption }]}>
+              {L('سياق التشغيل', 'Operational context', 'Contexte opérationnel')}
+            </AppText>
+            <AppText style={[styles.title, { color: c.text }]}>
+              {L('اختر فرعًا لبدء العمل', 'Select a branch to start working', 'Choisissez une succursale pour commencer')}
+            </AppText>
             <AppText style={[styles.subtitle, { color: c.textMuted }]}>
-              نقطة البيع والعمليات المالية تعمل على فرع محدد. اختيارك هنا يحدّث السياق ثم يفتح الشاشة تلقائيًا.
+              {L(
+                'نقطة البيع والعمليات المالية تعمل على فرع محدد. اختيارك هنا يحدّث السياق ثم يفتح الشاشة تلقائيًا.',
+                'POS and financial operations run within a specific branch. Selecting a branch updates context and opens the screen automatically.',
+                'Le PDV et les opérations financières fonctionnent dans une succursale précise. Votre sélection met à jour le contexte et ouvre l’écran automatiquement.',
+              )}
             </AppText>
           </View>
 
           {error ? (
             <View style={[styles.error, { backgroundColor: c.softDanger, borderColor: c.softDangerBorder }]}>
-              <MaterialIcons name="error-outline" size={18} color={c.danger} />
+              <AppIcon name="error-outline" size={18} color={c.danger} weight="fill" />
               <AppText style={[styles.errorText, { color: c.danger }]}>{error}</AppText>
             </View>
           ) : null}
 
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
             {branchLoading && branches.length === 0 ? (
-              <View style={styles.loadingRow}>
-                <ActivityIndicator color={c.textMuted} />
-                <AppText style={[styles.subtitle, { color: c.textMuted }]}>جاري تحميل الفروع المتاحة…</AppText>
-              </View>
+              <AppSkeletonList rows={3} />
             ) : null}
             {branches.map((branch) => {
               const switching = switchingId === branch.id;
@@ -101,23 +109,25 @@ export function ViewModeGuard({ allowedModes, children }: ViewModeGuardProps) {
                     { backgroundColor: pressed ? c.surfaceMuted : c.surface, borderColor: c.border },
                   ]}
                 >
-                  <View style={[styles.branchIcon, { backgroundColor: c.surfaceMuted }]}>
-                    {switching ? <ActivityIndicator size="small" color={c.textMuted} /> : <MaterialIcons name="storefront" size={18} color={c.textMuted} />}
+                  <View style={[styles.branchIcon, { backgroundColor: c.selectedSurface }]}>
+                    {switching ? <ActivityIndicator size="small" color={c.accent} /> : <AppIcon name="storefront" size={18} color={c.accent} weight="duotone" />}
                   </View>
                   <View style={styles.branchCopy}>
                     <AppText style={[styles.branchName, { color: c.text }]} numberOfLines={1}>{branch.name}</AppText>
                     <AppText style={[styles.branchMeta, { color: c.textCaption }]} numberOfLines={1}>
-                      {branch.code ? `كود ${branch.code}` : 'فرع متاح'}
+                      {branch.code
+                        ? `${L('كود', 'Code', 'Code')} ${branch.code}`
+                        : L('فرع متاح', 'Available branch', 'Succursale disponible')}
                     </AppText>
                   </View>
-                  <MaterialIcons name={backArrowIcon()} size={18} color={c.textCaption} />
+                  <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} />
                 </Pressable>
               );
             })}
           </ScrollView>
 
           <AppButton
-            title="العودة للوحة التحكم"
+            title={L('العودة للوحة التحكم', 'Back to dashboard', 'Retour au tableau de bord')}
             variant="ghost"
             onPress={() => navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'DashboardTab' }] }))}
           />

@@ -1,24 +1,34 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { stockCountsAPI } from '@/api/stockCounts';
 import { inventoryAPI } from '@/api/inventory';
 import { AppScreen, FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import { AppBanner } from '@/components/feedback/AppBanner';
-import { AppInput, AppSelect } from '@/components/ui';
+import { AppBadge, AppInput, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { ConfirmDialog, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
+import { useBranchStore } from '@/store/branchStore';
 import type { MoreStackParamList } from '@/types/navigation';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'StockCountCreate'>;
 
+const STANDALONE_BRANCH_KEY = '__standalone__';
+
 export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
-  const { canOperateDocuments } = useInventoryScope();
-  const [warehouses, setWarehouses] = useState<SelectOption[]>([]);
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const { canOperateDocuments, isGlobalView, effectiveBranchId } = useInventoryScope();
+  const branches = useBranchStore((s) => s.branches);
+  const [branchId, setBranchId] = useState<string>(effectiveBranchId ?? branches[0]?.id ?? '');
+  const [allWarehouses, setAllWarehouses] = useState<Record<string, unknown>[]>([]);
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
@@ -33,7 +43,7 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     }
     void inventoryAPI.warehouses().then((res) => {
       const list = extractArray<Record<string, unknown>>(res);
-      setWarehouses(list.map((w) => ({ label: String(w.name), value: String(w.id) })));
+      setAllWarehouses(list);
       if (list.length === 1) setWarehouseId(String(list[0].id));
       setLoading(false);
     }).catch((err) => {
@@ -42,12 +52,74 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     });
   }, [canOperateDocuments]);
 
+  const hasStandaloneWarehouses = React.useMemo(
+    () =>
+      allWarehouses.some((w) => {
+        const wBranch = String(w.branch_id ?? (w.branch as Record<string, unknown> | undefined)?.id ?? '');
+        return !wBranch;
+      }),
+    [allWarehouses],
+  );
+
+  const branchSelectOptions = React.useMemo<SelectOption[]>(() => {
+    const opts = branches.map((b) => ({ label: b.name, value: String(b.id) }));
+    if (isGlobalView && hasStandaloneWarehouses) {
+      opts.push({ label: 'مخازن مستقلة (بدون فرع)', value: STANDALONE_BRANCH_KEY });
+    }
+    return opts;
+  }, [branches, hasStandaloneWarehouses, isGlobalView]);
+
+  const scopedWarehouses = React.useMemo<SelectOption[]>(() => {
+    const targetBranch = isGlobalView ? branchId : effectiveBranchId;
+    const filtered = targetBranch
+      ? allWarehouses.filter((w) => {
+          const wBranch = String(w.branch_id ?? (w.branch as Record<string, unknown> | undefined)?.id ?? '');
+          if (targetBranch === STANDALONE_BRANCH_KEY) return !wBranch;
+          return wBranch === targetBranch;
+        })
+      : allWarehouses;
+    return filtered.map((w) => ({ label: String(w.name), value: String(w.id) }));
+  }, [allWarehouses, branchId, effectiveBranchId, isGlobalView]);
+
+  useEffect(() => {
+    if (scopedWarehouses.length === 0) {
+      if (warehouseId !== null) setWarehouseId(null);
+      return;
+    }
+    if (!isGlobalView) {
+      if (warehouseId !== scopedWarehouses[0].value) {
+        setWarehouseId(scopedWarehouses[0].value);
+      }
+      return;
+    }
+    if (scopedWarehouses.length === 1 && !warehouseId) {
+      setWarehouseId(scopedWarehouses[0].value);
+    } else if (warehouseId && !scopedWarehouses.some((w) => w.value === warehouseId)) {
+      setWarehouseId(scopedWarehouses[0]?.value ?? null);
+    }
+  }, [isGlobalView, scopedWarehouses, warehouseId]);
+
   const submit = useCallback(async () => {
     if (!warehouseId) return;
     setConfirmVisible(false);
     setSubmitting(true);
     try {
-      const res = await stockCountsAPI.create({ warehouse_id: warehouseId, notes: notes.trim() || undefined });
+      const rawTargetBranch = isGlobalView ? branchId : effectiveBranchId;
+      const selectedWarehouseObj = allWarehouses.find((w) => String(w.id) === String(warehouseId));
+      const warehouseBranchId = String(
+        selectedWarehouseObj?.branch_id ??
+          (selectedWarehouseObj?.branch as Record<string, unknown> | undefined)?.id ??
+          '',
+      );
+      const effectivePayloadBranch =
+        rawTargetBranch === STANDALONE_BRANCH_KEY || !warehouseBranchId
+          ? undefined
+          : rawTargetBranch || warehouseBranchId || undefined;
+      const res = await stockCountsAPI.create({
+        warehouse_id: warehouseId,
+        notes: notes.trim() || undefined,
+        ...(effectivePayloadBranch ? { branch_id: effectivePayloadBranch } : {}),
+      });
       const data = (res as { data?: Record<string, unknown> }).data ?? res;
       const id = String((data as Record<string, unknown>).id ?? '');
       if (id) {
@@ -61,7 +133,7 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     } finally {
       setSubmitting(false);
     }
-  }, [navigation, notes, warehouseId]);
+  }, [allWarehouses, branchId, effectiveBranchId, isGlobalView, navigation, notes, toast, warehouseId]);
 
   if (!canOperateDocuments) {
     return (
@@ -92,8 +164,13 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
       title="جرد جديد"
       subtitle="إنشاء جلسة تشغيلية لحصر الرصيد الفعلي"
       onBack={navigation.goBack}
-      heroTitle="جلسة جرد جديدة"
-      heroSubtitle="اختر نطاق الجرد أولًا. ستُحفظ الجلسة كمسودة قبل إدخال الكميات."
+      heroBadge={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <AppBadge label="جلسة مسودة" tone="info" />
+        </View>
+      }
+      heroTitle="بدء جلسة جرد مخزني"
+      heroSubtitle="اختر نطاق الجرد أولاً. ستُحفظ الجلسة كمسودة قبل إدخال الكميات ومراجعة الفروقات."
       saveLabel="بدء الجرد"
       onSave={() => setConfirmVisible(true)}
       saveLoading={submitting}
@@ -105,28 +182,46 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
         message="إنشاء الجلسة لا يغيّر المخزون. الأثر الفعلي يحدث فقط عند مراجعة الجرد وترحيله."
       />
       <FormSection
-        title="نطاق الجرد"
+        title="نطاق الجرد والتعليمات"
         subtitle="المستودع الذي ستتم مقارنة كمياته الدفترية بالكميات الفعلية"
         icon="warehouse"
       >
-        <AppSelect
-          label="المستودع"
-          value={warehouseId}
-          options={warehouses}
-          onChange={setWarehouseId}
-          required
-        />
-      </FormSection>
-      <FormSection
-        title="تعليمات الفريق"
-        subtitle="معلومة اختيارية تظهر مع جلسة الجرد"
-        icon="notes"
-      >
+        <View style={isTablet && isGlobalView && branchSelectOptions.length > 1 ? { ...flexRow, gap: spacing.md } : { gap: spacing.md }}>
+          {isGlobalView && branchSelectOptions.length > 1 ? (
+            <View style={{ flex: 1 }}>
+              <AppSelect
+                label="الفرع"
+                value={branchId}
+                options={branchSelectOptions}
+                onChange={(nextBranch) => {
+                  setBranchId(nextBranch || '');
+                  setWarehouseId(null);
+                }}
+                required
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <AppSelect
+              label="المستودع"
+              value={warehouseId}
+              options={scopedWarehouses}
+              onChange={setWarehouseId}
+              disabled={!isGlobalView && scopedWarehouses.length <= 1}
+              required
+            />
+          </View>
+        </View>
+        {!isGlobalView && scopedWarehouses.length === 0 ? (
+          <AppBanner
+            tone="warning"
+            message="لا يوجد مستودع افتراضي نشط مرتبط بالفرع الحالي. عيّن مستودعاً افتراضياً للفرع أولاً."
+          />
+        ) : null}
         <AppInput
-          label="ملاحظات"
+          label="ملاحظات وتعليمات الفريق (اختياري)"
           value={notes}
           onChangeText={setNotes}
-          multiline
           placeholder="مثال: جرد نهاية الوردية أو مراجعة رف محدد"
         />
       </FormSection>

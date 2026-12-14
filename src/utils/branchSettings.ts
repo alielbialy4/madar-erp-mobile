@@ -11,52 +11,9 @@ export const DEFAULT_CUSTOMER_RECEIPT_DEVELOPER_FOOTER = 'Powered by Madar';
 
 export type ServiceChargeApplyTo = 'dine_in' | 'delivery' | 'takeaway' | 'all';
 
-export type AcceptedPaymentMethods = {
-  cash: boolean;
-  card: boolean;
-  electronic_wallet: boolean;
-  instapay: boolean;
-  bank_transfer: boolean;
-  payment_gateway: boolean;
-  wallet: boolean;
-  credit: boolean;
-  layaway: boolean;
-};
-
-export const DEFAULT_ACCEPTED_PAYMENT_METHODS: AcceptedPaymentMethods = {
-  cash: true,
-  card: false,
-  electronic_wallet: false,
-  instapay: false,
-  bank_transfer: false,
-  payment_gateway: false,
-  wallet: false,
-  credit: false,
-  layaway: false,
-};
-
-export function parseAcceptedPaymentMethods(raw: unknown): AcceptedPaymentMethods {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...DEFAULT_ACCEPTED_PAYMENT_METHODS };
-  }
-  const src = raw as Record<string, unknown>;
-  return {
-    cash: src.cash === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.cash : truthy(src.cash),
-    card: src.card === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.card : truthy(src.card),
-    electronic_wallet: src.electronic_wallet === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.electronic_wallet : truthy(src.electronic_wallet),
-    instapay: src.instapay === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.instapay : truthy(src.instapay),
-    bank_transfer: src.bank_transfer === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.bank_transfer : truthy(src.bank_transfer),
-    payment_gateway: src.payment_gateway === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.payment_gateway : truthy(src.payment_gateway),
-    wallet: src.wallet === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.wallet : truthy(src.wallet),
-    credit: src.credit === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.credit : truthy(src.credit),
-    layaway: src.layaway === undefined ? DEFAULT_ACCEPTED_PAYMENT_METHODS.layaway : truthy(src.layaway),
-  };
-}
-
 export type ReceiptPrintMode = 'quality_image' | 'fast_text';
 
 export type BranchSettingsForm = {
-  currency: string;
   receipt_print_mode: ReceiptPrintMode;
   auto_print_receipt: boolean;
   enable_kitchen_print: boolean;
@@ -68,7 +25,6 @@ export type BranchSettingsForm = {
   receipt_show_branch_name: boolean;
   customer_printer_name: string;
   customer_printer_profile_id: string;
-  cash_drawer_printer_name: string;
   print_sequence_max: string;
   print_sequence_mode: 'branch_continuous' | 'wrap_from_one' | 'manual_start';
   receipt_footer: string;
@@ -81,7 +37,6 @@ export type BranchSettingsForm = {
   receipt_email: string;
   receipt_return_policy: string;
   print_shift_close_report: boolean;
-  shift_close_summary_type: 'compact' | 'detailed';
   tax_enabled: boolean;
   tax_rate: string;
   tax_name: string;
@@ -92,10 +47,18 @@ export type BranchSettingsForm = {
   service_charge_apply_to: ServiceChargeApplyTo;
   service_charge_label: string;
   allow_pos_discount: boolean;
-  max_pos_manual_discount_percent: string;
   allow_pos_coupon: boolean;
-  allow_unpaid_takeaway_kitchen_print: boolean;
-  pos_accepted_payment_methods: AcceptedPaymentMethods;
+  pos_accepted_payment_methods: {
+    cash: boolean;
+    card: boolean;
+    electronic_wallet: boolean;
+    instapay: boolean;
+    bank_transfer: boolean;
+    payment_gateway: boolean;
+    wallet: boolean;
+    credit: boolean;
+    layaway: boolean;
+  };
   customer_receipt_font_size: string;
   kitchen_ticket_font_size: string;
   shift_close_font_size: string;
@@ -104,19 +67,17 @@ export type BranchSettingsForm = {
 
 export function defaultBranchSettingsForm(): BranchSettingsForm {
   return {
-    currency: 'EGP',
     receipt_print_mode: 'quality_image',
     auto_print_receipt: false,
     enable_kitchen_print: false,
     use_server_kitchen_print_queue: false,
     receipt_show_invoice_number: true,
-    receipt_show_invoice_barcode: true,
+    receipt_show_invoice_barcode: false,
     receipt_show_product_category: false,
-    receipt_show_print_sequence: true,
+    receipt_show_print_sequence: false,
     receipt_show_branch_name: true,
     customer_printer_name: '',
     customer_printer_profile_id: '',
-    cash_drawer_printer_name: '',
     print_sequence_max: '',
     print_sequence_mode: 'branch_continuous',
     receipt_footer: '',
@@ -129,7 +90,6 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     receipt_email: '',
     receipt_return_policy: '',
     print_shift_close_report: false,
-    shift_close_summary_type: 'compact',
     tax_enabled: false,
     tax_rate: '0',
     tax_name: 'ضريبة القيمة المضافة',
@@ -140,10 +100,18 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     service_charge_apply_to: 'dine_in',
     service_charge_label: 'رسوم الخدمة',
     allow_pos_discount: true,
-    max_pos_manual_discount_percent: '',
     allow_pos_coupon: true,
-    allow_unpaid_takeaway_kitchen_print: false,
-    pos_accepted_payment_methods: { ...DEFAULT_ACCEPTED_PAYMENT_METHODS },
+    pos_accepted_payment_methods: {
+      cash: true,
+      card: true,
+      electronic_wallet: true,
+      instapay: true,
+      bank_transfer: true,
+      payment_gateway: true,
+      wallet: true,
+      credit: true,
+      layaway: true,
+    },
     customer_receipt_font_size: String(DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -178,19 +146,17 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
 
   return {
     ...base,
-    currency: obj.currency != null && String(obj.currency).trim() !== '' ? String(obj.currency).trim() : base.currency,
     receipt_print_mode: receiptPrintMode,
     auto_print_receipt: truthy(obj.auto_print_receipt),
     enable_kitchen_print: truthy(obj.enable_kitchen_print),
     use_server_kitchen_print_queue: truthy(obj.use_server_kitchen_print_queue),
     receipt_show_invoice_number: obj.receipt_show_invoice_number === undefined ? true : truthy(obj.receipt_show_invoice_number),
-    receipt_show_invoice_barcode: obj.receipt_show_invoice_barcode === undefined ? true : truthy(obj.receipt_show_invoice_barcode),
+    receipt_show_invoice_barcode: truthy(obj.receipt_show_invoice_barcode),
     receipt_show_product_category: truthy(obj.receipt_show_product_category),
-    receipt_show_print_sequence: obj.receipt_show_print_sequence === undefined ? true : truthy(obj.receipt_show_print_sequence),
+    receipt_show_print_sequence: truthy(obj.receipt_show_print_sequence),
     receipt_show_branch_name: obj.receipt_show_branch_name === undefined ? true : truthy(obj.receipt_show_branch_name),
     customer_printer_name: String(obj.customer_printer_name ?? ''),
     customer_printer_profile_id: String(obj.customer_printer_profile_id ?? ''),
-    cash_drawer_printer_name: String(obj.cash_drawer_printer_name ?? ''),
     print_sequence_max: obj.print_sequence_max != null ? String(obj.print_sequence_max) : '',
     print_sequence_mode:
       obj.print_sequence_mode === 'wrap_from_one' || obj.print_sequence_mode === 'manual_start'
@@ -208,7 +174,6 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     receipt_email: String(obj.receipt_email ?? ''),
     receipt_return_policy: String(obj.receipt_return_policy ?? ''),
     print_shift_close_report: truthy(obj.print_shift_close_report),
-    shift_close_summary_type: obj.shift_close_summary_type === 'detailed' ? 'detailed' : 'compact',
     tax_enabled: truthy(obj.tax_enabled),
     tax_rate: String(obj.tax_rate ?? '0'),
     tax_name: String(obj.tax_name ?? 'ضريبة القيمة المضافة'),
@@ -219,13 +184,25 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     service_charge_apply_to: serviceApply,
     service_charge_label: String(obj.service_charge_label ?? 'رسوم الخدمة'),
     allow_pos_discount: !falsyFlag(obj.allow_pos_discount),
-    max_pos_manual_discount_percent:
-      obj.max_pos_manual_discount_percent != null && String(obj.max_pos_manual_discount_percent).trim() !== ''
-        ? String(obj.max_pos_manual_discount_percent)
-        : '',
     allow_pos_coupon: !falsyFlag(obj.allow_pos_coupon),
-    allow_unpaid_takeaway_kitchen_print: truthy(obj.allow_unpaid_takeaway_kitchen_print),
-    pos_accepted_payment_methods: parseAcceptedPaymentMethods(obj.pos_accepted_payment_methods),
+    pos_accepted_payment_methods: (() => {
+      const rawPolicy = obj.pos_accepted_payment_methods;
+      if (!rawPolicy || typeof rawPolicy !== 'object' || Array.isArray(rawPolicy)) {
+        return { ...base.pos_accepted_payment_methods };
+      }
+      const p = rawPolicy as Record<string, unknown>;
+      return {
+        cash: p.cash === true,
+        card: p.card === true,
+        electronic_wallet: p.electronic_wallet === true,
+        instapay: p.instapay === true,
+        bank_transfer: p.bank_transfer === true,
+        payment_gateway: p.payment_gateway === true,
+        wallet: p.wallet === true,
+        credit: p.credit === true,
+        layaway: p.layaway === true,
+      };
+    })(),
     customer_receipt_font_size: String(obj.customer_receipt_font_size ?? DEFAULT_CUSTOMER_RECEIPT_FONT_SIZE),
     kitchen_ticket_font_size: String(obj.kitchen_ticket_font_size ?? DEFAULT_KITCHEN_TICKET_FONT_SIZE),
     shift_close_font_size: String(obj.shift_close_font_size ?? DEFAULT_SHIFT_CLOSE_FONT_SIZE),
@@ -246,7 +223,6 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
   }
 
   const full: BranchSettingsPatch = {
-    currency: form.currency.trim() || null,
     receipt_print_mode: form.receipt_print_mode,
     auto_print_receipt: form.auto_print_receipt,
     enable_kitchen_print: form.enable_kitchen_print,
@@ -258,7 +234,6 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     receipt_show_branch_name: form.receipt_show_branch_name,
     customer_printer_name: form.customer_printer_name.trim() || null,
     customer_printer_profile_id: form.customer_printer_profile_id.trim() || null,
-    cash_drawer_printer_name: form.cash_drawer_printer_name.trim() || null,
     receipt_footer: form.receipt_footer.trim() || null,
     customer_receipt_footer_message: form.customer_receipt_footer_message.trim() || null,
     customer_receipt_developer_footer: form.customer_receipt_developer_footer.trim() || null,
@@ -268,7 +243,6 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     receipt_email: form.receipt_email.trim() || null,
     receipt_return_policy: form.receipt_return_policy.trim() || null,
     print_shift_close_report: form.print_shift_close_report,
-    shift_close_summary_type: form.shift_close_summary_type === 'detailed' ? 'detailed' : 'compact',
     tax_enabled: form.tax_enabled,
     tax_rate: Math.max(0, Math.min(100, Number(form.tax_rate || 0))),
     tax_name: form.tax_name.trim() || 'ضريبة القيمة المضافة',
@@ -279,11 +253,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     service_charge_apply_to: form.service_charge_apply_to,
     service_charge_label: form.service_charge_label.trim() || 'رسوم الخدمة',
     allow_pos_discount: form.allow_pos_discount,
-    max_pos_manual_discount_percent: form.max_pos_manual_discount_percent.trim() === ''
-      ? null
-      : Math.max(0, Math.min(100, Number(form.max_pos_manual_discount_percent))),
     allow_pos_coupon: form.allow_pos_coupon,
-    allow_unpaid_takeaway_kitchen_print: form.enable_kitchen_print ? form.allow_unpaid_takeaway_kitchen_print : false,
     pos_accepted_payment_methods: { ...form.pos_accepted_payment_methods },
     customer_receipt_font_size: parseInt(form.customer_receipt_font_size, 10),
     kitchen_ticket_font_size: parseInt(form.kitchen_ticket_font_size, 10),

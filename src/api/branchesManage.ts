@@ -4,7 +4,6 @@ import type { ListParams , PickedImage } from '@/types/api';
 import type { BranchManageRow, BranchSummary } from '@/types/branches';
 
 export type BranchSettingsPatch = {
-  currency?: string | null;
   receipt_print_mode?: 'quality_image' | 'fast_text';
   auto_print_receipt?: boolean;
   enable_kitchen_print?: boolean;
@@ -15,9 +14,7 @@ export type BranchSettingsPatch = {
   receipt_show_print_sequence?: boolean;
   receipt_show_branch_name?: boolean;
   print_shift_close_report?: boolean;
-  shift_close_summary_type?: 'compact' | 'detailed';
   customer_printer_name?: string | null;
-  cash_drawer_printer_name?: string | null;
   /** Optional reference to a device-local PrinterProfile used by the mobile app
    * for actually dispatching the print. The desktop sets customer_printer_name
    * to a Windows printer name; mobile sets both: the name (for parity with the
@@ -44,10 +41,18 @@ export type BranchSettingsPatch = {
   service_charge_apply_to?: 'dine_in' | 'delivery' | 'takeaway' | 'all';
   service_charge_label?: string;
   allow_pos_discount?: boolean;
-  max_pos_manual_discount_percent?: number | null;
   allow_pos_coupon?: boolean;
-  allow_unpaid_takeaway_kitchen_print?: boolean;
-  pos_accepted_payment_methods?: Record<string, boolean>;
+  pos_accepted_payment_methods?: {
+    cash: boolean;
+    card: boolean;
+    electronic_wallet: boolean;
+    instapay: boolean;
+    bank_transfer: boolean;
+    payment_gateway: boolean;
+    wallet: boolean;
+    credit: boolean;
+    layaway: boolean;
+  };
   customer_receipt_font_size?: number;
   kitchen_ticket_font_size?: number;
   shift_close_font_size?: number;
@@ -60,50 +65,9 @@ export type BranchRegisterPlanRow = {
   drawer_name: string;
 };
 
-export type BranchUpgradeOperatorGroup = {
-  key: 'vault' | 'registers' | 'drawers' | 'shift' | 'offline' | 'financial' | 'history' | string;
-  state: 'READY' | 'ACTION_REQUIRED' | 'BLOCKED' | string;
-  classification?: string | null;
-  code?: string;
-  adoptable?: boolean;
-  reclassifiable?: boolean;
-  plan?: BranchRegisterPlanRow[];
-  preview?: Record<string, unknown>;
-  checks?: string[];
-  blockers?: string[];
-};
-
-export type BranchMultiRegisterUpgradePreview = {
-  branch_id?: string;
-  current_mode?: 'legacy_shared_drawer' | 'multi_register' | string;
-  branch?: { id: string; name?: string; register_mode?: string };
-  readiness: {
-    ready: boolean;
-    blockers?: Array<string | { code: string; status?: string; message?: string | null }>;
-    checks?: Array<{ code: string; status: string; message?: string | null }>;
-    operator_groups?: BranchUpgradeOperatorGroup[];
-    actionable_guidance?: { action?: string; vault_id?: string; vault_name?: string; reason?: string } | null;
-  };
-  operator_groups?: BranchUpgradeOperatorGroup[];
-  vault_adoption?: {
-    classification?: string | null;
-    operator_status?: string | null;
-    can_adopt?: boolean;
-    preview?: Record<string, unknown>;
-  };
-  historical_guarantee?: {
-    historical_records_preserved?: boolean;
-    message?: string;
-    affected_records?: number;
-  };
-  current_state?: Record<string, unknown>;
-};
-
-export type PosPaymentReadiness = {
-  policy_active: boolean;
-  eligible_account_counts?: Partial<
-    Record<'cash' | 'card' | 'electronic_wallet' | 'instapay' | 'bank_transfer' | 'payment_gateway', number>
-  >;
+export type BranchMultiRegisterUpgradePayload = {
+  registers: BranchRegisterPlanRow[];
+  confirm: true;
 };
 
 export const branchesManageAPI = {
@@ -114,7 +78,6 @@ export const branchesManageAPI = {
   delete: (id: string) => del(`/branches/${id}`),
   updateStatus: (id: string, status: string) => patch(`/branches/${id}/status`, { status }),
   summary: (id: string) => get<BranchSummary>(`/branches/${id}/summary`),
-  posPaymentReadiness: (id: string) => get<PosPaymentReadiness>(`/branches/${id}/pos-payment-readiness`),
   patchSettings: (id: string, settings: BranchSettingsPatch) =>
     patch<{ id: string; settings: Record<string, unknown> }>(`/branches/${id}/settings`, { settings }),
   uploadReceiptLogo: (id: string, image: PickedImage) => {
@@ -123,29 +86,16 @@ export const branchesManageAPI = {
     return postMultipart<{ logo_url?: string }>(`/branches/${id}/settings/logo`, formData);
   },
   getMultiRegisterUpgradePreview: (id: string, registers: BranchRegisterPlanRow[]) =>
-    get<BranchMultiRegisterUpgradePreview>(`/branches/${id}/multi-register-upgrade/preflight`, { registers }),
-  upgradeToMultiRegister: (
-    id: string,
-    payload: { confirm: true; registers: BranchRegisterPlanRow[]; offline_schema_version?: number },
-  ) =>
-    post<{ branch: BranchManageRow; preflight?: BranchMultiRegisterUpgradePreview }>(
-      `/branches/${id}/multi-register-upgrade`,
-      { offline_schema_version: 3, ...payload },
-    ),
+    get<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade/preflight`, { registers }),
+  upgradeToMultiRegister: (id: string, payload: BranchMultiRegisterUpgradePayload) =>
+    post<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade`, payload),
   adoptLegacyVaultForUpgrade: (
     id: string,
     payload: { confirm: true; registers?: BranchRegisterPlanRow[]; vault_id?: string },
-  ) =>
-    post<{ preflight: BranchMultiRegisterUpgradePreview }>(
-      `/branches/${id}/multi-register-upgrade/adopt-legacy-vault`,
-      payload,
-    ),
+  ) => post<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade/adopt-legacy-vault`, payload),
   reclassifyEmptyLegacyVaultForUpgrade: (
     id: string,
     payload: { confirm: true; vault_id: string; registers?: BranchRegisterPlanRow[] },
   ) =>
-    post<{ preflight: BranchMultiRegisterUpgradePreview }>(
-      `/branches/${id}/multi-register-upgrade/reclassify-empty-legacy-vault`,
-      payload,
-    ),
+    post<Record<string, unknown>>(`/branches/${id}/multi-register-upgrade/reclassify-empty-legacy-vault`, payload),
 };

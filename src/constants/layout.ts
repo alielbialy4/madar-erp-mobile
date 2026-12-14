@@ -11,9 +11,6 @@ const webStartAlign = isRtl ? 'right' : 'left';
 const webEndAlign = isRtl ? 'left' : 'right';
 const appViewDirection: NonNullable<ViewStyle['direction']> = isRtl ? 'rtl' : 'ltr';
 
-/** React Native Web accepts writingDirection; ViewStyle.direction produces invalid-style errors there. */
-type DirectionalViewStyle = ViewStyle & { writingDirection?: 'auto' | 'ltr' | 'rtl' };
-
 /**
  * Shell views — flex only. Layout mirroring comes from I18nManager.forceRTL (see rtl.ts).
  * Do NOT set direction here — stacks with forceRTL and double-mirrors text/layout.
@@ -32,9 +29,9 @@ export const modalRtl: ViewStyle = { flex: 1 };
  * Modal drawer shell — physical LTR so right-anchored panels land on screen right.
  * Pair with sidebarAreaRtl on drawer content for Arabic text.
  */
-export const drawerShellLtr: DirectionalViewStyle = {
+export const drawerShellLtr: ViewStyle = {
   flex: 1,
-  writingDirection: 'ltr',
+  ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }),
 };
 
 /** Horizontal row — mirrors under forceRTL. */
@@ -44,31 +41,30 @@ export const flexRow: ViewStyle = { flexDirection: 'row' };
  * Tablet shell row: physical LTR so [content | sidebar] → sidebar on the RIGHT.
  * Content column uses contentAreaRtl.
  */
-export const tabletShellRow: DirectionalViewStyle = {
+export const tabletShellRow: ViewStyle = {
   flex: 1,
-  ...flexRow,
+  ...(Platform.OS === 'web' ? { flexDirection: 'row-reverse' as const } : { ...flexRow, direction: 'ltr' as const }),
   minHeight: 0,
-  writingDirection: 'ltr',
 };
 
 /** Main content column — app text direction inside the LTR tablet shell row. */
-export const contentAreaRtl: DirectionalViewStyle = {
+export const contentAreaRtl: ViewStyle = {
   flex: 1,
   minWidth: 0,
   minHeight: 0,
-  writingDirection: appViewDirection,
+  ...(Platform.OS === 'web' ? {} : { direction: appViewDirection }),
 };
 
 /** Persistent sidebar column — app text direction inside the LTR tablet shell row. */
-export const sidebarAreaRtl: DirectionalViewStyle = {
+export const sidebarAreaRtl: ViewStyle = {
   flexShrink: 0,
   minHeight: 0,
-  writingDirection: appViewDirection,
+  ...(Platform.OS === 'web' ? {} : { direction: appViewDirection }),
 };
 
 /** Content views that previously hard-locked `direction: 'rtl'`. */
-export const appContentDirection: DirectionalViewStyle = {
-  writingDirection: appViewDirection,
+export const appContentDirection: ViewStyle = {
+  ...(Platform.OS === 'web' ? {} : { direction: appViewDirection }),
 };
 
 export const flexRowReverse: ViewStyle = { flexDirection: 'row-reverse' };

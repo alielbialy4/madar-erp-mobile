@@ -1,15 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { BatchPickerSheet } from '@/components/inventory/BatchPickerSheet';
 import { InventoryProductSearch } from '@/components/inventory/InventoryProductSearch';
 import { stockCountsAPI } from '@/api/stockCounts';
-import { inventoryAPI } from '@/api/inventory';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { FormSection } from '@/components/forms/FormSection';
-import { AppBadge, AppButton, AppInput } from '@/components/ui';
-import { DenseRow, MadarSurface } from '@/components/madar';
+import { AppButton, AppInput, AppListItem } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, ConfirmDialog } from '@/components/feedback';
 import { dateText, numberText, asText } from '@/utils/format';
@@ -19,35 +17,21 @@ import { typography } from '@/constants/typography';
 import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
-import { inventoryDocumentReference, inventoryStatusLabel } from '@/utils/inventoryLabels';
+import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 import type { MoreStackParamList } from '@/types/navigation';
 import {
   balancesToStockCountLines,
   fetchAllBalancesForWarehouse,
-  formatStockCountQuantityString,
   mergeStockCountLines,
   stockCountLineKey,
   type StockCountLineDraft,
 } from '@/services/inventory/stockCountLines';
-import { extractArray } from '@/utils/data';
 import { upsertStockCountItemsChunked } from '@/services/inventory/stockCountChunkedUpsert';
 import { parseStockCountQuantity } from '@/utils/stockCountQuantity';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'StockCountDetail'>;
 type Route = RouteProp<MoreStackParamList, 'StockCountDetail'>;
 type Stage = 'entry' | 'review';
-
-function stockCountVarianceTotal(doc: Record<string, unknown>): number {
-  const items = Array.isArray(doc.items) ? (doc.items as Record<string, unknown>[]) : null;
-  if (!items?.length) return Number(doc.variance_total ?? 0);
-  return items.reduce((total, item) => {
-    const systemQuantity = Number(item.system_quantity ?? 0);
-    const countedQuantity = Number(item.counted_quantity ?? 0);
-    return Number.isFinite(systemQuantity) && Number.isFinite(countedQuantity)
-      ? total + Math.abs(countedQuantity - systemQuantity)
-      : total;
-  }, 0);
-}
 
 function StockCountBody({
   doc,
@@ -115,7 +99,10 @@ function StockCountBody({
         batch_id: batchId,
         product_name: asText((item.product as Record<string, unknown>)?.name ?? item.product_name, 'منتج'),
         system_quantity: Number(item.system_quantity ?? 0),
-        counted_quantity: formatStockCountQuantityString(item.counted_quantity ?? 0),
+        counted_quantity: (() => {
+          const n = Number(item.counted_quantity ?? 0);
+          return Number.isFinite(n) && Number.isInteger(n) ? String(n) : String(item.counted_quantity ?? 0);
+        })(),
         variant_sku: (item.variant as Record<string, unknown>)?.sku
           ? String((item.variant as Record<string, unknown>).sku)
           : null,
@@ -129,18 +116,7 @@ function StockCountBody({
   }, [doc.id, doc.status, serverItems]);
 
   const updateLine = (index: number, patch: Partial<StockCountLineDraft>) => {
-    const prevKey = lines[index]?.key;
-    const nextKey = patch.key ?? prevKey;
     setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line));
-    if (prevKey || nextKey) {
-      setLineErrors((errs) => {
-        if ((!prevKey || !errs[prevKey]) && (!nextKey || !errs[nextKey])) return errs;
-        const copy = { ...errs };
-        if (prevKey) delete copy[prevKey];
-        if (nextKey) delete copy[nextKey];
-        return copy;
-      });
-    }
     setDirty(true);
     setStage('entry');
   };
@@ -165,29 +141,6 @@ function StockCountBody({
     ]);
     setDirty(true);
     setStage('entry');
-    if (warehouseId) {
-      void inventoryAPI
-        .balances({ warehouse_id: warehouseId, product_id: product.id, per_page: 20 })
-        .then((res) => {
-          const rows = extractArray<Record<string, unknown>>(res);
-          const unbatched = rows.find((r) => r.variant_id == null && r.batch_id == null);
-          const sysQty = Number(unbatched?.quantity ?? 0);
-          if (sysQty > 0) {
-            setLines((current) =>
-              current.map((line) =>
-                line.key === key
-                  ? {
-                      ...line,
-                      system_quantity: sysQty,
-                      counted_quantity: line.counted_quantity === '0' ? formatStockCountQuantityString(sysQty) : line.counted_quantity,
-                    }
-                  : line,
-              ),
-            );
-          }
-        })
-        .catch(() => {});
-    }
   };
 
   const loadWarehouseBalances = async () => {
@@ -215,7 +168,7 @@ function StockCountBody({
     const nextErrors: Record<string, string> = {};
     const seen = new Set<string>();
     for (const line of lines) {
-      const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
+      const parsed = parseStockCountQuantity(line.counted_quantity);
       if (!parsed.ok) nextErrors[line.key] = parsed.error;
       if (seen.has(line.key)) nextErrors[line.key] = 'يوجد سطر مكرر لنفس المنتج والمتغير والدفعة.';
       seen.add(line.key);
@@ -235,7 +188,7 @@ function StockCountBody({
     try {
       const payload = lines.map((line) => ({
         product_id: line.product_id,
-        counted_quantity: parseStockCountQuantity(line.counted_quantity, { allowDecimal: true }).value,
+        counted_quantity: parseStockCountQuantity(line.counted_quantity).value,
         variant_id: line.variant_id,
         batch_id: line.batch_id,
       }));
@@ -251,14 +204,12 @@ function StockCountBody({
     }
   };
 
-  const [changedOnlyReview, setChangedOnlyReview] = useState(true);
-
   const reviewStats = useMemo(() => {
     let unchanged = 0;
     let positive = 0;
     let negative = 0;
     for (const line of lines) {
-      const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
+      const parsed = parseStockCountQuantity(line.counted_quantity);
       if (!parsed.ok) continue;
       const difference = parsed.value - line.system_quantity;
       if (difference === 0) unchanged += 1;
@@ -270,7 +221,7 @@ function StockCountBody({
 
   const changedLines = useMemo(
     () => lines.filter((line) => {
-      const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
+      const parsed = parseStockCountQuantity(line.counted_quantity);
       return !parsed.ok || parsed.value !== line.system_quantity;
     }),
     [lines],
@@ -298,27 +249,18 @@ function StockCountBody({
   if (!isDraft) {
     return (
       <FormSection title="بنود الجرد المرحّل" subtitle="سجل للقراءة فقط بعد تحديث المخزون" icon="fact-check">
-        <MadarSurface padded={false}>
-          {serverItems.map((item, index) => {
-            const variantObj = item.variant as Record<string, unknown> | undefined;
-            const batchObj = item.batch as Record<string, unknown> | undefined;
-            const variantLabel = variantObj?.sku ?? variantObj?.name ?? item.variant_id;
-            const batchLabel = batchObj?.batch_number ?? item.batch_id;
-            return (
-              <DenseRow
-                key={String(item.id ?? index)}
-                primary={asText((item.product as Record<string, unknown>)?.name, 'منتج')}
-                secondary={[
-                  variantLabel ? `متغير: ${String(variantLabel)}` : null,
-                  batchLabel ? `دفعة: ${String(batchLabel)}` : null,
-                  `دفتري: ${numberText(item.system_quantity)}`,
-                ].filter(Boolean).join(' · ')}
-                trailing={<AppBadge label={`فعلي: ${numberText(item.counted_quantity)}`} tone="info" />}
-                showDivider={index < serverItems.length - 1}
-              />
-            );
-          })}
-        </MadarSurface>
+        {serverItems.map((item, index) => (
+          <AppListItem
+            key={String(item.id ?? index)}
+            title={asText((item.product as Record<string, unknown>)?.name, 'منتج')}
+            subtitle={[
+              item.variant_id ? `متغير: ${String(item.variant_id)}` : null,
+              item.batch_id ? `دفعة: ${String(item.batch_id)}` : null,
+              `دفتري: ${numberText(item.system_quantity)}`,
+            ].filter(Boolean).join(' · ')}
+            meta={`فعلي: ${numberText(item.counted_quantity)}`}
+          />
+        ))}
       </FormSection>
     );
   }
@@ -349,8 +291,8 @@ function StockCountBody({
             </View>
             {canOperateDocuments ? <InventoryProductSearch onSelect={addProduct} /> : null}
             {lines.map((line, index) => {
-              const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
-              const difference = parsed.ok ? Math.round((parsed.value - line.system_quantity) * 10000) / 10000 : null;
+              const parsed = parseStockCountQuantity(line.counted_quantity);
+              const difference = parsed.ok ? parsed.value - line.system_quantity : null;
               const persisted = persistedLineKeys.has(line.key);
               return (
                 <View key={`${line.key}-${index}`} style={styles.line}>
@@ -379,7 +321,7 @@ function StockCountBody({
                   </Text>
                   <AppInput
                     label="الكمية المعدودة"
-                    keyboardType="decimal-pad"
+                    keyboardType="number-pad"
                     value={line.counted_quantity}
                     onChangeText={(value) => updateLine(index, { counted_quantity: value })}
                     editable={canOperateDocuments}
@@ -424,38 +366,22 @@ function StockCountBody({
             subtitle={`${numberText(reviewStats.total)} سطر · زيادة ${numberText(reviewStats.positive)} · نقصان ${numberText(reviewStats.negative)} · مطابق ${numberText(reviewStats.unchanged)}`}
             icon="rule"
           >
-            {lines.length > changedLines.length ? (
-              <AppButton
-                title={changedOnlyReview ? `عرض كل البنود (${numberText(lines.length)})` : `عرض الفروقات فقط (${numberText(changedLines.length)})`}
-                variant="secondary"
-                size="sm"
-                onPress={() => setChangedOnlyReview((prev) => !prev)}
-              />
-            ) : null}
             {changedLines.length === 0 ? (
               <AppBanner tone="info" message="كل الكميات مطابقة للأرصدة الدفترية؛ لن تنشأ فروقات كمية." />
             ) : null}
-            <MadarSurface padded={false}>
-              {(changedOnlyReview ? changedLines : lines).map((line, idx, arr) => {
-                const parsed = parseStockCountQuantity(line.counted_quantity, { allowDecimal: true });
-                const counted = parsed.ok ? parsed.value : 0;
-                const difference = Math.round((counted - line.system_quantity) * 10000) / 10000;
-                return (
-                  <DenseRow
-                    key={line.key}
-                    primary={line.product_name}
-                    secondary={`دفتري ${numberText(line.system_quantity)} · فعلي ${numberText(counted)}`}
-                    trailing={
-                      <AppBadge
-                        label={`الفرق ${difference > 0 ? '+' : ''}${numberText(difference)}`}
-                        tone={difference > 0 ? 'success' : difference < 0 ? 'danger' : 'neutral'}
-                      />
-                    }
-                    showDivider={idx < arr.length - 1}
-                  />
-                );
-              })}
-            </MadarSurface>
+            {changedLines.map((line) => {
+              const parsed = parseStockCountQuantity(line.counted_quantity);
+              const counted = parsed.ok ? parsed.value : 0;
+              const difference = counted - line.system_quantity;
+              return (
+                <AppListItem
+                  key={line.key}
+                  title={line.product_name}
+                  subtitle={`دفتري ${numberText(line.system_quantity)} · فعلي ${numberText(counted)}`}
+                  meta={`الفرق ${difference > 0 ? '+' : ''}${numberText(difference)}`}
+                />
+              );
+            })}
             <View style={styles.actions}>
               <AppButton title="العودة لتعديل الكميات" variant="secondary" onPress={() => setStage('entry')} disabled={posting} />
               <AppButton title="ترحيل فروقات الجرد" onPress={() => setConfirmPost(true)} loading={posting} disabled={dirty || posting || !canOperateDocuments} />
@@ -508,34 +434,19 @@ function StockCountBody({
 
 export function StockCountDetailScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const id = route.params.id;
-  const loader = useCallback(() => stockCountsAPI.get(id), [id]);
   return (
     <DetailScreen
-      title="جلسة الجرد المخزني"
+      title="جلسة الجرد"
       onBack={navigation.goBack}
-      loader={loader}
-      heroTitle={(doc) => inventoryDocumentReference(doc, 'جلسة جرد')}
-      heroSubtitle={(doc) =>
-        [
-          asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name, ''),
-          doc.created_at ? dateText(String(doc.created_at)) : '',
-        ]
-          .filter(Boolean)
-          .join(' • ')
-      }
-      heroAmount={(doc) => {
-        const count = Array.isArray(doc.items) ? doc.items.length : Number(doc.items_count ?? 0);
-        return count > 0 ? `${numberText(count)} بند` : undefined;
-      }}
+      loader={() => stockCountsAPI.get(id)}
       badge={(doc) => ({
         label: inventoryStatusLabel(doc.status_label_ar ?? doc.status),
         tone: doc.status === 'posted' ? 'success' : 'warning',
       })}
       fields={[
-        { label: 'رقم المرجع', value: (doc) => inventoryDocumentReference(doc, 'جرد') },
-        { label: 'المخزن / المستودع', value: (doc) => asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name) },
-        { label: 'تاريخ الجلسة', value: (doc) => dateText(String(doc.created_at ?? '')) },
-        { label: 'إجمالي الفروقات', value: (doc) => numberText(stockCountVarianceTotal(doc)), ltr: true },
+        { label: 'المستودع', value: (doc) => asText((doc.warehouse as Record<string, unknown>)?.name ?? doc.warehouse_name) },
+        { label: 'التاريخ', value: (doc) => dateText(String(doc.created_at ?? '')) },
+        { label: 'إجمالي الفرق', value: (doc) => numberText(doc.variance_total ?? 0), ltr: true },
       ]}
     >
       {(doc, { refresh }) => <StockCountBody doc={doc} refresh={refresh} id={id} />}

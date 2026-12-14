@@ -12,11 +12,12 @@ export type WalletTransaction = {
   branch?: { name?: string | null } | null;
 };
 
-export type WalletMutationPayload = {
+/** Web wallet deposit/withdraw payload — financial_account_id + client_uuid required by backend. */
+export type WalletMovementPayload = {
   amount: number;
   financial_account_id: string;
-  branch_id?: string;
   client_uuid: string;
+  branch_id?: string;
   description?: string;
   pos_register_id?: string;
   register_session_id?: string;
@@ -24,9 +25,9 @@ export type WalletMutationPayload = {
 
 export const walletAPI = {
   getBalance: (customerId: number) => get<{ wallet_balance: number; points_balance?: number }>(`/customers/${customerId}/wallet`),
-  deposit: (customerId: number, data: WalletMutationPayload, branchId?: string | null) =>
-    post(`/customers/${customerId}/wallet/deposit`, data, branchId ? { 'X-Branch-Id': branchId } : undefined),
-  withdraw: (customerId: number, data: WalletMutationPayload, branchId?: string | null) =>
-    post(`/customers/${customerId}/wallet/withdraw`, data, branchId ? { 'X-Branch-Id': branchId } : undefined),
+  deposit: (customerId: number, data: WalletMovementPayload) =>
+    post(`/customers/${customerId}/wallet/deposit`, data),
+  withdraw: (customerId: number, data: WalletMovementPayload) =>
+    post(`/customers/${customerId}/wallet/withdraw`, data),
   transactions: (customerId: number, params?: Record<string, unknown>) => get<WalletTransaction[]>(`/customers/${customerId}/wallet/transactions`, params),
 };

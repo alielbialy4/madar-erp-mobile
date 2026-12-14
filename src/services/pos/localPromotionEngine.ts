@@ -1,6 +1,6 @@
 import type { CartLine } from '@/store/posStore';
 import type { Product } from '@/types/api';
-import { cartLineGross } from '@/utils/cartPricing';
+import { cartLineGross, lineUnitPriceWithOptions } from '@/utils/cartPricing';
 
 export type CatalogPromotion = {
   id: string;
@@ -19,6 +19,8 @@ export type CatalogPromotion = {
 
 export type PromotionContext = {
   orderType?: 'dine_in' | 'takeaway' | 'delivery' | null;
+  /** Reserved for web parity; engine currently scopes by order type / products. */
+  salesChannelId?: string | null;
 };
 
 export type EnrichedLine = {
@@ -44,7 +46,7 @@ export function enrichCartLines(lines: CartLine[], products: Product[]): Enriche
       _idx: idx,
       product_id: l.product_id,
       quantity: l.quantity,
-      unit_price: l.unit_price,
+      unit_price: lineUnitPriceWithOptions(l),
       line_total: lineSubtotal(l),
       category_id: p?.category_id ?? p?.category?.id ?? null,
       brand: brand ? String(brand).trim() : null,

@@ -215,6 +215,10 @@ export function PrintCaptureHost() {
     return () => registerPrintCapture(null);
   }, [dequeueNextJob]);
 
+  if (Platform.OS === 'web' && !renderJob) {
+    return null;
+  }
+
   const displayJob: PrintCaptureJob =
     renderJob ??
     ({ kind: 'receipt', payload: PLACEHOLDER_RECEIPT, profile: PLACEHOLDER_PROFILE } as PrintCaptureJob);

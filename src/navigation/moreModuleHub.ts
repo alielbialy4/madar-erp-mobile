@@ -2,7 +2,7 @@ import type { MobileSidebarMenuItem } from './buildSidebarMenu';
 import type { SidebarNavAction } from './sidebarNavMap';
 import { webLinkToNav } from './sidebarNavMap';
 import { tu } from '@/i18n/tu';
-import { i18n } from '@/i18n';
+import i18n from '@/i18n';
 
 export type MoreHubGroupId =
   | 'operations'
@@ -56,8 +56,8 @@ const ROUTE_GROUP: { prefix: string; group: MoreHubGroupId; description?: string
   { prefix: '/sales/products', group: 'operations', description: 'مبيعات حسب المنتج' },
   { prefix: '/sales/layaway', group: 'operations', description: 'مبيعات التقسيط' },
   { prefix: '/dining-halls', group: 'restaurant', description: 'القاعات والطاولات' },
-  { prefix: '/ordering/incoming', group: 'restaurant', description: 'طلبات العملاء المباشرة وQR' },
-  { prefix: '/ordering/settings', group: 'restaurant', description: 'تفعيل القنوات وإصدار رموز QR' },
+  { prefix: '/ordering/incoming', group: 'restaurant', description: 'طلبات QR الواردة' },
+  { prefix: '/ordering/settings', group: 'restaurant', description: 'إعدادات طلبات QR' },
   { prefix: '/kitchen', group: 'restaurant', description: 'شاشة المطبخ KDS' },
   { prefix: '/waiter', group: 'restaurant', description: 'وضع النادل — مرجع صالات' },
   { prefix: '/inventory', group: 'inventory', description: 'نظرة عامة على المخزون' },
@@ -67,46 +67,35 @@ const ROUTE_GROUP: { prefix: string; group: MoreHubGroupId; description?: string
   { prefix: '/inventory/adjustments', group: 'inventory', description: 'تسوية كميات' },
   { prefix: '/inventory/transfers', group: 'inventory', description: 'تحويل بين المخازن' },
   { prefix: '/inventory/stock-counts', group: 'inventory', description: 'جرد المخزون' },
+  { prefix: '/inventory/production-orders', group: 'inventory', description: 'أوامر التصنيع والوصفات الإنتاجية' },
   { prefix: '/inventory/expiry', group: 'inventory', description: 'تنبيهات الصلاحية' },
   { prefix: '/inventory/reorder-rules', group: 'inventory', description: 'قواعد إعادة الطلب' },
-  { prefix: '/inventory/requisitions', group: 'inventory', description: 'طلبات الشراء الداخلية والتوريد' },
-  { prefix: '/inventory/production-orders', group: 'inventory', description: 'أوامر التصنيع والإنتاج' },
+  { prefix: '/inventory/requisitions', group: 'inventory', description: 'طلبات الصرف' },
   { prefix: '/raw-materials', group: 'inventory', description: 'المواد الخام' },
+  { prefix: '/purchases', group: 'purchases', description: 'فواتير الشراء' },
   { prefix: '/purchases/returns', group: 'purchases', description: 'مرتجعات الشراء' },
-  { prefix: '/purchases/suppliers', group: 'purchases', description: 'إدارة موردي المشتريات' },
-  { prefix: '/purchases', group: 'purchases', description: 'إدارة فواتير الشراء' },
   { prefix: '/suppliers', group: 'purchases', description: 'ملفات الموردين' },
   { prefix: '/supplier-payments', group: 'purchases', description: 'دفعات الموردين' },
   { prefix: '/shifts', group: 'finance', description: 'فتح وإغلاق الورديات' },
-  { prefix: '/register-manager', group: 'finance', description: 'متابعة صناديق الكاشير والجلسات' },
-  { prefix: '/register-reconciliation', group: 'finance', description: 'تسوية ومطابقة الصناديق' },
+  { prefix: '/vaults', group: 'finance', description: 'أرصدة الخزن' },
   { prefix: '/vaults/transactions', group: 'finance', description: 'حركات الخزن' },
   { prefix: '/financial-accounts', group: 'finance', description: 'الأرصدة والحركات والتحويل بين الحسابات' },
-  { prefix: '/budgets', group: 'finance', description: 'إدارة ومتابعة الموازنات التقديرية' },
   { prefix: '/payments', group: 'finance', description: 'سجل المدفوعات' },
   { prefix: '/marketing/coupons', group: 'marketing', description: 'إدارة الكوبونات' },
   { prefix: '/marketing/promotions', group: 'marketing', description: 'العروض الترويجية' },
   { prefix: '/gift-cards', group: 'marketing', description: 'بطاقات الهدايا' },
-  { prefix: '/intelligence/targets', group: 'reports', description: 'متابعة وتحديث أهداف صافي المبيعات' },
-  { prefix: '/intelligence', group: 'reports', description: 'تحليلات الأداء والتوصيات التشغيلية' },
   { prefix: '/notifications', group: 'admin', description: 'الإشعارات والتنبيهات' },
   { prefix: '/barcode-print', group: 'admin', description: 'طباعة الباركود' },
   { prefix: '/reports', group: 'reports', description: 'مركز التقارير' },
   { prefix: '/settings', group: 'admin', description: 'إعدادات النظام' },
-  { prefix: '/sales-channels', group: 'admin', description: 'قنوات البيع ونسب التسعير والاستثناءات' },
   { prefix: '/employees', group: 'admin', description: 'الموظفون والصلاحيات' },
   { prefix: '/employees?tab=attendance-records', group: 'admin', description: 'سجلات الحضور التاريخية' },
   { prefix: '/employees?tab=attendance', group: 'admin', description: 'تسجيل حضور العاملين اليومي' },
   { prefix: '/employees?tab=adjustments', group: 'admin', description: 'حوافز وخصومات الرواتب' },
   { prefix: '/employees?tab=payroll', group: 'admin', description: 'مسيرات رواتب العاملين' },
-  { prefix: '/my-info/staff', group: 'admin', description: 'عمولات الموظف والفريق' },
-  { prefix: '/employees?tab=access', group: 'admin', description: 'حسابات وصلاحيات المستخدمين' },
-  { prefix: '/employees?tab=roles', group: 'admin', description: 'الأدوار والصلاحيات' },
   { prefix: '/branches', group: 'admin', description: 'فروع المستأجر' },
   { prefix: '/activity-logs', group: 'admin', description: 'سجل النشاط' },
-  { prefix: '/client-diagnostics', group: 'admin', description: 'أعطال الأجهزة والمزامنة' },
-  { prefix: '/backup', group: 'admin', description: 'إنشاء وتنزيل نسخة احتياطية لقاعدة البيانات' },
-  { prefix: '/import-export', group: 'admin', description: 'استيراد وتصدير البيانات بملفات CSV وExcel' },
+  { prefix: '/backup', group: 'admin', description: 'نسخ احتياطي — ويب فقط' },
 ];
 
 const BOTTOM_TAB_ROUTES = new Set(['/', '/pos', '/products', '/sales', '/categories']);

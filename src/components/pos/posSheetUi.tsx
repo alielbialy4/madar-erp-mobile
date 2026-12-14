@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppIcon } from '@/components/ui/AppIcon';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { AppColors } from '@/constants/colors';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textLtr, textStart, appWritingDirection, appTextAlignStart } from '@/constants/layout';
@@ -16,7 +16,7 @@ export function usePosSheetStyles() {
 
 function createPosSheetStyles(c: AppColors) {
   return StyleSheet.create({
-    root: { gap: spacing.sm + 2, paddingBottom: spacing.xs },
+    root: { gap: spacing.md, paddingBottom: spacing.sm },
     sheetHeader: { gap: spacing.xs },
     sheetTitle: {
       ...textStart,
@@ -35,12 +35,14 @@ function createPosSheetStyles(c: AppColors) {
     totalHero: {
       ...flexRow,
       borderRadius: radius.surface,
-      backgroundColor: c.surfaceNavy,
+      backgroundColor: c.heroNavy,
       borderWidth: 1,
-      borderColor: c.surfaceNavyBorder,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + 2,
-      gap: spacing.sm,
+      borderColor: c.elevatedNavy,
+      borderStartWidth: 4,
+      borderStartColor: c.brandAccent,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.lg,
+      gap: spacing.md,
       alignItems: 'center',
       justifyContent: 'space-between',
     },
@@ -49,7 +51,7 @@ function createPosSheetStyles(c: AppColors) {
       fontSize: typography.controlLabel,
       fontFamily: fonts.medium,
       fontWeight: '600',
-      color: c.surfaceNavySecondaryFg,
+      color: c.iceSilver,
       writingDirection: appWritingDirection,
       textAlign: appTextAlignStart,
     },
@@ -57,7 +59,7 @@ function createPosSheetStyles(c: AppColors) {
       fontSize: typography.largeFinancial,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      color: c.surfaceNavyFg,
+      color: c.primaryForeground,
       letterSpacing: -0.4,
       fontVariant: ['tabular-nums'],
       ...textLtr,
@@ -65,11 +67,11 @@ function createPosSheetStyles(c: AppColors) {
     totalHeroHint: {
       fontSize: typography.metadata,
       fontFamily: fonts.regular,
-      color: c.surfaceNavyMutedFg,
+      color: c.iceSilver,
       writingDirection: appWritingDirection,
       textAlign: appTextAlignStart,
     },
-    section: { gap: spacing.xs + 2 },
+    section: { gap: spacing.sm },
     sectionLabel: {
       ...textStart,
       fontSize: typography.caption,
@@ -83,13 +85,13 @@ function createPosSheetStyles(c: AppColors) {
       borderRadius: radius.surface,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.borderSubtle,
-      padding: spacing.sm + 2,
-      gap: spacing.xs + 2,
+      padding: spacing.md,
+      gap: spacing.sm,
     },
     lineCard: {
       backgroundColor: c.surface,
       borderRadius: radius.md,
-      padding: spacing.sm + 2,
+      padding: spacing.md,
       gap: spacing.xs,
       borderWidth: 1,
       borderColor: c.borderSubtle,
@@ -112,36 +114,36 @@ function createPosSheetStyles(c: AppColors) {
     paymentCard: {
       flexGrow: 1,
       flexShrink: 1,
-      minWidth: 78,
-      maxWidth: 196,
-      paddingVertical: spacing.xs + 3,
+      minWidth: 92,
+      maxWidth: 180,
+      paddingVertical: spacing.sm,
       paddingHorizontal: spacing.sm,
       borderRadius: radius.md,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.borderSubtle,
       backgroundColor: c.surface,
       alignItems: 'flex-start',
       justifyContent: 'center',
       gap: 4,
-      minHeight: 54,
+      minHeight: 62,
     },
     paymentCardActive: {
       borderWidth: 1.5,
-      borderColor: c.primaryPressed,
-      backgroundColor: c.primary,
+      borderColor: c.accent,
+      backgroundColor: c.surface,
     },
     paymentCardTop: { ...flexRow, width: '100%', alignItems: 'center', justifyContent: 'space-between' },
     paymentCardLabel: {
       fontSize: typography.metadata,
       lineHeight: 15,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      color: c.textSecondary,
+      fontFamily: fonts.medium,
+      fontWeight: '600',
+      color: c.text,
       writingDirection: appWritingDirection,
       textAlign: appTextAlignStart,
       width: '100%',
     },
-    paymentCardLabelActive: { color: c.primaryForeground },
+    paymentCardLabelActive: { color: c.accent },
     walletBanner: {
       ...flexRow,
       alignItems: 'center',
@@ -220,7 +222,7 @@ export function PosTotalHero({ label, amount, hint }: { label: string; amount: s
         <Text style={s.totalHeroLabel}>{label}</Text>
         {hint ? <Text style={s.totalHeroHint}>{hint}</Text> : null}
       </View>
-      <Text numeric style={s.totalHeroValue}>{amount}</Text>
+      <Text style={s.totalHeroValue}>{amount}</Text>
     </View>
   );
 }
@@ -236,7 +238,7 @@ export function PosPaymentMethodGrid({
   options: {
     key: PaymentKey;
     label: string;
-    icon?: string;
+    icon?: React.ComponentProps<typeof MaterialIcons>['name'];
     brandTile?: { backgroundColor: string; textColor: string; title: string };
   }[];
   onChange: (key: PaymentKey) => void;
@@ -245,7 +247,6 @@ export function PosPaymentMethodGrid({
   const s = usePosSheetStyles();
   const { width } = useWindowDimensions();
   const compact = width < 600;
-  const wide = width >= 768;
 
   return (
     <View style={s.section}>
@@ -253,20 +254,8 @@ export function PosPaymentMethodGrid({
       <View style={s.paymentRow}>
         {options.map((opt, index) => {
           const active = value === opt.key;
-          const cardBasis = wide
-            ? options.length <= 2
-              ? '48%'
-              : options.length === 3
-                ? '31%'
-                : options.length === 4
-                  ? '23%'
-                  : '17%'
-            : compact
-              ? index < 2
-                ? '47%'
-                : '30%'
-              : '30%';
-          const fallbackIcons: Record<string, string> = {
+          const cardBasis = compact ? (index < 2 ? '47%' : '30%') : '30%';
+          const fallbackIcons: Record<string, React.ComponentProps<typeof MaterialIcons>['name']> = {
             electronic_wallet: 'account-balance-wallet',
             instapay: 'bolt',
           };
@@ -276,17 +265,10 @@ export function PosPaymentMethodGrid({
               key={opt.key}
               onPress={() => onChange(opt.key)}
               style={[s.paymentCard, { flexBasis: cardBasis }, active && s.paymentCardActive]}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
             >
               <View style={s.paymentCardTop}>
-                <AppIcon
-                  name={icon}
-                  size={19}
-                  color={active ? c.primaryForeground : c.textMuted}
-                  weight={active ? 'fill' : 'regular'}
-                />
-                {active ? <AppIcon name="check-circle" size={16} color={c.primaryForeground} weight="fill" /> : null}
+                <MaterialIcons name={icon} size={20} color={active ? c.accent : c.textMuted} />
+                {active ? <MaterialIcons name="check-circle" size={17} color={c.accent} /> : null}
               </View>
               <Text style={[s.paymentCardLabel, active && s.paymentCardLabelActive]} numberOfLines={2}>
                 {opt.label}
@@ -337,11 +319,10 @@ export function PosOrderTypeSegment({
                 gap: spacing.xs,
               }}
             >
-              <AppIcon
+              <MaterialIcons
                 name={seg.icon}
                 size={20}
                 color={active ? c.primary : c.textMuted}
-                weight={active ? 'duotone' : 'regular'}
               />
               <Text
                 style={{
@@ -387,7 +368,7 @@ export function PosCollapsibleSection({
           {!open && summary ? (
             <Text style={{ fontSize: typography.small, fontFamily: fonts.bold, color: c.primary }}>{summary}</Text>
           ) : null}
-          <AppIcon name={open ? 'expand-less' : 'expand-more'} size={20} color={c.textCaption} />
+          <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={22} color={c.textCaption} />
         </View>
       </Pressable>
       {open ? <View style={s.sectionCard}>{children}</View> : null}

@@ -118,7 +118,7 @@ export function KitchenPrintContent({ payload, paperWidth, fontSizePx }: Props) 
 }
 
 const styles = StyleSheet.create({
-  root: { backgroundColor: designColors.white, writingDirection: appContentDirection.writingDirection },
+  root: { backgroundColor: designColors.white, ...appContentDirection },
   store: { textAlign: 'center', color: designColors.black, marginBottom: 4 },
   invoiceBlock: { alignItems: 'center', marginVertical: 4 },
   invoiceLabel: { color: designColors.black, fontWeight: '700' },

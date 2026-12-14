@@ -38,6 +38,10 @@ function navigateFromMore(
     navigation.getParent?.()?.navigate('ProductsTab', { screen: action.screen, params: action.params });
     return;
   }
+  if (action.kind === 'sales') {
+    navigation.getParent?.()?.navigate('SalesTab', { screen: action.screen, params: action.params });
+    return;
+  }
   navigation.navigate(action.screen, action.params);
 }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { AppIcon } from '@/components/ui/AppIcon';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { HEADER_CHROME } from '@/constants/headerChrome';
@@ -9,50 +9,53 @@ import { radius } from '@/constants/spacing';
 
 type Props = {
   label: string;
-  icon: string;
+  icon: keyof typeof MaterialIcons.glyphMap;
   onPress: () => void;
   badge?: number;
   disabled?: boolean;
   selected?: boolean;
-  filled?: boolean;
 };
 
-export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selected, filled }: Props) {
+export function HeaderGhostIcon({ label, icon, onPress, badge, disabled, selected }: Props) {
   const c = useColors();
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(disabled), selected: Boolean(selected) }}
       style={({ pressed }) => [
         styles.btn,
         {
-          backgroundColor: selected
-            ? c.primary
-            : pressed
-              ? c.surfaceHeaderControlPressed
-              : filled
-                ? c.surfaceHeaderControlBg
-                : 'transparent',
-          borderColor: selected ? c.primary : filled ? c.surfaceHeaderBorder : 'transparent',
+          backgroundColor: pressed || selected ? c.surfaceMuted : 'transparent',
           opacity: disabled ? 0.45 : 1,
         },
       ]}
     >
-      <AppIcon
+      <MaterialIcons
         name={icon}
-        size={HEADER_CHROME.actionIconSize - 1}
-        color={selected ? c.primaryForeground : c.surfaceHeaderMuted}
-        weight={selected ? 'fill' : 'regular'}
+        size={HEADER_CHROME.actionIconSize}
+        color={selected ? c.primarySoftForeground : c.text}
       />
-      {badge ? (
-        <View style={[styles.badge, { backgroundColor: c.solidDanger, borderColor: c.surfaceHeader }]}>
-          <AppText numeric style={[styles.badgeText, { color: c.primaryForeground }]}>
-            {badge > 99 ? '99+' : badge}
+      {typeof badge === 'number' && badge > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.badge,
+            {
+              backgroundColor: c.brandAccent,
+              borderColor: c.surfaceHeader,
+            },
+          ]}
+        >
+          <AppText
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={[styles.badgeText, badge > 99 && styles.badgeTextCompact]}
+          >
+            {badge > 99 ? '99+' : String(badge)}
           </AppText>
         </View>
       ) : null}
@@ -64,23 +67,36 @@ const styles = StyleSheet.create({
   btn: {
     width: HEADER_CHROME.actionSize,
     height: HEADER_CHROME.actionSize,
-    borderRadius: radius.control,
-    borderWidth: 1,
+    borderRadius: HEADER_CHROME.actionRadius,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'visible',
   },
   badge: {
     position: 'absolute',
-    top: -2,
+    top: 0,
     end: -2,
-    minWidth: 16,
-    height: 16,
-    borderRadius: radius.pill,
+    width: 18,
+    height: 18,
+    borderRadius: 999,
     borderWidth: 1.5,
-    paddingHorizontal: 3,
+    paddingHorizontal: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fonts.bold, fontSize: 8.5, lineHeight: 10 },
+  badgeText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bold,
+    fontSize: 8.5,
+    lineHeight: 10,
+    writingDirection: 'ltr',
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    includeFontPadding: false,
+  },
+  badgeTextCompact: {
+    fontSize: 7.5,
+    lineHeight: 9,
+  },
 });

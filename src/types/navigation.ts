@@ -25,20 +25,18 @@ export type ProductsStackParamList = {
   ProductForm: { id?: number; mode?: 'product' | 'raw_material' };
   ProductFormRecipe: undefined;
   ProductFormModifiers: undefined;
-  ProductInsights: { id?: number; productId?: number; name?: string };
+  ProductInsights: { id: number; name?: string };
   Categories: undefined;
   CategoryDetail: { id: number; name?: string };
   CategoryForm: { id?: number };
   CategoriesReorder: undefined;
   ProductsReorder: undefined;
-  BarcodePrintInfo: { productId?: number } | undefined;
 };
 
 export type SalesStackParamList = {
   SalesHome: undefined;
   SaleDetail: { id: number; invoice?: string };
   PartialRefund: { saleId: number };
-  Refunds: { sale_id?: number } | undefined;
 };
 
 export type InventoryListPresetKey =
@@ -54,15 +52,22 @@ export type MoreStackParamList = {
   MoreHome: undefined;
   Customers: undefined;
   CustomerDetail: { id: number; name?: string; embedded?: boolean };
-  Refunds: { sale_id?: number } | undefined;
-  SaleDetail: { id: number; invoice?: string; embedded?: boolean; branchId?: string };
-  PartialRefund: { saleId: number };
+  Refunds: undefined;
   SalesByProduct: undefined;
   Layaway: undefined;
   Dining: undefined;
   DiningTableOrder: { tableId: string; tableName?: string };
   WaiterPos: undefined;
   DiningHallForm: { id?: string; name?: string };
+  DiningTableForm: {
+    hallId?: string;
+    tableId?: string;
+    name?: string;
+    number?: string | null;
+    capacity?: number;
+    shape?: string;
+    status?: string;
+  };
   Kitchen: undefined;
   KitchenOrder: { id: number };
   KitchenTicketPreview: { id: number };
@@ -74,17 +79,7 @@ export type MoreStackParamList = {
   Warehouses: undefined;
   WarehouseDetail: { id: string; name?: string };
   WarehouseForm: { id?: string };
-  ProductionOrders: undefined;
-  ProductionOrderDetail: { id: string };
-  ProductionOrderCreate: undefined;
-  InventoryList: {
-    preset: InventoryListPresetKey;
-    warehouse_id?: string;
-    warehouse_name?: string;
-    product_id?: string;
-    reference_type?: string;
-    reference_id?: string;
-  };
+  InventoryList: { preset: InventoryListPresetKey; warehouse_id?: string; warehouse_name?: string; product_id?: string };
   StockBalanceDetail: { product_id: number; warehouse_id?: string; product_name?: string };
   InventoryMovementDetail: { movement: Record<string, unknown> };
   StockAdjustmentsList: undefined;
@@ -100,7 +95,10 @@ export type MoreStackParamList = {
   ReorderRuleForm: { id?: number };
   RequisitionsList: undefined;
   RequisitionDetail: { id: string };
-  RequisitionCreate: { id?: string } | undefined;
+  RequisitionCreate: undefined;
+  ProductionOrders: undefined;
+  OrderingIncoming: undefined;
+  OrderingSettings: undefined;
   Purchases: undefined;
   PurchaseDetail: { id: number; embedded?: boolean };
   CreatePurchase: undefined;
@@ -117,10 +115,18 @@ export type MoreStackParamList = {
   Vaults: undefined;
   VaultTransactions: undefined;
   VaultTransactionDetail: { id: string };
-   ShiftManagement: undefined;
-   RegisterManagerDashboard: { shiftId?: string; branchId?: string } | undefined;
-   RegisterReconciliation: undefined;
-   RegisterSessionDetail: { id: string; branchId?: string };
+  ShiftManagement: undefined;
+  RegisterManagerDashboard: undefined;
+  RegisterReconciliation: undefined;
+  RegisterSessionDetail: { id: string };
+  Intelligence: undefined;
+  IntelligenceTargets: undefined;
+  SalesChannels: undefined;
+  ClientDiagnostics: undefined;
+  ClientDiagnosticDetail: { id: string };
+  ImportExport: undefined;
+  AdminCommissions: undefined;
+  StaffCommissions: undefined;
   Expenses: undefined;
   ExpenseCreate: undefined;
   ExpenseDetail: { id: number; embedded?: boolean };
@@ -146,28 +152,27 @@ export type MoreStackParamList = {
   PromotionForm: { id?: string };
   GiftCards: undefined;
   GiftCardDetail: { id: string };
-  Users: { initialTab?: 'employees' | 'users' } | undefined;
+  Users: undefined;
+  Employees: undefined;
+  EmployeeForm: { id?: number };
   AttendanceToday: undefined;
   AttendanceRecords: undefined;
   PayrollAdjustments: undefined;
   PayrollRuns: undefined;
   PayrollRunDetail: { id: string };
   PaymentsLedger: undefined;
-  FinancialAccounts: { initialTab?: string } | undefined;
+  FinancialAccounts: undefined;
   FinancialAccountDetail: { id: string; name?: string; embedded?: boolean };
-  UserForm: { id?: number; mode?: 'employee' | 'user' } | undefined;
+  UserForm: { id?: number };
   Roles: undefined;
   BranchesList: undefined;
   BranchDetail: { id: string };
-  BranchRegisters: { id: string; name?: string };
-  BranchMultiRegisterUpgrade: { id: string; name?: string };
-  MultiRegisterCutover: { id: string; name?: string };
   BranchForm: { id?: string };
-  OrderingIncoming: undefined;
-  OrderingSettings: undefined;
-  Commissions: { initialTab?: 'my' | 'team' } | undefined;
   BranchSettings: { id: string };
   BranchPosSettings: { id: string };
+  BranchRegisters: { branchId: string; branchName?: string };
+  BranchMultiRegisterUpgrade: { branchId: string; branchName?: string };
+  BranchMultiRegisterCutover: { branchId: string; branchName?: string };
   BranchPrintHub: { id: string };
   BranchPrintSettings: { id: string };
   BranchKitchenPrinters: { branchId: string };
@@ -175,29 +180,13 @@ export type MoreStackParamList = {
   TenantSettings: undefined;
   ActivityLogs: undefined;
   ActivityLogDetail: { id: number };
-  ClientDiagnostics: undefined;
   BackupInfo: undefined;
-  ImportExport: undefined;
-  SalesChannels: undefined;
-  Intelligence: undefined;
-  IntelligenceTargets: undefined;
-  BarcodePrintInfo: { productId?: number } | undefined;
-  ProductInsights: { id?: number; productId?: number; name?: string };
+  BarcodePrintInfo: undefined;
   Reports: undefined;
-  ReportsOverview: { initialFilters?: Record<string, string | number | boolean | undefined> } | undefined;
-  FinancialAccountsReport:
-    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
-    | undefined;
   ReportViewer: { reportId: ReportId; initialFilters?: Record<string, string | number | boolean | undefined> };
-  RawMaterialsReport:
-    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
-    | undefined;
-  RecipeReports:
-    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
-    | undefined;
-  LegacyReports:
-    | { initialTab?: string; initialFilters?: Record<string, string | number | boolean | undefined> }
-    | undefined;
+  RawMaterialsReport: undefined;
+  RecipeReports: undefined;
+  LegacyReports: undefined;
   Notifications: undefined;
   Settings: undefined;
   Profile: undefined;
@@ -208,7 +197,6 @@ export type MoreStackParamList = {
   PrintQueue: undefined;
   KitchenRouting: { branchId?: string } | undefined;
   KitchenRoutingForm: { branchId?: string; id?: string } | undefined;
-  MadarSignatureDesignLab: undefined;
   ParityModule: {
     title: string;
     webRoute: string;

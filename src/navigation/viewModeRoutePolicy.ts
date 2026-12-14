@@ -37,6 +37,10 @@ function applyNavPolicy(nav: SidebarNavAction, modes: ViewMode[]): void {
     );
     return;
   }
+  if (nav.kind === 'sales') {
+    // Sales stack is always branch-scoped for detail workflows.
+    return;
+  }
   if (nav.kind === 'more') {
     screenPolicies.set(policyKey('more', nav.screen), mergeModes(screenPolicies.get(policyKey('more', nav.screen)), modes));
   }
@@ -58,37 +62,25 @@ function walkMenu(items: SidebarMenuItem[]): void {
 /** Deep screens and branch-admin routes not represented as top-level sidebar links. */
 const MANUAL_MORE_POLICIES: Partial<Record<keyof MoreStackParamList, ViewMode[]>> = {
   BranchesList: ['global'],
-  BranchDetail: ['global', 'branch'],
-  BranchRegisters: ['global', 'branch'],
-  BranchMultiRegisterUpgrade: ['global', 'branch'],
-  MultiRegisterCutover: ['global', 'branch'],
+  BranchDetail: BOTH,
   BranchForm: ['global'],
-  Commissions: ['global', 'branch'],
-  OrderingIncoming: ['branch'],
-  OrderingSettings: ['global', 'branch'],
-  RegisterManagerDashboard: ['global', 'branch'],
-  RegisterReconciliation: ['global', 'branch'],
-  RegisterSessionDetail: ['global', 'branch'],
-  ClientDiagnostics: ['global', 'branch'],
-  BranchSettings: ['global', 'branch'],
-  BranchPosSettings: ['global', 'branch'],
-  BranchPrintHub: ['global', 'branch'],
-  BranchPrintSettings: ['global', 'branch'],
-  BranchKitchenPrinters: ['global', 'branch'],
-  BranchKitchenRouting: ['global', 'branch'],
-  TenantSettings: ['global', 'branch'],
+  BranchSettings: BOTH,
+  BranchPosSettings: BOTH,
+  BranchRegisters: BOTH,
+  BranchMultiRegisterUpgrade: BOTH,
+  BranchMultiRegisterCutover: BOTH,
+  BranchPrintHub: BOTH,
+  BranchPrintSettings: BOTH,
+  BranchKitchenPrinters: BOTH,
+  BranchKitchenRouting: BOTH,
+  TenantSettings: ['global'],
   BackupInfo: ['global'],
-  KitchenRouting: ['global', 'branch'],
-  KitchenRoutingForm: ['global', 'branch'],
-  Refunds: ['branch'],
-  SaleDetail: ['branch'],
-  PartialRefund: ['branch'],
-  SalesByProduct: ['branch'],
-  Layaway: ['branch'],
-  AttendanceToday: ['branch'],
+  KitchenRouting: BOTH,
+  KitchenRoutingForm: BOTH,
   Dining: ['branch'],
   DiningTableOrder: ['branch'],
   DiningHallForm: ['branch'],
+  DiningTableForm: ['branch'],
   WaiterPos: ['branch'],
   Kitchen: ['branch'],
   KitchenOrder: ['branch'],
@@ -97,8 +89,6 @@ const MANUAL_MORE_POLICIES: Partial<Record<keyof MoreStackParamList, ViewMode[]>
   KitchenStationForm: ['branch'],
   KitchenPrintJobs: ['branch'],
   BarcodePrintInfo: ['branch'],
-  ProductionOrderCreate: ['global', 'branch'],
-  ProductionOrderDetail: ['global', 'branch'],
 };
 
 const MANUAL_POS_POLICIES: Partial<Record<keyof POSStackParamList, ViewMode[]>> = {

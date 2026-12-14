@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useRef, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ProductFormState } from '@/hooks/useProductForm';
 
 export type ProductFormSectionKey =
@@ -16,54 +16,50 @@ export type ProductFormValidationError = {
   sectionKey: ProductFormSectionKey;
 };
 
-export class ProductFormStore {
-  private readonly order: symbol[] = [];
-  private readonly forms = new Map<symbol, ProductFormState>();
-  private readonly listeners = new Set<() => void>();
+type RegistryValue = {
+  registerForm: (id: symbol, form: ProductFormState) => void;
+  unregisterForm: (id: symbol) => void;
+};
 
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  getSnapshot = () => {
-    const activeId = this.order[this.order.length - 1];
-    return activeId == null ? null : (this.forms.get(activeId) ?? null);
-  };
-
-  registerForm = (id: symbol, form: ProductFormState) => {
-    if (!this.forms.has(id)) this.order.push(id);
-    if (this.forms.get(id) === form) return;
-    this.forms.set(id, form);
-    this.notify();
-  };
-
-  unregisterForm = (id: symbol) => {
-    if (!this.forms.delete(id)) return;
-    const index = this.order.indexOf(id);
-    if (index !== -1) this.order.splice(index, 1);
-    this.notify();
-  };
-
-  private notify() {
-    this.listeners.forEach((listener) => listener());
-  }
-}
-
-const ProductFormContext = createContext<ProductFormStore | null>(null);
+const ProductFormStateContext = createContext<ProductFormState | null>(null);
+const ProductFormRegistryContext = createContext<RegistryValue | null>(null);
 
 export function ProductFormProvider({ children }: { children: React.ReactNode }) {
-  const [store] = useState(() => new ProductFormStore());
+  const orderRef = useRef<symbol[]>([]);
+  const formsRef = useRef<Map<symbol, ProductFormState>>(new Map());
+  const [, bump] = useState(0);
 
-  return <ProductFormContext.Provider value={store}>{children}</ProductFormContext.Provider>;
+  const registerForm = useCallback((id: symbol, form: ProductFormState) => {
+    const prev = formsRef.current.get(id);
+    if (prev === form && formsRef.current.has(id)) return;
+    if (!formsRef.current.has(id)) orderRef.current.push(id);
+    formsRef.current.set(id, form);
+    bump((n) => n + 1);
+  }, []);
+
+  const unregisterForm = useCallback((id: symbol) => {
+    formsRef.current.delete(id);
+    orderRef.current = orderRef.current.filter((x) => x !== id);
+    bump((n) => n + 1);
+  }, []);
+
+  const activeId = orderRef.current[orderRef.current.length - 1];
+  const form = activeId != null ? (formsRef.current.get(activeId) ?? null) : null;
+
+  const registry = useMemo(
+    () => ({ registerForm, unregisterForm }),
+    [registerForm, unregisterForm],
+  );
+
+  return (
+    <ProductFormRegistryContext.Provider value={registry}>
+      <ProductFormStateContext.Provider value={form}>{children}</ProductFormStateContext.Provider>
+    </ProductFormRegistryContext.Provider>
+  );
 }
 
 export function useProductFormContext(): ProductFormState {
-  const ctx = useContext(ProductFormContext);
-  if (!ctx) {
-    throw new Error('لا يوجد نموذج منتج نشط — افتح نموذج المنتج أولاً');
-  }
-  const form = useSyncExternalStore(ctx.subscribe, ctx.getSnapshot, ctx.getSnapshot);
+  const form = useContext(ProductFormStateContext);
   if (!form) {
     throw new Error('لا يوجد نموذج منتج نشط — افتح نموذج المنتج أولاً');
   }
@@ -71,25 +67,21 @@ export function useProductFormContext(): ProductFormState {
 }
 
 export function useOptionalProductFormContext(): ProductFormState | null {
-  const ctx = useContext(ProductFormContext);
-  return useSyncExternalStore(ctx?.subscribe ?? emptySubscribe, ctx?.getSnapshot ?? emptySnapshot, ctx?.getSnapshot ?? emptySnapshot);
+  return useContext(ProductFormStateContext);
 }
 
-const emptySubscribe = () => () => {};
-const emptySnapshot = () => null;
-
 export function useRegisterProductForm(form: ProductFormState) {
-  const ctx = useContext(ProductFormContext);
+  const registry = useContext(ProductFormRegistryContext);
   const idRef = useRef(Symbol('product-form'));
 
   React.useEffect(() => {
-    if (!ctx) return;
+    if (!registry) return;
     const id = idRef.current;
-    return () => ctx.unregisterForm(id);
-  }, [ctx]);
+    return () => registry.unregisterForm(id);
+  }, [registry]);
 
   React.useEffect(() => {
-    if (!ctx) return;
-    ctx.registerForm(idRef.current, form);
-  }, [ctx, form]);
+    if (!registry) return;
+    registry.registerForm(idRef.current, form);
+  }, [registry, form]);
 }

@@ -40,6 +40,33 @@ export function preferShiftNetSalesActivity(t: ShiftTotalsCanonicalSource): stri
   return firstDefined(t.shift_net_sales_activity, t.net_revenue);
 }
 
+export function resolveShiftOpeningCash(input: {
+  multiRegister?: boolean;
+  shiftStartingCash?: string | number | null;
+  effectiveOpeningCash?: string | number | null;
+  previewStartingCash?: string | number | null;
+  branchOpening?: string | number | null;
+  sessions?: Array<{ opening_cash?: string | number | null }>;
+}): string {
+  if (input.multiRegister) {
+    if (input.branchOpening != null && input.branchOpening !== '') {
+      return String(input.branchOpening);
+    }
+    if (input.effectiveOpeningCash != null && input.effectiveOpeningCash !== '') {
+      return String(input.effectiveOpeningCash);
+    }
+    if (input.sessions && input.sessions.length > 0) {
+      const sum = input.sessions.reduce((acc, s) => acc + Number(s.opening_cash ?? 0), 0);
+      return sum.toFixed(4);
+    }
+  }
+  return firstDefined(
+    input.effectiveOpeningCash,
+    input.shiftStartingCash,
+    input.previewStartingCash,
+  );
+}
+
 /** Enrich API/legacy totals so UI can read canonical keys first. */
 export function withCanonicalShiftTotals<T extends ShiftTotalsCanonicalSource>(totals: T): T & {
   shift_total_refunds: string;

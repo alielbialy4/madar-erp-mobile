@@ -8,7 +8,6 @@ import {
   type PosDiningTableSelection,
 } from '@/utils/posDining';
 import {
-  getTableOrderConflictGeneration,
   getTableOrderConflictSale,
   isTableOrderConflictError,
   normalizeApiError,
@@ -43,22 +42,15 @@ export type SyncTableDraftParams = {
   }) => void;
 };
 
-export type SyncTableDraftResult =
-  | { ok: true; activeOrderId?: number | string | null }
-  | { ok: false; message: string };
-
-function extractResponseGeneration(response: unknown): number | null {
-  const raw = (response as { table_draft_generation?: unknown } | null)?.table_draft_generation;
-  return typeof raw === 'number' && Number.isFinite(raw) ? Math.trunc(raw) : null;
-}
+export type SyncTableDraftResult = { ok: true } | { ok: false; message: string };
 
 /** Explicit draft sync before checkout/settle — mirrors front syncCurrentTableReservations. */
 export async function syncPosTableDraftBeforeCheckout(
   params: SyncTableDraftParams,
 ): Promise<SyncTableDraftResult> {
   const { table } = params;
-  if (!table.id) return { ok: true, activeOrderId: table.activeOrderId ?? null };
-  if (params.cart.length === 0 && !table.activeOrderId) return { ok: true, activeOrderId: null };
+  if (!table.id) return { ok: true };
+  if (params.cart.length === 0 && !table.activeOrderId) return { ok: true };
 
   const payload = buildTableOrderDraftPayload({
     cart: params.cart,
@@ -79,55 +71,48 @@ export async function syncPosTableDraftBeforeCheckout(
   try {
     const response = await diningAPI.syncOrderDraft(table.id, payload);
     const data = response.data as Record<string, unknown> | undefined;
-    const draftGen = extractResponseGeneration(response);
+    const responseRoot = response as unknown as Record<string, unknown>;
     if (data) {
-      const meta = saleMetaFromServer(data, draftGen);
-      params.updateTableMeta(meta);
-      return { ok: true, activeOrderId: meta.activeOrderId ?? (data.id as number | string | null) };
+      params.updateTableMeta({
+        activeOrderId: data.id as number | string | null,
+        ...saleMetaFromServer({
+          ...data,
+          table_draft_generation:
+            responseRoot.table_draft_generation ?? data.table_draft_generation,
+        }),
+      });
     }
-    if (draftGen !== null) {
-      params.updateTableMeta({ draftGeneration: draftGen });
-    }
-    return { ok: true, activeOrderId: table.activeOrderId ?? null };
+    return { ok: true };
   } catch (err) {
     if (isTableOrderConflictError(err)) {
       const sale = getTableOrderConflictSale(err);
-      const conflictGen = getTableOrderConflictGeneration(err);
-      if (sale || conflictGen !== null) {
-        if (sale) {
-          params.restoreCartContext(cartContextFromSale(sale));
-        }
-        const meta = saleMetaFromServer(sale, conflictGen);
-        params.updateTableMeta(meta);
-        const retryOrderId =
-          sale?.id != null && Number.isFinite(Number(sale.id)) ? Math.trunc(Number(sale.id)) : null;
-        const retryPayload: import('@/api/dining').TableOrderDraftPayload = {
+      if (sale) {
+        params.restoreCartContext(cartContextFromSale(sale));
+        params.updateTableMeta({
+          activeOrderId: sale.id as number | string | null,
+          ...saleMetaFromServer(sale),
+        });
+        const conflictMeta = saleMetaFromServer(sale);
+        const retryPayload = {
           ...payload,
-          expected_order_id: retryOrderId,
-          expected_table_generation: conflictGen ?? payload.expected_table_generation ?? null,
-          expected_cart_revision:
-            retryOrderId != null && meta.cartRevision != null ? meta.cartRevision : null,
+          expected_order_id: conflictMeta.activeOrderId ?? payload.expected_order_id ?? null,
+          expected_table_generation:
+            conflictMeta.draftGeneration ?? payload.expected_table_generation ?? null,
           expected_sale_updated_at:
-            retryOrderId != null && typeof sale?.updated_at === 'string'
-              ? sale.updated_at
-              : null,
+            conflictMeta.saleUpdatedAt ??
+            (typeof sale.updated_at === 'string' ? sale.updated_at : table.saleUpdatedAt ?? null),
+          expected_cart_revision: conflictMeta.cartRevision ?? payload.expected_cart_revision ?? null,
         };
         try {
           const retry = await diningAPI.syncOrderDraft(table.id, retryPayload);
           const retryData = retry.data as Record<string, unknown> | undefined;
-          const retryGen = extractResponseGeneration(retry);
           if (retryData) {
-            const nextMeta = saleMetaFromServer(retryData, retryGen);
-            params.updateTableMeta(nextMeta);
-            return {
-              ok: true,
-              activeOrderId: nextMeta.activeOrderId ?? (retryData.id as number | string | null),
-            };
+            params.updateTableMeta({
+              activeOrderId: retryData.id as number | string | null,
+              ...saleMetaFromServer(retryData),
+            });
           }
-          if (retryGen !== null) {
-            params.updateTableMeta({ draftGeneration: retryGen });
-          }
-          return { ok: true, activeOrderId: retryOrderId };
+          return { ok: true };
         } catch (retryErr) {
           return { ok: false, message: normalizeApiError(retryErr).message };
         }

@@ -1,10 +1,4 @@
-import { apiClient } from './client';
-import {
-  appendPickedDocumentToFormData,
-  downloadApiFileToDevice,
-  type PickedImportDocument,
-  type SavedFileResult,
-} from '@/utils/fileTransfer';
+import { apiClient, get, post } from './client';
 
 export type ImportExportOperation = {
   id: string;
@@ -42,43 +36,9 @@ export type ImportExportModuleInfo = {
 const base = '/import-export';
 
 export const importExportAPI = {
-  modules: () =>
-    apiClient.get<{ data: ImportExportModuleInfo[] }>(`${base}/modules`).then((r) => r.data),
-  jobs: (params?: Record<string, string>) =>
-    apiClient.get<{ data: ImportExportOperation[] }>(`${base}/jobs`, { params }).then((r) => r.data),
-  job: (id: string) =>
-    apiClient.get<{ data: ImportExportOperation }>(`${base}/jobs/${id}`).then((r) => r.data),
-  downloadTemplateToDevice: (
-    moduleKey: string,
-    format: 'csv' | 'xlsx' = 'csv',
-  ): Promise<SavedFileResult> =>
-    downloadApiFileToDevice(
-      `${base}/modules/${encodeURIComponent(moduleKey)}/template`,
-      `${moduleKey}_template.${format}`,
-      { params: { format }, dialogTitle: `${moduleKey}_template.${format}` },
-    ),
-  uploadDocument: (moduleKey: string, doc: PickedImportDocument, mode: string) => {
-    const fd = new FormData();
-    appendPickedDocumentToFormData(fd, 'file', doc);
-    fd.append('mode', mode);
-    return apiClient
-      .post<{ data: ImportExportOperation }>(`${base}/modules/${encodeURIComponent(moduleKey)}/upload`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      .then((r) => r.data);
-  },
-  processPreviewChunk: (id: string) =>
-    apiClient
-      .post<{ data: ImportExportOperation }>(`${base}/jobs/${encodeURIComponent(id)}/process-preview-chunk`)
-      .then((r) => r.data),
-  confirm: (id: string) =>
-    apiClient
-      .post<{ data: ImportExportOperation }>(`${base}/jobs/${encodeURIComponent(id)}/confirm`)
-      .then((r) => r.data),
-  processNextChunk: (id: string) =>
-    apiClient
-      .post<{ data: ImportExportOperation }>(`${base}/jobs/${encodeURIComponent(id)}/process-next-chunk`)
-      .then((r) => r.data),
+  modules: () => get<{ modules?: ImportExportModuleInfo[] } | ImportExportModuleInfo[]>(`${base}/modules`),
+  jobs: (params?: Record<string, string>) => get(`${base}/jobs`, params),
+  job: (id: string) => get<ImportExportOperation>(`${base}/jobs/${id}`),
   startExport: (
     moduleKey: string,
     body: {
@@ -87,27 +47,44 @@ export const importExportAPI = {
       filters?: Record<string, unknown>;
       selected_ids?: Array<string | number>;
     },
-  ) =>
-    apiClient
-      .post<{ data: ImportExportOperation }>(`${base}/modules/${encodeURIComponent(moduleKey)}/export`, body)
-      .then((r) => r.data),
-  downloadResultToDevice: (id: string, fallbackFilename: string): Promise<SavedFileResult> =>
-    downloadApiFileToDevice(
-      `${base}/jobs/${encodeURIComponent(id)}/download`,
-      fallbackFilename,
-      { dialogTitle: fallbackFilename },
-    ),
-  downloadErrorsToDevice: (id: string, moduleKey: string): Promise<SavedFileResult> =>
-    downloadApiFileToDevice(
-      `${base}/jobs/${encodeURIComponent(id)}/errors`,
-      `${moduleKey}_errors_${id.slice(0, 8)}.csv`,
-      { dialogTitle: `${moduleKey}_errors.csv` },
-    ),
+  ) => post<ImportExportOperation>(`${base}/modules/${moduleKey}/export`, body),
+  processNextChunk: (id: string) => post<ImportExportOperation>(`${base}/jobs/${id}/process-next-chunk`),
+  processPreviewChunk: (id: string) => post<ImportExportOperation>(`${base}/jobs/${id}/process-preview-chunk`),
+  confirm: (id: string) => post<ImportExportOperation>(`${base}/jobs/${id}/confirm`),
+  upload: async (moduleKey: string, formData: FormData) => {
+    const response = await apiClient.post(`${base}/modules/${moduleKey}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+  downloadResultBlob: async (id: string) => {
+    const response = await apiClient.get(`${base}/jobs/${id}/download`, {
+      responseType: 'blob',
+      headers: { Accept: '*/*' },
+    });
+    return response.data as Blob;
+  },
+  downloadErrorsBlob: async (id: string) => {
+    const response = await apiClient.get(`${base}/jobs/${id}/errors`, {
+      responseType: 'blob',
+      headers: { Accept: '*/*' },
+    });
+    return response.data as Blob;
+  },
+  downloadTemplateBlob: async (moduleKey: string, format: 'csv' | 'xlsx' = 'csv') => {
+    const response = await apiClient.get(`${base}/modules/${moduleKey}/template`, {
+      params: { format },
+      responseType: 'blob',
+      headers: { Accept: '*/*' },
+    });
+    return response.data as Blob;
+  },
 };
 
+/** Sequential chunk loop — never parallel. Safe to resume after interruption. */
 export async function runImportExportChunkLoop(
   start: ImportExportOperation,
-  process: (id: string) => Promise<{ data: ImportExportOperation }>,
+  process: (id: string) => Promise<ImportExportOperation>,
   onProgress?: (op: ImportExportOperation) => void,
   maxRetries = 3,
 ): Promise<ImportExportOperation> {
@@ -117,8 +94,7 @@ export async function runImportExportChunkLoop(
     let lastErr: unknown;
     while (attempt < maxRetries) {
       try {
-        const res = await process(op.id);
-        op = res.data;
+        op = await process(op.id);
         onProgress?.(op);
         if (op.already_processing) {
           await new Promise((r) => setTimeout(r, 800));
@@ -127,9 +103,8 @@ export async function runImportExportChunkLoop(
         break;
       } catch (e) {
         lastErr = e;
-        const delayMs = 500 * (attempt + 1);
         attempt += 1;
-        await new Promise((r) => setTimeout(r, delayMs));
+        await new Promise((r) => setTimeout(r, 500 * attempt));
       }
     }
     if (lastErr) throw lastErr;

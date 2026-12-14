@@ -13,10 +13,10 @@ export type PosDiningTableSelection = {
   invoiceNumber?: string | null;
   /** ISO timestamp from last successful server sync (optimistic locking). */
   saleUpdatedAt?: string | null;
-  /** Monotonic table draft generation from Backend `table_draft_generation` / `draft_generation`. */
-  draftGeneration?: number | null;
-  /** Monotonic sale cart revision from Backend `sale.cart_revision`. */
+  /** Server cart revision for draft/settle concurrency fences. */
   cartRevision?: number | null;
+  /** Server table generation fence after empty-cart clear. */
+  draftGeneration?: number | null;
 };
 
 export type BuildTableDraftInput = {
@@ -57,12 +57,6 @@ export function saleToCartLines(sale: Record<string, unknown> | null | undefined
       ? { ...group, options: group.options.map((option) => ({ ...option, option_price: 0 })) }
       : group);
 
-    const productUnits = Array.isArray(product?.units) ? (product.units as Record<string, unknown>[]) : [];
-    const matchedUnit = item.unit_id != null
-      ? productUnits.find((u) => Number(u.id) === Number(item.unit_id))
-      : undefined;
-    const itemUnit = item.unit as Record<string, unknown> | undefined;
-
     const line: CartLine = {
       product_id: Number(item.product_id),
       product_name: String(product?.name ?? ''),
@@ -72,14 +66,8 @@ export function saleToCartLines(sale: Record<string, unknown> | null | undefined
       unit_price: Math.max(0, Number(item.unit_price ?? 0) - optionExtras),
       discount: Number(item.discount ?? 0),
       unit_id: item.unit_id != null ? Number(item.unit_id) : null,
-      unit_name: itemUnit?.name != null
-        ? String(itemUnit.name)
-        : matchedUnit?.name != null
-          ? String(matchedUnit.name)
-          : null,
       variant_id: item.variant_id != null ? String(item.variant_id) : null,
       variant_name: variant?.name != null ? String(variant.name) : null,
-      notes: typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined,
       selected_options: normalizedOptions,
     };
 
@@ -126,10 +114,18 @@ export function saleItemsFromCart(cart: CartLine[]): SalePayload['items'] {
   return cart.map((line) => ({
     product_id: line.product_id,
     quantity: line.quantity,
+    // Backend asserts client unit_price ≈ catalog+options inclusive price.
     unit_price: lineUnitPriceWithOptions(line),
     discount: line.discount,
     unit_id: line.unit_id ?? null,
     variant_id: line.variant_id ?? null,
+    notes: line.notes?.trim() ? line.notes.trim() : null,
+    client_cart_line_id: cartLineUid(line),
+    kitchen_route_type: line.kitchen_route_type ?? null,
+    kitchen_printer_id: line.kitchen_route_type === 'printer' ? line.kitchen_printer_id ?? null : null,
+    kitchen_station_id: line.kitchen_route_type === 'screen' ? line.kitchen_station_id ?? null : null,
+    kitchen_printed_quantity: line.kitchen_printed_quantity ?? 0,
+    kitchen_printed_at: line.kitchen_print_last_at ?? null,
     selected_options: line.selected_options?.map((group) => ({
       product_option_group_id: group.product_option_group_id,
       option_ids: group.options.map((option) => option.product_option_id),
@@ -139,40 +135,32 @@ export function saleItemsFromCart(cart: CartLine[]): SalePayload['items'] {
 
 export function buildTableOrderDraftPayload(input: BuildTableDraftInput): TableOrderDraftPayload {
   const allowDiscount = input.allowDiscount !== false;
-  const rawOrderId = input.table.activeOrderId;
-  const resolvedOrderId =
-    rawOrderId != null && Number.isFinite(Number(rawOrderId)) && Number(rawOrderId) > 0
-      ? Math.trunc(Number(rawOrderId))
-      : null;
-  const expectedTableGeneration =
-    typeof input.table.draftGeneration === 'number' && Number.isFinite(input.table.draftGeneration)
-      ? Math.trunc(input.table.draftGeneration)
-      : null;
-  const expectedCartRevision =
-    resolvedOrderId != null &&
-    typeof input.table.cartRevision === 'number' &&
-    Number.isFinite(input.table.cartRevision)
-      ? Math.trunc(input.table.cartRevision)
-      : null;
+  const hasOrder = Boolean(input.table.activeOrderId);
   return {
     price_defining_options_version: 1,
-    expected_order_id: resolvedOrderId,
-    expected_table_generation: expectedTableGeneration,
-    expected_cart_revision: expectedCartRevision,
-    expected_sale_updated_at: resolvedOrderId != null ? input.table.saleUpdatedAt ?? null : null,
+    expected_order_id: input.table.activeOrderId ?? null,
+    expected_table_generation: input.table.draftGeneration ?? null,
+    expected_sale_updated_at: hasOrder ? input.table.saleUpdatedAt ?? null : null,
+    expected_cart_revision: hasOrder ? input.table.cartRevision ?? null : null,
     items: input.cart.map((line) => ({
       product_id: line.product_id,
       quantity: line.quantity,
       unit_id: line.unit_id ?? null,
+      // Inclusive unit price (web cart stores options in unit_price; mobile recomposes).
       unit_price: lineUnitPriceWithOptions(line),
       discount: allowDiscount ? line.discount || 0 : 0,
       variant_id: line.variant_id ?? null,
-      notes: line.notes?.trim() ? line.notes.trim() : undefined,
       selected_options: line.selected_options?.map((group) => ({
         product_option_group_id: group.product_option_group_id,
         option_ids: group.options.map((option) => option.product_option_id),
       })),
+      notes: line.notes?.trim() ? line.notes.trim() : null,
       client_cart_line_id: cartLineUid(line),
+      kitchen_route_type: line.kitchen_route_type ?? null,
+      kitchen_printer_id: line.kitchen_route_type === 'printer' ? line.kitchen_printer_id ?? null : null,
+      kitchen_station_id: line.kitchen_route_type === 'screen' ? line.kitchen_station_id ?? null : null,
+      kitchen_printed_quantity: line.kitchen_printed_quantity ?? 0,
+      kitchen_printed_at: line.kitchen_print_last_at ?? null,
     })),
     subtotal: input.subtotal,
     tax: input.tax,
@@ -218,28 +206,18 @@ export function cartContextFromSale(sale: Record<string, unknown>): {
   };
 }
 
-export function saleMetaFromServer(
-  sale: Record<string, unknown> | null | undefined,
-  tableDraftGeneration?: number | null,
-): Partial<PosDiningTableSelection> {
-  const draftGenPatch =
-    typeof tableDraftGeneration === 'number' && Number.isFinite(tableDraftGeneration)
-      ? { draftGeneration: Math.trunc(tableDraftGeneration) }
-      : {};
-  if (!sale) return draftGenPatch;
-  const rawRevision = sale.cart_revision;
-  const cartRevision =
-    typeof rawRevision === 'number' && Number.isFinite(rawRevision)
-      ? Math.trunc(rawRevision)
-      : rawRevision != null && Number.isFinite(Number(rawRevision))
-        ? Math.trunc(Number(rawRevision))
-        : null;
+export function saleMetaFromServer(sale: Record<string, unknown> | null | undefined): Partial<PosDiningTableSelection> {
+  if (!sale) return {};
+  const revisionRaw = sale.cart_revision;
+  const revision = typeof revisionRaw === 'number' ? revisionRaw : Number(revisionRaw);
+  const generationRaw = sale.table_draft_generation ?? sale.table_generation ?? sale.draft_generation;
+  const generation = typeof generationRaw === 'number' ? generationRaw : Number(generationRaw);
   return {
     activeOrderId: sale.id as number | string | null,
     printSequence: (sale.print_sequence as number | string | null) ?? null,
     invoiceNumber: sale.invoice_number != null ? String(sale.invoice_number) : null,
     saleUpdatedAt: typeof sale.updated_at === 'string' ? sale.updated_at : null,
-    cartRevision,
-    ...draftGenPatch,
+    cartRevision: Number.isFinite(revision) ? Math.trunc(revision) : null,
+    draftGeneration: Number.isFinite(generation) ? Math.trunc(generation) : null,
   };
 }

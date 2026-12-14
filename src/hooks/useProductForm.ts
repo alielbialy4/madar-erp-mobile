@@ -17,11 +17,9 @@ import {
   validateOptionGroups,
 } from '@/components/products/productFormUtils';
 import { extractArray, extractData } from '@/utils/data';
-import { normalizeYmd } from '@/utils/dateLocal';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
-import { buildRawMaterialSpecs } from '@/utils/productRawMaterialSpecs';
-import { isValidOptionalUnitSellingPrice } from '@/utils/productUnitPrice';
 import type {
   Category,
   InventoryMode,
@@ -40,26 +38,10 @@ type Options = {
   initialRawMaterial?: boolean;
 };
 
-function mapApiFieldToSection(validation?: Record<string, string[] | string>): ProductFormSectionKey {
-  if (!validation) return 'basics';
-  const keys = Object.keys(validation);
-  if (keys.some((k) => k.startsWith('option_groups'))) return 'modifiers';
-  if (keys.some((k) => k.startsWith('recipes'))) return 'recipe';
-  if (keys.some((k) => ['selling_price', 'cost_price', 'is_promotional', 'promotional_price', 'promotional_start_date', 'promotional_end_date'].includes(k))) {
-    return 'pricing';
-  }
-  if (keys.some((k) => k.startsWith('units') || k.startsWith('opening_stock') || ['min_stock_alert', 'inventory_mode', 'track_inventory', 'track_expiry', 'track_batch', 'storage_type', 'preferred_supplier_id', 'default_warehouse_id', 'default_shelf_life_days'].includes(k) || k.startsWith('specs'))) {
-    return 'inventory';
-  }
-  if (keys.some((k) => ['description'].includes(k))) return 'extra';
-  return 'basics';
-}
-
 export function useProductForm({ id, initialRawMaterial }: Options) {
   const isEdit = Boolean(id);
   const [rawMaterialMode, setRawMaterialMode] = useState(initialRawMaterial ?? false);
-  const [loadedProductId, setLoadedProductId] = useState<number | null>(null);
-  const loading = isEdit && loadedProductId !== id;
+  const [loading, setLoading] = useState(isEdit);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [sectionError, setSectionError] = useState<string | null>(null);
@@ -72,7 +54,6 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [brand, setBrand] = useState('');
   const [barcodes, setBarcodes] = useState<string[]>(['']);
   const [costPrice, setCostPrice] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
@@ -91,7 +72,6 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
   const [specBrand, setSpecBrand] = useState('');
   const [specGrade, setSpecGrade] = useState('');
   const [specOrigin, setSpecOrigin] = useState('');
-  const [existingSpecs, setExistingSpecs] = useState<unknown>({});
   const [productionDate, setProductionDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [shelfLifeMonths, setShelfLifeMonths] = useState('');
@@ -117,7 +97,6 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     }
   }, []);
   const [recipes, setRecipes] = useState<ProductRecipeInput[]>([]);
-  const [recipesHydrated, setRecipesHydrated] = useState(!isEdit);
   const [productVariants, setProductVariants] = useState<Product['variants']>([]);
   const [recipeCostPreview, setRecipeCostPreview] = useState<number | null>(null);
 
@@ -198,7 +177,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       setIsRecipeIngredient(defaults.isRecipeIngredient);
       setMinStockAlert(defaults.minStockAlert);
       if (role === 'service') setOpeningStock([]);
-      if (role === 'raw_material' || role === 'packaging_material') setRawMaterialMode(true);
+      if (isRawMaterialRole(role)) setRawMaterialMode(true);
     },
     [],
   );
@@ -228,57 +207,60 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
   );
 
   useEffect(() => {
+    if (!rawMaterialMode) return;
+    setInventoryModeState('stock_product');
+    setTrackInventory(true);
+    setSellingPrice('0');
+    setFeatured(false);
+    setIsPromotional(false);
+    setIsSellable(false);
+    setIsPurchasable(true);
+    setIsRecipeIngredient(true);
+  }, [rawMaterialMode]);
+
+  useEffect(() => {
     categoriesAPI.getAll({ per_page: 200 }).then((res) => setCategories(extractArray<Category>(res))).catch(() => {});
-    warehousesAPI.list({ status: 'active', active_only: 1, per_page: 100 }).then((res) => {
+    warehousesAPI.list({ active_only: true }).then((res) => {
       setWarehouses(extractArray<{ id: string; name: string }>(res).map((w) => ({ id: String(w.id), name: String(w.name) })));
     }).catch(() => {});
-    suppliersAPI.getAll({ per_page: 200 }).then((res) => {
+    suppliersAPI.getAll({ per_page: 200, active_only: true }).then((res) => {
       setSuppliers(extractArray<{ id: number; name: string }>(res).map((s) => ({ id: Number(s.id), name: String(s.name) })));
     }).catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!id) return;
-    let active = true;
-    setRecipesHydrated(false);
+    setLoading(true);
     productsAPI
-      .getById(id, { include: 'recipes' })
+      .getById(id)
       .then((res) => {
-        if (!active) return;
         const p = extractData<Product>(res);
         if (!p) return;
         const loadedRole = (p.product_role ?? 'sellable_product') as ProductRole;
-        const isPureRawRole = loadedRole === 'raw_material' || loadedRole === 'packaging_material';
-        const isUnsellableSemi =
-          loadedRole === 'semi_finished' &&
-          !Boolean(p.is_sellable) &&
-          !(Array.isArray(p.option_groups) && p.option_groups.length > 0);
-        const loadedIsRaw = isPureRawRole || isUnsellableSemi;
-        setRawMaterialMode(loadedIsRaw);
-        setProductRole(loadedRole);
-        setIsSellable(p.is_sellable ?? (loadedRole !== 'service' && !isPureRawRole));
-        setIsPurchasable(p.is_purchasable ?? !isPureRawRole);
-        setIsRecipeIngredient(p.is_recipe_ingredient ?? isRawMaterialRole(loadedRole));
+        const loadedIsRaw = isRawMaterialRole(loadedRole);
+        setRawMaterialMode((prev) => prev || loadedIsRaw);
+        setProductRole(loadedIsRaw ? loadedRole : loadedRole === 'service' ? 'service' : loadedRole);
+        setIsSellable(p.is_sellable ?? (loadedRole !== 'service' && !loadedIsRaw));
+        setIsPurchasable(p.is_purchasable ?? !loadedIsRaw);
+        setIsRecipeIngredient(p.is_recipe_ingredient ?? loadedIsRaw);
         setName(p.name);
         setDescription(p.description ?? '');
-        setCategoryId(p.category_id != null ? String(p.category_id) : null);
-        setBrand(p.brand != null ? String(p.brand) : '');
+        setCategoryId(loadedIsRaw ? null : p.category_id ? String(p.category_id) : null);
         const specs = p.specs && typeof p.specs === 'object' ? (p.specs as Record<string, unknown>) : {};
-        setExistingSpecs(specs);
         setTrackBatch(Boolean(p.track_batch));
         setStorageType(p.storage_type ? String(p.storage_type) : null);
         setPreferredSupplierId(p.preferred_supplier_id != null ? String(p.preferred_supplier_id) : null);
         setDefaultWarehouseId(p.default_warehouse_id != null ? String(p.default_warehouse_id) : null);
-        setSpecBrand(specs.brand != null ? String(specs.brand) : '');
-        setSpecGrade(specs.grade != null ? String(specs.grade) : '');
-        setSpecOrigin(specs.origin != null ? String(specs.origin) : '');
+        setSpecBrand(specs.brand ? String(specs.brand) : '');
+        setSpecGrade(specs.grade ? String(specs.grade) : '');
+        setSpecOrigin(specs.origin ? String(specs.origin) : '');
         setRecipeCostPreview(p.recipe_costing?.recipe_cost != null ? Number(p.recipe_costing.recipe_cost) : null);
         setProductionDate(specs.production_date ? String(specs.production_date) : '');
         setExpiryDate(specs.expiry_date ? String(specs.expiry_date) : '');
         setShelfLifeMonths(
-          specs.shelf_life_months != null
+          specs.shelf_life_months
             ? String(specs.shelf_life_months)
-            : p.default_shelf_life_days != null
+            : p.default_shelf_life_days != null && Number(p.default_shelf_life_days) > 0
               ? String(Math.round(Number(p.default_shelf_life_days) / 30))
               : '',
         );
@@ -295,70 +277,38 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         setFeatured(Boolean(p.featured));
         setIsPromotional(Boolean(p.is_promotional));
         setPromotionalPrice(String(parseApiMoneyFirst(p.promotional_price) ?? ''));
-        setPromoStart(normalizeYmd(p.promotional_start_date));
-        setPromoEnd(normalizeYmd(p.promotional_end_date));
+        setPromoStart(p.promotional_start_date ?? '');
+        setPromoEnd(p.promotional_end_date ?? '');
         setRemoteImage(p.image ?? null);
-        const pWithLegacyUnit = p as Product & {
-          base_unit?: { id?: number; name?: string; factor_to_base?: number; selling_price?: number | string | null; barcode?: string | null } | string | null;
-          unit?: { id?: number; name?: string } | string | null;
-        };
-        const legacyBaseObj =
-          typeof pWithLegacyUnit.base_unit === 'object' && pWithLegacyUnit.base_unit
-            ? pWithLegacyUnit.base_unit
-            : typeof pWithLegacyUnit.unit === 'object' && pWithLegacyUnit.unit
-              ? pWithLegacyUnit.unit
-              : null;
-        const legacyBaseName =
-          typeof pWithLegacyUnit.base_unit === 'string'
-            ? pWithLegacyUnit.base_unit.trim()
-            : typeof pWithLegacyUnit.unit === 'string'
-              ? pWithLegacyUnit.unit.trim()
-              : (legacyBaseObj?.name ?? '').trim();
         setUnits(
           (p.units ?? []).length > 0
             ? p.units!.map((u) => ({
                 id: u.id,
                 name: u.name,
                 factor_to_base: Number(u.factor_to_base ?? 1),
-                selling_price: u.selling_price != null && u.selling_price !== '' ? Number(u.selling_price) : null,
                 is_base: Boolean(u.is_base),
                 barcode: u.barcode ?? undefined,
               }))
-            : legacyBaseName
-              ? [
-                  {
-                    id: legacyBaseObj?.id,
-                    name: legacyBaseName,
-                    factor_to_base: 1,
-                    selling_price: null,
-                    is_base: true,
-                  },
-                ]
-              : loadedIsRaw
-                ? rawMaterialUnits()
-                : defaultUnits(),
+            : defaultUnits(),
         );
         setProductVariants(p.variants ?? []);
-        if (Array.isArray(p.recipes)) {
-          setRecipes(
-            p.recipes.map((row) => ({
-              id: row.id,
-              variant_id: row.variant_id ?? null,
-              modifier_option_id: row.modifier_option_id ?? null,
-              ingredient_product_id: Number(row.ingredient_product_id ?? 0),
-              ingredient_product: row.ingredient_product ?? undefined,
-              quantity: Number(row.quantity ?? 0),
-              unit_id: Number(row.unit_id ?? 0),
-              unit: row.unit ?? undefined,
-              waste_percentage: Number(row.waste_percentage ?? 0),
-              warehouse_id: row.warehouse_id ?? null,
-              is_active: row.is_active !== false,
-            })),
-          );
-          setRecipesHydrated(true);
-        }
+        setRecipes(
+          (p.recipes ?? []).map((row) => ({
+            id: row.id,
+            variant_id: row.variant_id ?? null,
+            modifier_option_id: row.modifier_option_id ?? null,
+            ingredient_product_id: Number(row.ingredient_product_id ?? 0),
+            ingredient_product: row.ingredient_product ?? undefined,
+            quantity: Number(row.quantity ?? 0),
+            unit_id: Number(row.unit_id ?? 0),
+            unit: row.unit ?? undefined,
+            waste_percentage: Number(row.waste_percentage ?? 0),
+            warehouse_id: row.warehouse_id ?? null,
+            is_active: row.is_active !== false,
+          })),
+        );
         setOptionGroups(
-          (p.option_groups ?? []).map((g, gi) => ({
+          (p.option_groups ?? []).map((g) => ({
             id: g.id,
             title: g.title ?? g.name ?? '',
             selection_type: g.selection_type,
@@ -369,66 +319,49 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
             is_active: g.is_active !== false,
             min_selections: g.min_selections ?? null,
             max_selections: g.max_selections ?? null,
-            sort_order: g.sort_order ?? gi,
-            options: (g.options ?? []).map((o, oi) => ({
+            options: (g.options ?? []).map((o) => ({
               id: o.id,
               name: o.name,
               price: Number(o.price ?? 0),
-              sort_order: o.sort_order ?? oi,
               is_active: o.is_active !== false,
             })),
           })),
         );
       })
-      .catch((err) => {
-        if (active) setFormError(normalizeApiError(err).message);
-      })
-      .finally(() => {
-        if (active) setLoadedProductId(id);
-      });
-    return () => { active = false; };
+      .catch((err) => setFormError(normalizeApiError(err).message))
+      .finally(() => setLoading(false));
   }, [id, setOptionGroups]);
 
   const buildPayload = useCallback(
     (normalizedRecipes: ProductRecipeInput[]): ProductPayload => {
       const cleanBarcodes = barcodes.map((b) => b.trim()).filter(Boolean);
-      const cleanUnits = units
-        .filter((u) => u.name.trim())
-        .map((u) => (u.is_base ? { ...u, factor_to_base: 1, selling_price: null } : u));
+      const cleanUnits = units.filter((u) => u.name.trim());
       const baseUnits = cleanUnits.length > 0 ? cleanUnits : rawMaterialMode ? rawMaterialUnits() : defaultUnits();
       const effectiveInventoryMode: InventoryMode = rawMaterialMode ? 'stock_product' : inventoryMode;
       const isStockMode = effectiveInventoryMode === 'stock_product';
-      const shelfMonths = shelfLifeMonths.trim() === '' || !Number.isFinite(Number(shelfLifeMonths))
-        ? null
-        : Math.max(0, Number(shelfLifeMonths));
+      const shelfMonthsNumber = Number(shelfLifeMonths) || 0;
       const rawSpecs = rawMaterialMode
-        ? buildRawMaterialSpecs(existingSpecs, {
-            production_date: productionDate.trim() || null,
-            expiry_date: expiryDate.trim() || null,
-            shelf_life_months: shelfMonths,
-            brand: specBrand.trim() || null,
-            grade: specGrade.trim() || null,
-            origin: specOrigin.trim() || null,
-          })
+        ? {
+            ...(productionDate ? { production_date: productionDate } : {}),
+            ...(expiryDate ? { expiry_date: expiryDate } : {}),
+            ...(shelfMonthsNumber > 0 ? { shelf_life_months: shelfMonthsNumber } : {}),
+            ...(specBrand.trim() ? { brand: specBrand.trim() } : {}),
+            ...(specGrade.trim() ? { grade: specGrade.trim() } : {}),
+            ...(specOrigin.trim() ? { origin: specOrigin.trim() } : {}),
+          }
         : undefined;
 
       const normalizedGroups = rawMaterialMode ? [] : optionGroups.filter((g) => g.title.trim());
       const priceIsDefinedByOption = normalizedGroups.some((group) => group.price_behavior === 'defines_base_price');
-      const effectiveIsSellable = rawMaterialMode
-        ? productRole === 'semi_finished'
-          ? Boolean(isSellable)
-          : false
-        : Boolean(isSellable);
 
       return {
         name: name.trim(),
         description: description.trim() || undefined,
-        category_id: categoryId ? Number(categoryId) : null,
-        brand: rawMaterialMode ? (specBrand.trim() || null) : (brand.trim() || null),
+        category_id: rawMaterialMode ? null : categoryId ? Number(categoryId) : undefined,
         barcodes: cleanBarcodes,
         barcode: cleanBarcodes[0],
         cost_price: Number(costPrice) || 0,
-        selling_price: (!effectiveIsSellable && rawMaterialMode) || priceIsDefinedByOption ? 0 : Number(sellingPrice) || 0,
+        selling_price: rawMaterialMode || priceIsDefinedByOption ? 0 : Number(sellingPrice) || 0,
         min_stock_alert: isStockMode ? Number(minStockAlert) || 0 : 0,
         inventory_mode: effectiveInventoryMode,
         product_role: rawMaterialMode
@@ -438,20 +371,16 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
             : productRole === 'service'
               ? 'sellable_product'
               : productRole,
-        is_sellable: effectiveIsSellable,
+        is_sellable: rawMaterialMode ? false : isSellable,
         is_purchasable: rawMaterialMode ? true : isPurchasable,
         is_recipe_ingredient: rawMaterialMode ? true : isRecipeIngredient,
         track_inventory: isStockMode,
         track_expiry: isStockMode && trackExpiry,
         track_batch: rawMaterialMode ? trackBatch : undefined,
-        storage_type: rawMaterialMode ? storageType : undefined,
-        preferred_supplier_id: rawMaterialMode
-          ? preferredSupplierId ? Number(preferredSupplierId) : null
-          : undefined,
-        default_warehouse_id: rawMaterialMode ? defaultWarehouseId : undefined,
-        default_shelf_life_days: rawMaterialMode
-          ? shelfMonths === null ? null : Math.round(shelfMonths * 30)
-          : undefined,
+        storage_type: rawMaterialMode && storageType ? storageType : undefined,
+        preferred_supplier_id: rawMaterialMode && preferredSupplierId ? Number(preferredSupplierId) : undefined,
+        default_warehouse_id: rawMaterialMode && defaultWarehouseId ? defaultWarehouseId : undefined,
+        default_shelf_life_days: rawMaterialMode && shelfMonthsNumber > 0 ? Math.round(shelfMonthsNumber * 30) : undefined,
         specs: rawSpecs,
         active,
         featured: rawMaterialMode ? false : featured,
@@ -460,17 +389,15 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
         promotional_start_date: !rawMaterialMode && !priceIsDefinedByOption && isPromotional && promoStart ? promoStart : undefined,
         promotional_end_date: !rawMaterialMode && !priceIsDefinedByOption && isPromotional && promoEnd ? promoEnd : undefined,
         image,
-        units: effectiveInventoryMode === 'non_stock' ? defaultUnits() : baseUnits,
-        opening_stock:
-          !isEdit && isStockMode
-            ? openingStock.filter((r) => r.warehouse_id && Number(r.quantity) > 0)
-            : undefined,
+        units: baseUnits,
+        opening_stock: !isEdit && isStockMode ? openingStock.filter((r) => r.warehouse_id) : undefined,
         option_groups: isEdit && !rawMaterialMode ? normalizedGroups : rawMaterialMode ? [] : normalizedGroups.length ? normalizedGroups : undefined,
         recipes:
-          ((!rawMaterialMode && effectiveInventoryMode === 'recipe_product') || productRole === 'semi_finished') &&
-          (!isEdit || recipesHydrated)
+          !rawMaterialMode && effectiveInventoryMode === 'recipe_product'
             ? normalizedRecipes
-            : undefined,
+            : !rawMaterialMode && effectiveInventoryMode === 'stock_product' && (isEdit || normalizedRecipes.length > 0)
+              ? normalizedRecipes
+              : undefined,
       };
     },
     [
@@ -484,11 +411,9 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       specBrand,
       specGrade,
       specOrigin,
-      existingSpecs,
       name,
       description,
       categoryId,
-      brand,
       costPrice,
       sellingPrice,
       minStockAlert,
@@ -511,59 +436,40 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       openingStock,
       optionGroups,
       isEdit,
-      recipesHydrated,
     ],
   );
 
   const validate = useCallback((): ProductFormValidationError | null => {
-    if (!name.trim()) {
-      return { message: rawMaterialMode ? 'اسم المادة الخام مطلوب' : 'اسم المنتج مطلوب', sectionKey: 'basics' };
+    if (name.trim().length < 2) {
+      return { message: rawMaterialMode ? 'اسم الخامة مطلوب' : 'اسم المنتج مطلوب', sectionKey: 'basics' };
     }
+    if (!rawMaterialMode && !categoryId) return { message: 'اختر التصنيف', sectionKey: 'basics' };
     const priceIsDefinedByOption = optionGroups.some((group) => group.price_behavior === 'defines_base_price');
-    const effectiveIsSellable = rawMaterialMode
-      ? productRole === 'semi_finished'
-        ? Boolean(isSellable)
-        : false
-      : Boolean(isSellable);
-    if (!priceIsDefinedByOption && productRole !== 'raw_material' && productRole !== 'packaging_material' && effectiveIsSellable && Number(sellingPrice) <= 0) {
-      return { message: 'سعر البيع مطلوب', sectionKey: 'pricing' };
+    if (!rawMaterialMode && !priceIsDefinedByOption && Number(sellingPrice) <= 0) return { message: 'سعر البيع مطلوب', sectionKey: 'pricing' };
+    if (!rawMaterialMode && !priceIsDefinedByOption && isPromotional && Number(promotionalPrice) <= 0) {
+      return { message: 'سعر الترويج مطلوب', sectionKey: 'pricing' };
     }
-    if (!rawMaterialMode && !priceIsDefinedByOption && isPromotional) {
-      if (Number(promotionalPrice) <= 0) {
-        return { message: 'سعر الترويج مطلوب', sectionKey: 'pricing' };
-      }
-      if (!promoStart || !promoEnd) {
-        return { message: 'حدد تاريخ بداية ونهاية العرض الترويجي', sectionKey: 'pricing' };
-      }
+    if (!rawMaterialMode && isPromotional && promoStart && promoEnd) {
       const start = new Date(promoStart);
       const end = new Date(promoEnd);
       if (start > end) return { message: 'تاريخ بداية العرض يجب أن يكون قبل النهاية', sectionKey: 'pricing' };
     }
-    if (inventoryMode !== 'non_stock') {
-      const bases = units.filter((u) => u.is_base);
-      if (bases.length !== 1) return { message: 'حدد وحدة أساسية واحدة', sectionKey: 'inventory' };
-      if (units.some((unit) => !unit.is_base && !(Number(unit.factor_to_base) > 0))) {
-        return { message: 'معامل التحويل يجب أن يكون أكبر من صفر', sectionKey: 'inventory' };
-      }
-      if (units.some((unit) => !unit.is_base && !isValidOptionalUnitSellingPrice(unit.selling_price))) {
-        return { message: 'سعر بيع الوحدة يجب أن يكون صفراً أو أكبر وبحد أقصى منزلتين عشريتين', sectionKey: 'inventory' };
-      }
-    }
-    const recipeValidation = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active, productRole);
+    const bases = units.filter((u) => u.is_base);
+    if (bases.length !== 1) return { message: 'حدد وحدة أساسية واحدة', sectionKey: 'inventory' };
+    const recipeValidation = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active);
     if (recipeValidation.error) return { message: recipeValidation.error, sectionKey: 'recipe' };
-    if (!rawMaterialMode && optionGroups.length > 0) {
+    if (!rawMaterialMode) {
       if (optionGroups.filter((group) => group.price_behavior === 'defines_base_price').length > 1) {
         return { message: 'يمكن لمجموعة واحدة فقط تحديد سعر المنتج', sectionKey: 'modifiers' };
       }
-      const groupErr = validateOptionGroups(optionGroups);
+      const groupErr = validateOptionGroups(optionGroups.filter((g) => g.title.trim()));
       if (groupErr) return { message: groupErr, sectionKey: 'modifiers' };
     }
     return null;
   }, [
     name,
     rawMaterialMode,
-    productRole,
-    isSellable,
+    categoryId,
     sellingPrice,
     isPromotional,
     promotionalPrice,
@@ -589,7 +495,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     setSectionError(null);
     setErrorSectionKey(null);
     try {
-      const recipeResult = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active, productRole);
+      const recipeResult = normalizeRecipesForSave(recipes, inventoryMode, rawMaterialMode, active);
       if (recipeResult.error) {
         const recipeErr: ProductFormValidationError = { message: recipeResult.error, sectionKey: 'recipe' };
         setFormError(recipeErr.message);
@@ -600,34 +506,19 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       const payload = buildPayload(recipeResult.rows);
       if (isEdit && id) await productsAPI.update(id, payload);
       else await productsAPI.create(payload);
+      emitDomainInvalidation('products');
       return null;
     } catch (e) {
-      const normalized = normalizeApiError(e);
-      const apiErr: ProductFormValidationError = {
-        message: normalized.message,
-        sectionKey: mapApiFieldToSection(normalized.validation),
-      };
-      setFormError(apiErr.message);
-      setSectionError(apiErr.message);
-      setErrorSectionKey(apiErr.sectionKey);
+      const msg = normalizeApiError(e).message;
+      const apiErr: ProductFormValidationError = { message: msg, sectionKey: 'basics' };
+      setFormError(msg);
+      setSectionError(msg);
+      setErrorSectionKey('basics');
       return apiErr;
     } finally {
       setSubmitting(false);
     }
-  }, [validate, recipes, inventoryMode, rawMaterialMode, active, productRole, buildPayload, isEdit, id]);
-
-  const selectableCategories = useMemo(() => {
-    const activeOnly = categories.filter((cat) => cat.active !== false);
-    if (!categoryId) return activeOnly;
-    const current = categories.find((cat) => String(cat.id) === String(categoryId));
-    if (current && current.active === false) {
-      return [
-        { ...current, name: `${current.name} (غير نشط)` },
-        ...activeOnly.filter((cat) => String(cat.id) !== String(current.id)),
-      ];
-    }
-    return activeOnly;
-  }, [categories, categoryId]);
+  }, [validate, recipes, inventoryMode, rawMaterialMode, active, buildPayload, isEdit, id]);
 
   return {
     productId: id,
@@ -640,7 +531,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     errorSectionKey,
     setFormError,
     setErrorSectionKey,
-    categories: selectableCategories,
+    categories,
     warehouses,
     suppliers,
     name,
@@ -649,8 +540,6 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
     setDescription,
     categoryId,
     setCategoryId,
-    brand,
-    setBrand,
     barcodes,
     setBarcodes,
     costPrice,

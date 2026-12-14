@@ -9,18 +9,22 @@ export const DELIVERY_STATUS_LABELS: Record<string, string> = {
   cancelled: 'ملغى',
 };
 
+/**
+ * Next actions aligned with web `getNextStatusMap` + backend `Delivery::canTransitionTo`.
+ * Assign stays on POST /assign (not updateStatus).
+ */
 export const DELIVERY_NEXT_STATUS: Record<string, { value: string; label: string }[]> = {
-  pending: [{ value: 'assigned', label: 'تعيين مندوب' }],
+  pending: [],
   assigned: [
+    { value: 'delivered', label: 'تم التوصيل' },
+    { value: 'failed', label: 'فشل التوصيل' },
     { value: 'picked_up', label: 'تم الاستلام' },
     { value: 'in_transit', label: 'في الطريق' },
-    { value: 'delivered', label: 'تم التوصيل' },
-    { value: 'failed', label: 'فشل التوصيل' },
   ],
   picked_up: [
-    { value: 'in_transit', label: 'في الطريق' },
     { value: 'delivered', label: 'تم التوصيل' },
     { value: 'failed', label: 'فشل التوصيل' },
+    { value: 'in_transit', label: 'في الطريق' },
   ],
   in_transit: [
     { value: 'delivered', label: 'تم التوصيل' },

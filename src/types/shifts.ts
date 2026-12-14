@@ -14,18 +14,12 @@ export type ShiftListRow = {
   opened_at: string;
   closed_at?: string | null;
   starting_cash: string;
+  register_opening_cash?: string | null;
+  effective_opening_cash?: string | null;
+  mode?: 'legacy_shared_drawer' | 'multi_register' | string;
   status: string;
   notes?: string | null;
   drawer_balance?: string | null;
-  mode?: 'legacy_shared_drawer' | 'multi_register' | string | null;
-  register_count?: number | null;
-  session_count?: number | null;
-  cashier_count?: number | null;
-  open_session_count?: number | null;
-  total_shortage?: string | number | null;
-  total_overage?: string | number | null;
-  net_variance?: string | number | null;
-  has_individual_variances?: boolean | null;
 };
 
 export type CurrentMeta = {
@@ -45,7 +39,10 @@ export type ShiftCloseBlocker = {
 };
 
 export type ClosePreview = {
+  mode?: 'legacy_shared_drawer' | 'multi_register' | string;
   starting_cash: string;
+  register_opening_cash?: string | null;
+  effective_opening_cash?: string | null;
   expected_cash: string;
   expected_is_negative?: boolean;
   requires_close_reason?: boolean;
@@ -66,8 +63,31 @@ export type ClosePreview = {
 };
 
 export type ShiftDetailedSummary = {
+  mode?: 'legacy_shared_drawer' | 'multi_register' | string;
   close_blockers?: ShiftCloseBlocker[];
   can_close?: boolean;
+  branch_totals?: {
+    opening?: string;
+    cash_sales?: string;
+    cash_refunds?: string;
+    expenses?: string;
+    cash_in?: string;
+    cash_out?: string;
+    cash_drops?: string;
+    debt_cash?: string;
+    layaway_cash?: string;
+    expected?: string;
+    expected_cash?: string;
+    counted?: string | null;
+    counted_cash?: string | null;
+    net_variance?: string | null;
+    total_shortage?: string | null;
+    total_overage?: string | null;
+    is_count_complete?: boolean;
+    open_session_count?: number;
+    counted_session_count?: number;
+    has_individual_variances?: boolean;
+  };
   shift: {
     id: string;
     shift_no: number | null;
@@ -78,6 +98,8 @@ export type ShiftDetailedSummary = {
     closed_at: string | null;
     status: string;
     starting_cash: string;
+    register_opening_cash?: string | null;
+    effective_opening_cash?: string | null;
   };
   totals: {
     invoice_count: number;
@@ -173,16 +195,22 @@ export type ShiftDetailedSummary = {
     note: string | null;
     created_at: string;
   }[];
-  sessions?: {
-    id: string;
+  sessions?: Array<{
+    id?: string;
+    session_id?: string;
     status: string;
-    cashier: { id: number | null; name: string | null };
-    register: { id?: string | null; uuid?: string | null; code: string | null; name: string | null };
-    drawer: { financial_account_id: string | null; name: string | null; account_type: string | null };
+    opening_cash?: string | number | null;
+    cashier?: { id: number | null; name: string | null };
+    cashier_name?: string | null;
+    register?: { id?: string | null; uuid?: string | null; code: string | null; name: string | null };
+    register_code?: string | null;
+    register_name?: string | null;
+    drawer?: { financial_account_id: string | null; name: string | null; account_type: string | null };
+    drawer_name?: string | null;
     expected_cash: string;
     counted_cash: string | null;
     variance: string | null;
-  }[];
+  }>;
 };
 
 export type ActiveShiftExtended = {
@@ -198,6 +226,8 @@ export type ActiveShiftExtended = {
   opened_at?: string;
   closed_at?: string | null;
   starting_cash?: string | number;
+  register_opening_cash?: string | number | null;
+  effective_opening_cash?: string | number | null;
   expected_cash?: string | number | null;
   actual_cash?: string | number | null;
   drawer_ledger_enabled?: boolean;

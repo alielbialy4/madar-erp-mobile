@@ -1,466 +1,614 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   productionOrdersAPI,
-  type ProductionOrder,
-  type ProductionOrderStatus,
-  type ProductionOrderSummary,
+  type BomProductSummary,
+  type BomUnitOption,
+  type ProductionOrderRecord,
 } from '@/api/productionOrders';
 import { productsAPI } from '@/api/products';
-import { ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppIcon, AppSelect } from '@/components/ui';
-import { FinancialValue } from '@/components/madar';
-import { Text } from '@/components/ui/AppText';
-import { AppEmptyState, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
+import { warehousesAPI } from '@/api/inventory';
+import { docRowMeta, docRowSubtitle, docRowTitle, ResourceListScreen } from '@/components/inventory/ResourceListScreen';
+import { AppBottomSheet } from '@/components/layout';
+import { AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppText as Text } from '@/components/ui/AppText';
+import { MadarSurface } from '@/components/madar';
+import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
-import { useColors } from '@/hooks/useColors';
-import { hasPermission } from '@/utils/permissions';
-import { extractArray, extractPagination } from '@/utils/data';
-import { dateText, numberText } from '@/utils/format';
-import { normalizeApiError } from '@/utils/errors';
+import { spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
-import { radius, spacing } from '@/constants/spacing';
-import { typography } from '@/constants/typography';
-import { fonts } from '@/constants/fonts';
-import { chevronForwardIcon } from '@/utils/rtl';
 import type { MoreStackParamList } from '@/types/navigation';
+import type { Product } from '@/types/api';
+import { extractArray, extractData } from '@/utils/data';
+import { normalizeApiError } from '@/utils/errors';
+import { inventoryStatusLabel } from '@/utils/inventoryLabels';
+import { hasPermission } from '@/utils/permissions';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'ProductionOrders'>;
-type StatusFilter = 'all' | ProductionOrderStatus;
 
-const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
-  { key: 'all', label: 'الكل' },
-  { key: 'draft', label: 'مسودة' },
-  { key: 'posted', label: 'مرحّل' },
-  { key: 'cancelled', label: 'ملغى' },
-];
-
-function statusMeta(status: ProductionOrderStatus): { label: string; tone: 'success' | 'danger' | 'warning' } {
-  if (status === 'posted') return { label: 'مرحّل', tone: 'success' };
-  if (status === 'cancelled') return { label: 'ملغى', tone: 'danger' };
-  return { label: 'مسودة', tone: 'warning' };
+interface EditableMobileBomLine {
+  key: string;
+  id?: number | null;
+  ingredient_product_id: string;
+  unit_id: string;
+  quantity: string;
+  waste_percentage: string;
+  is_active: boolean;
+  units: BomUnitOption[];
 }
 
 export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const c = useColors();
-  const toast = useToast();
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 768;
   const user = useAuthStore((s) => s.user);
-  const viewMode = useBranchStore((s) => s.viewMode);
-  const branches = useBranchStore((s) => s.branches);
-  const isGlobal = viewMode === 'global';
-  const canAct = hasPermission(user, 'manage_inventory') || hasPermission(user, 'manage_products');
-  const canCreate = canAct;
-  const tabBarInset = useTabBarBottomInset(spacing.sm);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const canManage = hasPermission(user, ['manage_inventory', 'manage_products']);
 
-  const [query, setQuery] = useState('');
-  const debouncedQuery = useDebouncedValue(query, 260);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [branchFilter, setBranchFilter] = useState('');
-  const [productFilter, setProductFilter] = useState('');
-  const [productOptions, setProductOptions] = useState<{ label: string; value: string }[]>([]);
-  const [page, setPage] = useState(1);
-  const [lastPage, setLastPage] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [rows, setRows] = useState<ProductionOrder[]>([]);
-  const [summary, setSummary] = useState<ProductionOrderSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [confirmAction, setConfirmAction] = useState<{ type: 'post' | 'cancel'; order: ProductionOrder } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    productsAPI
-      .getAll({ per_page: 200, include_raw_materials: 1, active: 1 })
-      .then((res) => {
-        if (!alive) return;
-        const rowsList = extractArray<{ id: number; name?: string; product_role?: string; inventory_mode?: string }>(res);
-        const eligible = rowsList.filter(
-          (p) => p.product_role === 'semi_finished' || p.inventory_mode === 'recipe_product' || p.product_role === 'sellable_product',
-        );
-        setProductOptions(eligible.map((p) => ({ label: String(p.name ?? `#${p.id}`), value: String(p.id) })));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
+  const [selected, setSelected] = useState<ProductionOrderRecord | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+
+  // Create Production Order state
+  const [createVisible, setCreateVisible] = useState(false);
+  const [createSaving, setCreateSaving] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [warehouses, setWarehouses] = useState<Array<{ value: string; label: string }>>([]);
+  const [bomCatalog, setBomCatalog] = useState<BomProductSummary[]>([]);
+  const [orderProductId, setOrderProductId] = useState<string | null>(null);
+  const [orderWarehouseId, setOrderWarehouseId] = useState<string | null>(null);
+  const [orderQuantity, setOrderQuantity] = useState('1');
+  const [orderBatchNumber, setOrderBatchNumber] = useState('');
+  const [orderNotes, setOrderNotes] = useState('');
+
+  // Manage BOM state
+  const [bomVisible, setBomVisible] = useState(false);
+  const [bomSaving, setBomSaving] = useState(false);
+  const [bomError, setBomError] = useState<string | null>(null);
+  const [rawMaterials, setRawMaterials] = useState<Product[]>([]);
+  const [bomProductId, setBomProductId] = useState<string | null>(null);
+  const [bomYield, setBomYield] = useState('1');
+  const [bomActive, setBomActive] = useState(true);
+  const [bomLines, setBomLines] = useState<EditableMobileBomLine[]>([]);
+
+  const openDetail = useCallback(async (row: Record<string, unknown>) => {
+    setActionError(null);
+    const id = String(row.id);
+    setSelected(row as unknown as ProductionOrderRecord);
+    try {
+      const res = await productionOrdersAPI.getById(id);
+      const data = extractData<ProductionOrderRecord>(res);
+      if (data) setSelected(data);
+    } catch {
+      // Keep summary row if detail fetch fails
+    }
   }, []);
 
-  const [acting, setActing] = useState(false);
+  const hydrateBomProduct = useCallback((prod: BomProductSummary, rawList: Product[]) => {
+    setBomProductId(String(prod.product_id));
+    setBomYield(String(Number(prod.yield_quantity || 1)));
+    setBomActive(prod.has_bom ? prod.is_bom_active : true);
+    if (prod.items && prod.items.length > 0) {
+      setBomLines(
+        prod.items.map((item, idx) => {
+          const rawMatch = rawList.find((r) => Number(r.id) === Number(item.ingredient_product_id));
+          const units: BomUnitOption[] =
+            item.ingredient_units && item.ingredient_units.length > 0
+              ? item.ingredient_units
+              : (rawMatch?.units ?? []).map((u) => ({
+                  id: Number(u.id),
+                  name: String(u.name),
+                  factor_to_base: Number(u.factor_to_base ?? 1),
+                  is_base: Boolean(u.is_base),
+                }));
+          return {
+            key: `mbom-${item.id ?? idx}-${Date.now()}`,
+            id: item.id ?? null,
+            ingredient_product_id: String(item.ingredient_product_id),
+            unit_id: String(item.unit_id),
+            quantity: String(Number(item.quantity)),
+            waste_percentage: String(Number(item.waste_percentage ?? 0)),
+            is_active: item.is_active !== false,
+            units,
+          };
+        }),
+      );
+    } else {
+      setBomLines([
+        {
+          key: `mbom-new-${Date.now()}`,
+          ingredient_product_id: '',
+          unit_id: '',
+          quantity: '1',
+          waste_percentage: '0',
+          is_active: true,
+          units: [],
+        },
+      ]);
+    }
+  }, []);
 
-  const load = useCallback(
-    async (opts: { silent?: boolean; nextPage?: number; append?: boolean } = {}) => {
-      const targetPage = opts.nextPage ?? 1;
-      if (opts.append) setLoadingMore(true);
-      else if (opts.silent) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
+  const openCreateSheet = useCallback(async () => {
+    setCreateError(null);
+    setCreateVisible(true);
+    try {
+      const [whRes, bomRes] = await Promise.all([
+        warehousesAPI.list({ active_only: true }),
+        productionOrdersAPI.listBoms(),
+      ]);
+      const whList = extractArray<{ id: string; name: string }>(whRes).map((w) => ({
+        value: String(w.id),
+        label: String(w.name),
+      }));
+      const boms = extractArray<BomProductSummary>(bomRes);
+      setWarehouses(whList);
+      setBomCatalog(boms);
+      if (whList[0]) setOrderWarehouseId((prev) => prev || whList[0].value);
+      const firstActive = boms.find((b) => b.is_bom_active) ?? boms[0];
+      if (firstActive) setOrderProductId((prev) => prev || String(firstActive.product_id));
+    } catch (err) {
+      setCreateError(normalizeApiError(err).message);
+    }
+  }, []);
+
+  const openBomSheet = useCallback(
+    async (preferredProductId?: string | null) => {
+      setBomError(null);
+      setBomVisible(true);
       try {
-        const res = await productionOrdersAPI.list({
-          page: targetPage,
-          per_page: 25,
-          status: statusFilter !== 'all' ? statusFilter : undefined,
-          search: debouncedQuery.trim() || undefined,
-          ...(productFilter ? { product_id: Number(productFilter) } : {}),
-          ...(isGlobal && branchFilter ? { branch_id: branchFilter } : {}),
-        });
-        const nextRows = extractArray<ProductionOrder>(res);
-        setRows((prev) => (opts.append ? [...prev, ...nextRows.filter((n) => !prev.some((p) => p.id === n.id))] : nextRows));
-        const pag = extractPagination(res);
-        setPage(pag?.current_page ?? targetPage);
-        setLastPage(pag?.last_page ?? 1);
-        if (res?.summary && typeof res.summary === 'object') {
-          setSummary(res.summary);
-        }
+        const [bomRes, rawRes] = await Promise.all([
+          productionOrdersAPI.listBoms(),
+          productsAPI.getAll({ per_page: 200, include_raw_materials: 1, active_only: true } as any),
+        ]);
+        const boms = extractArray<BomProductSummary>(bomRes);
+        const raws = extractArray<Product>(rawRes).filter(
+          (p) => p.track_inventory !== false && p.inventory_mode !== 'recipe_product' && p.inventory_mode !== 'non_stock',
+        );
+        setBomCatalog(boms);
+        setRawMaterials(raws);
+        const target =
+          boms.find((b) => String(b.product_id) === String(preferredProductId || bomProductId)) ?? boms[0];
+        if (target) hydrateBomProduct(target, raws);
       } catch (err) {
-        setError(normalizeApiError(err).message);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-        setLoadingMore(false);
+        setBomError(normalizeApiError(err).message);
       }
     },
-    [branchFilter, debouncedQuery, isGlobal, productFilter, statusFilter],
+    [bomProductId, hydrateBomProduct],
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
-
-  const stats = useMemo(() => {
-    const total = summary?.total ?? rows.length;
-    const draft = summary?.draft ?? rows.filter((r) => r.status === 'draft').length;
-    const posted = summary?.posted ?? rows.filter((r) => r.status === 'posted').length;
-    const cancelled =
-      (summary as { cancelled?: number } | null)?.cancelled ??
-      rows.filter((r) => r.status === 'cancelled').length;
-    return [
-      { label: 'الكل', value: total },
-      { label: 'مسودة', value: draft, tone: 'warning' as const },
-      { label: 'مرحّل', value: posted, tone: 'success' as const },
-      { label: 'ملغى', value: cancelled, tone: 'danger' as const },
-    ];
-  }, [summary, rows]);
-
-  const executeConfirm = async () => {
-    if (!confirmAction) return;
-    setActing(true);
-    try {
-      if (confirmAction.type === 'post') {
-        await productionOrdersAPI.post(confirmAction.order.id);
-        toast.success('تم ترحيل أمر التصنيع وتحديث المخزون');
-      } else {
-        await productionOrdersAPI.cancel(confirmAction.order.id);
-        toast.success('تم إلغاء أمر التصنيع');
+  const selectRawForLine = useCallback(
+    async (lineKey: string, rawId: string) => {
+      const match = rawMaterials.find((r) => String(r.id) === rawId);
+      let units: BomUnitOption[] = (match?.units ?? []).map((u) => ({
+        id: Number(u.id),
+        name: String(u.name),
+        factor_to_base: Number(u.factor_to_base ?? 1),
+        is_base: Boolean(u.is_base),
+      }));
+      if (units.length === 0 && rawId) {
+        try {
+          const detail = extractData<Product>(await productsAPI.getById(Number(rawId)));
+          units = (detail?.units ?? []).map((u) => ({
+            id: Number(u.id),
+            name: String(u.name),
+            factor_to_base: Number(u.factor_to_base ?? 1),
+            is_base: Boolean(u.is_base),
+          }));
+        } catch {
+          // ignore
+        }
       }
-      setConfirmAction(null);
-      await load({ silent: true });
-    } catch (err) {
-      toast.error(normalizeApiError(err).message);
-    } finally {
-      setActing(false);
+      const defUnit = units.find((u) => u.is_base) ?? units[0];
+      setBomLines((prev) =>
+        prev.map((line) =>
+          line.key === lineKey
+            ? {
+                ...line,
+                ingredient_product_id: rawId,
+                units,
+                unit_id: defUnit ? String(defUnit.id) : '',
+              }
+            : line,
+        ),
+      );
+    },
+    [rawMaterials],
+  );
+
+  const submitSaveBom = useCallback(async () => {
+    const yieldNum = Number(bomYield);
+    if (!bomProductId || !Number.isFinite(yieldNum) || yieldNum <= 0) {
+      setBomError('اختر المنتج وأدخل كمية إنتاج ناتجة أكبر من صفر.');
+      return;
     }
-  };
+    const touched = bomLines.filter((l) => l.ingredient_product_id || l.unit_id);
+    for (const line of touched) {
+      if (!line.ingredient_product_id || !line.unit_id || Number(line.quantity) <= 0) {
+        setBomError('أكمل بيانات الخامة والوحدة والكمية لجميع الصفوف.');
+        return;
+      }
+    }
+    setBomSaving(true);
+    setBomError(null);
+    try {
+      await productionOrdersAPI.saveBom(Number(bomProductId), {
+        yield_quantity: yieldNum,
+        is_active: bomActive,
+        items: touched.map((l) => ({
+          ...(l.id ? { id: l.id } : {}),
+          ingredient_product_id: Number(l.ingredient_product_id),
+          unit_id: Number(l.unit_id),
+          quantity: Number(l.quantity),
+          waste_percentage: Number(l.waste_percentage || 0),
+          is_active: bomActive ? l.is_active : false,
+        })),
+      });
+      setBomVisible(false);
+    } catch (err) {
+      setBomError(normalizeApiError(err).message);
+    } finally {
+      setBomSaving(false);
+    }
+  }, [bomProductId, bomYield, bomActive, bomLines]);
 
-  const styles = useMemo(() => createStyles(c), [c]);
+  const submitCreateOrder = useCallback(async () => {
+    const qty = Number(orderQuantity);
+    if (!orderProductId || !orderWarehouseId || !Number.isFinite(qty) || qty <= 0) {
+      setCreateError('اختر المنتج والمستودع وكمية تصنيع أكبر من صفر.');
+      return;
+    }
+    setCreateSaving(true);
+    setCreateError(null);
+    try {
+      await productionOrdersAPI.create({
+        product_id: Number(orderProductId),
+        warehouse_id: orderWarehouseId,
+        target_warehouse_id: orderWarehouseId,
+        quantity: qty,
+        ...(orderBatchNumber.trim() ? { batch_number: orderBatchNumber.trim() } : {}),
+        ...(orderNotes.trim() ? { notes: orderNotes.trim() } : {}),
+        ...(activeBranch?.id ? { branch_id: String(activeBranch.id) } : {}),
+      });
+      setCreateVisible(false);
+      setOrderQuantity('1');
+      setOrderBatchNumber('');
+      setOrderNotes('');
+      setRefreshNonce((n) => n + 1);
+    } catch (err) {
+      setCreateError(normalizeApiError(err).message);
+    } finally {
+      setCreateSaving(false);
+    }
+  }, [orderProductId, orderWarehouseId, orderQuantity, orderBatchNumber, orderNotes, activeBranch?.id]);
 
-  const filtersNode = (
-    <View style={{ gap: spacing.sm }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPills}>
-        {STATUS_FILTERS.map((f) => (
-          <AppChip
-            key={f.key}
-            label={f.label}
-            active={statusFilter === f.key}
-            onPress={() => setStatusFilter(f.key)}
-          />
-        ))}
-      </ScrollView>
-      {(isGlobal && branches.length > 1) || productOptions.length > 0 ? (
-        <View style={isTablet ? { ...flexRow, gap: spacing.md } : { gap: spacing.sm }}>
-          {isGlobal && branches.length > 1 ? (
-            <View style={{ flex: 1 }}>
-              <AppSelect
-                label="الفرع"
-                value={branchFilter}
-                options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
-                onChange={(val) => setBranchFilter(val || '')}
-              />
-            </View>
-          ) : null}
-          {productOptions.length > 0 ? (
-            <View style={{ flex: 1 }}>
-              <AppSelect
-                label="المنتج المصنّع"
-                value={productFilter}
-                options={[{ label: 'كل المنتجات', value: '' }, ...productOptions]}
-                onChange={(val) => setProductFilter(val || '')}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </View>
+  const handleAction = useCallback(
+    async (kind: 'post' | 'cancel') => {
+      if (!selected?.id) return;
+      setBusy(true);
+      setActionError(null);
+      try {
+        const res =
+          kind === 'post'
+            ? await productionOrdersAPI.postOrder(String(selected.id))
+            : await productionOrdersAPI.cancelOrder(String(selected.id));
+        const data = extractData<ProductionOrderRecord>(res);
+        if (data) setSelected(data);
+        setRefreshNonce((n) => n + 1);
+        setSelected(null);
+      } catch (err) {
+        setActionError(normalizeApiError(err).message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [selected],
   );
 
   return (
-    <>
-      <ListScreenLayout
-        title="أوامر التصنيع"
-        onBack={navigation.goBack}
-        onRefresh={() => void load({ silent: true })}
-        refreshing={refreshing}
-        hero={{
-          eyebrow: 'التصنيع والمخزون',
-          title: 'أوامر التصنيع والإنتاج',
-          subtitle: 'تشغيل وصفات التصنيع، خصم الخامات، وإضافة المنتج النهائي للمخزن.',
-          stats,
-          compact: true,
-          actions: canCreate ? (
-            <AppButton
-              title="أمر تصنيع جديد"
-              leftIcon="add"
-              variant="primary"
-              size="sm"
-              onPress={() => navigation.navigate('ProductionOrderCreate')}
-            />
-          ) : undefined,
-        }}
-        searchValue={query}
-        onSearchChange={setQuery}
-        searchPlaceholder="بحث برقم المرجع أو اسم المنتج..."
-        filters={filtersNode}
-        commandsInlineOnPhone
-        fab={
-          canCreate
-            ? { onPress: () => navigation.navigate('ProductionOrderCreate'), icon: 'add', label: 'أمر تصنيع' }
-            : undefined
-        }
-      >
-        {loading && rows.length === 0 ? (
-          <AppLoadingState variant="skeleton" skeletonRows={6} />
-        ) : error && rows.length === 0 ? (
-          <AppErrorState message={error} onRetry={() => void load()} />
-        ) : (
-          <FlatList
-            data={rows}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ gap: spacing.sm, paddingBottom: tabBarInset }}
-            showsVerticalScrollIndicator={false}
-            onEndReached={() => {
-              if (!loading && !loadingMore && page < lastPage) {
-                void load({ nextPage: page + 1, append: true });
-              }
-            }}
-            onEndReachedThreshold={0.35}
-            ListEmptyComponent={
-              <AppEmptyState
-                title="لا توجد أوامر تصنيع"
-                message={canCreate ? 'أنشئ أمر تصنيع لبدء إنتاج المنتجات والوصفات' : 'اختر فرعاً لإدارة أوامر التصنيع'}
-              />
-            }
-            renderItem={({ item }) => {
-              const badge = statusMeta(item.status);
-              const isDraft = item.status === 'draft';
-              const srcWh = item.warehouse?.name ?? '—';
-              const dstWh = item.target_warehouse?.name ?? item.warehouse?.name ?? '—';
-              const whText = srcWh === dstWh ? `المخزن: ${srcWh}` : `من ${srcWh} إلى ${dstWh}`;
-              return (
-                <View style={styles.card}>
-                  <Pressable
-                    onPress={() => navigation.navigate('ProductionOrderDetail', { id: item.id })}
-                    style={({ pressed }) => [styles.cardTop, pressed && { backgroundColor: c.softPrimary }]}
-                  >
-                    <View
-                      style={{
-                        width: 42,
-                        height: 42,
-                        borderRadius: radius.lg,
-                        backgroundColor: c.softPrimary,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <AppIcon name="precision-manufacturing" size={20} color={c.accent} weight="duotone" />
-                    </View>
+    <View style={{ flex: 1 }}>
+      {canManage ? (
+        <View
+          style={{
+            ...flexRow,
+            flexWrap: 'wrap',
+            gap: spacing.sm,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.sm,
+            backgroundColor: c.surface,
+          }}
+        >
+          <AppButton title="+ أمر تصنيع جديد" size="sm" onPress={() => void openCreateSheet()} />
+          <AppButton
+            title="إدارة وصفات التصنيع (BOM)"
+            size="sm"
+            variant="secondary"
+            onPress={() => void openBomSheet()}
+          />
+        </View>
+      ) : null}
 
-                    <View style={styles.cardBody}>
-                      <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' }}>
-                        <Text style={styles.title} numberOfLines={2}>
-                          {item.product?.name ?? `منتج #${item.product_id}`}
-                        </Text>
-                        <AppBadge label={`\u2066${item.reference_no}\u2069`} tone="default" />
-                      </View>
-                      <Text style={styles.metaLine} numberOfLines={3}>
-                        {[
-                          `الكمية: \u2066${numberText(item.quantity)}\u2069 ${item.product?.unit ?? ''}`.trim(),
-                          whText,
-                          item.created_at ? dateText(item.created_at) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' • ')}
+      <ResourceListScreen
+        key={refreshNonce}
+        title="أوامر الإنتاج"
+        subtitle="تصنيع المنتجات التامة ونصف المصنعة من الخامات وتحديث المخزون والتكلفة."
+        searchEnabled
+        loader={(params) => productionOrdersAPI.list(params)}
+        onBack={navigation.goBack}
+        onItemPress={openDetail}
+        mapRow={(row) => ({
+          title: docRowTitle(row, 'أمر إنتاج'),
+          subtitle: docRowSubtitle(row),
+          meta: docRowMeta(row),
+          badgeLabel: inventoryStatusLabel(row.status_label_ar ?? row.status),
+          icon: 'precision-manufacturing',
+        })}
+        emptyTitle="لا توجد أوامر إنتاج"
+      />
+
+      {/* Create Production Order Bottom Sheet */}
+      <AppBottomSheet
+        visible={createVisible}
+        onClose={() => setCreateVisible(false)}
+        title="أمر تصنيع جديد"
+        subtitle="تحويل الخامات إلى منتج مخزني حسب وصفة التصنيع النشطة (BOM)"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+          {createError ? <Text style={{ ...textStart, color: c.danger, fontSize: 13 }}>{createError}</Text> : null}
+          <AppSelect
+            label="المنتج المصنّع"
+            value={orderProductId}
+            onChange={setOrderProductId}
+            options={bomCatalog.map((b) => ({
+              value: String(b.product_id),
+              label: `${b.name} (${b.is_bom_active ? 'BOM نشط' : 'بدون BOM نشط'})`,
+            }))}
+          />
+          {orderProductId && !bomCatalog.find((b) => String(b.product_id) === orderProductId)?.is_bom_active ? (
+            <AppButton
+              title="إعداد وتفعيل وصفة التصنيع (BOM) لهذا المنتج"
+              variant="outline"
+              size="sm"
+              onPress={() => {
+                setCreateVisible(false);
+                void openBomSheet(orderProductId);
+              }}
+            />
+          ) : null}
+          <AppSelect
+            label="المستودع"
+            value={orderWarehouseId}
+            onChange={setOrderWarehouseId}
+            options={warehouses}
+          />
+          <AppInput label="الكمية المطلوب تصنيعها" keyboardType="decimal-pad" value={orderQuantity} onChangeText={setOrderQuantity} />
+          <AppInput label="رقم التشغيلة (اختياري)" value={orderBatchNumber} onChangeText={setOrderBatchNumber} />
+          <AppInput label="ملاحظات" value={orderNotes} onChangeText={setOrderNotes} multiline />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="حفظ المسودة" loading={createSaving} onPress={() => void submitCreateOrder()} style={{ flex: 1 }} />
+            <AppButton title="إلغاء" variant="outline" onPress={() => setCreateVisible(false)} disabled={createSaving} />
+          </View>
+        </View>
+      </AppBottomSheet>
+
+      {/* Manage Manufacturing BOM Bottom Sheet */}
+      <AppBottomSheet
+        visible={bomVisible}
+        onClose={() => setBomVisible(false)}
+        title="إدارة وصفات التصنيع (BOM)"
+        subtitle="تحديد الخامات والوحدات والكميات وكمية الإنتاج الناتجة (Yield)"
+        size="fullscreen"
+      >
+        <View style={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+          {bomError ? <Text style={{ ...textStart, color: c.danger, fontSize: 13 }}>{bomError}</Text> : null}
+          <AppSelect
+            label="المنتج المصنّع / نصف المصنّع"
+            value={bomProductId}
+            onChange={(val) => {
+              const found = bomCatalog.find((b) => String(b.product_id) === val);
+              if (found) hydrateBomProduct(found, rawMaterials);
+              else setBomProductId(val);
+            }}
+            options={bomCatalog.map((b) => ({
+              value: String(b.product_id),
+              label: `${b.name} — ${b.is_bom_active ? 'نشطة' : b.has_bom ? 'متوقفة' : 'بدون وصفة'}`,
+            }))}
+          />
+          <AppInput
+            label="كمية الإنتاج الناتجة للوصفة (Yield)"
+            keyboardType="decimal-pad"
+            value={bomYield}
+            onChangeText={setBomYield}
+          />
+          <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ ...textStart, color: c.text, fontWeight: '700' }}>تفعيل وصفة التصنيع (BOM)</Text>
+            <Switch value={bomActive} onValueChange={setBomActive} />
+          </View>
+
+          {bomLines.map((line, idx) => (
+            <MadarSurface key={line.key} style={{ padding: spacing.md, gap: spacing.sm }}>
+              <View style={{ ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ color: c.text, fontWeight: '700' }}>{`خامة #${idx + 1}`}</Text>
+                <AppButton
+                  title="حذف"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => setBomLines((prev) => prev.filter((l) => l.key !== line.key))}
+                />
+              </View>
+              <AppSelect
+                label="المادة الخام"
+                value={line.ingredient_product_id || null}
+                onChange={(val) => val && void selectRawForLine(line.key, val)}
+                options={rawMaterials
+                  .filter((r) => String(r.id) !== String(bomProductId))
+                  .map((r) => ({ value: String(r.id), label: r.name }))}
+              />
+              <AppSelect
+                label="الوحدة"
+                value={line.unit_id || null}
+                onChange={(val) =>
+                  val &&
+                  setBomLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, unit_id: val } : l)))
+                }
+                options={line.units.map((u) => ({ value: String(u.id), label: `${u.name} (${u.factor_to_base})` }))}
+              />
+              <AppInput
+                label="الكمية"
+                keyboardType="decimal-pad"
+                value={line.quantity}
+                onChangeText={(v) =>
+                  setBomLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, quantity: v } : l)))
+                }
+              />
+              <AppInput
+                label="نسبة الهالك %"
+                keyboardType="decimal-pad"
+                value={line.waste_percentage}
+                onChangeText={(v) =>
+                  setBomLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, waste_percentage: v } : l)))
+                }
+              />
+            </MadarSurface>
+          ))}
+
+          <AppButton
+            title="+ إضافة خامة"
+            variant="outline"
+            onPress={() =>
+              setBomLines((prev) => [
+                ...prev,
+                {
+                  key: `mbom-new-${Date.now()}-${prev.length}`,
+                  ingredient_product_id: '',
+                  unit_id: '',
+                  quantity: '1',
+                  waste_percentage: '0',
+                  is_active: true,
+                  units: [],
+                },
+              ])
+            }
+          />
+          <View style={{ ...flexRow, gap: spacing.sm }}>
+            <AppButton title="حفظ وصفة التصنيع" loading={bomSaving} onPress={() => void submitSaveBom()} style={{ flex: 1 }} />
+            <AppButton title="إغلاق" variant="outline" onPress={() => setBomVisible(false)} disabled={bomSaving} />
+          </View>
+        </View>
+      </AppBottomSheet>
+
+      <Modal visible={Boolean(selected)} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
+        <Pressable style={styles.backdrop} onPress={() => !busy && setSelected(null)}>
+          <Pressable style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border }]} onPress={() => {}}>
+            <View style={styles.sheetHeader}>
+              <Text style={[styles.sheetTitle, { color: c.text }]}>
+                {selected?.reference_no || selected?.reference_number || `أمر إنتاج #${selected?.id ?? ''}`}
+              </Text>
+              <AppBadge label={inventoryStatusLabel(selected?.status_label_ar ?? selected?.status)} />
+            </View>
+
+            <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: spacing.sm }}>
+              <MadarSurface style={styles.metaCard}>
+                <Text style={[styles.metaLine, { color: c.text }]}>
+                  المنتج: {selected?.product?.name_ar || selected?.product?.name || '—'}
+                </Text>
+                <Text style={[styles.metaLine, { color: c.textMuted }]}>
+                  المستودع: {selected?.warehouse?.name || '—'}
+                </Text>
+                <Text style={[styles.metaLine, { color: c.textMuted }]}>
+                  الكمية: {Number(selected?.quantity ?? 0)} {selected?.product?.unit ?? ''}
+                </Text>
+                {selected?.total_cost != null ? (
+                  <Text style={[styles.metaLine, { color: c.textMuted }]}>
+                    التكلفة الإجمالية: {Number(selected.total_cost).toFixed(2)} (تكلفة الوحدة: {Number(selected.unit_cost ?? 0).toFixed(4)})
+                  </Text>
+                ) : null}
+                {selected?.notes ? (
+                  <Text style={[styles.metaLine, { color: c.textMuted }]}>ملاحظات: {selected.notes}</Text>
+                ) : null}
+              </MadarSurface>
+
+              {selected?.items && selected.items.length > 0 ? (
+                <MadarSurface style={styles.metaCard}>
+                  <Text style={[styles.sectionTitle, { color: c.text }]}>المكونات الخام</Text>
+                  {selected.items.map((item, idx) => (
+                    <View key={item.id || idx} style={styles.itemRow}>
+                      <Text style={{ color: c.text, flex: 1 }}>
+                        {item.ingredient?.name ||
+                          item.raw_material?.name_ar ||
+                          item.raw_material?.name ||
+                          `#${item.ingredient_product_id ?? item.raw_material_id ?? idx + 1}`}
+                      </Text>
+                      <Text style={{ color: c.textMuted }}>
+                        {Number(item.required_base_quantity ?? item.quantity ?? 0)}{' '}
+                        {item.ingredient?.unit ?? item.unit?.name ?? ''}
                       </Text>
                     </View>
+                  ))}
+                </MadarSurface>
+              ) : null}
 
-                    <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                      <FinancialValue amount={Number(item.total_cost ?? 0)} currency="ج.م" level="value" />
-                      <AppBadge label={badge.label} tone={badge.tone} dot />
-                    </View>
+              {actionError ? <Text style={{ color: c.danger, fontSize: 13 }}>{actionError}</Text> : null}
+            </ScrollView>
 
-                    <AppIcon name={chevronForwardIcon()} size={16} color={c.textCaption} />
-                  </Pressable>
-
-                  {isDraft && canAct ? (
-                    <View style={styles.cardActions}>
-                      <AppButton
-                        title="ترحيل وتنفيذ"
-                        variant="primary"
-                        size="sm"
-                        leftIcon="check-circle"
-                        onPress={() => setConfirmAction({ type: 'post', order: item })}
-                      />
-                      <AppButton
-                        title="إلغاء المسودة"
-                        variant="dangerGhost"
-                        size="sm"
-                        onPress={() => setConfirmAction({ type: 'cancel', order: item })}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-              );
-            }}
-          />
-        )}
-      </ListScreenLayout>
-
-      <ConfirmDialog
-        visible={Boolean(confirmAction)}
-        title={confirmAction?.type === 'post' ? 'ترحيل أمر التصنيع' : 'إلغاء أمر التصنيع'}
-        message={
-          confirmAction?.type === 'post'
-            ? `سيتم خصم مكونات وصفة «${confirmAction.order.product?.name ?? ''}» من المخزن وإضافة الكمية المصنّعة (${numberText(confirmAction.order.quantity)}).`
-            : `هل تريد إلغاء أمر التصنيع ${confirmAction?.order.reference_no ?? ''}؟`
-        }
-        confirmLabel={confirmAction?.type === 'post' ? 'ترحيل وتنفيذ' : 'إلغاء الأمر'}
-        tone={confirmAction?.type === 'cancel' ? 'danger' : 'primary'}
-        loading={acting}
-        onCancel={() => setConfirmAction(null)}
-        onConfirm={() => void executeConfirm()}
-      />
-    </>
+            <View style={styles.actions}>
+              {canManage && selected?.status === 'draft' ? (
+                <>
+                  <AppButton
+                    title="اعتماد وترحيل"
+                    onPress={() => handleAction('post')}
+                    loading={busy}
+                    style={{ flex: 1 }}
+                  />
+                  <AppButton
+                    title="إلغاء الأمر"
+                    variant="danger"
+                    onPress={() => handleAction('cancel')}
+                    loading={busy}
+                    style={{ flex: 1 }}
+                  />
+                </>
+              ) : canManage && selected?.status === 'posted' ? (
+                <AppButton
+                  title="إلغاء الأمر وعكس المخزون"
+                  variant="danger"
+                  onPress={() => handleAction('cancel')}
+                  loading={busy}
+                  style={{ flex: 1 }}
+                />
+              ) : null}
+              <AppButton title="إغلاق" variant="outline" onPress={() => setSelected(null)} disabled={busy} />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
   );
 }
 
-function createStyles(c: ReturnType<typeof useColors>) {
-  return StyleSheet.create({
-    filterPills: {
-      gap: spacing.xs,
-      paddingVertical: 2,
-    },
-    filterPill: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: c.borderSubtle,
-      backgroundColor: c.surface,
-    },
-    filterPillActive: {
-      borderColor: c.primary,
-      backgroundColor: c.softPrimary,
-    },
-    filterText: {
-      fontSize: typography.small,
-      fontFamily: fonts.medium,
-      color: c.textMuted,
-    },
-    filterTextActive: {
-      color: c.primary,
-      fontFamily: fonts.bold,
-    },
-    card: {
-      borderRadius: radius.lg,
-      backgroundColor: c.surface,
-      borderWidth: 1,
-      borderColor: c.borderSubtle,
-      overflow: 'hidden',
-    },
-    cardTop: {
-      ...flexRow,
-      alignItems: 'center',
-      gap: spacing.sm,
-      padding: spacing.md,
-    },
-    cardBody: {
-      flex: 1,
-      minWidth: 0,
-      gap: 4,
-    },
-    titleRow: {
-      ...flexRow,
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-    },
-    title: {
-      ...textStart,
-      flexShrink: 1,
-      fontSize: typography.cardTitle,
-      fontFamily: fonts.bold,
-      color: c.text,
-    },
-    metaLine: {
-      ...textStart,
-      fontSize: typography.small,
-      fontFamily: fonts.medium,
-      color: c.textMuted,
-    },
-    subLine: {
-      ...textStart,
-      fontSize: typography.tiny,
-      fontFamily: fonts.regular,
-      color: c.textCaption,
-    },
-    cardActions: {
-      ...flexRow,
-      gap: spacing.sm,
-      paddingHorizontal: spacing.md,
-      paddingBottom: spacing.md,
-      paddingTop: spacing.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.borderSubtle,
-    },
-    inlineBtn: {
-      ...flexRow,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      borderRadius: radius.md,
-      borderWidth: 1,
-    },
-    inlineBtnPrimary: {
-      borderColor: c.success,
-      backgroundColor: c.surfaceMuted,
-    },
-    inlineBtnDanger: {
-      borderColor: c.danger,
-      backgroundColor: c.surfaceMuted,
-    },
-    inlineBtnText: {
-      fontSize: typography.small,
-      fontFamily: fonts.bold,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(16, 22, 50, 0.52)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  sheet: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  sheetTitle: { fontSize: 18, fontWeight: '700' },
+  metaCard: { padding: spacing.md, gap: spacing.xs },
+  metaLine: { fontSize: 14 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', marginBottom: spacing.xs },
+  itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
+  actions: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' },
+});

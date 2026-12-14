@@ -8,11 +8,13 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
+import { HEADER_CHROME } from '@/constants/headerChrome';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
-import { HEADER_CHROME } from '@/constants/headerChrome';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 
 type Props = {
   onMenuPress: () => void;
@@ -20,37 +22,29 @@ type Props = {
   onOpenCommandPalette?: () => void;
   menuAccessibilityLabel?: string;
   activeTab?: string;
-  sideChromeWidth?: number;
 };
 
-/**
- * MADAR SIGNATURE Top Application Bar.
- * Eliminates redundant Home/POS duplicates (already in the Bottom Dock / Side Rail / Sidebar)
- * so BranchSwitcher displays a clear readable branch pill on phones (>= 350px) and tablets.
- */
 export function Navbar({
   onMenuPress,
   onNavigate,
   onOpenCommandPalette,
   menuAccessibilityLabel,
-  sideChromeWidth = 0,
+  activeTab,
 }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const c = useColors();
+  const user = useAuthStore((s) => s.user);
+  const canOpenPos = hasPermission(user, ['process_sales', 'manage_dining']);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const tier = getProductLayoutTier(width);
-  const tablet = isProductTablet(tier);
-  const availableWidth = Math.max(320, width - sideChromeWidth);
-  const roomyHeader = availableWidth >= 1040;
-  const branchDensity: 'icon' | 'pill' = 'pill';
+  const tablet = width >= 900;
+  const wideTablet = width >= 1160;
+  /** Keep selected branch name visible down to 340px; collapse to icon only on ultra-narrow viewports. */
+  const branchDensity = width < 340 ? 'icon' : 'pill';
+  const branchPill = width >= 600;
+  const showHeaderShortcutIcons = !tablet && width >= 460;
   const gap = tablet ? HEADER_CHROME.gapTablet : HEADER_CHROME.gapPhone;
-  const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
-  const quickSearchLabel = lang.startsWith('fr')
-    ? 'Recherche...'
-    : lang.startsWith('en')
-      ? 'Quick search...'
-      : 'بحث سريع...';
 
   return (
     <View
@@ -62,7 +56,7 @@ export function Navbar({
             ? HEADER_CHROME.horizontalPaddingTablet
             : HEADER_CHROME.horizontalPaddingPhone,
           backgroundColor: c.surfaceHeader,
-          borderBottomColor: c.surfaceHeaderBorder,
+          borderBottomColor: c.borderSubtle,
         },
       ]}
     >
@@ -70,75 +64,110 @@ export function Navbar({
         <View style={[styles.startCluster, { gap }]}>
           <HeaderGhostIcon
             label={menuAccessibilityLabel ?? t('header.openMenu')}
-            icon={sideChromeWidth > 0 ? 'sidebar' : 'menu'}
+            icon="menu"
             onPress={onMenuPress}
           />
-          {tablet && onOpenCommandPalette ? (
-            <Pressable
-              onPress={onOpenCommandPalette}
-              accessibilityRole="button"
-              accessibilityLabel={t('header.search')}
-              style={({ pressed }) => [
-                styles.quickSearchTrigger,
-                availableWidth < 860 && styles.quickSearchTriggerCompact,
-                {
-                  backgroundColor: pressed ? c.surfaceHeaderControlPressed : c.surfaceHeaderControlBg,
-                  borderColor: c.surfaceHeaderBorder,
-                },
-              ]}
-            >
-              <AppIcon name="search" size={15} color={c.surfaceHeaderMuted} />
-              <AppText style={[styles.quickSearchText, { color: c.surfaceHeaderMuted }]} numberOfLines={1}>
-                {quickSearchLabel}
-              </AppText>
-              <View style={[styles.kbdPill, { backgroundColor: c.surfaceNavy, borderColor: c.surfaceHeaderBorder }]}>
-                <AppText translate={false} style={[styles.kbdText, { color: c.surfaceHeaderFg }]}>
-                  ⌘K
-                </AppText>
-              </View>
-            </Pressable>
+          {tablet ? (
+            <View style={styles.brandInline}>
+              <AppText style={[styles.brandWordmark, { color: c.text }]}>MADAR 2.0</AppText>
+              {wideTablet && onOpenCommandPalette ? (
+                <Pressable
+                  onPress={onOpenCommandPalette}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('header.search')}
+                  style={({ pressed }) => [
+                    styles.searchPill,
+                    {
+                      backgroundColor: pressed ? c.surfaceHover : c.background,
+                      borderColor: c.border,
+                    },
+                  ]}
+                >
+                  <AppIcon name="search" size={16} color={c.textCaption} />
+                  <AppText style={[styles.searchPillText, { color: c.textCaption }]} numberOfLines={1}>
+                    {t('header.search')}
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : showHeaderShortcutIcons ? (
+            <>
+              <HeaderGhostIcon
+                label={t('Home')}
+                icon="home"
+                selected={activeTab === 'DashboardTab'}
+                onPress={() => onNavigate({ kind: 'tab', tab: 'DashboardTab' })}
+              />
+              {canOpenPos ? (
+                <HeaderGhostIcon
+                  label={t('POS title')}
+                  icon="point-of-sale"
+                  selected={activeTab === 'POSTab'}
+                  onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
+                />
+              ) : null}
+            </>
           ) : null}
         </View>
 
         <View style={[styles.endCluster, { gap }]}>
-          <View style={[styles.branchWrap, styles.branchWrapPill]}>
+          {/* shrink-0: branch must never collapse into the status/sync chip */}
+          <View
+            style={[
+              styles.branchWrap,
+              branchDensity === 'icon'
+                ? styles.branchWrapIcon
+                : branchPill
+                  ? styles.branchWrapPill
+                  : styles.branchWrapPhonePill,
+            ]}
+          >
             <BranchSwitcher density={branchDensity} />
           </View>
 
-          {tablet ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              bounces={false}
-              style={styles.toolsScroll}
-              contentContainerStyle={styles.toolsScrollContent}
+          {/* Scroll only when tools genuinely overflow — never collapse width to 0 via flex: 1 + flexGrow: 0 */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            bounces={false}
+            style={styles.toolsScroll}
+            contentContainerStyle={styles.toolsScrollContent}
+          >
+            <HeaderEndTools
+              onNavigate={onNavigate}
+              onOpenCommandPalette={onOpenCommandPalette}
+              compact={width < 460}
+              showLabels={width >= 1400}
+              showSeparators={tier === 'largeTablet'}
+              include={
+                tablet
+                  ? undefined
+                  : {
+                      search: width >= 540,
+                      language: false,
+                      theme: false,
+                      fullscreen: false,
+                    }
+              }
+            />
+          </ScrollView>
+
+          {tablet && canOpenPos ? (
+            <Pressable
+              onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
+              accessibilityRole="button"
+              accessibilityLabel="فتح نقطة البيع"
+              style={({ pressed }) => [
+                styles.posCta,
+                { backgroundColor: pressed ? c.primaryPressed : c.primary },
+              ]}
             >
-              <HeaderEndTools
-                onNavigate={onNavigate}
-                onOpenCommandPalette={onOpenCommandPalette}
-                compact={!roomyHeader}
-                showLabels={roomyHeader}
-                showSeparators={roomyHeader}
-                include={{ search: false }}
-              />
-            </ScrollView>
-          ) : (
-            <View style={styles.toolsPhoneDirect}>
-              <HeaderEndTools
-                onNavigate={onNavigate}
-                onOpenCommandPalette={onOpenCommandPalette}
-                compact
-                showLabels={false}
-                showSeparators={false}
-                include={{
-                  search: width >= 375,
-                  language: false,
-                  theme: false,
-                  fullscreen: false,
-                }}
-              />
-            </View>
-          )}
+              <AppIcon name="point-of-sale" size={16} color={c.onPrimary} weight="fill" />
+              <AppText style={[styles.posCtaText, { color: c.onPrimary }]} numberOfLines={1}>
+                نقطة البيع
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </View>
@@ -146,10 +175,7 @@ export function Navbar({
 }
 
 const styles = StyleSheet.create({
-  root: {
-    borderBottomWidth: 1,
-    zIndex: 30,
-  },
+  root: { borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 30, width: '100%', overflow: 'hidden' },
   row: {
     ...flexRow,
     minHeight: HEADER_CHROME.rowHeight,
@@ -162,38 +188,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexShrink: 0,
   },
-  quickSearchTrigger: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-    height: 36,
-    minWidth: 176,
-    maxWidth: 236,
-    paddingHorizontal: spacing.sm + 2,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    marginStart: spacing.xxs,
-  },
-  quickSearchTriggerCompact: {
-    minWidth: 136,
-    maxWidth: 176,
-  },
-  quickSearchText: {
-    ...textStart,
-    flex: 1,
-    fontSize: 12,
-    fontFamily: fonts.medium,
-  },
-  kbdPill: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: radius.xs,
-    borderWidth: 1,
-  },
-  kbdText: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-  },
   endCluster: {
     ...flexRow,
     alignItems: 'center',
@@ -201,11 +195,11 @@ const styles = StyleSheet.create({
     minWidth: 0,
     flexShrink: 1,
     justifyContent: 'flex-end',
+    overflow: 'hidden',
   },
   branchWrap: {
     flexGrow: 0,
-    flexShrink: 1,
-    minWidth: 0,
+    flexShrink: 0,
     zIndex: 2,
   },
   branchWrapIcon: {
@@ -213,22 +207,63 @@ const styles = StyleSheet.create({
     height: HEADER_CHROME.iconOnlySize,
   },
   branchWrapPill: {
+    maxWidth: HEADER_CHROME.pillMaxWidth,
+    flexShrink: 0,
+  },
+  branchWrapPhonePill: {
+    maxWidth: 185,
     flexShrink: 1,
     minWidth: 0,
-  },
-  toolsPhoneDirect: {
-    flexGrow: 0,
-    flexShrink: 0,
   },
   toolsScroll: {
     flexGrow: 0,
     flexShrink: 1,
     minWidth: 0,
+    maxWidth: '100%',
   },
   toolsScrollContent: {
     ...flexRow,
     alignItems: 'center',
-    flexGrow: 1,
     justifyContent: 'flex-end',
+  },
+  brandInline: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  brandWordmark: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    letterSpacing: -0.3,
+  },
+  searchPill: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs,
+    height: 36,
+    minWidth: 200,
+    maxWidth: 280,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  searchPillText: {
+    ...textStart,
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    flex: 1,
+  },
+  posCta: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    flexShrink: 0,
+  },
+  posCtaText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
   },
 });

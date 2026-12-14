@@ -1,9 +1,10 @@
 import type { CartLine } from '@/store/posStore';
-import type { KitchenRoutingCategoryRow, KitchenRoutingProductRow, KitchenRoutingSnapshot } from '@/api/kitchenRouting';
+import type { KitchenRoutingSnapshot } from '@/api/kitchenRouting';
 import { kitchenRoutingAPI } from '@/api/kitchenRouting';
 import { getServerPrinterMap } from '@/services/printing/branchPrintBinding';
 import { getPrinterProfiles } from '@/services/printing/printerProfiles';
 import type { PrinterProfile } from '@/types/printing';
+import { resolveRoutingForProduct } from '@/utils/kitchenRoutingPolicy';
 
 type ProductRef = { id: number; name: string; category_id?: number | null };
 
@@ -13,6 +14,8 @@ export type KitchenPrintGroup = {
   ticketType: 'kitchen' | 'bar';
   lines: CartLine[];
 };
+
+export { resolveRoutingForProduct };
 
 let snapshotCache: { branchId: string; at: number; data: KitchenRoutingSnapshot } | null = null;
 const CACHE_MS = 60_000;
@@ -34,31 +37,22 @@ export async function loadKitchenRoutingSnapshot(
   return data;
 }
 
-function resolveRoutingForProduct(
+/** Resolve kitchen route metadata for a single product (web cart line kitchen_* stamps). */
+export async function resolveKitchenRouteForProduct(
+  branchId: string,
   product: ProductRef,
-  categories: KitchenRoutingCategoryRow[],
-  products: KitchenRoutingProductRow[],
-): { type: 'screen' | 'printer' | 'none'; printerId: string | null } {
-  const row = products.find((p) => p.id === product.id);
-  const category = categories.find((c) => c.id === product.category_id);
-
-  const productType = row?.kitchen_routing_type;
-  if (productType === 'screen' || productType === 'printer' || productType === 'none') {
-    return {
-      type: productType,
-      printerId: productType === 'printer' ? row?.kitchen_printer_id ?? null : null,
-    };
-  }
-
-  const catType = category?.kitchen_routing_type;
-  if (catType === 'screen' || catType === 'printer' || catType === 'none') {
-    return {
-      type: catType,
-      printerId: catType === 'printer' ? category?.kitchen_printer_id ?? null : null,
-    };
-  }
-
-  return { type: 'none', printerId: null };
+): Promise<{
+  kitchen_route_type: 'screen' | 'printer' | 'none';
+  kitchen_printer_id: string | null;
+  kitchen_station_id: string | null;
+}> {
+  const snapshot = await loadKitchenRoutingSnapshot(branchId);
+  const routing = resolveRoutingForProduct(product, snapshot.categories, snapshot.products.data);
+  return {
+    kitchen_route_type: routing.type,
+    kitchen_printer_id: routing.type === 'printer' ? routing.printerId : null,
+    kitchen_station_id: routing.type === 'screen' ? routing.stationId : null,
+  };
 }
 
 export type KitchenPrintResolveResult = {

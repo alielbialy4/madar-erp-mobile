@@ -7,6 +7,15 @@ export function extractData<T>(response: ApiEnvelope<T> | T | undefined | null):
     throw new Error(envelope.message || 'تعذر تنفيذ العملية');
   }
   if (typeof response === 'object' && 'data' in response) return (response as ApiEnvelope<T>).data;
+  if (
+    typeof response === 'object' &&
+    'result' in response &&
+    response.result &&
+    typeof response.result === 'object' &&
+    'data' in (response.result as Record<string, unknown>)
+  ) {
+    return (response.result as { data: T }).data;
+  }
   return response as T;
 }
 

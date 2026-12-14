@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -8,10 +9,10 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { AppIcon } from '@/components/ui/AppIcon';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { diningAPI } from '@/api/dining';
 import { TablePosCard, type MergedTableSource } from '@/components/pos/TablePosCard';
-import { AppEmptyState, AppSkeletonPosCatalog } from '@/components/feedback';
+import { AppEmptyState } from '@/components/feedback';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useTableCardDragDrop } from '@/hooks/useTableCardDragDrop';
 import { useNetworkStore } from '@/store/networkStore';
@@ -32,6 +33,7 @@ export type WaiterTableRow = {
   name: string;
   number?: string;
   capacity?: number;
+  shape?: string | null;
   status: string;
   grouped_into_table_id?: string | null;
   dining_hall?: { id: string; name: string };
@@ -40,8 +42,7 @@ export type WaiterTableRow = {
     id: number;
     total?: number;
     status?: string;
-    items_count?: number;
-    items?: unknown[];
+    items_count?: number | null;
     merged_table_sources?: MergedTableSource[] | null;
   } | null;
 };
@@ -139,10 +140,10 @@ export function WaiterTablesGrid({
 
   const { width: windowWidth } = useWindowDimensions();
   const gridCols =
-    windowWidth >= 1200 ? 5 : windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
-  const gridGap = spacing.sm;
+    windowWidth >= 1000 ? 6 : windowWidth >= 820 ? 5 : windowWidth >= 640 ? 4 : windowWidth >= 420 ? 3 : 2;
+  const gridGap = spacing.xs;
   const layoutWidth = gridWidth > 0 ? gridWidth : windowWidth - spacing.lg * 2;
-  const cardWidth = Math.max(132, Math.floor((layoutWidth - gridGap * (gridCols - 1)) / gridCols));
+  const cardWidth = Math.max(96, Math.floor((layoutWidth - gridGap * (gridCols - 1)) / gridCols));
 
   const rootTables = useMemo(
     () => tables.filter((table) => !table.grouped_into_table_id),
@@ -296,33 +297,58 @@ export function WaiterTablesGrid({
 
   return (
     <View style={s.root}>
-      <View style={s.topToolbar}>
-        <View style={s.filtersWrap}>
-          {STATUS_KEYS.map((key) => (
-            <FilterChip
-              key={key}
-              label={STATUS_FILTER_LABELS[key]}
-              count={counts[key]}
-              active={status === key}
-              onPress={() => setStatus(key)}
-            />
-          ))}
-        </View>
-        <View style={s.hintPill}>
-          <AppIcon name="swap-horiz" size={14} color={c.accent} />
-          <Text style={s.hintText}>نقل لفارغة</Text>
-          <Text style={s.hintText}>·</Text>
-          <AppIcon name="link" size={14} color={c.accent} />
-          <Text style={s.hintText}>دمج طاولتين</Text>
-        </View>
+      <View style={s.hintRow}>
+        <MaterialIcons name="swap-horiz" size={16} color={c.primary} />
+        <Text style={s.hintText}>اسحب أيقونة النقل لطاولة فارغة</Text>
+        <MaterialIcons name="link" size={16} color={c.primary} />
+        <Text style={s.hintText}>اسحب الدمج لدمج طاولتين</Text>
       </View>
 
       {!isOnline ? (
         <View style={s.warningBanner}>
-          <AppIcon name="cloud-off" size={18} color={c.warning} weight="fill" />
+          <MaterialIcons name="cloud-off" size={18} color={c.warning} />
           <Text style={s.warningText}>بدون اتصال — الدمج والنقل غير متاحين</Text>
         </View>
       ) : null}
+
+      <View style={s.statsRow}>
+        <Pressable
+          onPress={() => setStatus('all')}
+          style={[s.statCard, s.statCardNeutral, status === 'all' && s.statCardActive]}
+        >
+          <Text style={s.statCount}>{numberText(counts.all)}</Text>
+          <Text style={s.statLabel}>الكل</Text>
+        </Pressable>
+        {(['available', 'occupied', 'reserved'] as const).map((key) => {
+          const theme = statusTheme(c, key);
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setStatus(key)}
+              style={[
+                s.statCard,
+                { backgroundColor: theme.soft, borderColor: theme.border },
+                status === key && s.statCardActive,
+              ]}
+            >
+              <Text style={[s.statCount, { color: theme.text }]}>{numberText(counts[key])}</Text>
+              <Text style={s.statLabel}>{STATUS_FILTER_LABELS[key]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtersScroll}>
+        {STATUS_KEYS.map((key) => (
+          <FilterChip
+            key={key}
+            label={STATUS_FILTER_LABELS[key]}
+            count={counts[key]}
+            active={status === key}
+            onPress={() => setStatus(key)}
+          />
+        ))}
+      </ScrollView>
 
       {halls.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtersScroll}>
@@ -338,7 +364,10 @@ export function WaiterTablesGrid({
       ) : null}
 
       {loading && tables.length === 0 ? (
-        <AppSkeletonPosCatalog columns={3} count={6} />
+        <View style={s.loadingBox}>
+          <ActivityIndicator size="large" color={c.primary} />
+          <Text style={s.loadingText}>جاري تحميل الطاولات...</Text>
+        </View>
       ) : null}
 
       {!loading && visibleTables.length === 0 ? (
@@ -377,15 +406,9 @@ export function WaiterTablesGrid({
           const orderPreview = table.current_order
             ? {
                 orderId: table.current_order.id,
-                itemCount:
-                  typeof table.current_order.items_count === 'number'
-                    ? table.current_order.items_count
-                    : Array.isArray(table.current_order.items)
-                      ? table.current_order.items.length
-                      : 0,
+                itemCount: Number(table.current_order.items_count ?? 0),
                 total: Number(table.current_order.total ?? 0),
                 isLocalOnly: false,
-                isSplitParent: table.current_order.status === 'split',
               }
             : null;
           const participant = {
@@ -406,6 +429,7 @@ export function WaiterTablesGrid({
                 name={name}
                 hallLine={hallLine}
                 capacity={table.capacity}
+                shape={table.shape ?? 'square'}
                 effectiveStatus={effectiveStatusKey}
                 hasServerOrder={hasServerOrder(table)}
                 linkedTableSources={table.linked_table_sources ?? undefined}
@@ -466,7 +490,7 @@ export function WaiterTablesGrid({
                 },
               ]}
             >
-              <AppIcon
+              <MaterialIcons
                 name={session.mode === 'transfer' ? 'swap-horiz' : 'link'}
                 size={18}
                 color={c.primary}
@@ -483,21 +507,8 @@ export function WaiterTablesGrid({
 function createStyles(c: AppColors) {
   return StyleSheet.create({
     root: { gap: spacing.md },
-    topToolbar: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    hintPill: {
-      ...flexRow,
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 5,
-      borderRadius: radius.pill,
-      backgroundColor: c.surface,
-      borderWidth: 1,
-      borderColor: c.borderSubtle,
-    },
     hintRow: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs },
     hintText: { fontSize: typography.tiny, fontFamily: fonts.medium, color: c.textMuted },
-    filtersWrap: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     warningBanner: {
       ...flexRow,
       alignItems: 'center',
@@ -527,34 +538,33 @@ function createStyles(c: AppColors) {
     filterChip: {
       ...flexRow,
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 7,
+      gap: 4,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 6,
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: c.borderSubtle,
-      backgroundColor: c.surface,
-    },
-    filterChipActive: { backgroundColor: c.primary, borderColor: c.primary },
-    filterChipLabel: { fontSize: typography.caption, fontFamily: fonts.bold, color: c.textMuted },
-    filterChipLabelActive: { color: c.primaryForeground },
-    filterChipCount: {
-      minWidth: 20,
-      height: 20,
-      paddingHorizontal: 5,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
       backgroundColor: c.surfaceMuted,
     },
-    filterChipCountActive: { backgroundColor: c.accent },
-    filterChipCountText: { fontSize: 10, fontFamily: fonts.bold, color: c.textMuted },
-    filterChipCountTextActive: { color: c.onPrimary },
+    filterChipActive: { backgroundColor: c.primary, borderColor: c.primary },
+    filterChipLabel: { fontSize: typography.tiny, fontFamily: fonts.bold, color: c.textMuted },
+    filterChipLabelActive: { color: c.primaryForeground },
+    filterChipCount: {
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.surface,
+    },
+    filterChipCountActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
+    filterChipCountText: { fontSize: 9, fontFamily: fonts.bold, color: c.textMuted },
+    filterChipCountTextActive: { color: c.primaryForeground },
     loadingBox: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
     loadingText: { fontSize: typography.tiny, color: c.textMuted },
     emptyWrap: { paddingVertical: spacing.lg },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    gridItem: { minWidth: 132 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+    gridItem: { minWidth: 96 },
     dragOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'transparent' },
     dragGhost: {
       position: 'absolute',

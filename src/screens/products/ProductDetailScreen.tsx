@@ -1,10 +1,10 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
-import { AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
+import { AppErrorState, ConfirmDialog } from '@/components/feedback';
 import { AppScreen } from '@/components/layout';
 import { ProductDetailHero } from '@/components/products/ProductDetailHero';
 import { DetailInfoCard } from '@/components/products/DetailInfoCard';
@@ -123,9 +123,8 @@ function ProductDetailSections({ product, isRawMaterial }: SectionRenderCtx) {
 }
 
 export function ProductDetailScreen({ route, navigation }: { route: Route; navigation: Nav }) {
-  const toast = useToast();
   const { width } = useWindowDimensions();
-  const isTablet = width >= 600;
+  const isTablet = width >= 900;
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_products');
   const rawId = route.params?.id;
@@ -144,7 +143,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
       else setLoading(true);
       setError(null);
       try {
-        const res = await productsAPI.getById(Number(rawId), { include: 'recipes' });
+        const res = await productsAPI.getById(Number(rawId));
         const p = extractData<Product>(res);
         setProduct(p ?? null);
         setLastUpdatedAt(new Date());
@@ -159,12 +158,13 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     [rawId],
   );
 
-  const hasLoadedRef = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      void load(hasLoadedRef.current ? { silent: true } : undefined);
-      hasLoadedRef.current = true;
-    }, [load]),
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(
+    () => subscribeDomainInvalidation(['products', 'inventory'], () => { void load(); }),
+    [load],
   );
 
   const contentStyle = useMemo(
@@ -185,22 +185,17 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     setDeleting(true);
     try {
       await productsAPI.delete(id);
-      toast.success('تم حذف العنصر بنجاح');
       navigation.goBack();
-    } catch (err) {
+    } catch {
       setDeleteOpen(false);
-      toast.error(normalizeApiError(err).message);
     } finally {
       setDeleting(false);
     }
   };
 
-  const loadedRole = String(product?.product_role ?? '');
-  const isRawMaterial = product
-    ? loadedRole === 'raw_material' ||
-      loadedRole === 'packaging_material' ||
-      (loadedRole === 'semi_finished' && !product.is_sellable)
-    : route.params?.mode === 'raw_material';
+  const isRawMaterial =
+    route.params?.mode === 'raw_material' ||
+    ['raw_material', 'packaging_material', 'semi_finished'].includes(String(product?.product_role ?? ''));
 
   const isInitialLoad = loading && !product;
   const isStaleRefresh = (loading || refreshing) && Boolean(product);
@@ -210,7 +205,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     <>
       <AppScreen
         title={screenTitle}
-        noHeader
+        onBack={navigation.goBack}
         scroll
         onRefresh={() => void load({ silent: true })}
         refreshing={refreshing}
@@ -222,13 +217,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
               product={product}
               canManage={canManage}
               isRawMaterial={isRawMaterial}
-              onBack={navigation.goBack}
               onInsights={() => navigation.navigate('ProductInsights', { id, name: product.name })}
-              onBarcodePrint={
-                canManage && (product.barcode || (product.barcodes && product.barcodes.length > 0))
-                  ? () => navigation.navigate('BarcodePrintInfo', { productId: id })
-                  : undefined
-              }
               onEdit={
                 canManage
                   ? () =>
@@ -283,8 +272,7 @@ const styles = StyleSheet.create({
   },
   contentTablet: {
     gap: spacing.xl,
-    paddingHorizontal: spacing.xxl,
-    maxWidth: 1280,
+    maxWidth: 1200,
     alignSelf: 'center',
     width: '100%',
   },

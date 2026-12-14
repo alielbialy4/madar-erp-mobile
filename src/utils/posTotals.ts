@@ -149,6 +149,7 @@ export function computePosCheckoutTotals(params: {
   loyaltyDiscount?: number;
   orderType: PosOrderType;
   deliveryFee?: number;
+  salesChannelId?: string | null;
 }): PosCheckoutTotals {
   const lineGross = params.lines.reduce(
     (sum, line) => sum + Math.max(0, lineUnitPriceWithOptions(line) * (Number(line.quantity) || 0)),
@@ -161,7 +162,7 @@ export function computePosCheckoutTotals(params: {
     params.lines,
     params.products,
     params.branchId,
-    { orderType: params.orderType },
+    { orderType: params.orderType, salesChannelId: params.salesChannelId ?? null },
   );
   const promotionDiscount = promoEval.promotionDiscountTotal;
   const manualDiscount = Math.min(

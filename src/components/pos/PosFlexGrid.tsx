@@ -23,6 +23,7 @@ type Props<T> = {
   onRefresh?: () => void;
   gap?: number;
   contentPadding?: number;
+  bottomPadding?: number;
 };
 
 function chunkRows<T>(items: T[], columns: number): T[][] {
@@ -46,6 +47,7 @@ export function PosFlexGrid<T>({
   onRefresh,
   gap = spacing.md,
   contentPadding = spacing.md,
+  bottomPadding,
 }: Props<T>) {
   const c = useColors();
   const safeCols = Math.max(1, columns);
@@ -59,7 +61,7 @@ export function PosFlexGrid<T>({
     () =>
       StyleSheet.create({
         list: { flex: 1, minHeight: 0 },
-        content: { paddingHorizontal: contentPadding, paddingBottom: spacing.xl },
+        content: { paddingHorizontal: contentPadding, paddingBottom: bottomPadding ?? spacing.xl },
         row: {
           flexDirection: 'row',
           flexWrap: 'nowrap',
@@ -68,14 +70,12 @@ export function PosFlexGrid<T>({
           ...rtlDirection,
         },
         cell: {
-          width: tileWidth,
-          maxWidth: tileWidth,
-          flexGrow: 0,
-          flexShrink: 0,
+          flex: 1,
+          minWidth: 0,
         },
         cellFlex: { flex: 1, minWidth: 0 },
       }),
-    [contentPadding, gap, tileWidth],
+    [bottomPadding, contentPadding, gap, tileWidth],
   );
 
   const renderRow = useCallback<ListRenderItem<T[]>>(
@@ -96,9 +96,19 @@ export function PosFlexGrid<T>({
           return (
             <View key={keyExtractor(item, itemIndex)} style={tileWidth ? styles.cell : styles.cellFlex}>
               {cell}
-            </View>
+              {row.length < safeCols
+          ? Array.from({ length: safeCols - row.length }).map((_, spacerIdx) => (
+              <View key={`spacer-${rowIndex}-${spacerIdx}`} style={styles.cell} />
+            ))
+          : null}
+      </View>
           );
         })}
+        {row.length < safeCols
+          ? Array.from({ length: safeCols - row.length }).map((_, spacerIdx) => (
+              <View key={`spacer-${rowIndex}-${spacerIdx}`} style={styles.cell} />
+            ))
+          : null}
       </View>
     ),
     [keyExtractor, renderItem, safeCols, styles, tileWidth],

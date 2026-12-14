@@ -1,8 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
-import { AppIcon } from '@/components/ui/AppIcon';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { PosFlexGrid, posGridColumns } from '@/components/pos/PosFlexGrid';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBadge, AppButton, AppSearchField } from '@/components/ui';
@@ -16,9 +15,11 @@ import { fonts } from '@/constants/fonts';
 import type { Product } from '@/types/api';
 import { money, numberText } from '@/utils/format';
 import { priceDefiningRange, unitSellingPrice } from '@/utils/posUnitPrice';
+import { channelUnitPriceFromProduct } from '@/utils/salesChannelPricing';
 import { resolveMediaUrl } from '@/utils/media';
 import { buildCategoryThumbnailMap } from '@/utils/posCatalogMedia';
 import { chevronForwardIcon } from '@/utils/rtl';
+import { usePosStore } from '@/store/posStore';
 
 type CategoryItem = { id: string; name: string; image?: string | null };
 
@@ -38,92 +39,93 @@ const ProductTile = React.memo(function ProductTile({
   inCart,
   styles,
   colors,
-  lang,
+  salesChannelId,
   onPress,
 }: {
   product: Product;
   inCart: number;
   styles: CatalogStyles;
   colors: AppColors;
-  lang: string;
+  salesChannelId?: string | null;
   onPress: (product: Product) => void;
 }) {
   const mode = product.inventory_mode ?? (product.track_inventory === false ? 'non_stock' : 'stock_product');
   const qty = availableQty(product);
   const low = qty !== null && qty <= Number(product.min_stock_alert ?? 0);
   const hasOptions = Boolean(product.option_groups?.some((group) => group.options?.length));
-  const priceRange = priceDefiningRange(product);
-  const fromWord = lang === 'fr' ? 'À partir de' : lang === 'en' ? 'From' : 'من';
-  const displayPrice = priceRange
-    ? priceRange.min === priceRange.max
-      ? money(priceRange.min)
-      : `${fromWord} ${money(priceRange.min)}`
-    : money(unitSellingPrice(product));
+  const channelPrepared = !salesChannelId || Boolean(product.sales_channel_pricing?.[salesChannelId]?.token);
+  const priceRange = salesChannelId ? null : priceDefiningRange(product);
+  const displayPrice = !channelPrepared
+    ? 'غير مسعّر للقناة'
+    : priceRange
+      ? priceRange.min === priceRange.max
+        ? money(priceRange.min)
+        : `من ${money(priceRange.min)}`
+      : money(
+          salesChannelId
+            ? channelUnitPriceFromProduct(product, salesChannelId)
+            : unitSellingPrice(product),
+        );
   const recipe = mode === 'recipe_product';
   const thumb = resolveMediaUrl(product.image);
-  const inCartBadge =
-    lang === 'fr'
-      ? `×${numberText(inCart)} panier`
-      : lang === 'en'
-        ? `×${numberText(inCart)} in cart`
-        : `×${numberText(inCart)} في السلة`;
-  const lowBadge = lang === 'fr' ? 'Stock bas' : lang === 'en' ? 'Low stock' : 'منخفض';
-  const recipeBadge = lang === 'fr' ? 'Recette' : lang === 'en' ? 'Recipe' : 'وصفة';
-  const optionsBadge = lang === 'fr' ? 'Options' : lang === 'en' ? 'Options' : 'خيارات';
-  const qtyText =
-    qty == null
-      ? lang === 'fr'
-        ? 'Hors stock'
-        : lang === 'en'
-          ? 'Non-stock'
-          : 'غير مخزني'
-      : lang === 'fr'
-        ? `${numberText(qty)} dispo`
-        : lang === 'en'
-          ? `${numberText(qty)} avail.`
-          : `${numberText(qty)} متاح`;
 
   return (
     <Pressable
-      onPress={() => onPress(product)}
-      style={({ pressed }) => [styles.productTile, inCart > 0 && styles.productTileSelected, pressed && styles.pressed]}
+      onPress={() => (channelPrepared ? onPress(product) : undefined)}
+      disabled={!channelPrepared}
+      style={({ pressed }) => [
+        styles.productTile,
+        inCart > 0 && styles.productTileSelected,
+        !channelPrepared && styles.productTileDisabled,
+        pressed && channelPrepared && styles.pressed,
+      ]}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}, ${displayPrice}${inCart ? `, ${inCartBadge}` : ''}`}
+      accessibilityState={{ disabled: !channelPrepared }}
+      accessibilityLabel={`${product.name}، ${displayPrice}${inCart ? `، ${numberText(inCart)} في السلة` : ''}`}
     >
-      <View style={styles.productTop}>
+      <View style={[styles.productMedia, inCart > 0 && styles.productMediaSelected]}>
         {thumb ? (
           <Image source={{ uri: thumb }} style={styles.productThumb} contentFit="cover" recyclingKey={thumb} />
         ) : (
           <View style={styles.productThumbPlaceholder}>
-            <Text style={styles.productLetter}>{product.name.charAt(0)}</Text>
+            <View style={[styles.productMonogramCircle, { backgroundColor: inCart > 0 ? colors.primary : colors.heroNavy }]}>
+              <Text style={[styles.productLetter, { color: colors.onPrimary }]}>{product.name.charAt(0)}</Text>
+            </View>
           </View>
         )}
-        <View style={styles.productState}>
-          {inCart > 0 ? <AppBadge label={inCartBadge} tone="info" /> : null}
-          {low ? <AppBadge label={lowBadge} tone="warning" /> : null}
-          {!low && recipe ? <AppBadge label={recipeBadge} tone="warning" /> : null}
-          {!low && !recipe && hasOptions ? <AppBadge label={optionsBadge} tone="neutral" /> : null}
-        </View>
+        {inCart > 0 ? (
+          <View style={[styles.inCartPill, { backgroundColor: colors.primary }]}>
+            <Text style={[styles.inCartPillText, { color: colors.onPrimary }]}>×{numberText(inCart)}</Text>
+          </View>
+        ) : null}
+        {(low || recipe || hasOptions) ? (
+          <View style={styles.mediaBadgeTop}>
+            {low ? <AppBadge label="منخفض" tone="warning" /> : null}
+            {!low && recipe ? <AppBadge label="وصفة" tone="info" /> : null}
+            {!low && !recipe && hasOptions ? <AppBadge label="خيارات" tone="neutral" /> : null}
+          </View>
+        ) : null}
       </View>
-      <Text style={styles.productName} numberOfLines={2} translate={false}>
-        {product.name}
-      </Text>
-      <View style={styles.productFooter}>
-        <View style={styles.productValue}>
-          <Text numeric style={styles.productPrice} numberOfLines={1} translate={false}>
-            {displayPrice}
-          </Text>
-          <Text translate={false} style={styles.productQty} numberOfLines={1}>
-            {qtyText}
-          </Text>
-        </View>
-        <View style={[styles.addMark, inCart > 0 && styles.addMarkActive]}>
-          <AppIcon
-            name={inCart > 0 ? 'add-shopping-cart' : 'add'}
-            size={17}
-            color={colors.primaryForeground}
-            weight={inCart > 0 ? 'fill' : 'bold'}
-          />
+      <View style={styles.productBody}>
+        <Text style={styles.productName} numberOfLines={2} translate={false}>
+          {product.name}
+        </Text>
+        <View style={styles.productFooter}>
+          <View style={styles.productValue}>
+            <Text style={[styles.productPrice, inCart > 0 && { color: colors.primary }]} numberOfLines={1} translate={false}>
+              {displayPrice}
+            </Text>
+            <Text style={styles.productQty} numberOfLines={1}>
+              {qty == null ? 'غير مخزني' : `${numberText(qty)} متاح`}
+            </Text>
+          </View>
+          <View style={[styles.addMark, inCart > 0 && styles.addMarkActive]}>
+            <MaterialIcons
+              name={inCart > 0 ? 'add-shopping-cart' : 'add'}
+              size={18}
+              color={colors.onPrimary}
+            />
+          </View>
         </View>
       </View>
     </Pressable>
@@ -136,7 +138,6 @@ const CategoryTile = React.memo(function CategoryTile({
   thumb,
   styles,
   colors,
-  lang,
   onPress,
 }: {
   item: CategoryItem;
@@ -144,37 +145,30 @@ const CategoryTile = React.memo(function CategoryTile({
   thumb: string | null;
   styles: CatalogStyles;
   colors: AppColors;
-  lang: string;
   onPress: () => void;
 }) {
   const all = item.id === 'all';
-  const countLabel =
-    lang === 'fr'
-      ? `${numberText(count)} ${count === 1 ? 'produit' : 'produits'}`
-      : lang === 'en'
-        ? `${numberText(count)} ${count === 1 ? 'product' : 'products'}`
-        : `${numberText(count)} منتج`;
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.categoryTile, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${countLabel}`}
+      accessibilityLabel={`${item.name}، ${numberText(count)} منتج`}
     >
       {thumb ? (
         <Image source={{ uri: thumb }} style={styles.categoryThumb} contentFit="cover" recyclingKey={thumb} />
       ) : (
         <View style={styles.categoryThumbPlaceholder}>
-          <AppIcon name={all ? 'apps' : 'category'} size={22} color={colors.accent} weight="duotone" />
+          <MaterialIcons name={all ? 'apps' : 'category'} size={22} color={colors.textMuted} />
         </View>
       )}
       <View style={styles.categoryBody}>
         <Text style={styles.categoryName} numberOfLines={2} translate={false}>
           {item.name}
         </Text>
-        <Text translate={false} style={styles.categoryCount}>{countLabel}</Text>
+        <Text style={styles.categoryCount}>{`${numberText(count)}\u00A0منتج`}</Text>
       </View>
-      <AppIcon name={chevronForwardIcon()} size={16} color={colors.textCaption} />
+      <MaterialIcons name={chevronForwardIcon()} size={18} color={colors.textCaption} />
     </Pressable>
   );
 });
@@ -182,7 +176,6 @@ const CategoryTile = React.memo(function CategoryTile({
 type Props = {
   query: string;
   onQueryChange: (v: string) => void;
-  onSubmitBarcode?: (code: string) => void;
   categories: CategoryItem[];
   categoryId: string;
   onCategoryChange: (id: string) => void;
@@ -193,54 +186,50 @@ type Props = {
   products: Product[];
   productQuantities?: Record<number, number>;
   onProductPress: (product: Product) => void;
+  /** Return true when a scan matched and the search field should clear. */
+  onBarcodeScan?: (code: string) => boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   onExitCategory?: () => void;
   activeCategoryName?: string | null;
   variant?: 'default' | 'tablet';
   containerWidth?: number;
+  bottomInset?: number;
 };
 
 function PosCatalogPanelInner({
   query,
   onQueryChange,
-  onSubmitBarcode,
   categories,
   categoryId,
   onCategoryChange,
   showCategoryCards,
-  onShowCategoryCards,
   onShowAllProducts,
   onSelectCategory,
   products,
   productQuantities = {},
   onProductPress,
+  onBarcodeScan,
   refreshing,
   onRefresh,
   onExitCategory,
   activeCategoryName,
   variant = 'default',
   containerWidth = 0,
+  bottomInset,
 }: Props) {
   const c = useColors();
+  const { width: winWidth } = useWindowDimensions();
+  const salesChannelId = usePosStore((state) => state.salesChannelId);
   const tablet = variant === 'tablet';
   const styles = useMemo(() => createStyles(c, tablet), [c, tablet]);
-  const { width: windowWidth } = useWindowDimensions();
-  const [measuredWidth, setMeasuredWidth] = useState(0);
-  const gridWidth =
-    containerWidth > 0 ? containerWidth : measuredWidth > 0 ? measuredWidth : windowWidth;
+  const gridWidth = containerWidth > 0 ? containerWidth : winWidth;
   const columns = posGridColumns(gridWidth, tablet);
   const isSearching = query.trim().length > 0;
   const showCategoryRoot = showCategoryCards && !isSearching;
   const showExitCategory = !showCategoryRoot && categoryId !== 'all' && Boolean(onExitCategory);
 
-  const { i18n } = useTranslation();
-  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
-  const allProductsLabel = lang === 'fr' ? 'Tous les produits' : lang === 'en' ? 'All products' : 'كل المنتجات';
-  const allChipLabel = lang === 'fr' ? 'Tout' : lang === 'en' ? 'All' : 'الكل';
-  const searchResultsLabel = lang === 'fr' ? 'Résultats de recherche' : lang === 'en' ? 'Search results' : 'نتائج البحث';
-  const productsLabel = lang === 'fr' ? 'Produits' : lang === 'en' ? 'Products' : 'المنتجات';
-  const categoryCards = useMemo(() => [{ id: 'all', name: allProductsLabel }, ...categories], [allProductsLabel, categories]);
+  const categoryCards = useMemo(() => [{ id: 'all', name: 'كل المنتجات' }, ...categories], [categories]);
   const categoryThumbnails = useMemo(() => buildCategoryThumbnailMap(categories, products), [categories, products]);
   const productCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -250,24 +239,16 @@ function PosCatalogPanelInner({
     }
     return map;
   }, [products]);
-  const chipItems = useMemo(() => [{ id: 'all', name: allChipLabel }, ...categories], [allChipLabel, categories]);
+  const chipItems = useMemo(() => [{ id: 'all', name: 'الكل' }, ...categories], [categories]);
   const browseTitle = isSearching
-    ? searchResultsLabel
-    : activeCategoryName ?? (categoryId === 'all' ? allProductsLabel : productsLabel);
+    ? 'نتائج البحث'
+    : activeCategoryName ?? (categoryId === 'all' ? 'كل المنتجات' : 'المنتجات');
 
-  const searchPlaceholder =
-    lang === 'fr'
-      ? 'Rechercher par nom ou code-barres...'
-      : lang === 'en'
-        ? 'Search by product name or barcode...'
-        : 'بحث باسم المنتج أو الباركود...';
-  const categoriesLabel = lang === 'fr' ? 'Catégories' : lang === 'en' ? 'Categories' : 'التصنيفات';
-  const countItemsText = (count: number) =>
-    lang === 'fr'
-      ? `${numberText(count)} ${count === 1 ? 'article' : 'articles'}`
-      : lang === 'en'
-        ? `${numberText(count)} ${count === 1 ? 'item' : 'items'}`
-        : `${numberText(count)} عنصر`;
+  const tryBarcodeSubmit = () => {
+    const code = query.trim();
+    if (!code || !onBarcodeScan) return;
+    if (onBarcodeScan(code)) onQueryChange('');
+  };
 
   const searchHeader = (
     <View style={styles.searchRow}>
@@ -275,29 +256,19 @@ function PosCatalogPanelInner({
         <AppSearchField
           value={query}
           onChangeText={onQueryChange}
-          onSubmitEditing={() => {
-            if (query.trim() && onSubmitBarcode) onSubmitBarcode(query);
-          }}
-          placeholder={searchPlaceholder}
+          placeholder="بحث باسم المنتج أو الباركود..."
           compact
+          onSubmitEditing={tryBarcodeSubmit}
+          blurOnSubmit={false}
         />
       </View>
       <Pressable
-        onPress={() => onSubmitBarcode?.(query)}
-        style={({ pressed }) => [
-          styles.scanButton,
-          query.trim().length > 0 && { borderColor: c.primary, backgroundColor: c.softPrimary },
-          pressed && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={lang === 'fr' ? 'Scanner code-barres' : lang === 'en' ? 'Scan barcode' : 'قراءة باركود'}
+        style={[styles.scanButton, Boolean(onBarcodeScan && query.trim()) && { backgroundColor: c.signatureNavy, borderColor: c.signatureNavy }]}
+        accessibilityLabel="قراءة باركود"
+        onPress={tryBarcodeSubmit}
+        disabled={!onBarcodeScan || !query.trim()}
       >
-        <AppIcon
-          name="qr-code-scanner"
-          size={21}
-          color={query.trim().length > 0 ? c.accent : c.textMuted}
-          weight={query.trim().length > 0 ? 'duotone' : 'regular'}
-        />
+        <MaterialIcons name="qr-code-scanner" size={22} color={onBarcodeScan && query.trim() ? c.onPrimary : c.primary} />
       </Pressable>
     </View>
   );
@@ -308,12 +279,10 @@ function PosCatalogPanelInner({
         <Text style={styles.sectionTitle} numberOfLines={1}>
           {title}
         </Text>
-        <Text translate={false} style={styles.sectionMeta}>{countItemsText(count)}</Text>
+        <Text style={styles.sectionMeta}>{`${numberText(count)}\u00A0عنصر`}</Text>
       </View>
       {showExitCategory ? (
-        <AppButton title={categoriesLabel} variant="secondary" size="sm" onPress={onExitCategory} />
-      ) : !showCategoryRoot && categories.length > 0 ? (
-        <AppButton title={categoriesLabel} variant="secondary" size="sm" leftIcon="grid-view" onPress={onShowCategoryCards} />
+        <AppButton title="التصنيفات" variant="outline" size="sm" onPress={onExitCategory} />
       ) : null}
     </View>
   );
@@ -321,7 +290,7 @@ function PosCatalogPanelInner({
   const categoryHeader = (
     <View style={styles.headerBlock}>
       {searchHeader}
-      {sectionHeading(categoriesLabel, categoryCards.length)}
+      {sectionHeading('التصنيفات', categoryCards.length)}
     </View>
   );
 
@@ -329,26 +298,23 @@ function PosCatalogPanelInner({
     <View style={styles.headerBlock}>
       {searchHeader}
       {sectionHeading(browseTitle, products.length)}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        nestedScrollEnabled
-        contentContainerStyle={[styles.chipsRow, rtlDirection]}
-      >
-        {chipItems.map((item) => {
-          const active = categoryId === item.id;
-          return (
-            <Pressable
-              key={item.id}
-              onPress={() => onCategoryChange(item.id)}
-              style={[styles.chip, active && styles.chipActive]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{item.name}</Text>
-            </Pressable>
-          );
-        })}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
+        <View style={[styles.chipsRow, rtlDirection]}>
+          {chipItems.map((item) => {
+            const active = categoryId === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => onCategoryChange(item.id)}
+                style={[styles.chip, active && styles.chipActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{item.name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </ScrollView>
     </View>
   );
@@ -365,12 +331,11 @@ function PosCatalogPanelInner({
           thumb={thumb}
           styles={styles}
           colors={c}
-          lang={lang}
           onPress={() => (all ? onShowAllProducts() : onSelectCategory(item.id))}
         />
       );
     },
-    [c, categoryThumbnails, lang, onSelectCategory, onShowAllProducts, productCounts, products.length, styles],
+    [c, categoryThumbnails, onSelectCategory, onShowAllProducts, productCounts, products.length, styles],
   );
 
   const renderProduct = useCallback(
@@ -380,28 +345,21 @@ function PosCatalogPanelInner({
         inCart={productQuantities[item.id] ?? 0}
         styles={styles}
         colors={c}
-        lang={lang}
+        salesChannelId={salesChannelId}
         onPress={onProductPress}
       />
     ),
-    [c, lang, onProductPress, productQuantities, styles],
-  );
-
-  const handlePanelLayout = useCallback(
-    (e: { nativeEvent: { layout: { width: number } } }) => {
-      const w = Math.floor(e.nativeEvent.layout.width);
-      if (w > 0) setMeasuredWidth((prev) => (prev === w ? prev : w));
-    },
-    [],
+    [c, onProductPress, productQuantities, salesChannelId, styles],
   );
 
   if (showCategoryRoot) {
     return (
-      <View style={styles.panel} onLayout={handlePanelLayout}>
+      <View style={styles.panel}>
         <PosFlexGrid
           data={categoryCards}
           columns={columns}
           containerWidth={gridWidth}
+          bottomPadding={bottomInset}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={categoryHeader}
           ListEmptyComponent={<AppEmptyState title="لا توجد تصنيفات" message="لا توجد أقسام متاحة في هذا الفرع." />}
@@ -412,11 +370,12 @@ function PosCatalogPanelInner({
   }
 
   return (
-    <View style={styles.panel} onLayout={handlePanelLayout}>
+    <View style={styles.panel}>
       <PosFlexGrid
         data={products}
         columns={columns}
         containerWidth={gridWidth}
+        bottomPadding={bottomInset}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={productHeader}
         refreshing={refreshing}
@@ -444,10 +403,10 @@ function createStyles(c: AppColors, tablet: boolean) {
     scanButton: {
       width: 44,
       height: 44,
-      borderRadius: radius.md,
+      borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surface,
+      backgroundColor: c.softPrimary,
       borderWidth: 1,
       borderColor: c.border,
     },
@@ -455,63 +414,118 @@ function createStyles(c: AppColors, tablet: boolean) {
     sectionCopy: { flex: 1, minWidth: 0, gap: 2 },
     sectionTitle: { ...textStart, color: c.text, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: tablet ? typography.sectionTitle : typography.cardTitle },
     sectionMeta: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.caption },
-    chipsRow: { ...flexRow, gap: spacing.sm, paddingVertical: spacing.xs },
+    chipsRow: { ...flexRow, gap: spacing.xs, paddingVertical: spacing.xs },
     chip: {
-      minHeight: 36,
+      minHeight: 38,
       justifyContent: 'center',
       paddingHorizontal: spacing.md,
       borderRadius: radius.pill,
       backgroundColor: c.surface,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.border,
     },
-    chipActive: { backgroundColor: c.primary, borderColor: c.primary, borderWidth: 1 },
-    chipText: { color: c.textMuted, fontFamily: fonts.medium, fontSize: typography.small, writingDirection: appWritingDirection },
-    chipTextActive: { color: c.primaryForeground, fontFamily: fonts.bold, fontWeight: '700' },
+    chipActive: { backgroundColor: c.signatureNavy, borderColor: c.signatureNavy, borderWidth: 1 },
+    chipText: { color: c.textMuted, fontFamily: fonts.bold, fontSize: typography.small, writingDirection: appWritingDirection },
+    chipTextActive: { color: c.onPrimary, fontFamily: fonts.bold, fontWeight: '700' },
     categoryTile: {
       ...flexRow,
-      minHeight: tablet ? 94 : 88,
+      minHeight: tablet ? 90 : 82,
       alignItems: 'center',
       gap: spacing.sm,
       padding: spacing.md,
-      borderRadius: radius.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radius.xl,
+      borderWidth: 1,
       borderColor: c.border,
       backgroundColor: c.surface,
       overflow: 'hidden',
     },
-    categoryThumb: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.input },
-    categoryThumbPlaceholder: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceMuted },
+    categoryThumb: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.lg },
+    categoryThumbPlaceholder: { width: tablet ? 48 : 42, height: tablet ? 48 : 42, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: c.softPrimary },
     categoryBody: { flex: 1, minWidth: 0, gap: 3 },
     categoryName: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, lineHeight: 18 },
     categoryCount: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.micro },
     productTile: {
-      minHeight: tablet ? 164 : 150,
-      gap: spacing.sm,
-      padding: spacing.md,
-      borderRadius: radius.surface,
+      minHeight: tablet ? 196 : 184,
+      borderRadius: radius.xl,
       borderWidth: 1,
-      borderColor: c.borderSubtle,
+      borderColor: c.border,
       backgroundColor: c.surface,
       overflow: 'hidden',
     },
     productTileSelected: {
-      borderColor: c.accent,
-      borderWidth: 1.5,
-      backgroundColor: c.selectedSurface,
+      borderColor: c.primary,
+      borderWidth: 2,
+      backgroundColor: c.surface,
     },
-    productTop: { ...flexRow, alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
-    productThumb: { width: 48, height: 48, borderRadius: radius.input },
-    productThumbPlaceholder: { width: 48, height: 48, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceMuted },
-    productLetter: { color: c.textMuted, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: typography.cardTitle },
-    productState: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: spacing.xs },
+    productTileDisabled: {
+      opacity: 0.55,
+    },
+    productMedia: {
+      height: tablet ? 96 : 86,
+      width: '100%',
+      backgroundColor: c.softPrimary,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    productMediaSelected: {
+      backgroundColor: c.surfaceMuted,
+    },
+    productThumb: { width: '100%', height: '100%' },
+    productThumbPlaceholder: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.softPrimary,
+    },
+    productMonogramCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    productLetter: { fontFamily: fonts.extraBold, fontWeight: '800', fontSize: 18 },
+    inCartPill: {
+      position: 'absolute',
+      top: spacing.xs,
+      start: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+    },
+    inCartPillText: {
+      fontFamily: fonts.extraBold,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    mediaBadgeTop: {
+      position: 'absolute',
+      top: spacing.xs,
+      end: spacing.xs,
+      gap: 4,
+    },
+    productBody: {
+      flex: 1,
+      padding: spacing.md,
+      gap: spacing.sm,
+      justifyContent: 'space-between',
+    },
     productName: { ...textStart, color: c.text, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, lineHeight: 19, minHeight: 38 },
-    productFooter: { ...flexRow, alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm, marginTop: 'auto' },
+    productFooter: { ...flexRow, alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     productValue: { flex: 1, minWidth: 0, gap: 2 },
     productPrice: { ...textLtr, color: c.text, fontFamily: fonts.extraBold, fontWeight: '800', fontSize: typography.body },
     productQty: { ...textStart, color: c.textCaption, fontFamily: fonts.medium, fontSize: typography.micro },
-    addMark: { width: 34, height: 34, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceNavy, borderWidth: 1, borderColor: c.surfaceNavy },
-    addMarkActive: { backgroundColor: c.primary, borderColor: c.primary },
-    pressed: { opacity: 0.78 },
+    addMark: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.primary,
+    },
+    addMarkActive: {
+      backgroundColor: c.signatureNavy,
+    },
+    pressed: { opacity: 0.85 },
   });
 }

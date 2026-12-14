@@ -1,9 +1,7 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { useColors } from '@/hooks/useColors';
-import { useSurface } from '@/providers/SurfaceContext';
-import { normalizeCurrencyLabel } from '@/utils/format';
 import { textLtr, flexRow } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { typography } from '@/constants/typography';
@@ -13,15 +11,12 @@ import { spacing } from '@/constants/spacing';
 export type FinancialValueLevel = 'hero' | 'large' | 'value' | 'inline' | 'mini';
 
 export type FinancialValueProps = {
-  amount: string | number | null | undefined;
+  amount: string | number;
   currency?: string;
   level?: FinancialValueLevel;
-  tone?: 'default' | 'positive' | 'negative' | 'muted' | 'accent';
-  inverse?: boolean;
+  tone?: 'default' | 'positive' | 'negative' | 'muted' | 'accent' | 'inverse';
   align?: 'start' | 'end' | 'center';
   prefix?: string;
-  showSign?: boolean;
-  unavailableLabel?: string;
   style?: ViewStyle;
 };
 
@@ -38,93 +33,28 @@ export function FinancialValue({
   currency,
   level = 'value',
   tone = 'default',
-  inverse = false,
   align = 'end',
   prefix,
-  showSign = false,
-  unavailableLabel = '—',
   style,
 }: FinancialValueProps) {
   const c = useColors();
-  const s = useSurface();
-  const { width } = useWindowDimensions();
+  const color =
+    tone === 'inverse' ? c.onPrimary
+      : tone === 'positive' ? c.metricPositive
+        : tone === 'negative' ? c.metricNegative
+          : tone === 'muted' ? c.textMuted
+            : tone === 'accent' ? c.accent
+              : c.text;
 
-  const isUnavailable =
-    amount == null ||
-    (typeof amount === 'string' && amount.trim() === '') ||
-    (typeof amount === 'number' && !Number.isFinite(amount));
-
-  const parsed =
-    !isUnavailable && typeof amount === 'number'
-      ? amount
-      : !isUnavailable && typeof amount === 'string' && /^-?\d+(?:\.\d+)?$/.test(amount.trim())
-        ? Number(amount.trim())
-        : NaN;
-
-  const autoTone =
-    tone !== 'default'
-      ? tone
-      : showSign && Number.isFinite(parsed)
-        ? parsed > 0
-          ? 'positive'
-          : parsed < 0
-            ? 'negative'
-            : 'default'
-        : 'default';
-
-  const color = isUnavailable
-    ? (inverse ? c.surfaceSignatureMuted : s.textMuted)
-    : autoTone === 'positive'
-      ? inverse ? c.onDarkSuccess : s.inflow
-      : autoTone === 'negative'
-        ? inverse ? c.onDarkDanger : s.outflow
-        : autoTone === 'muted'
-          ? (inverse ? c.surfaceSignatureMuted : s.textMuted)
-          : autoTone === 'accent'
-            ? (inverse ? c.surfaceNavyAccent : s.iconAccent)
-            : inverse
-              ? c.surfaceSignatureFg
-              : s.text;
-
-  const signPrefix =
-    prefix !== undefined
-      ? prefix
-      : Number.isFinite(parsed) && parsed < 0
-        ? '-'
-        : showSign && Number.isFinite(parsed) && parsed > 0
-          ? '+'
-          : undefined;
-
-  const numericForFormat = Number.isFinite(parsed) ? Math.abs(parsed) : parsed;
-  const hasFraction = Number.isFinite(numericForFormat) && Math.abs(Math.round(numericForFormat * 100) % 100) > 0;
-  const display = isUnavailable
-    ? unavailableLabel
-    : Number.isFinite(numericForFormat)
-      ? numericForFormat.toLocaleString('en-US', {
-          minimumFractionDigits: hasFraction ? 2 : 0,
-          maximumFractionDigits: 2,
-        })
-      : String(amount);
-  const signedDisplay =
-    !isUnavailable && signPrefix ? `\u2066${signPrefix}${display}\u2069` : !isUnavailable ? `\u2066${display}\u2069` : display;
-
-  const normalizedCurrency = !isUnavailable && currency ? normalizeCurrencyLabel(currency) : undefined;
+  const display = typeof amount === 'number'
+    ? amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
+    : String(amount);
 
   const currencySize =
     level === 'hero' ? typography.sectionTitle
       : level === 'large' ? typography.controlLabel
         : level === 'value' ? typography.metadata
           : typography.caption;
-
-  const basePreset = textStyle(LEVEL_PRESET[level]);
-  const compactValueStyle =
-    level === 'hero' && (width < 375 || display.length >= 9)
-      ? { fontSize: width < 350 ? 25 : 28, lineHeight: width < 350 ? 31 : 34 }
-      : level === 'value' && display.length >= 9
-        ? { fontSize: 17, lineHeight: 22 }
-        : level === 'large' && display.length >= 10
-          ? { fontSize: 21, lineHeight: 26 }
-          : undefined;
 
   return (
     <View
@@ -135,38 +65,34 @@ export function FinancialValue({
         style,
       ]}
     >
-      <View style={styles.valuePair}>
-        <View style={styles.numberGroup}>
-          <AppText
-            numeric
-            translate={false}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.68}
-            style={[basePreset, compactValueStyle, textLtr, { color, flexShrink: 1 }]}
-          >
-            {signedDisplay}
-          </AppText>
-        </View>
-        {normalizedCurrency ? (
-          <AppText
-            translate={false}
-            style={{
-              ...textLtr,
-              color: inverse
-                ? c.surfaceSignatureMuted
-                : autoTone === 'muted'
-                  ? s.textMuted
-                  : s.textSecondary,
-              fontSize: currencySize,
-              fontFamily: fonts.bold,
-              flexShrink: 0,
-            }}
-          >
-            {normalizedCurrency}
-          </AppText>
-        ) : null}
-      </View>
+      {prefix ? (
+        <AppText numeric translate={false} style={[textStyle(LEVEL_PRESET[level]), { color, marginEnd: spacing.xxs }]}>
+          {prefix}
+        </AppText>
+      ) : null}
+      <AppText
+        numeric
+        translate={false}
+        numberOfLines={1}
+        style={[textStyle(LEVEL_PRESET[level]), { color }]}
+      >
+        {display}
+      </AppText>
+      {currency ? (
+        <AppText
+          numeric
+          translate={false}
+          style={{
+            ...textLtr,
+            color: tone === 'inverse' ? c.iceSilver : tone === 'muted' ? c.textCaption : c.textMuted,
+            fontSize: currencySize,
+            fontFamily: fonts.medium,
+            fontWeight: '600',
+          }}
+        >
+          {currency}
+        </AppText>
+      ) : null}
     </View>
   );
 }
@@ -177,21 +103,7 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'flex-end',
     flexShrink: 1,
-  },
-  valuePair: {
-    flexDirection: 'row',
-    writingDirection: 'ltr',
-    alignItems: 'baseline',
-    gap: spacing.xs + 2,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  numberGroup: {
-    ...flexRow,
-    alignItems: 'baseline',
-    gap: 2,
-    flexShrink: 1,
-    minWidth: 0,
+    gap: spacing.xs,
   },
   start: { justifyContent: 'flex-start' },
   center: { justifyContent: 'center' },

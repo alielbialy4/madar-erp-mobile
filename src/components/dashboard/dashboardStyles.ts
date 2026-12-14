@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import type { AppColors } from '@/constants/colors';
 import { flexRow, textStart, textLtr, appWritingDirection, appContentDirection } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -27,9 +27,9 @@ export function createDashboardStyles(c: AppColors) {
     heroOuter: {
       borderRadius: radius.xxxl,
       overflow: 'hidden',
-      backgroundColor: c.surfaceSignature,
+      backgroundColor: c.surface,
       borderWidth: 1,
-      borderColor: c.surfaceSignatureBorder,
+      borderColor: c.borderSubtle,
     },
     heroGradientBand: {
       position: 'absolute',
@@ -37,7 +37,8 @@ export function createDashboardStyles(c: AppColors) {
       left: 0,
       right: 0,
       height: 120,
-      backgroundColor: c.surfaceSignature,
+      backgroundColor: c.primarySoftMuted,
+      opacity: 0.55,
     },
     heroAccent: {
       height: 5,
@@ -49,7 +50,7 @@ export function createDashboardStyles(c: AppColors) {
       fontSize: typography.tiny,
       fontFamily: fonts.bold,
       fontWeight: '700',
-      color: c.surfaceNavyAccent,
+      color: c.accent,
       letterSpacing: 0.3,
     },
     heroTitle: {
@@ -57,7 +58,7 @@ export function createDashboardStyles(c: AppColors) {
       fontSize: 22,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      color: c.surfaceSignatureFg,
+      color: c.text,
       letterSpacing: -0.5,
       lineHeight: 30,
     },
@@ -65,7 +66,7 @@ export function createDashboardStyles(c: AppColors) {
       ...textStart,
       fontSize: typography.small,
       fontFamily: fonts.regular,
-      color: c.surfaceSignatureMuted,
+      color: c.textMuted,
       lineHeight: 22,
     },
     heroMetaRow: {
@@ -191,21 +192,35 @@ export function createDashboardStyles(c: AppColors) {
       width: '100%',
     },
     widgetGridTablet: {
-      ...flexRow,
-      writingDirection: 'ltr',
+      ...(Platform.OS === 'web' ? { flexDirection: 'row-reverse' as const } : { ...flexRow, direction: 'ltr' as const }),
       alignItems: 'stretch',
       gap: spacing.md,
       width: '100%',
     },
-    widgetMain: { flex: 2, minWidth: 0, writingDirection: appContentDirection.writingDirection, width: '100%' },
-    widgetSide: { flex: 1, minWidth: 0, maxWidth: 360, gap: spacing.md, writingDirection: appContentDirection.writingDirection, width: '100%' },
+    widgetMain: {
+      flex: 2,
+      minWidth: 0,
+      ...(Platform.OS === 'web' ? {} : { direction: appContentDirection.direction }),
+      width: '100%',
+    },
+    widgetSide: {
+      flex: 1,
+      minWidth: 0,
+      maxWidth: 360,
+      gap: spacing.md,
+      ...(Platform.OS === 'web' ? {} : { direction: appContentDirection.direction }),
+      width: '100%',
+    },
     dataGridTablet: {
-      ...flexRow,
-      writingDirection: 'ltr',
+      ...(Platform.OS === 'web' ? { flexDirection: 'row-reverse' as const } : { ...flexRow, direction: 'ltr' as const }),
       alignItems: 'flex-start',
       gap: spacing.md,
     },
-    dataGridCell: { flex: 1, minWidth: 0, writingDirection: appContentDirection.writingDirection },
+    dataGridCell: {
+      flex: 1,
+      minWidth: 0,
+      ...(Platform.OS === 'web' ? {} : { direction: appContentDirection.direction }),
+    },
 
     kpiCard: {
       borderRadius: radius.xxl,
@@ -376,7 +391,7 @@ export function createDashboardStyles(c: AppColors) {
     },
 
     skeleton: {
-      backgroundColor: c.skeletonBase,
+      backgroundColor: c.surfaceMuted,
       borderRadius: radius.lg,
     },
   });

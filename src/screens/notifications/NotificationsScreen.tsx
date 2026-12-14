@@ -1,204 +1,285 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { notificationsAPI } from '@/api/notifications';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppIcon, AppText as Text } from '@/components/ui';
-import { useToast } from '@/components/feedback';
+import { AppText as Text } from '@/components/ui/AppText';
 import { ResourceList } from '@/components/lists';
+import { useToast } from '@/components/feedback';
 import { useListResource } from '@/hooks/useListResource';
 import { useColors } from '@/hooks/useColors';
-import { elevation } from '@/constants/elevation';
 import { fonts } from '@/constants/fonts';
-import { flexRow, isRtl, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
-import { typography } from '@/constants/typography';
-import { dateText, numberText } from '@/utils/format';
+import { flexRow, textStart } from '@/constants/layout';
+import { dateText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { notificationActionToNav } from '@/navigation/notificationAction';
 
-type FilterTab = 'all' | 'unread' | 'read';
+type FilterTab = 'all' | 'unread' | 'inventory' | 'other';
 
-function cleanFloatingNumbersInText(text: string): string {
-  if (!text) return '';
-  return text.replace(/\b(\d+)\.(\d{3,4})\b/g, (_full, intPart: string, fracPart: string) => {
-    const num = Number(`${intPart}.${fracPart}`);
-    if (!Number.isFinite(num)) return _full;
-    return Number.isInteger(num) ? intPart : String(Number(num.toFixed(2)));
-  });
-}
+type NotificationVisual = {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  categoryLabel: string;
+  tint: string;
+  bg: string;
+  bucket: 'inventory' | 'other';
+};
 
-function parseNotificationFields(item: Record<string, unknown>) {
-  const payload =
-    item.data && typeof item.data === 'object' && !Array.isArray(item.data)
-      ? (item.data as Record<string, unknown>)
-      : {};
-  const rawTitle = String(
-    item.title ?? payload.title ?? payload.subject ?? item.type ?? 'إشعار',
-  ).trim();
-  const rawBody = String(
-    item.message ?? item.body ?? payload.message ?? payload.body ?? payload.description ?? '',
-  ).trim();
-
-  const title = cleanFloatingNumbersInText(rawTitle);
-  const body = cleanFloatingNumbersInText(rawBody);
-  const distinctBody = body && body !== title ? body : '';
-  const combined = `${title} ${distinctBody}`.toLowerCase();
-
-  let icon: 'warning' | 'receipt' | 'point-of-sale' | 'inventory-2' | 'notifications' = 'notifications';
-  let tone: 'warning' | 'info' | 'success' | 'accent' = 'accent';
-
-  if (
-    combined.includes('مخزون') ||
-    combined.includes('نفاد') ||
-    combined.includes('stock') ||
-    combined.includes('تنبيه')
-  ) {
-    icon = 'warning';
-    tone = 'warning';
-  } else if (
-    combined.includes('بيع') ||
-    combined.includes('فاتورة') ||
-    combined.includes('sale') ||
-    combined.includes('invoice')
-  ) {
-    icon = 'receipt';
-    tone = 'info';
-  } else if (
-    combined.includes('وردية') ||
-    combined.includes('صندوق') ||
-    combined.includes('shift')
-  ) {
-    icon = 'point-of-sale';
-    tone = 'success';
+function classifyNotification(item: Record<string, unknown>, c: ReturnType<typeof useColors>): NotificationVisual {
+  const raw = `${String(item.type ?? '')} ${String(item.title ?? '')} ${String(item.message ?? item.body ?? '')}`.toLowerCase();
+  if (raw.includes('مخزون') || raw.includes('stock') || raw.includes('inventory') || raw.includes('expiry') || raw.includes('صلاحية')) {
+    return {
+      icon: 'inventory-2',
+      categoryLabel: 'المخزون',
+      tint: c.brandAccent,
+      bg: c.accentSoft,
+      bucket: 'inventory',
+    };
   }
-
-  return { title, body: distinctBody, icon, tone };
+  if (raw.includes('عميل') || raw.includes('customer')) {
+    return {
+      icon: 'person-add-alt-1',
+      categoryLabel: 'العملاء',
+      tint: c.info,
+      bg: c.softInfo,
+      bucket: 'other',
+    };
+  }
+  if (raw.includes('مبيعات') || raw.includes('فاتورة') || raw.includes('طلب') || raw.includes('sale') || raw.includes('order')) {
+    return {
+      icon: 'receipt-long',
+      categoryLabel: 'المبيعات',
+      tint: c.success,
+      bg: c.softSuccess,
+      bucket: 'other',
+    };
+  }
+  if (raw.includes('خزنة') || raw.includes('وردية') || raw.includes('shift') || raw.includes('vault')) {
+    return {
+      icon: 'account-balance-wallet',
+      categoryLabel: 'المالية',
+      tint: c.primary,
+      bg: c.softPrimary,
+      bucket: 'other',
+    };
+  }
+  return {
+    icon: 'notifications-none',
+    categoryLabel: 'تنبيه',
+    tint: c.signatureNavy,
+    bg: c.surfaceMuted,
+    bucket: 'other',
+  };
 }
 
-export function NotificationsScreen({ navigation }: { navigation: any }) {
+export function NotificationsScreen() {
   const c = useColors();
   const toast = useToast();
-  const { i18n } = useTranslation();
-  const langPrefix = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
-  const L = (ar: string, en: string, fr: string) =>
-    langPrefix === 'fr' ? fr : langPrefix === 'en' ? en : ar;
-
-  const [filter, setFilter] = useState<FilterTab>('all');
-  const [markingAll, setMarkingAll] = useState(false);
+  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const params = useMemo(() => ({ per_page: 30 }), []);
-  const { items, loading, refreshing, error, refresh, loadMore } =
-    useListResource<Record<string, unknown>>(notificationsAPI.getAll, params);
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
+    notificationsAPI.getAll,
+    params,
+  );
 
   const unreadCount = useMemo(() => items.filter((item) => !item.read_at).length, [items]);
-  const readCount = Math.max(items.length - unreadCount, 0);
+  const inventoryCount = useMemo(
+    () => items.filter((item) => classifyNotification(item, c).bucket === 'inventory').length,
+    [items, c],
+  );
+  const otherCount = items.length - inventoryCount;
 
   const filteredItems = useMemo(() => {
-    if (filter === 'unread') return items.filter((i) => !i.read_at);
-    if (filter === 'read') return items.filter((i) => Boolean(i.read_at));
+    if (activeTab === 'unread') return items.filter((item) => !item.read_at);
+    if (activeTab === 'inventory') return items.filter((item) => classifyNotification(item, c).bucket === 'inventory');
+    if (activeTab === 'other') return items.filter((item) => classifyNotification(item, c).bucket === 'other');
     return items;
-  }, [filter, items]);
+  }, [items, activeTab, c]);
 
-  const markAll = async () => {
-    if (unreadCount === 0 || markingAll) return;
-    setMarkingAll(true);
+  const markAll = useCallback(async () => {
+    if (busyAction) return;
+    setBusyAction('markAll');
     try {
       await notificationsAPI.markAllAsRead();
       await refresh();
-      toast.success(
-        L(
-          'تم تعليم كل الإشعارات كمقروءة',
-          'All notifications marked as read',
-          'Toutes les notifications sont marquées comme lues',
-        ),
-      );
+      toast.success('تم تعليم كل الإشعارات كمقروءة');
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {
-      setMarkingAll(false);
+      setBusyAction(null);
     }
-  };
+  }, [busyAction, refresh, toast]);
 
-  const openAction = (actionUrl: unknown, branchId?: unknown) => {
-    const action = notificationActionToNav(actionUrl, branchId);
-    if (!action) return;
-
-    if (action.kind === 'tab') {
-      navigation.getParent()?.navigate(action.tab);
-    } else if (action.kind === 'products') {
-      navigation.getParent()?.navigate('ProductsTab', { screen: action.screen, params: action.params });
-    } else {
-      navigation.push(action.screen, action.params);
+  const clearAll = useCallback(async () => {
+    if (busyAction) return;
+    setBusyAction('clearAll');
+    try {
+      await notificationsAPI.clearAll();
+      await refresh();
+      toast.success('تم مسح كل الإشعارات');
+    } catch (err) {
+      toast.error(normalizeApiError(err).message);
+    } finally {
+      setBusyAction(null);
     }
-  };
+  }, [busyAction, refresh, toast]);
 
-  const resolveToneColors = (tone: 'warning' | 'info' | 'success' | 'accent') => {
-    if (tone === 'warning') return { bg: c.softWarning, border: c.softWarningBorder, fg: c.warning };
-    if (tone === 'info') return { bg: c.softInfo, border: c.softInfoBorder, fg: c.info };
-    if (tone === 'success') return { bg: c.softSuccess, border: c.softSuccessBorder, fg: c.success };
-    return { bg: c.softPrimary, border: c.softPrimaryBorder, fg: c.accent };
-  };
+  const handleMarkOne = useCallback(
+    async (item: Record<string, unknown>) => {
+      if (!item.id || item.read_at || busyAction) return;
+      try {
+        await notificationsAPI.markAsRead(Number(item.id));
+        await refresh();
+      } catch (err) {
+        toast.error(normalizeApiError(err).message);
+      }
+    },
+    [busyAction, refresh, toast],
+  );
+
+  const handleDeleteOne = useCallback(
+    async (item: Record<string, unknown>) => {
+      if (!item.id || busyAction) return;
+      setBusyAction(`del-${item.id}`);
+      try {
+        await notificationsAPI.delete(Number(item.id));
+        await refresh();
+      } catch (err) {
+        toast.error(normalizeApiError(err).message);
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [busyAction, refresh, toast],
+  );
+
+  const tabs: { key: FilterTab; label: string; count: number }[] = [
+    { key: 'all', label: 'الكل', count: items.length },
+    { key: 'unread', label: 'غير مقروء', count: unreadCount },
+    { key: 'inventory', label: 'المخزون', count: inventoryCount },
+    { key: 'other', label: 'العملاء والنظام', count: otherCount },
+  ];
+
+  const topSummaryAndFilters = (
+    <View style={styles.headerStack}>
+      {/* Editorial Summary + Bulk Actions Bar */}
+      <View
+        style={[
+          styles.summaryCard,
+          {
+            backgroundColor: c.signatureNavy,
+            borderColor: c.elevatedNavy,
+          },
+        ]}
+      >
+        <View style={styles.summaryTopRow}>
+          <View style={styles.summaryTitleCol}>
+            <View style={styles.summaryBadgeRow}>
+              <View style={[styles.unreadPill, { backgroundColor: unreadCount > 0 ? c.brandAccent : c.success }]}>
+                <Text style={[styles.unreadPillText, { color: '#FFFFFF' }]}>
+                  {unreadCount > 0 ? `${unreadCount} غير مقروء` : 'الكل مقروء'}
+                </Text>
+              </View>
+              <Text style={[styles.totalMeta, { color: c.iceSilver }]}>
+                {`إجمالي ${items.length} تنبيه`}
+              </Text>
+            </View>
+            <Text style={[styles.summarySubtext, { color: c.iceSilver }]}>
+              اضغط على أي تنبيه لتعليمه كمقروء فوراً
+            </Text>
+          </View>
+
+          <View style={styles.bulkActionsRow}>
+            <Pressable
+              onPress={markAll}
+              disabled={busyAction !== null || unreadCount === 0}
+              style={({ pressed }) => [
+                styles.bulkBtn,
+                {
+                  backgroundColor: c.elevatedNavy,
+                  borderColor: 'rgba(255,255,255,0.16)',
+                  opacity: busyAction !== null || unreadCount === 0 ? 0.5 : pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <MaterialIcons name="done-all" size={15} color="#FFFFFF" />
+              <Text style={styles.bulkBtnText}>قراءة الكل</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={clearAll}
+              disabled={busyAction !== null || items.length === 0}
+              style={({ pressed }) => [
+                styles.bulkBtn,
+                {
+                  backgroundColor: 'rgba(239, 68, 68, 0.16)',
+                  borderColor: 'rgba(239, 68, 68, 0.35)',
+                  opacity: busyAction !== null || items.length === 0 ? 0.5 : pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <MaterialIcons name="delete-sweep" size={15} color="#FCA5A5" />
+              <Text style={[styles.bulkBtnText, { color: '#FECACA' }]}>مسح الكل</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      {/* Segmented Filter Tabs */}
+      <View style={styles.tabsRow}>
+        {tabs.map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => setActiveTab(tab.key)}
+              style={({ pressed }) => [
+                styles.tabPill,
+                {
+                  backgroundColor: active ? c.brandAccent : c.surface,
+                  borderColor: active ? c.brandAccent : c.border,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color: active ? '#FFFFFF' : c.text },
+                ]}
+              >
+                {tab.label}
+              </Text>
+              <View
+                style={[
+                  styles.tabCountBadge,
+                  { backgroundColor: active ? 'rgba(255,255,255,0.22)' : c.surfaceMuted },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabCountText,
+                    { color: active ? '#FFFFFF' : c.textMuted },
+                  ]}
+                >
+                  {tab.count}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
 
   return (
     <ListScreenLayout
-      title={L('الإشعارات', 'Notifications', 'Notifications')}
-      subtitle={L(
-        'متابعة التنبيهات التشغيلية وحركات المبيعات والمخزون.',
-        'Operational alerts, sales events, and stock warnings.',
-        'Alertes opérationnelles, ventes et avertissements de stock.',
-      )}
+      title="الإشعارات"
+      subtitle="مركز التنبيهات والتحديثات"
       onRefresh={refresh}
       refreshing={refreshing}
-      hero={{
-        eyebrow: L('مركز التنبيهات', 'Alert Center', 'Centre d’alertes'),
-        title: L('الإشعارات', 'Notifications', 'Notifications'),
-        subtitle: L(
-          'متابعة التنبيهات التشغيلية وحركات المبيعات والمخزون.',
-          'Operational alerts, sales events, and stock warnings.',
-          'Alertes opérationnelles, ventes et avertissements de stock.',
-        ),
-        stats: [
-          { label: L('الإجمالي', 'Total', 'Total'), value: numberText(items.length) },
-          {
-            label: L('غير مقروءة', 'Unread', 'Non lues'),
-            value: numberText(unreadCount),
-            tone: unreadCount > 0 ? 'warning' : 'success',
-          },
-          { label: L('مقروءة', 'Read', 'Lues'), value: numberText(readCount) },
-        ],
-        actions:
-          unreadCount > 0 ? (
-            <AppButton
-              title={L('تعليم الكل كمقروء', 'Mark all read', 'Tout marquer comme lu')}
-              variant="primary"
-              size="sm"
-              leftIcon="done-all"
-              loading={markingAll}
-              onPress={() => void markAll()}
-            />
-          ) : undefined,
-        compact: true,
-      }}
-      filters={
-        <View style={styles.filterRow}>
-          <AppChip
-            label={`${L('الكل', 'All', 'Toutes')} (${numberText(items.length)})`}
-            active={filter === 'all'}
-            onPress={() => setFilter('all')}
-          />
-          <AppChip
-            label={`${L('غير مقروءة', 'Unread', 'Non lues')} (${numberText(unreadCount)})`}
-            active={filter === 'unread'}
-            onPress={() => setFilter('unread')}
-          />
-          <AppChip
-            label={`${L('مقروءة', 'Read', 'Lues')} (${numberText(readCount)})`}
-            active={filter === 'read'}
-            onPress={() => setFilter('read')}
-          />
-        </View>
-      }
     >
+      <View style={styles.topSection}>{topSummaryAndFilters}</View>
       <ResourceList
         data={filteredItems}
         loading={loading}
@@ -206,96 +287,89 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
         error={error}
         onRefresh={refresh}
         onEndReached={loadMore}
-        emptyTitle={
-          filter === 'unread'
-            ? L('لا توجد إشعارات غير مقروءة', 'No unread notifications', 'Aucune notification non lue')
-            : L('لا توجد إشعارات', 'No notifications', 'Aucune notification')
-        }
+        emptyTitle={activeTab === 'unread' ? 'لا توجد إشعارات غير مقروءة' : 'لا توجد إشعارات'}
         keyExtractor={(item, index) => String(item.id ?? index)}
         renderItem={({ item }) => {
           const isUnread = !item.read_at;
-          const parsed = parseNotificationFields(item);
-          const tc = resolveToneColors(parsed.tone);
-          const created = item.created_at ? dateText(String(item.created_at)) : '';
+          const visual = classifyNotification(item, c);
+          const title = String(item.title ?? item.message ?? 'إشعار');
+          const body = String(item.message ?? item.body ?? '');
+          const showBody = body !== '' && body !== title;
 
           return (
             <Pressable
-              onPress={() => {
-                if (item.id && isUnread) {
-                  notificationsAPI
-                    .markAsRead(Number(item.id))
-                    .then(refresh)
-                    .catch(() => undefined);
-                }
-                openAction(item.action_url, item.branch_id);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={parsed.title}
+              onPress={() => void handleMarkOne(item)}
               style={({ pressed }) => [
                 styles.card,
                 {
-                  backgroundColor: pressed ? c.surfaceMuted : c.surface,
-                  borderColor: isUnread ? c.softPrimaryBorder : c.borderSubtle,
+                  backgroundColor: isUnread ? c.surface : c.surfaceElement,
+                  borderColor: isUnread ? c.borderStrong : c.border,
+                  borderStartWidth: isUnread ? 3.5 : 1,
+                  borderStartColor: isUnread ? c.brandAccent : c.border,
+                  opacity: pressed ? 0.92 : isUnread ? 1 : 0.82,
                 },
-                elevation(c, 'sm'),
               ]}
             >
-              {isUnread ? (
-                <View
-                  style={[
-                    styles.unreadBar,
-                    isRtl ? { right: 0 } : { left: 0 },
-                    { backgroundColor: c.accent },
-                  ]}
-                />
-              ) : null}
+              <View style={styles.cardRow}>
+                {/* Semantic Icon Avatar */}
+                <View style={[styles.avatar, { backgroundColor: visual.bg }]}>
+                  <MaterialIcons name={visual.icon} size={20} color={visual.tint} />
+                </View>
 
-              <View
-                style={[
-                  styles.iconWell,
-                  { backgroundColor: tc.bg, borderColor: tc.border },
-                ]}
-              >
-                <AppIcon name={parsed.icon} size={19} color={tc.fg} weight="duotone" />
-              </View>
+                {/* Main Content */}
+                <View style={styles.cardBody}>
+                  <View style={styles.cardTopMeta}>
+                    <View style={[styles.catChip, { backgroundColor: visual.bg }]}>
+                      <Text style={[styles.catChipText, { color: visual.tint }]}>
+                        {visual.categoryLabel}
+                      </Text>
+                    </View>
+                    <Text style={[styles.timestamp, { color: c.textMuted }]} numberOfLines={1}>
+                      {dateText(String(item.created_at ?? ''))}
+                    </Text>
+                  </View>
 
-              <View style={styles.bodyCol}>
-                <View style={styles.topLine}>
                   <Text
                     style={[
-                      styles.titleText,
+                      styles.cardTitle,
                       {
                         color: c.text,
-                        fontFamily: isUnread ? fonts.extraBold : fonts.bold,
+                        fontFamily: isUnread ? fonts.bold : fonts.medium,
                       },
                     ]}
                     numberOfLines={1}
                   >
-                    {parsed.title}
+                    {title}
                   </Text>
-                  <AppBadge
-                    label={
-                      isUnread
-                        ? L('جديد', 'New', 'Nouveau')
-                        : L('مقروء', 'Read', 'Lu')
-                    }
-                    tone={isUnread ? 'info' : 'neutral'}
-                    solid={isUnread}
-                  />
+
+                  {showBody ? (
+                    <Text style={[styles.cardDesc, { color: c.textMuted }]} numberOfLines={2}>
+                      {body}
+                    </Text>
+                  ) : null}
                 </View>
 
-                {parsed.body ? (
-                  <Text style={[styles.messageText, { color: c.textSecondary }]} numberOfLines={2}>
-                    {parsed.body}
-                  </Text>
-                ) : null}
-
-                {created ? (
-                  <View style={styles.metaLine}>
-                    <AppIcon name="schedule" size={12} color={c.textCaption} />
-                    <Text style={[styles.timeText, { color: c.textCaption }]}>{created}</Text>
-                  </View>
-                ) : null}
+                {/* Unread Indicator + Delete Action */}
+                <View style={styles.cardEndActions}>
+                  {isUnread ? (
+                    <View style={[styles.unreadDot, { backgroundColor: c.brandAccent }]} />
+                  ) : (
+                    <MaterialIcons name="check-circle-outline" size={16} color={c.textMuted} />
+                  )}
+                  <Pressable
+                    onPress={() => void handleDeleteOne(item)}
+                    hitSlop={8}
+                    accessibilityLabel="حذف الإشعار"
+                    style={({ pressed }) => [
+                      styles.deleteIconBtn,
+                      {
+                        backgroundColor: pressed ? c.softDanger : 'transparent',
+                      },
+                    ]}
+                  >
+                    <MaterialIcons name="delete-outline" size={18} color={c.textMuted} />
+                  </Pressable>
+                </View>
               </View>
             </Pressable>
           );
@@ -306,73 +380,180 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  filterRow: {
-    ...flexRow,
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-  },
-  card: {
-    ...flexRow,
-    alignItems: 'flex-start',
-    gap: spacing.md,
+  topSection: {
+    width: '100%',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md + 2,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    marginBottom: spacing.sm,
-    position: 'relative',
-    overflow: 'hidden',
+    paddingBottom: spacing.sm,
   },
-  unreadBar: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 3.5,
+  headerStack: {
+    width: '100%',
+    gap: spacing.sm,
   },
-  iconWell: {
-    width: 40,
-    height: 40,
+  summaryCard: {
+    width: '100%',
     borderRadius: radius.lg,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    marginTop: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
   },
-  bodyCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  topLine: {
+  summaryTopRow: {
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  titleText: {
-    ...textStart,
-    flex: 1,
-    minWidth: 0,
-    fontSize: typography.body,
-    lineHeight: 20,
+  summaryTitleCol: {
+    gap: 4,
+    flexShrink: 1,
   },
-  messageText: {
-    ...textStart,
-    fontSize: typography.small,
-    fontFamily: fonts.regular,
-    lineHeight: 19,
-  },
-  metaLine: {
+  summaryBadgeRow: {
     ...flexRow,
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.sm,
+  },
+  unreadPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  unreadPillText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  totalMeta: {
+    fontFamily: fonts.medium,
+    fontSize: 12,
+  },
+  summarySubtext: {
+    fontFamily: fonts.regular,
+    fontSize: 11.5,
+    ...textStart,
+  },
+  bulkActionsRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  bulkBtn: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  bulkBtnText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    color: '#FFFFFF',
+  },
+  tabsRow: {
+    ...flexRow,
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+  },
+  tabPill: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  tabLabel: {
+    fontFamily: fonts.bold,
+    fontSize: 12.5,
+  },
+  tabCountBadge: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabCountText: {
+    fontFamily: fonts.bold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    marginBottom: spacing.xs + 2,
+  },
+  cardRow: {
+    ...flexRow,
+    alignItems: 'flex-start',
+    gap: spacing.sm + 2,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
     marginTop: 2,
   },
-  timeText: {
+  cardBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  cardTopMeta: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    marginBottom: 1,
+  },
+  catChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: radius.sm,
+  },
+  catChipText: {
+    fontFamily: fonts.bold,
+    fontSize: 10.5,
+  },
+  timestamp: {
+    fontFamily: fonts.regular,
+    fontSize: 11,
+    flexShrink: 1,
+  },
+  cardTitle: {
+    fontSize: 14,
+    lineHeight: 20,
     ...textStart,
-    fontSize: typography.tiny,
-    fontFamily: fonts.medium,
+  },
+  cardDesc: {
+    fontFamily: fonts.regular,
+    fontSize: 12.5,
+    lineHeight: 18,
+    ...textStart,
+  },
+  cardEndActions: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingTop: 2,
+  },
+  unreadDot: {
+    width: 9,
+    height: 9,
+    borderRadius: radius.pill,
+  },
+  deleteIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,5 +1,5 @@
-import { del, get, post, put } from './client';
-import type { Customer, Sale } from '@/types/api';
+import { get, post, put } from './client';
+import { extractArray, extractData } from '@/utils/data';
 
 export type PendingTakeawayDraftItem = {
   product_id: number;
@@ -8,22 +8,19 @@ export type PendingTakeawayDraftItem = {
   unit_price: number;
   discount?: number;
   variant_id?: string | null;
-  selected_options?: { product_option_group_id: number; option_ids: number[] }[];
+  selected_options?: Array<{ product_option_group_id: number; option_ids: number[] }>;
+  notes?: string | null;
   client_cart_line_id?: string | null;
   kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
-  kitchen_station_id?: string | null;
   kitchen_printer_id?: string | null;
+  kitchen_station_id?: string | null;
   kitchen_printed_quantity?: number;
   kitchen_printed_at?: string | null;
-  notes?: string | null;
 };
 
 export type PendingTakeawayDraftPayload = {
   client_uuid?: string;
   client_op_id?: string | null;
-  expected_sale_updated_at?: string | null;
-  expected_cart_revision?: number | null;
-  price_defining_options_version?: number;
   items: PendingTakeawayDraftItem[];
   subtotal?: number;
   tax?: number;
@@ -35,67 +32,83 @@ export type PendingTakeawayDraftPayload = {
   total?: number;
   customer_id?: number | null;
   notes?: string | null;
-  pos_register_id?: string | null;
-  register_session_id?: string | null;
-  shift_id?: string | null;
-  sale_date?: string;
 };
 
 export type PendingTakeawaySale = Record<string, unknown> & {
   id?: number;
   client_uuid?: string;
   invoice_number?: string | null;
-  print_sequence?: number | string | null;
   status?: string | null;
   paid?: number | string | null;
   total?: number | string | null;
-  subtotal?: number | string | null;
-  tax?: number | string | null;
-  discount?: number | string | null;
-  promotion_discount?: number | string | null;
-  coupon_discount?: number | string | null;
-  coupon_id?: string | null;
-  service_charge?: number | string | null;
   notes?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
   cart_revision?: number | null;
   kitchen_status?: string | null;
-  kitchen_sent_at?: string | null;
-  customer_id?: number | null;
-  customer?: Customer | null;
-  items?: Record<string, unknown>[];
-  branch_id?: string | null;
-};
-
-export type PendingKitchenDispatchResult = {
-  sale_id?: number;
-  mode?: string;
-  action?: string;
-  jobs_created?: number;
-  watermark_advanced?: boolean;
-  unprinted_quantity?: number;
-  cart_revision?: number;
-  code?: string;
+  items?: unknown[];
+  customer?: { id?: number; name?: string; phone?: string | null } | null;
 };
 
 export const pendingTakeawayAPI = {
-  list: () => get<PendingTakeawaySale[]>('/pos/takeaway/pending'),
-  get: (id: number) => get<PendingTakeawaySale>(`/pos/takeaway/pending/${id}`),
-  create: (payload: PendingTakeawayDraftPayload) => post<PendingTakeawaySale>('/pos/takeaway/pending', payload),
-  update: (id: number, payload: PendingTakeawayDraftPayload) =>
-    put<PendingTakeawaySale>(`/pos/takeaway/pending/${id}`, payload),
-  dispatchKitchen: (id: number, payload: { client_op_id?: string | null } = {}) =>
-    post<PendingKitchenDispatchResult>(`/pos/takeaway/pending/${id}/kitchen`, payload),
-  reprintKitchen: (
-    id: number,
-    payload: { client_op_id?: string | null; sale_item_ids?: number[] } = {},
-  ) => post<PendingKitchenDispatchResult>(`/pos/takeaway/pending/${id}/kitchen/reprint`, payload),
-  settle: (id: number, payload: Record<string, unknown>) =>
-    post<Sale>(`/pos/takeaway/pending/${id}/settle`, payload),
-  cancel: (
+  list: async (): Promise<PendingTakeawaySale[]> => {
+    const res = await get<PendingTakeawaySale[]>('/pos/takeaway/pending');
+    return extractArray<PendingTakeawaySale>(res);
+  },
+
+  get: async (id: number): Promise<PendingTakeawaySale> => {
+    const res = await get<PendingTakeawaySale>(`/pos/takeaway/pending/${id}`);
+    const data = extractData<PendingTakeawaySale>(res);
+    if (!data) throw new Error('تعذر تحميل طلب التيك أواي المعلق');
+    return data;
+  },
+
+  create: async (payload: PendingTakeawayDraftPayload): Promise<PendingTakeawaySale> => {
+    const res = await post<PendingTakeawaySale>('/pos/takeaway/pending', payload);
+    const data = extractData<PendingTakeawaySale>(res);
+    if (!data) throw new Error('تعذر إنشاء طلب التيك أواي المعلق');
+    return data;
+  },
+
+  update: async (id: number, payload: PendingTakeawayDraftPayload): Promise<PendingTakeawaySale> => {
+    const res = await put<PendingTakeawaySale>(`/pos/takeaway/pending/${id}`, payload);
+    const data = extractData<PendingTakeawaySale>(res);
+    if (!data) throw new Error('تعذر تحديث طلب التيك أواي المعلق');
+    return data;
+  },
+
+  settle: async (id: number, payload: Record<string, unknown>): Promise<PendingTakeawaySale> => {
+    const res = await post<PendingTakeawaySale>(`/pos/takeaway/pending/${id}/settle`, payload);
+    const data = extractData<PendingTakeawaySale>(res);
+    if (!data) throw new Error('تعذر تسوية طلب التيك أواي المعلق');
+    return data;
+  },
+
+  cancel: async (
     id: number,
     payload: { client_op_id?: string | null; expected_cart_revision?: number | null } = {},
-  ) => post<PendingTakeawaySale>(`/pos/takeaway/pending/${id}/cancel`, payload),
-  removeLegacyHold: (id: number) => del(`/pos/hold-cart/${id}`),
+  ): Promise<PendingTakeawaySale> => {
+    const res = await post<PendingTakeawaySale>(`/pos/takeaway/pending/${id}/cancel`, payload);
+    const data = extractData<PendingTakeawaySale>(res);
+    if (!data) throw new Error('تعذر إلغاء طلب التيك أواي المعلق');
+    return data;
+  },
+
+  dispatchKitchen: async (id: number, payload: { client_op_id?: string | null } = {}) => {
+    const res = await post<Record<string, unknown>>(`/pos/takeaway/pending/${id}/kitchen`, payload);
+    return extractData<Record<string, unknown>>(res) ?? {};
+  },
+
+  reprintKitchen: async (
+    id: number,
+    payload: { client_op_id?: string | null; sale_item_ids?: number[] } = {},
+  ) => {
+    const res = await post<Record<string, unknown>>(`/pos/takeaway/pending/${id}/kitchen/reprint`, payload);
+    return extractData<Record<string, unknown>>(res) ?? {};
+  },
+
+  offlineSync: async (payload: Record<string, unknown>) => {
+    const res = await post<Record<string, unknown>>('/pos/takeaway/pending/offline-sync', payload);
+    return extractData<Record<string, unknown>>(res) ?? (res as unknown as Record<string, unknown>);
+  },
 };

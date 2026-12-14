@@ -1,12 +1,13 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppBadge, AppIcon } from '@/components/ui';
+import { AppBadge } from '@/components/ui';
 import { flexRow, textStart } from '@/constants/layout';
-import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { useColors } from '@/hooks/useColors';
 import { useNetworkStore } from '@/store/networkStore';
 import { usePosStore } from '@/store/posStore';
 import { usePrintStore } from '@/store/printStore';
@@ -17,6 +18,7 @@ export function OfflinePrintIndicators({ compact }: { compact?: boolean }) {
   const c = useColors();
   const isOnline = useNetworkStore((s) => s.isOnline);
   const pendingOrders = usePosStore((s) => s.pendingOrders);
+  const hasCachedCatalog = usePosStore((s) => s.products.length > 0);
   const printPending = usePrintStore((s) => s.pendingCount);
   const printFailed = usePrintStore((s) => s.failedCount);
   const lastError = usePrintStore((s) => s.diagnostics.last_error);
@@ -27,60 +29,64 @@ export function OfflinePrintIndicators({ compact }: { compact?: boolean }) {
   }, [refreshPrint]);
 
   const syncCounts = countByStatus(pendingOrders);
+  const failedTotal = syncCounts.failed + syncCounts.quarantined;
   const showOffline = !isOnline;
-  const showSync = syncCounts.pending > 0 || syncCounts.failed > 0;
+  const showSync = syncCounts.pending > 0 || failedTotal > 0;
   const showPrint = printPending > 0 || printFailed > 0 || !!lastError;
 
   if (!showOffline && !showSync && !showPrint) return null;
 
-  const hasError = syncCounts.failed > 0 || printFailed > 0 || Boolean(lastError);
+  const hasError = failedTotal > 0 || printFailed > 0 || Boolean(lastError);
+  const bg = hasError ? c.softDanger : showOffline ? c.softWarning : c.softInfo;
+  const border = hasError ? c.softDangerBorder : showOffline ? c.softWarningBorder : c.softInfoBorder;
+  const iconColor = hasError ? c.danger : showOffline ? c.warning : c.info;
+  const iconName = hasError ? 'error-outline' : showOffline ? 'wifi-off' : 'sync';
+
+  const offlineMessage = hasCachedCatalog
+    ? 'العمل أوفلاين بالكتالوج المحلي — ستُزامَن الطلبات تلقائياً عند عودة الاتصال.'
+    : 'غير متصل ولا يوجد كتالوج محلي مخزّن — أعد الاتصال لتحميل المنتجات.';
+
+  const hasBadges =
+    syncCounts.pending > 0 || failedTotal > 0 || printPending > 0 || printFailed > 0;
 
   return (
     <View
       style={[
-        styles.wrap,
-        compact && styles.compact,
-        {
-          backgroundColor: hasError ? c.softDanger : c.softWarning,
-          borderColor: hasError ? c.softDangerBorder : c.softWarningBorder,
-        },
+        styles.card,
+        compact && styles.cardCompact,
+        { backgroundColor: bg, borderColor: border },
       ]}
     >
-      <View style={styles.pillRow}>
-        <View
-          style={[
-            styles.iconWell,
-            { backgroundColor: hasError ? c.solidDanger : c.solidWarning },
-          ]}
-        >
-          <AppIcon
-            name={showOffline ? 'cloud-off' : 'print'}
-            size={14}
-            color={c.primaryForeground}
-            weight="bold"
-          />
-        </View>
+      <View style={[styles.iconWell, { backgroundColor: c.surface, borderColor: border }]}>
+        <MaterialIcons name={iconName} size={16} color={iconColor} />
+      </View>
+
+      <View style={styles.body}>
         {showOffline ? (
-          <Text style={[styles.line, { color: c.warning }, textStart]} numberOfLines={1}>
-            غير متصل — وضع نقطة البيع المحلي نشط
+          <Text style={[styles.message, { color: c.text }, textStart]}>
+            {offlineMessage}
           </Text>
         ) : null}
-        {syncCounts.pending > 0 ? (
-          <AppBadge label={`مزامنة معلقة: ${numberText(syncCounts.pending)}`} tone="warning" />
+
+        {hasBadges ? (
+          <View style={[flexRow, styles.badgeRow]}>
+            {syncCounts.pending > 0 ? (
+              <AppBadge label={`مزامنة معلقة: ${numberText(syncCounts.pending)}`} tone="warning" />
+            ) : null}
+            {failedTotal > 0 ? (
+              <AppBadge label={`فشلت المزامنة: ${numberText(failedTotal)}`} tone="danger" />
+            ) : null}
+            {printPending > 0 ? (
+              <AppBadge label={`طباعة معلقة: ${numberText(printPending)}`} tone="info" />
+            ) : null}
+            {printFailed > 0 ? (
+              <AppBadge label={`فشلت الطباعة: ${numberText(printFailed)}`} tone="danger" />
+            ) : null}
+          </View>
         ) : null}
-        {syncCounts.failed > 0 ? (
-          <AppBadge label={`فشلت المزامنة: ${numberText(syncCounts.failed)}`} tone="danger" />
-        ) : null}
-        {printPending > 0 ? (
-          <AppBadge label={`طباعة معلقة: ${numberText(printPending)}`} tone="info" />
-        ) : null}
-        {printFailed > 0 ? (
-          <Text style={[styles.line, { color: c.danger }, textStart]} numberOfLines={1}>
-            طابور الطباعة: {numberText(printFailed)} مهمة فاشلة بانتظار إعادة المحاولة
-          </Text>
-        ) : null}
-        {lastError && printFailed === 0 ? (
-          <Text style={[styles.line, { color: c.danger }, textStart]} numberOfLines={1}>
+
+        {lastError ? (
+          <Text style={[styles.errorLine, { color: c.danger }, textStart]} numberOfLines={compact ? 1 : 3}>
             {lastError}
           </Text>
         ) : null}
@@ -90,34 +96,47 @@ export function OfflinePrintIndicators({ compact }: { compact?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderBottomWidth: 1,
-  },
-  compact: {
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-  },
-  pillRow: {
+  card: {
     ...flexRow,
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.surface,
+    borderWidth: 1,
+  },
+  cardCompact: {
+    paddingVertical: spacing.xs + 2,
   },
   iconWell: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.sm,
+    width: 30,
+    height: 30,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  line: {
-    fontSize: typography.caption,
+  body: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  message: {
+    fontSize: typography.small,
     fontFamily: fonts.bold,
-    flexShrink: 1,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  badgeRow: {
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    alignItems: 'center',
+  },
+  errorLine: {
+    fontSize: typography.metadata,
+    fontFamily: fonts.medium,
   },
 });

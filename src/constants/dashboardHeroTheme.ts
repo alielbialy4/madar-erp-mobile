@@ -2,15 +2,15 @@ import { designColors } from '@/constants/colors';
 /** Guaranteed dark navy shell — matches front `.dashboard-hero-panel` / sidebar family. */
 export const HERO_PANEL_BG = designColors.navy;
 
-export const HERO_CHIP_BG = designColors.elevated;
+export const HERO_CHIP_BG = designColors.navyPressed;
 
-export const HERO_CHIP_BORDER = designColors.darkSurfaceDivider;
+export const HERO_CHIP_BORDER = designColors.slate900;
 
-export const HERO_CHIP_BORDER_STRONG = designColors.darkSurfaceDivider;
+export const HERO_CHIP_BORDER_STRONG = designColors.slate800;
 
-export const HERO_CHIP_BG_SUBTLE = designColors.deepRoyalNavy;
+export const HERO_CHIP_BG_SUBTLE = designColors.deepPanel;
 
-export const HERO_MUTED_FG = designColors.iceSilver;
+export const HERO_MUTED_FG = '#D6E2F5';
 
 export const HERO_ACTIONS_CONTAINER_BORDER = designColors.slate900;
 

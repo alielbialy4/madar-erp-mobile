@@ -1,6 +1,42 @@
-import type { PosCatalog } from '@/types/api';
+import type { ActiveShift, PosCatalog } from '@/types/api';
 import type { CatalogCacheMeta } from '@/types/offline';
-import { storageGet, storageKeys, storageSet } from '@/services/storage';
+import {
+  resolveCachedActiveShiftRecord,
+  type CachedActiveShiftRecord,
+} from '@/screens/pos/offlineShiftHydration';
+import { storageDelete, storageGet, storageKeys, storageSet } from '@/services/storage';
+
+export async function saveCachedActiveShift(
+  branchId: string,
+  shift: ActiveShift | null,
+  tenantSlug?: string | null,
+): Promise<void> {
+  if (!shift?.id) {
+    const existing = await storageGet<CachedActiveShiftRecord>(storageKeys.posActiveShift);
+    if (!existing || existing.branch_id === branchId) {
+      await storageDelete(storageKeys.posActiveShift);
+    }
+    return;
+  }
+  const rec: CachedActiveShiftRecord = {
+    tenant_slug: tenantSlug ?? null,
+    branch_id: branchId,
+    shift,
+    saved_at: new Date().toISOString(),
+  };
+  await storageSet(storageKeys.posActiveShift, rec);
+}
+
+export async function loadCachedActiveShift(
+  branchId: string,
+  tenantSlug?: string | null,
+): Promise<ActiveShift | null> {
+  const [record, catalogMeta] = await Promise.all([
+    storageGet<CachedActiveShiftRecord>(storageKeys.posActiveShift),
+    loadPosCatalog(),
+  ]);
+  return resolveCachedActiveShiftRecord({ record, catalogMeta, branchId, tenantSlug });
+}
 
 export async function savePosCatalog(catalog: PosCatalog, branchId?: string | null): Promise<void> {
   const now = new Date().toISOString();

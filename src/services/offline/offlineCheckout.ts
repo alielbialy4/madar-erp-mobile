@@ -70,10 +70,15 @@ export async function enqueueOfflinePrintJobs(
       }
     }
 
+    const orderLabel =
+      order.payload.print_sequence != null && Number(order.payload.print_sequence) >= 1
+        ? String(order.payload.print_sequence)
+        : order.local_order_id;
+
     for (const group of groups) {
       await printEngine.printKitchenTicket(
         {
-          order_label: order.local_order_id,
+          order_label: orderLabel,
           store_name: meta.branchName,
           cashier_name: meta.cashierName,
           date: new Date(order.created_at).toLocaleString('ar-EG-u-nu-latn'),
@@ -99,6 +104,7 @@ export async function enqueueOfflinePrintJobs(
 export async function saveOfflinePosOrder(input: {
   payload: SalePayload;
   branchId: string;
+  tenantSlug?: string | null;
   shiftId?: string | null;
   cashierId?: number | null;
   ownerUserId?: number | null;
@@ -124,6 +130,7 @@ export async function saveOfflinePosOrder(input: {
   const order = await addPendingOrder({
     payload: stampServiceChargePolicySnapshot(input.payload, input.serviceChargePolicySnapshot),
     branchId: input.branchId,
+    tenantSlug: input.tenantSlug,
     shiftId: input.shiftId,
     cashierId: input.cashierId,
     ownerUserId: input.ownerUserId,

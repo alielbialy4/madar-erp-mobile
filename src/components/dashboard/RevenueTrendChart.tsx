@@ -1,10 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { LayoutChangeEvent, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from '@/hooks/useColors';
-import { SurfaceProvider } from '@/providers/SurfaceContext';
-import { useLocaleStore } from '@/store/localeStore';
-import { normalizeCurrencyLabel, numberText } from '@/utils/format';
+import { numberText } from '@/utils/format';
 import { contentAreaRtl, flexRow, isRtl, textLtr, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -27,23 +25,34 @@ type Props = {
 type AxisDateParts = { day: string; month: string };
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})/;
-const MONTH_SHORT_AR = ['', 'ينا', 'فبر', 'مار', 'أبر', 'مايو', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
-const MONTH_SHORT_EN = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTH_SHORT_FR = ['', 'Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
+const MONTH_NAMES_AR = [
+  '',
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
 
-function parseAxisDate(raw: string, lang: string = 'ar'): AxisDateParts | null {
+function parseAxisDate(raw: string): AxisDateParts | null {
   const match = ISO_DATE_RE.exec((raw || '').trim());
   if (!match) return null;
   const monthIndex = Number(match[2]);
-  const table = lang.startsWith('fr') ? MONTH_SHORT_FR : lang.startsWith('en') ? MONTH_SHORT_EN : MONTH_SHORT_AR;
   return {
     day: match[3],
-    month: table[monthIndex] ?? match[2],
+    month: MONTH_NAMES_AR[monthIndex] ?? match[2],
   };
 }
 
-function formatAxisRangeLabel(raw: string, lang: string = 'ar'): string {
-  const parts = parseAxisDate(raw, lang);
+function formatAxisRangeLabel(raw: string): string {
+  const parts = parseAxisDate(raw);
   if (!parts) return raw;
   return `${parts.day} ${parts.month}`;
 }
@@ -66,12 +75,8 @@ function visibleLabelIndices(count: number, step: number): Set<number> {
   if (count <= 0) return new Set();
   const indices = new Set<number>();
   indices.add(0);
-  const lastIndex = count - 1;
-  const minGapToLast = step <= 1 ? 1 : Math.max(2, Math.ceil(step * 0.5));
-  for (let i = step; i < lastIndex; i += step) {
-    if (lastIndex - i >= minGapToLast) indices.add(i);
-  }
-  if (count > 1) indices.add(lastIndex);
+  for (let i = step; i < count; i += step) indices.add(i);
+  if (count > 1) indices.add(count - 1);
   return indices;
 }
 
@@ -111,7 +116,6 @@ function CurrencyAmount({
   return (
     <View style={styles.currencyRow}>
       <Text
-        numeric
         style={[
           compact ? styles.currencyValueSm : styles.currencyValue,
           { color },
@@ -121,9 +125,7 @@ function CurrencyAmount({
       >
         {display}
       </Text>
-      <Text translate={false} style={[styles.currencyUnit, { color: mutedColor }]}>
-        {normalizeCurrencyLabel(CURRENCY)}
-      </Text>
+      <Text style={[styles.currencyUnit, { color: mutedColor }]}>{CURRENCY}</Text>
     </View>
   );
 }
@@ -161,21 +163,19 @@ export function RevenueTrendChart({
   valueKind = 'money',
 }: Props) {
   const c = useColors();
-  const language = useLocaleStore((s) => s.language);
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const isPortrait = screenHeight > screenWidth;
   const [containerWidth, setContainerWidth] = useState(0);
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
-  const axisDates = useMemo(() => days.map((day) => parseAxisDate(day, language)), [days, language]);
+  const axisDates = useMemo(() => days.map((day) => parseAxisDate(day)), [days]);
 
   const dateRangeLabel = useMemo(() => {
     if (!days.length) return null;
-    const first = formatAxisRangeLabel(days[0], language);
-    const last = formatAxisRangeLabel(days[days.length - 1], language);
+    const first = formatAxisRangeLabel(days[0]);
+    const last = formatAxisRangeLabel(days[days.length - 1]);
     if (first === last) return first;
     return `${first} → ${last}`;
-  }, [days, language]);
+  }, [days]);
 
   const values = useMemo(() => revenue.map((n) => Number(n) || 0), [revenue]);
   const peak = useMemo(() => Math.max(...values, 0), [values]);
@@ -190,21 +190,12 @@ export function RevenueTrendChart({
   const pointCount = Math.max(values.length, 1);
   const chartHeight = compact ? 140 : isPortrait ? 156 : 180;
   const yAxisWidth = isPortrait ? 50 : 46;
-  const edgePadding = spacing.lg;
-  const availablePlotWidth = Math.max(containerWidth - yAxisWidth - spacing.xs - edgePadding * 2, 0);
-  const minSlotWidth = variant === 'line' ? 10 : compact ? 22 : 24;
+  const availablePlotWidth = Math.max(containerWidth - yAxisWidth - spacing.xs, 0);
+  const minSlotWidth = compact ? 24 : 28;
   const fittedSlotWidth = availablePlotWidth > 0 ? availablePlotWidth / pointCount : minSlotWidth;
-  const fitAllPoints =
-    availablePlotWidth > 0 &&
-    (variant === 'line' ? pointCount <= 45 && fittedSlotWidth >= 6 : pointCount <= 14 || fittedSlotWidth >= minSlotWidth);
-  const slotWidth = fitAllPoints ? fittedSlotWidth : Math.max(minSlotWidth, fittedSlotWidth);
-  const barWidth = Math.max(8, Math.min(compact ? 16 : 20, slotWidth * 0.56));
-  const maxVisibleLabels = availablePlotWidth > 0 ? Math.max(3, Math.floor(availablePlotWidth / (compact ? 56 : 50))) : 5;
-  const baseStep = labelStepForCount(pointCount, compact);
-  const labelStep =
-    fitAllPoints && pointCount > maxVisibleLabels
-      ? Math.max(baseStep, Math.ceil((pointCount - 1) / (maxVisibleLabels - 1)))
-      : baseStep;
+  const slotWidth = pointCount <= 14 ? Math.max(minSlotWidth, fittedSlotWidth) : minSlotWidth;
+  const barWidth = Math.max(10, Math.min(compact ? 16 : 20, slotWidth * 0.56));
+  const labelStep = labelStepForCount(pointCount, compact);
   const labeledIndices = useMemo(() => visibleLabelIndices(pointCount, labelStep), [pointCount, labelStep]);
   const plotWidth = Math.max(pointCount * slotWidth, availablePlotWidth);
   const scrollable = plotWidth > availablePlotWidth + 1;
@@ -252,25 +243,25 @@ export function RevenueTrendChart({
         })}
         {variant === 'line' ? (
           <Svg width={plotWidth} height={chartHeight} style={styles.svgChart}>
-            <Path d={areaPath} fill={c.chartPrimary} fillOpacity={0.12} />
+            <Path d={areaPath} fill={c.info} fillOpacity={0.1} />
             <Path
               d={linePath}
               fill="none"
-              stroke={c.chartPrimary}
-              strokeWidth={3}
+              stroke={c.info}
+              strokeWidth={3.25}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             {linePoints.map((point, index) =>
-              point.value > 0 && (point.value === peak || pointCount <= 7 || selectedIdx === index) ? (
+              point.value > 0 && (point.value === peak || pointCount <= 7) ? (
                 <Circle
                   key={`point-${index}`}
                   cx={point.x}
                   cy={point.y}
-                  r={selectedIdx === index ? 5.5 : 4.5}
-                  fill={selectedIdx === index ? c.chartPrimary : c.surface}
-                  stroke={c.chartPrimary}
-                  strokeWidth={2.5}
+                  r={4.5}
+                  fill={c.surface}
+                  stroke={c.info}
+                  strokeWidth={3}
                 />
               ) : null,
             )}
@@ -280,25 +271,20 @@ export function RevenueTrendChart({
             {values.map((value, index) => {
               const barHeight = Math.max(value > 0 ? 4 : 0, (value / maxScale) * chartHeight);
               const isPeak = value === peak && value > 0;
-              const isSelected = selectedIdx === index;
               return (
-                <Pressable
-                  key={`bar-${index}`}
-                  onPress={() => setSelectedIdx((prev) => (prev === index ? null : index))}
-                  style={[styles.barSlot, { width: slotWidth }]}
-                >
+                <View key={`bar-${index}`} style={[styles.barSlot, { width: slotWidth }]}>
                   <View
                     style={[
                       styles.bar,
                       {
                         width: barWidth,
                         height: barHeight,
-                        backgroundColor: isSelected || isPeak ? c.chartPrimary : c.accent,
-                        opacity: value > 0 ? (isSelected || isPeak ? 1 : 0.48) : 0,
+                        backgroundColor: isPeak ? c.info : c.textCaption,
+                        opacity: value > 0 ? (isPeak ? 1 : 0.78) : 0,
                       },
                     ]}
                   />
-                </Pressable>
+                </View>
               );
             })}
           </View>
@@ -311,13 +297,15 @@ export function RevenueTrendChart({
           return (
             <View key={`date-${index}`} style={[styles.dateSlot, { width: slotWidth }]}>
               {show && parts ? (
-                <View style={styles.dateStack}>
-                  <Text translate={false} style={[styles.dateDay, { color: c.text }]}>{parts.day}</Text>
-                  <Text translate={false} style={[styles.dateMonth, { color: c.textMuted }]}>{parts.month}</Text>
+                <View style={[styles.dateStack, { minWidth: 48 }]}>
+                  <Text style={[styles.dateDay, { color: c.text }]}>{parts.day}</Text>
+                  <Text style={[styles.dateMonth, { color: c.textMuted }]} numberOfLines={1}>
+                    {parts.month}
+                  </Text>
                 </View>
               ) : show ? (
-                <Text translate={false} style={[styles.dateFallback, { color: c.textMuted }]} numberOfLines={2}>
-                  {formatAxisRangeLabel(days[index] ?? '', language)}
+                <Text style={[styles.dateFallback, { color: c.textMuted }]} numberOfLines={2}>
+                  {formatAxisRangeLabel(days[index] ?? '')}
                 </Text>
               ) : null}
             </View>
@@ -337,89 +325,59 @@ export function RevenueTrendChart({
         badge={badge ?? `${days.length} يوم`}
         badgeTone="info"
       >
-        <SurfaceProvider tier="light">
-          <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
-            {empty ? (
-              <View style={styles.empty}>
-                <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد بيانات اتجاه للعرض</Text>
-                <Text style={[styles.emptyText, { color: c.textMuted }]}>ستظهر الإيرادات عند تسجيل مبيعات.</Text>
+        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+          {empty ? (
+            <View style={styles.empty}>
+              <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد بيانات اتجاه للعرض</Text>
+              <Text style={[styles.emptyText, { color: c.textMuted }]}>ستظهر الإيرادات عند تسجيل مبيعات.</Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.chartShell} onLayout={onLayout}>
+                <View style={[styles.chartRow, contentAreaRtl]}>
+                  <View style={[styles.yAxis, { width: yAxisWidth, height: chartHeight }]}>
+                    {yTicks.map((tick) => (
+                      <CurrencyAmount
+                        key={`y-${tick}`}
+                        value={tick}
+                        compact
+                        color={c.textCaption}
+                        mutedColor={c.textCaption}
+                      />
+                    ))}
+                  </View>
+                  {scrollable ? (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={styles.plotScroll}
+                      contentContainerStyle={styles.plotScrollContent}
+                    >
+                      {plot}
+                    </ScrollView>
+                  ) : (
+                    <View style={styles.plotScroll}>{plot}</View>
+                  )}
+                </View>
               </View>
-            ) : (
-              <>
-                {selectedIdx != null && values[selectedIdx] != null ? (
-                  <View
-                    style={[
-                      styles.tooltipPill,
-                      { backgroundColor: c.selectedSurface, borderColor: c.selectedBorder },
-                    ]}
-                  >
-                    <Text style={[styles.tooltipDate, { color: c.accent }]}>
-                      {formatAxisRangeLabel(days[selectedIdx] ?? '', language)}
-                    </Text>
-                    <FooterValue value={values[selectedIdx]} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
-                  </View>
-                ) : null}
-                <View style={styles.chartShell} onLayout={onLayout}>
-                  <View style={[styles.chartRow, contentAreaRtl]}>
-                    <View style={[styles.yAxis, { width: yAxisWidth, height: chartHeight }]}>
-                      {yTicks.map((tick) =>
-                        valueKind === 'qty' ? (
-                          <Text
-                            key={`y-${tick}`}
-                            numeric
-                            style={{
-                              fontSize: typography.micro,
-                              fontFamily: fonts.bold,
-                              color: c.textCaption,
-                              ...textLtr,
-                            }}
-                          >
-                            {formatCompactAmount(tick)}
-                          </Text>
-                        ) : (
-                          <CurrencyAmount
-                            key={`y-${tick}`}
-                            value={tick}
-                            compact
-                            color={c.textCaption}
-                            mutedColor={c.textCaption}
-                          />
-                        ),
-                      )}
-                    </View>
-                    {scrollable ? (
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        style={styles.plotScroll}
-                        contentContainerStyle={styles.plotScrollContent}
-                      >
-                        {plot}
-                      </ScrollView>
-                    ) : (
-                      <View style={styles.plotScroll}>{plot}</View>
-                    )}
-                  </View>
+              {dateRangeLabel ? (
+                <Text style={[styles.rangeHint, { color: c.textMuted }]}>{dateRangeLabel}</Text>
+              ) : null}
+              <View style={[styles.footer, { borderTopColor: c.borderSubtle }]}>
+                <View style={styles.footerItem}>
+                  <Text style={[styles.footerLabel, { color: c.textMuted }]}>الإجمالي</Text>
+                  <FooterValue value={total} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
                 </View>
-                {dateRangeLabel ? (
-                  <Text translate={false} style={[styles.rangeHint, { color: c.textMuted }]}>{dateRangeLabel}</Text>
-                ) : null}
-                <View style={[styles.footer, { borderTopColor: c.borderSubtle }]}>
-                  <View style={styles.footerItem}>
-                    <Text style={[styles.footerLabel, { color: c.textMuted }]}>الإجمالي</Text>
-                    <FooterValue value={total} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
-                  </View>
-                  <View style={[styles.footerDivider, { backgroundColor: c.borderSubtle }]} />
-                  <View style={styles.footerItem}>
-                    <Text style={[styles.footerLabel, { color: c.textMuted }]}>أعلى يوم</Text>
-                    <FooterValue value={peak} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
-                  </View>
+                <View style={[styles.footerDivider, { backgroundColor: c.borderSubtle }]} />
+                <View style={styles.footerItem}>
+                  <Text style={[styles.footerLabel, { color: c.textMuted }]}>أعلى يوم</Text>
+                  <FooterValue value={peak} kind={valueKind} color={c.text} mutedColor={c.textMuted} />
                 </View>
-                {sparseHint ? <Text style={[styles.sparseHint, { color: c.textMuted }]}>{sparseHint}</Text> : null}
-              </>
-            )}
-          </View>
-        </SurfaceProvider>
+              </View>
+              {sparseHint ? <Text style={[styles.sparseHint, { color: c.textMuted }]}>{sparseHint}</Text> : null}
+            </>
+          )}
+        </View>
       </DashboardSection>
     </View>
   );
@@ -432,23 +390,9 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.card,
     padding: spacing.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     width: '100%',
     overflow: 'hidden',
-  },
-  tooltipPill: {
-    ...flexRow,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    marginBottom: spacing.xs,
-  },
-  tooltipDate: {
-    fontSize: typography.caption,
-    fontFamily: fonts.bold,
   },
   chartShell: {
     width: '100%',
@@ -469,7 +413,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   plotScrollContent: {
-    paddingHorizontal: spacing.lg,
+    paddingEnd: spacing.sm,
   },
   plotWrap: {
     minWidth: 0,
@@ -516,13 +460,12 @@ const styles = StyleSheet.create({
   dateSlot: {
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingHorizontal: 2,
-    overflow: 'visible',
+    paddingHorizontal: 1,
   },
   dateStack: {
     alignItems: 'center',
     gap: 1,
-    minWidth: 36,
+    minWidth: 32,
   },
   dateDay: {
     ...textLtr,

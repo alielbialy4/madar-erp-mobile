@@ -1,4 +1,9 @@
-import type { MainTabParamList, MoreStackParamList, ProductsStackParamList } from '@/types/navigation';
+import type {
+  MainTabParamList,
+  MoreStackParamList,
+  ProductsStackParamList,
+  SalesStackParamList,
+} from '@/types/navigation';
 import type { ReportId } from '@/reports/types';
 
 const WEB_REPORT_TO_ID: Record<string, ReportId> = {
@@ -50,8 +55,6 @@ const WEB_REPORT_TO_ID: Record<string, ReportId> = {
   '/reports/operations/device-sync-manifest': 'operations-device-sync-manifest',
   '/reports/operations/drawer-reconciliation': 'operations-drawer-reconciliation',
   '/reports/operations/multi-register-rollout': 'operations-multi-register-rollout',
-  '/reports/wallet': 'customers-wallet',
-  '/reports/driver-settlements': 'operations-driver-settlements',
   '/reports/expenses/detail': 'expenses-detail',
 };
 
@@ -64,7 +67,8 @@ function reportNav(webRoute: string): SidebarNavAction | undefined {
 export type SidebarNavAction =
   | { kind: 'tab'; tab: keyof MainTabParamList }
   | { kind: 'more'; screen: keyof MoreStackParamList; params?: MoreStackParamList[keyof MoreStackParamList] }
-  | { kind: 'products'; screen: keyof ProductsStackParamList; params?: ProductsStackParamList[keyof ProductsStackParamList] };
+  | { kind: 'products'; screen: keyof ProductsStackParamList; params?: ProductsStackParamList[keyof ProductsStackParamList] }
+  | { kind: 'sales'; screen: keyof SalesStackParamList; params?: SalesStackParamList[keyof SalesStackParamList] };
 
 type ParityStatus = NonNullable<MoreStackParamList['ParityModule']>['status'];
 
@@ -101,8 +105,6 @@ const PARITY_FALLBACKS: Record<string, ParityFallback> = {};
 /** Maps web `link` paths from `front/Layouts/buildSidebarMenu.ts` to mobile navigation targets. */
 export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined> = {
   '/': { kind: 'tab', tab: 'DashboardTab' },
-  '/profile': { kind: 'more', screen: 'Profile' },
-  '/sync-status': { kind: 'more', screen: 'SyncStatus' },
   '/pos': { kind: 'tab', tab: 'POSTab' },
   '/products': { kind: 'products', screen: 'ProductsHome' },
   '/raw-materials': { kind: 'products', screen: 'ProductsHome', params: { scope: 'raw_materials' } },
@@ -111,18 +113,15 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/sales/products': { kind: 'more', screen: 'SalesByProduct' },
   '/sales/layaway': { kind: 'more', screen: 'Layaway' },
   '/sales/returns': { kind: 'more', screen: 'Refunds' },
-  '/sales/returns/create': { kind: 'more', screen: 'PartialRefund' },
   '/expenses': { kind: 'more', screen: 'Expenses' },
   '/budgets': { kind: 'more', screen: 'Budgets' },
-  '/register-manager': { kind: 'more', screen: 'RegisterManagerDashboard' },
-  '/register-reconciliation': { kind: 'more', screen: 'RegisterReconciliation' },
   '/customers': { kind: 'more', screen: 'Customers' },
   '/dining-halls': { kind: 'more', screen: 'Dining' },
   '/waiter': { kind: 'more', screen: 'WaiterPos' },
   '/kitchen': { kind: 'more', screen: 'Kitchen' },
   '/kitchen/stations': { kind: 'more', screen: 'KitchenStationsList' },
   '/kitchen/print-jobs': { kind: 'more', screen: 'KitchenPrintJobs' },
-  '/kitchen/ticket/:id': { kind: 'more', screen: 'KitchenPrintJobs' },
+  // Dynamic `/kitchen/ticket/:id` resolved below → KitchenTicketPreview (not print-jobs).
   '/drivers': { kind: 'more', screen: 'DriversList' },
   '/delivery-zones': { kind: 'more', screen: 'DeliveryZonesList' },
   '/driver-settlements': { kind: 'more', screen: 'DriverSettlements' },
@@ -137,6 +136,9 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/inventory/movements': { kind: 'more', screen: 'InventoryList', params: { preset: 'movements' } },
   '/inventory/reorder-rules': { kind: 'more', screen: 'ReorderRulesList' },
   '/inventory/requisitions': { kind: 'more', screen: 'RequisitionsList' },
+  '/inventory/production-orders': { kind: 'more', screen: 'ProductionOrders' },
+  '/ordering/incoming': { kind: 'more', screen: 'OrderingIncoming' },
+  '/ordering/settings': { kind: 'more', screen: 'OrderingSettings' },
   '/inventory/stock-counts': { kind: 'more', screen: 'StockCountsList' },
   '/purchases/returns': { kind: 'more', screen: 'PurchaseReturnsList' },
   '/purchases/suppliers': { kind: 'more', screen: 'Suppliers' },
@@ -158,7 +160,7 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/reports/sales/hourly': reportNav('/reports/sales/hourly')!,
   '/reports/treasury': reportNav('/reports/treasury')!,
   '/reports/expenses': reportNav('/reports/expenses')!,
-  '/reports/financial-accounts': { kind: 'more', screen: 'FinancialAccountsReport' },
+  '/reports/financial-accounts': { kind: 'more', screen: 'FinancialAccounts' },
   '/reports/profit-loss': reportNav('/reports/profit-loss')!,
   '/reports/budget-vs-actual': reportNav('/reports/budget-vs-actual')!,
   '/reports/inventory/raw-materials': { kind: 'more', screen: 'RawMaterialsReport' },
@@ -192,68 +194,110 @@ export const WEB_LINK_TO_MOBILE_NAV: Record<string, SidebarNavAction | undefined
   '/reports/operations/offline-sync': reportNav('/reports/operations/offline-sync')!,
   '/reports/operations/device-sync-manifest': reportNav('/reports/operations/device-sync-manifest')!,
   '/reports/operations/drawer-reconciliation': reportNav('/reports/operations/drawer-reconciliation')!,
-  '/reports/operations/multi-register-rollout': reportNav('/reports/operations/multi-register-rollout')!,
-  '/reports/wallet': reportNav('/reports/wallet')!,
-  '/reports/driver-settlements': reportNav('/reports/driver-settlements')!,
-  '/reports/classic': { kind: 'more', screen: 'Reports' },
   '/reports/expenses/detail': reportNav('/reports/expenses/detail')!,
-  '/ordering/incoming': { kind: 'more', screen: 'OrderingIncoming' },
-  '/ordering/settings': { kind: 'more', screen: 'OrderingSettings' },
-  '/my-info/staff': { kind: 'more', screen: 'Commissions', params: { initialTab: 'my' } },
-  '/my-info/admin': { kind: 'more', screen: 'Commissions', params: { initialTab: 'team' } },
   '/inventory/adjustments': { kind: 'more', screen: 'StockAdjustmentsList' },
+  '/inventory/adjustments/create': { kind: 'more', screen: 'StockAdjustment' },
   '/inventory/transfers': { kind: 'more', screen: 'StockTransfersList' },
-  '/inventory/production-orders': { kind: 'more', screen: 'ProductionOrders' },
+  '/inventory/transfers/create': { kind: 'more', screen: 'StockTransfer' },
+  '/purchases/create': { kind: 'more', screen: 'CreatePurchase' },
+  '/purchases/returns/create': { kind: 'more', screen: 'CreatePurchaseReturn' },
+  '/sales/returns/create': { kind: 'more', screen: 'Refunds' },
   '/purchases': { kind: 'more', screen: 'Purchases' },
   '/suppliers': { kind: 'more', screen: 'Suppliers' },
   '/delivery': { kind: 'more', screen: 'Delivery' },
   '/shifts': { kind: 'more', screen: 'ShiftManagement' },
-  '/vaults': { kind: 'more', screen: 'FinancialAccounts' },
+  '/vaults': { kind: 'more', screen: 'Vaults' },
+  // Web `/vaults/archive` redirects to financial accounts (archive feature retired).
   '/vaults/archive': { kind: 'more', screen: 'FinancialAccounts' },
   '/vaults/transactions': { kind: 'more', screen: 'VaultTransactions' },
+  // Web `/marketing` index Navigate → promotions
+  '/marketing': { kind: 'more', screen: 'Promotions' },
   '/marketing/promotions': { kind: 'more', screen: 'Promotions' },
   '/marketing/coupons': { kind: 'more', screen: 'Coupons' },
   '/gift-cards': { kind: 'more', screen: 'GiftCards' },
+  '/intelligence': { kind: 'more', screen: 'Intelligence' },
+  '/intelligence/targets': { kind: 'more', screen: 'IntelligenceTargets' },
   '/reports': { kind: 'more', screen: 'Reports' },
-  '/reports/overview': { kind: 'more', screen: 'ReportsOverview' },
+  '/reports/overview': { kind: 'more', screen: 'Reports' },
+  '/reports/operations/multi-register-rollout': reportNav('/reports/operations/multi-register-rollout')!,
   '/settings': { kind: 'more', screen: 'Settings' },
-  '/employees': { kind: 'more', screen: 'Users', params: { initialTab: 'employees' } },
+  '/sales-channels': { kind: 'more', screen: 'SalesChannels' },
+  '/employees': { kind: 'more', screen: 'Employees' },
   '/employees?tab=attendance': { kind: 'more', screen: 'AttendanceToday' },
   '/employees?tab=attendance-records': { kind: 'more', screen: 'AttendanceRecords' },
   '/employees?tab=adjustments': { kind: 'more', screen: 'PayrollAdjustments' },
   '/employees?tab=payroll': { kind: 'more', screen: 'PayrollRuns' },
-  '/employees?tab=access': { kind: 'more', screen: 'Users', params: { initialTab: 'users' } },
+  '/employees?tab=access': { kind: 'more', screen: 'Users' },
   '/employees?tab=roles': { kind: 'more', screen: 'Roles' },
+  '/employees?tab=staff': { kind: 'more', screen: 'Employees' },
   '/payments': { kind: 'more', screen: 'PaymentsLedger' },
   '/financial-accounts': { kind: 'more', screen: 'FinancialAccounts' },
   '/branches': { kind: 'more', screen: 'BranchesList' },
   '/activity-logs': { kind: 'more', screen: 'ActivityLogs' },
   '/client-diagnostics': { kind: 'more', screen: 'ClientDiagnostics' },
-  '/backup': { kind: 'more', screen: 'BackupInfo' },
   '/import-export': { kind: 'more', screen: 'ImportExport' },
-  '/sales-channels': { kind: 'more', screen: 'SalesChannels' },
-  '/intelligence': { kind: 'more', screen: 'Intelligence' },
-  '/intelligence/targets': { kind: 'more', screen: 'IntelligenceTargets' },
+  '/backup': { kind: 'more', screen: 'BackupInfo' },
   '/barcode-print': { kind: 'more', screen: 'BarcodePrintInfo' },
   '/notifications': { kind: 'more', screen: 'Notifications' },
+  '/profile': { kind: 'more', screen: 'Profile' },
+  '/my-info/admin': { kind: 'more', screen: 'AdminCommissions' },
+  '/my-info/staff': { kind: 'more', screen: 'StaffCommissions' },
+  '/register-manager': { kind: 'more', screen: 'RegisterManagerDashboard' },
+  '/register-reconciliation': { kind: 'more', screen: 'RegisterReconciliation' },
+  // Web redirects /hardware-settings → /branches (device/printer settings live under branch settings).
+  '/hardware-settings': { kind: 'more', screen: 'BranchesList' },
 };
 
 function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction | undefined {
-  const branchRegMatch = link.match(/^\/branches\/([^/]+)\/registers$/);
-  if (branchRegMatch) {
-    return { kind: 'more', screen: 'BranchRegisters', params: { id: branchRegMatch[1], name: label } };
+  if (link === '/login' || link === '/logout') {
+    // Auth routes are handled by AuthStack; not in-app More destinations.
+    return undefined;
   }
-  const branchUpgradeMatch = link.match(/^\/branches\/([^/]+)\/multi-register-upgrade$/);
-  if (branchUpgradeMatch) {
-    return { kind: 'more', screen: 'BranchMultiRegisterUpgrade', params: { id: branchUpgradeMatch[1], name: label } };
+  const customerDetail = link.match(/^\/customers\/([^/]+)$/);
+  if (customerDetail) {
+    const id = Number(customerDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'CustomerDetail', params: { id, name: label } };
+    }
   }
-  const branchCutoverMatch = link.match(/^\/branches\/([^/]+)\/register-cutover$/);
-  if (branchCutoverMatch) {
-    return { kind: 'more', screen: 'MultiRegisterCutover', params: { id: branchCutoverMatch[1], name: label } };
+  const saleDetail = link.match(/^\/sales\/([^/]+)$/);
+  if (saleDetail && !['products', 'layaway', 'returns'].includes(saleDetail[1]!)) {
+    const id = Number(saleDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'sales', screen: 'SaleDetail', params: { id } };
+    }
   }
-  const sessionMatch = link.match(/^\/register-sessions\/([^/]+)$/);
-  if (sessionMatch) {
-    return { kind: 'more', screen: 'RegisterSessionDetail', params: { id: sessionMatch[1] } };
+  const purchaseEdit = link.match(/^\/purchases\/edit\/([^/]+)$/);
+  if (purchaseEdit) {
+    const id = Number(purchaseEdit[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'EditPurchase', params: { id } };
+    }
+  }
+  const purchaseReturnDetail = link.match(/^\/purchases\/returns\/([^/]+)$/);
+  if (purchaseReturnDetail && purchaseReturnDetail[1] !== 'create') {
+    const id = Number(purchaseReturnDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'PurchaseReturnDetail', params: { id } };
+    }
+  }
+  const supplierStatement = link.match(/^\/purchases\/suppliers\/([^/]+)\/statement$/);
+  if (supplierStatement) {
+    return {
+      kind: 'more',
+      screen: 'SupplierStatement',
+      params: { id: supplierStatement[1], name: label },
+    };
+  }
+  const purchaseDetail = link.match(/^\/purchases\/([^/]+)$/);
+  if (
+    purchaseDetail &&
+    !['create', 'returns', 'suppliers', 'edit'].includes(purchaseDetail[1]!)
+  ) {
+    const id = Number(purchaseDetail[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'PurchaseDetail', params: { id } };
+    }
   }
   const driverMatch = link.match(/^\/delivery-finance\/drivers\/([^/]+)$/);
   if (driverMatch) {
@@ -261,6 +305,88 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
       kind: 'more',
       screen: 'DeliveryFinanceDriverDetail',
       params: { driverId: driverMatch[1], name: label },
+    };
+  }
+  const registersMatch = link.match(/^\/branches\/([^/]+)\/registers$/);
+  if (registersMatch) {
+    return {
+      kind: 'more',
+      screen: 'BranchRegisters',
+      params: { branchId: registersMatch[1], branchName: label },
+    };
+  }
+  const upgradeMatch = link.match(/^\/branches\/([^/]+)\/multi-register-upgrade$/);
+  if (upgradeMatch) {
+    return {
+      kind: 'more',
+      screen: 'BranchMultiRegisterUpgrade',
+      params: { branchId: upgradeMatch[1], branchName: label },
+    };
+  }
+  const cutoverMatch = link.match(/^\/branches\/([^/]+)\/register-cutover$/);
+  if (cutoverMatch) {
+    return {
+      kind: 'more',
+      screen: 'BranchMultiRegisterCutover',
+      params: { branchId: cutoverMatch[1], branchName: label },
+    };
+  }
+  const branchDetail = link.match(/^\/branches\/([^/]+)$/);
+  if (branchDetail && branchDetail[1] !== 'create') {
+    return { kind: 'more', screen: 'BranchDetail', params: { id: branchDetail[1] } };
+  }
+  const sessionMatch = link.match(/^\/register-sessions\/([^/]+)$/);
+  if (sessionMatch) {
+    return {
+      kind: 'more',
+      screen: 'RegisterSessionDetail',
+      params: { id: sessionMatch[1] },
+    };
+  }
+  if (link === '/marketing/coupons/create') {
+    return { kind: 'more', screen: 'CouponForm', params: {} };
+  }
+  const couponEdit = link.match(/^\/marketing\/coupons\/([^/]+)\/edit$/);
+  if (couponEdit) {
+    return { kind: 'more', screen: 'CouponForm', params: { id: couponEdit[1] } };
+  }
+  if (link === '/marketing/promotions/create') {
+    return { kind: 'more', screen: 'PromotionForm', params: {} };
+  }
+  const promoEdit = link.match(/^\/marketing\/promotions\/([^/]+)\/edit$/);
+  if (promoEdit) {
+    return { kind: 'more', screen: 'PromotionForm', params: { id: promoEdit[1] } };
+  }
+  const productInsights = link.match(/^\/products\/([^/]+)\/insights$/);
+  if (productInsights) {
+    const id = Number(productInsights[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'products', screen: 'ProductInsights', params: { id, name: label } };
+    }
+  }
+  const kitchenTicket = link.match(/^\/kitchen\/ticket\/([^/]+)$/);
+  if (kitchenTicket) {
+    const id = Number(kitchenTicket[1]);
+    if (Number.isFinite(id) && id > 0) {
+      return { kind: 'more', screen: 'KitchenTicketPreview', params: { id } };
+    }
+  }
+  // Web suppliers report: nested `/report/:id` under suppliers splat, or absolute `/suppliers/report/:id`
+  const supplierReport =
+    link.match(/^\/suppliers\/report\/([^/]+)$/) || link.match(/^\/report\/([^/]+)$/);
+  if (supplierReport) {
+    return {
+      kind: 'more',
+      screen: 'SupplierReport',
+      params: { id: supplierReport[1], name: label },
+    };
+  }
+  const vaultTxn = link.match(/^\/vaults\/transactions\/([^/]+)$/);
+  if (vaultTxn) {
+    return {
+      kind: 'more',
+      screen: 'VaultTransactionDetail',
+      params: { id: vaultTxn[1] },
     };
   }
   for (const [webRoute, reportId] of Object.entries(WEB_REPORT_TO_ID)) {
@@ -276,6 +402,7 @@ function resolveDynamicWebLink(link: string, label?: string): SidebarNavAction |
 
 export function webLinkToNav(link?: string, label?: string): SidebarNavAction | undefined {
   if (!link) return undefined;
+  if (link === '/login' || link === '/logout') return undefined;
   return WEB_LINK_TO_MOBILE_NAV[link] ?? resolveDynamicWebLink(link, label) ?? parityFallback(link, label, PARITY_FALLBACKS[link]);
 }
 
@@ -292,6 +419,9 @@ export function navActionsEqual(a: SidebarNavAction, b: SidebarNavAction): boole
   if (a.kind === 'products' && b.kind === 'products') {
     return a.screen === b.screen && stableParamsKey(a.params as Record<string, unknown>) === stableParamsKey(b.params as Record<string, unknown>);
   }
+  if (a.kind === 'sales' && b.kind === 'sales') {
+    return a.screen === b.screen && stableParamsKey(a.params as Record<string, unknown>) === stableParamsKey(b.params as Record<string, unknown>);
+  }
   if (a.kind === 'more' && b.kind === 'more') {
     return a.screen === b.screen && stableParamsKey(a.params as Record<string, unknown>) === stableParamsKey(b.params as Record<string, unknown>);
   }
@@ -303,6 +433,9 @@ export function sidebarActionKey(action: SidebarNavAction): string {
   if (action.kind === 'products') {
     const scope = (action.params as { scope?: string } | undefined)?.scope;
     return scope ? `ProductsTab:${action.screen}:${scope}` : `ProductsTab:${action.screen}`;
+  }
+  if (action.kind === 'sales') {
+    return `SalesTab:${action.screen}`;
   }
 
   const { screen, params } = action;

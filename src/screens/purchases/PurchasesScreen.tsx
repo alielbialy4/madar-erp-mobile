@@ -1,154 +1,92 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import { purchasesAPI } from '@/api/purchases';
-import { suppliersAPI } from '@/api/suppliers';
 import { inventoryAPI } from '@/api/inventory';
-import { AppBottomSheet, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
-import { AppBadge, AppButton, AppChip, AppDateRangePicker, AppSelect } from '@/components/ui';
-import { AppText as Text } from '@/components/ui/AppText';
-import { FinancialValue } from '@/components/madar';
+import { ListScreenLayout, MasterDetailLayout } from '@/components/layout';
+import { AppButton, AppSelect } from '@/components/ui';
+import { OperationalRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { PurchaseDetail } from '@/screens/purchases/PurchaseDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
-import { useColors } from '@/hooks/useColors';
 import { isTablet } from '@/constants/responsive';
 import { statusTone } from '@/utils/statusTone';
+import { dateText } from '@/utils/format';
 import { extractArray } from '@/utils/data';
-import { calendarDateText, dateText } from '@/utils/format';
-import { useBranchStore } from '@/store/branchStore';
-import { resolvePurchaseDisplayBadge } from '@/utils/supplierPaymentLabels';
-import { flexRow, textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
-import { fonts } from '@/constants/fonts';
-import { typography } from '@/constants/typography';
 
-type PaymentStatusFilter = '' | 'paid' | 'partial' | 'unpaid' | 'credit';
-type ReturnStatusFilter = '' | 'no_returns' | 'partially_returned' | 'returned';
-
-const PAYMENT_STATUS_PILLS: { key: PaymentStatusFilter; label: string }[] = [
-  { key: '', label: 'كل الحالات' },
-  { key: 'paid', label: 'مدفوعة' },
-  { key: 'partial', label: 'مدفوعة جزئياً' },
-  { key: 'unpaid', label: 'غير مدفوعة' },
-  { key: 'credit', label: 'رصيد دائن' },
+const STATUS_FILTERS = [
+  { label: 'كل الحالات', value: 'all' },
+  { label: 'معلقة', value: 'pending' },
+  { label: 'مكتملة', value: 'completed' },
+  { label: 'ملغاة', value: 'cancelled' },
 ];
 
-const RETURN_STATUS_PILLS: { key: ReturnStatusFilter; label: string }[] = [
-  { key: '', label: 'الكل' },
-  { key: 'no_returns', label: 'بدون مرتجع' },
-  { key: 'partially_returned', label: 'مرتجع جزئي' },
-  { key: 'returned', label: 'مرتجع كامل' },
+const PAYMENT_FILTERS = [
+  { label: 'كل الدفع', value: 'all' },
+  { label: 'مدفوعة', value: 'paid' },
+  { label: 'جزئية', value: 'partial' },
+  { label: 'آجل', value: 'credit' },
+  { label: 'غير مدفوعة', value: 'unpaid' },
 ];
 
-const SORT_OPTIONS = [
-  { label: 'تاريخ الشراء (الأحدث)', value: 'purchase_date:desc' },
-  { label: 'تاريخ الشراء (الأقدم)', value: 'purchase_date:asc' },
-  { label: 'الإجمالي (الأعلى)', value: 'total:desc' },
-  { label: 'الإجمالي (الأقل)', value: 'total:asc' },
-  { label: 'رقم الفاتورة', value: 'invoice_number:desc' },
+const RETURN_FILTERS = [
+  { label: 'كل المرتجعات', value: 'all' },
+  { label: 'بدون مرتجع', value: 'none' },
+  { label: 'مرتجع جزئي', value: 'partial' },
+  { label: 'مرتجع كامل', value: 'full' },
 ];
 
 export function PurchasesScreen({ navigation }: { navigation: any }) {
-  const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
-  const viewMode = useBranchStore((s) => s.viewMode);
-  const branches = useBranchStore((s) => s.branches);
-  const isGlobal = viewMode === 'global';
   const [query, setQuery] = useState('');
-  const [paymentStatus, setPaymentStatus] = useState<PaymentStatusFilter>('');
-  const [returnStatus, setReturnStatus] = useState<ReturnStatusFilter>('');
-  const [branchFilter, setBranchFilter] = useState('');
-  const [supplierId, setSupplierId] = useState('');
-  const [warehouseId, setWarehouseId] = useState('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
-  const [sortOption, setSortOption] = useState('purchase_date:desc');
-  const [filterOpen, setFilterOpen] = useState(false);
-
-  const [suppliers, setSuppliers] = useState<{ id: number; name: string }[]>([]);
-  const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
+  const [warehouseFilter, setWarehouseFilter] = useState('all');
+  const [returnFilter, setReturnFilter] = useState('all');
+  const [warehouseOptions, setWarehouseOptions] = useState<{ label: string; value: string }[]>([
+    { label: 'كل المخازن', value: 'all' },
+  ]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const debounced = useDebouncedValue(query);
-
-  useEffect(() => {
-    suppliersAPI
-      .getAll({ per_page: 200 })
-      .then((res) =>
-        setSuppliers(
-          extractArray<Record<string, unknown>>(res).map((s) => ({
-            id: Number(s.id),
-            name: String(s.name ?? ''),
-          })),
-        ),
-      )
-      .catch(() => {});
-    inventoryAPI
-      .warehouses()
-      .then((res) =>
-        setWarehouses(
-          extractArray<Record<string, unknown>>(res).map((w) => ({
-            id: String(w.id),
-            name: String(w.name ?? ''),
-          })),
-        ),
-      )
-      .catch(() => {});
-  }, []);
-
-  const [sortBy, sortDir] = sortOption.split(':') as [string, 'asc' | 'desc'];
-  const listParams = useMemo(
-    () => ({
-      per_page: 25,
-      sort_by: sortBy || 'purchase_date',
-      sort_dir: sortDir || 'desc',
-      ...(debounced ? { search: debounced } : {}),
-      ...(paymentStatus ? { payment_status: paymentStatus } : {}),
-      ...(returnStatus ? { return_status: returnStatus } : {}),
-      ...(isGlobal && branchFilter ? { branch_id: branchFilter } : {}),
-      ...(supplierId ? { supplier_id: Number(supplierId) } : {}),
-      ...(warehouseId ? { warehouse_id: warehouseId } : {}),
-      ...(fromDate ? { from_date: fromDate } : {}),
-      ...(toDate ? { to_date: toDate } : {}),
-    }),
-    [branchFilter, debounced, fromDate, isGlobal, paymentStatus, returnStatus, sortBy, sortDir, supplierId, toDate, warehouseId],
-  );
-
+  const listParams = useMemo(() => {
+    const params: Record<string, string> = {};
+    if (debounced) params.search = debounced;
+    if (statusFilter !== 'all') params.status = statusFilter;
+    if (paymentFilter !== 'all') params.payment_status = paymentFilter;
+    if (warehouseFilter !== 'all') params.warehouse_id = warehouseFilter;
+    if (returnFilter !== 'all') params.return_status = returnFilter;
+    return params;
+  }, [debounced, statusFilter, paymentFilter, warehouseFilter, returnFilter]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     purchasesAPI.getAll,
     listParams,
+    { refreshOnFocus: true, invalidateDomains: ['purchases'] },
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-    }, [refresh]),
-  );
-
-  const activeAdvancedCount =
-    (returnStatus ? 1 : 0) +
-    (branchFilter ? 1 : 0) +
-    (supplierId ? 1 : 0) +
-    (warehouseId ? 1 : 0) +
-    (fromDate ? 1 : 0) +
-    (toDate ? 1 : 0) +
-    (sortOption !== 'purchase_date:desc' ? 1 : 0);
-
-  const hasAnyFilter = Boolean(query || paymentStatus || activeAdvancedCount > 0);
-
-  const clearFilters = () => {
-    setQuery('');
-    setPaymentStatus('');
-    setReturnStatus('');
-    setBranchFilter('');
-    setSupplierId('');
-    setWarehouseId('');
-    setFromDate('');
-    setToDate('');
-    setSortOption('purchase_date:desc');
-  };
+  useEffect(() => {
+    let cancelled = false;
+    void inventoryAPI
+      .warehouses()
+      .then((res) => {
+        if (cancelled) return;
+        const rows = extractArray<{ id?: string | number; name?: string }>(res);
+        setWarehouseOptions([
+          { label: 'كل المخازن', value: 'all' },
+          ...rows.map((row) => ({
+            label: String(row.name ?? row.id ?? 'مخزن'),
+            value: String(row.id),
+          })),
+        ]);
+      })
+      .catch(() => {
+        if (!cancelled) setWarehouseOptions([{ label: 'كل المخازن', value: 'all' }]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openPurchase = (id: number) => {
     if (tablet) {
@@ -158,71 +96,6 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
     navigation.navigate('PurchaseDetail', { id });
   };
 
-  useEffect(() => {
-    if (!tablet || items.length === 0) return;
-    if (selectedId == null || !items.some((it) => Number(it.id) === selectedId)) {
-      setSelectedId(Number(items[0].id));
-    }
-  }, [tablet, items, selectedId]);
-
-  const styles = useMemo(
-    () =>
-      StyleSheet.create({
-        filterRow: { ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
-        heroActions: { ...flexRow, flexWrap: 'wrap', width: '100%', minWidth: 0, alignItems: 'center', gap: spacing.xs },
-        sheetLabel: {
-          ...textStart,
-          color: c.textMuted,
-          fontSize: typography.small,
-          fontFamily: fonts.bold,
-          marginBottom: spacing.xs,
-        },
-        purchaseRow: {
-          paddingHorizontal: spacing.lg,
-          paddingVertical: spacing.md,
-          borderBottomWidth: 1,
-          borderBottomColor: c.borderSubtle,
-          backgroundColor: c.surface,
-          gap: 6,
-        },
-        purchaseRowSelected: {
-          backgroundColor: c.softPrimary,
-          borderStartWidth: 3,
-          borderStartColor: c.accent,
-        },
-        purchaseTopLine: {
-          ...flexRow,
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: spacing.sm,
-        },
-        purchaseCode: {
-          ...textStart,
-          flex: 1,
-          minWidth: 0,
-          color: c.text,
-          fontFamily: fonts.bold,
-          fontWeight: '700',
-          fontSize: typography.body,
-        },
-        purchaseBottomLine: {
-          ...flexRow,
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: spacing.sm,
-        },
-        purchaseSub: {
-          ...textStart,
-          flex: 1,
-          minWidth: 0,
-          color: c.textMuted,
-          fontFamily: fonts.medium,
-          fontSize: typography.small,
-        },
-      }),
-    [c],
-  );
-
   return (
     <ListScreenLayout
       title="المشتريات"
@@ -231,68 +104,42 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
       searchValue={query}
       onSearchChange={setQuery}
       searchPlaceholder="بحث برقم الفاتورة أو المورد..."
-      filters={
-        <View style={styles.filterRow}>
-          {PAYMENT_STATUS_PILLS.map((pill) => (
-            <AppChip
-              key={pill.key || 'all'}
-              label={pill.label}
-              active={paymentStatus === pill.key}
-              onPress={() => setPaymentStatus(pill.key)}
-            />
-          ))}
-          <AppChip
-            label="تصفية"
-            count={activeAdvancedCount > 0 ? activeAdvancedCount : undefined}
-            active={activeAdvancedCount > 0}
-            onPress={() => setFilterOpen(true)}
-          />
-          {hasAnyFilter ? (
-            <AppChip label="مسح الفلاتر" active={false} onPress={clearFilters} />
-          ) : null}
-        </View>
-      }
       onRefresh={refresh}
       refreshing={refreshing}
       contentStyle={tablet ? { flex: 1 } : undefined}
       fab={{ onPress: () => navigation.navigate('CreatePurchase'), label: 'إنشاء شراء' }}
-      hero={{
-        eyebrow: 'المشتريات والموردون',
-        title: 'المشتريات',
-        subtitle: 'فواتير الشراء ومرتجعاتها وتسويات الموردين',
-        stats: [{ label: 'فواتير ظاهرة', value: items.length }],
-        compact: true,
-        actions: (
-          <View style={styles.heroActions}>
-            <AppButton
-              title="شراء جديد"
-              size="sm"
-              leftIcon="add"
-              onPress={() => navigation.navigate('CreatePurchase')}
-            />
-            <AppButton
-              title="الموردون"
-              size="sm"
-              variant="secondary"
-              leftIcon="local-shipping"
-              onPress={() => navigation.navigate('Suppliers')}
-            />
-            <AppButton
-              title="دفعات الموردين"
-              size="sm"
-              variant="secondary"
-              leftIcon="payments"
-              onPress={() => navigation.navigate('SupplierPayments')}
-            />
-            <AppButton
-              title="مرتجعات الشراء"
-              size="sm"
-              variant="secondary"
-              leftIcon="undo"
-              onPress={() => navigation.navigate('PurchaseReturnsList')}
+      filters={
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect label="الحالة" value={statusFilter} options={STATUS_FILTERS} onChange={setStatusFilter} />
+          </View>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect label="الدفع" value={paymentFilter} options={PAYMENT_FILTERS} onChange={setPaymentFilter} />
+          </View>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect
+              label="المخزن"
+              value={warehouseFilter}
+              options={warehouseOptions}
+              onChange={setWarehouseFilter}
             />
           </View>
-        ),
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <AppSelect label="المرتجع" value={returnFilter} options={RETURN_FILTERS} onChange={setReturnFilter} />
+          </View>
+        </View>
+      }
+      headerRight={
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+          <AppButton title="مرتجعات" variant="secondary" size="sm" onPress={() => navigation.navigate('PurchaseReturnsList')} />
+        </View>
+      }
+      hero={{
+        eyebrow: 'المشتريات',
+        title: 'المشتريات',
+        subtitle: 'فواتير الشراء ومرتجعاتها',
+        stats: [{ label: 'فواتير ظاهرة', value: items.length }],
+        compact: true,
       }}
     >
       <MasterDetailLayout
@@ -312,43 +159,22 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
             keyExtractor={(item, index) => `purchase-${String(item.id ?? index)}`}
             renderItem={({ item }) => {
               const id = Number(item.id);
-              const badge = resolvePurchaseDisplayBadge(item);
-              const invNo = String(item.invoice_number ?? item.reference_no ?? `#${item.id}`);
-              const supplierLabel = String(
-                (item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? 'مورد',
-              );
-              const dateLabel = item.purchase_date
-                ? calendarDateText(String(item.purchase_date))
-                : dateText(String(item.created_at ?? ''));
-              const isSelected = tablet && selectedId === id;
               return (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
+                <OperationalRow
+                  primary={String(item.invoice_number ?? item.reference_no ?? `شراء ${item.id}`)}
+                  secondary={`${dateText(String(item.purchase_date ?? item.created_at ?? ''))} · ${String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? 'مورد')}`}
+                  amount={Number(item.total ?? item.subtotal ?? 0)}
+                  currency="ج.م"
+                  statusLabel={[
+                    String(item.status ?? '—'),
+                    item.payment_status ? String(item.payment_status) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  statusTone={statusTone(item.status)}
+                  selected={tablet && selectedId === id}
                   onPress={() => openPurchase(id)}
-                  style={({ pressed }) => [
-                    styles.purchaseRow,
-                    isSelected && styles.purchaseRowSelected,
-                    pressed && { opacity: 0.92 },
-                  ]}
-                >
-                  <View style={styles.purchaseTopLine}>
-                    <Text style={styles.purchaseCode} numberOfLines={1}>
-                      {`\u2066${invNo}\u2069`}
-                    </Text>
-                    <FinancialValue
-                      amount={Number(item.total ?? item.subtotal ?? 0)}
-                      currency="ج.م"
-                      level="inline"
-                    />
-                  </View>
-                  <View style={styles.purchaseBottomLine}>
-                    <Text style={styles.purchaseSub} numberOfLines={2}>
-                      {`${dateLabel} · ${supplierLabel}`}
-                    </Text>
-                    <AppBadge label={badge.label} tone={statusTone(badge.toneKey)} dot />
-                  </View>
-                </Pressable>
+                />
               );
             }}
           />
@@ -360,94 +186,11 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
               id={selectedId}
               navigation={navigation}
               embedded
-              onBack={() => {
-                setSelectedId(null);
-                void refresh();
-              }}
+              onBack={() => setSelectedId(null)}
             />
           ) : null
         }
       />
-
-      <AppBottomSheet
-        visible={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        title="تصفية المشتريات"
-        size="form"
-        footer={
-          <View style={{ ...flexRow, gap: spacing.sm }}>
-            <AppButton
-              title="مسح الفلاتر"
-              variant="secondary"
-              style={{ flex: 1 }}
-              onPress={() => {
-                clearFilters();
-                setFilterOpen(false);
-              }}
-            />
-            <AppButton
-              title="تطبيق"
-              style={{ flex: 1 }}
-              onPress={() => setFilterOpen(false)}
-            />
-          </View>
-        }
-      >
-        <View style={{ gap: spacing.md }}>
-          <View>
-            <Text style={styles.sheetLabel}>حالة المرتجع</Text>
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-              {RETURN_STATUS_PILLS.map((pill) => (
-                <AppChip
-                  key={pill.key || 'all-ret'}
-                  label={pill.label}
-                  active={returnStatus === pill.key}
-                  onPress={() => setReturnStatus(pill.key)}
-                />
-              ))}
-            </View>
-          </View>
-          {isGlobal && branches.length > 1 ? (
-            <AppSelect
-              label="الفرع"
-              value={branchFilter || null}
-              options={[{ label: 'كل الفروع', value: '' }, ...branches.map((b) => ({ label: b.name, value: String(b.id) }))]}
-              onChange={(val) => setBranchFilter(val || '')}
-            />
-          ) : null}
-          <AppSelect
-            label="المورد"
-            value={supplierId || null}
-            options={[{ label: 'كل الموردين', value: '' }, ...suppliers.map((s) => ({ label: s.name, value: String(s.id) }))]}
-            onChange={(val) => setSupplierId(val || '')}
-          />
-          {warehouses.length > 0 ? (
-            <AppSelect
-              label="المستودع"
-              value={warehouseId || null}
-              options={[{ label: 'كل المستودعات', value: '' }, ...warehouses.map((w) => ({ label: w.name, value: w.id }))]}
-              onChange={(val) => setWarehouseId(val || '')}
-            />
-          ) : null}
-          <AppDateRangePicker
-            title="فترة الشراء"
-            fromDate={fromDate}
-            toDate={toDate}
-            onChangeFrom={setFromDate}
-            onChangeTo={setToDate}
-            onApplyRange={(nextFrom, nextTo) => {
-              setFromDate(nextFrom);
-              setToDate(nextTo);
-            }}
-          />
-          <AppSelect
-            label="الترتيب"
-            value={sortOption}
-            options={SORT_OPTIONS}
-            onChange={(val) => setSortOption(val || 'purchase_date:desc')}
-          />
-        </View>
-      </AppBottomSheet>
     </ListScreenLayout>
   );
 }

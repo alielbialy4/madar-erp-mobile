@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppIcon, AppSearchField, AppSectionHeader } from '@/components/ui';
-import { EntityRow } from '@/components/madar';
+import { AppButton, AppListItem, AppSectionHeader } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppEmptyState, AppErrorState, AppSkeletonPosCatalog, useAppDialog, useToast } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppLoadingState, useAppDialog, useToast } from '@/components/feedback';
 import { notifyPostCheckoutPrint } from '@/services/pos/notifyPostCheckoutPrint';
 import {
   PosCatalogPanel,
@@ -21,35 +20,39 @@ import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
 import { rootRtl, textStart } from '@/constants/layout';
 import { responsive } from '@/constants/responsive';
 import { spacing } from '@/constants/spacing';
-import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useTu } from '@/i18n/useTu';
 import { couponsAPI } from '@/api/coupons';
 import { revalidateAppliedCoupon, validateCouponOffline } from '@/api/couponOffline';
 import { giftCardsAPI } from '@/api/giftCards';
-import { pendingTakeawayAPI, type PendingTakeawaySale } from '@/api/pendingTakeaway';
 import { cashDrawerAPI } from '@/api/cashDrawer';
 import { shiftsAPI } from '@/api/shifts';
+import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
 import { walletAPI } from '@/api/wallet';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { cartTotals, usePosStore } from '@/store/posStore';
-import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SaleCustomerSnapshot, SalePayload, LayawayTerms } from '@/types/api';
-import type { ReceiptPrintPayload } from '@/types/printing';
+import { cartLineKey } from '@/utils/cartLine';
+import type { ActiveShift, CartLineSelectedOption, Customer, Coupon, Product, PosCheckoutPaymentType, SalePayload, LayawayTerms } from '@/types/api';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, type PosOrderType } from '@/utils/posTotals';
 import {
-  normalizeMaxPosManualDiscountPercent,
-  remainingInvoiceManualDiscount,
-} from '@/utils/posManualDiscountCap';
-import { resolveProductScanMatch } from '@/utils/posBarcodeScan';
-import { storageDelete, storageGet, storageSet } from '@/services/storage';
-import { dateText, money } from '@/utils/format';
+  DEFAULT_DELIVERY_COLLECTION_METHOD,
+  isDeliveryZoneRequirementMet,
+  isPlatformManagedDelivery,
+  resolveDeliveryCollectionPayment,
+  resolvePosDeliveryFee,
+  type DeliveryCollectionMethod,
+} from '@/utils/posDeliveryFee';
+import { findProductByScan, looksLikeBarcodeScan } from '@/utils/posBarcodeScan';
+import {
+  DINE_IN_REQUIRES_DIRECT_MESSAGE_AR,
+  HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR,
+  salesChannelBlocksDirectOps,
+} from '@/utils/holdCartChannelGuard';
+import { money } from '@/utils/format';
 import { createUuid } from '@/utils/uuid';
 import { ModifierPickerSheet } from './ModifierPickerSheet';
-import { CartLineEditorSheet } from './CartLineEditorSheet';
-import { PendingTakeawaysSheet } from './PendingTakeawaysSheet';
-import { PosReceiptPreviewSheet } from './PosReceiptPreviewSheet';
 import type { SplitLine } from './SplitPaymentSheet';
 import { PosPaymentModal } from './PosPaymentModal';
 import { VariantPickerSheet } from './VariantPickerSheet';
@@ -58,6 +61,8 @@ import { CashMovementSheet } from './CashMovementSheet';
 import { PosTablesModal } from './PosTablesModal';
 import { resolveActiveTableOrderId, syncPosTableDraftBeforeCheckout } from '@/hooks/usePosTableDraftSync';
 import { HoldCartsSheet } from './HoldCartsSheet';
+import { PendingTakeawaysSheet } from './PendingTakeawaysSheet';
+import { pendingTakeawayAPI } from '@/api/pendingTakeaway';
 import { CloseShiftSheet } from '@/components/shifts/CloseShiftSheet';
 import { OpenShiftSheet } from '@/components/shifts/OpenShiftSheet';
 import { ShiftSummarySheet } from '@/components/shifts/ShiftSummarySheet';
@@ -68,11 +73,8 @@ import {
   getActiveRegisterSessionId,
   getCachedSessionDrawerFaId,
   getSelectedPosRegisterId,
-  setActiveRegisterSessionId,
 } from '@/services/storage/registerSessionContext';
-import { posRegistersAPI } from '@/api/posRegisters';
-import { loadPosCatalog } from '@/services/offline/catalogCache';
-import { defaultPaymentAccount, resolvePosCashTarget } from '@/utils/paymentAccounts';
+import { resolvePosCashTarget } from '@/utils/paymentAccounts';
 import { usePosDiningTable } from '@/hooks/usePosDiningTable';
 import { diningAPI } from '@/api/dining';
 import { buildTableOrderDraftPayload, cartContextFromSale, saleMetaFromServer } from '@/utils/posDining';
@@ -81,15 +83,18 @@ import {
   isTableOrderConflictError,
   normalizeApiError,
 } from '@/utils/errors';
+import { loadCachedActiveShift, saveCachedActiveShift } from '@/services/offline/catalogCache';
+import { shouldUseOfflineShiftFallback } from './offlineShiftHydration';
 import { getLocallyOccupiedTables, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
-import { isKitchenPrintEnabled, isServerKitchenPrintQueueEnabled, printKitchenFromCart } from '@/services/pos/posKitchenPrint';
-import {
-  buildPendingTakeawayDraft,
-  isUnpaidTakeawayKitchenEnabled,
-  pendingTakeawayOrderRef,
-} from '@/services/pos/pendingTakeawayPayload';
+import { isKitchenPrintEnabled, printKitchenFromCart } from '@/services/pos/posKitchenPrint';
 import { printTablePreInvoiceFromCart } from '@/services/pos/posTablePreInvoicePrint';
+import { runDineInServerKitchenDispatch } from '@/services/pos/dineInKitchenDispatch';
 import { openCashDrawer } from '@/services/printing/openCashDrawer';
+import {
+  completeIdempotencyAttempt,
+  idempotencyKeyForAttempt,
+  resolveIdempotencyAttemptAfterError,
+} from '@/utils/idempotencyAttempt';
 import { hasPermission } from '@/utils/permissions';
 import { cashierMayCloseBranchShift } from '@/utils/branchShiftCloseVisibility';
 import type { ActiveShiftExtended } from '@/types/shifts';
@@ -132,8 +137,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const dialog = useAppDialog();
   const { width } = useWindowDimensions();
   const isTablet = width >= responsive.tabletMinSplit;
-  const tabBarInset = useTabBarBottomInset(spacing.sm);
   const user = useAuthStore((s) => s.user);
+  const tenantSlug = useAuthStore((s) => s.tenantSlug);
   const activeBranch = useBranchStore((state) => state.activeBranch);
   const products = usePosStore((state) => state.products);
   const categories = usePosStore((state) => state.categories);
@@ -149,18 +154,16 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const appliedCoupon = usePosStore((state) => state.appliedCoupon);
   const coupons = usePosStore((state) => state.coupons);
   const promotions = usePosStore((state) => state.promotions);
-  const deliveryZones = usePosStore((state) => state.deliveryZones);
-  const deliveryZonesKnown = usePosStore((state) => state.deliveryZonesKnown);
-  const financialAccounts = usePosStore((state) => state.financialAccounts);
+  const salesChannelId = usePosStore((state) => state.salesChannelId);
   const salesChannels = usePosStore((state) => state.salesChannels);
-  const salesChannelsEnabled = usePosStore((state) => state.salesChannelsEnabled);
-  const selectedSalesChannelId = usePosStore((state) => state.selectedSalesChannelId);
-  const setSelectedSalesChannelId = usePosStore((state) => state.setSelectedSalesChannelId);
+  const deliveryZones = usePosStore((state) => state.deliveryZones);
+  const financialAccounts = usePosStore((state) => state.financialAccounts);
   const catalogSettings = usePosStore((state) => state.catalogSettings);
   const loadCatalog = usePosStore((state) => state.loadCatalog);
   const addProduct = usePosStore((state) => state.addProduct);
   const updateQuantity = usePosStore((state) => state.updateQuantity);
-  const updateLineDetails = usePosStore((state) => state.updateLineDetails);
+  const updateLineNotes = usePosStore((state) => state.updateLineNotes);
+  const markKitchenPrintedLines = usePosStore((state) => state.markKitchenPrintedLines);
   const removeLine = usePosStore((state) => state.removeLine);
   const clearCart = usePosStore((state) => state.clearCart);
   const setCustomer = usePosStore((state) => state.setCustomer);
@@ -174,7 +177,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string>('all');
-  const [showCategoryCards, setShowCategoryCards] = useState(false);
+  const [showCategoryCards, setShowCategoryCards] = useState(true);
   const [mobileTab, setMobileTab] = useState<'catalog' | 'cart'>('catalog');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
@@ -196,14 +199,28 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [deliveryZoneId, setDeliveryZoneId] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryPhone, setDeliveryPhone] = useState('');
-  const [customerAddressId, setCustomerAddressId] = useState<string | null>(null);
-  const [offlineCustomerSnapshot, setOfflineCustomerSnapshot] = useState<SaleCustomerSnapshot | null>(null);
-  const [manualDeliveryFee, setManualDeliveryFee] = useState('');
-  const [deliveryFeeOverrideReason, setDeliveryFeeOverrideReason] = useState('');
-  const [externalOrderReference, setExternalOrderReference] = useState('');
-  const [deliveryCollectionMethod, setDeliveryCollectionMethod] = useState<'cashier' | 'driver'>('cashier');
+  /** Editable delivery fee (web cashier manual-fee). Null = use selected zone fee. */
+  const [deliveryFeeManual, setDeliveryFeeManual] = useState<number | null>(null);
+  const [deliveryCollectionMethod, setDeliveryCollectionMethod] =
+    useState<DeliveryCollectionMethod>(DEFAULT_DELIVERY_COLLECTION_METHOD);
   const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
-  const [posNotice, setPosNotice] = useState<string | null>(null);
+  const setPosNotice = useCallback(
+    (message: string | null) => {
+      if (!message) return;
+      const tone =
+        /تعذر|فشل|خطأ|غير كافية|لا يمكن|مغلقة|يجب فتح|اختر فرعاً|اختر طاولة|السلة فارغة|تحتاج|غير مفعلة|لم يُعثر/.test(
+          message,
+        )
+          ? 'error'
+          : /محلياً|معلق|مؤقت/.test(message)
+            ? 'warning'
+            : /تم |بنجاح|استعادة|تحصيل/.test(message)
+              ? 'success'
+              : 'info';
+      toast.show(message, tone);
+    },
+    [toast],
+  );
   const [submitting, setSubmitting] = useState(false);
   const checkoutLockRef = useRef(false);
   const checkoutClientUuidRef = useRef<string | null>(null);
@@ -212,20 +229,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [shiftLoading, setShiftLoading] = useState(true);
   const [modifierProduct, setModifierProduct] = useState<Product | null>(null);
   const [modifierVariant, setModifierVariant] = useState<ProductVariantSelection | null>(null);
-  const [modifierUnitId, setModifierUnitId] = useState<number | null>(null);
   const [modifierOpen, setModifierOpen] = useState(false);
   const [variantProduct, setVariantProduct] = useState<Product | null>(null);
-  const [variantUnitId, setVariantUnitId] = useState<number | null>(null);
   const [variantOpen, setVariantOpen] = useState(false);
-  const [editingLine, setEditingLine] = useState<{ key: string; line: import('@/store/posStore').CartLine } | null>(null);
-  const [pendingTakeawaysOpen, setPendingTakeawaysOpen] = useState(false);
-  const [pendingTakeaways, setPendingTakeaways] = useState<PendingTakeawaySale[]>([]);
-  const [pendingTakeawaysLoading, setPendingTakeawaysLoading] = useState(false);
-  const [pendingTakeawayBusy, setPendingTakeawayBusy] = useState(false);
-  const [activePendingTakeaway, setActivePendingTakeaway] = useState<PendingTakeawaySale | null>(null);
-  const [pendingOpenCheckout, setPendingOpenCheckout] = useState(false);
-  const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
-  const [lastReceipt, setLastReceipt] = useState<ReceiptPrintPayload | null>(null);
   const [quickCustomerOpen, setQuickCustomerOpen] = useState(false);
   const [cashMovementOpen, setCashMovementOpen] = useState(false);
   const [shiftSummaryOpen, setShiftSummaryOpen] = useState(false);
@@ -239,13 +245,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [tablesOpen, setTablesOpen] = useState(false);
   const [holdCartsOpen, setHoldCartsOpen] = useState(false);
   const [holdCartsMode, setHoldCartsMode] = useState<'list' | 'save'>('list');
+  const [pendingTakeawaysOpen, setPendingTakeawaysOpen] = useState(false);
+  const [activePendingTakeawaySaleId, setActivePendingTakeawaySaleId] = useState<number | null>(null);
+  const [activePendingTakeawayCartRevision, setActivePendingTakeawayCartRevision] = useState<number | null>(null);
   const [locallyOccupiedIds, setLocallyOccupiedIds] = useState<string[]>([]);
   const tableDraftSyncGenerationRef = useRef(0);
   const selectedTableIdRef = useRef<string | null>(null);
   const lastDraftErrorRef = useRef<string | null>(null);
+  const dineInKitchenOpRef = useRef<string | null>(null);
+  const dineInKitchenReprintOpRef = useRef<string | null>(null);
+  const pendingTakeawayKitchenReprintOpRef = useRef<string | null>(null);
   const [splitLines, setSplitLines] = useState<SplitLine[]>([]);
   const [paymentAccountId, setPaymentAccountId] = useState('');
-  const [paymentReference, setPaymentReference] = useState('');
 
   const debouncedQuery = useDebouncedValue(query);
   const totals = useMemo(() => cartTotals(cart), [cart]);
@@ -259,38 +270,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
     void getLocallyOccupiedTables().then(setLocallyOccupiedIds).catch(() => {});
   }, [tablesOpen]);
 
-  const tenantSlug = useAuthStore((s) => s.tenantSlug);
-  const pendingTakeawayStorageKey = useMemo(
-    () =>
-      activeBranch?.id && user?.id
-        ? `madar.pos.pending_takeaway_working.${tenantSlug ?? 'default'}.${activeBranch.id}.${user.id}`
-        : null,
-    [activeBranch?.id, tenantSlug, user?.id],
-  );
-
-  useEffect(() => {
-    if (!pendingTakeawayStorageKey) return;
-    let cancelled = false;
-    void storageGet<PendingTakeawaySale>(pendingTakeawayStorageKey)
-      .then((saved) => {
-        if (cancelled || !saved?.id) return;
-        setActivePendingTakeaway((curr) => curr ?? saved);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [pendingTakeawayStorageKey]);
-
-  useEffect(() => {
-    if (!pendingTakeawayStorageKey) return;
-    if (activePendingTakeaway?.id) {
-      void storageSet(pendingTakeawayStorageKey, activePendingTakeaway).catch(() => {});
-    } else {
-      void storageDelete(pendingTakeawayStorageKey).catch(() => {});
-    }
-  }, [activePendingTakeaway, pendingTakeawayStorageKey]);
-
   const clearCartContext = useCallback(() => {
     clearCart();
     setManualDiscount('');
@@ -298,12 +277,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setAppliedCoupon(null);
     setCouponCode('');
     setCouponMessage(null);
-    setActivePendingTakeaway(null);
-    setCustomerAddressId(null);
-    setOfflineCustomerSnapshot(null);
-    setManualDeliveryFee('');
-    setDeliveryFeeOverrideReason('');
-    setExternalOrderReference('');
+    setActivePendingTakeawaySaleId(null);
+    setActivePendingTakeawayCartRevision(null);
   }, [clearCart, setAppliedCoupon]);
 
   const restoreCartContext = useCallback(
@@ -312,8 +287,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
       cartDiscount: number;
       customer: Customer | null;
       appliedCoupon: { coupon: Coupon; discount: number } | null;
+      salesChannelId?: string | null;
+      externalOrderReference?: string | null;
     }) => {
-      restoreCartFromHold(snapshot.lines, snapshot.customer, snapshot.cartDiscount, snapshot.appliedCoupon);
+      restoreCartFromHold(snapshot.lines, snapshot.customer, snapshot.cartDiscount, snapshot.appliedCoupon, {
+        salesChannelId: snapshot.salesChannelId ?? null,
+        externalOrderReference: snapshot.externalOrderReference ?? '',
+      });
       setManualDiscount(snapshot.cartDiscount > 0 ? String(snapshot.cartDiscount) : '');
       setManualDiscountPercent('');
       setCouponCode('');
@@ -346,28 +326,26 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const orderType: PosOrderType = selectedTable ? 'dine_in' : needsDelivery ? 'delivery' : 'takeaway';
   const allowManualDiscount = posAllowsDiscount(catalogSettings);
   const allowCoupons = posAllowsCoupon(catalogSettings);
-  const selectedSalesChannel = useMemo(
-    () => (selectedSalesChannelId ? salesChannels.find((ch) => ch.id === selectedSalesChannelId) ?? null : null),
-    [salesChannels, selectedSalesChannelId],
-  );
-  const platformManagedDelivery =
-    Boolean(selectedSalesChannel) &&
-    orderType === 'delivery' &&
-    selectedSalesChannel?.delivery_responsibility !== 'restaurant';
-  const manualDiscountCapPercent = useMemo(
-    () => normalizeMaxPosManualDiscountPercent(catalogSettings.max_pos_manual_discount_percent),
-    [catalogSettings.max_pos_manual_discount_percent],
-  );
-  const deliveryFee = useMemo(() => {
-    if (selectedTable || !needsDelivery || platformManagedDelivery) return 0;
-    if (manualDeliveryFee.trim() !== '') {
-      const parsed = Number(manualDeliveryFee);
-      if (Number.isFinite(parsed) && parsed >= 0) return Math.round(parsed * 100) / 100;
-    }
-    if (!deliveryZoneId) return 0;
+  const zoneDeliveryFee = useMemo(() => {
+    if (selectedTable || !needsDelivery || !deliveryZoneId) return 0;
     const zone = deliveryZones.find((z) => String(z.id) === deliveryZoneId);
     return zone ? Number(zone.delivery_fee ?? 0) || 0 : 0;
-  }, [selectedTable, needsDelivery, platformManagedDelivery, manualDeliveryFee, deliveryZoneId, deliveryZones]);
+  }, [selectedTable, needsDelivery, deliveryZoneId, deliveryZones]);
+  const selectedSalesChannel = useMemo(
+    () => (salesChannelId ? salesChannels.find((ch) => ch.id === salesChannelId) ?? null : null),
+    [salesChannelId, salesChannels],
+  );
+  const platformManagedDelivery = isPlatformManagedDelivery({
+    orderTypeIsDelivery: !selectedTable && needsDelivery,
+    salesChannel: selectedSalesChannel,
+  });
+  const deliveryFee = platformManagedDelivery
+    ? 0
+    : resolvePosDeliveryFee({
+        orderTypeIsDelivery: !selectedTable && needsDelivery,
+        zoneFee: zoneDeliveryFee,
+        manualFee: deliveryFeeManual,
+      });
   const maxManualDiscountable = useMemo(() => {
     if (!allowManualDiscount) return 0;
     const preview = computePosCheckoutTotals({
@@ -381,14 +359,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
       loyaltyDiscount: 0,
       orderType,
       deliveryFee,
+      salesChannelId,
     });
-    const subtotalLimit = Math.max(0, preview.gross - preview.promotionDiscount - preview.couponDiscount);
-    const capRemaining = remainingInvoiceManualDiscount({
-      eligibleBase: preview.lineGross,
-      capPercent: manualDiscountCapPercent,
-      lineManualDiscount: preview.lineDiscount,
-    });
-    return capRemaining != null ? Math.min(subtotalLimit, capRemaining) : subtotalLimit;
+    return Math.max(0, preview.gross - preview.promotionDiscount - preview.couponDiscount);
   }, [
     allowManualDiscount,
     cart,
@@ -399,7 +372,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     appliedCoupon,
     orderType,
     deliveryFee,
-    manualDiscountCapPercent,
+    salesChannelId,
   ]);
 
   const handleManualDiscountPercentChange = useCallback(
@@ -470,6 +443,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         loyaltyDiscount,
         orderType,
         deliveryFee,
+        salesChannelId,
       }),
     [
       cart,
@@ -482,35 +456,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
       loyaltyDiscount,
       orderType,
       deliveryFee,
+      salesChannelId,
     ],
   );
 
   const effectiveTotal = checkoutTotals.total;
-  const prevEffectiveTotalRef = useRef(effectiveTotal);
-
-  useEffect(() => {
-    const prevTotal = prevEffectiveTotalRef.current;
-    prevEffectiveTotalRef.current = effectiveTotal;
-    if (appliedGiftCard) {
-      const clampedAmount = Math.min(appliedGiftCard.balance, effectiveTotal);
-      if (Math.abs(clampedAmount - appliedGiftCard.amount) > 0.005) {
-        setAppliedGiftCard((prev) => (prev ? { ...prev, amount: clampedAmount } : null));
-      }
-      if (paymentType === 'gift_card') {
-        const remainder = Math.max(0, Math.round((effectiveTotal - clampedAmount) * 100) / 100);
-        setPaid(remainder > 0.01 ? String(remainder) : '0');
-        return;
-      }
-    }
-    if (!checkoutOpen) return;
-    if (paymentType === 'credit' || paymentType === 'layaway' || paymentType === 'split') return;
-    if (Math.abs(prevTotal - effectiveTotal) > 0.005) {
-      const currentPaid = Number(paid);
-      if (paymentType !== 'cash' || !Number.isFinite(currentPaid) || Math.abs(currentPaid - prevTotal) <= 0.01) {
-        setPaid(String(effectiveTotal));
-      }
-    }
-  }, [appliedGiftCard, checkoutOpen, effectiveTotal, paid, paymentType]);
 
   useEffect(() => {
     selectedTableIdRef.current = selectedTable?.id ?? null;
@@ -555,12 +505,16 @@ export function POSScreen({ navigation }: { navigation: any }) {
           lastDraftErrorRef.current = null;
           void markTableLocallyOccupied(tableId).then(setLocallyOccupiedIds);
           const data = response.data as Record<string, unknown> | undefined;
-          const rawGen = (response as unknown as { table_draft_generation?: unknown })?.table_draft_generation;
-          const draftGen = typeof rawGen === 'number' && Number.isFinite(rawGen) ? Math.trunc(rawGen) : null;
+          const responseRoot = response as unknown as Record<string, unknown>;
           if (data) {
-            updateTableMeta(saleMetaFromServer(data, draftGen));
-          } else if (draftGen !== null) {
-            updateTableMeta({ draftGeneration: draftGen });
+            updateTableMeta({
+              activeOrderId: data.id as number | string | null,
+              ...saleMetaFromServer({
+                ...data,
+                table_draft_generation:
+                  responseRoot.table_draft_generation ?? data.table_draft_generation,
+              }),
+            });
           }
         })
         .catch((err) => {
@@ -572,17 +526,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
           }
           if (isTableOrderConflictError(err)) {
             const sale = getTableOrderConflictSale(err);
-            const rawConflictGen = (err as { response?: { data?: { table_draft_generation?: unknown } } })
-              ?.response?.data?.table_draft_generation;
-            const conflictGen =
-              typeof rawConflictGen === 'number' && Number.isFinite(rawConflictGen)
-                ? Math.trunc(rawConflictGen)
-                : null;
             if (sale) {
               restoreCartContext(cartContextFromSale(sale));
-              updateTableMeta(saleMetaFromServer(sale, conflictGen));
-            } else if (conflictGen !== null) {
-              updateTableMeta({ draftGeneration: conflictGen });
+              updateTableMeta({
+                activeOrderId: sale.id as number | string | null,
+                ...saleMetaFromServer(sale),
+              });
             }
             const msg =
               (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
@@ -615,7 +564,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
     allowManualDiscount,
     notes,
     restoreCartContext,
-    tx,
   ]);
 
   const handleSelectTakeaway = useCallback(() => {
@@ -640,11 +588,15 @@ export function POSScreen({ navigation }: { navigation: any }) {
       return;
     }
     switchToTakeaway();
-  }, [selectedTable, cart.length, setDiningTable, dialog, tx]);
+  }, [selectedTable, cart.length, setDiningTable, dialog]);
 
   const handleSelectDineIn = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(DINE_IN_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
     setTablesOpen(true);
-  }, []);
+  }, [salesChannelId]);
 
   const handleSelectTableFromSheet = useCallback(
     async (table: {
@@ -665,7 +617,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setTablesOpen(false);
       setPosNotice(tx('mobile.pos.tableSelected', { name: table.name ?? tx('mobile.pos.table') }));
     },
-    [setDiningTable, tx],
+    [setDiningTable],
   );
 
   const handleTransferTableFromSheet = useCallback(
@@ -755,7 +707,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         return withoutSource.includes(table.id) ? withoutSource : [...withoutSource, table.id];
       });
     },
-    [cancelPendingTableDraftSync, mergeDiningTable, setDiningTable, tx],
+    [cancelPendingTableDraftSync, mergeDiningTable, setDiningTable],
   );
 
   const cartItemCount = useMemo(() => cart.reduce((sum, line) => sum + line.quantity, 0), [cart]);
@@ -775,62 +727,42 @@ export function POSScreen({ navigation }: { navigation: any }) {
     void loadCatalog();
   }, [activeBranch?.id, loadCatalog]);
 
-  const resolveOfflineFallbackShift = useCallback(async (branchId: string): Promise<ActiveShift | null> => {
-    try {
-      const cached = await loadPosCatalog();
-      if (cached?.catalog?.open_shift && (!cached.branch_id || cached.branch_id === branchId)) {
-        return cached.catalog.open_shift;
-      }
-    } catch {
-      /* ignore cache read failure */
-    }
-    const cachedShiftId = usePosStore.getState().openShiftId;
-    if (cachedShiftId) {
-      return { id: cachedShiftId, branch_id: branchId, status: 'open' } as ActiveShift;
-    }
-    return null;
-  }, []);
-
   const refreshShift = useCallback(async () => {
     if (!activeBranch?.id) {
       setShift(null);
       setShiftLoading(false);
       return;
     }
+    setShiftLoading(true);
+    const branchId = activeBranch.id;
     if (!useNetworkStore.getState().isOnline) {
-      const fallback = await resolveOfflineFallbackShift(activeBranch.id);
-      setShift((prev) => (prev && (!prev.branch_id || String(prev.branch_id) === String(activeBranch.id)) ? prev : fallback));
-      setShiftError(null);
+      const cached = await loadCachedActiveShift(branchId, tenantSlug);
+      setShift(cached);
+      setShiftError(cached ? null : 'تعذر التحقق من الوردية دون اتصال.');
       setShiftLoading(false);
       return;
     }
-    setShiftLoading(true);
     try {
-      const response = await shiftsAPI.current(activeBranch.id);
-      setShift((response.data as ActiveShift | null) ?? null);
+      const response = await shiftsAPI.current(branchId);
+      const nextShift = (response.data as ActiveShift | null) ?? null;
+      await saveCachedActiveShift(branchId, nextShift, tenantSlug);
+      setShift(nextShift);
       setShiftError(null);
     } catch (err) {
-      const normalized = normalizeApiError(err);
-      const isTransientOrOffline =
-        !useNetworkStore.getState().isOnline ||
-        !normalized.status ||
-        normalized.status >= 500;
-      if (isTransientOrOffline) {
-        const fallback = await resolveOfflineFallbackShift(activeBranch.id);
-        setShift((prev) => {
-          const retained = prev && (!prev.branch_id || String(prev.branch_id) === String(activeBranch.id)) ? prev : fallback;
-          if (!retained) setShiftError(normalized.message);
-          else setShiftError(null);
-          return retained;
-        });
+      const norm = normalizeApiError(err);
+      if (shouldUseOfflineShiftFallback(useNetworkStore.getState().isOnline, norm.status)) {
+        const cached = await loadCachedActiveShift(branchId, tenantSlug);
+        setShift(cached);
+        setShiftError(cached ? null : norm.message);
       } else {
+        await saveCachedActiveShift(branchId, null, tenantSlug);
         setShift(null);
-        setShiftError(normalized.message);
+        setShiftError(norm.message);
       }
     } finally {
       setShiftLoading(false);
     }
-  }, [activeBranch, resolveOfflineFallbackShift]);
+  }, [activeBranch?.id, tenantSlug]);
 
   useEffect(() => {
     let mounted = true;
@@ -865,11 +797,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (cartItemCount > prevCartCount.current) {
       setCartPulse(true);
       const t = setTimeout(() => setCartPulse(false), 400);
+      if (!isTablet) setMobileTab('cart');
       prevCartCount.current = cartItemCount;
       return () => clearTimeout(t);
     }
     prevCartCount.current = cartItemCount;
-  }, [cartItemCount]);
+  }, [cartItemCount, isTablet]);
 
   const refreshCatalog = useCallback(async () => {
     setCatalogRefreshing(true);
@@ -886,14 +819,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     return products.filter((product) => {
       const matchesCategory =
         browsingCategoryId === 'all' || String(product.category_id ?? product.category?.id ?? '') === browsingCategoryId;
-      const unitBarcodes = (product.units ?? []).map((u) => u.barcode ?? '').join(' ');
-      const extraBarcodes = (product.barcodes ?? [])
-        .map((b) => (b && typeof b === 'object' ? String((b as { barcode?: unknown }).barcode ?? '') : String(b ?? '')))
-        .join(' ');
-      const variantBarcodes = (product.variants ?? [])
-        .map((v) => `${(v as { barcode?: string | null }).barcode ?? ''} ${v.sku ?? ''}`)
-        .join(' ');
-      const haystack = `${product.name} ${product.barcode ?? ''} ${extraBarcodes} ${unitBarcodes} ${variantBarcodes}`.toLowerCase();
+      const haystack = `${product.name} ${product.barcode ?? ''} ${(product.barcodes ?? []).join(' ')}`.toLowerCase();
       return matchesCategory && (!q || haystack.includes(q));
     });
   }, [categoryId, debouncedQuery, products, showCategoryCards]);
@@ -903,26 +829,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
     [categories],
   );
 
-  const lastSyncedLabel = lastSyncedAt ? dateText(lastSyncedAt) : null;
+  const lastSyncedLabel = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleString('ar-EG-u-nu-latn')
+    : null;
 
   const shiftLabel = shift ? tx('وردية نشطة') : tx('لا توجد وردية');
 
-  const isPosFocused = useIsFocused();
-  const [gateDismissed, setGateDismissed] = useState(false);
-  useEffect(() => {
-    if (isPosFocused) setGateDismissed(false);
-  }, [isPosFocused]);
-
-  const exitPosImmediately = useCallback(() => {
-    setGateDismissed(true);
-    const parent = navigation.getParent?.();
-    if (parent?.navigate) {
-      parent.navigate('DashboardTab');
-      return;
-    }
-    navigation.navigate('DashboardTab');
-  }, [navigation]);
-
+  const isFocused = useIsFocused();
   const needOpenShift = Boolean(activeBranch?.id) && !shiftLoading && !shift;
   const registerMode = String(
     (activeBranch?.settings as any)?.register_mode
@@ -937,49 +850,25 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setSessionDrawerAccountId(null);
       return;
     }
-    let cancelled = false;
     void (async () => {
       const reg = await getSelectedPosRegisterId();
-      let sess = await getActiveRegisterSessionId();
-      if (isOnline && reg && sess) {
-        try {
-          const detail = await posRegistersAPI.getSession(sess, activeBranch?.id ?? undefined);
-          const sessionOpen = detail?.status === 'open';
-          const sessionBranchId = (detail as { branch_id?: string | null } | null)?.branch_id;
-          const branchMatches =
-            !sessionBranchId || !activeBranch?.id || String(sessionBranchId) === String(activeBranch.id);
-          const cashierMatches =
-            !detail?.cashier?.id || !user?.id || Number(detail.cashier.id) === Number(user.id);
-          if (!sessionOpen || !cashierMatches || !branchMatches) {
-            await setActiveRegisterSessionId(null);
-            sess = null;
-          }
-        } catch (err) {
-          const status = normalizeApiError(err).status;
-          if (status && status >= 400 && status < 500 && status !== 429) {
-            await setActiveRegisterSessionId(null);
-            sess = null;
-          }
-        }
-      }
-      if (cancelled) return;
-      setRegisterLabel(reg);
+      const sess = await getActiveRegisterSessionId();
+      setRegisterLabel(reg ? reg.slice(0, 8) : null);
       setSessionLabel(sess);
       setRegisterSessionReady(Boolean(reg && sess));
-      setSessionDrawerAccountId(
-        reg && sess
-          ? await getCachedSessionDrawerFaId({
-              branchId: activeBranch?.id ?? null,
-              registerId: reg,
-              sessionId: sess,
-            })
-          : null,
-      );
+      if (reg && activeBranch?.id) {
+        void posRegistersAPI.list(activeBranch.id).then((list: MobilePosRegister[]) => {
+          const found = list.find((r: MobilePosRegister) => r.uuid === reg);
+          if (found) setRegisterLabel(found.code ? `${found.code}` : found.name);
+        }).catch(() => {});
+      }
+      setSessionDrawerAccountId(await getCachedSessionDrawerFaId({
+        branchId: activeBranch?.id ?? null,
+        registerId: reg,
+        sessionId: sess,
+      }));
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [registerMode, shift?.id, activeBranch?.id, isOnline, user?.id]);
+  }, [registerMode, shift?.id, activeBranch?.id]);
 
   const paymentCashTarget = useMemo(() => resolvePosCashTarget({
     registerMode,
@@ -1004,13 +893,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const handleProductPress = useCallback(
     (product: Product) => {
       if (productHasVariants(product)) {
-        setVariantUnitId(null);
         setVariantProduct(product);
         setVariantOpen(true);
         return;
       }
       if (productHasOptions(product)) {
-        setModifierUnitId(null);
         setModifierProduct(product);
         setModifierVariant(null);
         setModifierOpen(true);
@@ -1021,84 +908,41 @@ export function POSScreen({ navigation }: { navigation: any }) {
     [addProduct],
   );
 
-  const handleBarcodeSubmit = useCallback(
-    async (rawCode: string) => {
-      const code = rawCode.trim();
-      if (!code) {
-        setPosNotice(tx('أدخل الباركود أو امسحه في خانة البحث للإضافة المباشرة.'));
-        return;
+  const handleBarcodeScan = useCallback(
+    (code: string) => {
+      const trimmed = code.trim();
+      if (!trimmed) return false;
+      const exact = findProductByScan(products, trimmed);
+      if (exact) {
+        handleProductPress(exact);
+        return true;
       }
-
-      let resolution = resolveProductScanMatch(products, code);
-      if (resolution.status === 'not_found' && isOnline) {
-        try {
-          await loadCatalog();
-          resolution = resolveProductScanMatch(usePosStore.getState().products, code);
-        } catch {
-          /* ignore online refresh error */
-        }
-      }
-
-      if (resolution.status === 'ambiguous') {
-        toast.show(tx('يوجد أكثر من منتج أو وحدة بنفس الباركود — ابحث بالاسم للاختيار الدقيق.'), 'warning');
-        return;
-      }
-      if (resolution.status === 'not_found') {
-        toast.show(tx('لم يتم العثور على منتج مطابق لهذا الباركود.'), 'warning');
-        return;
-      }
-
-      const { product: matchedProduct, unitId: matchedUnitId, unitName: matchedUnitName, variant: matchedVariant } =
-        resolution;
-      setQuery('');
-
-      if (productHasVariants(matchedProduct) && !matchedVariant) {
-        setVariantUnitId(matchedUnitId);
-        setVariantProduct(matchedProduct);
-        setVariantOpen(true);
-        return;
-      }
-      if (productHasOptions(matchedProduct)) {
-        setModifierUnitId(matchedUnitId);
-        setModifierProduct(matchedProduct);
-        setModifierVariant(matchedVariant);
-        setModifierOpen(true);
-        return;
-      }
-      addProduct(matchedProduct, undefined, matchedVariant, matchedUnitId);
-      const suffixParts = [matchedVariant?.name, matchedUnitName].filter(Boolean);
-      setPosNotice(
-        suffixParts.length > 0
-          ? `تمت إضافة: ${matchedProduct.name} (${suffixParts.join(' · ')})`
-          : `تمت إضافة: ${matchedProduct.name}`,
-      );
+      if (!looksLikeBarcodeScan(trimmed)) return false;
+      setPosNotice(tx('لم يُعثر على منتج بهذا الباركود في الكاتالوج المحلي.'));
+      return false;
     },
-    [products, addProduct, isOnline, loadCatalog, toast, tx],
+    [products, handleProductPress, tx],
   );
 
   const handleVariantSelect = (variant: ProductVariantSelection) => {
     if (!variantProduct) return;
     const product = variantProduct;
-    const unitIdForLine = variantUnitId;
     setVariantOpen(false);
     setVariantProduct(null);
-    setVariantUnitId(null);
     if (productHasOptions(product)) {
-      setModifierUnitId(unitIdForLine);
       setModifierProduct(product);
       setModifierVariant(variant);
       setModifierOpen(true);
       return;
     }
-    addProduct(product, undefined, variant, unitIdForLine);
+    addProduct(product, undefined, variant);
   };
 
   const handleModifierConfirm = (options: CartLineSelectedOption[]) => {
-    if (modifierProduct) addProduct(modifierProduct, options, modifierVariant, modifierUnitId);
+    if (modifierProduct) addProduct(modifierProduct, options, modifierVariant);
     setModifierOpen(false);
     setModifierProduct(null);
     setModifierVariant(null);
-    setModifierUnitId(null);
   };
 
   const validateCoupon = async () => {
@@ -1171,7 +1015,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     return () => {
       cancelled = true;
     };
-  }, [totals.total, manualDiscountAmount, checkoutTotals.gross, checkoutTotals.promotionDiscount, isOnline, selectedCustomer?.id, activeBranch?.id, coupons, appliedCoupon, setAppliedCoupon, tx]);
+  }, [totals.total, manualDiscountAmount, checkoutTotals.gross, checkoutTotals.promotionDiscount, isOnline, selectedCustomer?.id, activeBranch?.id, coupons, appliedCoupon, setAppliedCoupon]);
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
@@ -1179,10 +1023,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setCouponMessage(null);
   };
 
+  const driverCodDelivery =
+    needsDelivery && !selectedTable && !platformManagedDelivery && deliveryCollectionMethod === 'driver';
+
   const salePaymentType = useMemo((): SalePayload['payment_type'] => {
-    if (needsDelivery && deliveryCollectionMethod === 'driver') {
-      return 'credit';
-    }
+    if (driverCodDelivery) return 'credit';
     if (paymentType === 'gift_card') {
       const remainder = appliedGiftCard ? Math.max(0, effectiveTotal - appliedGiftCard.amount) : effectiveTotal;
       return remainder > 0.01 ? 'cash' : 'cash';
@@ -1190,7 +1035,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (paymentType === 'split') return 'split';
     if (paymentType === 'layaway') return 'layaway';
     return paymentType as SalePayload['payment_type'];
-  }, [needsDelivery, deliveryCollectionMethod, paymentType, appliedGiftCard, effectiveTotal]);
+  }, [driverCodDelivery, paymentType, appliedGiftCard, effectiveTotal]);
 
   const buildLayawayTerms = useCallback((): LayawayTerms | null => {
     if (paymentType !== 'layaway') return null;
@@ -1198,13 +1043,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (!Number.isFinite(termMonths) || termMonths < 1) return null;
     if (!layawayFirstDueDate.trim()) return null;
     return {
-      base_total: Math.round((checkoutTotals.afterDiscount + checkoutTotals.tax) * 100) / 100,
+      base_total: checkoutTotals.totalBeforeLoyalty,
       markup_percent: parseFloat(layawayMarkupPercent) || 0,
       term_months: termMonths,
       down_payment_amount: Number(paid) || 0,
       first_due_date: layawayFirstDueDate.trim(),
     };
-  }, [paymentType, layawayTermMonths, layawayMarkupPercent, layawayFirstDueDate, paid, checkoutTotals.afterDiscount, checkoutTotals.tax]);
+  }, [paymentType, layawayTermMonths, layawayMarkupPercent, layawayFirstDueDate, paid, checkoutTotals.totalBeforeLoyalty]);
 
   const validateGiftCard = async () => {
     if (!isOnline) {
@@ -1216,20 +1061,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setGiftCardMessage(null);
     try {
       const res = await giftCardsAPI.check(code);
-      const data = res.data as {
-        id?: number;
-        balance?: number | string;
-        current_balance?: number | string;
-        remaining_balance?: number | string;
-        can_redeem?: boolean;
-        code?: string;
-        status?: string;
-      } | null;
-      if (res.status !== 'success' || !data?.id || data.can_redeem === false) {
+      const data = res.data as { id?: number; balance?: number; code?: string; status?: string } | null;
+      if (res.status !== 'success' || !data?.id) {
         setGiftCardMessage(res.message || tx('بطاقة الهدايا غير صالحة'));
         return;
       }
-      const balance = Number(data.current_balance ?? data.balance ?? data.remaining_balance ?? 0);
+      const balance = Number(data.balance ?? 0);
       if (balance <= 0) {
         setGiftCardMessage(tx('رصيد البطاقة غير كافٍ'));
         return;
@@ -1267,7 +1104,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
     }
     let settleOrderId: number | string | null = selectedTable?.activeOrderId ?? null;
     if (selectedTable && orderType === 'dine_in' && isOnline) {
-      cancelPendingTableDraftSync();
       const syncResult = await syncPosTableDraftBeforeCheckout({
         table: selectedTable,
         cart,
@@ -1293,7 +1129,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setCheckoutMessage(syncResult.message || tx('تعذر حفظ طلب الطاولة'));
         return;
       }
-      settleOrderId = syncResult.activeOrderId ?? selectedTable.activeOrderId ?? settleOrderId;
+      settleOrderId = selectedTable.activeOrderId ?? settleOrderId;
       if (!settleOrderId) {
         settleOrderId = await resolveActiveTableOrderId(selectedTable.id);
         if (settleOrderId) updateTableMeta({ activeOrderId: settleOrderId });
@@ -1322,7 +1158,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       }
     }
     if (needsDelivery && !platformManagedDelivery) {
-      if (!selectedCustomer && !offlineCustomerSnapshot?.phone?.trim()) {
+      if (!selectedCustomer) {
         setCheckoutMessage(tx('يجب اختيار عميل قبل التوصيل.'));
         return;
       }
@@ -1331,19 +1167,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
         return;
       }
       const deliveryPhoneReady =
-        deliveryPhone.trim() ||
-        (selectedCustomer?.phone ? String(selectedCustomer.phone).trim() : '') ||
-        (offlineCustomerSnapshot?.phone ? offlineCustomerSnapshot.phone.trim() : '');
+        deliveryPhone.trim() || (selectedCustomer.phone ? String(selectedCustomer.phone).trim() : '');
       if (!deliveryPhoneReady) {
         setCheckoutMessage(tx('أدخل هاتف التوصيل.'));
         return;
       }
-      if (!deliveryZonesKnown) {
-        setCheckoutMessage(tx('تعذر التحقق من مناطق التوصيل لهذا الفرع. حدّث الكتالوج أولاً.'));
-        return;
-      }
-      if (deliveryZones.length > 0 && !deliveryZoneId) {
-        setCheckoutMessage(tx('اختر منطقة التوصيل أولاً.'));
+      if (
+        !isDeliveryZoneRequirementMet({
+          zoneId: deliveryZoneId,
+          zonesConfigured: deliveryZones.length > 0 ? true : false,
+        })
+      ) {
+        setCheckoutMessage(tx('اختر منطقة التوصيل.'));
         return;
       }
     }
@@ -1385,27 +1220,90 @@ export function POSScreen({ navigation }: { navigation: any }) {
       }
     }
     setSubmitting(true);
-    const isDriverCod = needsDelivery && deliveryCollectionMethod === 'driver';
-    const giftAmount = !isDriverCod && paymentType === 'gift_card' && appliedGiftCard ? appliedGiftCard.amount : 0;
+    const giftAmount = paymentType === 'gift_card' && appliedGiftCard ? appliedGiftCard.amount : 0;
     const cashDue = Math.max(0, effectiveTotal - giftAmount);
-    const paidAmount = isDriverCod
-      ? 0
-      : paymentType === 'layaway'
+    const rawPaidAmount =
+      paymentType === 'layaway'
         ? Number(paid) || 0
         : paymentType === 'gift_card'
-        ? Math.round((giftAmount + (cashDue > 0.01 ? Math.max(cashDue, Number(paid) || cashDue) : 0)) * 100) / 100
+        ? cashDue > 0.01
+          ? Number(paid || cashDue)
+          : 0
         : Number(paid || effectiveTotal);
-    const resolvedPaymentAccountId =
-      isDriverCod || salePaymentType === 'split'
-        ? null
-        : paymentType === 'gift_card'
-          ? (defaultPaymentAccount(financialAccounts, 'cash', paymentCashTarget)?.id ?? (paymentAccountId || null))
-          : paymentAccountId;
+    const { paid: paidAmount } = resolveDeliveryCollectionPayment(
+      salePaymentType,
+      rawPaidAmount,
+      driverCodDelivery,
+    );
+
+    if (activePendingTakeawaySaleId) {
+      if (!isOnline) {
+        setSubmitting(false);
+        setCheckoutMessage(tx('تسوية التيك أواي المعلق تحتاج اتصالاً بالشبكة.'));
+        return;
+      }
+      if (paymentType === 'layaway' || paymentType === 'gift_card' || driverCodDelivery) {
+        setSubmitting(false);
+        setCheckoutMessage(
+          driverCodDelivery
+            ? tx('تسوية التيك أواي المعلق لا تدعم تحصيل المندوب.')
+            : tx('تسوية التيك أواي المعلق لا تدعم التقسيط أو بطاقة الهدايا حالياً.'),
+        );
+        return;
+      }
+      try {
+        const settleOpId = checkoutClientUuidRef.current ?? (checkoutClientUuidRef.current = createUuid());
+        await pendingTakeawayAPI.settle(activePendingTakeawaySaleId, {
+          client_op_id: settleOpId,
+          expected_cart_revision: activePendingTakeawayCartRevision,
+          payment_type: salePaymentType,
+          paid: paidAmount,
+          ...(salePaymentType === 'cash' ? { cash_tendered: paidAmount } : {}),
+          financial_account_id: salePaymentType === 'split' ? null : paymentAccountId || null,
+          payment_lines:
+            salePaymentType === 'split'
+              ? splitLines.map((line) => ({
+                  financial_account_id: line.financial_account_id,
+                  amount: Number(line.amount) || 0,
+                  payment_method: line.payment_method,
+                  vault_id: line.vault_id ?? null,
+                }))
+              : undefined,
+          notes: notes || undefined,
+        });
+        setCheckoutMessage(tx('تم تحصيل طلب التيك أواي المعلق.'));
+        setPosNotice(tx('تم تحصيل طلب التيك أواي المعلق.'));
+        checkoutClientUuidRef.current = null;
+        setActivePendingTakeawayCartRevision(null);
+        setCheckoutOpen(false);
+        setPaid('');
+        setNotes('');
+        setCouponCode('');
+        setManualDiscount('');
+        setManualDiscountPercent('');
+        setAppliedCoupon(null);
+        setCouponMessage(null);
+        setNeedsDelivery(false);
+        setSplitLines([]);
+        setLoyaltyPointsInput('');
+        setAppliedGiftCard(null);
+        clearCartContext();
+        setActivePendingTakeawaySaleId(null);
+      } catch (err) {
+        const msg = normalizeApiError(err).message;
+        setCheckoutMessage(msg);
+        toast.error(msg);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const result = await submitSale(
       salePaymentType,
       paidAmount,
       notes,
-      !isDriverCod && salePaymentType === 'split' ? splitLines : undefined,
+      salePaymentType === 'split' ? splitLines : undefined,
       appliedCoupon ? { coupon_id: appliedCoupon.coupon.id, coupon_discount: appliedCoupon.discount } : undefined,
       manualDiscountAmount,
       {
@@ -1413,42 +1311,26 @@ export function POSScreen({ navigation }: { navigation: any }) {
         clientUuid: checkoutClientUuidRef.current ?? (checkoutClientUuidRef.current = createUuid()),
         loyaltyDiscount: loyaltyDiscount > 0 ? loyaltyDiscount : undefined,
         giftCard:
-          !isDriverCod && paymentType === 'gift_card' && appliedGiftCard
+          paymentType === 'gift_card' && appliedGiftCard
             ? { id: appliedGiftCard.id, code: appliedGiftCard.code, amount: appliedGiftCard.amount }
             : undefined,
-        layawayTerms: isDriverCod ? null : buildLayawayTerms(),
+        layawayTerms: buildLayawayTerms(),
         orderType,
-        paymentAccountId: resolvedPaymentAccountId,
-        paymentReference: isDriverCod || salePaymentType === 'split' ? null : paymentReference.trim() || null,
-        cashTendered: !isDriverCod && paymentType === 'cash' ? Math.max(paidAmount, Number(paid) || 0) : undefined,
-        deliveryFee: needsDelivery ? deliveryFee : 0,
-        deliveryAddress: needsDelivery ? deliveryAddress.trim() : undefined,
-        deliveryPhone: needsDelivery
-          ? (deliveryPhone.trim() ||
-              (selectedCustomer?.phone ? String(selectedCustomer.phone).trim() : undefined) ||
-              offlineCustomerSnapshot?.phone?.trim())
-          : undefined,
-        deliveryZoneId: needsDelivery ? deliveryZoneId || null : null,
-        customerAddressId: needsDelivery ? customerAddressId : null,
-        customerSnapshot: !selectedCustomer && offlineCustomerSnapshot ? offlineCustomerSnapshot : null,
-        deliveryFeeOverrideReason:
-          needsDelivery && manualDeliveryFee.trim() !== '' ? deliveryFeeOverrideReason.trim() || null : null,
-        deliveryCollectionMethod: needsDelivery ? deliveryCollectionMethod : undefined,
-        salesChannelId: selectedSalesChannelId,
-        externalOrderReference: selectedSalesChannelId ? externalOrderReference.trim() || null : null,
+        paymentAccountId: salePaymentType === 'split' ? null : paymentAccountId,
+        deliveryFee: needsDelivery && !platformManagedDelivery ? deliveryFee : 0,
+        deliveryAddress:
+          needsDelivery && !platformManagedDelivery ? deliveryAddress.trim() : undefined,
+        deliveryPhone:
+          needsDelivery && !platformManagedDelivery ? deliveryPhone.trim() : undefined,
+        deliveryZoneId:
+          needsDelivery && !platformManagedDelivery ? deliveryZoneId || null : null,
+        deliveryCollectionMethod:
+          needsDelivery && !platformManagedDelivery ? deliveryCollectionMethod : null,
         diningTableId: selectedTable?.id ?? null,
         tableName: selectedTable?.name ?? null,
         shiftId: shift?.id ?? null,
         shiftVaultId: shift?.vault_id ?? null,
         cashTarget: paymentCashTarget,
-        settlePendingTakeaway:
-          !selectedTable && activePendingTakeaway?.id
-            ? {
-                saleId: Number(activePendingTakeaway.id),
-                expectedCartRevision: activePendingTakeaway.cart_revision ?? null,
-                expectedSaleUpdatedAt: activePendingTakeaway.updated_at ?? null,
-              }
-            : undefined,
         settleTable:
           selectedTable && orderType === 'dine_in'
             ? { tableId: selectedTable.id, orderId: settleOrderId }
@@ -1467,17 +1349,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
     if (result.ok || result.queued) {
       checkoutClientUuidRef.current = null;
       setPosNotice(result.message);
-      if (result.receiptPayload) {
-        setLastReceipt(result.receiptPayload);
-        toast.show(result.message, 'success', {
-          label: tx('معاينة الإيصال'),
-          onPress: () => setReceiptPreviewOpen(true),
-        });
-      }
-      if (activePendingTakeaway?.id) {
-        setActivePendingTakeaway(null);
-        void refreshPendingTakeaways();
-      }
       setCheckoutOpen(false);
       setPaid('');
       setNotes('');
@@ -1490,32 +1361,22 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setLayawayMarkupPercent('0');
       setLayawayFirstDueDate('');
       setNeedsDelivery(false);
-      setDeliveryCollectionMethod('cashier');
       if (selectedTable?.id) {
-        cancelPendingTableDraftSync();
         await releaseLocalTable(selectedTable.id);
-        await setDiningTable(null, { forceRelease: true, skipServerRelease: true });
+        await setDiningTable(null, { forceRelease: true, skipServerRelease: Boolean(result.ok) });
       }
       setDeliveryZoneId('');
       setDeliveryAddress('');
       setDeliveryPhone('');
-      setCustomerAddressId(null);
-      setOfflineCustomerSnapshot(null);
-      setManualDeliveryFee('');
-      setDeliveryFeeOverrideReason('');
-      setExternalOrderReference('');
+      setDeliveryFeeManual(null);
+      setDeliveryCollectionMethod(DEFAULT_DELIVERY_COLLECTION_METHOD);
       setSplitLines([]);
       setLoyaltyPointsInput('');
       setGiftCardCode('');
       setAppliedGiftCard(null);
       setGiftCardMessage(null);
       setPaymentAccountId('');
-      setPaymentReference('');
       setPaymentType('cash');
-      setCheckoutMessage(null);
-      if (result.ok && isOnline) {
-        void loadCatalog();
-      }
     }
     } finally {
       checkoutLockRef.current = false;
@@ -1532,15 +1393,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setPosNotice(tx('يجب فتح جلسة كاشير قبل إتمام البيع.'));
       return;
     }
-    setCheckoutMessage(null);
-    setCouponMessage(null);
-    setGiftCardMessage(null);
     setPaymentType((current) =>
       current === 'layaway' || current === 'split' || current === 'wallet' ? 'cash' : current,
     );
     setPaid(paymentType === 'credit' || paymentType === 'layaway' ? '0' : String(effectiveTotal));
+    checkoutClientUuidRef.current = createUuid();
     setCheckoutOpen(true);
-  }, [effectiveTotal, paymentType, registerMode, registerSessionReady, shift, tx]);
+  }, [effectiveTotal, paymentType, registerMode, registerSessionReady, shift]);
 
   const handleExitCategory = useCallback(() => {
     setShowCategoryCards(true);
@@ -1565,14 +1424,31 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const openCustomerSheet = useCallback(() => setCustomerOpen(true), []);
   const openCashMovement = useCallback(() => setCashMovementOpen(true), []);
-  const openTables = useCallback(() => setTablesOpen(true), []);
+  const openTables = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(DINE_IN_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
+    setTablesOpen(true);
+  }, [salesChannelId]);
   const openHoldList = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
     setHoldCartsMode('list');
     setHoldCartsOpen(true);
-  }, []);
+  }, [salesChannelId]);
   const openHoldSave = useCallback(() => {
+    if (salesChannelBlocksDirectOps(salesChannelId)) {
+      setPosNotice(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
+      return;
+    }
     setHoldCartsMode('save');
     setHoldCartsOpen(true);
+  }, [salesChannelId]);
+  const openPendingTakeaways = useCallback(() => {
+    setPendingTakeawaysOpen(true);
   }, []);
 
   const activeCategoryName = useMemo(() => {
@@ -1612,14 +1488,20 @@ export function POSScreen({ navigation }: { navigation: any }) {
         branchId: activeBranch?.id ?? null,
         catalogSettings: catalogSettings ?? {},
       });
-      void cashDrawerAPI.logOpen().catch(() => {});
-      setPosNotice(tx('تم فتح الدرج.'));
+      try {
+        await cashDrawerAPI.logOpen();
+        setPosNotice(tx('تم فتح الدرج.'));
+      } catch (logErr) {
+        // Physical open may succeed while audit log fails — surface honestly.
+        setPosNotice(tx('تم فتح الدرج محلياً، لكن تسجيل الفتح على الخادم فشل.'));
+        toast.error(normalizeApiError(logErr).message);
+      }
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {
       setDrawerBusy(false);
     }
-  }, [activeBranch, catalogSettings, drawerBusy, toast, tx]);
+  }, [activeBranch?.id, catalogSettings, drawerBusy, toast, tx]);
 
   const shiftToolbarProps = useMemo(
     () => ({
@@ -1658,198 +1540,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
           navigation.goBack();
         }
       });
-  }, [cart.length, navigation, dialog, tx]);
+  }, [cart.length, navigation, dialog]);
 
   const showCatalog = isTablet || mobileTab === 'catalog';
   const showCart = isTablet || mobileTab === 'cart';
   const kitchenPrintEnabled = useMemo(() => isKitchenPrintEnabled(catalogSettings), [catalogSettings]);
-  const unpaidTakeawayKitchenEnabled = useMemo(
-    () => isUnpaidTakeawayKitchenEnabled(catalogSettings),
-    [catalogSettings],
-  );
   const splitPaid = useMemo(() => splitLines.reduce((sum, line) => sum + (parseFloat(line.amount) || 0), 0), [splitLines]);
   const splitRemaining = Math.max(0, effectiveTotal - splitPaid);
-
-  const refreshPendingTakeaways = useCallback(async () => {
-    if (!isOnline || !activeBranch?.id) {
-      setPendingTakeaways([]);
-      return;
-    }
-    setPendingTakeawaysLoading(true);
-    try {
-      const res = await pendingTakeawayAPI.list();
-      const rows = Array.isArray(res.data) ? res.data : [];
-      setPendingTakeaways(rows);
-    } catch {
-      /* optional permission/offline */
-    } finally {
-      setPendingTakeawaysLoading(false);
-    }
-  }, [isOnline, activeBranch?.id]);
-
-  useEffect(() => {
-    void refreshPendingTakeaways();
-  }, [refreshPendingTakeaways]);
-
-  useEffect(() => {
-    if (!pendingOpenCheckout || cart.length === 0) return;
-    setPendingOpenCheckout(false);
-    openCheckout();
-  }, [pendingOpenCheckout, cart.length, openCheckout]);
-
-  const handleOpenPendingTakeaways = useCallback(() => {
-    setPendingTakeawaysOpen(true);
-    void refreshPendingTakeaways();
-  }, [refreshPendingTakeaways]);
-
-  const handleOpenPendingTakeawayOrder = useCallback(
-    async (sale: PendingTakeawaySale, settleAfterOpen = false) => {
-      const id = Number(sale.id);
-      if (!Number.isFinite(id)) return;
-      const res = await pendingTakeawayAPI.get(id);
-      const fresh = (res.data ?? sale) as PendingTakeawaySale;
-      if (selectedTable) {
-        await setDiningTable(null, { forceRelease: true });
-      }
-      setNeedsDelivery(false);
-      restoreCartContext(cartContextFromSale(fresh));
-      setNotes(typeof fresh.notes === 'string' ? fresh.notes : '');
-      setActivePendingTakeaway(fresh);
-      setPosNotice(`تم فتح طلب التيك أواي المعلق ${pendingTakeawayOrderRef(fresh)}.`);
-      if (!isTablet) setMobileTab('cart');
-      if (settleAfterOpen) {
-        setPendingOpenCheckout(true);
-      }
-    },
-    [selectedTable, setDiningTable, restoreCartContext, isTablet],
-  );
-
-  const handleCancelPendingTakeawayOrder = useCallback(
-    async (sale?: PendingTakeawaySale) => {
-      const target = sale ?? activePendingTakeaway;
-      const id = Number(target?.id);
-      if (!Number.isFinite(id) || !target) return;
-      setPendingTakeawayBusy(true);
-      try {
-        await pendingTakeawayAPI.cancel(id, {
-          client_op_id: createUuid(),
-          expected_cart_revision: target.cart_revision ?? null,
-        });
-        if (activePendingTakeaway?.id && Number(activePendingTakeaway.id) === id) {
-          clearCartContext();
-          setNotes('');
-        }
-        setPosNotice(`تم إلغاء طلب التيك أواي ${pendingTakeawayOrderRef(target)}.`);
-        await refreshPendingTakeaways();
-      } catch (err) {
-        toast.error(normalizeApiError(err).message);
-      } finally {
-        setPendingTakeawayBusy(false);
-      }
-    },
-    [activePendingTakeaway, clearCartContext, refreshPendingTakeaways, toast],
-  );
-
-  const confirmCancelActivePendingTakeaway = useCallback(() => {
-    if (!activePendingTakeaway) return;
-    void dialog
-      .confirm({
-        title: tx('إلغاء طلب تيك أواي معلق'),
-        message: `هل تريد إلغاء الطلب ${pendingTakeawayOrderRef(activePendingTakeaway)} نهائياً؟`,
-        confirmLabel: tx('إلغاء الطلب'),
-        cancelLabel: tx('تراجع'),
-        tone: 'danger',
-        icon: 'cancel',
-      })
-      .then((ok) => {
-        if (ok) void handleCancelPendingTakeawayOrder(activePendingTakeaway);
-      });
-  }, [activePendingTakeaway, dialog, tx, handleCancelPendingTakeawayOrder]);
-
-  const handleSendTakeawayToKitchen = useCallback(async () => {
-    if (!activeBranch?.id) {
-      setPosNotice(tx('اختر فرعاً أولاً.'));
-      return;
-    }
-    if (!isOnline) {
-      toast.show(tx('حفظ وإرسال التيك أواي للمطبخ يتطلب اتصالاً بالخادم.'), 'warning');
-      return;
-    }
-    if (cart.length === 0 || selectedTable) return;
-    setPendingTakeawayBusy(true);
-    try {
-      const posRegisterId = await getSelectedPosRegisterId();
-      const registerSessionId = await getActiveRegisterSessionId();
-      const draft = buildPendingTakeawayDraft({
-        lines: cart,
-        subtotal: checkoutTotals.gross,
-        tax: checkoutTotals.tax,
-        invoiceDiscount: checkoutTotals.invoiceDiscount,
-        promotionDiscount: checkoutTotals.promotionDiscount,
-        couponDiscount: checkoutTotals.couponDiscount,
-        couponId: allowCoupons ? appliedCoupon?.coupon?.id ?? null : null,
-        serviceCharge: checkoutTotals.serviceCharge,
-        total: effectiveTotal,
-        customerId: selectedCustomer?.id ?? null,
-        notes,
-        clientUuid: activePendingTakeaway?.client_uuid || createUuid(),
-        clientOpId: createUuid(),
-        expectedSaleUpdatedAt: activePendingTakeaway?.updated_at ?? null,
-        expectedCartRevision: activePendingTakeaway?.cart_revision ?? null,
-        posRegisterId,
-        registerSessionId,
-        shiftId: shift?.id ?? null,
-      });
-
-      const savedRes = activePendingTakeaway?.id
-        ? await pendingTakeawayAPI.update(Number(activePendingTakeaway.id), draft)
-        : await pendingTakeawayAPI.create(draft);
-      const savedSale = (savedRes.data ?? {}) as PendingTakeawaySale;
-      const saleId = Number(savedSale.id);
-      if (Number.isFinite(saleId) && saleId > 0) {
-        await pendingTakeawayAPI.dispatchKitchen(saleId, { client_op_id: createUuid() });
-        const freshRes = await pendingTakeawayAPI.get(saleId);
-        const freshSale = (freshRes.data ?? savedSale) as PendingTakeawaySale;
-        setActivePendingTakeaway(freshSale);
-        if (!isServerKitchenPrintQueueEnabled(catalogSettings) && kitchenPrintEnabled) {
-          void printKitchenFromCart({
-            cart,
-            products,
-            branchId: activeBranch.id,
-            branchName: activeBranch.name,
-            tableName: `تيك أواي ${pendingTakeawayOrderRef(freshSale)}`,
-            catalogSettings,
-          }).catch(() => {});
-        }
-        setPosNotice(`تم حفظ وإرسال طلب التيك أواي ${pendingTakeawayOrderRef(freshSale)} للمطبخ.`);
-        toast.success(`تم إرسال ${pendingTakeawayOrderRef(freshSale)} للمطبخ`);
-        await refreshPendingTakeaways();
-      }
-    } catch (err) {
-      toast.error(normalizeApiError(err).message);
-    } finally {
-      setPendingTakeawayBusy(false);
-    }
-  }, [
-    activeBranch,
-    isOnline,
-    cart,
-    selectedTable,
-    checkoutTotals,
-    allowCoupons,
-    appliedCoupon,
-    effectiveTotal,
-    selectedCustomer?.id,
-    notes,
-    activePendingTakeaway,
-    shift?.id,
-    catalogSettings,
-    kitchenPrintEnabled,
-    products,
-    toast,
-    tx,
-    refreshPendingTakeaways,
-  ]);
 
   const handlePrintKitchen = useCallback(async () => {
     if (!activeBranch?.id) {
@@ -1857,6 +1554,27 @@ export function POSScreen({ navigation }: { navigation: any }) {
       return;
     }
     try {
+      // Dine-in: prefer server kitchen dispatch so printed quantities / jobs stay authoritative.
+      if (selectedTable?.id && orderType === 'dine_in' && isOnline) {
+        const server = await runDineInServerKitchenDispatch({
+          tableId: selectedTable.id,
+          online: isOnline,
+          kind: 'send',
+          clientOpId: idempotencyKeyForAttempt(dineInKitchenOpRef),
+        });
+        if (server.ok) {
+          completeIdempotencyAttempt(dineInKitchenOpRef);
+          markKitchenPrintedLines(cart.map((line) => cartLineKey(line)));
+          setPosNotice(server.message);
+          return;
+        }
+        resolveIdempotencyAttemptAfterError(dineInKitchenOpRef, { message: server.message });
+        if (server.reason === 'dispatch_failed') {
+          setPosNotice(server.message);
+          return;
+        }
+      }
+
       const result = await printKitchenFromCart({
         cart,
         products,
@@ -1865,11 +1583,27 @@ export function POSScreen({ navigation }: { navigation: any }) {
         tableName: selectedTableName,
         catalogSettings,
       });
+      if (result.ok && result.printedLineKeys?.length) {
+        markKitchenPrintedLines(result.printedLineKeys);
+      }
       setPosNotice(result.message);
     } catch (err) {
-      setPosNotice(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(dineInKitchenOpRef, normalized);
+      setPosNotice(normalized.message);
     }
-  }, [activeBranch, cart, products, selectedTableName, catalogSettings, tx]);
+  }, [
+    activeBranch?.id,
+    activeBranch?.name,
+    cart,
+    products,
+    selectedTable?.id,
+    selectedTableName,
+    catalogSettings,
+    orderType,
+    isOnline,
+    markKitchenPrintedLines,
+  ]);
 
   const handlePrintTableInvoice = useCallback(async () => {
     if (!activeBranch?.id) {
@@ -1904,7 +1638,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
       setPosNotice(normalizeApiError(err).message);
     }
   }, [
-    activeBranch,
+    activeBranch?.id,
+    activeBranch?.name,
     cart,
     categories,
     catalogSettings,
@@ -1915,13 +1650,61 @@ export function POSScreen({ navigation }: { navigation: any }) {
     products,
     selectedTable,
     selectedTableName,
-    user,
+    user?.name,
+  ]);
+
+  const handleReprintKitchen = useCallback(async () => {
+    if (!activeBranch?.id) {
+      setPosNotice(tx('اختر فرعاً أولاً.'));
+      return;
+    }
+    try {
+      if (selectedTable?.id && orderType === 'dine_in' && isOnline) {
+        const server = await runDineInServerKitchenDispatch({
+          tableId: selectedTable.id,
+          online: isOnline,
+          kind: 'reprint',
+          clientOpId: idempotencyKeyForAttempt(dineInKitchenReprintOpRef),
+        });
+        if (server.ok) {
+          completeIdempotencyAttempt(dineInKitchenReprintOpRef);
+          setPosNotice(server.message);
+          return;
+        }
+        resolveIdempotencyAttemptAfterError(dineInKitchenReprintOpRef, { message: server.message });
+        setPosNotice(server.message);
+        return;
+      }
+      if (activePendingTakeawaySaleId && isOnline) {
+        await pendingTakeawayAPI.reprintKitchen(activePendingTakeawaySaleId, {
+          client_op_id: idempotencyKeyForAttempt(pendingTakeawayKitchenReprintOpRef),
+        });
+        completeIdempotencyAttempt(pendingTakeawayKitchenReprintOpRef);
+        setPosNotice(tx('تم طلب إعادة طباعة المطبخ.'));
+        return;
+      }
+      setPosNotice(tx('إعادة طباعة المطبخ تحتاج طاولة أو تيك أواي معلّق مع اتصال.'));
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(dineInKitchenReprintOpRef, normalized);
+      resolveIdempotencyAttemptAfterError(pendingTakeawayKitchenReprintOpRef, normalized);
+      setPosNotice(normalized.message);
+    }
+  }, [
+    activeBranch?.id,
+    selectedTable?.id,
+    orderType,
+    isOnline,
+    activePendingTakeawaySaleId,
     tx,
   ]);
 
   const printKitchenAction = useCallback(() => {
     void handlePrintKitchen();
   }, [handlePrintKitchen]);
+  const reprintKitchenAction = useCallback(() => {
+    void handleReprintKitchen();
+  }, [handleReprintKitchen]);
   const printTableInvoiceAction = useCallback(() => {
     void handlePrintTableInvoice();
   }, [handlePrintTableInvoice]);
@@ -1946,9 +1729,10 @@ export function POSScreen({ navigation }: { navigation: any }) {
       splitPaid: paymentType === 'split' && splitLines.length > 0 ? splitPaid : null,
       splitRemaining: paymentType === 'split' && splitLines.length > 0 ? splitRemaining : null,
       onSelectCustomer: openCustomerSheet,
-      onClearCart: clearCartContext,
+      onClearCart: clearCart,
       onCheckout: openCheckout,
       onCashMovement: openCashMovement,
+      onOpenPendingTakeaways: openPendingTakeaways,
       ...(POS_HOLD_CARTS_ENABLED
         ? {
             onOpenHoldCarts: openHoldList,
@@ -1956,45 +1740,47 @@ export function POSScreen({ navigation }: { navigation: any }) {
           }
         : {}),
       onUpdateQty: updateQuantity,
-      onEditLine: (key: string, line: import('@/store/posStore').CartLine) =>
-        setEditingLine({ key, line }),
       onRemoveLine: removeLine,
       onPrintKitchen: kitchenPrintEnabled ? printKitchenAction : undefined,
+      onReprintKitchen: kitchenPrintEnabled ? reprintKitchenAction : undefined,
+      pendingTakeawayActive: Boolean(activePendingTakeawaySaleId),
       onPrintTableInvoice: selectedTable ? printTableInvoiceAction : undefined,
+      allowManualDiscount,
+      manualDiscount,
+      manualDiscountPercent,
+      onManualDiscountChange: handleManualDiscountAmountChange,
+      onManualDiscountPercentChange: handleManualDiscountPercentChange,
+      allowCoupons,
+      couponCode,
+      onCouponCodeChange: setCouponCode,
+      appliedCoupon,
+      onValidateCoupon: () => void validateCoupon(),
+      onRemoveCoupon: removeCoupon,
+      orderNotes: notes,
+      onOrderNotesChange: setNotes,
+      onUpdateLineNotes: updateLineNotes,
+      couponMessage,
       kitchenPrintEnabled,
-      pendingTakeawaysCount: pendingTakeaways.length,
-      activePendingTakeawayRef: activePendingTakeaway ? pendingTakeawayOrderRef(activePendingTakeaway) : null,
-      unpaidTakeawayKitchenEnabled,
-      pendingTakeawayBusy,
-      onOpenPendingTakeaways: handleOpenPendingTakeaways,
-      onSendTakeawayToKitchen: handleSendTakeawayToKitchen,
-      onCancelPendingTakeaway: confirmCancelActivePendingTakeaway,
-      onPreviewLastReceipt: lastReceipt ? () => setReceiptPreviewOpen(true) : undefined,
     }),
     [
       cart,
-      clearCartContext,
+      clearCart,
       deliveryFeeLabel,
       effectiveTotal,
       handleSelectDineIn,
       handleSelectTakeaway,
       kitchenPrintEnabled,
+      activePendingTakeawaySaleId,
       openCashMovement,
       openCheckout,
       openCustomerSheet,
       openHoldList,
       openHoldSave,
+      openPendingTakeaways,
       paymentType,
       pendingOrders.length,
-      pendingTakeaways.length,
-      activePendingTakeaway,
-      unpaidTakeawayKitchenEnabled,
-      pendingTakeawayBusy,
-      handleOpenPendingTakeaways,
-      handleSendTakeawayToKitchen,
-      confirmCancelActivePendingTakeaway,
-      lastReceipt,
       printKitchenAction,
+      reprintKitchenAction,
       printTableInvoiceAction,
       removeLine,
       selectedCustomer?.name,
@@ -2023,12 +1809,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
           shiftLabel={shiftLabel}
           hasShift={!!shift}
           cashierName={user?.name}
+          registerLabel={registerMode === 'multi_register' ? registerLabel : null}
           lastSyncedLabel={lastSyncedLabel}
           onExitPos={handleExitPos}
           onCashMovement={openCashMovement}
           onOpenTables={openTables}
-          onOpenPendingTakeaways={handleOpenPendingTakeaways}
-          pendingTakeawaysCount={pendingTakeaways.length}
           onCloseRegisterSession={
             registerMode === 'multi_register' && registerSessionReady
               ? () => setCloseRegisterOpen(true)
@@ -2041,7 +1826,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
                 onSaveHoldCart: cartPanelProps.onSaveHoldCart,
               }
             : {})}
-          posNotice={posNotice}
           activeBranch={activeBranch}
           loading={loading}
           products={products}
@@ -2049,7 +1833,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
           onRetryCatalog={loadCatalog}
           query={query}
           onQueryChange={setQuery}
-          onSubmitBarcode={handleBarcodeSubmit}
           categories={categoryItems}
           categoryId={categoryId}
           onCategoryChange={handleCategoryChange}
@@ -2062,6 +1845,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
           filteredProducts={filteredProducts}
           productQuantities={productQuantities}
           onProductPress={handleProductPress}
+          onBarcodeScan={handleBarcodeScan}
           catalogRefreshing={catalogRefreshing}
           onRefreshCatalog={refreshCatalog}
           cartPanelProps={cartPanelProps}
@@ -2082,8 +1866,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
             onExit={handleExitPos}
             onCashMovement={openCashMovement}
             onOpenTables={openTables}
-            onOpenPendingTakeaways={handleOpenPendingTakeaways}
-            pendingTakeawaysCount={pendingTakeaways.length}
             registerLabel={registerMode === 'multi_register' ? registerLabel : null}
             sessionLabel={registerMode === 'multi_register' ? sessionLabel : null}
             onCloseRegisterSession={
@@ -2094,28 +1876,13 @@ export function POSScreen({ navigation }: { navigation: any }) {
             {...shiftToolbarProps}
           />
           <OfflinePrintIndicators compact />
-          {posNotice ? (
-            <Text
-              style={[
-                styles.noticeText,
-                {
-                  color: c.info,
-                  backgroundColor: c.surface,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderBottomColor: c.info,
-                },
-              ]}
-            >
-              {posNotice}
-            </Text>
-          ) : null}
           {!activeBranch ? (
             <View style={styles.centered}>
               <AppEmptyState title="اختر فرعاً أولاً" message="نقطة البيع تحتاج فرعاً نشطاً." />
             </View>
           ) : loading && products.length === 0 ? (
-            <View style={{ flex: 1 }}>
-              <AppSkeletonPosCatalog columns={2} count={6} />
+            <View style={styles.centered}>
+              <AppLoadingState variant="skeleton" skeletonRows={6} />
             </View>
           ) : error && products.length === 0 ? (
             <View style={styles.centered}>
@@ -2127,7 +1894,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
               />
             </View>
           ) : (
-        <View style={[styles.workspace, { paddingBottom: tabBarInset }]}>
+        <View style={[styles.workspace, { paddingBottom: showCatalog && !isTablet ? 0 : spacing.sm }]}>
           {showCart ? (
             <View style={[styles.cartCol, styles.fullCol]}>
               <PosOrderPanel
@@ -2140,7 +1907,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
               <PosCatalogPanel
                 query={query}
                 onQueryChange={setQuery}
-                onSubmitBarcode={handleBarcodeSubmit}
                 categories={categoryItems}
                 categoryId={categoryId}
                 onCategoryChange={handleCategoryChange}
@@ -2153,8 +1919,10 @@ export function POSScreen({ navigation }: { navigation: any }) {
                 products={filteredProducts}
                 productQuantities={productQuantities}
                 onProductPress={handleProductPress}
+                onBarcodeScan={handleBarcodeScan}
                 refreshing={catalogRefreshing}
                 onRefresh={() => void refreshCatalog()}
+                bottomInset={spacing.xl}
               />
             </View>
           ) : null}
@@ -2170,7 +1938,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
           setCheckoutOpen(false);
         }}
         amountDue={effectiveTotal}
-        itemCount={cart.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0)}
         walletText={walletText}
         walletBalance={walletBalance}
         pointsBalance={pointsBalance}
@@ -2216,18 +1983,17 @@ export function POSScreen({ navigation }: { navigation: any }) {
         customerName={selectedCustomer?.name ?? null}
         financialAccounts={financialAccounts}
         hasOpenShift={Boolean(shift)}
-        branchSettings={activeBranch?.settings ?? null}
+        branchSettings={
+          Object.keys(catalogSettings ?? {}).length > 0
+            ? { ...(activeBranch?.settings ?? {}), ...catalogSettings }
+            : (activeBranch?.settings ?? null)
+        }
         shiftVaultId={shift?.vault_id ?? null}
         registerMode={registerMode}
         sessionDrawerAccountId={sessionDrawerAccountId}
         hasActiveRegisterSession={registerSessionReady}
         paymentAccountId={paymentAccountId}
         onPaymentAccountIdChange={setPaymentAccountId}
-        paymentReference={paymentReference}
-        onPaymentReferenceChange={setPaymentReference}
-        settlingPendingTakeawayLabel={
-          !selectedTable && activePendingTakeaway ? pendingTakeawayOrderRef(activePendingTakeaway) : null
-        }
         splitLines={splitLines}
         onSplitLinesChange={setSplitLines}
         onConfirm={() => void handleCheckout()}
@@ -2256,117 +2022,44 @@ export function POSScreen({ navigation }: { navigation: any }) {
         }}
         needsDelivery={needsDelivery}
         onNeedsDeliveryChange={(value) => {
-          if (value && selectedTable?.id) {
-            void setDiningTable(null, { forceRelease: true });
-          }
+          if (value && selectedTable) void setDiningTable(null, { forceRelease: true });
           setNeedsDelivery(value);
-          if (value && isOnline && deliveryZones.length === 0) {
-            void loadCatalog();
-          }
           if (!value) {
             setDeliveryZoneId('');
             setDeliveryAddress('');
             setDeliveryPhone('');
-            setCustomerAddressId(null);
-            setOfflineCustomerSnapshot(null);
-            setManualDeliveryFee('');
-            setDeliveryFeeOverrideReason('');
-            setDeliveryCollectionMethod('cashier');
+            setDeliveryFeeManual(null);
+            setDeliveryCollectionMethod(DEFAULT_DELIVERY_COLLECTION_METHOD);
           }
         }}
         deliveryZones={deliveryZones}
-        deliveryZonesKnown={deliveryZonesKnown}
         deliveryZoneId={deliveryZoneId}
-        onDeliveryZoneChange={setDeliveryZoneId}
+        onDeliveryZoneChange={(id) => {
+          setDeliveryZoneId(id);
+          const zone = deliveryZones.find((z) => String(z.id) === id);
+          setDeliveryFeeManual(zone ? Number(zone.delivery_fee ?? 0) || 0 : 0);
+        }}
         deliveryAddress={deliveryAddress}
         onDeliveryAddressChange={setDeliveryAddress}
         deliveryPhone={deliveryPhone}
         onDeliveryPhoneChange={setDeliveryPhone}
         deliveryFee={deliveryFee}
-        customerAddressId={customerAddressId}
-        onCustomerAddressIdChange={setCustomerAddressId}
-        offlineCustomerSnapshot={offlineCustomerSnapshot}
-        onOfflineCustomerSnapshotChange={setOfflineCustomerSnapshot}
-        manualDeliveryFee={manualDeliveryFee}
-        onManualDeliveryFeeChange={setManualDeliveryFee}
-        deliveryFeeOverrideReason={deliveryFeeOverrideReason}
-        onDeliveryFeeOverrideReasonChange={setDeliveryFeeOverrideReason}
+        onDeliveryFeeChange={setDeliveryFeeManual}
         deliveryCollectionMethod={deliveryCollectionMethod}
-        onDeliveryCollectionMethodChange={(mode) => {
-          setDeliveryCollectionMethod(mode);
-          if (mode === 'driver') {
-            setPaid('0');
-          } else if (paymentType === 'credit') {
-            setPaymentType('cash');
-          }
-        }}
-        salesChannelsEnabled={salesChannelsEnabled}
-        salesChannels={salesChannels}
-        selectedSalesChannelId={selectedSalesChannelId}
-        onSelectedSalesChannelChange={setSelectedSalesChannelId}
-        externalOrderReference={externalOrderReference}
-        onExternalOrderReferenceChange={setExternalOrderReference}
-        manualDiscountCapPercent={manualDiscountCapPercent}
-        maxInvoiceManualDiscount={maxManualDiscountable}
+        onDeliveryCollectionMethodChange={setDeliveryCollectionMethod}
+        platformManagedDelivery={platformManagedDelivery}
       />
 
       <ModifierPickerSheet
         visible={modifierOpen}
         product={modifierProduct}
         variant={modifierVariant}
-        unitId={modifierUnitId}
-        salesChannelId={selectedSalesChannelId}
         onClose={() => {
           setModifierOpen(false);
           setModifierProduct(null);
           setModifierVariant(null);
-          setModifierUnitId(null);
         }}
         onConfirm={handleModifierConfirm}
-      />
-
-      <CartLineEditorSheet
-        visible={Boolean(editingLine)}
-        line={editingLine?.line ?? null}
-        lineKey={editingLine?.key ?? null}
-        product={
-          editingLine
-            ? products.find((p) => p.id === editingLine.line.product_id) ?? null
-            : null
-        }
-        allowManualDiscount={allowManualDiscount}
-        salesChannelId={selectedSalesChannelId}
-        maxLineManualDiscount={
-          editingLine && manualDiscountCapPercent != null
-            ? remainingInvoiceManualDiscount({
-                eligibleBase: checkoutTotals.lineGross,
-                capPercent: manualDiscountCapPercent,
-                lineManualDiscount:
-                  Math.max(0, checkoutTotals.lineDiscount - (editingLine.line.discount || 0)) +
-                  manualDiscountAmount,
-              })
-            : null
-        }
-        onClose={() => setEditingLine(null)}
-        onSave={updateLineDetails}
-      />
-
-      <PendingTakeawaysSheet
-        visible={pendingTakeawaysOpen}
-        online={isOnline}
-        loading={pendingTakeawaysLoading}
-        orders={pendingTakeaways}
-        currentSaleId={activePendingTakeaway?.id ? Number(activePendingTakeaway.id) : null}
-        onRefresh={refreshPendingTakeaways}
-        onOpenOrder={handleOpenPendingTakeawayOrder}
-        onCancelOrder={(sale) => handleCancelPendingTakeawayOrder(sale)}
-        onClose={() => setPendingTakeawaysOpen(false)}
-      />
-
-      <PosReceiptPreviewSheet
-        visible={receiptPreviewOpen}
-        receipt={lastReceipt}
-        onClose={() => setReceiptPreviewOpen(false)}
       />
 
       <VariantPickerSheet
@@ -2379,46 +2072,26 @@ export function POSScreen({ navigation }: { navigation: any }) {
         onSelect={handleVariantSelect}
       />
 
-      <AppBottomSheet
-        visible={customerOpen}
-        onClose={() => setCustomerOpen(false)}
-        title="اختيار عميل"
-        subtitle="ابحث بالاسم أو رقم الهاتف أو أضف عميلاً سريعاً للطلب الحالي"
-        size="form"
-        footer={
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <AppButton
-                title="بيع بدون عميل"
-                variant="secondary"
-                onPress={() => {
-                  setCustomer(null);
-                  setCustomerOpen(false);
-                }}
-                fullWidth
-              />
-            </View>
-            <View style={{ flex: 1.3 }}>
-              <AppButton
-                title="إضافة عميل سريع"
-                variant="primary"
-                leftIcon="person-add"
-                onPress={() => {
-                  setCustomerOpen(false);
-                  setQuickCustomerOpen(true);
-                }}
-                fullWidth
-              />
-            </View>
-          </View>
-        }
-      >
+      <AppBottomSheet visible={customerOpen} onClose={() => setCustomerOpen(false)}>
         <View style={styles.sheet}>
+          <AppSectionHeader title="اختيار عميل" />
+          <AppButton
+            title="إضافة عميل سريع"
+            variant="secondary"
+            onPress={() => {
+              setCustomerOpen(false);
+              setQuickCustomerOpen(true);
+            }}
+            fullWidth
+          />
           <PosCustomerList
             customers={customers}
-            selectedCustomerId={selectedCustomer?.id ?? null}
-            onSelect={(cust) => {
-              setCustomer(cust);
+            onSelect={(c) => {
+              setCustomer(c);
+              setCustomerOpen(false);
+            }}
+            onClear={() => {
+              setCustomer(null);
               setCustomerOpen(false);
             }}
           />
@@ -2468,29 +2141,36 @@ export function POSScreen({ navigation }: { navigation: any }) {
       ) : null}
 
       <OpenShiftSheet
-        visible={isPosFocused && !gateDismissed && needOpenShift}
+        visible={isFocused && needOpenShift}
         branchId={activeBranch?.id ?? null}
         mode="required"
         registerMode={registerMode === 'multi_register' ? 'multi_register' : 'legacy_shared_drawer'}
-        onExitPos={exitPosImmediately}
+        onExitPos={handleExitPos}
         onClose={() => {}}
         onSuccess={() => void refreshShift()}
       />
 
       <RegisterSessionGateSheet
-        visible={isPosFocused && !gateDismissed && needRegisterSession}
+        visible={isFocused && needRegisterSession}
         branchId={activeBranch?.id ?? null}
+        onExitPos={handleExitPos}
         onReady={() => {
           setRegisterSessionReady(true);
           void (async () => {
-            setRegisterLabel(await getSelectedPosRegisterId());
+            const regId = await getSelectedPosRegisterId();
+            setRegisterLabel(regId ? regId.slice(0, 8) : null);
+            if (regId && activeBranch?.id) {
+              void posRegistersAPI.list(activeBranch.id).then((list: MobilePosRegister[]) => {
+                const found = list.find((r: MobilePosRegister) => r.uuid === regId);
+                if (found) setRegisterLabel(found.code ? `${found.code}` : found.name);
+              }).catch(() => {});
+            }
             setSessionLabel(await getActiveRegisterSessionId());
             setSessionDrawerAccountId(await getCachedSessionDrawerFaId({
               branchId: activeBranch?.id ?? null,
             }));
           })();
         }}
-        onExit={exitPosImmediately}
       />
 
       <CloseRegisterSessionSheet
@@ -2524,8 +2204,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
           customer={selectedCustomer}
           manualDiscount={manualDiscountAmount}
           appliedCoupon={appliedCoupon}
+          promotionDiscount={checkoutTotals.promotionDiscount}
+          tax={checkoutTotals.tax}
           cartTotal={effectiveTotal}
-          orderType={orderType}
+          salesChannelId={salesChannelId}
+          onSaved={clearCartContext}
           onClose={() => setHoldCartsOpen(false)}
           onRestore={(data) => {
             restoreCartContext({
@@ -2533,73 +2216,74 @@ export function POSScreen({ navigation }: { navigation: any }) {
               cartDiscount: data.manualDiscount,
               customer: data.customer,
               appliedCoupon: data.appliedCoupon,
+              salesChannelId: null,
+              externalOrderReference: '',
             });
+            setActivePendingTakeawaySaleId(null);
             setPosNotice(tx('تم استعادة السلة المحفوظة.'));
           }}
         />
       ) : null}
+
+      <PendingTakeawaysSheet
+        visible={pendingTakeawaysOpen}
+        isOnline={isOnline}
+        salesChannelId={salesChannelId}
+        cart={cart}
+        customer={selectedCustomer}
+        manualDiscount={manualDiscountAmount}
+        appliedCoupon={appliedCoupon}
+        promotionDiscount={checkoutTotals.promotionDiscount}
+        tax={checkoutTotals.tax}
+        serviceCharge={checkoutTotals.serviceCharge}
+        cartTotal={effectiveTotal}
+        onClose={() => setPendingTakeawaysOpen(false)}
+        onCreated={() => {
+          clearCartContext();
+          setActivePendingTakeawaySaleId(null);
+          setActivePendingTakeawayCartRevision(null);
+          setNeedsDelivery(false);
+          setPosNotice(tx('تم حفظ طلب التيك أواي كمعلق.'));
+        }}
+        onOpenSale={(data) => {
+          restoreCartContext({
+            lines: data.lines,
+            cartDiscount: data.manualDiscount,
+            customer: data.customer,
+            appliedCoupon: null,
+            salesChannelId: null,
+            externalOrderReference: '',
+          });
+          setNotes(data.notes);
+          setNeedsDelivery(false);
+          setActivePendingTakeawaySaleId(data.saleId);
+          setActivePendingTakeawayCartRevision(data.cartRevision);
+          setPosNotice(tx('تم فتح طلب التيك أواي المعلق في السلة.'));
+        }}
+      />
     </SafeAreaView>
   );
 }
 
-function PosCustomerList({
-  customers,
-  selectedCustomerId,
-  onSelect,
-}: {
-  customers: Customer[];
-  selectedCustomerId?: string | number | null;
-  onSelect: (c: Customer) => void;
-}) {
+function PosCustomerList({ customers, onSelect, onClear }: { customers: Customer[]; onSelect: (c: Customer) => void; onClear: () => void }) {
   const tx = useTu();
-  const c = useColors();
-  const [searchQuery, setSearchQuery] = useState('');
-  const visibleCustomers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return customers.slice(0, 80);
-    return customers
-      .filter((cust) => [cust.name, cust.phone].filter(Boolean).join(' ').toLowerCase().includes(q))
-      .slice(0, 80);
-  }, [customers, searchQuery]);
+  const visibleCustomers = customers.slice(0, 80);
   return (
     <View style={{ gap: spacing.sm }}>
-      <AppSearchField
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder="بحث بالاسم أو رقم الهاتف..."
-      />
       {visibleCustomers.length > 0 ? (
-        visibleCustomers.map((item) => {
-          const isSelected = selectedCustomerId != null && String(selectedCustomerId) === String(item.id);
-          return (
-            <EntityRow
-              key={String(item.id)}
-              primary={item.name}
-              secondary={item.phone ?? 'بدون هاتف مسجّل'}
-              meta={item.wallet_balance != null ? `${tx('محفظة:')} ${money(item.wallet_balance)}` : undefined}
-              fallback={
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: isSelected ? c.softPrimaryBorder : c.borderSubtle,
-                    backgroundColor: isSelected ? c.softPrimary : c.surfaceMuted,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <AppIcon name="person" size={18} color={isSelected ? c.accent : c.textMuted} weight="duotone" />
-                </View>
-              }
-              onPress={() => onSelect(item)}
-            />
-          );
-        })
+        visibleCustomers.map((item) => (
+          <AppListItem
+            key={String(item.id)}
+            title={item.name}
+            subtitle={item.phone ?? undefined}
+            meta={item.wallet_balance != null ? `${tx('محفظة:')} ${money(item.wallet_balance)}` : undefined}
+            onPress={() => onSelect(item)}
+          />
+        ))
       ) : (
-        <AppEmptyState title="لا يوجد عملاء مطابقون" message="جرّب اسماً آخر أو أضف عميلاً سريعاً." />
+        <AppEmptyState title="لا يوجد عملاء في الكاش" />
       )}
+      <AppButton title="بيع بدون عميل" variant="outline" onPress={onClear} size="sm" fullWidth />
     </View>
   );
 }
@@ -2608,9 +2292,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, minHeight: 0 },
   centered: { flex: 1, minHeight: 0, padding: spacing.lg, justifyContent: 'center' },
   workspace: { flex: 1, minHeight: 0, padding: spacing.md, gap: spacing.md },
-  catalogCol: { flex: 1, minWidth: 0 },
-  cartCol: { flex: 1, minWidth: 0 },
-  fullCol: { flex: 1 },
+  catalogCol: { flex: 1, minWidth: 0, minHeight: 0 },
+  cartCol: { flex: 1, minWidth: 0, minHeight: 0 },
+  fullCol: { flex: 1, minHeight: 0 },
   offlineTablet: { paddingHorizontal: spacing.md },
   sheet: { gap: spacing.md },
   walletInfo: { ...textStart, fontSize: 12, fontFamily: fonts.bold, fontWeight: '700' },
@@ -2618,12 +2302,4 @@ const styles = StyleSheet.create({
   couponRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   couponApplied: { ...textStart, fontWeight: '700', fontFamily: fonts.bold },
   sheetMsg: { ...textStart, fontWeight: '600', fontSize: 13, fontFamily: fonts.medium },
-  noticeText: {
-    ...textStart,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    fontWeight: '700',
-    fontSize: 12,
-    fontFamily: fonts.bold,
-  },
 });

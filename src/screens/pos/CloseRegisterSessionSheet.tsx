@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
 import { AppButton, AppInput } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
-import { AppBanner } from '@/components/feedback';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { posRegistersAPI, type MobileRegisterSession } from '@/api/posRegisters';
 import {
@@ -11,12 +10,14 @@ import {
   setActiveRegisterSessionId,
 } from '@/services/storage/registerSessionContext';
 import { getPendingOrders } from '@/services/offline/posOrders';
-import { useAuthStore } from '@/store/authStore';
-import { hasPermission } from '@/utils/permissions';
-import { money } from '@/utils/format';
+import {
+  completeIdempotencyAttempt,
+  idempotencyKeyForAttempt,
+  resolveIdempotencyAttemptAfterError,
+} from '@/utils/idempotencyAttempt';
 import { normalizeApiError } from '@/utils/errors';
-import { MetricBlock } from '@/components/madar';
-import { flexRow } from '@/constants/layout';
+import { money } from '@/utils/format';
+import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 
 type Props = {
@@ -25,39 +26,30 @@ type Props = {
   onClosed?: () => void;
 };
 
+/**
+ * CERT-GAP-026: Blind cash count (do not reveal expected before submit) + force-close + idempotency.
+ * Mirrors web CloseRegisterSessionModal.
+ */
 export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props) {
   const s = usePosSheetStyles();
-  const user = useAuthStore((st) => st.user);
-  const canViewExpected = hasPermission(user, [
-    'view_shift_discrepancy',
-    'view_shift_Discrepancy',
-    'view_register_session_reconciliation',
-    'force_close_register_session',
-    'access_admin_routes',
-  ]);
-  const canForceClose = hasPermission(user, [
-    'force_close_register_session',
-    'access_admin_routes',
-  ]);
+  const c = useColors();
   const [counted, setCounted] = useState('');
   const [reason, setReason] = useState('');
-  const [expected, setExpected] = useState<string | null>(null);
-  const [sessionCashierId, setSessionCashierId] = useState<number | null>(null);
-  const [closedResult, setClosedResult] = useState<MobileRegisterSession | null>(null);
+  const [force, setForce] = useState(false);
   const [pendingLocal, setPendingLocal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [closedSession, setClosedSession] = useState<MobileRegisterSession | null>(null);
+  const closeOpRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!visible) {
-      setCounted('');
-      setReason('');
-      setExpected(null);
-      setSessionCashierId(null);
-      setClosedResult(null);
-      setError(null);
-      return;
-    }
+    if (!visible) return;
+    setCounted('');
+    setReason('');
+    setForce(false);
+    setError(null);
+    setClosedSession(null);
+    completeIdempotencyAttempt(closeOpRef);
     (async () => {
       const sessionId = await getActiveRegisterSessionId();
       if (!sessionId) {
@@ -68,178 +60,128 @@ export function CloseRegisterSessionSheet({ visible, onClose, onClosed }: Props)
       setPendingLocal(
         pending.filter(
           (o) =>
-            (o.status === 'pending' || o.status === 'failed') &&
+            (o.status === 'pending' || o.status === 'failed' || o.status === 'quarantined') &&
             String(o.register_session_id || '') === String(sessionId || ''),
         ).length,
       );
-      try {
-        const detail = await posRegistersAPI.getSession(sessionId);
-        setSessionCashierId(detail.cashier?.id != null ? Number(detail.cashier.id) : null);
-        if (canViewExpected) {
-          setExpected(detail.expected_cash || detail.expected_cash_snapshot || null);
-        } else {
-          setExpected(null);
-        }
-      } catch {
-        setExpected(null);
-      }
     })();
-  }, [canViewExpected, onClose, visible]);
+  }, [visible, onClose]);
 
-  const isOtherCashierSession =
-    sessionCashierId != null && user?.id != null && Number(sessionCashierId) !== Number(user.id);
-
-  const close = async (force = false) => {
+  const close = async () => {
     const sessionId = await getActiveRegisterSessionId();
     if (!sessionId) {
       setError('لا توجد جلسة نشطة');
       return;
     }
     if (!force && pendingLocal > 0) {
-      setError('توجد عمليات أوفلاين معلّقة لهذه الجلسة. زامن أولاً قبل الإغلاق.');
+      setError('توجد عمليات أوفلاين معلّقة لهذه الجلسة. زامن أولاً أو استخدم الإغلاق القسري.');
       return;
     }
-    const rawCounted = counted.trim().replace(',', '.');
-    if (rawCounted === '') {
-      setError('أدخل النقد المعدود الفعلي (أدخل 0 إذا كان الدرج فارغاً).');
+    if (!counted.trim()) {
+      setError('أدخل النقد المعدود قبل الإغلاق.');
       return;
     }
-    const parsedCounted = Number(rawCounted);
-    if (!Number.isFinite(parsedCounted) || parsedCounted < 0) {
-      setError('قيمة النقد المعدود غير صالحة.');
-      return;
-    }
-    if (force && reason.trim().length < 3) {
-      setError('أدخل سبب الإغلاق القسري (3 أحرف على الأقل).');
+    if (force && !reason.trim()) {
+      setError('سبب الإغلاق القسري مطلوب.');
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const res = force
+      const idempotencyKey = idempotencyKeyForAttempt(closeOpRef);
+      const result = force
         ? await posRegistersAPI.forceCloseSession(sessionId, {
-            closing_counted_cash: String(parsedCounted),
+            closing_counted_cash: counted || '0',
             reason: reason.trim(),
+            idempotency_key: idempotencyKey,
           })
         : await posRegistersAPI.closeSession(sessionId, {
-            closing_counted_cash: String(parsedCounted),
+            closing_counted_cash: counted,
             reason: reason.trim() || undefined,
             has_local_pending_cash: pendingLocal > 0,
+            idempotency_key: idempotencyKey,
           });
+      completeIdempotencyAttempt(closeOpRef);
       await setActiveRegisterSessionId(null);
-      onClosed?.();
-      if (canViewExpected && res) {
-        setClosedResult(res);
-      } else {
-        onClose();
-      }
+      setClosedSession(result);
     } catch (e) {
-      setError(normalizeApiError(e).message);
+      const normalized = normalizeApiError(e);
+      resolveIdempotencyAttemptAfterError(closeOpRef, normalized);
+      setError(normalized.message);
     } finally {
       setBusy(false);
     }
   };
 
+  const dismiss = () => {
+    const shouldNotifyClosed = closedSession !== null;
+    onClose();
+    if (shouldNotifyClosed) onClosed?.();
+  };
+
+  const expectedAfterClose =
+    closedSession?.expected_cash || closedSession?.expected_cash_snapshot || null;
+  const countedAfterClose = closedSession?.counted_cash ?? counted;
+  const varianceAfterClose = closedSession?.variance ?? null;
+
   return (
     <AppBottomSheet
       visible={visible}
-      onClose={onClose}
-      size="form"
+      onClose={dismiss}
       footer={
-        closedResult ? (
-          <AppButton title="تم" onPress={onClose} fullWidth />
+        closedSession ? (
+          <AppButton title="تم" onPress={dismiss} />
         ) : (
-          <View style={{ gap: spacing.xs }}>
-            <View style={{ ...flexRow, gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <AppButton title="إلغاء" variant="secondary" onPress={onClose} disabled={busy} fullWidth />
-              </View>
-              {!isOtherCashierSession ? (
-                <View style={{ flex: 2 }}>
-                  <AppButton
-                    title="إغلاق الجلسة"
-                    loading={busy}
-                    disabled={pendingLocal > 0 || counted.trim() === ''}
-                    onPress={() => void close(false)}
-                    fullWidth
-                  />
-                </View>
-              ) : null}
-            </View>
-            {canForceClose && (isOtherCashierSession || pendingLocal > 0) ? (
-              <AppButton
-                title="إغلاق قسري (صلاحية المشرف)"
-                variant="danger"
-                loading={busy}
-                disabled={counted.trim() === '' || reason.trim().length < 3}
-                onPress={() => void close(true)}
-                fullWidth
-              />
-            ) : null}
-          </View>
+          <AppButton
+            title={force ? 'إغلاق قسري للجلسة' : 'إغلاق الجلسة'}
+            loading={busy}
+            disabled={!force && pendingLocal > 0}
+            onPress={() => void close()}
+          />
         )
       }
     >
-      <PosSheetHeader
-        title="إغلاق جلسة نقطة البيع"
-        subtitle={
-          canViewExpected && expected != null
-            ? 'أدخل النقد المعدود الفعلي لإغلاق جلسة الدرج ومطابقة الرصيد.'
-            : 'جرد أعمى — عدّ النقد الفعلي في الدرج وأدخله أدناه.'
-        }
-      />
-      <View style={{ gap: spacing.sm + 2, paddingTop: spacing.xs }}>
-        {closedResult ? (
-          <>
-            <AppBanner tone="success" message="تم إغلاق جلسة الدرج بنجاح." />
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm }}>
-              <MetricBlock
-                label="المعدود"
-                value={Number(closedResult.counted_cash ?? closedResult.closing_counted_cash ?? counted) || 0}
-                currency="ج.م"
-                level="C"
-                style={{ flex: 1, minWidth: '30%' }}
-              />
-              <MetricBlock
-                label="المتوقع"
-                value={Number(closedResult.expected_cash ?? closedResult.expected_cash_snapshot ?? 0) || 0}
-                currency="ج.م"
-                level="C"
-                style={{ flex: 1, minWidth: '30%' }}
-              />
-              <MetricBlock
-                label="الفرق"
-                value={Number(closedResult.effective_variance ?? closedResult.variance ?? 0) || 0}
-                currency="ج.م"
-                level="C"
-                tone={Math.abs(Number(closedResult.effective_variance ?? closedResult.variance ?? 0)) < 0.01 ? 'positive' : 'warning'}
-                style={{ flex: 1, minWidth: '30%' }}
-              />
+      <PosSheetHeader title="إغلاق جلسة نقطة البيع" />
+      <View style={{ gap: spacing.sm, paddingBottom: spacing.md }}>
+        {closedSession ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text style={s.sheetSubtitle}>تم إغلاق الجلسة{force ? ' قسرياً' : ''}.</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={s.sheetSubtitle}>المتوقع</Text>
+              <Text style={s.sheetSubtitle}>{expectedAfterClose != null ? money(Number(expectedAfterClose)) : '—'}</Text>
             </View>
-          </>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={s.sheetSubtitle}>المعدود</Text>
+              <Text style={s.sheetSubtitle}>{money(Number(countedAfterClose || 0))}</Text>
+            </View>
+            {varianceAfterClose != null ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={s.sheetSubtitle}>الفرق</Text>
+                <Text style={s.sheetSubtitle}>{money(Number(varianceAfterClose))}</Text>
+              </View>
+            ) : null}
+          </View>
         ) : (
           <>
-            {canViewExpected && expected != null ? (
-              <MetricBlock label="النقد المتوقع في الدرج" value={Number(expected) || 0} currency="ج.م" level="C" tone="info" />
-            ) : null}
+            <Text style={s.sheetSubtitle}>
+              عدّ النقد أولاً دون إظهار المتوقع (عدّ أعمى)، ثم أغلق الجلسة لعرض التسوية.
+            </Text>
             {pendingLocal > 0 ? (
-              <AppBanner tone="danger" message={`عمليات أوفلاين معلّقة: ${pendingLocal}. زامن الطلبات قبل الإغلاق العادي.`} />
+              <Text style={{ color: c.danger }}>
+                عمليات أوفلاين معلّقة: {pendingLocal}. الإغلاق العادي محظور — يمكن الإغلاق القسري بسبب.
+              </Text>
             ) : null}
-            <AppInput
-              label="النقد المعدود الفعلي *"
-              value={counted}
-              onChangeText={setCounted}
-              keyboardType="decimal-pad"
-              placeholder="أدخل المبلغ المعدود في الدرج"
-            />
-            <AppInput
-              label={isOtherCashierSession ? 'سبب الإغلاق القسري *' : 'ملاحظة'}
-              value={reason}
-              onChangeText={setReason}
-              placeholder="ملاحظة اختيارية لتسوية الصندوق"
-            />
+            <AppInput label="النقد المعدود" value={counted} onChangeText={setCounted} keyboardType="decimal-pad" />
+            <AppInput label="ملاحظة / سبب" value={reason} onChangeText={setReason} />
+            {pendingLocal > 0 ? (
+              <AppButton
+                title={force ? 'وضع الإغلاق القسري مفعّل' : 'تفعيل الإغلاق القسري'}
+                variant={force ? 'danger' : 'outline'}
+                onPress={() => setForce((v) => !v)}
+              />
+            ) : null}
             <Text style={s.sheetSubtitle}>إغلاق الجلسة تسوية فقط ولا يختلق تسوية درج فرع موحّدة.</Text>
-            {error ? <AppBanner tone="danger" message={error} /> : null}
+            {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
           </>
         )}
       </View>

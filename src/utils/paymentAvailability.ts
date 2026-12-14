@@ -14,21 +14,21 @@ type Input = {
   walletBalance: number | null;
   amountDue: number;
   online: boolean;
+  /** Web driver COD — no cashier payment methods (collection is with driver). */
   driverCod?: boolean;
-  settlingPendingTakeaway?: boolean;
-  canUsePosGiftCard?: boolean;
 };
 
-type ConfigurablePaymentMethod =
-  | 'cash'
-  | 'card'
-  | 'electronic_wallet'
-  | 'instapay'
-  | 'bank_transfer'
-  | 'payment_gateway'
-  | 'wallet'
-  | 'credit'
-  | 'layaway';
+const CONFIGURABLE = [
+  'cash',
+  'card',
+  'electronic_wallet',
+  'instapay',
+  'bank_transfer',
+  'payment_gateway',
+  'wallet',
+  'credit',
+  'layaway',
+] as const;
 
 const SPLIT_LINE_METHODS = new Set<string>([
   'cash',
@@ -44,16 +44,12 @@ export function selectMobilePaymentMethods(input: Input): {
   availableMethods: MobilePaymentMethod[];
   splitEligible: boolean;
 } {
-  if (input.driverCod || (input.settlingPendingTakeaway && !input.online)) {
-    return {
-      availableMethods: [],
-      splitEligible: false,
-    };
-  }
-
   const available = new Set<string>();
+  if (input.driverCod) {
+    return { availableMethods: [], splitEligible: false };
+  }
   const policy = input.branchSettings?.pos_accepted_payment_methods;
-  const permits = (method: ConfigurablePaymentMethod) => {
+  const permits = (method: (typeof CONFIGURABLE)[number]) => {
     if (!input.branchId) return false;
     if (!policy || typeof policy !== 'object' || Array.isArray(policy)) return true;
     return (policy as Record<string, unknown>)[method] === true;
@@ -87,9 +83,7 @@ export function selectMobilePaymentMethods(input: Input): {
 
   const splitEligible = [...available].filter((method) => SPLIT_LINE_METHODS.has(method)).length >= 2;
   if (splitEligible) available.add('split');
-  if (input.online && Boolean(input.branchId) && input.hasOpenShift && input.canUsePosGiftCard !== false) {
-    available.add('gift_card');
-  }
+  if (input.online && available.has('cash')) available.add('gift_card');
 
   return {
     availableMethods: [...available] as MobilePaymentMethod[],

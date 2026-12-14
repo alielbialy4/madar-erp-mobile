@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppButton, AppInput } from '@/components/ui';
-import { AppEmptyState, AppSkeletonList, ConfirmDialog } from '@/components/feedback';
-import { FinancialRow } from '@/components/madar';
+import { AppButton, AppInput, AppListItem } from '@/components/ui';
+import { ConfirmDialog } from '@/components/feedback';
 import { AppText as Text } from '@/components/ui/AppText';
 import {
   deleteHeldCart,
@@ -15,8 +14,12 @@ import {
 import type { CartLine } from '@/store/posStore';
 import type { Coupon, Customer } from '@/types/api';
 import { money, dateText } from '@/utils/format';
+import {
+  HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR,
+  holdCartBlockedBySalesChannel,
+} from '@/utils/holdCartChannelGuard';
 import { spacing } from '@/constants/spacing';
-import { flexRow, textStart } from '@/constants/layout';
+import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 
 type Props = {
@@ -27,8 +30,12 @@ type Props = {
   customer: Customer | null;
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
+  promotionDiscount?: number;
+  tax?: number;
   cartTotal: number;
-  orderType?: 'dine_in' | 'takeaway' | 'delivery';
+  /** When set, save/restore are blocked (web `holdRequiresDirect`). */
+  salesChannelId?: string | null;
+  onSaved?: () => void;
   onRestore: (data: {
     lines: CartLine[];
     customer: Customer | null;
@@ -45,11 +52,15 @@ export function HoldCartsSheet({
   customer,
   manualDiscount,
   appliedCoupon,
+  promotionDiscount = 0,
+  tax = 0,
   cartTotal,
-  orderType = 'takeaway',
+  salesChannelId = null,
+  onSaved,
   onRestore,
 }: Props) {
   const c = useColors();
+  const channelBlocksHold = holdCartBlockedBySalesChannel(salesChannelId);
   const [mode, setMode] = useState<'list' | 'save'>('list');
   const [items, setItems] = useState<HeldCartListItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -77,11 +88,9 @@ export function HoldCartsSheet({
     }
   }, [visible, refresh, initialMode]);
 
-  const canHoldCurrentCart = cart.length > 0 && orderType === 'takeaway';
-
   const handleSave = async () => {
-    if (orderType !== 'takeaway') {
-      setMessage('تعليق السلة متاح لطلبات التيك أواي فقط.');
+    if (channelBlocksHold) {
+      setMessage(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
       return;
     }
     setSaving(true);
@@ -92,20 +101,28 @@ export function HoldCartsSheet({
       customer,
       manualDiscount,
       appliedCoupon,
+      promotionDiscount,
+      tax,
       paidAdvance: paidAdvance === '' ? 0 : Number(paidAdvance) || 0,
-      orderType,
+      salesChannelId,
     });
     setSaving(false);
     setMessage(res.message);
     if (res.ok) {
       setCartName('');
       setPaidAdvance('');
+      onSaved?.();
       setMode('list');
       void refresh();
     }
   };
 
   const applyRestore = async (item: HeldCartListItem) => {
+    if (channelBlocksHold) {
+      setMessage(HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR);
+      setConfirmReplace(null);
+      return;
+    }
     setLoading(true);
     setMessage(null);
     try {
@@ -145,47 +162,19 @@ export function HoldCartsSheet({
 
   return (
     <>
-      <AppBottomSheet
-        visible={visible}
-        onClose={onClose}
-        title={mode === 'save' ? 'حفظ السلة' : 'السلات المحفوظة'}
-        subtitle={mode === 'save' ? 'احفظ الأصناف الحالية لاستعادتها لاحقاً' : 'استعد أي سلة محفوظة أو احذفها'}
-        footer={
-          mode === 'save' ? (
-            <View style={{ ...flexRow, gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <AppButton title="رجوع للقائمة" variant="secondary" onPress={() => setMode('list')} fullWidth />
-              </View>
-              <View style={{ flex: 2 }}>
-                <AppButton title="حفظ السلة" onPress={() => void handleSave()} loading={saving} disabled={!canHoldCurrentCart} fullWidth />
-              </View>
-            </View>
-          ) : (
-            <View style={{ ...flexRow, gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <AppButton title="إغلاق" variant="secondary" onPress={onClose} fullWidth />
-              </View>
-              <View style={{ flex: 2 }}>
-                <AppButton
-                  title="حفظ السلة الحالية"
-                  onPress={() => setMode('save')}
-                  disabled={!canHoldCurrentCart}
-                  fullWidth
-                />
-              </View>
-            </View>
-          )
-        }
-      >
+      <AppBottomSheet visible={visible} onClose={onClose} title={mode === 'save' ? 'حفظ السلة' : 'السلات المحفوظة'}>
         <View style={{ gap: spacing.md }}>
           {message ? <Text style={{ ...textStart, color: c.warning }}>{message}</Text> : null}
+          {channelBlocksHold ? (
+            <Text style={{ ...textStart, color: c.danger }}>{HOLD_CART_REQUIRES_DIRECT_MESSAGE_AR}</Text>
+          ) : null}
 
           {mode === 'save' ? (
             <>
               <Text style={textStart}>
                 السلة الحالية: {cart.length} صنف — الإجمالي {money(cartTotal)}
               </Text>
-              <AppInput label="اسم السلة (اختياري)" value={cartName} onChangeText={setCartName} placeholder="مثال: طلب هاتف" />
+              <AppInput label="اسم السلة (اختياري)" value={cartName} onChangeText={setCartName} placeholder="مثال: طاولة 5" />
               <AppInput
                 label="مدفوع مقدماً"
                 keyboardType="numeric"
@@ -194,36 +183,47 @@ export function HoldCartsSheet({
                 placeholder="0"
               />
               {customer ? <Text style={textStart}>العميل: {customer.name}</Text> : null}
+              <AppButton
+                title="حفظ"
+                onPress={() => void handleSave()}
+                loading={saving}
+                disabled={cart.length === 0 || channelBlocksHold}
+              />
+              <AppButton title="رجوع للقائمة" variant="outline" onPress={() => setMode('list')} />
             </>
           ) : (
             <>
-              {orderType !== 'takeaway' ? (
-                <Text style={{ ...textStart, color: c.textMuted }}>
-                  تعليق السلة الحالية متاح لطلبات التيك أواي فقط (بدون طاولة أو توصيل).
-                </Text>
-              ) : null}
+              <AppButton
+                title="حفظ السلة الحالية"
+                onPress={() => setMode('save')}
+                disabled={cart.length === 0 || channelBlocksHold}
+              />
               {loading && items.length === 0 ? (
-                <AppSkeletonList rows={3} />
+                <Text style={textStart}>جاري التحميل...</Text>
               ) : items.length === 0 ? (
-                <AppEmptyState title="لا توجد سلات محفوظة" message="يمكنك تعليق سلة تيك أواي نشطة واستعادتها لاحقاً." />
+                <Text style={textStart}>لا توجد سلات محفوظة</Text>
               ) : (
                 items.map((item) => (
                   <View key={item.id} style={{ gap: spacing.xs }}>
-                    <FinancialRow
-                      primary={item.name}
-                      secondary={`${item.items_count} صنف • ${item.source === 'local' ? 'محلي' : 'خادم'}`}
-                      meta={dateText(item.created_at)}
-                      amount={Number(item.total ?? 0)}
-                      currency="ج.م"
+                    <AppListItem
+                      title={item.name}
+                      subtitle={`${item.items_count} صنف • ${item.source === 'local' ? 'محلي' : 'خادم'}`}
+                      meta={`${money(item.total)} • ${dateText(item.created_at)}`}
                       onPress={() => handleRestorePress(item)}
                     />
-                    <View style={{ ...flexRow, gap: spacing.sm, paddingHorizontal: spacing.md }}>
-                      <AppButton title="استعادة" size="sm" onPress={() => handleRestorePress(item)} />
-                      <AppButton title="حذف" size="sm" variant="dangerGhost" onPress={() => setConfirmDelete(item)} />
+                    <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md }}>
+                      <AppButton
+                        title="استعادة"
+                        size="sm"
+                        onPress={() => handleRestorePress(item)}
+                        disabled={channelBlocksHold}
+                      />
+                      <AppButton title="حذف" size="sm" variant="danger" onPress={() => setConfirmDelete(item)} />
                     </View>
                   </View>
                 ))
               )}
+              <AppButton title="إغلاق" variant="outline" onPress={onClose} />
             </>
           )}
         </View>

@@ -40,8 +40,8 @@ export type Branch = {
 
 export type PlanAccess = {
   can_operate?: boolean;
-  features?: string[] | Record<string, boolean>;
-  enabled_features?: string[] | Record<string, boolean>;
+  features?: string[];
+  enabled_features?: string[];
   limits?: Record<string, unknown>;
   is_tenant_active?: boolean;
   is_subscription_valid?: boolean;
@@ -85,7 +85,6 @@ export type ProductUnit = {
   id: number;
   name: string;
   factor_to_base?: number | string;
-  selling_price?: number | string | null;
   is_base?: boolean;
   barcode?: string | null;
 };
@@ -132,10 +131,8 @@ export type Product = {
   description?: string | null;
   selling_price?: number | string;
   cost_price?: number | string | null;
-  avg_cost?: number | string | null;
   category_id?: number | null;
   category?: { id: number; name: string } | null;
-  brand?: string | null;
   image?: string | null;
   stock_quantity?: number;
   branch_available_quantity?: number;
@@ -164,22 +161,38 @@ export type Product = {
   promotional_start_date?: string | null;
   promotional_end_date?: string | null;
   option_groups?: ProductOptionGroup[];
-  variants?: {
-    id: string;
-    name?: string;
-    sku?: string | null;
-    barcode?: string | null;
-    attributes?: Record<string, string | number | null> | null;
-    additional_price?: number | string | null;
-  }[];
+  variants?: { id: string; name?: string; sku?: string | null; additional_price?: number | string | null }[];
   recipes?: ProductRecipe[];
-  sales_channel_pricing?: Record<string, ProductSalesChannelPrice>;
   recipe_costing?: {
     recipe_cost?: number;
     sale_price?: number;
     gross_margin?: number;
     margin_percentage?: number | null;
   };
+  /** Signed/channel quotes from POS sync — never invent tokens on device. */
+  sales_channel_pricing?: Record<
+    string,
+    {
+      price?: number | null;
+      exact_price?: number | null;
+      markup_percent?: number | null;
+      rounding_increment?: number | null;
+      rounding_mode?: 'nearest' | 'up' | 'down' | string | null;
+      pricing_version?: number | null;
+      token?: string | null;
+    }
+  >;
+};
+
+export type PosSalesChannel = {
+  id: string;
+  slug?: string | null;
+  name: string;
+  is_active?: boolean;
+  pricing_version?: number | null;
+  requires_external_reference?: boolean;
+  /** Web: platform | restaurant | none — platform/none skip restaurant delivery draft. */
+  delivery_responsibility?: 'platform' | 'restaurant' | 'none' | null;
 };
 
 export type ProductOptionGroup = {
@@ -225,7 +238,6 @@ export type ProductUnitInput = {
   id?: number;
   name: string;
   factor_to_base: number;
-  selling_price?: number | string | null;
   is_base: boolean;
   barcode?: string;
 };
@@ -242,7 +254,6 @@ export type ProductPayload = {
   barcodes?: string[];
   description?: string;
   category_id?: number | null;
-  brand?: string | null;
   cost_price: number;
   selling_price: number;
   min_stock_alert: number;
@@ -295,11 +306,9 @@ export type ProductInsightsPayload = Record<string, unknown>;
 export type Customer = {
   id: number;
   name: string;
-  branch_id?: string | null;
   phone?: string | null;
   primary_phone?: string | null;
   email?: string | null;
-  notes?: string | null;
   balance?: number | string | null;
   debt?: number | string | null;
   credit_limit?: number | string | null;
@@ -314,41 +323,11 @@ export type CustomerAddress = {
   id: string;
   label?: string | null;
   address_line_1?: string | null;
-  address_line_2?: string | null;
   area?: string | null;
   city?: string | null;
-  notes?: string | null;
   is_default?: boolean;
   delivery_zone_id?: string | null;
-  delivery_zone?: DeliveryZone | null;
   delivery_fee?: number | string | null;
-  last_used_at?: string | null;
-};
-
-export type SalesChannelPricingContract =
-  | 'sales_channel_price_v1'
-  | 'sales_channel_price_v2'
-  | 'sales_channel_price_v3';
-
-export type ProductSalesChannelPrice = {
-  price: number | string;
-  token?: string | null;
-  contract?: SalesChannelPricingContract | string | null;
-  pricing_version?: number | null;
-  exact_price?: number | string | null;
-  markup_percent?: number | string | null;
-  rounding_increment?: number | string | null;
-  rounding_mode?: 'nearest' | 'up' | 'down' | string | null;
-};
-
-export type PosCatalogSalesChannel = {
-  id: string;
-  name: string;
-  code?: string | null;
-  requires_external_reference?: boolean;
-  delivery_responsibility?: 'restaurant' | 'platform' | string | null;
-  pricing_contract?: SalesChannelPricingContract | string | null;
-  is_active?: boolean;
 };
 
 export type SaleItemPayload = {
@@ -358,40 +337,35 @@ export type SaleItemPayload = {
   discount?: number;
   unit_id?: number | null;
   variant_id?: string | null;
-  channel_price_token?: string | null;
-  notes?: string;
   selected_options?: { product_option_group_id: number; option_ids: number[] }[];
-};
-
-export type SaleCustomerSnapshot = {
-  name: string;
-  phone: string;
-  address?: string | null;
-  delivery_zone_id?: string | null;
+  /** Signed channel price token from catalog — required when selling via a sales channel. */
+  channel_price_token?: string | null;
+  /** Line notes (web stamps on checkout / drafts). */
+  notes?: string | null;
+  /** Stable client line id for kitchen / concurrency identity. */
+  client_cart_line_id?: string | null;
+  kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
+  kitchen_printer_id?: string | null;
+  kitchen_station_id?: string | null;
+  kitchen_printed_quantity?: number;
+  kitchen_printed_at?: string | null;
 };
 
 export type SalePayload = {
   /** Idempotency key for online create / offline sync. */
   client_uuid?: string;
-  /** Server-signed service-charge policy proof. Included only on offline sync. */
-  service_charge_policy_snapshot?: string | null;
   price_defining_options_version?: number;
   shift_id?: string | null;
   pos_register_id?: string | null;
   register_session_id?: string | null;
   customer_id?: number | null;
-  customer_snapshot?: SaleCustomerSnapshot | null;
-  customer_address_id?: string | null;
-  sales_channel_id?: string | null;
-  sales_channel_pricing_version?: number | null;
-  sales_channel_collection_mode?: 'restaurant_collects' | 'platform_collects' | string | null;
-  external_order_reference?: string | null;
   items: SaleItemPayload[];
   subtotal: number;
   tax?: number;
   discount?: number;
   total: number;
   paid: number;
+  /** Cash drawer tendered amount (web stamps for cash; defaults to paid when omitted). */
   cash_tendered?: number;
   payment_type: 'cash' | 'card' | 'credit' | 'layaway' | 'split' | 'wallet' | 'electronic_wallet' | 'instapay' | 'bank_transfer' | 'payment_gateway';
   notes?: string;
@@ -399,7 +373,6 @@ export type SalePayload = {
   order_type?: 'dine_in' | 'takeaway' | 'delivery';
   dining_table_id?: string | null;
   delivery_fee?: number;
-  delivery_fee_override_reason?: string;
   delivery_address?: string;
   delivery_phone?: string;
   coupon_id?: string | null;
@@ -410,9 +383,21 @@ export type SalePayload = {
   payment_lines?: SalePaymentLine[] | null;
   layaway_terms?: LayawayTerms | null;
   delivery_zone_id?: string | null;
-  delivery_contract_version?: 'delivery_pricing_v1' | 'delivery_pricing_v2';
+  /** Web cashier vs driver COD collection (`cashier` | `driver`). */
   delivery_collection_method?: 'cashier' | 'driver' | null;
   service_charge?: number;
+  sales_channel_id?: string | null;
+  sales_channel_pricing_version?: number | null;
+  /** Web stamps restaurant_collects when a sales channel is active. */
+  sales_channel_collection_mode?: 'restaurant_collects' | null;
+  /**
+   * Delivery pricing contract stamp (web `delivery_pricing_v2` on new delivery sales only).
+   * Must not be set for non-delivery; historical offline queues keep their original omission/v1.
+   */
+  delivery_contract_version?: 'delivery_pricing_v2' | null;
+  external_order_reference?: string | null;
+  /** Local/offline print sequence stamped before create/sync (web allocateNextPrintSequence). */
+  print_sequence?: number | null;
 };
 
 /** Canonical sale payment allocation. The financial account is the source of truth.
@@ -456,8 +441,6 @@ export type PosCatalog = {
   generated_at?: string;
   version?: number;
   price_defining_options_version?: number;
-  /** Server-signed service-charge policy for safe offline historical pricing. */
-  service_charge_policy_snapshot?: string | null;
   branch_id?: string;
   branch?: Branch | null;
   pagination?: {
@@ -469,18 +452,12 @@ export type PosCatalog = {
   coupons?: Coupon[];
   promotions?: CatalogPromotion[];
   delivery_zones?: DeliveryZone[];
+  sales_channels?: PosSalesChannel[];
   vaults?: Vault[];
   financial_accounts?: FinancialAccount[];
   warehouses?: Warehouse[];
   settings?: Record<string, unknown>;
   open_shift?: ActiveShift | null;
-  sales_channels?: {
-    enabled?: boolean;
-    channels?: PosCatalogSalesChannel[];
-    collection_modes?: string[];
-  } | null;
-  recipe_ingredient_balances?: Record<string, number>;
-  recipe_ingredient_products?: Record<string, { id?: number; name?: string; units?: ProductUnit[] }>;
 };
 
 export type CatalogPromotion = {
@@ -509,11 +486,13 @@ export type Coupon = {
   id: string;
   code: string;
   name: string;
+  description?: string | null;
   type: 'percentage' | 'fixed';
   value: number;
   min_order_amount?: number | null;
   max_discount_amount?: number | null;
   max_uses?: number | null;
+  max_uses_per_customer?: number | null;
   used_count?: number;
   starts_at?: string | null;
   expires_at?: string | null;
@@ -563,6 +542,8 @@ export type ActiveShift = {
   vault_id: string;
   opened_at?: string;
   starting_cash?: string | number;
+  register_opening_cash?: string | number | null;
+  effective_opening_cash?: string | number | null;
   expected_cash?: string | number | null;
   drawer_ledger_enabled?: boolean;
   accounting_model?: 'shift_drawer_ledger' | 'legacy_vault_shift';
@@ -656,9 +637,9 @@ export type DiningTable = {
   name?: string;
   number?: string | null;
   capacity?: number;
+  shape?: 'square' | 'round' | 'rectangle' | string;
   status?: 'available' | 'occupied' | 'reserved' | 'closed' | string;
   current_order_id?: string | null;
-  draft_generation?: number | null;
 };
 
 export type CartLineSelectedOption = {

@@ -1,207 +1,354 @@
-import React, { useMemo, useState } from 'react';
-import { tu } from '@/i18n/tu';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { AppBottomSheet } from '@/components/layout';
-import { AppEmptyState, AppSkeletonList, useAppDialog } from '@/components/feedback';
-import { AppBadge, AppButton, AppText as Text } from '@/components/ui';
-import { FinancialValue } from '@/components/madar';
-import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
-import type { PendingTakeawaySale } from '@/api/pendingTakeaway';
-import { pendingTakeawayItemCount, pendingTakeawayOrderRef } from '@/services/pos/pendingTakeawayPayload';
-import { flexRow, textStart } from '@/constants/layout';
-import { radius, spacing } from '@/constants/spacing';
-import { typography } from '@/constants/typography';
-import { fonts } from '@/constants/fonts';
+import { AppButton, AppListItem } from '@/components/ui';
+import { ConfirmDialog } from '@/components/feedback';
+import { AppText as Text } from '@/components/ui/AppText';
+import { pendingTakeawayAPI, type PendingTakeawaySale } from '@/api/pendingTakeaway';
+import type { CartLine } from '@/utils/cartLine';
+import type { Coupon, Customer } from '@/types/api';
+import { money, dateText } from '@/utils/format';
+import { normalizeApiError } from '@/utils/errors';
+import {
+  completeIdempotencyAttempt,
+  idempotencyKeyForAttempt,
+  resolveIdempotencyAttemptAfterError,
+  type IdempotencyKeyHolder,
+} from '@/utils/idempotencyAttempt';
+import {
+  PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR,
+  buildPendingTakeawayDraftFromCart,
+  pendingTakeawaySaleToCart,
+} from '@/utils/pendingTakeawayCart';
+import {
+  enqueueOfflinePendingTakeawayCreate,
+  listPendingTakeawayJournalOrders,
+} from '@/services/offline/pendingTakeawayJournal';
+import { useBranchStore } from '@/store/branchStore';
+import { spacing } from '@/constants/spacing';
+import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
-import { money, numberText } from '@/utils/format';
 
 type Props = {
   visible: boolean;
-  online: boolean;
-  loading: boolean;
-  orders: PendingTakeawaySale[];
-  currentSaleId: number | null;
-  onRefresh: () => Promise<void>;
-  onOpenOrder: (sale: PendingTakeawaySale, settleAfterOpen?: boolean) => Promise<void>;
-  onCancelOrder: (sale: PendingTakeawaySale) => Promise<void>;
   onClose: () => void;
+  isOnline: boolean;
+  salesChannelId?: string | null;
+  cart: CartLine[];
+  customer: Customer | null;
+  manualDiscount: number;
+  appliedCoupon: { coupon: Coupon; discount: number } | null;
+  promotionDiscount?: number;
+  tax?: number;
+  serviceCharge?: number;
+  cartTotal: number;
+  onCreated: () => void;
+  onOpenSale: (data: {
+    saleId: number;
+    cartRevision: number | null;
+    lines: CartLine[];
+    customer: Customer | null;
+    manualDiscount: number;
+    notes: string;
+  }) => void;
 };
 
 export function PendingTakeawaysSheet({
   visible,
-  online,
-  loading,
-  orders,
-  currentSaleId,
-  onRefresh,
-  onOpenOrder,
-  onCancelOrder,
   onClose,
+  isOnline,
+  salesChannelId = null,
+  cart,
+  customer,
+  manualDiscount,
+  appliedCoupon,
+  promotionDiscount = 0,
+  tax = 0,
+  serviceCharge = 0,
+  cartTotal,
+  onCreated,
+  onOpenSale,
 }: Props) {
   const c = useColors();
-  const s = usePosSheetStyles();
-  const dialog = useAppDialog();
-  const [busyId, setBusyId] = useState<number | null>(null);
+  const channelBlocked = Boolean(salesChannelId && String(salesChannelId).trim());
+  const [items, setItems] = useState<PendingTakeawaySale[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<PendingTakeawaySale | null>(null);
+  const kitchenOpBySaleRef = useRef<Map<number, IdempotencyKeyHolder>>(new Map());
+  const reprintOpBySaleRef = useRef<Map<number, IdempotencyKeyHolder>>(new Map());
+  const cancelOpRef = useRef<IdempotencyKeyHolder>({ current: null });
+  const createOpRef = useRef<IdempotencyKeyHolder>({ current: null });
+  const createClientUuidRef = useRef<IdempotencyKeyHolder>({ current: null });
 
-  const localStyles = useMemo(
-    () =>
-      StyleSheet.create({
-        toolbar: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-        list: { maxHeight: 420 },
-        card: {
-          padding: spacing.md,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: c.border,
-          backgroundColor: c.surface,
-          gap: spacing.sm,
-        },
-        cardActive: {
-          borderColor: c.primary,
-          backgroundColor: c.softPrimary,
-        },
-        cardTop: { ...flexRow, justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-        refText: { ...textStart, fontSize: typography.body, fontFamily: fonts.extraBold, color: c.text },
-        metaRow: { ...flexRow, flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-        metaText: { ...textStart, fontSize: typography.caption, fontFamily: fonts.medium, color: c.textMuted },
-        amountText: { fontSize: typography.body, fontFamily: fonts.extraBold, color: c.primary },
-        actionsRow: { ...flexRow, gap: spacing.xs, flexWrap: 'wrap', marginTop: spacing.xs },
-      }),
-    [c],
-  );
+  const opHolderFor = (map: Map<number, IdempotencyKeyHolder>, saleId: number): IdempotencyKeyHolder => {
+    let holder = map.get(saleId);
+    if (!holder) {
+      holder = { current: null };
+      map.set(saleId, holder);
+    }
+    return holder;
+  };
 
-  const handleOpen = async (sale: PendingTakeawaySale, settleAfterOpen = false) => {
-    const id = Number(sale.id);
-    if (!Number.isFinite(id)) return;
-    setBusyId(id);
+  const refresh = useCallback(async () => {
+    const branchId = useBranchStore.getState().activeBranch?.id;
+    setLoading(true);
+    setMessage(null);
     try {
-      await onOpenOrder(sale, settleAfterOpen);
-      onClose();
+      if (!isOnline) {
+        const local = await listPendingTakeawayJournalOrders(branchId);
+        setItems(
+          local.map((order) => ({
+            id: order.saleId ?? undefined,
+            client_uuid: order.clientUuid,
+            invoice_number: order.label ?? `محلي ${order.clientUuid.slice(0, 8)}`,
+            status: order.localStatus,
+            total: order.total ?? 0,
+            created_at: order.updatedAt,
+            kitchen_status: 'offline_journal',
+            items: [],
+          })),
+        );
+        setMessage(
+          local.length
+            ? `وضع عدم اتصال: ${local.length} طلب في دفتر الانتظار المحلي (يُزامَن عند عودة الشبكة).`
+            : 'وضع عدم اتصال: لا توجد طلبات محلية معلّقة. يمكن حفظ السلة محلياً.',
+        );
+        return;
+      }
+      setItems(await pendingTakeawayAPI.list());
+    } catch (err) {
+      setMessage(normalizeApiError(err).message);
+      setItems([]);
     } finally {
-      setBusyId(null);
+      setLoading(false);
+    }
+  }, [isOnline]);
+
+  useEffect(() => {
+    if (visible) {
+      setMessage(null);
+      void refresh();
+    }
+  }, [visible, refresh]);
+
+  const handleCreate = async () => {
+    if (channelBlocked) {
+      setMessage(PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR);
+      return;
+    }
+    if (cart.length === 0) {
+      setMessage('السلة فارغة');
+      return;
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      const { payload } = buildPendingTakeawayDraftFromCart({
+        cart,
+        customer,
+        manualDiscount,
+        appliedCoupon,
+        promotionDiscount,
+        tax,
+        serviceCharge,
+        clientUuid: idempotencyKeyForAttempt(createClientUuidRef.current),
+        clientOpId: idempotencyKeyForAttempt(createOpRef.current),
+      });
+      if (!isOnline) {
+        const branchId = useBranchStore.getState().activeBranch?.id;
+        if (!branchId) {
+          setMessage('يجب اختيار فرع قبل الحفظ دون اتصال.');
+          return;
+        }
+        await enqueueOfflinePendingTakeawayCreate({
+          branchId,
+          draft: payload,
+          total: cartTotal,
+        });
+        completeIdempotencyAttempt(createOpRef.current);
+        completeIdempotencyAttempt(createClientUuidRef.current);
+        setMessage('حُفظ الطلب محلياً في دفتر التيك أواي وسيُزامَن عند عودة الشبكة.');
+        onCreated();
+        void refresh();
+        return;
+      }
+      await pendingTakeawayAPI.create(payload);
+      completeIdempotencyAttempt(createOpRef.current);
+      completeIdempotencyAttempt(createClientUuidRef.current);
+      setMessage('تم حفظ طلب التيك أواي كمعلق.');
+      onCreated();
+      void refresh();
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(createOpRef.current, normalized);
+      resolveIdempotencyAttemptAfterError(createClientUuidRef.current, normalized);
+      setMessage(normalized.message);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleCancel = (sale: PendingTakeawaySale) => {
+  const handleOpen = async (sale: PendingTakeawaySale) => {
     const id = Number(sale.id);
-    if (!Number.isFinite(id)) return;
-    void dialog
-      .confirm({
-        title: 'إلغاء طلب تيك أواي معلق',
-        message: `هل تريد إلغاء الطلب ${pendingTakeawayOrderRef(sale)} نهائياً؟`,
-        confirmLabel: 'إلغاء الطلب',
-        cancelLabel: 'تراجع',
-        tone: 'danger',
-        icon: 'cancel',
-      })
-      .then(async (ok) => {
-        if (!ok) return;
-        setBusyId(id);
-        try {
-          await onCancelOrder(sale);
-        } finally {
-          setBusyId(null);
-        }
+    if (!Number.isFinite(id) || id <= 0) {
+      setMessage('طلب محلي غير مُزامَن بعد — افتحه بعد مزامنة الشبكة أو من دفتر الانتظار عند الاتصال.');
+      return;
+    }
+    if (channelBlocked) {
+      setMessage(PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR);
+      return;
+    }
+    setLoading(true);
+    setMessage(null);
+    try {
+      const fresh = await pendingTakeawayAPI.get(id);
+      const mapped = pendingTakeawaySaleToCart(fresh);
+      onOpenSale({
+        saleId: id,
+        cartRevision: fresh.cart_revision != null ? Number(fresh.cart_revision) : null,
+        lines: mapped.lines,
+        customer: mapped.customer,
+        manualDiscount: mapped.manualDiscount,
+        notes: mapped.notes,
       });
+      onClose();
+    } catch (err) {
+      setMessage(normalizeApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!confirmCancel?.id) return;
+    setLoading(true);
+    try {
+      await pendingTakeawayAPI.cancel(Number(confirmCancel.id), {
+        client_op_id: idempotencyKeyForAttempt(cancelOpRef.current),
+        expected_cart_revision:
+          confirmCancel.cart_revision != null ? Number(confirmCancel.cart_revision) : null,
+      });
+      completeIdempotencyAttempt(cancelOpRef.current);
+      setMessage('تم إلغاء الطلب المعلق.');
+      void refresh();
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(cancelOpRef.current, normalized);
+      setMessage(normalized.message);
+    } finally {
+      setLoading(false);
+      setConfirmCancel(null);
+    }
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} size="wide">
-      <View style={s.root}>
-        <PosSheetHeader
-          title="طلبات التيك أواي المعلقة"
-          subtitle="افتح أي طلب لإكمال الأصناف أو تحصيله أو إلغائه قبل إغلاق الوردية"
-        />
+    <>
+      <AppBottomSheet visible={visible} onClose={onClose} title="تيك أواي معلّق">
+        <View style={{ gap: spacing.md }}>
+          {message ? <Text style={{ ...textStart, color: c.warning }}>{message}</Text> : null}
+          {channelBlocked ? (
+            <Text style={{ ...textStart, color: c.danger }}>{PENDING_TAKEAWAY_CHANNEL_BLOCKED_AR}</Text>
+          ) : null}
 
-        {!online ? (
-          <View style={s.warningBanner}>
-            <Text style={s.warningText}>استعراض طلبات التيك أواي المعلقة يتطلب اتصالاً بالخادم.</Text>
-          </View>
-        ) : null}
-
-        <View style={localStyles.toolbar}>
-          <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
-            <AppBadge label={`${numberText(orders.length)} طلب`} tone={orders.length > 0 ? 'warning' : 'neutral'} />
-            <Text style={localStyles.metaText}>بانتظار التحصيل أو الاستكمال</Text>
-          </View>
+          <Text style={textStart}>
+            السلة الحالية: {cart.length} صنف — الإجمالي {money(cartTotal)}
+          </Text>
           <AppButton
-            title="تحديث"
-            variant="secondary"
-            size="sm"
-            leftIcon="refresh"
-            loading={loading}
-            disabled={!online}
-            onPress={() => void onRefresh()}
+            title={isOnline ? 'حفظ السلة كتيك أواي معلّق' : 'حفظ محلي (دون اتصال)'}
+            onPress={() => void handleCreate()}
+            loading={saving}
+            disabled={cart.length === 0 || channelBlocked}
           />
-        </View>
+          <AppButton title="تحديث القائمة" variant="outline" onPress={() => void refresh()} disabled={loading} />
 
-        {loading && orders.length === 0 ? (
-          <AppSkeletonList rows={3} />
-        ) : orders.length === 0 ? (
-          <AppEmptyState
-            title="لا توجد طلبات تيك أواي معلقة"
-            message="عند إرسال طلب تيك أواي للمطبخ قبل الدفع سيظهر هنا لمتابعته أو تحصيله."
-          />
-        ) : (
-          <ScrollView style={localStyles.list} contentContainerStyle={{ gap: spacing.sm }}>
-            {orders.map((sale) => {
-              const id = Number(sale.id);
-              const due = Math.max(0, Number(sale.total ?? 0) - Number(sale.paid ?? 0));
-              const isCurrent = currentSaleId != null && currentSaleId === id;
-              const isBusy = busyId === id;
-              const kitchenSent = Boolean(sale.kitchen_sent_at || sale.kitchen_status);
-              const when = sale.created_at
-                ? new Date(sale.created_at).toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
-                : '—';
-
+          {loading && items.length === 0 ? (
+            <Text style={textStart}>جاري التحميل...</Text>
+          ) : items.length === 0 ? (
+            <Text style={textStart}>لا توجد طلبات تيك أواي معلّقة</Text>
+          ) : (
+            items.map((item) => {
+              const id = Number(item.id);
+              const itemCount = Array.isArray(item.items) ? item.items.length : 0;
               return (
-                <View key={String(id)} style={[localStyles.card, isCurrent && localStyles.cardActive]}>
-                  <View style={localStyles.cardTop}>
-                    <Text style={localStyles.refText}>{pendingTakeawayOrderRef(sale)}</Text>
-                    <FinancialValue amount={due} currency="ج.م" level="value" />
-                  </View>
-
-                  <View style={localStyles.metaRow}>
-                    <Text style={localStyles.metaText}>{when}</Text>
-                    <Text style={localStyles.metaText}>{numberText(pendingTakeawayItemCount(sale))} أصناف</Text>
-                    {sale.customer?.name ? <Text style={localStyles.metaText}>· {sale.customer.name}</Text> : null}
-                    <AppBadge label="بانتظار الدفع" tone="warning" />
-                    {kitchenSent ? <AppBadge label="أُرسل للمطبخ" tone="info" /> : null}
-                    {isCurrent ? <AppBadge label="مفتوح الآن" tone="success" /> : null}
-                  </View>
-
-                  <View style={localStyles.actionsRow}>
+                <View key={String(item.id)} style={{ gap: spacing.xs }}>
+                  <AppListItem
+                    title={String(item.invoice_number ?? `طلب #${item.id}`)}
+                    subtitle={`${itemCount} صنف • ${item.kitchen_status ? String(item.kitchen_status) : 'معلق'}`}
+                    meta={`${money(Number(item.total ?? 0))} • ${dateText(String(item.created_at ?? ''))}`}
+                    onPress={() => void handleOpen(item)}
+                  />
+                  <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', paddingHorizontal: spacing.md }}>
+                    <AppButton title="فتح" size="sm" onPress={() => void handleOpen(item)} disabled={channelBlocked} />
                     <AppButton
-                      title="فتح للتعديل"
+                      title="مطبخ"
+                      size="sm"
                       variant="secondary"
-                      size="sm"
-                      disabled={!online || isBusy}
-                      loading={isBusy}
-                      onPress={() => void handleOpen(sale, false)}
+                      disabled={!isOnline}
+                      onPress={() => {
+                        const id = Number(item.id);
+                        if (!Number.isFinite(id)) return;
+                        void (async () => {
+                          const holder = opHolderFor(kitchenOpBySaleRef.current, id);
+                          try {
+                            await pendingTakeawayAPI.dispatchKitchen(id, {
+                              client_op_id: idempotencyKeyForAttempt(holder),
+                            });
+                            completeIdempotencyAttempt(holder);
+                            setMessage('تم إرسال تذكرة المطبخ للطلب المعلق.');
+                            void refresh();
+                          } catch (err) {
+                            const normalized = normalizeApiError(err);
+                            resolveIdempotencyAttemptAfterError(holder, normalized);
+                            setMessage(normalized.message);
+                          }
+                        })();
+                      }}
                     />
                     <AppButton
-                      title="تحصيل الآن"
-                      variant="primary"
+                      title="إعادة مطبخ"
                       size="sm"
-                      disabled={!online || isBusy}
-                      onPress={() => void handleOpen(sale, true)}
+                      variant="outline"
+                      disabled={!isOnline}
+                      onPress={() => {
+                        const id = Number(item.id);
+                        if (!Number.isFinite(id)) return;
+                        void (async () => {
+                          const holder = opHolderFor(reprintOpBySaleRef.current, id);
+                          try {
+                            await pendingTakeawayAPI.reprintKitchen(id, {
+                              client_op_id: idempotencyKeyForAttempt(holder),
+                            });
+                            completeIdempotencyAttempt(holder);
+                            setMessage('تم طلب إعادة طباعة المطبخ.');
+                          } catch (err) {
+                            const normalized = normalizeApiError(err);
+                            resolveIdempotencyAttemptAfterError(holder, normalized);
+                            setMessage(normalized.message);
+                          }
+                        })();
+                      }}
                     />
-                    <AppButton
-                      title="إلغاء"
-                      variant="dangerGhost"
-                      size="sm"
-                      leftIcon="close"
-                      accessibilityLabel={tu('إلغاء الطلب')}
-                      disabled={!online || isBusy}
-                      onPress={() => handleCancel(sale)}
-                    />
+                    <AppButton title="إلغاء" size="sm" variant="danger" onPress={() => setConfirmCancel(item)} />
                   </View>
+                  {!Number.isFinite(id) ? null : null}
                 </View>
               );
-            })}
-          </ScrollView>
-        )}
-      </View>
-    </AppBottomSheet>
+            })
+          )}
+          <AppButton title="إغلاق" variant="outline" onPress={onClose} />
+        </View>
+      </AppBottomSheet>
+
+      <ConfirmDialog
+        visible={!!confirmCancel}
+        title="إلغاء الطلب المعلق"
+        message="سيتم إلغاء طلب التيك أواي المعلق. هل تريد المتابعة؟"
+        confirmLabel="إلغاء الطلب"
+        onConfirm={() => void handleCancel()}
+        onCancel={() => setConfirmCancel(null)}
+      />
+    </>
   );
 }

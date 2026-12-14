@@ -1,14 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText as Text } from '@/components/ui/AppText';
-import { AppEmptyState, AppErrorState, AppSkeletonPosCatalog } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { PosCatalogPanel, PosOrderPanel, PosTabletSplit, PosTabletTopBar } from '@/components/pos';
 import { OfflinePrintIndicators } from '@/components/printing/OfflinePrintIndicators';
-import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import type { Branch, Product } from '@/types/api';
 import type { CartLine } from '@/store/posStore';
-import { appWritingDirection, appTextAlignStart } from '@/constants/layout';
 
 type CategoryItem = { id: string; name: string; image?: string | null };
 
@@ -35,34 +32,26 @@ type CartPanelProps = {
   onCheckout: () => void;
   onSaveHoldCart?: () => void;
   onOpenHoldCarts?: () => void;
+  onOpenPendingTakeaways?: () => void;
   onCashMovement?: () => void;
   onOpenTables?: () => void;
   onUpdateQty: (lineKey: string, delta: number) => void;
-  onEditLine?: (lineKey: string, line: CartLine) => void;
   onRemoveLine: (lineKey: string) => void;
   onPrintKitchen?: () => void;
+  onReprintKitchen?: () => void;
+  pendingTakeawayActive?: boolean;
   kitchenPrintEnabled?: boolean;
-  onPrintTableInvoice?: () => void;
-  pendingTakeawaysCount?: number;
-  activePendingTakeawayRef?: string | null;
-  unpaidTakeawayKitchenEnabled?: boolean;
-  pendingTakeawayBusy?: boolean;
-  onOpenPendingTakeaways?: () => void;
-  onSendTakeawayToKitchen?: () => void;
-  onCancelPendingTakeaway?: () => void;
-  onPreviewLastReceipt?: () => void;
 };
 
 type Props = {
   shiftLabel: string;
   hasShift?: boolean;
   cashierName?: string | null;
+  registerLabel?: string | null;
   lastSyncedLabel?: string | null;
   onExitPos: () => void;
   onCashMovement: () => void;
   onOpenTables: () => void;
-  onOpenPendingTakeaways?: () => void;
-  pendingTakeawaysCount?: number;
   onOpenHoldCarts?: () => void;
   onSaveHoldCart?: () => void;
   onShiftSummary?: () => void;
@@ -70,7 +59,6 @@ type Props = {
   onCloseRegisterSession?: () => void;
   onOpenDrawer?: () => void;
   openDrawerBusy?: boolean;
-  posNotice: string | null;
   activeBranch: Branch | null;
   loading: boolean;
   products: Product[];
@@ -78,7 +66,6 @@ type Props = {
   onRetryCatalog: () => void;
   query: string;
   onQueryChange: (v: string) => void;
-  onSubmitBarcode?: (code: string) => void;
   categories: CategoryItem[];
   categoryId: string;
   onCategoryChange: (id: string) => void;
@@ -91,6 +78,7 @@ type Props = {
   filteredProducts: Product[];
   productQuantities?: Record<number, number>;
   onProductPress: (product: Product) => void;
+  onBarcodeScan?: (code: string) => boolean;
   catalogRefreshing: boolean;
   onRefreshCatalog: () => void;
   cartPanelProps: CartPanelProps;
@@ -100,12 +88,11 @@ export function PosTabletScreenInner({
   shiftLabel,
   hasShift,
   cashierName,
+  registerLabel,
   lastSyncedLabel,
   onExitPos,
   onCashMovement,
   onOpenTables,
-  onOpenPendingTakeaways,
-  pendingTakeawaysCount = 0,
   onOpenHoldCarts,
   onSaveHoldCart,
   onShiftSummary,
@@ -113,7 +100,6 @@ export function PosTabletScreenInner({
   onCloseRegisterSession,
   onOpenDrawer,
   openDrawerBusy,
-  posNotice,
   activeBranch,
   loading,
   products,
@@ -121,7 +107,6 @@ export function PosTabletScreenInner({
   onRetryCatalog,
   query,
   onQueryChange,
-  onSubmitBarcode,
   categories,
   categoryId,
   onCategoryChange,
@@ -134,11 +119,11 @@ export function PosTabletScreenInner({
   filteredProducts,
   productQuantities,
   onProductPress,
+  onBarcodeScan,
   catalogRefreshing,
   onRefreshCatalog,
   cartPanelProps,
 }: Props) {
-  const c = useColors();
   const [catalogWidth, setCatalogWidth] = useState(0);
 
   const handleCatalogWidthChange = useCallback((width: number) => {
@@ -155,13 +140,11 @@ export function PosTabletScreenInner({
         shiftLabel={shiftLabel}
         hasShift={hasShift}
         cashierName={cashierName}
+        registerLabel={registerLabel}
         lastSyncedLabel={lastSyncedLabel}
-        tablesActive={Boolean(cartPanelProps.selectedTableId)}
         onExitPos={onExitPos}
         onCashMovement={onCashMovement}
         onOpenTables={onOpenTables}
-        onOpenPendingTakeaways={onOpenPendingTakeaways}
-        pendingTakeawaysCount={pendingTakeawaysCount}
         onOpenHoldCarts={onOpenHoldCarts}
         onSaveHoldCart={onSaveHoldCart}
         onShiftSummary={onShiftSummary}
@@ -171,33 +154,15 @@ export function PosTabletScreenInner({
         openDrawerBusy={openDrawerBusy}
       />
 
-      <View style={styles.offlineTablet}>
-        <OfflinePrintIndicators compact />
-      </View>
-
-      {posNotice ? (
-        <Text
-          style={[
-            styles.noticeText,
-            {
-              color: c.info,
-              backgroundColor: c.surface,
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderBottomColor: c.info,
-            },
-          ]}
-        >
-          {posNotice}
-        </Text>
-      ) : null}
+      <OfflinePrintIndicators compact />
 
       {!activeBranch ? (
         <View style={styles.centered}>
           <AppEmptyState title="اختر فرعاً أولاً" message="نقطة البيع تحتاج فرعاً نشطاً." />
         </View>
       ) : loading && products.length === 0 ? (
-        <View style={{ flex: 1 }}>
-          <AppSkeletonPosCatalog columns={4} count={12} />
+        <View style={styles.centered}>
+          <AppLoadingState variant="skeleton" skeletonRows={6} />
         </View>
       ) : error && products.length === 0 ? (
         <View style={styles.centered}>
@@ -219,7 +184,6 @@ export function PosTabletScreenInner({
                 containerWidth={catalogWidth}
                 query={query}
                 onQueryChange={onQueryChange}
-                onSubmitBarcode={onSubmitBarcode}
                 categories={categories}
                 categoryId={categoryId}
                 onCategoryChange={onCategoryChange}
@@ -232,6 +196,7 @@ export function PosTabletScreenInner({
                 products={filteredProducts}
                 productQuantities={productQuantities}
                 onProductPress={onProductPress}
+                onBarcodeScan={onBarcodeScan}
                 refreshing={catalogRefreshing}
                 onRefresh={handleRefresh}
               />
@@ -248,13 +213,4 @@ export const PosTabletScreen = React.memo(PosTabletScreenInner);
 const styles = StyleSheet.create({
   workspace: { flex: 1, minHeight: 0 },
   centered: { flex: 1, minHeight: 0, padding: spacing.lg, justifyContent: 'center' },
-  offlineTablet: { paddingHorizontal: spacing.md },
-  noticeText: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    fontWeight: '700',
-    fontSize: 12,
-    writingDirection: appWritingDirection,
-    textAlign: appTextAlignStart,
-  },
 });

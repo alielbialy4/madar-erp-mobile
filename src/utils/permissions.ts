@@ -11,11 +11,6 @@ export function hasPermission(user: User | null | undefined, permission?: string
   return wanted.some((item) => user.permissions?.includes(item));
 }
 
-export function hasAllPermissions(user: User | null | undefined, permissions?: string[]): boolean {
-  if (!permissions || permissions.length === 0) return true;
-  return permissions.every((perm) => hasPermission(user, perm));
-}
-
 export function hasRole(user: User | null | undefined, roles: string[]): boolean {
   if (!user) return false;
   if (user.is_super_admin) return true;
@@ -40,46 +35,27 @@ export function canAccessBranchOperationalDashboard(user: User | null | undefine
   );
 }
 
-export type DashboardBranchMode = 'operations' | 'cashier' | 'shortcuts';
-
-export function getDashboardBranchMode(
-  canAccessBranchOperational: boolean,
-  isCashier: boolean,
-): DashboardBranchMode {
-  if (canAccessBranchOperational) return 'operations';
-  return isCashier ? 'cashier' : 'shortcuts';
+export function normalizeFeatureList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.filter((v): v is string => typeof v === 'string');
+  if (raw && typeof raw === 'object') {
+    return Object.entries(raw as Record<string, unknown>)
+      .filter(([, enabled]) => Boolean(enabled))
+      .map(([key]) => key);
+  }
+  return [];
 }
 
 export function hasFeature(user: User | null | undefined, feature?: string): boolean {
   if (!feature) return true;
   if (!user) return false;
-  if (feature === 'intelligence') return true;
-  // Tenant owners have unrestricted RBAC permissions (Backend User::isSuperAdmin() === true),
-  // but remain bound by the tenant's SaaS subscription plan (EnsureTenantFeatureEnabled).
-  const normalizedRoles = (user.roles ?? []).map((r) => r.toLowerCase().trim());
-  const isOwnerOnly = normalizedRoles.includes('owner') && !normalizedRoles.includes('super admin');
-  if (user.is_super_admin && !isOwnerOnly) return true;
+  if (user.is_super_admin) return true;
   const plan = user.plan_access;
   if (!plan) return true;
   if (plan.can_operate === false) return false;
-  const configuredFeatures = [plan.features, plan.enabled_features].filter((value) => value != null);
-  if (configuredFeatures.some((value) => !Array.isArray(value) && typeof value !== 'object')) return false;
-
-  const featureMaps = configuredFeatures.filter(
-    (value): value is Record<string, boolean> => !Array.isArray(value),
-  );
-  for (const featureMap of featureMaps) {
-    if (Object.prototype.hasOwnProperty.call(featureMap, feature)) {
-      return featureMap[feature] === true;
-    }
-  }
-
-  const featureLists = configuredFeatures.filter((value): value is string[] => Array.isArray(value));
-  if (
-    featureLists.every((features) => features.length === 0) &&
-    featureMaps.every((features) => Object.keys(features).length === 0)
-  ) {
-    return true;
-  }
-  return featureLists.some((features) => features.includes(feature));
+  const features = [
+    ...normalizeFeatureList(plan.features),
+    ...normalizeFeatureList(plan.enabled_features),
+  ];
+  if (features.length === 0) return true;
+  return features.includes(feature);
 }

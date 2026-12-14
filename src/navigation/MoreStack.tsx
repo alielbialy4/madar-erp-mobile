@@ -4,14 +4,13 @@ import { MoreScreen } from '@/screens/settings/MoreScreen';
 import { CustomersScreen } from '@/screens/customers/CustomersScreen';
 import { CustomerDetailScreen } from '@/screens/customers/CustomerDetailScreen';
 import { RefundsScreen } from '@/screens/refunds/RefundsScreen';
-import { SaleDetailScreen } from '@/screens/sales/SaleDetailScreen';
-import { PartialRefundScreen } from '@/screens/refunds/PartialRefundScreen';
 import { SalesByProductScreen } from '@/screens/sales/SalesByProductScreen';
 import { LayawayScreen } from '@/screens/sales/LayawayScreen';
 import { DiningScreen } from '@/screens/dining/DiningScreen';
 import { TableOrderScreen } from '@/screens/dining/TableOrderScreen';
 import { WaiterPosScreen } from '@/screens/dining/WaiterPosScreen';
 import { DiningHallFormScreen } from '@/screens/dining/DiningHallFormScreen';
+import { DiningTableFormScreen } from '@/screens/dining/DiningTableFormScreen';
 import { KitchenScreen } from '@/screens/kitchen/KitchenScreen';
 import { KitchenOrderScreen } from '@/screens/kitchen/KitchenOrderScreen';
 import { KitchenTicketPreviewScreen } from '@/screens/kitchen/KitchenTicketPreviewScreen';
@@ -38,11 +37,11 @@ import { ReorderRuleFormScreen } from '@/screens/inventory/ReorderRuleFormScreen
 import { RequisitionsListScreen } from '@/screens/inventory/RequisitionsListScreen';
 import { RequisitionCreateScreen } from '@/screens/inventory/RequisitionCreateScreen';
 import { RequisitionDetailScreen } from '@/screens/inventory/RequisitionDetailScreen';
+import { ProductionOrdersScreen } from '@/screens/inventory/ProductionOrdersScreen';
+import { OrderingIncomingScreen } from '@/screens/dining/OrderingIncomingScreen';
+import { OrderingSettingsScreen } from '@/screens/dining/OrderingSettingsScreen';
 import { StockBalanceDetailScreen } from '@/screens/inventory/StockBalanceDetailScreen';
 import { InventoryMovementDetailScreen } from '@/screens/inventory/InventoryMovementDetailScreen';
-import { ProductionOrdersScreen } from '@/screens/inventory/ProductionOrdersScreen';
-import { ProductionOrderDetailScreen } from '@/screens/inventory/ProductionOrderDetailScreen';
-import { ProductionOrderCreateScreen } from '@/screens/inventory/ProductionOrderCreateScreen';
 import { PurchasesScreen } from '@/screens/purchases/PurchasesScreen';
 import { PurchaseDetailScreen } from '@/screens/purchases/PurchaseDetailScreen';
 import { EditPurchaseScreen } from '@/screens/purchases/EditPurchaseScreen';
@@ -59,6 +58,17 @@ import { VaultsScreen } from '@/screens/vaults/VaultsScreen';
 import { VaultTransactionsScreen } from '@/screens/vaults/VaultTransactionsScreen';
 import { VaultTransactionDetailScreen } from '@/screens/vaults/VaultTransactionDetailScreen';
 import { ShiftScreen } from '@/screens/vaults/ShiftScreen';
+import { RegisterManagerDashboardScreen } from '@/screens/shifts/RegisterManagerDashboardScreen';
+import { RegisterReconciliationScreen } from '@/screens/shifts/RegisterReconciliationScreen';
+import { RegisterSessionDetailScreen } from '@/screens/shifts/RegisterSessionDetailScreen';
+import { IntelligenceScreen } from '@/screens/intelligence/IntelligenceScreen';
+import { IntelligenceTargetsScreen } from '@/screens/intelligence/IntelligenceTargetsScreen';
+import { SalesChannelsScreen } from '@/screens/settings/SalesChannelsScreen';
+import { ClientDiagnosticsScreen } from '@/screens/settings/ClientDiagnosticsScreen';
+import { ClientDiagnosticDetailScreen } from '@/screens/settings/ClientDiagnosticDetailScreen';
+import { ImportExportScreen } from '@/screens/settings/ImportExportScreen';
+import { AdminCommissionsScreen } from '@/screens/employees/AdminCommissionsScreen';
+import { StaffCommissionsScreen } from '@/screens/employees/StaffCommissionsScreen';
 import { ExpensesScreen } from '@/screens/expenses/ExpensesScreen';
 import { ExpenseCreateScreen } from '@/screens/expenses/ExpenseCreateScreen';
 import { ExpenseDetailScreen } from '@/screens/expenses/ExpenseDetailScreen';
@@ -69,8 +79,6 @@ import { BudgetFormScreen } from '@/screens/settings/BudgetFormScreen';
 import { CouponsScreen } from '@/screens/coupons/CouponsScreen';
 import { CouponFormScreen } from '@/screens/coupons/CouponFormScreen';
 import { ReportsScreen } from '@/screens/reports/ReportsScreen';
-import { ReportsOverviewScreen } from '@/screens/reports/ReportsOverviewScreen';
-import { FinancialAccountsReportScreen } from '@/screens/reports/FinancialAccountsReportScreen';
 import { ReportViewerScreen } from '@/screens/reports/ReportViewerScreen';
 import { RecipeReportsScreen } from '@/screens/reports/RecipeReportsScreen';
 import { RawMaterialsReportScreen } from '@/screens/reports/tabbed/RawMaterialsReportScreen';
@@ -97,6 +105,8 @@ import { GiftCardDetailScreen } from '@/screens/settings/GiftCardDetailScreen';
 import { UsersScreen } from '@/screens/settings/UsersScreen';
 import { UserFormScreen } from '@/screens/settings/UserFormScreen';
 import { RolesScreen } from '@/screens/settings/RolesScreen';
+import { EmployeesScreen } from '@/screens/employees/EmployeesScreen';
+import { EmployeeFormScreen } from '@/screens/employees/EmployeeFormScreen';
 import { AttendanceTodayScreen } from '@/screens/employees/AttendanceTodayScreen';
 import { AttendanceRecordsScreen } from '@/screens/employees/AttendanceRecordsScreen';
 import { PayrollAdjustmentsScreen } from '@/screens/employees/PayrollAdjustmentsScreen';
@@ -107,18 +117,12 @@ import { FinancialAccountsScreen } from '@/screens/settings/FinancialAccountsScr
 import { FinancialAccountDetailScreen } from '@/screens/settings/FinancialAccountDetailScreen';
 import { BranchesListScreen } from '@/screens/settings/BranchesListScreen';
 import { BranchDetailScreen } from '@/screens/settings/BranchDetailScreen';
-import { RegisterManagerDashboardScreen } from '@/screens/shifts/RegisterManagerDashboardScreen';
-import { RegisterReconciliationScreen } from '@/screens/shifts/RegisterReconciliationScreen';
-import { RegisterSessionDetailScreen } from '@/screens/shifts/RegisterSessionDetailScreen';
 import { BranchFormScreen } from '@/screens/settings/branches/BranchFormScreen';
-import { BranchRegistersScreen } from '@/screens/settings/branches/BranchRegistersScreen';
-import { BranchMultiRegisterUpgradeScreen } from '@/screens/settings/branches/BranchMultiRegisterUpgradeScreen';
-import { MultiRegisterCutoverScreen } from '@/screens/settings/branches/MultiRegisterCutoverScreen';
-import { OrderingIncomingScreen } from '@/screens/ordering/OrderingIncomingScreen';
-import { OrderingSettingsScreen } from '@/screens/ordering/OrderingSettingsScreen';
-import { CommissionsScreen } from '@/screens/employees/CommissionsScreen';
 import { BranchSettingsScreen } from '@/screens/settings/branches/BranchSettingsScreen';
 import { BranchPosSettingsScreen } from '@/screens/settings/branches/BranchPosSettingsScreen';
+import { BranchRegistersScreen } from '@/screens/settings/branches/BranchRegistersScreen';
+import { BranchMultiRegisterUpgradeScreen } from '@/screens/settings/branches/BranchMultiRegisterUpgradeScreen';
+import { BranchMultiRegisterCutoverScreen } from '@/screens/settings/branches/BranchMultiRegisterCutoverScreen';
 import { BranchPrintHubScreen } from '@/screens/settings/branches/BranchPrintHubScreen';
 import { BranchPrintSettingsScreen } from '@/screens/settings/branches/BranchPrintSettingsScreen';
 import { BranchKitchenPrintersScreen } from '@/screens/settings/branches/BranchKitchenPrintersScreen';
@@ -126,12 +130,7 @@ import { BranchKitchenRoutingScreen } from '@/screens/settings/branches/BranchKi
 import { TenantSettingsScreen } from '@/screens/settings/TenantSettingsScreen';
 import { ActivityLogsScreen } from '@/screens/settings/ActivityLogsScreen';
 import { ActivityLogDetailScreen } from '@/screens/settings/ActivityLogDetailScreen';
-import { ClientDiagnosticsScreen } from '@/screens/settings/ClientDiagnosticsScreen';
 import { BackupInfoScreen } from '@/screens/settings/BackupInfoScreen';
-import { ImportExportScreen } from '@/screens/settings/ImportExportScreen';
-import { SalesChannelsScreen } from '@/screens/settings/SalesChannelsScreen';
-import { IntelligenceScreen } from '@/screens/intelligence/IntelligenceScreen';
-import { IntelligenceTargetsScreen } from '@/screens/intelligence/IntelligenceTargetsScreen';
 import { SyncStatusScreen } from '@/screens/settings/SyncStatusScreen';
 import { PrinterProfilesScreen } from '@/screens/settings/PrinterProfilesScreen';
 import { PrinterProfileFormScreen } from '@/screens/settings/PrinterProfileFormScreen';
@@ -139,31 +138,27 @@ import { PrinterDiagnosticsScreen } from '@/screens/settings/PrinterDiagnosticsS
 import { PrintQueueScreen } from '@/screens/settings/PrintQueueScreen';
 import { KitchenRoutingScreen } from '@/screens/settings/KitchenRoutingScreen';
 import { KitchenRoutingFormScreen } from '@/screens/settings/KitchenRoutingFormScreen';
-import { MadarSignatureDesignLabScreen } from '@/screens/dev/MadarSignatureDesignLabScreen';
 import { BarcodePrintInfoScreen } from '@/screens/products/BarcodePrintInfoScreen';
-import { ProductInsightsScreen } from '@/screens/products/ProductInsightsScreen';
 import type { MoreStackParamList } from '@/types/navigation';
-import { useRtlStackScreenOptions } from './rtlScreenOptions';
+import { rtlStackScreenOptions } from './rtlScreenOptions';
 import { GuardedParityModuleScreen, guardMoreScreen } from './moreStackGuards';
 
 const Stack = createNativeStackNavigator<MoreStackParamList>();
 
 export function MoreStack() {
-  const screenOptions = useRtlStackScreenOptions();
   return (
-    <Stack.Navigator screenOptions={screenOptions}>
+    <Stack.Navigator screenOptions={rtlStackScreenOptions}>
       <Stack.Screen name="MoreHome" component={MoreScreen} />
       <Stack.Screen name="Customers" component={CustomersScreen} />
       <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
-      <Stack.Screen name="Refunds" component={guardMoreScreen('Refunds', RefundsScreen)} />
-      <Stack.Screen name="SaleDetail" component={guardMoreScreen('SaleDetail', SaleDetailScreen)} />
-      <Stack.Screen name="PartialRefund" component={guardMoreScreen('PartialRefund', PartialRefundScreen)} />
-      <Stack.Screen name="SalesByProduct" component={guardMoreScreen('SalesByProduct', SalesByProductScreen)} />
-      <Stack.Screen name="Layaway" component={guardMoreScreen('Layaway', LayawayScreen)} />
+      <Stack.Screen name="Refunds" component={RefundsScreen} />
+      <Stack.Screen name="SalesByProduct" component={SalesByProductScreen} />
+      <Stack.Screen name="Layaway" component={LayawayScreen} />
       <Stack.Screen name="Dining" component={guardMoreScreen('Dining', DiningScreen)} />
       <Stack.Screen name="DiningTableOrder" component={guardMoreScreen('DiningTableOrder', TableOrderScreen)} />
       <Stack.Screen name="WaiterPos" component={guardMoreScreen('WaiterPos', WaiterPosScreen)} />
       <Stack.Screen name="DiningHallForm" component={guardMoreScreen('DiningHallForm', DiningHallFormScreen)} />
+      <Stack.Screen name="DiningTableForm" component={guardMoreScreen('DiningTableForm', DiningTableFormScreen)} />
       <Stack.Screen name="Kitchen" component={guardMoreScreen('Kitchen', KitchenScreen)} />
       <Stack.Screen name="KitchenOrder" component={guardMoreScreen('KitchenOrder', KitchenOrderScreen)} />
       <Stack.Screen name="KitchenTicketPreview" component={guardMoreScreen('KitchenTicketPreview', KitchenTicketPreviewScreen)} />
@@ -189,12 +184,12 @@ export function MoreStack() {
       <Stack.Screen name="RequisitionsList" component={RequisitionsListScreen} />
       <Stack.Screen name="RequisitionCreate" component={RequisitionCreateScreen} />
       <Stack.Screen name="RequisitionDetail" component={RequisitionDetailScreen} />
+      <Stack.Screen name="ProductionOrders" component={ProductionOrdersScreen} />
+      <Stack.Screen name="OrderingIncoming" component={OrderingIncomingScreen} />
+      <Stack.Screen name="OrderingSettings" component={OrderingSettingsScreen} />
       <Stack.Screen name="Warehouses" component={WarehousesScreen} />
       <Stack.Screen name="WarehouseDetail" component={WarehouseDetailScreen} />
       <Stack.Screen name="WarehouseForm" component={WarehouseFormScreen} />
-      <Stack.Screen name="ProductionOrders" component={guardMoreScreen('ProductionOrders', ProductionOrdersScreen)} />
-      <Stack.Screen name="ProductionOrderDetail" component={guardMoreScreen('ProductionOrderDetail', ProductionOrderDetailScreen)} />
-      <Stack.Screen name="ProductionOrderCreate" component={guardMoreScreen('ProductionOrderCreate', ProductionOrderCreateScreen)} />
       <Stack.Screen name="Purchases" component={PurchasesScreen} />
       <Stack.Screen name="PurchaseDetail" component={PurchaseDetailScreen} />
       <Stack.Screen name="EditPurchase" component={EditPurchaseScreen} />
@@ -211,9 +206,17 @@ export function MoreStack() {
       <Stack.Screen name="VaultTransactions" component={VaultTransactionsScreen} />
       <Stack.Screen name="VaultTransactionDetail" component={VaultTransactionDetailScreen} />
       <Stack.Screen name="ShiftManagement" component={ShiftScreen} />
-      <Stack.Screen name="RegisterManagerDashboard" component={guardMoreScreen('RegisterManagerDashboard', RegisterManagerDashboardScreen)} />
-      <Stack.Screen name="RegisterReconciliation" component={guardMoreScreen('RegisterReconciliation', RegisterReconciliationScreen)} />
-      <Stack.Screen name="RegisterSessionDetail" component={guardMoreScreen('RegisterSessionDetail', RegisterSessionDetailScreen)} />
+      <Stack.Screen name="RegisterManagerDashboard" component={RegisterManagerDashboardScreen} />
+      <Stack.Screen name="RegisterReconciliation" component={RegisterReconciliationScreen} />
+      <Stack.Screen name="RegisterSessionDetail" component={RegisterSessionDetailScreen} />
+      <Stack.Screen name="Intelligence" component={IntelligenceScreen} />
+      <Stack.Screen name="IntelligenceTargets" component={IntelligenceTargetsScreen} />
+      <Stack.Screen name="SalesChannels" component={SalesChannelsScreen} />
+      <Stack.Screen name="ClientDiagnostics" component={ClientDiagnosticsScreen} />
+      <Stack.Screen name="ClientDiagnosticDetail" component={ClientDiagnosticDetailScreen} />
+      <Stack.Screen name="ImportExport" component={ImportExportScreen} />
+      <Stack.Screen name="AdminCommissions" component={AdminCommissionsScreen} />
+      <Stack.Screen name="StaffCommissions" component={StaffCommissionsScreen} />
       <Stack.Screen name="Expenses" component={ExpensesScreen} />
       <Stack.Screen name="ExpenseCreate" component={ExpenseCreateScreen} />
       <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
@@ -242,7 +245,9 @@ export function MoreStack() {
       <Stack.Screen name="Users" component={UsersScreen} />
       <Stack.Screen name="UserForm" component={UserFormScreen} />
       <Stack.Screen name="Roles" component={RolesScreen} />
-      <Stack.Screen name="AttendanceToday" component={guardMoreScreen('AttendanceToday', AttendanceTodayScreen)} />
+      <Stack.Screen name="Employees" component={EmployeesScreen} />
+      <Stack.Screen name="EmployeeForm" component={EmployeeFormScreen} />
+      <Stack.Screen name="AttendanceToday" component={AttendanceTodayScreen} />
       <Stack.Screen name="AttendanceRecords" component={AttendanceRecordsScreen} />
       <Stack.Screen name="PayrollAdjustments" component={PayrollAdjustmentsScreen} />
       <Stack.Screen name="PayrollRuns" component={PayrollRunsScreen} />
@@ -252,15 +257,18 @@ export function MoreStack() {
       <Stack.Screen name="FinancialAccountDetail" component={FinancialAccountDetailScreen} />
       <Stack.Screen name="BranchesList" component={guardMoreScreen('BranchesList', BranchesListScreen)} />
       <Stack.Screen name="BranchDetail" component={guardMoreScreen('BranchDetail', BranchDetailScreen)} />
-      <Stack.Screen name="BranchRegisters" component={guardMoreScreen('BranchRegisters', BranchRegistersScreen)} />
-      <Stack.Screen name="BranchMultiRegisterUpgrade" component={guardMoreScreen('BranchMultiRegisterUpgrade', BranchMultiRegisterUpgradeScreen)} />
-      <Stack.Screen name="MultiRegisterCutover" component={guardMoreScreen('MultiRegisterCutover', MultiRegisterCutoverScreen)} />
-      <Stack.Screen name="OrderingIncoming" component={guardMoreScreen('OrderingIncoming', OrderingIncomingScreen)} />
-      <Stack.Screen name="OrderingSettings" component={guardMoreScreen('OrderingSettings', OrderingSettingsScreen)} />
-      <Stack.Screen name="Commissions" component={guardMoreScreen('Commissions', CommissionsScreen)} />
       <Stack.Screen name="BranchForm" component={guardMoreScreen('BranchForm', BranchFormScreen)} />
       <Stack.Screen name="BranchSettings" component={guardMoreScreen('BranchSettings', BranchSettingsScreen)} />
       <Stack.Screen name="BranchPosSettings" component={guardMoreScreen('BranchPosSettings', BranchPosSettingsScreen)} />
+      <Stack.Screen name="BranchRegisters" component={guardMoreScreen('BranchRegisters', BranchRegistersScreen)} />
+      <Stack.Screen
+        name="BranchMultiRegisterUpgrade"
+        component={guardMoreScreen('BranchMultiRegisterUpgrade', BranchMultiRegisterUpgradeScreen)}
+      />
+      <Stack.Screen
+        name="BranchMultiRegisterCutover"
+        component={guardMoreScreen('BranchMultiRegisterCutover', BranchMultiRegisterCutoverScreen)}
+      />
       <Stack.Screen name="BranchPrintHub" component={guardMoreScreen('BranchPrintHub', BranchPrintHubScreen)} />
       <Stack.Screen name="BranchPrintSettings" component={guardMoreScreen('BranchPrintSettings', BranchPrintSettingsScreen)} />
       <Stack.Screen name="BranchKitchenPrinters" component={guardMoreScreen('BranchKitchenPrinters', BranchKitchenPrintersScreen)} />
@@ -268,36 +276,13 @@ export function MoreStack() {
       <Stack.Screen name="TenantSettings" component={guardMoreScreen('TenantSettings', TenantSettingsScreen)} />
       <Stack.Screen name="ActivityLogs" component={ActivityLogsScreen} />
       <Stack.Screen name="ActivityLogDetail" component={ActivityLogDetailScreen} />
-      <Stack.Screen name="ClientDiagnostics" component={ClientDiagnosticsScreen} />
       <Stack.Screen name="BackupInfo" component={guardMoreScreen('BackupInfo', BackupInfoScreen)} />
-      <Stack.Screen name="ImportExport" component={ImportExportScreen} />
-      <Stack.Screen name="SalesChannels" component={SalesChannelsScreen} />
-      <Stack.Screen name="Intelligence" component={IntelligenceScreen} />
-      <Stack.Screen name="IntelligenceTargets" component={IntelligenceTargetsScreen} />
       <Stack.Screen name="BarcodePrintInfo" component={guardMoreScreen('BarcodePrintInfo', BarcodePrintInfoScreen)} />
-      <Stack.Screen name="ProductInsights" component={ProductInsightsScreen as never} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
-      <Stack.Screen name="ReportsOverview">
-        {(props) => (
-          <ReportsOverviewScreen
-            navigation={props.navigation as never}
-            initialFilters={props.route.params?.initialFilters}
-          />
-        )}
-      </Stack.Screen>
-      <Stack.Screen name="FinancialAccountsReport">
-        {(props) => (
-          <FinancialAccountsReportScreen
-            navigation={props.navigation as never}
-            initialTab={props.route.params?.initialTab}
-            initialFilters={props.route.params?.initialFilters}
-          />
-        )}
-      </Stack.Screen>
       <Stack.Screen name="ReportViewer" component={ReportViewerScreen} />
       <Stack.Screen name="RawMaterialsReport" component={RawMaterialsReportScreen} />
       <Stack.Screen name="RecipeReports" component={RecipeReportsScreen} />
-      <Stack.Screen name="LegacyReports" component={LegacyReportsScreen as never} />
+      <Stack.Screen name="LegacyReports" component={LegacyReportsScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
@@ -308,9 +293,6 @@ export function MoreStack() {
       <Stack.Screen name="PrintQueue" component={PrintQueueScreen} />
       <Stack.Screen name="KitchenRouting" component={guardMoreScreen('KitchenRouting', KitchenRoutingScreen)} />
       <Stack.Screen name="KitchenRoutingForm" component={guardMoreScreen('KitchenRoutingForm', KitchenRoutingFormScreen)} />
-      {__DEV__ ? (
-        <Stack.Screen name="MadarSignatureDesignLab" component={MadarSignatureDesignLabScreen} />
-      ) : null}
       <Stack.Screen name="ParityModule" component={GuardedParityModuleScreen} />
     </Stack.Navigator>
   );

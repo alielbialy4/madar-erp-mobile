@@ -29,13 +29,58 @@ type ReturnItem = {
 export function CreatePurchaseReturnScreen({ route, navigation }: { route: any; navigation: any }) {
   const rawPurchaseId = route.params?.purchaseId ?? route.params?.id;
   if (!rawPurchaseId) {
-    return (
-      <AppScreen title="خطأ" onBack={navigation.goBack}>
-        <AppErrorState message="معرّف الشراء مفقود" onRetry={navigation.goBack} />
-      </AppScreen>
-    );
+    return <PurchaseReturnPurchasePicker navigation={navigation} />;
   }
   return <CreatePurchaseReturn purchaseId={Number(rawPurchaseId)} navigation={navigation} />;
+}
+
+/** Web return form starts by picking a purchase when opened from /purchases/returns/create. */
+function PurchaseReturnPurchasePicker({ navigation }: { navigation: any }) {
+  const [query, setQuery] = useState('');
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await purchasesAPI.getAll({
+        per_page: 30,
+        ...(query.trim() ? { search: query.trim() } : {}),
+      });
+      setRows(Array.isArray(response.data) ? response.data : []);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [query]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <AppScreen title="مرتجع شراء" subtitle="اختر فاتورة شراء أولاً" onBack={navigation.goBack} onRefresh={() => void load()} refreshing={loading}>
+      <View style={{ gap: spacing.md, padding: spacing.md }}>
+        <AppInput label="بحث عن فاتورة شراء" value={query} onChangeText={setQuery} placeholder="رقم الفاتورة أو المورد" />
+        <AppButton title="بحث" onPress={() => void load()} />
+        {error ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
+        {loading ? <AppLoadingState /> : null}
+        {!loading && rows.length === 0 ? <Text style={{ ...textStart }}>لا توجد فواتير مطابقة</Text> : null}
+        {rows.map((row) => (
+          <AppButton
+            key={String(row.id)}
+            title={`شراء #${row.id} · ${String((row.supplier as { name?: string } | undefined)?.name ?? row.supplier_name ?? 'مورد')} · ${money(row.total ?? 0)}`}
+            variant="outline"
+            onPress={() => navigation.replace('CreatePurchaseReturn', { purchaseId: Number(row.id) })}
+          />
+        ))}
+      </View>
+    </AppScreen>
+  );
 }
 
 function CreatePurchaseReturn({ purchaseId, navigation }: { purchaseId: number; navigation: any }) {

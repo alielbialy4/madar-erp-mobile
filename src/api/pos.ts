@@ -16,83 +16,36 @@ export type RefundPreview = {
 };
 
 export const posAPI = {
-  pullCatalog: (
-    branchId?: string | null,
-    params?: {
-      products_page?: number;
-      products_per_page?: number;
-      customers_limit?: number;
-      price_defining_options_version?: number;
-      pricing_contract?: import('@/types/api').SalesChannelPricingContract;
-    },
-  ) =>
-    get<PosCatalog>('/sync/pos-data', {
-      ...(branchId ? { branch_id: branchId } : {}),
-      products_per_page: 300,
-      customers_limit: 500,
-      ...params,
-      price_defining_options_version: 1,
-    }),
-  pushOfflineOrders: (
-    orders: (LegacyPendingOfflineOrder & { sale_date: string })[],
-    branchId?: string | null,
-    extraHeaders?: Record<string, string>,
-  ) =>
+  pullCatalog: (branchId?: string | null, params?: { products_page?: number; products_per_page?: number; customers_limit?: number; price_defining_options_version?: number }) => (
+    get<PosCatalog>('/sync/pos-data', { ...(branchId ? { branch_id: branchId } : {}), products_per_page: 300, customers_limit: 500, ...params, price_defining_options_version: 1 })
+  ),
+  pushOfflineOrders: (orders: (LegacyPendingOfflineOrder & { sale_date: string })[], branchId?: string | null) => (
     post<
       {
         client_uuid: string;
-        status: 'created' | 'duplicate' | 'error' | 'conflict';
+        status: 'created' | 'duplicate' | 'conflict' | 'error';
+        code?: string;
         sale_id?: number;
         invoice_number?: string | null;
         print_sequence?: number | null;
         message?: string;
-        code?: string;
-        allowed_actions?: string[];
       }[]
-    >(
-      '/sync/offline-orders',
-      { orders },
-      {
-        ...(branchId ? { 'X-Branch-Id': branchId } : {}),
-        ...(extraHeaders ?? {}),
-      },
-    ),
+    >('/sync/offline-orders', { orders }, branchId ? { 'X-Branch-Id': branchId } : undefined)
+  ),
   createSale: (data: SalePayload) => post<Sale>('/pos/sales', data),
   getSales: (params?: Record<string, unknown>) => get<Sale[]>('/pos/sales', params),
-  soldItems: (params?: Record<string, unknown>) => get<Record<string, unknown>[]>('/pos/sales/sold-items', params),
-  getSale: (id: number, branchId?: string) =>
-    get<Sale>(`/pos/sales/${id}`, undefined, branchId ? { 'X-Branch-Id': branchId } : undefined),
-  timeline: (id: number, branchId?: string) =>
-    get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(
-      `/pos/sales/${id}/timeline`,
-      undefined,
-      branchId ? { 'X-Branch-Id': branchId } : undefined,
-    ),
-  settlePendingSale: (
-    saleId: number,
-    data: {
-      price_defining_options_version?: number;
-      payment_type?: string;
-      paid?: number;
-      cash_tendered?: number;
-      service_charge?: number;
-      customer_id?: number | null;
-      notes?: string;
-      pos_register_id?: string | null;
-      register_session_id?: string | null;
-      payment_lines?: import('@/types/api').SalePaymentLine[] | null;
-    },
-  ) => post(`/pos/sales/${saleId}/settle`, data),
+  getSale: (id: number) => get<Sale>(`/pos/sales/${id}`),
+  timeline: (id: number) => get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/pos/sales/${id}/timeline`),
   refundSale: (
     id: number,
     data?: {
-      reason?: string;
+      client_uuid?: string;
       cash_refund_source?: 'drawer' | 'vault';
       refund_channel?: string;
       refund_vault_id?: string;
       refund_financial_account_id?: string;
       alternative_refund_reason?: string;
-      client_uuid?: string;
+      reason?: string;
       pos_register_id?: string;
       register_session_id?: string;
     },
@@ -108,8 +61,6 @@ export const posAPI = {
     refund_financial_account_id?: string;
     refund_channel?: 'cash' | 'card' | 'instapay' | 'electronic_wallet' | 'vodafone_cash' | 'bank_transfer' | 'payment_gateway';
     alternative_refund_reason?: string;
-    pos_register_id?: string;
-    register_session_id?: string;
   }) => post(`/pos/sales/${saleId}/partial-refund`, data),
   previewPartialRefund: (saleId: number, items: { sale_item_id: number; quantity: number }[]) =>
     post<RefundPreview>(`/pos/sales/${saleId}/partial-refund/preview`, { items }),

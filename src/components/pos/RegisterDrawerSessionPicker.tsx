@@ -3,10 +3,10 @@ import { Pressable, View } from 'react-native';
 import { AppBadge, AppText } from '@/components/ui';
 import { AppBanner } from '@/components/feedback';
 import { posRegistersAPI, type EligibleRegisterMoneySession } from '@/api/posRegisters';
-import { shiftsAPI } from '@/api/shifts';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -20,13 +20,11 @@ export type RegisterDrawerAvailability = {
   loading: boolean;
   sessions: EligibleRegisterMoneySession[];
   requiredBlocked: boolean;
-  isMultiRegister: boolean;
 };
 
 type Props = {
   visible?: boolean;
   saleId?: string | number | null;
-  branchId?: string | null;
   value: string;
   onChange: (sessionId: string, session: EligibleRegisterMoneySession | null) => void;
   hideWhenEmpty?: boolean;
@@ -58,7 +56,6 @@ function registerTitle(session: EligibleRegisterMoneySession): string {
 export function RegisterDrawerSessionPicker({
   visible = true,
   saleId,
-  branchId,
   value,
   onChange,
   hideWhenEmpty = false,
@@ -67,14 +64,10 @@ export function RegisterDrawerSessionPicker({
 }: Props) {
   const c = useColors();
   const { user, can } = usePermissions();
-  const activeBranch = useBranchStore((state) => state.activeBranch);
-  const branches = useBranchStore((state) => state.branches);
-  const resolvedBranch = activeBranch ?? (branchId ? branches.find((b) => String(b.id) === String(branchId)) ?? null : null);
-  const effectiveBranchId = activeBranch?.id ?? branchId ?? null;
-  const [liveRegisterMode, setLiveRegisterMode] = useState<string | null>(null);
-  const branchRegisterMode = resolvedBranch?.settings?.register_mode;
-  const registerMode = String(liveRegisterMode ?? branchRegisterMode ?? 'legacy_shared_drawer');
-  const showPicker = visible && (registerMode === 'multi_register' || required);
+  const branchRegisterMode = useBranchStore((state) => state.activeBranch?.settings?.register_mode);
+  const catalogRegisterMode = usePosStore((state) => state.catalogSettings?.register_mode);
+  const registerMode = String(branchRegisterMode ?? catalogRegisterMode ?? 'legacy_shared_drawer');
+  const showPicker = visible && registerMode === 'multi_register';
   const [sessions, setSessions] = useState<EligibleRegisterMoneySession[]>([]);
   const [loading, setLoading] = useState(false);
   const onChangeRef = useRef(onChange);
@@ -92,27 +85,6 @@ export function RegisterDrawerSessionPicker({
   });
 
   useEffect(() => {
-    if (!visible || !effectiveBranchId || branchRegisterMode) {
-      if (!effectiveBranchId) setLiveRegisterMode(null);
-      return;
-    }
-    let alive = true;
-    void shiftsAPI
-      .current(effectiveBranchId)
-      .then((res) => {
-        if (!alive) return;
-        const mode = (res as { data?: { mode?: string | null } })?.data?.mode;
-        setLiveRegisterMode(mode ? String(mode) : null);
-      })
-      .catch(() => {
-        if (alive) setLiveRegisterMode(null);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [branchRegisterMode, effectiveBranchId, visible]);
-
-  useEffect(() => {
     if (!showPicker) {
       setSessions([]);
       setLoading(false);
@@ -120,12 +92,9 @@ export function RegisterDrawerSessionPicker({
     }
     let cancelled = false;
     setLoading(true);
-    void posRegistersAPI.eligibleRefundSessions(
-      {
-        sale_id: saleId != null ? String(saleId) : undefined,
-      },
-      effectiveBranchId,
-    ).then(async (rows) => {
+    void posRegistersAPI.eligibleRefundSessions({
+      sale_id: saleId != null ? String(saleId) : undefined,
+    }).then(async (rows) => {
       if (cancelled) return;
       const list = rows || [];
       const actorId = user?.id != null ? Number(user.id) : null;
@@ -152,14 +121,12 @@ export function RegisterDrawerSessionPicker({
     return () => {
       cancelled = true;
     };
-  }, [canPickAny, effectiveBranchId, saleId, showPicker, user?.id]);
+  }, [canPickAny, saleId, showPicker, user?.id]);
 
   useEffect(() => {
-    const isMulti = registerMode === 'multi_register';
     onAvailabilityChangeRef.current?.({
       loading: showPicker ? loading : false,
       sessions: showPicker ? sessions : [],
-      isMultiRegister: isMulti,
       requiredBlocked: requiredDrawerBlocked({
         visible: showPicker,
         required,
@@ -169,7 +136,7 @@ export function RegisterDrawerSessionPicker({
         value,
       }),
     });
-  }, [hideWhenEmpty, loading, registerMode, required, sessions, showPicker, value]);
+  }, [hideWhenEmpty, loading, required, sessions, showPicker, value]);
 
   if (!showPicker) return null;
   if (hideWhenEmpty && !loading && sessions.length === 0) return null;

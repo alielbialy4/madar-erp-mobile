@@ -1,14 +1,14 @@
 import { posAPI } from '@/api/pos';
 import type { Coupon, Customer } from '@/types/api';
 import type { CartLine } from '@/store/posStore';
-import { usePosStore } from '@/store/posStore';
+import { cartTotals, usePosStore } from '@/store/posStore';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
 import { normalizeApiError } from '@/utils/errors';
 import { extractArray, extractData } from '@/utils/data';
 import { lineUnitPriceWithOptions } from '@/utils/cartPricing';
-import { computePosCheckoutTotals, type PosOrderType } from '@/utils/posTotals';
+import { hydrateCartLineFromServerItem } from '@/utils/hydrateCartLineFromServer';
 import {
   deleteLocalHeldCart,
   getLocalHeldCarts,
@@ -34,8 +34,13 @@ export type HoldCartSaveInput = {
   customer: Customer | null;
   manualDiscount: number;
   appliedCoupon: { coupon: Coupon; discount: number } | null;
+  /** Catalog promotion discount (web stamps `promotion_discount`). */
+  promotionDiscount?: number;
+  /** Checkout tax snapshot (web stamps `tax`). */
+  tax?: number;
   paidAdvance?: number;
-  orderType?: PosOrderType;
+  /** When set, save is refused (web holdRequiresDirect). */
+  salesChannelId?: string | null;
 };
 
 function buildCartItemsPayload(cart: CartLine[]) {
@@ -43,16 +48,21 @@ function buildCartItemsPayload(cart: CartLine[]) {
     const optionsExtra = line.selected_options?.length
       ? { selected_options: line.selected_options, notes: line.notes ?? null }
       : { notes: line.notes ?? null };
-    const lineSub = line.quantity * lineUnitPriceWithOptions(line);
+    const inclusiveUnit = lineUnitPriceWithOptions(line);
+    const lineSub = line.quantity * inclusiveUnit;
     return {
       product_id: line.product_id,
+      product_name: line.product_name,
       quantity: line.quantity,
-      unit_price: line.unit_price,
+      unit_price: inclusiveUnit,
       discount: line.discount ?? 0,
       subtotal: Math.max(0, lineSub - (line.discount ?? 0)),
       unit_id: line.unit_id ?? null,
       variant_id: line.variant_id ?? null,
       variant_name: line.variant_name ?? null,
+      kitchen_route_type: line.kitchen_route_type ?? null,
+      kitchen_printer_id: line.kitchen_route_type === 'printer' ? line.kitchen_printer_id ?? null : null,
+      kitchen_station_id: line.kitchen_route_type === 'screen' ? line.kitchen_station_id ?? null : null,
       ...optionsExtra,
     };
   });
@@ -97,32 +107,26 @@ export async function listHeldCarts(): Promise<HeldCartListItem[]> {
 }
 
 export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: boolean; message: string }> {
-  if (input.orderType && input.orderType !== 'takeaway') {
-    return { ok: false, message: 'تعليق السلة متاح لطلبات التيك أواي فقط' };
-  }
   if (input.cart.length === 0) {
     return { ok: false, message: 'السلة فارغة' };
+  }
+  if (input.salesChannelId) {
+    return {
+      ok: false,
+      message: 'حوّل قناة البيع إلى مباشر قبل حفظ أو استعادة سلة معلّقة.',
+    };
   }
   const branchId = useBranchStore.getState().activeBranch?.id;
   if (!branchId) return { ok: false, message: 'يجب اختيار فرع' };
 
-  const posState = usePosStore.getState();
-  const checkout = computePosCheckoutTotals({
-    lines: input.cart,
-    products: posState.products,
-    promotions: posState.promotions,
-    settings: posState.catalogSettings,
-    branchId,
-    manualDiscount: Math.max(0, input.manualDiscount || 0),
-    couponDiscount: input.appliedCoupon?.discount ?? 0,
-    orderType: 'takeaway',
-  });
-  const manual = checkout.manualDiscount;
-  const couponDisc = checkout.couponDiscount;
-  const promotionDisc = checkout.promotionDiscount;
-  const invoiceDiscount = checkout.invoiceDiscount;
-  const tax = checkout.tax;
-  const total = checkout.total;
+  const amount = cartTotals(input.cart);
+  const promotionDisc = Math.max(0, Number(input.promotionDiscount ?? 0) || 0);
+  const tax = Math.max(0, Number(input.tax ?? 0) || 0);
+  const afterPromo = Math.max(0, amount.total - promotionDisc);
+  const manual = Math.min(Math.max(input.manualDiscount, 0), afterPromo);
+  const couponDisc = input.appliedCoupon?.discount ?? 0;
+  const invoiceDiscount = manual + couponDisc;
+  const total = Math.max(0, afterPromo - manual - couponDisc + tax);
   const user = useAuthStore.getState().user;
   const name =
     input.name?.trim() ||
@@ -136,7 +140,7 @@ export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: bool
         notes: input.notes ?? null,
         cart_items: buildCartItemsPayload(input.cart),
         customer_id: input.customer?.id ?? null,
-        subtotal: checkout.gross,
+        subtotal: amount.subtotal,
         tax,
         discount: invoiceDiscount,
         cart_discount: manual,
@@ -162,10 +166,11 @@ export async function saveHeldCart(input: HoldCartSaveInput): Promise<{ ok: bool
     customer_id: input.customer?.id ?? null,
     customer_name: input.customer?.name ?? null,
     cart_lines: input.cart,
-    subtotal: checkout.gross,
+    subtotal: amount.subtotal,
     tax,
     discount: invoiceDiscount,
     cart_discount: manual,
+    promotion_discount: promotionDisc,
     coupon_id: input.appliedCoupon?.coupon.id ?? null,
     coupon_discount: couponDisc,
     coupon_snapshot: input.appliedCoupon?.coupon ?? null,
@@ -211,30 +216,16 @@ export async function restoreHeldCart(item: HeldCartListItem): Promise<RestoredH
   const cartData = extractData<Record<string, unknown>>(response);
   if (!cartData) throw new Error('تعذر استعادة السلة');
 
+  const catalogProducts = usePosStore.getState().products;
   const rawItems = Array.isArray(cartData.cart_items) ? cartData.cart_items : [];
-  const lines: CartLine[] = rawItems.map((item: Record<string, unknown>) => ({
-    product_id: Number(item.product_id),
-    product_name: String(item.product_name ?? `منتج #${item.product_id}`),
-    quantity: Number(item.quantity) || 1,
-    unit_price: Number(item.unit_price) || 0,
-    discount: Number(item.discount) || 0,
-    unit_id: item.unit_id != null ? Number(item.unit_id) : null,
-    variant_id: item.variant_id != null ? String(item.variant_id) : null,
-    variant_name: item.variant_name != null ? String(item.variant_name) : null,
-    notes: item.notes != null ? String(item.notes) : undefined,
-    selected_options: item.selected_options as CartLine['selected_options'],
-  }));
+  const lines: CartLine[] = rawItems.map((item: Record<string, unknown>) => {
+    const fallbackName = catalogProducts.find((p) => p.id === Number(item.product_id))?.name;
+    return hydrateCartLineFromServerItem(item, fallbackName);
+  });
 
   const meta = (cartData.hold_meta ?? {}) as Record<string, unknown>;
   const manualDisc =
-    meta.cart_discount != null
-      ? Math.max(0, Number(meta.cart_discount) || 0)
-      : Math.max(
-          0,
-          (Number(cartData.discount) || 0) -
-            (Number(cartData.promotion_discount ?? meta.promotion_discount) || 0) -
-            (Number(cartData.coupon_discount ?? meta.coupon_discount) || 0),
-        );
+    meta.cart_discount != null ? Number(meta.cart_discount) : Number(cartData.discount) || 0;
   const heldCoupon =
     meta.coupon_snapshot && meta.coupon_discount
       ? {

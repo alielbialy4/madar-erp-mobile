@@ -1,24 +1,15 @@
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { FinancialValue } from './FinancialValue';
-import { useColorScheme, useColors } from '@/hooks/useColors';
-import {
-  SurfaceProvider,
-  resolveSurfaceTokens,
-  useSurfaceTier,
-  type SurfaceTier,
-} from '@/providers/SurfaceContext';
-import { elevation } from '@/constants/elevation';
+import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { textStyle } from '@/constants/textStyles';
 
 export type MetricBlockLevel = 'A' | 'B' | 'C' | 'D';
-
-export type MetricBlockSurface = 'navy' | 'signature' | 'navyElevated' | 'light';
 
 export type MetricBlockProps = {
   label: string;
@@ -28,9 +19,10 @@ export type MetricBlockProps = {
   delta?: string;
   deltaUp?: boolean;
   level?: MetricBlockLevel;
+  /** Semantic cue only — never full-card tint unless hero is true */
   tone?: 'neutral' | 'positive' | 'negative' | 'warning' | 'info';
-  surface?: MetricBlockSurface;
-  icon?: string;
+  /** Solid Deep Royal Navy hero card with white typography (MADAR Signature Editorial 2.0) */
+  hero?: boolean;
   style?: ViewStyle;
 };
 
@@ -43,169 +35,102 @@ export function MetricBlock({
   deltaUp,
   level = 'B',
   tone = 'neutral',
-  surface,
-  icon,
+  hero = false,
   style,
 }: MetricBlockProps) {
   const c = useColors();
-  const scheme = useColorScheme();
-  useSurfaceTier();
-  const resolvedTier: SurfaceTier = surface ?? 'light';
-  const s = resolveSurfaceTokens(c, scheme, resolvedTier);
-
   const cue =
-    tone === 'positive'
-      ? s.success
-      : tone === 'negative'
-        ? s.danger
-        : tone === 'warning'
-          ? s.warning
-          : tone === 'info'
-            ? s.info
-            : s.iconAccent;
-  const softBg =
-    tone === 'positive'
-      ? s.softSuccessBg
-      : tone === 'negative'
-        ? s.softDangerBg
-        : tone === 'warning'
-          ? s.softWarningBg
-          : tone === 'info'
-            ? s.softInfoBg
-            : s.nestedBg;
-  const softBorder =
-    tone === 'positive'
-      ? s.softSuccessBorder
-      : tone === 'negative'
-        ? s.softDangerBorder
-        : tone === 'warning'
-          ? s.softWarningBorder
-          : tone === 'info'
-            ? s.softInfoBorder
-            : s.border;
+    tone === 'positive' ? c.success
+      : tone === 'negative' ? c.danger
+        : tone === 'warning' ? c.warning
+          : tone === 'info' ? c.info
+            : c.primary;
 
   const financialLevel = level === 'A' ? 'hero' : level === 'B' ? 'large' : level === 'C' ? 'value' : 'mini';
   const isCompact = level === 'C' || level === 'D';
 
   return (
-    <SurfaceProvider tier={resolvedTier}>
-      <View
-        style={[
-          styles.root,
-          elevation(c, resolvedTier === 'light' ? 'sm' : 'md'),
-          {
-            backgroundColor: s.bg,
-            borderColor: s.border,
-            padding: isCompact ? spacing.md : spacing.lg,
-            minHeight: level === 'A' ? 118 : level === 'B' ? 96 : level === 'C' ? 74 : 58,
-          },
-          style,
-        ]}
-      >
-        <View style={styles.labelRow}>
-          <View style={[styles.cue, { backgroundColor: cue }]} />
-          <AppText style={[styles.label, { color: s.textSecondary }]} numberOfLines={3}>
-            {label}
-          </AppText>
-          {delta ? (
-            <View
-              style={[
-                styles.deltaPill,
-                {
-                  backgroundColor: deltaUp !== false ? s.softSuccessBg : s.softDangerBg,
-                  borderColor: deltaUp !== false ? s.softSuccessBorder : s.softDangerBorder,
-                },
-              ]}
+    <View
+      style={[
+        styles.root,
+        {
+          backgroundColor: hero ? c.heroNavy : c.surface,
+          borderColor: hero ? c.elevatedNavy : c.border,
+          padding: isCompact ? spacing.md : spacing.lg,
+          minHeight: level === 'A' ? 124 : level === 'B' ? 100 : level === 'C' ? 74 : 58,
+        },
+        style,
+      ]}
+    >
+      <View style={styles.labelRow}>
+        <View style={[styles.cue, { backgroundColor: hero ? c.primary : cue }]} />
+        <AppText style={[textStyle('controlLabel'), { color: hero ? c.iceSilver : c.textMuted, flex: 1 }]} numberOfLines={2}>
+          {label}
+        </AppText>
+        {delta ? (
+          <View
+            style={[
+              styles.deltaPill,
+              {
+                backgroundColor: hero
+                  ? c.elevatedNavy
+                  : deltaUp !== false
+                    ? c.softSuccess
+                    : c.softDanger,
+              },
+            ]}
+          >
+            <AppText
+              numeric
+              translate={false}
+              style={{
+                ...textStart,
+                fontSize: typography.caption,
+                fontFamily: fonts.bold,
+                fontWeight: '700',
+                color: hero ? c.onPrimary : deltaUp !== false ? c.success : c.danger,
+              }}
             >
-              <AppIcon
-                name={deltaUp !== false ? 'trending-up' : 'trending-down'}
-                size={12}
-                color={deltaUp !== false ? s.softSuccessFg : s.softDangerFg}
-                weight="bold"
-              />
-              <AppText
-                numeric
-                translate={false}
-                style={{
-                  fontSize: 11,
-                  fontFamily: fonts.bold,
-                  color: deltaUp !== false ? s.softSuccessFg : s.softDangerFg,
-                }}
-              >
-                {delta}
-              </AppText>
-            </View>
-          ) : icon ? (
-            <View style={[styles.iconWell, { backgroundColor: softBg, borderColor: softBorder }]}>
-              <AppIcon name={icon} size={16} color={cue} weight="duotone" />
-            </View>
-          ) : null}
-        </View>
-
-        <FinancialValue
-          amount={value}
-          currency={currency}
-          level={financialLevel}
-          align="start"
-          tone={tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'default'}
-        />
-
-        {hint ? (
-          <AppText style={[styles.hint, { color: s.textMuted }]} numberOfLines={4}>
-            {hint}
-          </AppText>
+              {delta}
+            </AppText>
+          </View>
         ) : null}
       </View>
-    </SurfaceProvider>
+      <FinancialValue
+        amount={value}
+        currency={currency}
+        level={financialLevel}
+        align="start"
+        tone={hero ? 'inverse' : tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'default'}
+      />
+      {hint ? (
+        <AppText style={[textStyle('metadata'), { color: hero ? c.iceSilver : c.textCaption }]} numberOfLines={1}>
+          {hint}
+        </AppText>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    borderRadius: radius.card,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    gap: spacing.xs + 2,
-    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   labelRow: {
     ...flexRow,
     alignItems: 'center',
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
   cue: {
     width: 3,
     height: 14,
     borderRadius: 2,
-    flexShrink: 0,
-  },
-  label: {
-    ...textStart,
-    flex: 1,
-    fontSize: typography.metadata,
-    fontFamily: fonts.bold,
-    letterSpacing: 0.2,
   },
   deltaPill: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  iconWell: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  hint: {
-    ...textStart,
-    fontSize: typography.caption,
-    fontFamily: fonts.medium,
   },
 });

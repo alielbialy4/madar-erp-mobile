@@ -1,13 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { flexRow, textStart } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -51,26 +52,44 @@ type BranchRowProps = {
   icon: 'public' | 'store';
   title: string;
   subtitle?: string;
-  codeBadge?: string;
+  code?: string | null;
+  activeBadge?: string;
+  secondaryBadge?: string;
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
 };
 
-function BranchRow({ icon, title, subtitle, codeBadge, selected, disabled, onPress }: BranchRowProps) {
+function BranchRow({
+  icon,
+  title,
+  subtitle,
+  code,
+  activeBadge,
+  secondaryBadge,
+  selected,
+  disabled,
+  onPress,
+}: BranchRowProps) {
   const c = useColors();
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[
+      style={({ pressed }) => [
         styles.sheetRow,
         {
-          backgroundColor: selected ? c.primarySoftMuted : c.surfaceMuted,
-          borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
+          backgroundColor: selected
+            ? c.primarySoftMuted
+            : pressed
+              ? c.surfaceMuted
+              : c.surface,
+          borderColor: selected ? c.accent : pressed ? c.borderStrong : c.border,
+          borderWidth: selected ? 1.5 : 1,
           opacity: disabled ? 0.55 : 1,
         },
+        selected ? elevation(c, 'sm') : null,
       ]}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
@@ -79,59 +98,84 @@ function BranchRow({ icon, title, subtitle, codeBadge, selected, disabled, onPre
         style={[
           styles.sheetIconWell,
           {
-            backgroundColor: selected ? c.primarySoftStrong : c.surface,
+            backgroundColor: selected ? c.primarySoftStrong : c.surfaceMuted,
             borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
           },
         ]}
       >
-        <AppIcon
+        <MaterialIcons
           name={icon}
-          size={HEADER_CHROME.sheetIconSize}
-          color={selected ? c.primarySoftForeground : c.accent}
-          weight={selected ? 'fill' : 'duotone'}
+          size={HEADER_CHROME.sheetIconSize + 1}
+          color={selected ? c.accent : c.heroNavy}
         />
       </View>
+
       <View style={styles.sheetCopy}>
-        <AppText style={[styles.sheetTitle, { color: c.text }]} numberOfLines={1}>
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText style={[styles.sheetSubtitle, { color: c.textMuted }]} numberOfLines={1}>
+        <View style={styles.sheetTitleRow}>
+          <AppText style={[styles.sheetTitle, { color: c.text }]} numberOfLines={1}>
+            {title}
+          </AppText>
+          {secondaryBadge ? (
+            <View
+              style={[
+                styles.metaBadge,
+                {
+                  backgroundColor: c.softInfo,
+                  borderColor: c.softInfoBorder,
+                },
+              ]}
+            >
+              <AppText style={[styles.metaBadgeText, { color: c.heroNavy }]}>{secondaryBadge}</AppText>
+            </View>
+          ) : null}
+          {selected && activeBadge ? (
+            <View
+              style={[
+                styles.metaBadge,
+                {
+                  backgroundColor: c.accentSoft,
+                  borderColor: c.accentBorder,
+                },
+              ]}
+            >
+              <AppText style={[styles.metaBadgeText, { color: c.accent }]}>{activeBadge}</AppText>
+            </View>
+          ) : null}
+        </View>
+
+        {code ? (
+          <View style={styles.sheetMetaRow}>
+            <View
+              style={[
+                styles.sheetCodePill,
+                {
+                  backgroundColor: selected ? c.surface : c.surfaceMuted,
+                  borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
+                },
+              ]}
+            >
+              <AppText style={[styles.sheetCodeText, { color: c.textMuted }]} numberOfLines={1}>
+                {code}
+              </AppText>
+            </View>
+          </View>
+        ) : subtitle ? (
+          <AppText style={[styles.sheetSubtitle, { color: c.textMuted }]} numberOfLines={2}>
             {subtitle}
           </AppText>
         ) : null}
       </View>
-      {codeBadge ? (
-        <View
-          style={[
-            styles.codeChip,
-            {
-              backgroundColor: selected ? c.surface : c.surface,
-              borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
-              paddingHorizontal: 8,
-              paddingVertical: 3,
-            },
-          ]}
-        >
-          <AppText translate={false} style={[styles.codeChipText, { color: selected ? c.accent : c.textSecondary }]}>
-            {codeBadge}
-          </AppText>
-        </View>
-      ) : null}
-      {selected ? (
-        <View
-          style={{
-            width: 24,
-            height: 24,
-            borderRadius: radius.pill,
-            backgroundColor: c.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <AppIcon name="check" size={14} color={c.primaryForeground} weight="bold" />
-        </View>
-      ) : null}
+
+      <View
+        style={[
+          styles.radioCircle,
+          selected
+            ? { backgroundColor: c.accent, borderColor: c.accent }
+            : { backgroundColor: c.surface, borderColor: c.borderStrong },
+        ]}
+      >
+        {selected ? <MaterialIcons name="check" size={14} color={c.primaryForeground} /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -141,32 +185,20 @@ type BranchSwitcherProps = {
 };
 
 export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const c = useColors();
   const toast = useToast();
   const { width } = useWindowDimensions();
-  const showSubtitle = density === 'pill' && width >= 1320;
+  /** Match web sm+: two-line pill from tablet widths up; compact single-line pill on phones. */
+  const showSubtitle = density === 'pill' && width >= 600;
+  const isPhonePill = density === 'pill' && width < 600;
   const iconOnly = density === 'icon';
-  const compactPhonePill = density === 'pill' && width < 520;
-  const mediumPhonePill = density === 'pill' && width < 415;
-  const ultraCompactPill = density === 'pill' && width < 355;
-  const pillMaxWidth =
-    density === 'pill'
-      ? ultraCompactPill
-        ? 148
-        : mediumPhonePill
-          ? 192
-          : compactPhonePill
-            ? 224
-            : width >= 1024
-              ? 360
-              : 280
-      : undefined;
-  const pillMinWidth =
-    density === 'pill'
-      ? compactPhonePill
-        ? 0
-        : 144
+  const phonePillMaxWidth = width < 460
+    ? Math.min(175, Math.max(125, Math.round(width * 0.41)))
+    : Math.min(180, Math.max(120, Math.round(width * 0.31)));
+  const pillWidth =
+    density === 'pill' && !isPhonePill
+      ? Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.24)))
       : undefined;
 
   const user = useAuthStore((s) => s.user);
@@ -219,19 +251,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
       setSwitching(true);
       try {
         await switchBranch(branchId);
-        const lang = i18n.resolvedLanguage ?? i18n.language ?? 'ar';
-        const msg = branchId
-          ? lang.startsWith('fr')
-            ? 'Succursale mise à jour'
-            : lang.startsWith('en')
-              ? 'Branch updated'
-              : 'تم تحديث الفرع'
-          : lang.startsWith('fr')
-            ? 'Basculé vers la vue globale'
-            : lang.startsWith('en')
-              ? 'Switched to Global View'
-              : 'تم التحويل إلى العرض العام';
-        toast.success(msg);
+        toast.success(branchId ? 'تم تحديث الفرع' : 'تم التحويل إلى العرض العام');
         setOpen(false);
         setSearch('');
       } catch (err) {
@@ -240,31 +260,35 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         setSwitching(false);
       }
     },
-    [i18n.language, i18n.resolvedLanguage, switchBranch, switching, toast],
+    [switchBranch, switching, toast],
   );
 
   const iconWell = (
     <View
       style={[
         styles.pillIconWell,
-        compactPhonePill && !iconOnly && styles.pillIconWellPhone,
         iconOnly && styles.iconOnlyWell,
         wellTransparent
           ? { backgroundColor: 'transparent', borderColor: 'transparent' }
           : {
-              backgroundColor: isGlobal ? c.surfaceNavy : c.primary,
-              borderColor: isGlobal ? c.surfaceHeaderBorder : c.primary,
+              backgroundColor: isGlobal ? c.surfaceMuted : c.primarySoftStrong,
+              borderColor: isGlobal ? c.borderSubtle : c.primarySoftBorder,
             },
       ]}
     >
       {busy ? (
-        <ActivityIndicator size="small" color={c.surfaceHeaderFg} />
+        <ActivityIndicator size="small" color={c.icon} />
       ) : (
-        <AppIcon
+        <MaterialIcons
           name={iconName}
-          size={iconOnly ? HEADER_CHROME.actionIconSize - 1 : HEADER_CHROME.pillIconSize}
-          color={c.surfaceHeaderFg}
-          weight={isGlobal ? 'regular' : 'fill'}
+          size={iconOnly ? HEADER_CHROME.actionIconSize : HEADER_CHROME.pillIconSize}
+          color={
+            wellTransparent
+              ? c.icon
+              : isGlobal
+                ? c.textMuted
+                : c.primarySoftForeground
+          }
         />
       )}
     </View>
@@ -277,28 +301,28 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
       {iconWell}
       <View style={styles.pillCopy}>
         <View style={styles.pillTitleRow}>
-          <AppText style={[styles.pillTitle, { color: c.surfaceHeaderFg }]} numberOfLines={1}>
+          <AppText style={[styles.pillTitle, { color: c.text }]} numberOfLines={1}>
             {branchName}
           </AppText>
-          {branchCode && width >= 1220 ? (
-            <View style={[styles.codeChip, { backgroundColor: c.surfaceNavy, borderColor: c.surfaceHeaderBorder }]}>
-              <AppText style={[styles.codeChipText, { color: c.surfaceHeaderMuted }]} numberOfLines={1}>
+          {branchCode && !isPhonePill ? (
+            <View style={[styles.codeChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <AppText style={[styles.codeChipText, { color: c.textMuted }]} numberOfLines={1}>
                 {branchCode}
               </AppText>
             </View>
           ) : null}
         </View>
         {showSubtitle ? (
-          <AppText style={[styles.pillSubtitle, { color: c.surfaceHeaderMuted }]} numberOfLines={1}>
+          <AppText style={[styles.pillSubtitle, { color: c.textMuted }]} numberOfLines={1}>
             {subtitle}
           </AppText>
         ) : null}
       </View>
       {multi && !busy ? (
-        <AppIcon
+        <MaterialIcons
           name={open ? 'expand-less' : 'expand-more'}
-          size={14}
-          color={c.surfaceHeaderMuted}
+          size={16}
+          color={c.textCaption}
         />
       ) : null}
     </>
@@ -306,12 +330,15 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
 
   const pillStyle = [
     iconOnly ? styles.iconPill : styles.pill,
-    !iconOnly && compactPhonePill ? styles.pillPhoneCompact : null,
-    !iconOnly && pillMaxWidth ? { maxWidth: pillMaxWidth, minWidth: pillMinWidth } : null,
+    !iconOnly && pillWidth
+      ? { width: pillWidth }
+      : !iconOnly
+        ? { maxWidth: phonePillMaxWidth, flexShrink: 1 }
+        : null,
     !iconOnly && showSubtitle ? styles.pillTwoLine : styles.pillSingleLine,
     {
-      backgroundColor: isGlobal ? c.surfaceNavy : c.surfaceHeaderControlBg,
-      borderColor: open ? c.primary : c.surfaceHeaderBorder,
+      backgroundColor: isGlobal ? c.primarySoftMuted : c.surface,
+      borderColor: open ? c.primarySoftBorder : c.borderSubtle,
       opacity: branchLoading ? 0.75 : 1,
       zIndex: 1,
     },
@@ -326,7 +353,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
           disabled={busy}
           style={({ pressed }) => [
             ...pillStyle,
-            pressed && { backgroundColor: c.surfaceHeaderControlPressed },
+            pressed && { backgroundColor: isGlobal ? c.surfaceMuted : c.primarySoftMuted },
           ]}
           accessibilityRole="button"
           accessibilityLabel={a11yLabel}
@@ -339,66 +366,152 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         </View>
       )}
 
-      <AppBottomSheet visible={open} onClose={handleClose} title={t('Switch branch')} size="form" dismissable={!switching}>
-        {branches.length > 5 ? (
-          <View style={[styles.searchBox, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
-            <AppIcon name="search" size={17} color={c.textMuted} />
-            <AppTextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder={t('header.branchSearch')}
-              placeholderTextColor={c.textCaption}
-              style={[styles.searchInput, { color: c.text }]}
-              editable={!switching}
-            />
-          </View>
-        ) : null}
-
-        {canUseGlobalView(user) ? (
-          <>
-            <AppText style={[styles.sectionLabel, { color: c.textCaption }]}>{t('header.scope')}</AppText>
-            <BranchRow
-              icon="public"
-              title={t('All Branches')}
-              subtitle={t('Global View')}
-              selected={viewMode === 'global'}
-              disabled={switching}
-              onPress={() => void handleSelect(null)}
-            />
-            {branches.length > 0 ? <View style={[styles.divider, { backgroundColor: c.borderSubtle }]} /> : null}
-          </>
-        ) : null}
-
-        {branches.length > 0 ? (
-          <AppText style={[styles.sectionLabel, { color: c.textCaption }]}>{t('header.branches')}</AppText>
-        ) : null}
-
-        {filteredBranches.length === 0 ? (
-          <AppText style={[styles.emptyText, { color: c.textMuted }]}>{t('header.noBranches')}</AppText>
-        ) : (
-          <View style={{ gap: spacing.xs + 2 }}>
-            {filteredBranches.map((b) => (
-              <BranchRow
-                key={String(b.id)}
-                icon="store"
-                title={b.name}
-                codeBadge={b.code?.trim() || undefined}
-                selected={activeBranch?.id === b.id && viewMode === 'branch'}
-                disabled={switching}
-                onPress={() => void handleSelect(String(b.id))}
+      <AppBottomSheet
+        visible={open}
+        onClose={handleClose}
+        size="default"
+        dismissable={!switching}
+        bottomPadding={Platform.OS === 'web' ? spacing.lg : undefined}
+        headerContent={
+          <View style={[styles.sheetHeader, { borderBottomColor: c.borderSubtle }]}>
+            <View
+              style={[
+                styles.sheetHeaderBadge,
+                {
+                  backgroundColor: c.heroNavy,
+                  borderColor: c.elevatedNavy,
+                },
+              ]}
+            >
+              <MaterialIcons
+                name={isGlobal ? 'public' : 'storefront'}
+                size={21}
+                color={c.primaryForeground}
               />
-            ))}
+            </View>
+            <View style={styles.sheetHeaderCopy}>
+              <AppText style={[styles.sheetHeaderTitle, { color: c.text }]} numberOfLines={1}>
+                {t('Switch branch')}
+              </AppText>
+              <AppText style={[styles.sheetHeaderSubtitle, { color: c.textMuted }]} numberOfLines={1}>
+                {t('header.branchSwitcherSubtitle')}
+              </AppText>
+            </View>
+            <Pressable
+              onPress={handleClose}
+              disabled={switching}
+              accessibilityRole="button"
+              accessibilityLabel={t('Close') || 'Close'}
+              style={({ pressed }) => [
+                styles.sheetCloseBtn,
+                {
+                  backgroundColor: pressed ? c.borderSubtle : c.surfaceMuted,
+                  borderColor: c.borderSubtle,
+                  opacity: switching ? 0.5 : 1,
+                },
+              ]}
+            >
+              <MaterialIcons name="close" size={18} color={c.textMuted} />
+            </Pressable>
           </View>
-        )}
+        }
+      >
+        <View style={styles.sheetBody}>
+          {branches.length > 4 ? (
+            <View style={[styles.searchBox, { borderColor: c.border, backgroundColor: c.surfaceMuted }]}>
+              <MaterialIcons name="search" size={18} color={c.textMuted} />
+              <AppTextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder={t('header.branchSearch')}
+                placeholderTextColor={c.textCaption}
+                style={[styles.searchInput, { color: c.text }]}
+                editable={!switching}
+              />
+              {search.length > 0 ? (
+                <Pressable
+                  onPress={() => setSearch('')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear"
+                >
+                  <MaterialIcons name="close" size={16} color={c.textCaption} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
-        {switching ? (
-          <View style={styles.switchingRow}>
-            <ActivityIndicator size="small" color={c.accent} />
-            <AppText style={[styles.switchingText, { color: c.textMuted }]}>
-              {t('header.branchSwitching')}
-            </AppText>
-          </View>
-        ) : null}
+          {canUseGlobalView(user) ? (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <AppText style={[styles.sectionLabel, { color: c.textMuted }]}>{t('header.scope')}</AppText>
+                <View style={[styles.sectionChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                  <AppText style={[styles.sectionChipText, { color: c.textCaption }]}>
+                    {t('Global View')}
+                  </AppText>
+                </View>
+              </View>
+              <BranchRow
+                icon="public"
+                title={t('All Branches')}
+                subtitle={t('header.globalViewHint')}
+                activeBadge={t('header.activeBranchBadge')}
+                selected={viewMode === 'global'}
+                disabled={switching}
+                onPress={() => void handleSelect(null)}
+              />
+            </View>
+          ) : null}
+
+          {branches.length > 0 ? (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <AppText style={[styles.sectionLabel, { color: c.textMuted }]}>{t('header.branches')}</AppText>
+                <View style={[styles.sectionChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                  <AppText style={[styles.sectionChipText, { color: c.textMuted }]}>
+                    {filteredBranches.length}
+                  </AppText>
+                </View>
+              </View>
+              {filteredBranches.length === 0 ? (
+                <View style={[styles.emptyCard, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                  <MaterialIcons name="store" size={20} color={c.textCaption} />
+                  <AppText style={[styles.emptyText, { color: c.textMuted }]}>{t('header.noBranches')}</AppText>
+                </View>
+              ) : (
+                <View style={styles.branchesStack}>
+                  {filteredBranches.map((b) => (
+                    <BranchRow
+                      key={String(b.id)}
+                      icon="store"
+                      title={b.name}
+                      code={b.code?.trim() || null}
+                      activeBadge={t('header.activeBranchBadge')}
+                      secondaryBadge={b.is_main ? t('header.mainBranchBadge') : undefined}
+                      selected={activeBranch?.id === b.id && viewMode === 'branch'}
+                      disabled={switching}
+                      onPress={() => void handleSelect(String(b.id))}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          ) : (
+            <View style={[styles.emptyCard, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <MaterialIcons name="store" size={20} color={c.textCaption} />
+              <AppText style={[styles.emptyText, { color: c.textMuted }]}>{t('header.noBranches')}</AppText>
+            </View>
+          )}
+
+          {switching ? (
+            <View style={[styles.switchingRow, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <ActivityIndicator size="small" color={c.accent} />
+              <AppText style={[styles.switchingText, { color: c.textMuted }]}>
+                {t('header.branchSwitching')}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
       </AppBottomSheet>
     </>
   );
@@ -410,14 +523,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: HEADER_CHROME.pillPaddingX,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: HEADER_CHROME.pillRadius,
+    borderWidth: StyleSheet.hairlineWidth,
     maxWidth: HEADER_CHROME.pillMaxWidth,
     overflow: 'hidden',
-  },
-  pillPhoneCompact: {
-    gap: 5,
-    paddingHorizontal: 7,
   },
   pillSingleLine: {
     height: HEADER_CHROME.pillHeight,
@@ -449,18 +558,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  pillIconWellPhone: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.sm,
-  },
   iconOnlyWell: {
     width: HEADER_CHROME.actionIconSize + 2,
     height: HEADER_CHROME.actionIconSize + 2,
     borderWidth: 0,
   },
   pillCopy: {
-    flexShrink: 1,
+    flex: 1,
     minWidth: 0,
     justifyContent: 'center',
     gap: 1,
@@ -498,45 +602,163 @@ const styles = StyleSheet.create({
     lineHeight: 13,
     fontFamily: fonts.regular,
   },
-  sheetRow: {
+  sheetHeader: {
     ...flexRow,
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.sm,
-    borderRadius: HEADER_CHROME.sheetRowRadius,
-    borderWidth: 1,
+    paddingBottom: spacing.md,
+    marginBottom: spacing.sm,
+    borderBottomWidth: 1,
   },
-  sheetIconWell: {
-    width: HEADER_CHROME.sheetIconWell,
-    height: HEADER_CHROME.sheetIconWell,
+  sheetHeaderBadge: {
+    width: 44,
+    height: 44,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  sheetCopy: { flex: 1, minWidth: 0, gap: 2 },
+  sheetHeaderCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  sheetHeaderTitle: {
+    ...textStart,
+    fontSize: typography.sectionTitle,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  sheetHeaderSubtitle: {
+    ...textStart,
+    fontSize: typography.small,
+    fontFamily: fonts.medium,
+  },
+  sheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  sheetBody: {
+    gap: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+  },
+  sectionBlock: {
+    gap: spacing.sm,
+  },
+  sectionHeaderRow: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sectionChipText: {
+    fontSize: 11,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  branchesStack: {
+    gap: spacing.sm,
+  },
+  sheetRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.xl,
+  },
+  sheetIconWell: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  sheetCopy: { flex: 1, minWidth: 0, gap: 4 },
+  sheetTitleRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    minWidth: 0,
+  },
   sheetTitle: {
     ...textStart,
+    flexShrink: 1,
     fontSize: typography.body,
-    fontFamily: fonts.medium,
-    fontWeight: '500',
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  metaBadge: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    flexShrink: 0,
+  },
+  metaBadgeText: {
+    fontSize: 10,
+    lineHeight: 13,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  sheetMetaRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  sheetCodePill: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.sm,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    alignSelf: 'flex-start',
+  },
+  sheetCodeText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   sheetSubtitle: {
     ...textStart,
     fontSize: typography.caption,
+    lineHeight: 17,
     fontFamily: fonts.regular,
+  },
+  radioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   searchBox: {
     ...flexRow,
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs + 2,
     borderRadius: radius.xl,
     borderWidth: 1,
-    marginBottom: spacing.sm,
   },
   searchInput: {
     flex: 1,
@@ -549,30 +771,35 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
     fontFamily: fonts.bold,
     fontWeight: '700',
-    marginBottom: spacing.xs,
-    marginTop: spacing.xs,
-    paddingHorizontal: spacing.xs,
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: spacing.sm,
+  emptyCard: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.xl,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.md,
   },
   emptyText: {
     ...textStart,
     fontSize: typography.body,
-    fontFamily: fonts.regular,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
+    fontFamily: fonts.medium,
   },
   switchingRow: {
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    paddingTop: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
   },
   switchingText: {
     fontSize: typography.caption,
-    fontFamily: fonts.medium,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
 });

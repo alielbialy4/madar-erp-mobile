@@ -105,6 +105,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
   const { items: rawItems, loading, refreshing, error, refresh, loadMore } = useListResource<Record<string, unknown>>(
     suppliersAPI.getAll,
     params,
+    { refreshOnFocus: true, invalidateDomains: ['suppliers', 'purchases'] },
   );
   const items = useMemo(() => {
     if (!isClientSort) return rawItems;

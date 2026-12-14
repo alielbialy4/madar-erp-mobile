@@ -1,35 +1,34 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import type { ApiEnvelope, ListParams, Vault } from '@/types/api';
+import type { ApiEnvelope, ListParams } from '@/types/api';
 import type { Expense, ExpenseCategory } from '@/types/expenses';
-import type { ShiftFilterUser, ShiftListRow } from '@/types/shifts';
 import { expensesAPI } from '@/api/expenses';
 import { shiftsAPI } from '@/api/shifts';
 import { vaultsAPI } from '@/api/vaults';
-import { formatShiftLabel } from '@/utils/shiftLabel';
-import { ListScreenLayout, MasterDetailLayout } from '@/components/layout';
-import { AppButton, AppChip, AppIcon } from '@/components/ui';
+import { HeroActionChip, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
+import { AppButton } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { FinancialRow, MetricBlock } from '@/components/madar';
+import { FinancialRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { ExpenseDetailScreen } from '@/screens/expenses/ExpenseDetailScreen';
 import { useListResource } from '@/hooks/useListResource';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useBranchStore } from '@/store/branchStore';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useColors } from '@/hooks/useColors';
 import { isTablet } from '@/constants/responsive';
-import { flexRow } from '@/constants/layout';
-import { radius, spacing } from '@/constants/spacing';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { extractArray } from '@/utils/data';
-import { calendarDateText, dateText, money, numberText } from '@/utils/format';
+import { dateText, money, numberText } from '@/utils/format';
 import { expensePaymentTotals } from '@/utils/expenseFinancials';
 import {
   EMPTY_EXPENSE_FILTERS,
-  ExpenseFiltersSheet,
+  buildExpenseListParams,
   countExpenseFilters,
   type ExpenseListFilters,
+} from '@/utils/expenseListFilters';
+import {
+  ExpenseFiltersSheet,
+  type ExpenseFilterOption,
 } from './ExpenseFiltersSheet';
 
 function statusPresentation(status?: string): { label: string; tone: 'default' | 'success' | 'warning' | 'danger' | 'info' } {
@@ -52,7 +51,6 @@ function paymentSourceLabel(expense: Expense): string {
 }
 
 export function ExpensesScreen({ navigation }: { navigation: any }) {
-  const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
   const { can } = usePermissions();
@@ -64,9 +62,9 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
   const [filters, setFilters] = useState<ExpenseListFilters>({ ...EMPTY_EXPENSE_FILTERS });
   const [filterOpen, setFilterOpen] = useState(false);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
-  const [vaultOptions, setVaultOptions] = useState<{ label: string; value: string }[]>([]);
-  const [shiftOptions, setShiftOptions] = useState<{ label: string; value: string }[]>([]);
-  const [userOptions, setUserOptions] = useState<{ label: string; value: string }[]>([]);
+  const [vaultOptions, setVaultOptions] = useState<ExpenseFilterOption[]>([]);
+  const [shiftOptions, setShiftOptions] = useState<ExpenseFilterOption[]>([]);
+  const [userOptions, setUserOptions] = useState<ExpenseFilterOption[]>([]);
   const [summary, setSummary] = useState<{ total: number; count: number }>({ total: 0, count: 0 });
   const [focusVersion, setFocusVersion] = useState(0);
   const debouncedQuery = useDebouncedValue(query);
@@ -74,6 +72,7 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
   const canCreate = can(['pay_expense', 'process_sales', 'manage_expenses', 'access_admin_routes']);
   const canManage = can(['manage_expenses', 'access_admin_routes']);
   const globalView = viewMode === 'global';
+  const filterBranchId = globalView ? (filters.branch_id || null) : (activeBranch?.id ?? null);
 
   useEffect(() => {
     expensesAPI.getCategories({
@@ -84,82 +83,52 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
       .catch(() => setCategories([]));
   }, [activeBranch?.id, viewMode]);
 
+  useEffect(() => {
+    let active = true;
+    const branchParams = filterBranchId ? { branch_id: filterBranchId } : {};
+    void Promise.all([
+      vaultsAPI.list({ active_only: true, ...branchParams }).then((response) =>
+        extractArray<{ id?: string; name?: string }>(response).map((vault) => ({
+          value: String(vault.id ?? ''),
+          label: String(vault.name ?? vault.id ?? ''),
+        })).filter((row) => row.value),
+      ).catch(() => [] as ExpenseFilterOption[]),
+      shiftsAPI.list({ per_page: 50, status: 'open', ...branchParams }).then((response) =>
+        extractArray<{ id?: string; shift_no?: number | null; user?: { name?: string } | null }>(response).map((shift) => ({
+          value: String(shift.id ?? ''),
+          label: `#${shift.shift_no ?? shift.id}${shift.user?.name ? ` — ${shift.user.name}` : ''}`,
+        })).filter((row) => row.value),
+      ).catch(() => [] as ExpenseFilterOption[]),
+      shiftsAPI.filterUsers(branchParams).then((response) =>
+        extractArray<{ id?: number; name?: string }>(response).map((user) => ({
+          value: String(user.id ?? ''),
+          label: String(user.name ?? user.id ?? ''),
+        })).filter((row) => row.value),
+      ).catch(() => [] as ExpenseFilterOption[]),
+    ]).then(([vaults, shifts, users]) => {
+      if (!active) return;
+      setVaultOptions(vaults);
+      setShiftOptions(shifts);
+      setUserOptions(users);
+    });
+    return () => {
+      active = false;
+    };
+  }, [filterBranchId]);
+
   useFocusEffect(useCallback(() => {
     setFocusVersion((version) => version + 1);
   }, []));
 
-  const effectiveFilterBranchId = globalView ? filters.branch_id || undefined : activeBranch?.id;
-
-  useEffect(() => {
-    let alive = true;
-    vaultsAPI
-      .list({ active_only: false, ...(effectiveFilterBranchId ? { branch_id: effectiveFilterBranchId } : {}) })
-      .then((res) => {
-        if (!alive) return;
-        const rows = extractArray<Vault>(res);
-        setVaultOptions(
-          rows.map((v) => ({
-            label: v.code ? `${v.name} (${v.code})` : v.name,
-            value: String(v.id),
-          })),
-        );
-      })
-      .catch(() => {
-        if (alive) setVaultOptions([]);
-      });
-    shiftsAPI
-      .list({ per_page: 50, ...(effectiveFilterBranchId ? { branch_id: effectiveFilterBranchId } : {}) })
-      .then((res) => {
-        if (!alive) return;
-        const rows = extractArray<ShiftListRow>(res);
-        setShiftOptions(
-          rows.map((s) => ({
-            label: formatShiftLabel(s, s.id, s.branch?.name),
-            value: String(s.id),
-          })),
-        );
-      })
-      .catch(() => {
-        if (alive) setShiftOptions([]);
-      });
-    shiftsAPI
-      .filterUsers(effectiveFilterBranchId ? { branch_id: effectiveFilterBranchId } : undefined)
-      .then((res) => {
-        if (!alive) return;
-        const rows = extractArray<ShiftFilterUser>(res);
-        setUserOptions(rows.map((u) => ({ label: u.name, value: String(u.id) })));
-      })
-      .catch(() => {
-        if (alive) setUserOptions([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [effectiveFilterBranchId]);
-
-  const [sortBy, sortDir] = (filters.sort_option || 'expense_date:desc').split(':') as [string, 'asc' | 'desc'];
-
   const listParams = useMemo<ListParams>(() => ({
-    ...(debouncedQuery.trim() ? { search: debouncedQuery.trim() } : {}),
-    ...(filters.expense_category_id ? { expense_category_id: filters.expense_category_id } : {}),
-    ...(filters.vault_id ? { vault_id: filters.vault_id } : {}),
-    ...(filters.shift_id ? { shift_id: filters.shift_id } : {}),
-    ...(filters.user_id ? { user_id: filters.user_id } : {}),
-    ...(filters.status ? { status: filters.status } : {}),
-    ...(filters.cash_source ? { cash_source: filters.cash_source } : {}),
-    ...(filters.from_date ? { from_date: filters.from_date } : {}),
-    ...(filters.to_date ? { to_date: filters.to_date } : {}),
-    ...(filters.min_amount ? { min_amount: filters.min_amount } : {}),
-    ...(filters.max_amount ? { max_amount: filters.max_amount } : {}),
-    ...(globalView && filters.branch_id
-      ? { branch_id: filters.branch_id }
-      : !globalView && activeBranch?.id
-        ? { branch_id: activeBranch.id }
-        : {}),
-    sort_by: sortBy || 'expense_date',
-    sort_dir: sortDir || 'desc',
+    ...buildExpenseListParams({
+      search: debouncedQuery,
+      filters,
+      globalView,
+      activeBranchId: activeBranch?.id ?? null,
+    }),
     focus_version: focusVersion,
-  }), [activeBranch, debouncedQuery, filters, focusVersion, globalView, sortBy, sortDir]);
+  }), [activeBranch?.id, debouncedQuery, filters, focusVersion, globalView]);
 
   const loader = useCallback(async (params: ListParams): Promise<ApiEnvelope<Expense[]>> => {
     const requestParams = { ...params };
@@ -188,13 +157,6 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
     navigation.navigate('ExpenseDetail', { id });
   };
 
-  useEffect(() => {
-    if (!tablet || items.length === 0) return;
-    if (selectedId == null || !items.some((it) => it.id === selectedId)) {
-      setSelectedId(items[0].id);
-    }
-  }, [tablet, items, selectedId]);
-
   return (
     <>
       <ListScreenLayout
@@ -209,87 +171,28 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
         refreshing={refreshing}
         contentStyle={tablet ? { flex: 1 } : undefined}
         filters={(
-          <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
-            <AppChip
-              label="الكل"
-              active={filters.status === ''}
-              onPress={() => setFilters((prev) => ({ ...prev, status: '' }))}
-            />
-            <AppChip
-              label="مدفوع"
-              active={filters.status === 'paid'}
-              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'paid' ? '' : 'paid' }))}
-            />
-            <AppChip
-              label="مدفوع جزئياً"
-              active={filters.status === 'partially_paid'}
-              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'partially_paid' ? '' : 'partially_paid' }))}
-            />
-            <AppChip
-              label="غير مدفوع"
-              active={filters.status === 'pending'}
-              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'pending' ? '' : 'pending' }))}
-            />
-            <AppChip
-              label="ملغي"
-              active={filters.status === 'cancelled'}
-              onPress={() => setFilters((prev) => ({ ...prev, status: prev.status === 'cancelled' ? '' : 'cancelled' }))}
-            />
-            <AppButton
-              title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
-              variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
-              size="sm"
-              leftIcon="filter-list"
-              onPress={() => setFilterOpen(true)}
-            />
-            {activeFilterCount > 0 ? (
-              <AppButton
-                title="مسح"
-                variant="ghost"
-                size="sm"
-                leftIcon="close"
-                onPress={() => setFilters({ ...EMPTY_EXPENSE_FILTERS })}
-              />
-            ) : null}
-          </View>
+          <AppButton
+            title={activeFilterCount > 0 ? `الفلاتر (${numberText(activeFilterCount)})` : 'الفلاتر'}
+            variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+            size="sm"
+            onPress={() => setFilterOpen(true)}
+          />
         )}
         hero={{
           eyebrow: globalView ? 'مالية كل الفروع' : activeBranch?.name ?? 'المالية',
           title: 'المصروفات التشغيلية',
           subtitle: 'افصل تاريخ الاستحقاق عن حركة الدفع وراجع المتبقي قبل أي إجراء',
           stats: [
+            { label: 'إجمالي مستحق', value: money(summary.total), tone: 'danger' },
             { label: 'عدد المصروفات', value: numberText(summary.count) },
             { label: 'نتائج ظاهرة', value: numberText(items.length) },
           ],
           actions: (
-            <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-              {canCreate ? (
-                <AppButton
-                  title="مصروف جديد"
-                  leftIcon="add"
-                  size="sm"
-                  onPress={() => navigation.navigate('ExpenseCreate')}
-                />
-              ) : null}
-              {canManage ? (
-                <AppButton
-                  title="التصنيفات"
-                  leftIcon="category"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => navigation.navigate('ExpenseCategories')}
-                />
-              ) : null}
-              {canManage ? (
-                <AppButton
-                  title="المتكررة"
-                  leftIcon="event-repeat"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => navigation.navigate('RecurringExpenses')}
-                />
-              ) : null}
-            </View>
+            <>
+              {canCreate ? <HeroActionChip label="مصروف جديد" icon="add" onPress={() => navigation.navigate('ExpenseCreate')} /> : null}
+              {canManage ? <HeroActionChip label="التصنيفات" icon="category" onPress={() => navigation.navigate('ExpenseCategories')} /> : null}
+              {canManage ? <HeroActionChip label="المتكررة" icon="event-repeat" onPress={() => navigation.navigate('RecurringExpenses')} /> : null}
+            </>
           ),
           compact: true,
         }}
@@ -310,62 +213,22 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
               emptyCtaLabel={canCreate ? 'تسجيل مصروف' : undefined}
               onEmptyCta={canCreate ? () => navigation.navigate('ExpenseCreate') : undefined}
               keyExtractor={(item) => String(item.id)}
-              header={
-                <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm }}>
-                  <MetricBlock
-                    label="إجمالي المصروفات"
-                    value={summary.total}
-                    currency="ج.م"
-                    level="B"
-                    tone="negative"
-                    style={{ flex: 1, minWidth: 180 }}
-                  />
-                  <MetricBlock
-                    label="عدد المصروفات"
-                    value={numberText(summary.count)}
-                    level="B"
-                    style={{ flex: 1, minWidth: 140 }}
-                  />
-                </View>
-              }
               renderItem={({ item }) => {
                 const payment = expensePaymentTotals(item);
                 const status = statusPresentation(item.status);
-                const isCancelled = item.status === 'cancelled';
-                const hasRemaining = !isCancelled && payment.remaining > 0;
                 return (
                   <FinancialRow
-                    leading={(
-                      <View
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: radius.md,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: isCancelled ? c.softDanger : hasRemaining ? c.softWarning : c.softSuccess,
-                          borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: isCancelled ? c.softDangerBorder : hasRemaining ? c.softWarningBorder : c.softSuccessBorder,
-                        }}
-                      >
-                        <AppIcon
-                          name="receipt-long"
-                          size={18}
-                          color={isCancelled ? c.danger : hasRemaining ? c.warning : c.success}
-                        />
-                      </View>
-                    )}
-                    primary={item.category?.name ?? `مصروف \u2066#${item.id}\u2069`}
+                    primary={item.category?.name ?? `مصروف #${item.id}`}
                     secondary={item.description?.trim() || 'بدون وصف'}
                     meta={[
-                      item.expense_date ? calendarDateText(item.expense_date) : dateText(item.created_at ?? ''),
+                      dateText(item.expense_date ?? item.created_at ?? ''),
                       globalView ? item.branch?.name ?? 'مصروف عام' : null,
                       paymentSourceLabel(item),
                       payment.remaining > 0 ? `متبقي ${money(payment.remaining)}` : 'مسدد',
-                    ].filter(Boolean).join('\u200F · \u200F')}
+                    ].filter(Boolean).join(' · ')}
                     amount={item.amount}
                     currency="ج.م"
-                    amountTone={hasRemaining ? 'negative' : 'default'}
+                    amountTone={payment.remaining > 0 ? 'negative' : 'default'}
                     status={<AppBadge label={status.label} tone={status.tone} />}
                     selected={tablet && selectedId === item.id}
                     onPress={() => openExpense(item.id)}
@@ -399,9 +262,9 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
         filters={filters}
         categories={categories}
         branches={branches}
-        vaultOptions={vaultOptions}
-        shiftOptions={shiftOptions}
-        userOptions={userOptions}
+        vaults={vaultOptions}
+        shifts={shiftOptions}
+        users={userOptions}
         showBranch={globalView}
         onClose={() => setFilterOpen(false)}
         onApply={setFilters}

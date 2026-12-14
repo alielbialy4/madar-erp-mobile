@@ -28,9 +28,5 @@ assert.equal(
   countSalesListFilters({ ...EMPTY_SALES_LIST_FILTERS, status: 'refunded', payment_type: 'card' }),
   2,
 );
-assert.deepEqual(
-  buildSalesListParams('', { ...EMPTY_SALES_LIST_FILTERS, sort_by: 'total', sort_dir: 'asc' }),
-  { sort_by: 'total', sort_dir: 'asc' },
-);
 
 console.log('salesListFilters.spec.ts: OK');

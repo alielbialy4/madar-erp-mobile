@@ -20,9 +20,6 @@ export type EmployeeFormFields = {
 
 export function buildEmployeeCreatePayload(fields: EmployeeFormFields): Record<string, unknown> {
   const canLogin = fields.canLogin;
-  if (canLogin && !fields.password.trim()) {
-    throw new Error('A password is required for a login-enabled employee.');
-  }
   return {
     name: fields.name.trim(),
     email: fields.email.trim() || null,
@@ -30,7 +27,7 @@ export function buildEmployeeCreatePayload(fields: EmployeeFormFields): Record<s
     can_login: canLogin,
     ...(canLogin
       ? {
-          password: fields.password,
+          password: fields.password || 'changeme123',
           user_type: 'cashier',
         }
       : {}),

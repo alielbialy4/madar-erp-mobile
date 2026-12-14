@@ -1,321 +1,108 @@
 import React, { useCallback, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { AppIcon } from './AppIcon';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, ViewStyle } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { AppText } from './AppText';
-import { tu } from '@/i18n/tu';
 import { useColors } from '@/hooks/useColors';
-import { useSurface } from '@/providers/SurfaceContext';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { elevation } from '@/constants/elevation';
-import { motion } from '@/constants/motion';
-import { controlHeight, radius, spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { appWritingDirection } from '@/constants/layout';
-import { haptics } from '@/utils/haptics';
 
-export type ButtonVariant =
-  | 'primary'
-  | 'accent'
-  | 'secondary'
-  | 'danger'
-  | 'dangerGhost'
-  | 'ghost'
-  | 'outline'
-  | 'success';
-
-export type ButtonSize = 'sm' | 'default' | 'lg' | 'xl';
+type Variant = 'primary' | 'secondary' | 'danger' | 'dangerGhost' | 'ghost' | 'outline' | 'success';
+type Size = 'sm' | 'default' | 'lg' | 'xl';
 
 type Props = {
   title: string;
   onPress?: () => void;
   disabled?: boolean;
   loading?: boolean;
-  variant?: ButtonVariant;
-  size?: ButtonSize;
+  variant?: Variant;
+  size?: Size;
   style?: ViewStyle;
   fullWidth?: boolean;
   icon?: React.ReactNode;
-  trailingIcon?: React.ReactNode;
-  leftIcon?: string;
-  rightIcon?: string;
-  accessibilityLabel?: string;
-  /** Allow rapid consecutive taps (e.g. POS quantity incrementers); defaults to false to guard financial mutations */
-  allowRapidPress?: boolean;
 };
 
-/**
- * MADAR SIGNATURE Solid Button System
- * - Strong solid fills for Primary, Accent, Secondary, Destructive, and Success actions.
- * - Zero width/layout jump when transitioning into/out of `loading` state.
- * - Built-in rapid double-tap lock (`260ms`) to prevent accidental duplicate submissions.
- * - UI-thread Reanimated press response + Web-safe rate-limited haptics.
- */
-export function AppButton({
-  title,
-  onPress,
-  disabled,
-  loading,
-  variant = 'primary',
-  size = 'default',
-  style,
-  fullWidth,
-  icon,
-  trailingIcon,
-  leftIcon,
-  rightIcon,
-  accessibilityLabel,
-  allowRapidPress = false,
-}: Props) {
+export function AppButton({ title, onPress, disabled, loading, variant = 'primary', size = 'default', style, fullWidth, icon }: Props) {
   const c = useColors();
-  const s = useSurface();
-  const reducedMotion = useReducedMotion();
-  const scale = useSharedValue(1);
-  const lastPressAtRef = useRef(0);
+  const scale = useRef(new Animated.Value(1)).current;
   const isDisabled = Boolean(disabled || loading);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   const handlePressIn = useCallback(() => {
-    if (!isDisabled && !reducedMotion) {
-      scale.value = withTiming(motion.scale.buttonPress, { duration: motion.duration.instant });
+    if (!isDisabled) {
+      Animated.spring(scale, { toValue: 0.98, friction: 7, tension: 240, useNativeDriver: true }).start();
     }
-  }, [isDisabled, reducedMotion, scale]);
+  }, [isDisabled, scale]);
 
   const handlePressOut = useCallback(() => {
-    if (!reducedMotion) {
-      scale.value = withSpring(1, motion.reanimatedSpring.tactile);
-    } else {
-      scale.value = 1;
-    }
-  }, [reducedMotion, scale]);
+    Animated.spring(scale, { toValue: 1, friction: 7, tension: 180, useNativeDriver: true }).start();
+  }, [scale]);
 
   const handlePress = useCallback(() => {
-    if (isDisabled || !onPress) return;
-    if (!allowRapidPress) {
-      const now = Date.now();
-      if (now - lastPressAtRef.current < 260) return;
-      lastPressAtRef.current = now;
+    if (isDisabled) return;
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
-    if (variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'success') {
-      haptics.confirm();
-    } else {
-      haptics.selection();
-    }
-    onPress();
-  }, [allowRapidPress, isDisabled, onPress, variant]);
+    onPress?.();
+  }, [isDisabled, onPress]);
 
-  const isSolidVariant =
-    variant === 'primary' ||
-    variant === 'accent' ||
-    variant === 'danger' ||
-    variant === 'success' ||
-    variant === 'secondary';
-
-  const backgroundColor =
-    disabled && !loading
-      ? variant === 'ghost' || variant === 'dangerGhost'
-        ? 'transparent'
-        : s.isDark
-          ? c.surfaceNavyElevated
-          : c.disabledBg
-      : loading && isSolidVariant
-        ? variant === 'danger'
-          ? c.solidDanger
-          : variant === 'success'
-            ? c.solidSuccess
-            : variant === 'secondary'
-              ? s.actionSecondaryBg
-              : c.primary
-        : variant === 'primary' || variant === 'accent'
-          ? c.primary
-          : variant === 'danger'
-            ? c.solidDanger
-            : variant === 'success'
-              ? c.solidSuccess
-              : variant === 'secondary'
-                ? s.actionSecondaryBg
-                : variant === 'outline'
-                  ? s.isDark
-                    ? s.actionSecondaryBg
-                    : c.surfaceElevated
-                  : variant === 'dangerGhost'
-                    ? s.softDangerBg
-                    : 'transparent';
-
-  const pressedBackgroundColor =
-    variant === 'primary' || variant === 'accent'
-      ? c.primaryPressed
-      : variant === 'secondary'
-        ? s.actionSecondaryPressed
-        : variant === 'outline'
-          ? s.pressedBg
-          : variant === 'ghost'
-            ? s.isDark
-              ? c.surfaceNavyElevated
-              : c.softPrimary
-            : variant === 'dangerGhost'
-              ? s.softDangerBg
-              : backgroundColor;
-
-  const foregroundColor =
-    disabled && !loading
-      ? s.isDark
-        ? c.surfaceNavyMutedFg
-        : c.disabledFg
-      : variant === 'primary' || variant === 'accent' || variant === 'danger' || variant === 'success'
-        ? c.primaryForeground
+  const backgroundColor = variant === 'primary'
+    ? c.primary
+    : variant === 'danger'
+      ? c.danger
+      : variant === 'success'
+        ? c.success
         : variant === 'secondary'
-          ? s.actionSecondaryFg
-          : variant === 'dangerGhost'
-            ? s.danger
-            : variant === 'ghost'
-              ? s.iconAccent
-              : s.text;
-
-  const borderColor =
-    disabled && !loading && variant !== 'ghost'
-      ? s.divider
-      : variant === 'outline'
-        ? s.isDark
-          ? s.actionSecondaryBorder
-          : c.borderStrong
-        : variant === 'secondary' && s.isDark
-          ? s.actionSecondaryBorder
-          : variant === 'dangerGhost'
-            ? s.softDangerBorder
+          ? c.signatureNavy
+          : variant === 'outline'
+            ? c.surface
             : 'transparent';
 
-  const hasShadow =
-    !isDisabled &&
-    (variant === 'primary' ||
-      variant === 'accent' ||
-      variant === 'danger' ||
-      variant === 'success' ||
-      variant === 'outline');
+  const foregroundColor = variant === 'primary'
+    ? c.primaryForeground
+    : variant === 'danger' || variant === 'success' || variant === 'secondary'
+      ? c.onPrimary
+      : variant === 'dangerGhost'
+        ? c.danger
+        : variant === 'ghost'
+          ? c.primary
+          : c.text;
 
-  const minHeight =
-    size === 'sm'
-      ? controlHeight.buttonSm
-      : size === 'lg'
-        ? controlHeight.buttonLg
-        : size === 'xl'
-          ? controlHeight.buttonXl
-          : controlHeight.button;
-
-  const horizontalPadding =
-    size === 'sm'
-      ? spacing.md + 2
-      : size === 'lg'
-        ? spacing.xl
-        : size === 'xl'
-          ? spacing.xxl
-          : spacing.lg + 2;
-
-  const titleSize =
-    size === 'sm'
-      ? typography.controlLabel
-      : size === 'xl'
-        ? typography.sectionTitle
-        : typography.buttonLabel;
-
-  const flatStyle = StyleSheet.flatten(style);
-  const outerLayoutStyle: ViewStyle | undefined = flatStyle
-    ? {
-        ...(flatStyle.flex !== undefined
-          ? flatStyle.flex === 0
-            ? { flexGrow: 0, flexShrink: 0 }
-            : { flex: flatStyle.flex }
-          : {}),
-        ...(flatStyle.flexGrow !== undefined ? { flexGrow: flatStyle.flexGrow } : {}),
-        ...(flatStyle.flexShrink !== undefined ? { flexShrink: flatStyle.flexShrink } : {}),
-        ...(flatStyle.flexBasis !== undefined ? { flexBasis: flatStyle.flexBasis } : {}),
-        ...(flatStyle.width !== undefined ? { width: flatStyle.width } : {}),
-        ...(flatStyle.minWidth !== undefined ? { minWidth: flatStyle.minWidth } : {}),
-        ...(flatStyle.maxWidth !== undefined ? { maxWidth: flatStyle.maxWidth } : {}),
-        ...(flatStyle.alignSelf !== undefined ? { alignSelf: flatStyle.alignSelf } : {}),
-        ...(flatStyle.margin !== undefined ? { margin: flatStyle.margin } : {}),
-        ...(flatStyle.marginTop !== undefined ? { marginTop: flatStyle.marginTop } : {}),
-        ...(flatStyle.marginBottom !== undefined ? { marginBottom: flatStyle.marginBottom } : {}),
-        ...(flatStyle.marginLeft !== undefined ? { marginLeft: flatStyle.marginLeft } : {}),
-        ...(flatStyle.marginRight !== undefined ? { marginRight: flatStyle.marginRight } : {}),
-        ...(flatStyle.marginStart !== undefined ? { marginStart: flatStyle.marginStart } : {}),
-        ...(flatStyle.marginEnd !== undefined ? { marginEnd: flatStyle.marginEnd } : {}),
-        ...(flatStyle.marginHorizontal !== undefined ? { marginHorizontal: flatStyle.marginHorizontal } : {}),
-        ...(flatStyle.marginVertical !== undefined ? { marginVertical: flatStyle.marginVertical } : {}),
-      }
-    : undefined;
-  const shouldFillWrapperWidth = Boolean(
-    fullWidth ||
-      (typeof flatStyle?.flex === 'number' && flatStyle.flex > 0) ||
-      (typeof flatStyle?.flexGrow === 'number' && flatStyle.flexGrow > 0) ||
-      flatStyle?.width !== undefined,
-  );
-  const innerVisualStyle: ViewStyle | undefined = flatStyle
-    ? (() => {
-        const {
-          flex: _flex,
-          flexGrow: _fg,
-          flexShrink: _fs,
-          flexBasis: _fb,
-          width: _w,
-          alignSelf: _as,
-          margin: _m,
-          marginTop: _mt,
-          marginBottom: _mb,
-          marginLeft: _ml,
-          marginRight: _mr,
-          marginStart: _ms,
-          marginEnd: _me,
-          marginHorizontal: _mh,
-          marginVertical: _mv,
-          ...rest
-        } = flatStyle;
-        return rest;
-      })()
-    : undefined;
+  const borderColor = variant === 'outline' ? c.border : variant === 'secondary' ? c.elevatedNavy : 'transparent';
+  const minHeight = size === 'sm' ? 40 : size === 'lg' ? 48 : size === 'xl' ? 52 : 48;
+  const horizontalPadding = size === 'sm' ? spacing.md : size === 'lg' ? spacing.xxl : size === 'xl' ? spacing.xxxl : spacing.lg;
+  const titleSize = size === 'sm' ? typography.label : size === 'xl' ? typography.cardTitle : typography.body;
 
   return (
-    <Animated.View style={[animatedStyle, fullWidth && styles.fullWidth, outerLayoutStyle]}>
+    <Animated.View style={[{ transform: [{ scale }], minWidth: 0, flexShrink: 1 }, fullWidth && styles.fullWidth, style?.flex !== undefined && { flex: style.flex }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={tu(accessibilityLabel ?? title)}
-        accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
         disabled={isDisabled}
-        hitSlop={size === 'sm' ? 5 : 0}
+        accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
         onPress={isDisabled ? undefined : handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         style={({ pressed }) => [
           styles.button,
-          hasShadow ? elevation(c, 'sm') : undefined,
           {
             minHeight,
             paddingHorizontal: horizontalPadding,
-            backgroundColor: pressed && !isDisabled ? pressedBackgroundColor : backgroundColor,
+            backgroundColor,
             borderColor,
-            borderWidth: borderColor === 'transparent' ? 0 : 1,
-            opacity: pressed && !isDisabled ? 0.94 : 1,
+            opacity: isDisabled ? 0.48 : pressed ? 0.84 : 1,
           },
-          shouldFillWrapperWidth && styles.fullWidth,
-          innerVisualStyle,
+          fullWidth && styles.fullWidth,
+          style,
         ]}
       >
-        <View style={[styles.contentRow, loading && styles.contentHidden]}>
-          {icon ?? (leftIcon ? <AppIcon name={leftIcon} size={size === 'sm' ? 15 : 17} color={foregroundColor} /> : null)}
-          <AppText style={[styles.label, { color: foregroundColor, fontSize: titleSize }]} numberOfLines={1}>
-            {title}
-          </AppText>
-          {trailingIcon ?? (rightIcon ? <AppIcon name={rightIcon} size={size === 'sm' ? 15 : 17} color={foregroundColor} /> : null)}
-        </View>
         {loading ? (
-          <View style={styles.loaderOverlay} pointerEvents="none">
-            <ActivityIndicator size="small" color={foregroundColor} />
-          </View>
-        ) : null}
+          <ActivityIndicator size="small" color={foregroundColor} />
+        ) : (
+          <>
+            {icon}
+            <AppText style={[styles.label, { color: foregroundColor, fontSize: titleSize }]}>{title}</AppText>
+          </>
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -327,25 +114,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    position: 'relative',
-  },
-  contentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.sm,
-  },
-  contentHidden: {
-    opacity: 0,
-  },
-  loaderOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   fullWidth: { width: '100%' },
   label: {

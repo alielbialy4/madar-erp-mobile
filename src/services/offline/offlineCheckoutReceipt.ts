@@ -37,5 +37,6 @@ export function buildReceiptPayloadFromOrder(
     notes: order.payload.notes ?? null,
     isOffline: true,
     localOrderId: order.local_order_id,
+    printSequence: order.payload.print_sequence ?? null,
   });
 }

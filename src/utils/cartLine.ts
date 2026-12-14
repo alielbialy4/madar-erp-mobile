@@ -7,15 +7,16 @@ export type CartLine = {
   unit_price: number;
   discount: number;
   unit_id?: number | null;
-  unit_name?: string | null;
-  unit_factor?: number | null;
   variant_id?: string | null;
   variant_name?: string | null;
   notes?: string;
   selected_options?: CartLineSelectedOption[];
-  channel_price_token?: string | null;
-  channel_pricing_version?: number | null;
-  pricing_channel_id?: string | null;
+  /** Kitchen routing snapshot (web CartLine kitchen_* fields). */
+  kitchen_route_type?: 'screen' | 'printer' | 'none' | null;
+  kitchen_printer_id?: string | null;
+  kitchen_station_id?: string | null;
+  kitchen_printed_quantity?: number;
+  kitchen_print_last_at?: string | null;
 };
 
 function selectedOptionsSignature(opts?: CartLineSelectedOption[]): string {

@@ -140,10 +140,10 @@ export function normalizeRecipesForSave(
   inventoryMode: InventoryMode,
   rawMaterialMode: boolean,
   active: boolean,
-  productRole?: ProductRole,
 ): { rows: ProductRecipeInput[]; error: string | null } {
-  const allowsRecipe = (!rawMaterialMode && inventoryMode === 'recipe_product') || productRole === 'semi_finished';
-  if (!allowsRecipe) return { rows: [], error: null };
+  if (rawMaterialMode || (inventoryMode !== 'recipe_product' && inventoryMode !== 'stock_product')) {
+    return { rows: [], error: null };
+  }
   const rows: ProductRecipeInput[] = [];
   const seen = new Set<string>();
   for (const row of recipes) {
@@ -169,7 +169,11 @@ export function normalizeRecipesForSave(
       is_active: row.is_active !== false,
     });
   }
-  if (!rawMaterialMode && inventoryMode === 'recipe_product' && active && !rows.some((row) => row.is_active !== false && row.modifier_option_id == null)) {
+  if (
+    inventoryMode === 'recipe_product' &&
+    active &&
+    !rows.some((row) => row.is_active !== false && row.modifier_option_id == null)
+  ) {
     return { rows: [], error: 'يجب إضافة مكون أساسي واحد على الأقل للمنتج بوصفة' };
   }
   return { rows, error: null };
@@ -184,8 +188,8 @@ export function validateOptionGroups(groups: ProductOptionGroupInput[]): string 
     if (g.pricing_type === 'group_price' && (g.group_price == null || Number(g.group_price) < 0)) {
       return 'سعر المجموعة مطلوب عند اختيار تسعير موحّد';
     }
-    if (g.is_required && (g.min_selections ?? 1) < 1) {
-      return 'المجموعات الإلزامية تحتاج حداً أدنى 1';
+    if (g.is_required && g.selection_type === 'multiple' && (g.min_selections ?? 1) < 1) {
+      return 'المجموعات الإلزامية المتعددة تحتاج حداً أدنى 1';
     }
     if (g.price_behavior === 'defines_base_price') {
       if (g.is_active === false || !g.is_required || g.selection_type !== 'single' || g.pricing_type !== 'per_option') {
@@ -244,17 +248,12 @@ export function expiryDaysText(days: number | null): string {
 
 export function estimateRecipeRowCost(row: ProductRecipeInput): number {
   if (!row.ingredient_product_id || Number(row.quantity) <= 0) return 0;
-  const parsedAvg = Number(parseApiMoneyFirst(row.ingredient_product?.avg_cost) ?? 0);
-  const parsedCost = Number(parseApiMoneyFirst(row.ingredient_product?.cost_price) ?? 0);
-  const baseUnitCost = Number.isFinite(parsedAvg) && parsedAvg > 0 ? parsedAvg : Number.isFinite(parsedCost) ? parsedCost : 0;
-  const matchedUnit =
-    row.unit ??
-    row.ingredient_product?.units?.find((u) => Number(u.id) === Number(row.unit_id));
-  const factor = Number(matchedUnit?.factor_to_base ?? 1);
-  const safeFactor = Number.isFinite(factor) && factor > 0 ? factor : 1;
+  const unitCost = Number(
+    parseApiMoneyFirst(row.ingredient_product?.avg_cost ?? row.ingredient_product?.cost_price) ?? 0,
+  );
   const waste = Number(row.waste_percentage ?? 0);
-  const effectiveQty = Number(row.quantity) * (1 + waste / 100) * safeFactor;
-  return baseUnitCost * effectiveQty;
+  const qty = Number(row.quantity) * (1 + waste / 100);
+  return unitCost * qty;
 }
 
 export function estimateTotalRecipeCost(recipes: ProductRecipeInput[]): number | null {

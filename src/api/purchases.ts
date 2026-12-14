@@ -7,15 +7,12 @@ export type PurchasePayload = {
   purchase_date: string;
   items: { product_id: number; quantity: number; cost_price: number; unit_id?: number; production_date?: string; expiry_date?: string; batch_number?: string; variant_id?: string | null }[];
   subtotal: number;
-  total: number;
+  total?: number;
   tax?: number;
   discount?: number;
   paid: number;
   financial_account_id?: string | null;
-  payment_branch_id?: string | null;
-  pos_register_id?: string;
-  register_session_id?: string;
-  notes?: string | null;
+  notes?: string;
   warehouse_id?: string | null;
   branch_id?: string | null;
   invoice_number?: string | null;
@@ -27,13 +24,7 @@ export const purchasesAPI = {
   create: (data: PurchasePayload) => post('/purchases', data),
   update: (id: number, data: Partial<PurchasePayload>) => put(`/purchases/${id}`, data),
   delete: (id: number) => del(`/purchases/${id}`),
-  getTimeline: (purchaseId: number) => get<{ purchase_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/purchases/${purchaseId}/timeline`),
   getPayments: (purchaseId: number) => get(`/purchases/${purchaseId}/payments`),
-  reverseLegacyPayment: (
-    purchaseId: number,
-    paymentId: number | string,
-    payload: { reason: string; client_uuid?: string },
-  ) => post(`/purchases/${purchaseId}/payments/${paymentId}/reverse`, payload),
   addPayment: (purchaseId: number, payload: {
     client_uuid?: string;
     amount: number;
@@ -42,9 +33,6 @@ export const purchasesAPI = {
     vault_id?: string;
     payment_method?: string;
     payment_branch_id?: string;
-    pos_register_id?: string;
-    register_session_id?: string;
-    reference_no?: string;
     notes?: string;
   }) =>
     post(`/purchases/${purchaseId}/payments`, payload),

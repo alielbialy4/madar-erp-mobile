@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet } from '@/components/layout/AppBottomSheet';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText } from '@/components/ui/AppText';
 import { useToast } from '@/components/feedback';
 import { FailedPosOrdersSheet } from './FailedPosOrdersSheet';
@@ -37,7 +37,7 @@ function MenuRow({
   tone,
 }: {
   label: string;
-  icon: string;
+  icon: keyof typeof MaterialIcons.glyphMap;
   onPress: () => void;
   disabled?: boolean;
   badge?: number;
@@ -57,12 +57,12 @@ function MenuRow({
         },
       ]}
     >
-      <AppIcon name={icon} size={18} color={color} />
+      <MaterialIcons name={icon} size={18} color={color} />
       <AppText style={[styles.menuLabel, { color }]} numberOfLines={1}>
         {label}
       </AppText>
       {badge && badge > 0 ? (
-        <AppText numeric style={[styles.menuBadge, { color: c.warning }]}>{badge > 99 ? '99+' : badge}</AppText>
+        <AppText style={[styles.menuBadge, { color: c.warning }]}>{badge > 99 ? '99+' : badge}</AppText>
       ) : null}
     </Pressable>
   );
@@ -122,137 +122,107 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
 
   const openMenu = () => setMenuOpen(true);
 
-  const syncIcon = attention.hasFailuresOrConflicts ? 'warning-amber' : 'sync';
+  const syncIcon: keyof typeof MaterialIcons.glyphMap = attention.hasFailuresOrConflicts
+    ? 'warning-amber'
+    : 'sync';
 
   return (
     <>
-      {compact && !showLabels ? (
-        <Pressable
-          onPress={openMenu}
-          onLongPress={() => void handleSync()}
-          accessibilityRole="button"
-          accessibilityLabel={t('header.syncMenuAriaLabel')}
-          style={({ pressed }) => [
-            styles.compactSyncButton,
-            {
-              backgroundColor: pressed ? c.surfaceHeaderControlPressed : c.surfaceHeaderControlBg,
-              borderColor: attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderBorder,
-            },
-          ]}
-        >
-          {syncing ? (
-            <ActivityIndicator size="small" color={c.surfaceHeaderFg} />
-          ) : (
-            <AppIcon
-              name={syncIcon}
-              size={17}
-              color={attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderFg}
-            />
-          )}
-          <View
-            style={[
-              styles.compactCornerDot,
-              {
-                backgroundColor: isOnline ? c.onDarkSuccess : c.onDarkDanger,
-                borderColor: c.surfaceHeader,
-              },
-            ]}
-          />
-          {attention.attentionCount > 0 ? (
-            <View style={[styles.compactCountBadge, { backgroundColor: c.solidWarning }]}>
-              <AppText numeric style={[styles.compactCountText, { color: c.primaryForeground }]}>
-                {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
-              </AppText>
-            </View>
-          ) : null}
-        </Pressable>
-      ) : (
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.borderSubtle,
+          },
+          elevation(c, 'sm'),
+        ]}
+      >
         <View
           style={[
-            styles.card,
-            {
-              backgroundColor: c.surfaceHeaderControlBg,
-              borderColor: c.surfaceHeaderBorder,
-            },
-            elevation(c, 'sm'),
+            styles.status,
+            { backgroundColor: isOnline ? '#15803D' : c.danger },
           ]}
         >
-          <View style={styles.status}>
-            <View style={[styles.dot, { backgroundColor: isOnline ? c.onDarkSuccess : c.onDarkDanger }]} />
-            {!compact ? (
-              <AppText
-                style={[styles.statusLabel, { color: isOnline ? c.onDarkSuccess : c.onDarkDanger }]}
-                numberOfLines={1}
-              >
-                {isOnline ? t('header.online') : t('header.offline')}
-              </AppText>
-            ) : null}
-          </View>
-          <View style={[styles.divider, { backgroundColor: c.surfaceHeaderBorder }]} />
+          <View style={[styles.dot, { backgroundColor: 'rgba(255,255,255,0.9)' }]} />
+          <MaterialIcons
+            name={isOnline ? 'wifi' : 'wifi-off'}
+            size={13}
+            color="#FFFFFF"
+          />
+          {!compact ? (
+            <AppText
+              style={[styles.statusLabel, { color: '#FFFFFF' }]}
+              numberOfLines={1}
+            >
+              {isOnline ? t('header.online') : t('header.offline')}
+            </AppText>
+          ) : null}
+        </View>
+        <View style={[styles.divider, { backgroundColor: c.borderSubtle }]} />
 
-          {showLabels ? (
-            <>
-              <Pressable
-                onPress={() => void handleSync()}
-                disabled={syncing || !isOnline}
-                accessibilityRole="button"
-                accessibilityLabel={t('header.syncNow')}
-                style={({ pressed }) => [styles.syncBtn, pressed && { opacity: 0.75 }]}
-              >
-                {syncing ? (
-                  <ActivityIndicator size="small" color={c.surfaceHeaderMuted} />
-                ) : (
-                  <AppIcon
-                    name={syncIcon}
-                    size={17}
-                    color={attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderFg}
-                  />
-                )}
-                <AppText style={[styles.syncLabel, { color: c.surfaceHeaderFg }]} numberOfLines={1}>
-                  {syncing ? '…' : t('header.syncNow')}
-                </AppText>
-                {attention.attentionCount > 0 ? (
-                  <AppText numeric style={[styles.count, { color: c.onDarkWarning }]}>
-                    {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
-                  </AppText>
-                ) : null}
-              </Pressable>
-              <View style={[styles.divider, { backgroundColor: c.surfaceHeaderBorder }]} />
-              <Pressable
-                onPress={openMenu}
-                accessibilityRole="button"
-                accessibilityLabel={t('header.syncMenuAriaLabel')}
-                style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: c.surfaceHeaderControlPressed }]}
-              >
-                <AppIcon name="expand-more" size={15} color={c.surfaceHeaderMuted} />
-              </Pressable>
-            </>
-          ) : (
+        {showLabels ? (
+          <>
             <Pressable
-              onPress={openMenu}
-              onLongPress={() => void handleSync()}
+              onPress={() => void handleSync()}
+              disabled={syncing || !isOnline}
               accessibilityRole="button"
-              accessibilityLabel={t('header.syncMenuAriaLabel')}
+              accessibilityLabel={t('header.syncNow')}
               style={({ pressed }) => [styles.syncBtn, pressed && { opacity: 0.75 }]}
             >
               {syncing ? (
-                <ActivityIndicator size="small" color={c.surfaceHeaderMuted} />
+                <ActivityIndicator size="small" color={c.textMuted} />
               ) : (
-                <AppIcon
+                <MaterialIcons
                   name={syncIcon}
-                  size={17}
-                  color={attention.hasFailuresOrConflicts ? c.onDarkWarning : c.surfaceHeaderFg}
+                  size={18}
+                  color={attention.hasFailuresOrConflicts ? c.warning : c.text}
                 />
               )}
+              <AppText style={[styles.syncLabel, { color: c.text }]} numberOfLines={1}>
+                {syncing ? '…' : t('header.syncNow')}
+              </AppText>
               {attention.attentionCount > 0 ? (
-                <AppText numeric style={[styles.count, { color: c.onDarkWarning }]}>
+                <AppText style={[styles.count, { color: c.warning }]}>
                   {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
                 </AppText>
               ) : null}
             </Pressable>
-          )}
-        </View>
-      )}
+            <View style={[styles.divider, { backgroundColor: c.borderSubtle }]} />
+            <Pressable
+              onPress={openMenu}
+              accessibilityRole="button"
+              accessibilityLabel={t('header.syncMenuAriaLabel')}
+              style={({ pressed }) => [styles.menuBtn, pressed && { backgroundColor: c.surfaceMuted }]}
+            >
+              <MaterialIcons name="expand-more" size={18} color={c.textMuted} />
+            </Pressable>
+          </>
+        ) : (
+          <Pressable
+            onPress={openMenu}
+            onLongPress={() => void handleSync()}
+            accessibilityRole="button"
+            accessibilityLabel={t('header.syncMenuAriaLabel')}
+            style={({ pressed }) => [styles.syncBtn, pressed && { opacity: 0.75 }]}
+          >
+            {syncing ? (
+              <ActivityIndicator size="small" color={c.textMuted} />
+            ) : (
+              <MaterialIcons
+                name={syncIcon}
+                size={18}
+                color={attention.hasFailuresOrConflicts ? c.warning : c.text}
+              />
+            )}
+            {attention.attentionCount > 0 ? (
+              <AppText style={[styles.count, { color: c.warning }]}>
+                {attention.attentionCount > 9 ? '9+' : attention.attentionCount}
+              </AppText>
+            ) : null}
+          </Pressable>
+        )}
+      </View>
 
       <AppBottomSheet
         visible={menuOpen}
@@ -333,41 +303,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     flexShrink: 0,
-  },
-  compactSyncButton: {
-    width: HEADER_CHROME.iconOnlySize,
-    height: HEADER_CHROME.iconOnlySize,
-    borderRadius: HEADER_CHROME.actionRadius,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    position: 'relative',
-  },
-  compactCornerDot: {
-    position: 'absolute',
-    bottom: 4,
-    right: 4,
-    width: 8,
-    height: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-  },
-  compactCountBadge: {
-    position: 'absolute',
-    top: -3,
-    right: -3,
-    minWidth: 15,
-    height: 15,
-    borderRadius: radius.pill,
-    paddingHorizontal: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compactCountText: {
-    fontFamily: fonts.bold,
-    fontSize: 9,
-    lineHeight: 11,
   },
   status: {
     ...flexRow,

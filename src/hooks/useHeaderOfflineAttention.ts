@@ -86,15 +86,16 @@ export function useHeaderOfflineAttention(): HeaderOfflineAttention {
 
       const next: AttentionSnapshot = {
         pendingPosOrders: pos.pending,
-        failedPosOrders: pos.failed,
+        failedPosOrders: pos.failed + pos.quarantined,
         pendingMutations,
         failedMutations,
         mutationConflicts,
         pendingTableOps: table.pending,
         failedTableOps: table.failed,
-        attentionCount,
+        attentionCount: attentionCount + pos.quarantined,
         otherOpsAttention,
-        hasFailuresOrConflicts: pos.failed > 0 || failedMutations > 0 || table.failed > 0 || mutationConflicts > 0,
+        hasFailuresOrConflicts:
+          pos.failed > 0 || pos.quarantined > 0 || failedMutations > 0 || table.failed > 0 || mutationConflicts > 0,
         lastSuccessAt: typeof lastSuccessAt === 'string' ? lastSuccessAt : null,
       };
 

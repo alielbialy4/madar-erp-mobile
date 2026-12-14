@@ -2,27 +2,16 @@ import { create } from 'zustand';
 import type { AuthSession, User } from '@/types/api';
 import { authAPI } from '@/api/auth';
 import { tenantAPI } from '@/api/tenant';
-import { setUnauthorizedHandler } from '@/api/client';
-import { storageKeys, withStorageTransaction } from '@/services/storage';
+import { cancelPendingPermissionRefresh, setUnauthorizedHandler } from '@/api/client';
+import { secureGet, secureSet, storageKeys, storageSet } from '@/services/storage';
 import { clearLocalSessionData } from '@/services/session/clearLocalSessionData';
-import { activateSessionCredentials, beginSessionTransition, getSessionGeneration } from '@/services/session/generation';
+import { setActiveOfflineOwner } from '@/services/offline/offlineOwnership';
 import { normalizeApiError } from '@/utils/errors';
-import { setAppTimezone } from '@/utils/format';
 import { useBranchStore } from './branchStore';
 import { useThemeStore } from './themeStore';
 
-function syncTenantTimezone(payload?: unknown, user?: User | null): void {
-  const rec = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
-  const tenantObj =
-    (rec?.tenant && typeof rec.tenant === 'object' ? (rec.tenant as Record<string, unknown>) : null) ??
-    ((user as unknown as { tenant?: Record<string, unknown> } | null)?.tenant ?? null);
-  const tz = typeof tenantObj?.timezone === 'string' ? tenantObj.timezone.trim() : '';
-  if (tz) setAppTimezone(tz);
-}
-
 type LoginInput = {
-  email?: string;
-  phone?: string;
+  email: string;
   password: string;
   tenant_slug?: string;
 };
@@ -36,78 +25,22 @@ type AuthState = {
   error: string | null;
   bootstrap: () => Promise<void>;
   login: (input: LoginInput) => Promise<boolean>;
-  refreshMe: (options?: { skipBranchBootstrap?: boolean }) => Promise<void>;
+  refreshMe: () => Promise<void>;
   logout: () => Promise<void>;
-  clearLocalSession: (expectedGeneration?: number) => Promise<void>;
+  clearLocalSession: () => Promise<void>;
 };
 
-async function persistSession(
-  session: AuthSession,
-  expectedEpoch: number,
-  options: { clearCredentialOnFailure?: boolean } = {},
-): Promise<boolean> {
-  return withStorageTransaction(async (storage) => {
-    if (expectedEpoch !== getSessionGeneration()) return false;
-    try {
-      // Commit the credential last so a partial metadata write can never create a restorable login.
-      await storage.set(storageKeys.cachedUser, session.user);
-      if (session.tenant_slug) await storage.set(storageKeys.tenantSlug, session.tenant_slug);
-      else await storage.delete(storageKeys.tenantSlug);
-      if (expectedEpoch !== getSessionGeneration()) return false;
-      if (options.clearCredentialOnFailure) await storage.set(storageKeys.authSessionInvalidated, true);
-      await storage.secureSet(storageKeys.authSession, session);
-      if (expectedEpoch !== getSessionGeneration()) {
-        await storage.secureDelete(storageKeys.authSession);
-        return false;
-      }
-      if (options.clearCredentialOnFailure) {
-        await storage.delete(storageKeys.authSessionInvalidated);
-        if (expectedEpoch !== getSessionGeneration()) {
-          await storage.set(storageKeys.authSessionInvalidated, true);
-          await storage.secureDelete(storageKeys.authSession);
-          return false;
-        }
-      }
-      return true;
-    } catch (error) {
-      // A login starts from a cleared session. Remove any token written by this transaction
-      // before allowing a later bootstrap to see it; keep the original storage error visible.
-      if (options.clearCredentialOnFailure) {
-        try {
-          await storage.set(storageKeys.authSessionInvalidated, true);
-        } catch {
-          // Continue attempting secure credential removal even if the tombstone store is unavailable.
-        }
-        try {
-          await storage.secureDelete(storageKeys.authSession);
-        } catch {
-          // The caller still fails closed in memory; cleanup errors must not mask the root cause.
-        }
-      }
-      throw error;
-    }
-  });
+async function persistSession(session: AuthSession): Promise<void> {
+  await secureSet(storageKeys.authSession, session);
+  await storageSet(storageKeys.cachedUser, session.user);
+  if (session.tenant_slug) {
+    await storageSet(storageKeys.tenantSlug, session.tenant_slug);
+  }
 }
 
-function canReadTenantTheme(user?: { is_super_admin?: boolean; roles?: unknown[] } | null): boolean {
-  if (!user) return false;
-  if (user.is_super_admin) return true;
-  if (!Array.isArray(user.roles)) return false;
-  return user.roles.some((r) => {
-    const name = typeof r === 'string' ? r : (r as { name?: string } | null)?.name ?? '';
-    const lower = String(name).toLowerCase().trim();
-    return lower === 'owner' || lower === 'super admin' || lower === 'super_admin';
-  });
-}
-
-async function refreshTenantThemeColor(
-  expectedGeneration: number,
-  user?: { is_super_admin?: boolean; roles?: unknown[] } | null,
-): Promise<void> {
-  if (!canReadTenantTheme(user)) return;
+async function refreshTenantThemeColor(): Promise<void> {
   try {
     const response = await tenantAPI.getTheme();
-    if (expectedGeneration !== getSessionGeneration()) return;
     const primary = String((response.data as { primary_hex?: string | null } | undefined)?.primary_hex ?? '').trim();
     if (/^#([0-9a-fA-F]{6})$/.test(primary)) {
       useThemeStore.getState().setPrimaryHex(primary);
@@ -117,9 +50,13 @@ async function refreshTenantThemeColor(
   }
 }
 
+setActiveOfflineOwner(null);
+
+let clearSessionInFlight: Promise<void> | null = null;
+
 export const useAuthStore = create<AuthState>((set, get) => {
-  setUnauthorizedHandler(async (snapshot) => {
-    await get().clearLocalSession(snapshot?.sessionGeneration);
+  setUnauthorizedHandler(async () => {
+    await get().clearLocalSession();
   });
 
   return {
@@ -131,134 +68,106 @@ export const useAuthStore = create<AuthState>((set, get) => {
     error: null,
 
     bootstrap: async () => {
-      const epoch = beginSessionTransition();
-      set({ bootstrapping: true, token: null, user: null, tenantSlug: null });
-      let session: AuthSession | null;
-      try {
-        session = await withStorageTransaction(async (storage) => {
-          const invalidated = await storage.get<boolean>(storageKeys.authSessionInvalidated);
-          if (invalidated) {
-            await storage.secureDelete(storageKeys.authSession);
-            await storage.delete(storageKeys.authSessionInvalidated);
-            return null;
-          }
-          return storage.secureGet<AuthSession>(storageKeys.authSession);
-        });
-      } catch {
-        if (epoch === getSessionGeneration()) set({ bootstrapping: false });
-        return;
-      }
-      if (epoch !== getSessionGeneration()) return;
+      set({ bootstrapping: true });
+      const session = await secureGet<AuthSession>(storageKeys.authSession);
       if (!session?.token) {
         set({ bootstrapping: false, token: null, user: null });
         return;
       }
-      if (!activateSessionCredentials(epoch)) return;
-      syncTenantTimezone(undefined, session.user);
       set({ token: session.token, user: session.user, tenantSlug: session.tenant_slug ?? null });
       await useBranchStore.getState().bootstrap(session.user);
-      if (epoch !== getSessionGeneration()) return;
-      void refreshTenantThemeColor(epoch, session.user);
+      void refreshTenantThemeColor();
       try {
         await get().refreshMe();
       } catch {
-        if (epoch === getSessionGeneration()) {
-          set({ bootstrapping: false });
-        }
+        set({ bootstrapping: false });
       }
     },
 
-    login: async ({ email, phone, password, tenant_slug }) => {
-      const epoch = beginSessionTransition();
-      set({ token: null, user: null, tenantSlug: null, loading: true, error: null });
+    login: async ({ email, password, tenant_slug }) => {
+      set({ loading: true, error: null });
       try {
-        await clearLocalSessionData(epoch);
-        if (epoch !== getSessionGeneration()) return false;
+        await clearLocalSessionData();
+        set({ token: null, user: null, tenantSlug: null });
         const slug = tenant_slug?.trim();
-        await withStorageTransaction(async (storage) => {
-          if (epoch !== getSessionGeneration()) return;
-          if (slug) await storage.set(storageKeys.tenantSlug, slug);
-          else await storage.delete(storageKeys.tenantSlug);
-        });
-        if (epoch !== getSessionGeneration()) return false;
-        const cleanEmail = email?.trim();
-        const cleanPhone = phone?.trim();
+        if (slug) await storageSet(storageKeys.tenantSlug, slug);
+        const cleanEmail = email.trim();
         const response = await authAPI.login(
           {
-            ...(cleanEmail ? { email: cleanEmail } : {}),
-            ...(cleanPhone ? { phone: cleanPhone } : {}),
+            email: cleanEmail,
             password,
           },
           slug ? { 'X-Tenant-Slug': slug } : undefined,
         );
-        if (epoch !== getSessionGeneration()) return false;
         const token = response.data?.token;
         const user = response.data?.user;
         if (!token || !user) throw new Error(response.message || 'تعذر تسجيل الدخول');
         const session: AuthSession = { token, user, tenant_slug: slug || undefined };
-        const persisted = await persistSession(session, epoch, { clearCredentialOnFailure: true });
-        if (!persisted || !activateSessionCredentials(epoch) || epoch !== getSessionGeneration()) return false;
-        syncTenantTimezone(response.data, user);
-        set({ token, user, tenantSlug: slug || null, loading: false });
+        await persistSession(session);
+        set({ token, user, tenantSlug: slug || null, loading: false, bootstrapping: true });
         await useBranchStore.getState().bootstrap(user);
-        void refreshTenantThemeColor(epoch, user);
+        set({ bootstrapping: false });
+        void import('./posStore').then(({ usePosStore }) => usePosStore.getState().refreshPendingOrders());
+        void refreshTenantThemeColor();
         return true;
       } catch (error) {
-        if (epoch !== getSessionGeneration()) return false;
         const normalized = normalizeApiError(error);
         set({ loading: false, error: normalized.message });
         return false;
       }
     },
 
-    refreshMe: async (options) => {
-      const epoch = getSessionGeneration();
+    refreshMe: async () => {
       const token = get().token;
       if (!token) return;
       const response = await authAPI.me();
-      if (epoch !== getSessionGeneration() || get().token !== token) return;
+      if (get().token !== token) return;
       const user = response.data?.user;
       if (user) {
-        syncTenantTimezone(response.data, user);
         const session: AuthSession = { token, user, tenant_slug: get().tenantSlug ?? undefined };
-        const persisted = await persistSession(session, epoch);
-        if (!persisted || epoch !== getSessionGeneration() || get().token !== token) return;
+        await persistSession(session);
+        if (get().token !== token) return;
         set({ user, bootstrapping: false });
-        if (!options?.skipBranchBootstrap) {
-          await useBranchStore.getState().bootstrap(user);
-        }
+        await useBranchStore.getState().bootstrap(user);
       } else {
         set({ bootstrapping: false });
       }
     },
 
     logout: async () => {
-      const previous = get();
-      const oldToken = previous.token;
-      const oldTenantSlug = previous.tenantSlug;
-      const logoutGeneration = beginSessionTransition();
-      set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
-      let cleanupError: unknown;
+      set({ loading: true });
       try {
-        await clearLocalSessionData(logoutGeneration);
-      } catch (error) {
-        cleanupError = error;
+        await authAPI.logout();
+      } catch {
+        // Local logout remains source of truth when the revoke call fails.
+      } finally {
+        await get().clearLocalSession();
       }
-      if (oldToken) {
-        // Revocation uses the captured old identity even if local cleanup failed or a new login began.
-        await Promise.race([
-          authAPI.logout({ token: oldToken, tenantSlug: oldTenantSlug }).catch(() => undefined),
-          new Promise<void>((resolve) => setTimeout(resolve, 2500)),
-        ]);
-      }
-      if (cleanupError) throw cleanupError;
     },
 
-    clearLocalSession: async (expectedGeneration) => {
-      if (expectedGeneration !== undefined && expectedGeneration !== getSessionGeneration()) return;
-      beginSessionTransition();
-      set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
-      await clearLocalSessionData(getSessionGeneration());
+    clearLocalSession: async () => {
+      if (!clearSessionInFlight) {
+        clearSessionInFlight = (async () => {
+          cancelPendingPermissionRefresh();
+          setActiveOfflineOwner(null);
+          await clearLocalSessionData();
+          set({ token: null, user: null, tenantSlug: null, loading: false, bootstrapping: false, error: null });
+        })().finally(() => {
+          clearSessionInFlight = null;
+        });
+      }
+      await clearSessionInFlight;
     },
   };
+});
+
+useAuthStore.subscribe((state) => {
+  if (state.token && state.user) {
+    setActiveOfflineOwner({
+      tenantSlug: state.tenantSlug,
+      userId: state.user.id,
+    });
+  } else {
+    setActiveOfflineOwner(null);
+  }
 });

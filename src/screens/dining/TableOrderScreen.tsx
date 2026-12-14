@@ -1,32 +1,27 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { flexRow, textStart } from '@/constants/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { diningAPI } from '@/api/dining';
-import { posAPI } from '@/api/pos';
-import { financialAccountsAPI } from '@/api/financialAccounts';
-import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
-import { shiftsAPI } from '@/api/shifts';
 import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
-import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState, AppSkeletonDetailHero } from '@/components/feedback';
-import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
-import { AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
-import { DenseRow, DocumentHeader, FinancialRow, FinancialValue, MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
+import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppBadge, AppListItem } from '@/components/ui';
+import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
 import { useBranchStore } from '@/store/branchStore';
-import { usePosStore } from '@/store/posStore';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { extractArray } from '@/utils/data';
-import { tableStatusLabel, tableStatusTone } from '@/utils/diningTableStatus';
-import { money, normalizeCurrencyLabel, numberText } from '@/utils/format';
-import { availablePaymentAccounts, buildCanonicalPaymentLine, defaultPaymentAccount, resolvePosCashTarget } from '@/utils/paymentAccounts';
+import { money, numberText } from '@/utils/format';
 import { removeTableCartEntry } from '@/services/pos/tableCarts';
 import { markTableLocallyAvailable, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
-import { registerMoneyContextFields, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
+import { registerMoneyContextFields } from '@/services/storage/registerSessionContext';
+import {
+  completeIdempotencyAttempt,
+  idempotencyKeyForAttempt,
+  resolveIdempotencyAttemptAfterError,
+} from '@/utils/idempotencyAttempt';
 import { normalizeApiError } from '@/utils/errors';
-import type { FinancialAccount, SalePayload } from '@/types/api';
 
 type TableItem = {
   id: string;
@@ -53,21 +48,7 @@ export function TableOrderScreen({ route, navigation }: { route: any; navigation
 function TableOrder({ tableId, tableName, navigation }: { tableId: string; tableName: string; navigation: any }) {
   const c = useColors();
   const activeBranch = useBranchStore((state) => state.activeBranch);
-  const catalogAccounts = usePosStore((state) => state.financialAccounts);
-  const catalogSettings = usePosStore((state) => state.catalogSettings);
-  const loadCatalog = usePosStore((state) => state.loadCatalog);
-  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [order, setOrder] = useState<Record<string, any> | null>(null);
-  const [childSplits, setChildSplits] = useState<Record<string, any>[]>([]);
-  const [shiftVaultId, setShiftVaultId] = useState<string | null>(null);
-  const [drawerSessionId, setDrawerSessionId] = useState('');
-  const [drawerSession, setDrawerSession] = useState<EligibleRegisterMoneySession | null>(null);
-  const [drawerBlocked, setDrawerBlocked] = useState(false);
-  const registerMode = String(
-    (activeBranch?.settings as Record<string, unknown> | undefined)?.register_mode ??
-      (catalogSettings as Record<string, unknown> | undefined)?.register_mode ??
-      'legacy_shared_drawer',
-  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -79,41 +60,10 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [settleConfirm, setSettleConfirm] = useState(false);
-  const [settlePaymentType, setSettlePaymentType] = useState<SalePayload['payment_type']>('cash');
-  const [settleAccountId, setSettleAccountId] = useState('');
-  const [settleReference, setSettleReference] = useState('');
   const [releaseConfirm, setReleaseConfirm] = useState(false);
   const [printConfirm, setPrintConfirm] = useState(false);
   const [printBlocked, setPrintBlocked] = useState<string | null>(null);
-
-  const effectiveAccounts = accounts.length > 0 ? accounts : catalogAccounts;
-  const nonCashAccountMethods = new Set(['card', 'instapay', 'electronic_wallet', 'bank_transfer']);
-  const eligibleSettleAccounts = useMemo(
-    () =>
-      nonCashAccountMethods.has(settlePaymentType)
-        ? availablePaymentAccounts(effectiveAccounts, settlePaymentType)
-        : [],
-    [effectiveAccounts, settlePaymentType],
-  );
-
-  useEffect(() => {
-    if (catalogAccounts.length === 0) {
-      void loadCatalog();
-    }
-    if (activeBranch?.id) {
-      void shiftsAPI
-        .current(activeBranch.id)
-        .then((res) => setShiftVaultId((res.data as { vault_id?: string | null } | null)?.vault_id ?? null))
-        .catch(() => setShiftVaultId(null));
-      void financialAccountsAPI
-        .available({ branch_id: activeBranch.id, capability: 'sales' })
-        .then((res) => {
-          const list = extractArray<FinancialAccount>(res);
-          if (list.length > 0) setAccounts(list);
-        })
-        .catch(() => {});
-    }
-  }, [activeBranch?.id, catalogAccounts.length, loadCatalog]);
+  const settleOpIdRef = useRef<string | null>(null);
 
   const styles = useMemo(() => StyleSheet.create({
     summaryText: {
@@ -157,29 +107,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
     setError(null);
     try {
       const response = await diningAPI.getActiveOrder(tableId);
-      const loadedOrder = (response.data as any)?.order ?? (response.data as any) ?? null;
-      setOrder(loadedOrder);
-      if (loadedOrder && String(loadedOrder.status ?? '') === 'split') {
-        const inlineChildren = Array.isArray(loadedOrder.split_sales)
-          ? loadedOrder.split_sales
-          : Array.isArray(loadedOrder.child_sales)
-            ? loadedOrder.child_sales
-            : Array.isArray(loadedOrder.children)
-              ? loadedOrder.children
-              : null;
-        if (inlineChildren && inlineChildren.length > 0) {
-          setChildSplits(inlineChildren);
-        } else if (loadedOrder.id) {
-          try {
-            const childRes = await posAPI.getSales({ parent_sale_id: loadedOrder.id, per_page: 50 });
-            setChildSplits(extractArray<Record<string, any>>(childRes));
-          } catch {
-            setChildSplits([]);
-          }
-        }
-      } else {
-        setChildSplits([]);
-      }
+      setOrder((response.data as any)?.order ?? (response.data as any) ?? null);
     } catch (err) {
       setError(normalizeApiError(err).message);
     } finally {
@@ -272,74 +200,28 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
 
   const settle = async () => {
     setMessage(null);
-    if (String(order?.status ?? '') === 'split') {
-      setMessage('تم تقسيم الفاتورة؛ يرجى تحصيل الفواتير الفرعية من القائمة أدناه.');
-      return;
-    }
-    const isCash = settlePaymentType === 'cash';
-    const isNonCashAccount = nonCashAccountMethods.has(settlePaymentType);
-    if (isCash && registerMode === 'multi_register' && (drawerBlocked || !drawerSession)) {
-      setMessage('اختر جلسة درج مفتوحة لتحصيل النقد في وضع تعدد الصناديق.');
-      return;
-    }
-    const resolvedAccountId =
-      settleAccountId || defaultPaymentAccount(effectiveAccounts, settlePaymentType)?.id || '';
-    if (isNonCashAccount && !resolvedAccountId) {
-      setMessage('اختر حساب التحصيل لطريقة الدفع غير النقدية.');
-      return;
-    }
-    if (
-      (settlePaymentType === 'card' || settlePaymentType === 'instapay' || settlePaymentType === 'bank_transfer') &&
-      !settleReference.trim()
-    ) {
-      setMessage('أدخل رقم مرجع العملية قبل تأكيد التسوية.');
-      return;
-    }
     setActionLoading(true);
     try {
       const total = Number(order?.total ?? order?.grand_total ?? 0);
-      const registerContext = isCash
-        ? registerMode === 'multi_register'
-          ? registerMoneyContextFromSession(drawerSession)
-          : await registerMoneyContextFields()
-        : {};
-      const cashTarget = resolvePosCashTarget({
-        registerMode,
-        shiftVaultId,
-        sessionDrawerAccountId: drawerSession?.drawer?.financial_account_id ?? null,
-        hasActiveRegisterSession: registerMode === 'multi_register' ? Boolean(drawerSession) : true,
-      });
-      const paymentLine = buildCanonicalPaymentLine({
-        accounts: effectiveAccounts,
-        paymentMethod: settlePaymentType,
-        accountId: isCash ? drawerSession?.drawer?.financial_account_id ?? null : resolvedAccountId,
-        amount: total,
-        cashTarget,
-        shiftVaultId,
-        reference: isNonCashAccount ? settleReference.trim() || null : null,
-      });
+      const registerCtx = await registerMoneyContextFields();
       const response = await diningAPI.settleOrder(tableId, {
+        client_op_id: idempotencyKeyForAttempt(settleOpIdRef),
         price_defining_options_version: 1,
-        payment_type: settlePaymentType,
+        payment_type: 'cash',
         paid: total,
-        ...(isCash ? { cash_tendered: total } : {}),
-        ...(paymentLine ? { payment_lines: [paymentLine] } : {}),
-        service_charge: Number(order?.service_charge ?? 0),
-        discount: Number(order?.discount ?? 0),
-        promotion_discount: Number(order?.promotion_discount ?? 0),
-        coupon_id: order?.coupon_id ?? null,
-        coupon_discount: Number(order?.coupon_discount ?? 0),
-        ...registerContext,
+        cash_tendered: total,
+        ...registerCtx,
       });
-      await removeTableCartEntry(tableId);
-      await markTableLocallyAvailable(tableId);
+      completeIdempotencyAttempt(settleOpIdRef);
       setMessage(response.message || 'تمت تسوية الطاولة');
-      setSettleConfirm(false);
       await load();
     } catch (err) {
-      setMessage(normalizeApiError(err).message);
+      const normalized = normalizeApiError(err);
+      resolveIdempotencyAttemptAfterError(settleOpIdRef, normalized);
+      setMessage(normalized.message);
     } finally {
       setActionLoading(false);
+      setSettleConfirm(false);
     }
   };
 
@@ -391,7 +273,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
 
   return (
     <AppScreen title={tableName} onBack={navigation.goBack} refreshing={loading} onRefresh={load}>
-      {loading ? <AppSkeletonDetailHero /> : null}
+      {loading ? <AppLoadingState /> : null}
       {error ? <AppErrorState message={error} onRetry={load} /> : null}
       {!loading && !error && !order ? (
         <AppEmptyState
@@ -401,66 +283,13 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
       ) : null}
       {order ? (
         <>
-          <MadarSurface style={{ gap: spacing.md }}>
-            <DocumentHeader
-              title={tableName}
-              subtitle={[
-                order.invoice_number ? `فاتورة \u2066${order.invoice_number}\u2069` : order.id ? `طلب \u2066\u200E#${order.id}\u2069` : null,
-                `${numberText((order.items ?? []).length)} أصناف`,
-              ].filter(Boolean).join(' · ')}
-              statusLabel={
-                ({
-                  pending: 'قيد الانتظار',
-                  open: 'مفتوح',
-                  preparing: 'قيد التحضير',
-                  ready: 'جاهز',
-                  served: 'تم التقديم',
-                  split: 'فاتورة مقسّمة',
-                  completed: 'مكتمل',
-                  cancelled: 'ملغى',
-                } as Record<string, string>)[String(order.status ?? '')] ?? String(order.status ?? '—')
-              }
-              statusTone={
-                String(order.status ?? '') === 'completed' || String(order.status ?? '') === 'served'
-                  ? 'success'
-                  : String(order.status ?? '') === 'cancelled'
-                    ? 'danger'
-                    : 'warning'
-              }
-              amount={Number(order.total ?? 0)}
-              currency={normalizeCurrencyLabel((order as { currency?: string | null }).currency)}
-            />
-            {message ? <Text style={styles.messageText}>{message}</Text> : null}
-            {printBlocked ? <Text style={styles.messageText}>{printBlocked}</Text> : null}
-            <QuickActionBar
-              actions={[
-                { id: 'waiter', label: 'إضافة أصناف', icon: 'add', onPress: () => navigation.navigate('WaiterPos'), tone: 'accent' },
-                ...(String(order.status ?? '') !== 'split'
-                  ? [
-                      {
-                        id: 'settle',
-                        label: 'تسوية الطاولة',
-                        icon: 'account-balance-wallet' as const,
-                        onPress: () => {
-                          setSettlePaymentType('cash');
-                          setSettleAccountId('');
-                          setSettleReference('');
-                          setDrawerSessionId('');
-                          setDrawerSession(null);
-                          setDrawerBlocked(false);
-                          setSettleConfirm(true);
-                        },
-                        tone: 'accent' as const,
-                      },
-                    ]
-                  : []),
-                { id: 'print', label: 'طباعة مبدئية', icon: 'print', onPress: () => setPrintConfirm(true) },
-                { id: 'transfer', label: 'نقل', icon: 'swap-horiz', onPress: () => openTablePicker('transfer') },
-                { id: 'merge', label: 'دمج', icon: 'merge-type', onPress: () => openTablePicker('merge') },
-                { id: 'release', label: 'إخلاء', icon: 'logout', onPress: () => setReleaseConfirm(true), tone: 'danger' },
-              ]}
-            />
-          </MadarSurface>
+          <DocumentHeader
+            title={tableName}
+            subtitle={`الحالة: ${String(order.status ?? '—')}`}
+            amount={Number(order.total ?? 0)}
+            currency="ج.م"
+          />
+          <MetricBlock label="إجمالي الطلب" value={money(order.total ?? 0)} level="A" />
 
           <MadarSection title="الأصناف">
             <MadarSurface padded={false}>
@@ -468,60 +297,44 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
                 <AppEmptyState title="لا توجد أصناف" />
               ) : (
                 order.items.map((item: any, index: number) => (
-                  <FinancialRow
+                  <AppListItem
                     key={String(item.id ?? index)}
-                    primary={String(item.product?.name ?? item.product_name ?? 'صنف')}
-                    secondary={`الكمية: ${numberText(item.quantity)}${item.unit_price != null ? ` · سعر الوحدة: ${money(item.unit_price)}` : ''}`}
-                    amount={Number(item.subtotal ?? 0)}
-                    currency="ج.م"
-                    showDivider={index < (order.items?.length ?? 0) - 1}
+                    title={String(item.product?.name ?? item.product_name ?? 'صنف')}
+                    subtitle={`الكمية: ${numberText(item.quantity)}`}
+                    meta={money(item.subtotal ?? 0)}
                   />
                 ))
               )}
             </MadarSurface>
           </MadarSection>
 
-          {String(order.status ?? '') === 'split' ? (
-            <MadarSection title="الفواتير الفرعية المقسّمة">
-              <MadarSurface padded={false}>
-                {childSplits.length === 0 ? (
-                  <DenseRow
-                    primary="هذه الفاتورة مقسّمة"
-                    secondary="انتقل إلى قائمة المبيعات أو تفاصيل الفاتورة الأصلية لتحصيل كل جزء على حدة."
-                    onPress={() => order.id && navigation.navigate('SaleDetail', { id: Number(order.id) })}
-                    showDivider={false}
-                  />
-                ) : (
-                  childSplits.map((child, idx) => (
-                    <FinancialRow
-                      key={String(child.id ?? idx)}
-                      primary={child.invoice_number ? `\u2066${child.invoice_number}\u2069` : `جزء رقم \u2066#${child.id}\u2069`}
-                      secondary={`الحالة: ${String(child.status ?? 'pending')} · المدفوع: ${money(child.paid ?? 0)}`}
-                      amount={Number(child.total ?? 0)}
-                      currency="ج.م"
-                      onPress={() => navigation.navigate('SaleDetail', { id: Number(child.id) })}
-                      showDivider={idx < childSplits.length - 1}
-                    />
-                  ))
-                )}
-              </MadarSurface>
-            </MadarSection>
-          ) : null}
+          <MadarSection title="إجراءات الطاولة">
+            <MadarSurface>
+              {message ? <Text style={styles.messageText}>{message}</Text> : null}
+              {printBlocked ? <Text style={styles.messageText}>{printBlocked}</Text> : null}
+              <QuickActionBar
+                actions={[
+                  { id: 'waiter', label: 'إضافة أصناف', icon: 'add', onPress: () => navigation.navigate('WaiterPos'), tone: 'accent' },
+                  { id: 'print', label: 'طباعة مبدئية', icon: 'print', onPress: () => setPrintConfirm(true) },
+                  { id: 'settle', label: 'تسوية نقدية', icon: 'account-balance-wallet', onPress: () => setSettleConfirm(true), tone: 'accent' },
+                  { id: 'transfer', label: 'نقل', icon: 'swap-horiz', onPress: () => openTablePicker('transfer') },
+                  { id: 'merge', label: 'دمج', icon: 'merge-type', onPress: () => openTablePicker('merge') },
+                  { id: 'release', label: 'إخلاء', icon: 'logout', onPress: () => setReleaseConfirm(true), tone: 'danger' },
+                ]}
+              />
+            </MadarSurface>
+          </MadarSection>
         </>
       ) : null}
 
-      <AppBottomSheet
-        visible={actionMode !== null}
-        onClose={closeTablePicker}
-        title={actionMode === 'merge' ? 'اختر طاولة مشغولة للدمج' : 'اختر طاولة متاحة للنقل'}
-        size="form"
-        scrollable={false}
-      >
-        <View style={{ marginBottom: spacing.sm, alignSelf: 'flex-start' }}>
+      <AppBottomSheet visible={actionMode !== null} onClose={closeTablePicker} size="form" scrollable={false}>
+        <View style={styles.sheetHeader}>
+          <Text style={styles.sheetTitle}>
+            {actionMode === 'merge' ? 'اختر طاولة مزدحمة للدمج' : 'اختر طاولة فارغة للنقل'}
+          </Text>
           <AppBadge
-            label={actionMode === 'merge' ? 'طاولات مشغولة فقط' : 'طاولات متاحة فقط'}
+            label={actionMode === 'merge' ? 'مزدحمة فقط' : 'فارغة فقط'}
             tone={actionMode === 'merge' ? 'warning' : 'success'}
-            dot
           />
         </View>
 
@@ -541,14 +354,13 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
             keyExtractor={(item) => String(item.id)}
             style={{ flex: 1, minHeight: 0 }}
             renderItem={({ item }) => (
-              <DenseRow
-                primary={item.name || `طاولة ${item.number ?? item.id}`}
-                secondary={`السعة: ${item.capacity ?? '—'}`}
-                status={
+              <AppListItem
+                title={item.name || `طاولة ${item.number ?? item.id}`}
+                subtitle={`السعة: ${item.capacity ?? '—'}`}
+                badge={
                   <AppBadge
-                    label={tableStatusLabel(item.status)}
-                    tone={tableStatusTone(item.status)}
-                    dot
+                    label={item.status === 'available' ? 'فارغة' : item.status === 'occupied' ? 'مزدحمة' : String(item.status ?? '—')}
+                    tone={item.status === 'available' ? 'success' : item.status === 'occupied' ? 'warning' : 'default'}
                   />
                 }
                 onPress={() => requestConfirm(item)}
@@ -570,87 +382,15 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         loading={actionLoading}
       />
 
-      <AppBottomSheet
+      <ConfirmDialog
         visible={settleConfirm}
-        onClose={() => !actionLoading && setSettleConfirm(false)}
-        title={`تسوية طلب ${tableName}`}
-        size="form"
-        footer={
-          <View style={[flexRow, { gap: spacing.sm }]}>
-            <View style={{ flex: 1 }}>
-              <AppButton title="إلغاء" variant="secondary" onPress={() => setSettleConfirm(false)} disabled={actionLoading} fullWidth />
-            </View>
-            <View style={{ flex: 2 }}>
-              <AppButton title="تأكيد التسوية" onPress={() => void settle()} loading={actionLoading} fullWidth />
-            </View>
-          </View>
-        }
-      >
-        <View style={{ gap: spacing.md, paddingBottom: spacing.xs }}>
-          <MadarSurface style={{ backgroundColor: c.surfaceMuted, ...flexRow, justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={[styles.summaryText, { marginBottom: 0, color: c.textMuted }]}>المبلغ المستحق</Text>
-            <FinancialValue amount={Number(order?.total ?? 0)} currency="ج.م" level="value" />
-          </MadarSurface>
-          <AppSelect
-            label="طريقة الدفع"
-            value={settlePaymentType}
-            onChange={(v) => {
-              const method = ((v as SalePayload['payment_type']) || 'cash');
-              setSettlePaymentType(method);
-              if (nonCashAccountMethods.has(method)) {
-                setSettleAccountId(defaultPaymentAccount(effectiveAccounts, method)?.id ?? '');
-              } else {
-                setSettleAccountId('');
-                setSettleReference('');
-              }
-            }}
-            options={[
-              { label: 'نقدي', value: 'cash' },
-              { label: 'بطاقة', value: 'card' },
-              { label: 'InstaPay', value: 'instapay' },
-              { label: 'محفظة إلكترونية', value: 'electronic_wallet' },
-              { label: 'تحويل بنكي', value: 'bank_transfer' },
-            ]}
-          />
-          {settlePaymentType === 'cash' && registerMode === 'multi_register' ? (
-            <RegisterDrawerSessionPicker
-              visible={settleConfirm}
-              required
-              branchId={activeBranch?.id ?? null}
-              value={drawerSessionId}
-              onChange={(sid, sess) => {
-                setDrawerSessionId(sid);
-                setDrawerSession(sess);
-              }}
-              onAvailabilityChange={(info) => setDrawerBlocked(info.requiredBlocked)}
-            />
-          ) : null}
-          {nonCashAccountMethods.has(settlePaymentType) ? (
-            <>
-              <AppSelect
-                label="حساب التحصيل *"
-                value={settleAccountId || defaultPaymentAccount(effectiveAccounts, settlePaymentType)?.id || ''}
-                onChange={setSettleAccountId}
-                options={eligibleSettleAccounts.map((acc) => ({
-                  label: acc.name,
-                  value: String(acc.id),
-                }))}
-              />
-              <AppInput
-                label={
-                  settlePaymentType === 'card' || settlePaymentType === 'instapay' || settlePaymentType === 'bank_transfer'
-                    ? 'رقم المرجع *'
-                    : 'رقم المرجع'
-                }
-                value={settleReference}
-                onChangeText={setSettleReference}
-                placeholder="مثال: REF-1001"
-              />
-            </>
-          ) : null}
-          {message ? <Text style={styles.messageText}>{message}</Text> : null}
-        </View>
-      </AppBottomSheet>
+        title="تأكيد التسوية النقدية"
+        message={`سيتم تسوية الطاولة بمبلغ ${money(order?.total ?? 0)}. هل أنت متأكد؟`}
+        confirmLabel="تسوية"
+        onConfirm={settle}
+        onCancel={() => setSettleConfirm(false)}
+        loading={actionLoading}
+      />
 
       <ConfirmDialog
         visible={printConfirm}

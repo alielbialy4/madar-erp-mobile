@@ -1,21 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
 import { AppBottomSheet } from '@/components/layout';
-import { AppBanner } from '@/components/feedback';
 import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { PosSheetHeader, usePosSheetStyles } from '@/components/pos/posSheetUi';
 import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
-import { shiftsAPI } from '@/api/shifts';
+import { settingsAPI } from '@/api/settings';
 import { useAuthStore } from '@/store/authStore';
 import { usePosStore } from '@/store/posStore';
-import { hasPermission } from '@/utils/permissions';
-import { useColors } from '@/hooks/useColors';
-import { money } from '@/utils/format';
-import { extractArray } from '@/utils/data';
 import { parsePrintSequenceMode } from '@/utils/printSequencePolicy';
-import type { ShiftFilterUser } from '@/types/shifts';
 import {
   getOrCreateMobilePosDeviceId,
   resolveSessionDrawerFinancialAccountId,
@@ -23,15 +18,31 @@ import {
   setCachedSessionDrawerFa,
   setSelectedPosRegisterId,
 } from '@/services/storage/registerSessionContext';
+import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { flexRow } from '@/constants/layout';
-import { spacing } from '@/constants/spacing';
+import { hasPermission } from '@/utils/permissions';
+import { isRegisterOccupiedByAnotherCashier } from '@/utils/registerSessionIdentity';
+import { seedLocalKitchenPrintSequence } from '@/services/pos/printSequenceScope';
+import { useColors } from '@/hooks/useColors';
+import { fonts } from '@/constants/fonts';
+import { flexRow, textLtr, textStart } from '@/constants/layout';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import { elevation } from '@/constants/elevation';
+
+type CashierOption = {
+  id: number;
+  name?: string | null;
+  role?: string | null;
+  roles?: string[];
+  active?: boolean;
+};
 
 type Props = {
   visible: boolean;
   branchId?: string | null;
+  onExitPos?: () => void;
   onReady: () => void;
-  onExit?: () => void;
 };
 
 async function persistSessionDrawerCache(
@@ -59,42 +70,43 @@ async function persistSessionDrawerCache(
   });
 }
 
-function isOwnOpenSession(register: MobilePosRegister | undefined | null, userId?: number | string | null): boolean {
-  const session = register?.current_session;
-  if (!session?.uuid) return false;
-  if (!session.cashier?.id || !userId) return true;
-  return Number(session.cashier.id) === Number(userId);
-}
-
-export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }: Props) {
-  const { t, i18n } = useTranslation();
-  const lang = (i18n.resolvedLanguage ?? i18n.language ?? 'ar').slice(0, 2);
-  const c = useColors();
+export function RegisterSessionGateSheet({ visible, branchId, onExitPos, onReady }: Props) {
+  const { t } = useTranslation();
   const s = usePosSheetStyles();
-  const user = useAuthStore((st) => st.user);
-  const canForceClose = hasPermission(user, [
-    'force_close_register_session',
-    'access_admin_routes',
-  ]);
-  const canOpenForOthers = hasPermission(user, [
-    'open_register_session_for_others',
-    'access_admin_routes',
-  ]);
+  const c = useColors();
+  const user = useAuthStore((state) => state.user);
   const [registers, setRegisters] = useState<MobilePosRegister[]>([]);
   const [registerId, setRegisterId] = useState<string | null>(null);
-  const [pairingWarning, setPairingWarning] = useState<string | null>(null);
-  const [assignableUsers, setAssignableUsers] = useState<ShiftFilterUser[]>([]);
-  const [cashierUserId, setCashierUserId] = useState<string>('');
   const [openingCash, setOpeningCash] = useState('');
   const [printSequenceStart, setPrintSequenceStart] = useState('1');
-  const [forceCountedCash, setForceCountedCash] = useState('');
-  const [forceReason, setForceReason] = useState('');
-  const [forceBusy, setForceBusy] = useState(false);
-  const catalogSettings = usePosStore((s) => s.catalogSettings);
+  const [cashiers, setCashiers] = useState<CashierOption[]>([]);
+  const [cashierUserId, setCashierUserId] = useState<string>('');
+  const catalogSettings = usePosStore((state) => state.catalogSettings);
   const printSeqMode = parsePrintSequenceMode(catalogSettings?.print_sequence_mode);
   const printSeqMax = catalogSettings?.print_sequence_max != null ? String(catalogSettings.print_sequence_max) : '';
   const [error, setError] = useState<string | null>(null);
+  const [pairWarning, setPairWarning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const canAssignOthers = useMemo(
+    () =>
+      hasPermission(user, 'open_register_session_for_others') ||
+      hasPermission(user, 'configure_pos_registers') ||
+      hasPermission(user, 'access_admin_routes') ||
+      Boolean(user?.is_super_admin),
+    [user],
+  );
+  const canAssignCashier = useMemo(() => Boolean(cashiers.length && canAssignOthers), [cashiers.length, canAssignOthers]);
+
+  const availableCashiers = useMemo(
+    () =>
+      cashiers.filter(
+        (cashier) =>
+          cashier.active !== false &&
+          (cashier.role === 'cashier' || (Array.isArray(cashier.roles) && cashier.roles.includes('cashier'))),
+      ),
+    [cashiers],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -104,34 +116,43 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
         const rows = (await posRegistersAPI.list()).filter((r) => r.is_active);
         if (cancelled) return;
         setRegisters(rows);
+        if (canAssignOthers) {
+          try {
+            const usersRes = await settingsAPI.getUsers({ per_page: 100 });
+            if (!cancelled) {
+              setCashiers(extractArray<CashierOption>(usersRes));
+            }
+          } catch {
+            if (!cancelled) setCashiers([]);
+          }
+        } else {
+          setCashiers([]);
+        }
         const deviceId = await getOrCreateMobilePosDeviceId();
         const pairing = await posRegistersAPI.validatePairing({ device_uuid: deviceId });
         if (cancelled) return;
         if (pairing.valid && pairing.register?.uuid) {
-          setPairingWarning(null);
           setRegisterId(pairing.register.uuid);
           if (!pairing.register.current_session) {
             setOpeningCash('');
           }
-          if (isOwnOpenSession(pairing.register, user?.id) && pairing.register.current_session?.uuid) {
+          if (
+            pairing.register.current_session?.uuid &&
+            !isRegisterOccupiedByAnotherCashier(pairing.register.current_session, user?.id)
+          ) {
             await setSelectedPosRegisterId(pairing.register.uuid);
             await setActiveRegisterSessionId(pairing.register.current_session.uuid);
             if (branchId) {
               await persistSessionDrawerCache(branchId, pairing.register, pairing.register.current_session);
+              await seedLocalKitchenPrintSequence({
+                branchId,
+                registerId: pairing.register.uuid,
+                mode: printSeqMode,
+                start: pairing.register.current_session.print_sequence_start,
+                last: pairing.register.current_session.print_sequence_last,
+              });
             }
             onReady();
-          }
-        } else {
-          const ownOpen = rows.find((r) => isOwnOpenSession(r, user?.id));
-          if (pairing.reason === 'mismatch') {
-            await setSelectedPosRegisterId(null);
-            await setActiveRegisterSessionId(null);
-            setPairingWarning('اقتران الجهاز السابق لم يعد مطابقاً. اختر صندوق الكاشير يدوياً للمتابعة.');
-            setRegisterId(ownOpen?.uuid ?? null);
-          } else {
-            setPairingWarning(null);
-            const unoccupied = rows.find((r) => !r.current_session);
-            setRegisterId((prev) => (prev && rows.some((r) => r.uuid === prev) ? prev : (ownOpen?.uuid ?? (rows.length === 1 ? unoccupied?.uuid ?? rows[0]?.uuid : null) ?? null)));
           }
         }
       } catch (e) {
@@ -141,85 +162,21 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
     return () => {
       cancelled = true;
     };
-  }, [visible, onReady, branchId, user?.id]);
-
-  useEffect(() => {
-    if (!visible) return;
-    setCashierUserId(user?.id != null ? String(user.id) : '');
-    if (!canOpenForOthers || !branchId) {
-      setAssignableUsers([]);
-      return;
-    }
-    let alive = true;
-    shiftsAPI
-      .filterUsers({ branch_id: branchId })
-      .then((res) => {
-        if (!alive) return;
-        const list = extractArray<ShiftFilterUser>(res);
-        if (user?.id && !list.some((u) => Number(u.id) === Number(user.id))) {
-          list.unshift({ id: user.id, name: user.name || 'أنا' });
-        }
-        setAssignableUsers(list);
-      })
-      .catch(() => {
-        if (alive) setAssignableUsers([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [branchId, canOpenForOthers, user?.id, user?.name, visible]);
+  }, [visible, onReady, branchId, user?.id, printSeqMode, canAssignOthers]);
 
   const selected = registers.find((r) => r.uuid === registerId);
-  const selectedIsOwnOpen = isOwnOpenSession(selected, user?.id);
-  const selectedOccupiedByOther = Boolean(selected?.current_session?.uuid && !selectedIsOwnOpen);
-
-  useEffect(() => {
-    if (selectedOccupiedByOther && selected?.current_session) {
-      setForceCountedCash('');
-    }
-  }, [selected?.current_session, selectedOccupiedByOther]);
+  const occupiedByAnother = isRegisterOccupiedByAnotherCashier(selected?.current_session, user?.id);
 
   useEffect(() => {
     if (!registerId || selected?.current_session) return;
     setOpeningCash('');
   }, [registerId, selected?.uuid, selected?.current_session]);
 
-  const handleForceCloseOccupied = async () => {
-    if (!selected?.current_session?.uuid) return;
-    const trimmedReason = forceReason.trim();
-    if (trimmedReason.length < 3) {
-      setError('أدخل سبب الإغلاق القسري (3 أحرف على الأقل).');
-      return;
-    }
-    const rawForceCounted = forceCountedCash.trim().replace(',', '.');
-    if (rawForceCounted === '') {
-      setError('أدخل النقد المعدود الفعلي (أدخل 0 إذا كان الدرج فارغاً).');
-      return;
-    }
-    const countedNum = Number(rawForceCounted);
-    if (!Number.isFinite(countedNum) || countedNum < 0) {
-      setError('أدخل النقد المعدود بشكل صحيح.');
-      return;
-    }
-    setForceBusy(true);
+  const handleSelectRegister = (nextRegister: MobilePosRegister) => {
+    setRegisterId(nextRegister.uuid);
     setError(null);
-    try {
-      await posRegistersAPI.forceCloseSession(
-        selected.current_session.uuid,
-        {
-          closing_counted_cash: String(countedNum),
-          reason: trimmedReason,
-        },
-        branchId ?? undefined,
-      );
-      await setActiveRegisterSessionId(null);
-      setForceReason('');
-      const refreshed = (await posRegistersAPI.list(branchId ?? undefined)).filter((r) => r.is_active);
-      setRegisters(refreshed);
-    } catch (e) {
-      setError(normalizeApiError(e).message);
-    } finally {
-      setForceBusy(false);
+    if (!nextRegister.current_session) {
+      setOpeningCash('');
     }
   };
 
@@ -228,60 +185,75 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
       setError(t('pos.registerGate.selectRequired'));
       return;
     }
-    if (selectedOccupiedByOther) {
+    if (occupiedByAnother) {
+      const owner = selected?.current_session?.cashier?.name || selected?.current_session?.cashier?.id;
       setError(
-        `هذا الصندوق مشغول بجلسة مفتوحة باسم «${selected?.current_session?.cashier?.name ?? 'كاشير آخر'}». اختر صندوقاً آخر أو أغلق الجلسة قسرياً بصلاحية المدير.`,
+        t('pos.registerGate.occupiedByAnother', {
+          cashier: owner != null ? String(owner) : 'كاشير آخر',
+        }) || `هذا السجل مفتوح بواسطة كاشير آخر${owner != null ? ` (${owner})` : ''}.`,
       );
       return;
     }
     setBusy(true);
     setError(null);
+    setPairWarning(null);
     try {
       const deviceId = await getOrCreateMobilePosDeviceId();
-      await posRegistersAPI.pair(registerId, { device_uuid: deviceId, device_label: 'mobile' }).catch(() => undefined);
-      const liveCurrent = await posRegistersAPI.currentRegisterSession(registerId, branchId ?? undefined).catch(() => null);
-      if (liveCurrent?.uuid && liveCurrent.status === 'open') {
-        const liveIsOwn =
-          !liveCurrent.cashier?.id || !user?.id || Number(liveCurrent.cashier.id) === Number(user.id);
-        if (!liveIsOwn) {
-          const refreshed = (await posRegistersAPI.list(branchId ?? undefined)).filter((r) => r.is_active);
-          setRegisters(refreshed);
-          setError(`تم فتح جلسة على هذا الصندوق للتو بواسطة «${liveCurrent.cashier?.name ?? 'كاشير آخر'}».`);
-          return;
-        }
+      try {
+        await posRegistersAPI.pair(registerId, { device_uuid: deviceId, device_label: 'mobile' });
+      } catch (pairErr) {
+        // Pairing soft-fails on some tenants; still surface so operators know identity may be unstamped.
+        setPairWarning(
+          `تعذر اقتران الجهاز بهذا السجل — ستُتابع الجلسة لكن هوية الجهاز قد تكون غير مؤكدة. ${normalizeApiError(pairErr).message}`,
+        );
+      }
+      if (selected?.current_session?.uuid) {
         await setSelectedPosRegisterId(registerId);
-        await setActiveRegisterSessionId(liveCurrent.uuid);
-        if (branchId && selected) {
-          await persistSessionDrawerCache(branchId, selected, liveCurrent);
+        await setActiveRegisterSessionId(selected.current_session.uuid);
+        if (branchId) {
+          await persistSessionDrawerCache(branchId, selected, selected.current_session);
+          await seedLocalKitchenPrintSequence({
+            branchId,
+            registerId,
+            mode: printSeqMode,
+            start: selected.current_session.print_sequence_start,
+            last: selected.current_session.print_sequence_last,
+          });
         }
         onReady();
         return;
       }
-      const targetCashierNum = Number(cashierUserId);
-      const forOtherCashier =
-        canOpenForOthers &&
-        Number.isFinite(targetCashierNum) &&
-        targetCashierNum > 0 &&
-        user?.id != null &&
-        targetCashierNum !== Number(user.id)
-          ? targetCashierNum
-          : undefined;
-      const residualDrawerBalance = Number(selected?.drawer?.current_balance ?? 0);
-      const parsedOpening = Number((openingCash || '0').replace(',', '.'));
       const session = await posRegistersAPI.openSession(registerId, {
         opening_cash: openingCash || '0',
-        ...(forOtherCashier != null ? { cashier_user_id: forOtherCashier } : {}),
-        ...(residualDrawerBalance > 0.005 && parsedOpening === 0 ? { confirm_previous_cash_removed: true } : {}),
         ...(printSeqMode === 'manual_start' && printSequenceStart.trim() !== ''
           ? { print_sequence_start: Number(printSequenceStart) }
           : {}),
-      }, branchId ?? undefined);
+        ...(canAssignCashier && cashierUserId ? { cashier_user_id: Number(cashierUserId) } : {}),
+      });
       const sessionId = session.uuid || session.id;
       if (!sessionId) throw new Error(t('pos.registerGate.openMissingId'));
       await setSelectedPosRegisterId(registerId);
+      const assignedToAnotherCashier =
+        canAssignCashier && !!cashierUserId && Number(cashierUserId) !== Number(user?.id);
+      if (assignedToAnotherCashier) {
+        // Match web: opening for another cashier does not adopt the session on this device.
+        await setActiveRegisterSessionId(null);
+        setError(null);
+        setPairWarning(t('pos.registerGate.sessionAssigned') || 'تم فتح الجلسة للكاشير المحدد.');
+        const rows = (await posRegistersAPI.list()).filter((r) => r.is_active);
+        setRegisters(rows);
+        return;
+      }
       await setActiveRegisterSessionId(sessionId);
       if (branchId && selected) {
         await persistSessionDrawerCache(branchId, selected, session);
+        await seedLocalKitchenPrintSequence({
+          branchId,
+          registerId,
+          mode: printSeqMode,
+          start: session.print_sequence_start,
+          last: session.print_sequence_last,
+        });
       }
       onReady();
     } catch (e) {
@@ -294,109 +266,377 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
   return (
     <AppBottomSheet
       visible={visible}
-      onClose={() => onExit?.()}
-      dismissable={Boolean(onExit)}
-      size="form"
+      onClose={() => undefined}
+      dismissable={false}
+      bottomPadding={Platform.OS === 'web' ? spacing.lg : undefined}
+      headerContent={
+        <View
+          style={{
+            ...flexRow,
+            alignItems: 'center',
+            gap: spacing.md,
+            paddingBottom: spacing.md,
+            marginBottom: spacing.xs,
+            borderBottomWidth: 1,
+            borderBottomColor: c.borderSubtle,
+          }}
+        >
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: radius.lg,
+              backgroundColor: c.heroNavy,
+              borderWidth: 1,
+              borderColor: c.elevatedNavy,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialIcons name="point-of-sale" size={22} color={c.primaryForeground} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <PosSheetHeader
+              title={t('pos.registerGate.title')}
+              subtitle={t('pos.registerGate.pairingNote')}
+            />
+          </View>
+          {onExitPos ? (
+            <Pressable
+              onPress={onExitPos}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={t('Close') || 'إغلاق'}
+              style={({ pressed }) => ({
+                width: 34,
+                height: 34,
+                borderRadius: radius.pill,
+                backgroundColor: pressed ? c.borderSubtle : c.surfaceMuted,
+                borderWidth: 1,
+                borderColor: c.borderSubtle,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                opacity: busy ? 0.5 : 1,
+              })}
+            >
+              <MaterialIcons name="close" size={18} color={c.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
+      }
       footer={
-        <View style={{ ...flexRow, gap: spacing.sm }}>
-          {onExit ? (
-            <View style={{ flex: 1 }}>
+        <View style={s.footerBar}>
+          {occupiedByAnother && onExitPos ? (
+            <View style={{ ...flexRow, gap: spacing.sm, alignItems: 'center' }}>
               <AppButton
-                title={
-                  lang === 'fr'
-                    ? 'Retour'
-                    : lang === 'en'
-                      ? 'Back to home'
-                      : 'رجوع للرئيسية'
-                }
+                title={t('pos.registerGate.occupiedByBtn')}
                 variant="secondary"
-                disabled={busy || forceBusy}
-                onPress={onExit}
-                fullWidth
+                disabled
+                style={{ flex: 2 }}
+              />
+              <AppButton
+                title={t('Back') || 'رجوع'}
+                variant="outline"
+                disabled={busy}
+                onPress={onExitPos}
+                style={{ flex: 1 }}
               />
             </View>
-          ) : null}
-          <View style={{ flex: 1.8 }}>
+          ) : (
             <AppButton
-              title={selectedIsOwnOpen ? t('pos.registerGate.resumeSession') : t('pos.registerGate.openSession')}
-              leftIcon="point-of-sale"
+              title={
+                occupiedByAnother
+                  ? t('pos.registerGate.occupiedByBtn')
+                  : selected?.current_session
+                    ? t('pos.registerGate.resumeSession')
+                    : t('pos.registerGate.openSession')
+              }
+              variant={occupiedByAnother ? 'secondary' : 'primary'}
               loading={busy}
-              disabled={selectedOccupiedByOther || busy || forceBusy}
+              disabled={occupiedByAnother}
               onPress={() => void submit()}
               fullWidth
             />
-          </View>
+          )}
         </View>
       }
     >
-      <PosSheetHeader title={t('pos.registerGate.title')} subtitle={t('pos.registerGate.pairingNote')} />
-      <View style={{ gap: spacing.sm, paddingTop: spacing.xs }}>
-        {pairingWarning ? <AppBanner tone="warning" message={pairingWarning} /> : null}
-        <AppSelect
-          label={t('pos.registerGate.register')}
-          value={registerId}
-          onChange={(v) => {
-            setRegisterId(v);
-            const next = registers.find((r) => r.uuid === v);
-            if (!next?.current_session) setOpeningCash('');
-          }}
-          options={registers.map((r) => ({
-            value: r.uuid,
-            label: `${r.code} — ${r.name}${
-              r.current_session
-                ? isOwnOpenSession(r, user?.id)
-                  ? ` (${t('pos.registerGate.yourOpenSession')})`
-                  : ` (مشغول: ${r.current_session.cashier?.name ?? 'كاشير آخر'})`
-                : ' (متاح)'
-            }`,
-          }))}
-        />
-        {selectedOccupiedByOther ? (
-          <View style={{ gap: spacing.sm }}>
-            <AppBanner
-              tone="warning"
-              message={`هذا الصندوق مفتوح حالياً باسم «${selected?.current_session?.cashier?.name ?? 'كاشير آخر'}». لا يمكن البيع على جلسة موظف آخر.`}
-            />
-            {canForceClose ? (
-              <View style={{ gap: spacing.sm }}>
-                <AppInput
-                  label="النقد المعدود للإغلاق القسري"
-                  value={forceCountedCash}
-                  onChangeText={setForceCountedCash}
-                  keyboardType="decimal-pad"
-                />
-                <AppInput
-                  label="سبب الإغلاق القسري *"
-                  value={forceReason}
-                  onChangeText={setForceReason}
-                  placeholder="مثال: استلام الصندوق بواسطة المدير"
-                />
-                <AppButton
-                  title="إغلاق قسري لجلسة الكاشير الحالي وتحرير الصندوق"
-                  variant="danger"
-                  loading={forceBusy}
-                  onPress={() => void handleForceCloseOccupied()}
-                />
+      <View style={{ gap: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.xs }}>
+        <View style={s.section}>
+          <View style={{ ...flexRow, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 }}>
+            <Text style={s.sectionLabel}>{t('pos.registerGate.register')}</Text>
+            {registers.length > 0 ? (
+              <View
+                style={{
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 2,
+                  borderRadius: radius.pill,
+                  backgroundColor: c.surfaceMuted,
+                  borderWidth: 1,
+                  borderColor: c.borderSubtle,
+                }}
+              >
+                <Text style={{ fontSize: 11, fontFamily: fonts.bold, fontWeight: '700', color: c.textMuted }}>
+                  {registers.length}
+                </Text>
               </View>
             ) : null}
           </View>
+          <View style={{ gap: spacing.sm }}>
+            {registers.map((r) => {
+              const isSelected = r.uuid === registerId;
+              const hasSession = Boolean(r.current_session);
+              const isOccupied = isRegisterOccupiedByAnotherCashier(r.current_session, user?.id);
+              const cashierLabel = String(r.current_session?.cashier?.name || r.current_session?.cashier?.id || '');
+              const badgeText = hasSession
+                ? isOccupied
+                  ? t('pos.registerGate.occupiedByShort', { cashier: cashierLabel })
+                  : t('pos.registerGate.yourOpenSession')
+                : t('pos.registerGate.available');
+
+              const badgeBg = hasSession
+                ? isOccupied
+                  ? c.softDanger
+                  : c.softSuccess
+                : c.softInfo;
+              const badgeBorder = hasSession
+                ? isOccupied
+                  ? c.softDangerBorder
+                  : c.softSuccessBorder
+                : c.softInfoBorder;
+              const badgeFg = hasSession
+                ? isOccupied
+                  ? c.danger
+                  : c.success
+                : c.heroNavy;
+
+              const cardBorder = isSelected
+                ? isOccupied
+                  ? c.danger
+                  : c.accent
+                : c.border;
+              const cardBg = isSelected
+                ? isOccupied
+                  ? c.softDanger
+                  : c.primarySoftMuted
+                : c.surface;
+
+              const tileBg = isOccupied
+                ? c.softDanger
+                : isSelected
+                  ? c.primarySoftStrong
+                  : c.surfaceMuted;
+              const tileBorder = isOccupied
+                ? c.softDangerBorder
+                : isSelected
+                  ? c.primarySoftBorder
+                  : c.borderSubtle;
+              const tileFg = isOccupied
+                ? c.danger
+                : isSelected
+                  ? c.accent
+                  : c.heroNavy;
+
+              return (
+                <Pressable
+                  key={r.uuid}
+                  onPress={() => handleSelectRegister(r)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected, disabled: false }}
+                  style={({ pressed }) => [
+                    {
+                      ...flexRow,
+                      alignItems: 'center',
+                      gap: spacing.md,
+                      paddingVertical: spacing.sm + 4,
+                      paddingHorizontal: spacing.md,
+                      borderRadius: radius.xl,
+                      borderWidth: isSelected ? 1.5 : 1,
+                      borderColor: pressed && !isSelected ? c.borderStrong : cardBorder,
+                      backgroundColor: pressed && !isSelected ? c.surfaceMuted : cardBg,
+                    },
+                    isSelected && !isOccupied ? elevation(c, 'sm') : null,
+                  ]}
+                >
+                  <View
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: radius.lg,
+                      backgroundColor: tileBg,
+                      borderWidth: 1,
+                      borderColor: tileBorder,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <MaterialIcons
+                      name={isOccupied ? 'lock-outline' : 'point-of-sale'}
+                      size={20}
+                      color={tileFg}
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        ...textStart,
+                        fontFamily: fonts.bold,
+                        fontWeight: '700',
+                        fontSize: typography.body,
+                        color: c.text,
+                      }}
+                    >
+                      {r.code} — {r.name}
+                    </Text>
+
+                    <View style={{ ...flexRow, flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
+                      <View
+                        style={{
+                          ...flexRow,
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 2,
+                          borderRadius: radius.pill,
+                          backgroundColor: badgeBg,
+                          borderWidth: 1,
+                          borderColor: badgeBorder,
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: 3,
+                            backgroundColor: badgeFg,
+                          }}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontFamily: fonts.bold,
+                            fontWeight: '700',
+                            fontSize: 11,
+                            color: badgeFg,
+                          }}
+                        >
+                          {badgeText}
+                        </Text>
+                      </View>
+                      {r.drawer?.name ? (
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            ...textStart,
+                            fontFamily: fonts.medium,
+                            fontSize: typography.metadata,
+                            color: c.textMuted,
+                          }}
+                        >
+                          · {r.drawer.name}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <View
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: radius.pill,
+                      borderWidth: 1.5,
+                      borderColor: isSelected
+                        ? isOccupied
+                          ? c.danger
+                          : c.accent
+                        : c.borderStrong,
+                      backgroundColor: isSelected
+                        ? isOccupied
+                          ? c.danger
+                          : c.accent
+                        : c.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {isSelected ? (
+                      <MaterialIcons
+                        name={isOccupied ? 'lock' : 'check'}
+                        size={13}
+                        color={c.primaryForeground}
+                      />
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {!selected ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.surface,
+              backgroundColor: c.surfaceMuted,
+              borderWidth: 1,
+              borderColor: c.borderSubtle,
+            }}
+          >
+            <MaterialIcons name="touch-app" size={18} color={c.primary} />
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, fontFamily: fonts.medium, color: c.textMuted }}>
+              {t('pos.registerGate.choosePrompt')}
+            </Text>
+          </View>
         ) : null}
-        {!selected?.current_session ? (
-          <>
-            {Number(selected?.drawer?.current_balance ?? 0) > 0.005 ? (
-              <AppBanner
-                tone="info"
-                message={`الرصيد الدفتري الحالي لدرج هذا الصندوق: ${money(selected?.drawer?.current_balance ?? 0)}. أدخل النقد الفعلي المسلّم للكاشير عند فتح الجلسة.`}
-              />
-            ) : null}
-            {canOpenForOthers && assignableUsers.length > 0 ? (
-              <AppSelect
-                label="الكاشير المسؤول عن الجلسة"
-                value={cashierUserId}
-                options={assignableUsers.map((u) => ({ label: u.name, value: String(u.id) }))}
-                onChange={setCashierUserId}
-              />
-            ) : null}
+
+        {selected?.current_session && !occupiedByAnother ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.md,
+              borderRadius: radius.surface,
+              backgroundColor: c.softSuccess,
+              borderWidth: 1,
+              borderColor: c.softSuccessBorder,
+            }}
+          >
+            <MaterialIcons name="verified-user" size={20} color={c.success} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={{ ...textStart, fontFamily: fonts.bold, fontWeight: '700', fontSize: typography.small, color: c.success }}>
+                {t('pos.registerGate.yourOpenSession')} · {selected.code} — {selected.name}
+              </Text>
+              {selected.drawer?.name ? (
+                <Text style={{ ...textStart, fontFamily: fonts.medium, fontSize: typography.metadata, color: c.textMuted }}>
+                  {selected.drawer.name}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {selected && !selected.current_session ? (
+          <View
+            style={{
+              backgroundColor: c.surfaceMuted,
+              borderRadius: radius.surface,
+              borderWidth: 1,
+              borderColor: c.borderSubtle,
+              padding: spacing.md,
+              gap: spacing.md,
+            }}
+          >
             <AppInput
               label={t('pos.registerGate.openingCash')}
               value={openingCash}
@@ -404,8 +644,27 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
               keyboardType="decimal-pad"
               placeholder={t('pos.registerGate.openingCashHint')}
             />
+            {canAssignCashier && availableCashiers.length > 0 ? (
+              <AppSelect
+                label={t('pos.registerGate.cashier') || 'الكاشير'}
+                value={cashierUserId || null}
+                onChange={(v) => setCashierUserId(v ? String(v) : '')}
+                options={[
+                  { value: '', label: t('pos.registerGate.cashierSelf') || 'أنا (هذا الجهاز)' },
+                  ...availableCashiers.map((cashier) => ({
+                    value: String(cashier.id),
+                    label: String(cashier.name || `كاشير #${cashier.id}`),
+                  })),
+                ]}
+              />
+            ) : null}
             {printSeqMode === 'wrap_from_one' && printSeqMax ? (
-              <Text style={s.sheetSubtitle}>تذاكر المطبخ: 1–{printSeqMax}</Text>
+              <View style={{ ...flexRow, alignItems: 'center', gap: spacing.xs }}>
+                <MaterialIcons name="confirmation-number" size={16} color={c.primary} />
+                <Text style={{ ...textStart, fontSize: typography.small, fontFamily: fonts.medium, color: c.textMuted }}>
+                  تذاكر المطبخ: <Text style={{ ...textLtr, fontFamily: fonts.bold, color: c.text }}>1–{printSeqMax}</Text>
+                </Text>
+              </View>
             ) : null}
             {printSeqMode === 'manual_start' ? (
               <AppInput
@@ -415,17 +674,101 @@ export function RegisterSessionGateSheet({ visible, branchId, onReady, onExit }:
                 keyboardType="number-pad"
               />
             ) : null}
-            {registers
-              .filter((r) => r.current_session?.print_sequence_start != null)
-              .map((r) => (
-                <Text key={r.uuid} style={s.sheetSubtitle}>
-                  {r.name} بدأ من {r.current_session?.print_sequence_start}، آخر طلب {r.current_session?.print_sequence_last ?? r.current_session?.print_sequence_start}
-                </Text>
-              ))}
-            <Text style={s.sheetSubtitle}>{t('pos.registerGate.openingCashIndependent')}</Text>
-          </>
+            <View
+              style={{
+                ...flexRow,
+                alignItems: 'flex-start',
+                gap: spacing.sm,
+                padding: spacing.sm,
+                borderRadius: radius.md,
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.borderSubtle,
+              }}
+            >
+              <MaterialIcons name="info-outline" size={16} color={c.primary} style={{ marginTop: 2 }} />
+              <Text style={{ ...textStart, flex: 1, fontSize: typography.metadata, lineHeight: 18, fontFamily: fonts.medium, color: c.textMuted }}>
+                {t('pos.registerGate.openingCashIndependent')}
+              </Text>
+            </View>
+          </View>
         ) : null}
-        {error ? <AppBanner tone="danger" message={error} /> : null}
+
+        {occupiedByAnother ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.md,
+              borderRadius: radius.xl,
+              backgroundColor: c.softDanger,
+              borderWidth: 1,
+              borderColor: c.softDangerBorder,
+            }}
+          >
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: radius.md,
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.softDangerBorder,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MaterialIcons name="lock-outline" size={18} color={c.danger} />
+            </View>
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, lineHeight: 20, fontFamily: fonts.bold, color: c.danger }}>
+              {t('pos.registerGate.occupiedByAnother', {
+                cashier: String(
+                  selected?.current_session?.cashier?.name ||
+                    selected?.current_session?.cashier?.id ||
+                    'كاشير آخر',
+                ),
+              }) || 'هذا السجل مفتوح بواسطة كاشير آخر.'}
+            </Text>
+          </View>
+        ) : null}
+
+        {pairWarning ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.xl,
+              backgroundColor: c.softWarning,
+              borderWidth: 1,
+              borderColor: c.softWarningBorder,
+            }}
+          >
+            <MaterialIcons name="warning-amber" size={18} color={c.warning} />
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, lineHeight: 20, fontFamily: fonts.bold, color: c.warning }}>{pairWarning}</Text>
+          </View>
+        ) : null}
+
+        {error ? (
+          <View
+            style={{
+              ...flexRow,
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.xl,
+              backgroundColor: c.softDanger,
+              borderWidth: 1,
+              borderColor: c.softDangerBorder,
+            }}
+          >
+            <MaterialIcons name="error-outline" size={18} color={c.danger} />
+            <Text style={{ ...textStart, flex: 1, fontSize: typography.small, lineHeight: 20, fontFamily: fonts.bold, color: c.danger }}>{error}</Text>
+          </View>
+        ) : null}
       </View>
     </AppBottomSheet>
   );

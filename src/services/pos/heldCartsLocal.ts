@@ -16,6 +16,7 @@ export type HeldCartLocalRecord = {
   tax: number;
   discount: number;
   cart_discount: number;
+  promotion_discount?: number;
   coupon_id?: string | null;
   coupon_discount: number;
   coupon_snapshot?: Coupon | null;

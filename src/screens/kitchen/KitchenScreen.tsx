@@ -1,69 +1,66 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { kitchenAPI } from '@/api/kitchen';
 import { kitchenStationsAPI } from '@/api/kitchenStations';
 import { ListScreenLayout } from '@/components/layout';
-import { AppBanner, AppSkeletonKitchenTickets, useToast } from '@/components/feedback';
-import { AppBadge, AppButton, AppChip, AppIcon, AppSelect, AppText } from '@/components/ui';
+import { AppBadge, AppButton, AppSelect } from '@/components/ui';
+import { AppText as Text } from '@/components/ui/AppText';
+import { OperationalRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
+import { ConfirmDialog, useToast } from '@/components/feedback';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useListResource } from '@/hooks/useListResource';
 import { useColors } from '@/hooks/useColors';
-import { elevation } from '@/constants/elevation';
 import { flexRow, textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
-import { typography } from '@/constants/typography';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { useListResource } from '@/hooks/useListResource';
-import { usePermissions } from '@/hooks/usePermissions';
-import { storageGet, storageSet } from '@/services/storage';
-import { hapticSuccess } from '@/utils/haptics';
 import type { KitchenOrder } from '@/types/api';
 import { extractArray, extractData } from '@/utils/data';
 import { dateText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { kitchenWorkflowStatus } from '@/utils/kitchenWorkflow';
+
+function kdsOrderTypeLabel(type?: unknown): string {
+  const s = String(type ?? '').toLowerCase();
+  if (s === 'dine_in') return 'صالة';
+  if (s === 'takeaway') return 'تيك أواي';
+  if (s === 'delivery') return 'توصيل';
+  return s || '—';
+}
+
+function kdsStatusLabel(status?: unknown): string {
+  const s = String(status ?? '').toLowerCase();
+  if (s === 'pending' || s === 'queued') return 'قيد الانتظار';
+  if (s === 'preparing') return 'قيد التحضير';
+  if (s === 'ready') return 'جاهز للتقديم';
+  if (s === 'served' || s === 'completed') return 'تم التسليم';
+  return s || 'قيد الانتظار';
+}
 
 const STATUS_COLUMNS = [
-  { key: '', label: 'النشطة والجاهزة' },
+  { key: '', label: 'الكل (حي)' },
   { key: 'pending', label: 'انتظار' },
   { key: 'preparing', label: 'تحضير' },
   { key: 'ready', label: 'جاهز' },
-  { key: 'served', label: 'تم التقديم' },
+  { key: 'served', label: 'مُقدَّم' },
 ];
 
-const STATUS_AR: Record<string, string> = {
-  pending: 'انتظار',
-  preparing: 'قيد التحضير',
-  ready: 'جاهز',
-  served: 'تم التقديم',
-};
-
-const ORDER_TYPE_AR: Record<string, string> = {
-  dine_in: 'صالة',
-  takeaway: 'تيك أواي',
-  delivery: 'توصيل',
-};
+const POLL_MS = 5000;
 
 export function KitchenScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const { width } = useWindowDimensions();
-  const kdsColumns = width >= 1220 ? 3 : width >= 820 ? 2 : 1;
-  const isFocused = useIsFocused();
+  const focused = useIsFocused();
   const toast = useToast();
-  const { can } = usePermissions();
-  const canManageKitchen = can(['manage_kitchen', 'access_admin_routes']);
   const [status, setStatus] = useState('');
+  const isTabletKanban = width >= 900 && status === '';
   const [stationId, setStationId] = useState('');
   const [query, setQuery] = useState('');
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
-  const [stations, setStations] = useState<{ label: string; value: string }[]>([
-    { label: 'كل المحطات', value: '' },
-    { label: 'المحطة العامة', value: 'general' },
-  ]);
+  const [stations, setStations] = useState<{ label: string; value: string }[]>([]);
+  const [bulkAction, setBulkAction] = useState<'pending_to_preparing' | 'preparing_to_ready' | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [advancingId, setAdvancingId] = useState<number | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const seenPendingIdsRef = useRef<Set<number> | null>(null);
   const debounced = useDebouncedValue(query);
   const params = useMemo(
     () => ({
@@ -79,79 +76,48 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
     params,
   );
 
-  const loadMeta = useCallback(async () => {
-    try {
-      const [statsRes, stRes] = await Promise.all([
-        kitchenAPI.getStats(),
-        kitchenStationsAPI.active(),
-      ]);
-      setStats(extractData(statsRes) as Record<string, unknown> | null);
-      const list = extractArray<Record<string, unknown>>(stRes);
-      setStations([
-        { label: 'كل المحطات', value: '' },
-        { label: 'المحطة العامة', value: 'general' },
-        ...list.map((s) => ({ label: String(s.name), value: String(s.id) })),
-      ]);
-    } catch {
-      /* non-fatal */
-    }
+  const reloadStats = useCallback(() => {
+    void kitchenAPI.getStats().then((res) => setStats(extractData(res) as Record<string, unknown> | null));
   }, []);
 
   useEffect(() => {
-    void storageGet<boolean>('madar.kds.alert_enabled')
-      .then((val) => {
-        if (typeof val === 'boolean') setSoundEnabled(val);
-      })
-      .catch(() => {});
-  }, []);
+    reloadStats();
+    void kitchenStationsAPI.active().then((res) => {
+      const list = extractArray<Record<string, unknown>>(res);
+      setStations([{ label: 'كل المحطات', value: '' }, ...list.map((s) => ({ label: String(s.name), value: String(s.id) }))]);
+    });
+  }, [reloadStats]);
 
+  // Web KDS polls every 5s while the display is active.
   useEffect(() => {
-    const pendingIds = items
-      .filter((o) => String(o.kitchen_status ?? o.status ?? '') === 'pending')
-      .map((o) => Number(o.id))
-      .filter((id) => Number.isFinite(id) && id > 0);
-    if (seenPendingIdsRef.current === null) {
-      seenPendingIdsRef.current = new Set(pendingIds);
-      return;
-    }
-    const freshCount = pendingIds.filter((id) => !seenPendingIdsRef.current!.has(id)).length;
-    seenPendingIdsRef.current = new Set(pendingIds);
-    if (freshCount > 0 && soundEnabled && isFocused) {
-      void hapticSuccess();
-      toast.show(`وصل ${numberText(freshCount)} طلب جديد إلى شاشة المطبخ`, 'info');
-    }
-  }, [isFocused, items, soundEnabled, toast]);
-
-  useEffect(() => {
-    if (!isFocused) return;
-    void refresh();
-    void loadMeta();
+    if (!focused) return;
     const timer = setInterval(() => {
       void refresh();
-      void loadMeta();
-    }, 5000);
+      reloadStats();
+    }, POLL_MS);
     return () => clearInterval(timer);
-  }, [isFocused, loadMeta, refresh]);
+  }, [focused, refresh, reloadStats]);
 
-  const toggleSoundAlert = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      void storageSet('madar.kds.alert_enabled', next).catch(() => {});
-      return next;
-    });
-  };
-
-  const bulkAdvance = async (fromStatus: string, toStatus: string) => {
+  const runBulk = async () => {
+    if (!bulkAction) return;
+    const fromStatus = bulkAction === 'pending_to_preparing' ? 'pending' : 'preparing';
+    const toStatus = bulkAction === 'pending_to_preparing' ? 'preparing' : 'ready';
     const ids = items
-      .filter((o) => String(o.kitchen_status ?? o.status ?? '') === fromStatus)
-      .map((o) => Number(o.id))
+      .filter((order) => kitchenWorkflowStatus(order) === fromStatus)
+      .map((order) => Number(order.id))
       .filter((id) => Number.isFinite(id) && id > 0);
-    if (ids.length === 0) return;
+    if (ids.length === 0) {
+      toast.success('لا توجد طلبات مطابقة لهذا الإجراء الجماعي');
+      setBulkAction(null);
+      return;
+    }
     setBulkBusy(true);
     try {
       await kitchenAPI.bulkUpdateStatus(ids, toStatus);
-      toast.success('تم تحديث الطلبات');
-      await Promise.all([refresh(), loadMeta()]);
+      toast.success(`تم تحديث ${ids.length} طلب`);
+      setBulkAction(null);
+      await refresh();
+      reloadStats();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {
@@ -159,410 +125,188 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
     }
   };
 
-  const advanceSingle = async (orderId: number, nextStatus: string) => {
-    setAdvancingId(orderId);
-    try {
-      await kitchenAPI.updateStatus(orderId, nextStatus);
-      void hapticSuccess();
-      await Promise.all([refresh(), loadMeta()]);
-    } catch (err) {
-      toast.error(normalizeApiError(err).message);
-    } finally {
-      setAdvancingId(null);
-    }
-  };
-
   return (
     <ListScreenLayout
       title="شاشة المطبخ"
-      subtitle="KDS — تحديث الحالة والمحطات تلقائياً"
-      noHeader
-      commandsInlineOnPhone
+      subtitle="KDS — تحديث كل ٥ ثوانٍ"
       searchValue={query}
       onSearchChange={setQuery}
-      searchPlaceholder="بحث برقم الفاتورة أو الطاولة..."
+      searchPlaceholder="بحث برقم الفاتورة..."
       onRefresh={() => {
-        void loadMeta();
-        return refresh();
+        void refresh();
+        reloadStats();
       }}
       refreshing={refreshing}
       filters={
-        <View style={kdsStyles.filterRow}>
-          <View style={kdsStyles.statusChipsRow}>
-            {STATUS_COLUMNS.map((col) => (
-              <AppChip
-                key={col.key || 'active-all'}
-                label={col.label}
-                active={status === col.key}
-                onPress={() => setStatus(col.key)}
-              />
-            ))}
-          </View>
-          {stations.length > 2 ? (
-            <View style={kdsStyles.stationField}>
-              <AppSelect
-                value={stationId || null}
-                onChange={(v) => setStationId(v ?? '')}
-                options={stations}
-              />
-            </View>
+        <>
+          <AppSelect label="الحالة" value={status || null} onChange={(v) => setStatus(v ?? '')} options={STATUS_COLUMNS.map((c) => ({ label: c.label, value: c.key }))} />
+          {stations.length > 1 ? (
+            <AppSelect label="المحطة" value={stationId || null} onChange={(v) => setStationId(v ?? '')} options={stations} />
           ) : null}
-          <View style={kdsStyles.filterActions}>
-            <AppChip
-              label={soundEnabled ? 'التنبيه: مفعل' : 'التنبيه: صامت'}
-              active={soundEnabled}
-              onPress={toggleSoundAlert}
-            />
-            {canManageKitchen && status === 'pending' && items.length > 0 ? (
-              <AppButton
-                title="بدء تحضير الكل"
-                size="sm"
-                loading={bulkBusy}
-                onPress={() => void bulkAdvance('pending', 'preparing')}
-              />
-            ) : canManageKitchen && status === 'preparing' && items.length > 0 ? (
-              <AppButton
-                title="تجهيز الكل"
-                size="sm"
-                loading={bulkBusy}
-                onPress={() => void bulkAdvance('preparing', 'ready')}
-              />
-            ) : null}
-          </View>
-        </View>
+        </>
       }
       hero={{
         eyebrow: 'KDS',
         title: 'شاشة المطبخ',
-        subtitle: 'متابعة التذاكر الحية وتحديث مراحل التحضير حسب المحطة',
+        subtitle: 'تحديث تلقائي · إجراءات جماعية · محطات',
         stats: stats
           ? [
-              { label: 'في الانتظار', value: numberText(stats.pending ?? 0), tone: 'warning' as const },
-              { label: 'قيد التحضير', value: numberText(stats.preparing ?? 0), tone: 'default' as const },
-              { label: 'جاهز للتقديم', value: numberText(stats.ready ?? 0), tone: 'success' as const },
+              { label: 'انتظار', value: numberText(stats.pending ?? 0) },
+              { label: 'تحضير', value: numberText(stats.preparing ?? 0) },
+              { label: 'جاهز', value: numberText(stats.ready ?? 0) },
             ]
-          : [{ label: 'التذاكر النشطة', value: items.length }],
+          : [{ label: 'الطلبات', value: items.length }],
         actions: (
-          <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.xs }}>
-            <AppButton
-              title="محطات المطبخ"
-              size="sm"
-              variant="secondary"
-              leftIcon="grid-view"
-              onPress={() => navigation.navigate('KitchenStationsList')}
-            />
-            <AppButton
-              title="طابور الطباعة"
-              size="sm"
-              variant="secondary"
-              leftIcon="print"
-              onPress={() => navigation.navigate('KitchenPrintJobs')}
-            />
-          </View>
+          <>
+            <AppButton title="بدء الكل (انتظار)" variant="secondary" size="sm" onPress={() => setBulkAction('pending_to_preparing')} />
+            <AppButton title="جاهز الكل (تحضير)" variant="secondary" size="sm" onPress={() => setBulkAction('preparing_to_ready')} />
+            <AppButton title="محطات" variant="secondary" size="sm" onPress={() => navigation.navigate('KitchenStationsList')} />
+            <AppButton title="طباعة" variant="secondary" size="sm" onPress={() => navigation.navigate('KitchenPrintJobs')} />
+          </>
         ),
         compact: true,
       }}
     >
-      {!canManageKitchen ? (
-        <AppBanner tone="info" message="وضع القراءة فقط — تحديث حالات التحضير يتطلب صلاحية إدارة المطبخ." />
-      ) : null}
-      {loading && items.length === 0 ? (
-        <AppSkeletonKitchenTickets count={6} />
-      ) : (
-      <ResourceList
-        key={`kds-cols-${kdsColumns}`}
-        numColumns={kdsColumns}
-        columnWrapperStyle={kdsColumns > 1 ? { gap: spacing.md } : undefined}
-        itemGap={spacing.md}
-        data={items}
-        loading={loading}
-        refreshing={refreshing}
-        error={error}
-        onRefresh={refresh}
-        onEndReached={loadMore}
-        emptyTitle="لا توجد طلبات مطبخ نشطة"
-        emptyMessage="ستظهر تذاكر الطلبات الجديدة هنا فور إرسالها من نقطة البيع أو شاشة النادل."
-        keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => {
-          const itemSt = String(item.kitchen_status ?? item.status ?? 'pending');
-          const tableName = (item.dining_table as Record<string, unknown>)?.name;
-          const rawWait = Number(
-            item.wait_time ??
-              (item.created_at ? (Date.now() - new Date(String(item.created_at)).getTime()) / 60000 : 0),
-          );
-          const waitMins = Number.isFinite(rawWait) ? Math.max(0, Math.round(rawWait)) : 0;
-          const waitDisplay =
-            waitMins >= 60
-              ? `${numberText(Math.floor(waitMins / 60))}س ${numberText(waitMins % 60)}د`
-              : `${numberText(waitMins)} د`;
-          const isOverdue = Boolean(item.is_overdue || (itemSt !== 'ready' && itemSt !== 'served' && waitMins >= 20));
-          const statusTone = isOverdue
-            ? 'danger'
-            : itemSt === 'ready' || itemSt === 'served'
-              ? 'success'
-              : itemSt === 'preparing'
-                ? 'info'
-                : 'warning';
-          const headTint =
-            statusTone === 'danger'
-              ? c.softDanger
-              : statusTone === 'success'
-                ? c.softSuccess
-                : statusTone === 'info'
-                  ? c.softInfo
-                  : c.softWarning;
-          const nextAction =
-            itemSt === 'pending'
-              ? { label: 'بدء التحضير', to: 'preparing', variant: 'primary' as const }
-              : itemSt === 'preparing'
-                ? { label: 'جاهز للتقديم', to: 'ready', variant: 'success' as const }
-                : itemSt === 'ready'
-                  ? { label: 'تم التقديم', to: 'served', variant: 'secondary' as const }
-                  : null;
-          const orderLines = Array.isArray(item.items) ? (item.items as Record<string, unknown>[]) : [];
-          const noteText = String(item.kitchen_notes ?? item.notes ?? '').trim();
-          const rawCode = item.invoice_number ? String(item.invoice_number) : '';
-          const titleDisplay = rawCode ? `\u2066${rawCode}\u2069` : `طلب \u2066\u200E#${item.id}\u2069`;
-
-          return (
-            <View
-              style={[
-                kdsStyles.ticketCard,
-                {
-                  flex: 1,
-                  backgroundColor: c.surface,
-                  borderColor: isOverdue ? c.softDangerBorder : c.borderSubtle,
-                  borderTopColor:
-                    statusTone === 'danger'
-                      ? c.danger
-                      : statusTone === 'success'
-                        ? c.success
-                        : statusTone === 'info'
-                          ? c.info
-                          : c.warning,
-                },
-                elevation(c, 'sm'),
-              ]}
-            >
-              <Pressable
-                onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
-                style={[kdsStyles.ticketHead, { backgroundColor: headTint }]}
-                accessibilityRole="button"
-              >
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <AppText style={[kdsStyles.ticketTitle, { color: c.text }]} numberOfLines={1}>
-                    {titleDisplay}
-                  </AppText>
-                  <AppText style={[kdsStyles.ticketMeta, { color: c.textMuted }]} numberOfLines={1}>
-                    {`${ORDER_TYPE_AR[String(item.order_type ?? '')] ?? (item.order_type ?? '—')}${tableName ? ` · ${String(tableName)}` : ''} · ${dateText(item.created_at)}`}
-                  </AppText>
+      {isTabletKanban && !loading && !error && items.length > 0 ? (
+        <View style={styles.kanbanRow}>
+          {(
+            [
+              { key: 'pending', title: 'قيد الانتظار', accent: c.primary },
+              { key: 'preparing', title: 'قيد التحضير', accent: c.warning },
+              { key: 'ready', title: 'جاهز للتقديم', accent: c.success },
+            ] as const
+          ).map((col) => {
+            const colOrders = items.filter((o) => kitchenWorkflowStatus(o) === col.key);
+            return (
+              <View key={col.key} style={[styles.kanbanCol, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <View style={[styles.kanbanColHead, { borderBottomColor: c.borderSubtle }]}>
+                  <View style={[styles.kanbanDot, { backgroundColor: col.accent }]} />
+                  <Text style={[styles.kanbanColTitle, { color: c.text }]}>{col.title}</Text>
+                  <AppBadge label={numberText(colOrders.length)} tone={col.key === 'ready' ? 'success' : col.key === 'preparing' ? 'warning' : 'info'} />
                 </View>
-                <View style={kdsStyles.badgesCluster}>
-                  <View
-                    style={[
-                      kdsStyles.timerPill,
-                      {
-                        backgroundColor: c.surface,
-                        borderColor: isOverdue ? c.softDangerBorder : c.borderSubtle,
-                      },
-                    ]}
-                  >
-                    <AppIcon name="schedule" size={13} color={isOverdue ? c.danger : c.textMuted} />
-                    <AppText
-                      numeric
-                      translate={false}
-                      style={[kdsStyles.timerText, { color: isOverdue ? c.danger : c.text }]}
+                <View style={styles.kanbanList}>
+                  {colOrders.map((item) => (
+                    <Pressable
+                      key={String(item.id)}
+                      onPress={() => navigation.navigate('KitchenOrder', { id: item.id })}
+                      style={({ pressed }) => [
+                        styles.kanbanCard,
+                        {
+                          backgroundColor: c.background,
+                          borderColor: item.is_overdue ? c.danger : c.border,
+                          opacity: pressed ? 0.9 : 1,
+                        },
+                      ]}
                     >
-                      {waitDisplay}
-                    </AppText>
-                  </View>
-                  <AppBadge label={STATUS_AR[itemSt] ?? itemSt} tone={statusTone} dot />
-                </View>
-              </Pressable>
-
-              <View style={[kdsStyles.linesBox, { borderTopColor: c.borderSubtle }]}>
-                {orderLines.length === 0 ? (
-                  <AppText style={[kdsStyles.ticketMeta, { color: c.textMuted }]}>اضغط لعرض الأصناف</AppText>
-                ) : (
-                  orderLines.slice(0, 5).map((line, lIdx) => {
-                    const pName = String((line.product as Record<string, unknown>)?.name ?? 'صنف');
-                    const qty = Number(line.quantity ?? 1);
-                    const lineNote = String(line.notes ?? '').trim();
-                    return (
-                      <View key={`kds-l-${String(line.id ?? lIdx)}`} style={kdsStyles.lineRow}>
-                        <View style={[kdsStyles.qtyBadge, { backgroundColor: c.primarySoftMuted }]}>
-                          <AppText numeric translate={false} style={[kdsStyles.qtyText, { color: c.accent }]}>
-                            {`\u2066${numberText(qty)}×\u2069`}
-                          </AppText>
-                        </View>
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <AppText style={[kdsStyles.lineName, { color: c.text }]} numberOfLines={1}>
-                            {pName}
-                          </AppText>
-                          {lineNote ? (
-                            <AppText style={[kdsStyles.lineNote, { color: c.warning }]} numberOfLines={1}>
-                              {lineNote}
-                            </AppText>
-                          ) : null}
-                        </View>
+                      <View style={styles.kanbanCardTop}>
+                        <Text style={[styles.kanbanOrderNo, { color: c.text }]}>
+                          {item.invoice_number || `#${item.id}`}
+                        </Text>
+                        <AppBadge
+                          label={item.is_overdue ? `متأخر ${numberText(Math.round(Number(item.wait_time ?? 0)))} د` : `${numberText(Math.round(Number(item.wait_time ?? 0)))} د`}
+                          tone={item.is_overdue ? 'danger' : 'neutral'}
+                        />
                       </View>
-                    );
-                  })
-                )}
-                {orderLines.length > 5 ? (
-                  <AppText style={[kdsStyles.ticketMeta, { color: c.accent }]}>
-                    {`+${numberText(orderLines.length - 5)} أصناف إضافية`}
-                  </AppText>
-                ) : null}
-                {noteText ? (
-                  <View style={[kdsStyles.orderNoteBanner, { backgroundColor: c.softWarning, borderColor: c.softWarningBorder }]}>
-                    <AppText style={[kdsStyles.lineNote, { color: c.warning }]} numberOfLines={2}>
-                      {`ملاحظة: ${noteText}`}
-                    </AppText>
-                  </View>
-                ) : null}
+                      <Text style={{ ...textStart, fontSize: 12, color: c.textMuted }}>
+                        {kdsOrderTypeLabel(item.order_type)}
+                        {(item.dining_table as Record<string, unknown>)?.name ? ` · ${(item.dining_table as Record<string, unknown>)?.name}` : ''}
+                        {` · ${numberText(item.items?.length ?? 0)} صنف`}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-
-              <View style={[kdsStyles.ticketFooter, { borderTopColor: c.borderSubtle }]}>
-                <AppButton
-                  title="التفاصيل"
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => navigation.navigate('KitchenOrder', { id: item.id, initialOrder: item })}
-                  style={!nextAction || !canManageKitchen ? { flex: 1 } : undefined}
-                />
-                {canManageKitchen && nextAction ? (
-                  <AppButton
-                    title={nextAction.label}
-                    size="sm"
-                    variant={nextAction.variant}
-                    loading={advancingId === Number(item.id)}
-                    onPress={() => void advanceSingle(Number(item.id), nextAction.to)}
-                    style={{ flex: 1 }}
-                  />
-                ) : null}
-              </View>
-            </View>
-          );
-        }}
-      />
+            );
+          })}
+        </View>
+      ) : (
+        <ResourceList
+          data={items}
+          loading={loading}
+          refreshing={refreshing}
+          error={error}
+          onRefresh={refresh}
+          onEndReached={loadMore}
+          emptyTitle="لا توجد طلبات مطبخ"
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => (
+            <OperationalRow
+              primary={item.invoice_number || `طلب ${item.id}`}
+              secondary={`${dateText(item.created_at)} · ${kdsOrderTypeLabel(item.order_type)} · ${(item.dining_table as Record<string, unknown>)?.name ?? ''}`}
+              meta={`${numberText(item.items?.length ?? 0)} صنف`}
+              elapsed={item.is_overdue ? `متأخر ${numberText(Math.round(Number(item.wait_time ?? 0)))} د` : `${numberText(Math.round(Number(item.wait_time ?? 0)))} د`}
+              statusLabel={kdsStatusLabel(item.kitchen_status ?? item.status)}
+              statusTone={item.is_overdue ? 'danger' : item.kitchen_status === 'ready' ? 'success' : 'warning'}
+              onPress={() => navigation.navigate('KitchenOrder', { id: item.id })}
+            />
+          )}
+        />
       )}
+      <ConfirmDialog
+        visible={bulkAction !== null}
+        title="إجراء جماعي"
+        message={
+          bulkAction === 'pending_to_preparing'
+            ? 'بدء تحضير كل طلبات الانتظار الظاهرة؟'
+            : 'تعيين كل طلبات التحضير الظاهرة كجاهزة؟'
+        }
+        confirmLabel="تنفيذ"
+        onConfirm={() => void runBulk()}
+        onCancel={() => setBulkAction(null)}
+        loading={bulkBusy}
+      />
     </ListScreenLayout>
   );
 }
 
-const kdsStyles = StyleSheet.create({
-  filterRow: {
+const styles = StyleSheet.create({
+  kanbanRow: {
     ...flexRow,
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.md,
+    alignItems: 'flex-start',
   },
-  statusChipsRow: {
-    ...flexRow,
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  stationField: {
-    minWidth: 165,
-  },
-  filterActions: {
-    ...flexRow,
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  ticketCard: {
-    borderRadius: radius.card,
+  kanbanCol: {
+    flex: 1,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderTopWidth: 4,
-    justifyContent: 'space-between',
     overflow: 'hidden',
   },
-  ticketHead: {
+  kanbanColHead: {
     ...flexRow,
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderBottomWidth: 1,
+  },
+  kanbanDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  kanbanColTitle: {
+    ...textStart,
+    flex: 1,
+    fontFamily: fonts.bold,
+    fontSize: 14,
+  },
+  kanbanList: {
+    padding: spacing.sm,
+    gap: spacing.sm,
+  },
+  kanbanCard: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  kanbanCardTop: {
+    ...flexRow,
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
   },
-  ticketTitle: {
-    ...textStart,
-    fontFamily: fonts.extraBold,
-    fontSize: typography.body,
-  },
-  ticketMeta: {
-    ...textStart,
-    fontFamily: fonts.regular,
-    fontSize: typography.tiny,
-  },
-  badgesCluster: {
-    alignItems: 'flex-end',
-    gap: 4,
-    flexShrink: 0,
-  },
-  timerPill: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  timerText: {
+  kanbanOrderNo: {
     fontFamily: fonts.bold,
-    fontSize: 11,
-  },
-  linesBox: {
-    flex: 1,
-    borderTopWidth: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    gap: spacing.xs + 2,
-  },
-  lineRow: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  qtyBadge: {
-    minWidth: 30,
-    height: 26,
-    borderRadius: radius.sm,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qtyText: {
-    fontFamily: fonts.extraBold,
-    fontSize: 12,
-  },
-  lineName: {
-    ...textStart,
-    fontFamily: fonts.bold,
-    fontSize: typography.small,
-  },
-  lineNote: {
-    ...textStart,
-    fontFamily: fonts.medium,
-    fontSize: typography.tiny,
-  },
-  orderNoteBanner: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    marginTop: 2,
-  },
-  ticketFooter: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: spacing.xs,
-    borderTopWidth: 1,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    fontSize: 14,
   },
 });

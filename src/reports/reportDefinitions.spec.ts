@@ -14,9 +14,13 @@ assert.equal(drawerReconciliation?.webRoute, '/reports/operations/drawer-reconci
 assert.equal(drawerReconciliation?.apiMethod, 'drawerReconciliation');
 assert.equal(drawerReconciliation?.sections.length, 2);
 
-const multiRegisterRollout = getReportDefinition('operations-multi-register-rollout');
-assert.equal(multiRegisterRollout?.webRoute, '/reports/operations/multi-register-rollout');
-assert.equal(multiRegisterRollout?.apiMethod, 'multiRegisterRollout');
-assert.equal(multiRegisterRollout?.feature, 'multi_register');
+const multiRegister = getReportDefinition('operations-multi-register-rollout');
+assert.equal(multiRegister?.webRoute, '/reports/operations/multi-register-rollout');
+assert.equal(multiRegister?.apiMethod, 'multiRegisterOperations');
+assert.equal(
+  multiRegister?.sections[0]?.extractRows({ data: { branches: [{ branch_name: 'Main', feature: true, open_shift_id: null }] } })[0]
+    ?.feature_label,
+  'مفعّل',
+);
 
 console.log('reportDefinitions.spec.ts: OK');

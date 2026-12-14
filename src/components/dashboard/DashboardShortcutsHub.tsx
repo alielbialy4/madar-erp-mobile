@@ -1,6 +1,5 @@
-import { designColors } from '@/constants/colors';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppSearchField } from '@/components/ui/AppSearchField';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -18,15 +17,10 @@ import { typography } from '@/constants/typography';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '@/types/navigation';
 
-const TONE_BORDERS = [designColors.blueLight, designColors.greenLight, designColors.yellowLight, designColors.slate400, designColors.slate300];
-const TONE_BGS = [designColors.blueSoft, designColors.greenSoft, designColors.yellowSoft, designColors.slate200, designColors.slate50];
-const TONE_FGS = [designColors.blueDark, designColors.green, designColors.yellow, designColors.navy, designColors.slate700];
-
 function shortcutColumns(width: number): number {
-  if (width >= 1200) return 6;
-  if (width >= 960) return 5;
-  if (width >= 720) return 4;
-  if (width >= 480) return 3;
+  if (width >= 1200) return 4;
+  if (width >= 900) return 3;
+  if (width >= 600) return 2;
   return 2;
 }
 
@@ -34,6 +28,10 @@ type Props = {
   navigation: BottomTabNavigationProp<MainTabParamList>;
 };
 
+/**
+ * MADAR Signature Editorial 2.0 — Quick Module Launcher.
+ * Clean theme-aware reading surfaces, Signature Orange & Navy icon wells, and category filter pills.
+ */
 export function DashboardShortcutsHub({ navigation }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
@@ -42,6 +40,7 @@ export function DashboardShortcutsHub({ navigation }: Props) {
   const viewMode = useBranchStore((s) => s.viewMode);
   const { can, hasFeature } = usePermissions();
   const [query, setQuery] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
 
   const groups = useMemo(
     () =>
@@ -54,61 +53,116 @@ export function DashboardShortcutsHub({ navigation }: Props) {
     [can, hasFeature, user?.is_super_admin, viewMode],
   );
 
-  const filtered = useMemo(() => filterDashboardShortcutGroups(groups, query), [groups, query]);
+  const filtered = useMemo(() => {
+    const byQuery = filterDashboardShortcutGroups(groups, query);
+    if (query.trim() || selectedGroupId === 'all') return byQuery;
+    return byQuery.filter((g) => g.id === selectedGroupId);
+  }, [groups, query, selectedGroupId]);
 
   if (groups.length === 0) return null;
 
   return (
     <View style={styles.section}>
       <View style={[styles.topRow, flexRow]}>
-        <Text style={[styles.title, { color: c.text }]}>اختصارات سريعة</Text>
+        <View style={styles.titleBlock}>
+          <Text style={[styles.eyebrow, { color: c.primary }]}>الوصول السريع</Text>
+          <Text style={[styles.title, { color: c.text }]}>وحدات النظام</Text>
+        </View>
         <View style={styles.searchWrap}>
-          <AppSearchField compact value={query} onChangeText={setQuery} placeholder="بحث..." />
+          <AppSearchField compact value={query} onChangeText={setQuery} placeholder="ابحث في الوحدات..." />
         </View>
       </View>
 
-      <View style={[styles.hubCard, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
+      {!query.trim() && groups.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPills}>
+          <Pressable
+            onPress={() => setSelectedGroupId('all')}
+            style={[
+              styles.filterPill,
+              {
+                backgroundColor: selectedGroupId === 'all' ? c.signatureNavy : c.surface,
+                borderColor: selectedGroupId === 'all' ? c.signatureNavy : c.border,
+              },
+            ]}
+          >
+            <Text style={[styles.filterPillText, { color: selectedGroupId === 'all' ? c.onPrimary : c.text }]}>
+              الكل
+            </Text>
+          </Pressable>
+          {groups.map((g) => {
+            const active = selectedGroupId === g.id;
+            return (
+              <Pressable
+                key={g.id}
+                onPress={() => setSelectedGroupId(g.id)}
+                style={[
+                  styles.filterPill,
+                  {
+                    backgroundColor: active ? c.primary : c.surface,
+                    borderColor: active ? c.primary : c.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.filterPillText, { color: active ? c.onPrimary : c.text }]}>
+                  {g.title} ({g.items.length})
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      <View style={[styles.hubCard, { backgroundColor: c.surface, borderColor: c.border }]}>
         {filtered.length === 0 ? (
           <Text style={[styles.noResults, { color: c.textMuted }]}>لا توجد نتائج مطابقة.</Text>
         ) : (
           filtered.map((group, gIdx) => (
-            <View key={group.id} style={styles.group}>
+            <View
+              key={group.id}
+              style={[
+                styles.group,
+                gIdx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.borderSubtle, paddingTop: spacing.md },
+              ]}
+            >
               <View style={[styles.groupHeader, flexRow]}>
                 <Text style={[styles.groupTitle, { color: c.text }]}>{group.title}</Text>
-                <View style={[styles.groupCount, { backgroundColor: c.surfaceMuted }]}>
-                  <Text style={[styles.groupCountText, { color: c.textMuted }]}>{group.items.length}</Text>
+                <View style={[styles.groupCount, { backgroundColor: c.softPrimary, borderColor: c.border }]}>
+                  <Text style={[styles.groupCountText, { color: c.primary }]}>{group.items.length}</Text>
                 </View>
               </View>
               <View style={styles.grid}>
-                {group.items.map((item, idx) => {
-                  const tone = (gIdx + idx) % TONE_BORDERS.length;
+                {group.items.map((item) => {
                   const iconName = resolveSidebarIcon(item.icon);
                   const colWidth = 100 / columns;
                   return (
-                    <Pressable
+                    <View
                       key={item.id}
-                      onPress={() => navigateSidebarAction(navigation, item.nav)}
-                      style={({ pressed }) => [
-                        styles.shortcutCard,
-                        flexRow,
-                        {
-                          width: `${colWidth}%` as `${number}%`,
-                          maxWidth: `${colWidth}%` as `${number}%`,
-                          borderColor: TONE_BORDERS[tone],
-                          backgroundColor: TONE_BGS[tone],
-                        },
-                        pressed && { opacity: 0.88 },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={item.label}
+                      style={{
+                        width: `${colWidth}%` as `${number}%`,
+                        padding: 4,
+                      }}
                     >
-                      <View style={[styles.shortcutIcon, { borderColor: TONE_BORDERS[tone] }]}>
-                        <AppIcon name={iconName} size={16} color={TONE_FGS[tone]} weight="duotone" />
-                      </View>
-                      <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={1}>
-                        {item.label}
-                      </Text>
-                    </Pressable>
+                      <Pressable
+                        onPress={() => navigateSidebarAction(navigation, item.nav)}
+                        style={({ pressed }) => [
+                          styles.shortcutCard,
+                          flexRow,
+                          {
+                            borderColor: c.border,
+                            backgroundColor: pressed ? c.surfaceHover : c.background,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={item.label}
+                      >
+                        <View style={[styles.shortcutIcon, { backgroundColor: c.softPrimary, borderColor: c.border }]}>
+                          <AppIcon name={iconName} size={17} color={c.primary} weight="duotone" />
+                        </View>
+                        <Text style={[styles.shortcutLabel, { color: c.text }]} numberOfLines={1}>
+                          {item.label}
+                        </Text>
+                      </Pressable>
+                    </View>
                   );
                 })}
               </View>
@@ -131,23 +185,46 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     flexWrap: 'wrap',
   },
+  titleBlock: {
+    gap: 2,
+    flexShrink: 0,
+  },
+  eyebrow: {
+    ...textStart,
+    fontSize: 11,
+    fontFamily: fonts.bold,
+  },
   title: {
     ...textStart,
-    fontSize: typography.body,
+    fontSize: typography.sectionTitle,
     fontFamily: fonts.bold,
-    flexShrink: 0,
   },
   searchWrap: {
     flex: 1,
     minWidth: 160,
     maxWidth: 280,
   },
+  filterPills: {
+    ...flexRow,
+    gap: spacing.xs,
+    paddingVertical: 2,
+  },
+  filterPill: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  filterPillText: {
+    fontFamily: fonts.bold,
+    fontSize: typography.caption,
+  },
   hubCard: {
     borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     overflow: 'hidden',
-    padding: spacing.sm,
-    gap: spacing.sm,
+    padding: spacing.md,
+    gap: spacing.md,
   },
   noResults: {
     ...textStart,
@@ -157,49 +234,46 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
   },
   group: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   groupHeader: {
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
   },
   groupTitle: {
     ...textStart,
-    flex: 1,
-    fontSize: typography.small,
+    fontSize: typography.body,
     fontFamily: fonts.bold,
   },
   groupCount: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.xs + 2,
-    paddingVertical: 1,
+    borderWidth: 1,
   },
   groupCountText: {
-    fontSize: 9,
+    fontSize: typography.micro,
     fontFamily: fonts.bold,
   },
   grid: {
-    flexDirection: 'row',
+    ...flexRow,
     flexWrap: 'wrap',
+    marginHorizontal: -4,
   },
   shortcutCard: {
-    minHeight: 40,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs + 2,
-    gap: spacing.xs,
     alignItems: 'center',
-    marginBottom: spacing.xs,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    minHeight: 48,
   },
   shortcutIcon: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -207,8 +281,8 @@ const styles = StyleSheet.create({
   shortcutLabel: {
     ...textStart,
     flex: 1,
-    fontSize: 11,
+    minWidth: 0,
+    fontSize: typography.caption,
     fontFamily: fonts.bold,
-    lineHeight: 14,
   },
 });

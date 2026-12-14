@@ -155,26 +155,30 @@ export function BranchDashboardView({ data, loading, error, shell, navigation, o
       />
 
       <MadarSection title="نبض اليوم">
-        <MetricBlock
-          label="إيرادات اليوم"
-          value={money(revenue)}
-          hint={`${numberText(salesCount)} عملية · متوسط ${money(avgOrder)}`}
-          level="A"
-          tone="positive"
-        />
-        <View style={styles.secondaryRow}>
+        <View style={isTablet ? styles.tabletKpiRow : styles.phoneKpiStack}>
           <MetricBlock
-            label="مبيعات اليوم"
-            value={numberText(salesCount)}
-            level="C"
-            style={styles.secondaryMetric}
+            hero
+            label="إيرادات اليوم"
+            value={money(revenue)}
+            hint={`${numberText(salesCount)} عملية · متوسط ${money(avgOrder)}`}
+            level="A"
+            tone="positive"
+            style={isTablet ? styles.tabletHeroMetric : undefined}
           />
-          <MetricBlock
-            label="إيرادات الشهر"
-            value={money(monthRev)}
-            level="C"
-            style={styles.secondaryMetric}
-          />
+          <View style={styles.secondaryRow}>
+            <MetricBlock
+              label="مبيعات اليوم"
+              value={numberText(salesCount)}
+              level="B"
+              style={styles.secondaryMetric}
+            />
+            <MetricBlock
+              label="إيرادات الشهر"
+              value={money(monthRev)}
+              level="B"
+              style={styles.secondaryMetric}
+            />
+          </View>
         </View>
       </MadarSection>
 
@@ -259,8 +263,20 @@ export function BranchDashboardView({ data, loading, error, shell, navigation, o
 }
 
 const styles = StyleSheet.create({
+  phoneKpiStack: {
+    gap: spacing.md,
+  },
+  tabletKpiRow: {
+    ...flexRow,
+    gap: spacing.md,
+    alignItems: 'stretch',
+  },
+  tabletHeroMetric: {
+    flex: 1.35,
+  },
   secondaryRow: {
     ...flexRow,
+    flex: 1.65,
     gap: spacing.md,
   },
   secondaryMetric: {

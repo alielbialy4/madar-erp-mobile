@@ -98,7 +98,9 @@ export function AppBottomSheet({
     });
   };
 
-  const sheetMaxHeight = isFullscreen ? '100%' : isWideSheet || isFormSheet ? '92%' : '86%';
+  const sheetMaxHeightRatio = isFullscreen ? 1 : isWideSheet || isFormSheet ? 0.92 : 0.86;
+  const sheetMaxHeightPx = Math.floor(height * sheetMaxHeightRatio);
+  const sheetMaxHeight = isFullscreen ? '100%' : sheetMaxHeightPx;
   const sheetMinHeight = isFormSheet ? Math.min(height * 0.46, 420) : undefined;
   const safeBottom = Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 0);
 
@@ -138,8 +140,8 @@ export function AppBottomSheet({
                   marginHorizontal: fullscreenInsetSide,
                 }
               : fillHeight
-                ? { height: sheetMaxHeight }
-                : { maxHeight: sheetMaxHeight }
+                ? { width: '100%', height: sheetMaxHeight }
+                : { width: '100%', maxHeight: sheetMaxHeight }
           }
           behavior={Platform.select({ ios: 'padding', android: undefined })}
           keyboardVerticalOffset={Platform.OS === 'ios' ? insets.bottom + SHEET_KEYBOARD_OFFSET : 0}
@@ -159,7 +161,7 @@ export function AppBottomSheet({
                 : { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }),
               paddingHorizontal: horizontalPadding ?? (isFullscreen ? spacing.lg : spacing.xl),
               paddingTop: spacing.md,
-              paddingBottom: bottomPadding ?? Math.max(spacing.xl, safeBottom + spacing.sm),
+              paddingBottom: bottomPadding ?? (Platform.OS === 'web' && !isFullscreen ? Math.max(spacing.xxxl, safeBottom + 72) : Math.max(spacing.xl, safeBottom + spacing.sm)),
               borderWidth: isFullscreen ? StyleSheet.hairlineWidth : 0,
               borderTopWidth: StyleSheet.hairlineWidth,
               borderColor: c.borderSubtle,
@@ -207,7 +209,7 @@ export function AppBottomSheet({
               <ScrollView
                 style={{
                   flex: fillHeight || isFullscreen ? 1 : undefined,
-                  flexGrow: isFullscreen || Boolean(footer) ? 1 : 0,
+                  flexGrow: isFullscreen || fillHeight ? 1 : 0,
                   flexShrink: 1,
                 }}
                 contentContainerStyle={{

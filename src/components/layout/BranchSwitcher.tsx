@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -51,25 +52,44 @@ type BranchRowProps = {
   icon: 'public' | 'store';
   title: string;
   subtitle?: string;
+  code?: string | null;
+  activeBadge?: string;
+  secondaryBadge?: string;
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
 };
 
-function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: BranchRowProps) {
+function BranchRow({
+  icon,
+  title,
+  subtitle,
+  code,
+  activeBadge,
+  secondaryBadge,
+  selected,
+  disabled,
+  onPress,
+}: BranchRowProps) {
   const c = useColors();
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[
+      style={({ pressed }) => [
         styles.sheetRow,
         {
-          backgroundColor: selected ? c.primarySoftMuted : 'transparent',
-          borderColor: selected ? c.primarySoftBorder : 'transparent',
+          backgroundColor: selected
+            ? c.primarySoftMuted
+            : pressed
+              ? c.surfaceMuted
+              : c.surface,
+          borderColor: selected ? c.accent : pressed ? c.borderStrong : c.border,
+          borderWidth: selected ? 1.5 : 1,
           opacity: disabled ? 0.55 : 1,
         },
+        selected ? elevation(c, 'sm') : null,
       ]}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
@@ -85,21 +105,77 @@ function BranchRow({ icon, title, subtitle, selected, disabled, onPress }: Branc
       >
         <MaterialIcons
           name={icon}
-          size={HEADER_CHROME.sheetIconSize}
-          color={selected ? c.primarySoftForeground : c.textMuted}
+          size={HEADER_CHROME.sheetIconSize + 1}
+          color={selected ? c.accent : c.heroNavy}
         />
       </View>
+
       <View style={styles.sheetCopy}>
-        <AppText style={[styles.sheetTitle, { color: c.text }]} numberOfLines={1}>
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText style={[styles.sheetSubtitle, { color: c.textMuted }]} numberOfLines={1}>
+        <View style={styles.sheetTitleRow}>
+          <AppText style={[styles.sheetTitle, { color: c.text }]} numberOfLines={1}>
+            {title}
+          </AppText>
+          {secondaryBadge ? (
+            <View
+              style={[
+                styles.metaBadge,
+                {
+                  backgroundColor: c.softInfo,
+                  borderColor: c.softInfoBorder,
+                },
+              ]}
+            >
+              <AppText style={[styles.metaBadgeText, { color: c.heroNavy }]}>{secondaryBadge}</AppText>
+            </View>
+          ) : null}
+          {selected && activeBadge ? (
+            <View
+              style={[
+                styles.metaBadge,
+                {
+                  backgroundColor: c.accentSoft,
+                  borderColor: c.accentBorder,
+                },
+              ]}
+            >
+              <AppText style={[styles.metaBadgeText, { color: c.accent }]}>{activeBadge}</AppText>
+            </View>
+          ) : null}
+        </View>
+
+        {code ? (
+          <View style={styles.sheetMetaRow}>
+            <View
+              style={[
+                styles.sheetCodePill,
+                {
+                  backgroundColor: selected ? c.surface : c.surfaceMuted,
+                  borderColor: selected ? c.primarySoftBorder : c.borderSubtle,
+                },
+              ]}
+            >
+              <AppText style={[styles.sheetCodeText, { color: c.textMuted }]} numberOfLines={1}>
+                {code}
+              </AppText>
+            </View>
+          </View>
+        ) : subtitle ? (
+          <AppText style={[styles.sheetSubtitle, { color: c.textMuted }]} numberOfLines={2}>
             {subtitle}
           </AppText>
         ) : null}
       </View>
-      {selected ? <MaterialIcons name="check" size={20} color={c.primarySoftForeground} /> : null}
+
+      <View
+        style={[
+          styles.radioCircle,
+          selected
+            ? { backgroundColor: c.accent, borderColor: c.accent }
+            : { backgroundColor: c.surface, borderColor: c.borderStrong },
+        ]}
+      >
+        {selected ? <MaterialIcons name="check" size={14} color={c.primaryForeground} /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -113,11 +189,15 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const c = useColors();
   const toast = useToast();
   const { width } = useWindowDimensions();
-  /** Match web sm+: two-line pill from tablet widths up. */
+  /** Match web sm+: two-line pill from tablet widths up; compact single-line pill on phones. */
   const showSubtitle = density === 'pill' && width >= 600;
+  const isPhonePill = density === 'pill' && width < 600;
   const iconOnly = density === 'icon';
+  const phonePillMaxWidth = width < 460
+    ? Math.min(175, Math.max(125, Math.round(width * 0.41)))
+    : Math.min(180, Math.max(120, Math.round(width * 0.31)));
   const pillWidth =
-    density === 'pill'
+    density === 'pill' && !isPhonePill
       ? Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.24)))
       : undefined;
 
@@ -224,7 +304,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
           <AppText style={[styles.pillTitle, { color: c.text }]} numberOfLines={1}>
             {branchName}
           </AppText>
-          {branchCode ? (
+          {branchCode && !isPhonePill ? (
             <View style={[styles.codeChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
               <AppText style={[styles.codeChipText, { color: c.textMuted }]} numberOfLines={1}>
                 {branchCode}
@@ -250,7 +330,11 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
 
   const pillStyle = [
     iconOnly ? styles.iconPill : styles.pill,
-    !iconOnly && pillWidth ? { width: pillWidth } : null,
+    !iconOnly && pillWidth
+      ? { width: pillWidth }
+      : !iconOnly
+        ? { maxWidth: phonePillMaxWidth, flexShrink: 1 }
+        : null,
     !iconOnly && showSubtitle ? styles.pillTwoLine : styles.pillSingleLine,
     {
       backgroundColor: isGlobal ? c.primarySoftMuted : c.surface,
@@ -282,64 +366,152 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
         </View>
       )}
 
-      <AppBottomSheet visible={open} onClose={handleClose} title={t('Switch branch')} size="form" dismissable={!switching}>
-        {branches.length > 5 ? (
-          <View style={[styles.searchBox, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
-            <MaterialIcons name="search" size={18} color={c.textMuted} />
-            <AppTextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder={t('header.branchSearch')}
-              placeholderTextColor={c.textCaption}
-              style={[styles.searchInput, { color: c.text }]}
-              editable={!switching}
-            />
-          </View>
-        ) : null}
-
-        {canUseGlobalView(user) ? (
-          <>
-            <AppText style={[styles.sectionLabel, { color: c.textCaption }]}>{t('header.scope')}</AppText>
-            <BranchRow
-              icon="public"
-              title={t('All Branches')}
-              subtitle={t('Global View')}
-              selected={viewMode === 'global'}
+      <AppBottomSheet
+        visible={open}
+        onClose={handleClose}
+        size="default"
+        dismissable={!switching}
+        bottomPadding={Platform.OS === 'web' ? spacing.lg : undefined}
+        headerContent={
+          <View style={[styles.sheetHeader, { borderBottomColor: c.borderSubtle }]}>
+            <View
+              style={[
+                styles.sheetHeaderBadge,
+                {
+                  backgroundColor: c.heroNavy,
+                  borderColor: c.elevatedNavy,
+                },
+              ]}
+            >
+              <MaterialIcons
+                name={isGlobal ? 'public' : 'storefront'}
+                size={21}
+                color={c.primaryForeground}
+              />
+            </View>
+            <View style={styles.sheetHeaderCopy}>
+              <AppText style={[styles.sheetHeaderTitle, { color: c.text }]} numberOfLines={1}>
+                {t('Switch branch')}
+              </AppText>
+              <AppText style={[styles.sheetHeaderSubtitle, { color: c.textMuted }]} numberOfLines={1}>
+                {t('header.branchSwitcherSubtitle')}
+              </AppText>
+            </View>
+            <Pressable
+              onPress={handleClose}
               disabled={switching}
-              onPress={() => void handleSelect(null)}
-            />
-            {branches.length > 0 ? <View style={[styles.divider, { backgroundColor: c.borderSubtle }]} /> : null}
-          </>
-        ) : null}
-
-        {branches.length > 0 ? (
-          <AppText style={[styles.sectionLabel, { color: c.textCaption }]}>{t('header.branches')}</AppText>
-        ) : null}
-
-        {filteredBranches.length === 0 ? (
-          <AppText style={[styles.emptyText, { color: c.textMuted }]}>{t('header.noBranches')}</AppText>
-        ) : (
-          filteredBranches.map((b) => (
-            <BranchRow
-              key={String(b.id)}
-              icon="store"
-              title={b.name}
-              subtitle={b.code?.trim() || undefined}
-              selected={activeBranch?.id === b.id && viewMode === 'branch'}
-              disabled={switching}
-              onPress={() => void handleSelect(String(b.id))}
-            />
-          ))
-        )}
-
-        {switching ? (
-          <View style={styles.switchingRow}>
-            <ActivityIndicator size="small" color={c.accent} />
-            <AppText style={[styles.switchingText, { color: c.textMuted }]}>
-              {t('header.branchSwitching')}
-            </AppText>
+              accessibilityRole="button"
+              accessibilityLabel={t('Close') || 'Close'}
+              style={({ pressed }) => [
+                styles.sheetCloseBtn,
+                {
+                  backgroundColor: pressed ? c.borderSubtle : c.surfaceMuted,
+                  borderColor: c.borderSubtle,
+                  opacity: switching ? 0.5 : 1,
+                },
+              ]}
+            >
+              <MaterialIcons name="close" size={18} color={c.textMuted} />
+            </Pressable>
           </View>
-        ) : null}
+        }
+      >
+        <View style={styles.sheetBody}>
+          {branches.length > 4 ? (
+            <View style={[styles.searchBox, { borderColor: c.border, backgroundColor: c.surfaceMuted }]}>
+              <MaterialIcons name="search" size={18} color={c.textMuted} />
+              <AppTextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder={t('header.branchSearch')}
+                placeholderTextColor={c.textCaption}
+                style={[styles.searchInput, { color: c.text }]}
+                editable={!switching}
+              />
+              {search.length > 0 ? (
+                <Pressable
+                  onPress={() => setSearch('')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear"
+                >
+                  <MaterialIcons name="close" size={16} color={c.textCaption} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {canUseGlobalView(user) ? (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <AppText style={[styles.sectionLabel, { color: c.textMuted }]}>{t('header.scope')}</AppText>
+                <View style={[styles.sectionChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                  <AppText style={[styles.sectionChipText, { color: c.textCaption }]}>
+                    {t('Global View')}
+                  </AppText>
+                </View>
+              </View>
+              <BranchRow
+                icon="public"
+                title={t('All Branches')}
+                subtitle={t('header.globalViewHint')}
+                activeBadge={t('header.activeBranchBadge')}
+                selected={viewMode === 'global'}
+                disabled={switching}
+                onPress={() => void handleSelect(null)}
+              />
+            </View>
+          ) : null}
+
+          {branches.length > 0 ? (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <AppText style={[styles.sectionLabel, { color: c.textMuted }]}>{t('header.branches')}</AppText>
+                <View style={[styles.sectionChip, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                  <AppText style={[styles.sectionChipText, { color: c.textMuted }]}>
+                    {filteredBranches.length}
+                  </AppText>
+                </View>
+              </View>
+              {filteredBranches.length === 0 ? (
+                <View style={[styles.emptyCard, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+                  <MaterialIcons name="store" size={20} color={c.textCaption} />
+                  <AppText style={[styles.emptyText, { color: c.textMuted }]}>{t('header.noBranches')}</AppText>
+                </View>
+              ) : (
+                <View style={styles.branchesStack}>
+                  {filteredBranches.map((b) => (
+                    <BranchRow
+                      key={String(b.id)}
+                      icon="store"
+                      title={b.name}
+                      code={b.code?.trim() || null}
+                      activeBadge={t('header.activeBranchBadge')}
+                      secondaryBadge={b.is_main ? t('header.mainBranchBadge') : undefined}
+                      selected={activeBranch?.id === b.id && viewMode === 'branch'}
+                      disabled={switching}
+                      onPress={() => void handleSelect(String(b.id))}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          ) : (
+            <View style={[styles.emptyCard, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <MaterialIcons name="store" size={20} color={c.textCaption} />
+              <AppText style={[styles.emptyText, { color: c.textMuted }]}>{t('header.noBranches')}</AppText>
+            </View>
+          )}
+
+          {switching ? (
+            <View style={[styles.switchingRow, { backgroundColor: c.surfaceMuted, borderColor: c.borderSubtle }]}>
+              <ActivityIndicator size="small" color={c.accent} />
+              <AppText style={[styles.switchingText, { color: c.textMuted }]}>
+                {t('header.branchSwitching')}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
       </AppBottomSheet>
     </>
   );
@@ -430,45 +602,163 @@ const styles = StyleSheet.create({
     lineHeight: 13,
     fontFamily: fonts.regular,
   },
-  sheetRow: {
+  sheetHeader: {
     ...flexRow,
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.sm,
-    borderRadius: HEADER_CHROME.sheetRowRadius,
-    borderWidth: 1,
+    paddingBottom: spacing.md,
+    marginBottom: spacing.sm,
+    borderBottomWidth: 1,
   },
-  sheetIconWell: {
-    width: HEADER_CHROME.sheetIconWell,
-    height: HEADER_CHROME.sheetIconWell,
+  sheetHeaderBadge: {
+    width: 44,
+    height: 44,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  sheetCopy: { flex: 1, minWidth: 0, gap: 2 },
+  sheetHeaderCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  sheetHeaderTitle: {
+    ...textStart,
+    fontSize: typography.sectionTitle,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  sheetHeaderSubtitle: {
+    ...textStart,
+    fontSize: typography.small,
+    fontFamily: fonts.medium,
+  },
+  sheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  sheetBody: {
+    gap: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+  },
+  sectionBlock: {
+    gap: spacing.sm,
+  },
+  sectionHeaderRow: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sectionChipText: {
+    fontSize: 11,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  branchesStack: {
+    gap: spacing.sm,
+  },
+  sheetRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.xl,
+  },
+  sheetIconWell: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  sheetCopy: { flex: 1, minWidth: 0, gap: 4 },
+  sheetTitleRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    minWidth: 0,
+  },
   sheetTitle: {
     ...textStart,
+    flexShrink: 1,
     fontSize: typography.body,
-    fontFamily: fonts.medium,
-    fontWeight: '500',
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  metaBadge: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    flexShrink: 0,
+  },
+  metaBadgeText: {
+    fontSize: 10,
+    lineHeight: 13,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+  },
+  sheetMetaRow: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  sheetCodePill: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.sm,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    alignSelf: 'flex-start',
+  },
+  sheetCodeText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   sheetSubtitle: {
     ...textStart,
     fontSize: typography.caption,
+    lineHeight: 17,
     fontFamily: fonts.regular,
+  },
+  radioCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   searchBox: {
     ...flexRow,
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs + 2,
     borderRadius: radius.xl,
     borderWidth: 1,
-    marginBottom: spacing.sm,
   },
   searchInput: {
     flex: 1,
@@ -481,30 +771,35 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
     fontFamily: fonts.bold,
     fontWeight: '700',
-    marginBottom: spacing.xs,
-    marginTop: spacing.xs,
-    paddingHorizontal: spacing.xs,
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: spacing.sm,
+  emptyCard: {
+    ...flexRow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.xl,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.md,
   },
   emptyText: {
     ...textStart,
     fontSize: typography.body,
-    fontFamily: fonts.regular,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
+    fontFamily: fonts.medium,
   },
   switchingRow: {
     ...flexRow,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    paddingTop: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
   },
   switchingText: {
     fontSize: typography.caption,
-    fontFamily: fonts.medium,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
   },
 });

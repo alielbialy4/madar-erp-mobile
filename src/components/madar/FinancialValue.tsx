@@ -14,7 +14,7 @@ export type FinancialValueProps = {
   amount: string | number;
   currency?: string;
   level?: FinancialValueLevel;
-  tone?: 'default' | 'positive' | 'negative' | 'muted' | 'accent';
+  tone?: 'default' | 'positive' | 'negative' | 'muted' | 'accent' | 'inverse';
   align?: 'start' | 'end' | 'center';
   prefix?: string;
   style?: ViewStyle;
@@ -39,11 +39,12 @@ export function FinancialValue({
 }: FinancialValueProps) {
   const c = useColors();
   const color =
-    tone === 'positive' ? c.metricPositive
-      : tone === 'negative' ? c.metricNegative
-        : tone === 'muted' ? c.textMuted
-          : tone === 'accent' ? c.accent
-            : c.text;
+    tone === 'inverse' ? c.onPrimary
+      : tone === 'positive' ? c.metricPositive
+        : tone === 'negative' ? c.metricNegative
+          : tone === 'muted' ? c.textMuted
+            : tone === 'accent' ? c.accent
+              : c.text;
 
   const display = typeof amount === 'number'
     ? amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
@@ -83,11 +84,10 @@ export function FinancialValue({
           translate={false}
           style={{
             ...textLtr,
-            color: tone === 'muted' ? c.textCaption : c.textMuted,
+            color: tone === 'inverse' ? c.iceSilver : tone === 'muted' ? c.textCaption : c.textMuted,
             fontSize: currencySize,
             fontFamily: fonts.medium,
             fontWeight: '600',
-            marginStart: spacing.xs,
           }}
         >
           {currency}
@@ -103,6 +103,7 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'flex-end',
     flexShrink: 1,
+    gap: spacing.xs,
   },
   start: { justifyContent: 'flex-start' },
   center: { justifyContent: 'center' },

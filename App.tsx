@@ -6,7 +6,7 @@ import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { rootRtl, isRtl } from './src/constants/layout';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { I18nextProvider } from 'react-i18next';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
@@ -99,7 +99,7 @@ export default function App() {
       <I18nextProvider i18n={i18n}>
         <RtlProvider>
           <FontProvider>
-            <SafeAreaProvider>
+            <SafeAreaProvider initialMetrics={initialWindowMetrics}>
               <AppToastProvider>
                 <AppDialogProvider>
                   <PrintCaptureHost />

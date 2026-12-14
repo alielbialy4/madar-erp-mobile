@@ -9,6 +9,9 @@ import { useAppDialog, useToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
+import { getPendingOrders } from '@/services/offline/posOrders';
+import { getOfflineQueue } from '@/services/offline/queue';
+import { getTableOpsQueue } from '@/services/offline/tableOps';
 import { clearLocalSessionData } from '@/services/session/clearLocalSessionData';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
 import { flexRow, textStart } from '@/constants/layout';
@@ -75,6 +78,22 @@ export function HeaderUserSheet({ visible, onClose, onNavigate }: Props) {
   const initial = name.charAt(0).toUpperCase() || 'U';
 
   const handleClearCache = async () => {
+    const [pendingOrders, pendingMutations, pendingTableOps] = await Promise.all([
+      getPendingOrders(),
+      getOfflineQueue(),
+      getTableOpsQueue(),
+    ]);
+    const hasUnsyncedOrders =
+      pendingOrders.some((o) => o.status !== 'synced') ||
+      pendingMutations.length > 0 ||
+      pendingTableOps.length > 0;
+    if (hasUnsyncedOrders) {
+      toast.show(
+        'توجد عمليات أوفلاين غير متزامنة — زامنها أولاً قبل مسح الذاكرة المؤقتة، ولن يتم حذف أي طلب معلق.',
+        'warning',
+      );
+      return;
+    }
     const ok = await dialog.confirm({
       title: t('header.clearCache'),
       message: t('header.clearCacheDescription'),
@@ -96,7 +115,7 @@ export function HeaderUserSheet({ visible, onClose, onNavigate }: Props) {
   const handleLogout = async () => {
     const ok = await dialog.confirm({
       title: t('header.logout'),
-      message: t('header.logout'),
+      message: 'هل تريد إنهاء الجلسة الحالية من التطبيق؟',
       confirmLabel: t('header.logout'),
       cancelLabel: t('header.cancel'),
       destructive: true,

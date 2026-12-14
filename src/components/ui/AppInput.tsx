@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { TextInputProps, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { flexRow, inputTextAlign, textStart } from '@/constants/layout';
+import { flexRow, inputTextAlign, isRtl, textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -33,7 +33,16 @@ export function AppInput({ label, error, required, style, textAlign, prefixIcon,
       ) : null}
       <View style={{ position: 'relative' }}>
         {prefixIcon ? (
-          <View style={{ position: 'absolute', start: spacing.md, top: 0, bottom: 0, justifyContent: 'center', zIndex: 1 }}>
+          <View
+            style={{
+              position: 'absolute',
+              ...(isRtl ? { right: spacing.md } : { left: spacing.md }),
+              top: 0,
+              bottom: 0,
+              justifyContent: 'center',
+              zIndex: 1,
+            }}
+          >
             <MaterialIcons name={prefixIcon} size={18} color={focused ? c.accent : c.textCaption} />
           </View>
         ) : null}
@@ -55,9 +64,11 @@ export function AppInput({ label, error, required, style, textAlign, prefixIcon,
               borderWidth: focused ? 2 : 1,
               borderColor: error ? c.danger : focused ? c.ring : c.border,
               borderRadius: radius.md,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-              paddingStart: prefixIcon ? spacing.xxxl : spacing.md,
+              ...(prefixIcon
+                ? isRtl
+                  ? { paddingRight: spacing.xxxl, paddingLeft: spacing.md }
+                  : { paddingLeft: spacing.xxxl, paddingRight: spacing.md }
+                : { paddingHorizontal: spacing.md }),
               color: c.text,
               backgroundColor: focused ? c.surface : c.surface,
               fontSize: typography.body,

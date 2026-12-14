@@ -1,7 +1,7 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { flexRow, textStart } from '@/constants/layout';
+import { flexRow, isRtl, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -35,7 +35,7 @@ export function SidebarNavItem({
   icon,
   label,
   active,
-  showIndicator = false,
+  branchActive = false,
   nested,
   expandable,
   expanded,
@@ -48,6 +48,7 @@ export function SidebarNavItem({
   icon: keyof typeof MaterialIcons.glyphMap;
   label: string;
   active: boolean;
+  branchActive?: boolean;
   showIndicator?: boolean;
   nested?: boolean;
   expandable?: boolean;
@@ -59,69 +60,98 @@ export function SidebarNavItem({
   accent: string;
 }) {
   const c = useColors();
+
+  const iconBoxBg = active
+    ? accent
+    : branchActive
+      ? c.heroNavy
+      : c.surfaceMuted;
+
+  const iconColor = active || branchActive ? c.primaryForeground : muted;
+
+  const labelColor = active ? accent : branchActive ? fg : muted;
+
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active, expanded: expandable ? expanded : undefined }}
-      style={({ pressed }) => [
-        {
-          ...flexRow,
-          alignItems: 'center',
-          gap: spacing.sm,
-          minHeight: 44,
-          paddingHorizontal: spacing.md,
-          paddingVertical: 6,
-          borderRadius: radius.lg,
-          marginHorizontal: spacing.sm,
-          overflow: 'hidden',
-          position: 'relative',
-        },
-        nested ? { marginStart: spacing.lg, minHeight: 40 } : undefined,
-        active ? { backgroundColor: c.primarySoftMuted } : undefined,
-        pressed ? { backgroundColor: c.surfaceMuted } : undefined,
-      ]}
+      style={(state) => {
+        const { pressed } = state;
+        const hovered = (state as { hovered?: boolean }).hovered;
+        const focused = (state as { focused?: boolean }).focused;
+        return [
+          {
+            ...flexRow,
+            alignItems: 'center',
+            gap: spacing.sm,
+            minHeight: nested ? 40 : 44,
+            paddingHorizontal: spacing.md,
+            paddingVertical: 6,
+            borderRadius: radius.lg,
+            marginHorizontal: nested ? 0 : spacing.sm,
+            borderWidth: 1,
+            borderColor: active
+              ? c.primarySoftBorder
+              : branchActive
+                ? c.borderSubtle
+                : focused
+                  ? c.ring
+                  : 'transparent',
+            backgroundColor: active
+              ? c.primarySoftMuted
+              : branchActive
+                ? c.surfaceMuted
+                : pressed
+                  ? c.surfaceHover
+                  : hovered
+                    ? c.surfaceMuted
+                    : 'transparent',
+            ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+          },
+        ];
+      }}
     >
-      {showIndicator ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 8,
-            bottom: 8,
-            start: 0,
-            width: 3,
-            borderRadius: 2,
-            backgroundColor: accent,
-          }}
-        />
-      ) : null}
       <View
         style={{
-          width: 28,
-          height: 28,
+          width: nested ? 26 : 28,
+          height: nested ? 26 : 28,
           borderRadius: radius.md,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: active ? c.primarySoftMuted : c.surfaceMuted,
+          backgroundColor: iconBoxBg,
         }}
       >
-        <MaterialIcons name={icon} size={16} color={active ? accent : muted} />
+        <MaterialIcons name={icon} size={nested ? 15 : 16} color={iconColor} />
       </View>
       <Text
         style={{
           ...textStart,
           flex: 1,
-          fontSize: typography.body,
-          fontFamily: active ? fonts.bold : fonts.medium,
-          color: active ? fg : muted,
+          fontSize: nested ? typography.small : typography.body,
+          fontFamily: active || branchActive ? fonts.bold : fonts.medium,
+          fontWeight: active || branchActive ? '700' : '500',
+          color: labelColor,
         }}
         numberOfLines={1}
       >
         {label}
       </Text>
       {expandable ? (
-        <MaterialIcons name={expanded ? 'expand-less' : chevronForwardIcon()} size={18} color={muted} />
+        <MaterialIcons
+          name={expanded ? 'expand-less' : chevronForwardIcon()}
+          size={18}
+          color={branchActive ? fg : muted}
+        />
+      ) : active ? (
+        <View
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: accent,
+          }}
+        />
       ) : null}
     </Pressable>
   );
@@ -152,6 +182,7 @@ export function SidebarTree({
   border: string;
   accent: string;
 }) {
+  const c = useColors();
   const menuKey = getMenuKey(item, index);
 
   if (item.type === 'section') {
@@ -166,12 +197,12 @@ export function SidebarTree({
 
   if (hasChildren) {
     return (
-      <View>
+      <View style={{ gap: 2 }}>
         <SidebarNavItem
           icon={icon}
           label={item.label}
-          active={branchActive}
-          showIndicator={false}
+          active={routeActive}
+          branchActive={branchActive}
           expandable
           expanded={isOpen}
           onPress={() => onToggle(menuKey)}
@@ -180,8 +211,30 @@ export function SidebarTree({
           border={border}
           accent={accent}
         />
-        {isOpen
-          ? item.subItems!.map((sub, idx) => (
+        {isOpen ? (
+          <View
+            style={{
+              gap: 4,
+              marginTop: 4,
+              marginBottom: 4,
+              ...(isRtl
+                ? {
+                    marginRight: spacing.xl,
+                    marginLeft: spacing.sm,
+                    paddingRight: spacing.sm,
+                    borderRightWidth: 1.5,
+                    borderRightColor: branchActive ? c.primarySoftBorder : c.borderSubtle,
+                  }
+                : {
+                    marginLeft: spacing.xl,
+                    marginRight: spacing.sm,
+                    paddingLeft: spacing.sm,
+                    borderLeftWidth: 1.5,
+                    borderLeftColor: branchActive ? c.primarySoftBorder : c.borderSubtle,
+                  }),
+            }}
+          >
+            {item.subItems!.map((sub, idx) => (
               <SidebarTree
                 key={`${menuKey}-sub-${idx}`}
                 item={sub}
@@ -196,8 +249,9 @@ export function SidebarTree({
                 border={border}
                 accent={accent}
               />
-            ))
-          : null}
+            ))}
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -208,7 +262,6 @@ export function SidebarTree({
       icon={icon}
       label={item.label}
       active={routeActive}
-      showIndicator={routeActive}
       nested={depth > 0}
       onPress={() => onNavigate(item.nav!)}
       fg={fg}

@@ -15,7 +15,7 @@ import { useBranchStore } from '@/store/branchStore';
 import { shiftsAPI } from '@/api/shifts';
 import { money } from '@/utils/format';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
-import { hasPermission } from '@/utils/permissions';
+import { hasPermission, hasRole } from '@/utils/permissions';
 import { cashierMayCloseBranchShift } from '@/utils/branchShiftCloseVisibility';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -51,6 +51,8 @@ function toExtendedShift(shift: ActiveShift): ActiveShiftExtended {
     vault: shift.vault,
     opened_at: shift.opened_at,
     starting_cash: shift.starting_cash,
+    register_opening_cash: shift.register_opening_cash ?? null,
+    effective_opening_cash: shift.effective_opening_cash ?? null,
     expected_cash: shift.expected_cash,
     drawer_ledger_enabled: shift.drawer_ledger_enabled,
     accounting_model: shift.accounting_model,
@@ -73,6 +75,22 @@ export function CashierDashboardView({ shell, navigation }: Props) {
 
   const canOpenShift = hasPermission(user, 'open_shift');
   const canPos = hasPermission(user, 'process_sales');
+  const canReadShift = hasPermission(user, ['open_shift', 'process_sales']);
+  const canKitchen = hasPermission(user, ['view_kitchen', 'manage_kitchen']) || hasRole(user, ['kitchen', 'kitchen_user']);
+  const canWaiter = hasRole(user, ['waiter']) && !hasRole(user, ['cashier', 'owner', 'branch_manager', 'admin']);
+  const isKitchenOnly = canKitchen && !canReadShift;
+  const dashboardTitle = isKitchenOnly
+    ? 'لوحة المطبخ'
+    : canWaiter
+      ? 'لوحة النادل والصالة'
+      : hasRole(user, ['inventory', 'inventory_manager', 'purchase_supplier_user']) && !canReadShift
+        ? 'لوحة المخزون'
+        : 'لوحة الكاشير';
+  const dashboardSubtitle = isKitchenOnly
+    ? 'متابعة طلبات المطبخ النشطة وتحديث حالة التحضير.'
+    : canWaiter
+      ? 'إدارة طاولات الصالة وإرسال الطلبات للمطبخ.'
+      : 'حالة الوردية أولاً — ثم إجراء واحد واضح للبيع أو الإغلاق.';
   const isAdmin = Boolean(user?.is_super_admin || hasPermission(user, 'access_admin_routes'));
   const canCloseShift =
     hasPermission(user, 'close_shift') &&
@@ -86,8 +104,9 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     });
 
   const load = useCallback(async () => {
-    if (!branchId) {
+    if (!branchId || !canReadShift) {
       setMyShift(null);
+      setLoadError(null);
       setLoading(false);
       return;
     }
@@ -103,7 +122,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [branchId]);
+  }, [branchId, canReadShift]);
 
   useEffect(() => {
     void load();
@@ -117,20 +136,22 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   const scopeBadges = (
     <>
       <DashboardScopePill variant="hero" label={activeBranch?.name ?? '—'} dotColor={c.info} />
-      <DashboardScopePill
-        variant="hero"
-        label={myShift ? 'وردية مفتوحة' : 'لا وردية'}
-        dotColor={myShift ? c.success : c.warning}
-      />
+      {canReadShift ? (
+        <DashboardScopePill
+          variant="hero"
+          label={myShift ? 'وردية مفتوحة' : 'لا وردية'}
+          dotColor={myShift ? c.success : c.warning}
+        />
+      ) : null}
     </>
   );
 
-  if (loading && !myShift && !loadError) {
+  if (loading && !myShift && !loadError && canReadShift) {
     return (
       <View style={ds.page}>
         <DashboardHero
-          title="لوحة الكاشير"
-          subtitle="ورديتك الحالية — افتح نقطة البيع أو أغلق الوردية عند الانتهاء."
+          title={dashboardTitle}
+          subtitle={dashboardSubtitle}
           scopeBadges={scopeBadges}
           lastUpdatedLabel={shell.lastUpdatedLabel}
           isLoading
@@ -142,6 +163,24 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   }
 
   const actions = [
+    isKitchenOnly
+      ? {
+          id: 'kitchen',
+          label: 'شاشة المطبخ',
+          icon: 'restaurant' as const,
+          onPress: () => navigation.navigate('MoreTab', { screen: 'Kitchen' }),
+          tone: 'accent' as const,
+        }
+      : null,
+    canWaiter
+      ? {
+          id: 'waiter',
+          label: 'وضع النادل',
+          icon: 'restaurant' as const,
+          onPress: () => navigation.navigate('MoreTab', { screen: 'WaiterPos' }),
+          tone: 'accent' as const,
+        }
+      : null,
     canPos
       ? {
           id: 'pos',
@@ -171,7 +210,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   ].filter(Boolean) as {
     id: string;
     label: string;
-    icon?: 'storefront' | 'clock' | 'logout';
+    icon?: 'storefront' | 'clock' | 'logout' | 'restaurant';
     onPress: () => void;
     tone?: 'default' | 'danger' | 'accent';
   }[];
@@ -179,8 +218,8 @@ export function CashierDashboardView({ shell, navigation }: Props) {
   return (
     <View style={ds.page}>
       <DashboardHero
-        title="لوحة الكاشير"
-        subtitle="حالة الوردية أولاً — ثم إجراء واحد واضح للبيع أو الإغلاق."
+        title={dashboardTitle}
+        subtitle={dashboardSubtitle}
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={loading || shell.isLoading}
@@ -189,7 +228,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
 
       {loadError ? <AppErrorState message={loadError} onRetry={() => void load()} /> : null}
 
-      {!loading && !myShift && !loadError ? (
+      {canReadShift && !loading && !myShift && !loadError ? (
         <AttentionBand
           items={[
             {
@@ -220,7 +259,7 @@ export function CashierDashboardView({ shell, navigation }: Props) {
             </Text>
             <MetricBlock
               label="رصيد الافتتاح"
-              value={money(numFromApi(myShift.starting_cash))}
+              value={money(numFromApi(myShift.effective_opening_cash ?? myShift.register_opening_cash ?? myShift.starting_cash))}
               level="B"
               tone="info"
             />

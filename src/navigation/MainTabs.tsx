@@ -202,6 +202,7 @@ export function MainTabs() {
               activeRoute={activeSidebarRoute}
               onNavigate={handleSidebarNavigate}
               onOpenCommandPalette={() => setCommandOpen(true)}
+              onOpenDrawer={() => setSidebarOpen(true)}
             />
           ) : null}
         </View>

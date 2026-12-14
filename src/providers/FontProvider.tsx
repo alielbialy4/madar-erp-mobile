@@ -1,5 +1,5 @@
-import React, { PropsWithChildren, useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import React, { PropsWithChildren, useEffect, useState } from 'react';
+import { Platform, View, ActivityIndicator } from 'react-native';
 import { applyGlobalTypography } from '@/bootstrap/typography';
 import { fonts } from '@/constants/fonts';
 import { Text } from '@/components/ui/AppText';
@@ -25,6 +25,14 @@ export function FontProvider({ children }: PropsWithChildren) {
     Tajawal_900Black,
   });
 
+  const [timedOut, setTimedOut] = useState(Platform.OS === 'web');
+
+  useEffect(() => {
+    if (loaded || timedOut) return;
+    const t = setTimeout(() => setTimedOut(true), 2000);
+    return () => clearTimeout(t);
+  }, [loaded, timedOut]);
+
   useEffect(() => {
     if (loaded) {
       applyGlobalTypography();
@@ -32,7 +40,7 @@ export function FontProvider({ children }: PropsWithChildren) {
     }
   }, [loaded]);
 
-  if (!loaded) {
+  if (!loaded && !timedOut) {
     return (
       <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.background }, rootRtl]}>
         <ActivityIndicator color={c.accent} size="large" />

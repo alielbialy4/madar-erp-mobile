@@ -35,7 +35,7 @@ export function FailedPosOrdersSheet({ visible, onClose, onChanged }: Props) {
 
   const load = useCallback(async () => {
     const all = await getPendingOrders();
-    setOrders(all.filter((o) => o.status === 'failed'));
+    setOrders(all.filter((o) => o.status === 'failed' || o.status === 'quarantined'));
   }, []);
 
   useEffect(() => {

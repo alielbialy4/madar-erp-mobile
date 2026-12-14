@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import type { AppColors } from '@/constants/colors';
 import { flexRow, textStart, textLtr, appWritingDirection, appContentDirection } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -192,21 +192,35 @@ export function createDashboardStyles(c: AppColors) {
       width: '100%',
     },
     widgetGridTablet: {
-      ...flexRow,
-      direction: 'ltr',
+      ...(Platform.OS === 'web' ? { flexDirection: 'row-reverse' as const } : { ...flexRow, direction: 'ltr' as const }),
       alignItems: 'stretch',
       gap: spacing.md,
       width: '100%',
     },
-    widgetMain: { flex: 2, minWidth: 0, direction: appContentDirection.direction, width: '100%' },
-    widgetSide: { flex: 1, minWidth: 0, maxWidth: 360, gap: spacing.md, direction: appContentDirection.direction, width: '100%' },
+    widgetMain: {
+      flex: 2,
+      minWidth: 0,
+      ...(Platform.OS === 'web' ? {} : { direction: appContentDirection.direction }),
+      width: '100%',
+    },
+    widgetSide: {
+      flex: 1,
+      minWidth: 0,
+      maxWidth: 360,
+      gap: spacing.md,
+      ...(Platform.OS === 'web' ? {} : { direction: appContentDirection.direction }),
+      width: '100%',
+    },
     dataGridTablet: {
-      ...flexRow,
-      direction: 'ltr',
+      ...(Platform.OS === 'web' ? { flexDirection: 'row-reverse' as const } : { ...flexRow, direction: 'ltr' as const }),
       alignItems: 'flex-start',
       gap: spacing.md,
     },
-    dataGridCell: { flex: 1, minWidth: 0, direction: appContentDirection.direction },
+    dataGridCell: {
+      flex: 1,
+      minWidth: 0,
+      ...(Platform.OS === 'web' ? {} : { direction: appContentDirection.direction }),
+    },
 
     kpiCard: {
       borderRadius: radius.xxl,

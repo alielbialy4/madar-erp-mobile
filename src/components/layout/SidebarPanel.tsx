@@ -141,7 +141,7 @@ export function SidebarPanel({
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: spacing.lg, paddingTop: spacing.xs }}
+        contentContainerStyle={{ paddingBottom: spacing.lg, paddingTop: spacing.xs, gap: 2 }}
       >
         {filteredMenu.map((entry, index) => (
           <SidebarTree
@@ -200,7 +200,7 @@ export function SidebarPanel({
               void dialog
                 .confirm({
                   title: t('header.logout'),
-                  message: t('header.logout'),
+                  message: 'هل تريد إنهاء الجلسة الحالية من التطبيق؟',
                   confirmLabel: t('header.logout'),
                   cancelLabel: t('header.cancel'),
                   destructive: true,

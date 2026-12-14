@@ -21,10 +21,13 @@ import {
   TOAST_ACTION_BG,
   TOAST_ACTION_BORDER,
   TOAST_ACTION_FG,
+  TOAST_CLOSE_BG,
+  TOAST_CLOSE_BORDER,
   TOAST_DURATION_MS,
+  TOAST_ERROR_DURATION_MS,
   TOAST_ICON_CIRCLE,
   TOAST_MAX_VISIBLE,
-  TOAST_MESSAGE_COLOR,
+  TOAST_MAX_WIDTH,
   TOAST_SHELL,
   TOAST_STACK_OFFSET,
   toastToneStyle,
@@ -88,6 +91,9 @@ function PremiumToastPill({
 
   const dragY = useSharedValue(0);
   const progress = useSharedValue(1);
+  const durationMs = item.tone === 'error' || item.tone === 'warning'
+    ? TOAST_ERROR_DURATION_MS
+    : TOAST_DURATION_MS;
 
   const dismiss = useCallback(() => {
     if (dismissedRef.current) return;
@@ -101,10 +107,10 @@ function PremiumToastPill({
 
   useEffect(() => {
     fireHaptic(item.tone);
-    progress.value = withTiming(0, { duration: TOAST_DURATION_MS });
-    const timer = setTimeout(() => dismiss(), TOAST_DURATION_MS);
+    progress.value = withTiming(0, { duration: durationMs });
+    const timer = setTimeout(() => dismiss(), durationMs);
     return () => clearTimeout(timer);
-  }, [item.id, item.tone, dismiss, progress]);
+  }, [item.id, item.tone, durationMs, dismiss, progress]);
 
   const pan = useMemo(
     () =>
@@ -142,44 +148,41 @@ function PremiumToastPill({
           exit={{ opacity: 0, translateY: -20, scale: 0.96 }}
           transition={{ type: 'spring', ...motion.spring.snappy }}
           style={{
-            marginTop:
-              (stackIndex === 0 ? insets.top + spacing.sm : spacing.sm) +
-              stackIndex * TOAST_STACK_OFFSET,
-            marginHorizontal: spacing.lg,
-            alignSelf: 'stretch',
+            width: '100%',
+            maxWidth: TOAST_MAX_WIDTH,
+            alignSelf: 'center',
+            marginTop: stackIndex === 0 ? insets.top + spacing.md : TOAST_STACK_OFFSET,
           }}
         >
           <GestureDetector gesture={pan}>
             <Animated.View style={dragStyle}>
               <View
                 style={[
-                  styles.pill,
+                  styles.card,
                   {
-                    borderColor: TOAST_SHELL.borderColor,
-                    backgroundColor: TOAST_SHELL.backgroundColor,
+                    backgroundColor: tone.bg,
+                    borderColor: tone.border,
                     shadowColor: TOAST_SHELL.shadowColor,
                     shadowOffset: TOAST_SHELL.shadowOffset,
                     shadowOpacity: TOAST_SHELL.shadowOpacity,
                     shadowRadius: TOAST_SHELL.shadowRadius,
                     elevation: TOAST_SHELL.elevation,
-                    borderStartWidth: 3,
-                    borderStartColor: tone.accent,
                   },
                 ]}
               >
                 <View
                   style={[
-                    styles.iconCircle,
+                    styles.iconTile,
                     {
                       backgroundColor: TOAST_ICON_CIRCLE.backgroundColor,
                       borderColor: TOAST_ICON_CIRCLE.borderColor,
                     },
                   ]}
                 >
-                  <MaterialIcons name={tone.icon} size={18} color={tone.accent} />
+                  <MaterialIcons name={tone.icon} size={20} color={tone.fg} />
                 </View>
 
-                <AppText style={[styles.message, textStart]} numberOfLines={4}>
+                <AppText style={[styles.message, textStart, { color: tone.fg }]} numberOfLines={3}>
                   {item.message}
                 </AppText>
 
@@ -201,12 +204,23 @@ function PremiumToastPill({
                     </AppText>
                   </Pressable>
                 ) : null}
-              </View>
 
-              <View style={styles.progressTrack}>
-                <Animated.View
-                  style={[styles.progressFill, { backgroundColor: tone.accent }, progressStyle]}
-                />
+                <Pressable
+                  onPress={dismiss}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.closeBtn,
+                    pressed && { opacity: 0.8, transform: [{ scale: 0.94 }] },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss"
+                >
+                  <MaterialIcons name="close" size={16} color={tone.fg} />
+                </Pressable>
+
+                <View style={styles.progressTrack} pointerEvents="none">
+                  <Animated.View style={[styles.progressFill, progressStyle]} />
+                </View>
               </View>
             </Animated.View>
           </GestureDetector>
@@ -259,23 +273,27 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
     zIndex: 9999,
   },
-  pill: {
+  card: {
     ...flexRow,
+    position: 'relative',
     alignItems: 'center',
-    gap: spacing.sm,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.md,
+    gap: 12,
+    minHeight: 54,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
     overflow: 'hidden',
   },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -283,38 +301,49 @@ const styles = StyleSheet.create({
   message: {
     flex: 1,
     minWidth: 0,
-    color: TOAST_MESSAGE_COLOR,
-    fontFamily: fonts.medium,
-    fontSize: typography.body,
-    lineHeight: typography.body * 1.35,
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    fontSize: 13.5,
+    lineHeight: 19,
   },
   actionChip: {
     flexShrink: 0,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs + 2,
-    borderRadius: radius.xl,
+    borderRadius: radius.md,
     backgroundColor: TOAST_ACTION_BG,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: TOAST_ACTION_BORDER,
     maxWidth: 120,
   },
   actionLabel: {
     color: TOAST_ACTION_FG,
     fontFamily: fonts.bold,
+    fontWeight: '700',
     fontSize: typography.tiny,
   },
+  closeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: TOAST_CLOSE_BG,
+    borderWidth: 1,
+    borderColor: TOAST_CLOSE_BORDER,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   progressTrack: {
-    height: 2,
-    marginTop: spacing.xs,
-    marginHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
   },
   progressFill: {
     height: '100%',
     width: '100%',
-    borderRadius: radius.pill,
-    alignSelf: 'flex-end',
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
   },
 });

@@ -31,7 +31,7 @@ export const modalRtl: ViewStyle = { flex: 1 };
  */
 export const drawerShellLtr: ViewStyle = {
   flex: 1,
-  direction: 'ltr',
+  ...(Platform.OS === 'web' ? {} : { direction: 'ltr' as const }),
 };
 
 /** Horizontal row — mirrors under forceRTL. */
@@ -43,9 +43,8 @@ export const flexRow: ViewStyle = { flexDirection: 'row' };
  */
 export const tabletShellRow: ViewStyle = {
   flex: 1,
-  ...flexRow,
+  ...(Platform.OS === 'web' ? { flexDirection: 'row-reverse' as const } : { ...flexRow, direction: 'ltr' as const }),
   minHeight: 0,
-  direction: 'ltr',
 };
 
 /** Main content column — app text direction inside the LTR tablet shell row. */
@@ -53,19 +52,19 @@ export const contentAreaRtl: ViewStyle = {
   flex: 1,
   minWidth: 0,
   minHeight: 0,
-  direction: appViewDirection,
+  ...(Platform.OS === 'web' ? {} : { direction: appViewDirection }),
 };
 
 /** Persistent sidebar column — app text direction inside the LTR tablet shell row. */
 export const sidebarAreaRtl: ViewStyle = {
   flexShrink: 0,
   minHeight: 0,
-  direction: appViewDirection,
+  ...(Platform.OS === 'web' ? {} : { direction: appViewDirection }),
 };
 
 /** Content views that previously hard-locked `direction: 'rtl'`. */
 export const appContentDirection: ViewStyle = {
-  direction: appViewDirection,
+  ...(Platform.OS === 'web' ? {} : { direction: appViewDirection }),
 };
 
 export const flexRowReverse: ViewStyle = { flexDirection: 'row-reverse' };

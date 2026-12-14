@@ -182,6 +182,23 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  icon: 'ri-restaurant-line',
  subItems: [
  {
+ id: 'nav-ordering-incoming',
+ label: 'nav.orderingIncoming',
+ icon: 'ri-barcode-line',
+ link: '/ordering/incoming',
+ perm: ['view_ordering_requests', 'manage_ordering', 'process_sales', 'manage_dining'],
+ feature: 'qr_table_ordering',
+ branchOnly: true,
+ },
+ {
+ id: 'nav-ordering-settings',
+ label: 'nav.orderingSettings',
+ icon: 'ri-settings-line',
+ link: '/ordering/settings',
+ perm: 'manage_ordering',
+ feature: 'qr_table_ordering',
+ },
+ {
  id: 'nav-dining-halls',
  label: 'nav.diningHalls',
  icon: 'ri-building-line',
@@ -279,6 +296,13 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  label: 'nav.inventory.stockCounts',
  icon: 'ri-clipboard-fill',
  link: '/inventory/stock-counts',
+ perm: 'manage_inventory',
+ },
+ {
+ id: 'nav-inventory-production-orders',
+ label: 'أوامر الإنتاج',
+ icon: 'ri-hammer-line',
+ link: '/inventory/production-orders',
  perm: 'manage_inventory',
  },
  {
@@ -451,7 +475,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  label: 'mobile.nav.vaults',
  icon: 'ri-safe-2-line',
  link: '/vaults',
- perm: ['access_admin_routes', 'open_shift', 'process_sales'],
+ perm: ['view_financial_accounts', 'manage_financial_accounts', 'manage_treasuries', 'access_admin_routes'],
  },
  {
  id: 'nav-vault-transactions',

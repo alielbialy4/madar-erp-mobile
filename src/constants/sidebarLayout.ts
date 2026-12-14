@@ -1,4 +1,5 @@
 export const SIDEBAR_WIDTH = 280;
+export const TABLET_RAIL_WIDTH = 68;
 
 /** Keep a peek of the app behind the mobile drawer. */
 export const SIDEBAR_DRAWER_PEEK = 72;

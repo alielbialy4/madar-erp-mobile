@@ -12,10 +12,9 @@ import { MainTabs } from './MainTabs';
 
 registerAutoSyncCallback(async () => {
   const token = useAuthStore.getState().token;
-  const branch = useBranchStore.getState().activeBranch;
-  if (!token || !branch?.id) return;
+  if (!token) return;
   try {
-    await syncAll();
+    await syncAll({ ignoreBackoff: true });
   } catch (err) {
     if (__DEV__) {
       console.warn('[sync] auto-sync on reconnect failed', err);

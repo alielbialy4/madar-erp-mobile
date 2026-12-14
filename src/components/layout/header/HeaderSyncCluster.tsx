@@ -138,11 +138,21 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
           elevation(c, 'sm'),
         ]}
       >
-        <View style={styles.status}>
-          <View style={[styles.dot, { backgroundColor: isOnline ? c.success : c.danger }]} />
+        <View
+          style={[
+            styles.status,
+            { backgroundColor: isOnline ? '#15803D' : c.danger },
+          ]}
+        >
+          <View style={[styles.dot, { backgroundColor: 'rgba(255,255,255,0.9)' }]} />
+          <MaterialIcons
+            name={isOnline ? 'wifi' : 'wifi-off'}
+            size={13}
+            color="#FFFFFF"
+          />
           {!compact ? (
             <AppText
-              style={[styles.statusLabel, { color: isOnline ? c.success : c.danger }]}
+              style={[styles.statusLabel, { color: '#FFFFFF' }]}
               numberOfLines={1}
             >
               {isOnline ? t('header.online') : t('header.offline')}

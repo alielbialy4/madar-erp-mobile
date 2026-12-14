@@ -26,9 +26,9 @@ export function BrandLogo({
       source={BRAND_LOGO}
       accessibilityLabel={accessibilityLabel}
       resizeMode="contain"
+      tintColor={inverted ? '#FFFFFF' : undefined}
       style={[
         { width: resolvedWidth, height },
-        inverted ? { tintColor: '#FFFFFF' } : undefined,
         style,
       ]}
     />

@@ -127,6 +127,7 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
       <MadarSection title="الإيرادات">
         <View style={isTablet ? styles.heroSplit : styles.heroStack}>
           <MetricBlock
+            hero
             label="إيرادات اليوم"
             value={money(todayRevenue)}
             hint={`${numberText(overview.today_sales ?? 0)} عملية اليوم`}

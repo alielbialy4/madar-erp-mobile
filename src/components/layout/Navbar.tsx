@@ -13,6 +13,8 @@ import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
 import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 
 type Props = {
   onMenuPress: () => void;
@@ -31,14 +33,17 @@ export function Navbar({
 }: Props) {
   const { t } = useTranslation();
   const c = useColors();
+  const user = useAuthStore((s) => s.user);
+  const canOpenPos = hasPermission(user, ['process_sales', 'manage_dining']);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const tier = getProductLayoutTier(width);
   const tablet = width >= 900;
   const wideTablet = width >= 1160;
-  const compact = tier === 'compactPhone' || tier === 'phone' || tier === 'largePhone';
-  /** Narrow phones: icon. Tablets / large phones: pill (must not shrink into sync). */
-  const branchDensity = compact ? 'icon' : 'pill';
+  /** Keep selected branch name visible down to 340px; collapse to icon only on ultra-narrow viewports. */
+  const branchDensity = width < 340 ? 'icon' : 'pill';
+  const branchPill = width >= 600;
+  const showHeaderShortcutIcons = !tablet && width >= 460;
   const gap = tablet ? HEADER_CHROME.gapTablet : HEADER_CHROME.gapPhone;
 
   return (
@@ -85,7 +90,7 @@ export function Navbar({
                 </Pressable>
               ) : null}
             </View>
-          ) : (
+          ) : showHeaderShortcutIcons ? (
             <>
               <HeaderGhostIcon
                 label={t('Home')}
@@ -93,14 +98,16 @@ export function Navbar({
                 selected={activeTab === 'DashboardTab'}
                 onPress={() => onNavigate({ kind: 'tab', tab: 'DashboardTab' })}
               />
-              <HeaderGhostIcon
-                label={t('POS title')}
-                icon="point-of-sale"
-                selected={activeTab === 'POSTab'}
-                onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
-              />
+              {canOpenPos ? (
+                <HeaderGhostIcon
+                  label={t('POS title')}
+                  icon="point-of-sale"
+                  selected={activeTab === 'POSTab'}
+                  onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
+                />
+              ) : null}
             </>
-          )}
+          ) : null}
         </View>
 
         <View style={[styles.endCluster, { gap }]}>
@@ -108,13 +115,17 @@ export function Navbar({
           <View
             style={[
               styles.branchWrap,
-              branchDensity === 'icon' ? styles.branchWrapIcon : styles.branchWrapPill,
+              branchDensity === 'icon'
+                ? styles.branchWrapIcon
+                : branchPill
+                  ? styles.branchWrapPill
+                  : styles.branchWrapPhonePill,
             ]}
           >
             <BranchSwitcher density={branchDensity} />
           </View>
 
-          {/* Scroll when tools don't fit — prevents overlap onto the branch control */}
+          {/* Scroll only when tools genuinely overflow — never collapse width to 0 via flex: 1 + flexGrow: 0 */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -125,14 +136,14 @@ export function Navbar({
             <HeaderEndTools
               onNavigate={onNavigate}
               onOpenCommandPalette={onOpenCommandPalette}
-              compact={tier !== 'largeTablet'}
-              showLabels={width >= 1120}
+              compact={width < 460}
+              showLabels={width >= 1400}
               showSeparators={tier === 'largeTablet'}
               include={
                 tablet
                   ? undefined
                   : {
-                      search: width >= 360,
+                      search: width >= 540,
                       language: false,
                       theme: false,
                       fullscreen: false,
@@ -141,7 +152,7 @@ export function Navbar({
             />
           </ScrollView>
 
-          {tablet ? (
+          {tablet && canOpenPos ? (
             <Pressable
               onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
               accessibilityRole="button"
@@ -199,11 +210,16 @@ const styles = StyleSheet.create({
     maxWidth: HEADER_CHROME.pillMaxWidth,
     flexShrink: 0,
   },
+  branchWrapPhonePill: {
+    maxWidth: 185,
+    flexShrink: 1,
+    minWidth: 0,
+  },
   toolsScroll: {
     flexGrow: 0,
     flexShrink: 1,
     minWidth: 0,
-    overflow: 'hidden',
+    maxWidth: '100%',
   },
   toolsScrollContent: {
     ...flexRow,

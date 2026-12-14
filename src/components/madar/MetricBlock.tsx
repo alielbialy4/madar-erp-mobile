@@ -19,8 +19,10 @@ export type MetricBlockProps = {
   delta?: string;
   deltaUp?: boolean;
   level?: MetricBlockLevel;
-  /** Semantic cue only — never full-card tint */
+  /** Semantic cue only — never full-card tint unless hero is true */
   tone?: 'neutral' | 'positive' | 'negative' | 'warning' | 'info';
+  /** Solid Deep Royal Navy hero card with white typography (MADAR Signature Editorial 2.0) */
+  hero?: boolean;
   style?: ViewStyle;
 };
 
@@ -33,6 +35,7 @@ export function MetricBlock({
   deltaUp,
   level = 'B',
   tone = 'neutral',
+  hero = false,
   style,
 }: MetricBlockProps) {
   const c = useColors();
@@ -41,7 +44,7 @@ export function MetricBlock({
       : tone === 'negative' ? c.danger
         : tone === 'warning' ? c.warning
           : tone === 'info' ? c.info
-            : c.accent;
+            : c.primary;
 
   const financialLevel = level === 'A' ? 'hero' : level === 'B' ? 'large' : level === 'C' ? 'value' : 'mini';
   const isCompact = level === 'C' || level === 'D';
@@ -51,33 +54,46 @@ export function MetricBlock({
       style={[
         styles.root,
         {
-          backgroundColor: c.surface,
-          borderColor: c.borderSubtle,
+          backgroundColor: hero ? c.heroNavy : c.surface,
+          borderColor: hero ? c.elevatedNavy : c.border,
           padding: isCompact ? spacing.md : spacing.lg,
-          minHeight: level === 'A' ? 120 : level === 'B' ? 96 : level === 'C' ? 72 : 56,
+          minHeight: level === 'A' ? 124 : level === 'B' ? 100 : level === 'C' ? 74 : 58,
         },
         style,
       ]}
     >
       <View style={styles.labelRow}>
-        <View style={[styles.cue, { backgroundColor: cue }]} />
-        <AppText style={[textStyle('controlLabel'), { color: c.textMuted, flex: 1 }]} numberOfLines={2}>
+        <View style={[styles.cue, { backgroundColor: hero ? c.primary : cue }]} />
+        <AppText style={[textStyle('controlLabel'), { color: hero ? c.iceSilver : c.textMuted, flex: 1 }]} numberOfLines={2}>
           {label}
         </AppText>
         {delta ? (
-          <AppText
-            numeric
-            translate={false}
-            style={{
-              ...textStart,
-              fontSize: typography.caption,
-              fontFamily: fonts.bold,
-              fontWeight: '700',
-              color: deltaUp !== false ? c.success : c.danger,
-            }}
+          <View
+            style={[
+              styles.deltaPill,
+              {
+                backgroundColor: hero
+                  ? c.elevatedNavy
+                  : deltaUp !== false
+                    ? c.softSuccess
+                    : c.softDanger,
+              },
+            ]}
           >
-            {delta}
-          </AppText>
+            <AppText
+              numeric
+              translate={false}
+              style={{
+                ...textStart,
+                fontSize: typography.caption,
+                fontFamily: fonts.bold,
+                fontWeight: '700',
+                color: hero ? c.onPrimary : deltaUp !== false ? c.success : c.danger,
+              }}
+            >
+              {delta}
+            </AppText>
+          </View>
         ) : null}
       </View>
       <FinancialValue
@@ -85,10 +101,10 @@ export function MetricBlock({
         currency={currency}
         level={financialLevel}
         align="start"
-        tone={tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'default'}
+        tone={hero ? 'inverse' : tone === 'positive' ? 'positive' : tone === 'negative' ? 'negative' : 'default'}
       />
       {hint ? (
-        <AppText style={[textStyle('metadata'), { color: c.textCaption }]} numberOfLines={1}>
+        <AppText style={[textStyle('metadata'), { color: hero ? c.iceSilver : c.textCaption }]} numberOfLines={1}>
           {hint}
         </AppText>
       ) : null}
@@ -98,8 +114,8 @@ export function MetricBlock({
 
 const styles = StyleSheet.create({
   root: {
-    borderRadius: radius.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.xl,
+    borderWidth: 1,
     gap: spacing.sm,
   },
   labelRow: {
@@ -111,5 +127,10 @@ const styles = StyleSheet.create({
     width: 3,
     height: 14,
     borderRadius: 2,
+  },
+  deltaPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
   },
 });

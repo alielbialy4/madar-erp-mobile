@@ -1,5 +1,6 @@
 import React, { useCallback, useRef } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, ViewStyle } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { AppText } from './AppText';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
@@ -37,6 +38,14 @@ export function AppButton({ title, onPress, disabled, loading, variant = 'primar
     Animated.spring(scale, { toValue: 1, friction: 7, tension: 180, useNativeDriver: true }).start();
   }, [scale]);
 
+  const handlePress = useCallback(() => {
+    if (isDisabled) return;
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    onPress?.();
+  }, [isDisabled, onPress]);
+
   const backgroundColor = variant === 'primary'
     ? c.primary
     : variant === 'danger'
@@ -44,14 +53,14 @@ export function AppButton({ title, onPress, disabled, loading, variant = 'primar
       : variant === 'success'
         ? c.success
         : variant === 'secondary'
-          ? c.surfaceMuted
+          ? c.signatureNavy
           : variant === 'outline'
             ? c.surface
             : 'transparent';
 
   const foregroundColor = variant === 'primary'
     ? c.primaryForeground
-    : variant === 'danger' || variant === 'success'
+    : variant === 'danger' || variant === 'success' || variant === 'secondary'
       ? c.onPrimary
       : variant === 'dangerGhost'
         ? c.danger
@@ -59,17 +68,18 @@ export function AppButton({ title, onPress, disabled, loading, variant = 'primar
           ? c.primary
           : c.text;
 
-  const borderColor = variant === 'outline' || variant === 'secondary' ? c.border : 'transparent';
+  const borderColor = variant === 'outline' ? c.border : variant === 'secondary' ? c.elevatedNavy : 'transparent';
   const minHeight = size === 'sm' ? 40 : size === 'lg' ? 48 : size === 'xl' ? 52 : 48;
   const horizontalPadding = size === 'sm' ? spacing.md : size === 'lg' ? spacing.xxl : size === 'xl' ? spacing.xxxl : spacing.lg;
   const titleSize = size === 'sm' ? typography.label : size === 'xl' ? typography.cardTitle : typography.body;
 
   return (
-    <Animated.View style={[{ transform: [{ scale }] }, fullWidth && styles.fullWidth]}>
+    <Animated.View style={[{ transform: [{ scale }], minWidth: 0, flexShrink: 1 }, fullWidth && styles.fullWidth, style?.flex !== undefined && { flex: style.flex }]}>
       <Pressable
         accessibilityRole="button"
+        disabled={isDisabled}
         accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
-        onPress={isDisabled ? undefined : onPress}
+        onPress={isDisabled ? undefined : handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         style={({ pressed }) => [

@@ -33,7 +33,7 @@ export function DashboardShiftPanel({ shift, onOpenShift, onManageShifts }: Prop
         <View style={{ gap: spacing.md }}>
           <MetricBlock
             label="رصيد البداية"
-            value={money(shift.starting_cash ?? 0)}
+            value={money(shift.effective_opening_cash ?? shift.register_opening_cash ?? shift.starting_cash ?? 0)}
             hint={[
               shift.cashier_name ? `كاشير ${String(shift.cashier_name)}` : null,
               shift.vault_name ? String(shift.vault_name) : null,

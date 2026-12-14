@@ -10,7 +10,7 @@ export const HERO_CHIP_BORDER_STRONG = designColors.slate800;
 
 export const HERO_CHIP_BG_SUBTLE = designColors.deepPanel;
 
-export const HERO_MUTED_FG = 'rgba(226,232,240,0.72)';
+export const HERO_MUTED_FG = '#D6E2F5';
 
 export const HERO_ACTIONS_CONTAINER_BORDER = designColors.slate900;
 

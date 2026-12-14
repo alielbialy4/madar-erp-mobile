@@ -120,8 +120,8 @@ function createStyles(c: AppColors, opts: StyleOpts) {
       ...textStart,
       fontSize: 11,
       fontFamily: fonts.bold,
-      color: c.textCaption,
-      letterSpacing: 0.8,
+      color: c.primary,
+      letterSpacing: 0.6,
     },
     title: {
       ...textStart,

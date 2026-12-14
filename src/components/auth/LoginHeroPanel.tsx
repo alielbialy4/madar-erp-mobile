@@ -55,7 +55,7 @@ export function LoginHeroPanel({ compact = false }: Props) {
         },
         secureNote: {
           marginTop: spacing.md,
-          color: designColors.slate700,
+          color: designColors.iceSilver,
           fontSize: typography.tiny,
           fontFamily: fonts.regular,
           textAlign: 'center',

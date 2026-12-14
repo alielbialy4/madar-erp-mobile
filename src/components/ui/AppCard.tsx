@@ -8,7 +8,7 @@ type Props = PropsWithChildren<{
   padded?: boolean;
   onPress?: () => void;
   elevated?: boolean;
-  variant?: 'default' | 'flat';
+  variant?: 'default' | 'flat' | 'navy';
 }>;
 
 export function AppCard({ children, style, padded = true, onPress, elevated = false, variant = 'default' }: Props) {
@@ -25,14 +25,14 @@ export function AppCard({ children, style, padded = true, onPress, elevated = fa
     Animated.spring(scaleRef, { toValue: 1, friction: 5, tension: 200, useNativeDriver: true }).start();
   }, [scaleRef]);
 
-  const bg = variant === 'flat' ? c.surfaceMuted : c.surface;
-  const borderColor = c.borderSubtle;
+  const bg = variant === 'navy' ? c.heroNavy : variant === 'flat' ? c.surfaceMuted : c.surface;
+  const borderColor = variant === 'navy' ? c.elevatedNavy : elevated ? c.border : c.borderSubtle;
 
   const cardStyle = {
     backgroundColor: bg,
-    borderWidth: elevated ? 1 : StyleSheet.hairlineWidth,
-    borderColor: elevated ? c.border : borderColor,
-    borderRadius: radius.lg,
+    borderWidth: elevated || variant === 'navy' ? 1 : StyleSheet.hairlineWidth,
+    borderColor,
+    borderRadius: radius.xl,
     padding: padded ? spacing.cardPadding : 0,
     overflow: 'hidden' as const,
   };

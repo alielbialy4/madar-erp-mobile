@@ -25,7 +25,21 @@ type Props = {
 type AxisDateParts = { day: string; month: string };
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})/;
-const MONTH_SHORT_AR = ['', 'ينا', 'فبر', 'مار', 'أبر', 'مايو', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
+const MONTH_NAMES_AR = [
+  '',
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
 
 function parseAxisDate(raw: string): AxisDateParts | null {
   const match = ISO_DATE_RE.exec((raw || '').trim());
@@ -33,7 +47,7 @@ function parseAxisDate(raw: string): AxisDateParts | null {
   const monthIndex = Number(match[2]);
   return {
     day: match[3],
-    month: MONTH_SHORT_AR[monthIndex] ?? match[2],
+    month: MONTH_NAMES_AR[monthIndex] ?? match[2],
   };
 }
 
@@ -283,9 +297,11 @@ export function RevenueTrendChart({
           return (
             <View key={`date-${index}`} style={[styles.dateSlot, { width: slotWidth }]}>
               {show && parts ? (
-                <View style={styles.dateStack}>
+                <View style={[styles.dateStack, { minWidth: 48 }]}>
                   <Text style={[styles.dateDay, { color: c.text }]}>{parts.day}</Text>
-                  <Text style={[styles.dateMonth, { color: c.textMuted }]}>{parts.month}</Text>
+                  <Text style={[styles.dateMonth, { color: c.textMuted }]} numberOfLines={1}>
+                    {parts.month}
+                  </Text>
                 </View>
               ) : show ? (
                 <Text style={[styles.dateFallback, { color: c.textMuted }]} numberOfLines={2}>

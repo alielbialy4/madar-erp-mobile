@@ -6,33 +6,54 @@ import type { OfflinePosOrderRecord } from '@/types/offline';
 
 const root = resolve(__dirname, '../../..');
 const appJson = JSON.parse(readFileSync(resolve(root, 'app.json'), 'utf8')) as {
-  expo: { scheme: string; ios?: { deploymentTarget?: string; bundleIdentifier?: string }; android?: { package?: string } };
+  expo: {
+    scheme: string;
+    updates?: { enabled?: boolean; checkAutomatically?: string };
+    plugins?: unknown[];
+    ios?: {
+      deploymentTarget?: string;
+      bundleIdentifier?: string;
+      privacyManifests?: {
+        NSPrivacyTracking?: boolean;
+        NSPrivacyAccessedAPITypes?: { NSPrivacyAccessedAPIType: string; NSPrivacyAccessedAPITypeReasons: string[] }[];
+      };
+      infoPlist?: Record<string, unknown>;
+    };
+    android?: { package?: string };
+  };
 };
 const easJson = JSON.parse(readFileSync(resolve(root, 'eas.json'), 'utf8')) as {
   build: Record<string, { env?: Record<string, string> }>;
 };
-const infoPlist = readFileSync(resolve(root, 'ios/MadarERP/Info.plist'), 'utf8');
-const pbxproj = readFileSync(resolve(root, 'ios/MadarERP.xcodeproj/project.pbxproj'), 'utf8');
-const manifest = readFileSync(resolve(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+const pluginSrc = readFileSync(resolve(root, 'plugins/withMadarNativeConfig.js'), 'utf8');
 
-// 1. iOS & Android URL scheme consistency with app.json
+// 1. Tracked app.json + config plugin reproducibility (never rely on gitignored ios/ or android/)
 assert.equal(appJson.expo.scheme, 'madarpos');
-assert.match(infoPlist, /<string>madarpos<\/string>/);
-assert.match(manifest, /android:scheme="madarpos"/);
+assert.equal(appJson.expo.updates?.enabled, false);
+assert.equal(appJson.expo.updates?.checkAutomatically, 'NEVER');
+assert.ok(
+  Array.isArray(appJson.expo.plugins) && appJson.expo.plugins.includes('./plugins/withMadarNativeConfig'),
+  'app.json must register ./plugins/withMadarNativeConfig',
+);
 
-// 2. iOS deployment target & local networking ATS consistency
+// 2. Tracked iOS config: deploymentTarget 16.4, ATS local networking, PrivacyInfo.xcprivacy
 assert.equal(appJson.expo.ios?.deploymentTarget, '16.4');
-assert.match(infoPlist, /<key>LSMinimumSystemVersion<\/key>\s*<string>16\.4<\/string>/);
-assert.match(pbxproj, /IPHONEOS_DEPLOYMENT_TARGET = 16\.4;/);
-assert.doesNotMatch(pbxproj, /IPHONEOS_DEPLOYMENT_TARGET = 15\.1;/);
-assert.match(infoPlist, /<key>NSAllowsLocalNetworking<\/key>\s*<true\/>/);
+assert.equal(appJson.expo.ios?.privacyManifests?.NSPrivacyTracking, false);
+const apiTypes = appJson.expo.ios?.privacyManifests?.NSPrivacyAccessedAPITypes ?? [];
+assert.ok(apiTypes.some((a) => a.NSPrivacyAccessedAPIType === 'NSPrivacyAccessedAPICategoryUserDefaults'));
+assert.ok(apiTypes.some((a) => a.NSPrivacyAccessedAPIType === 'NSPrivacyAccessedAPICategoryFileTimestamp'));
+assert.ok(apiTypes.some((a) => a.NSPrivacyAccessedAPIType === 'NSPrivacyAccessedAPICategoryDiskSpace'));
+assert.ok(apiTypes.some((a) => a.NSPrivacyAccessedAPIType === 'NSPrivacyAccessedAPICategorySystemBootTime'));
 
-// 3. Android backup disabled & no global cleartext in main manifest
-assert.match(manifest, /android:allowBackup="false"/);
-assert.doesNotMatch(manifest, /android:allowBackup="true"/);
-assert.doesNotMatch(manifest, /android:usesCleartextTraffic="true"/);
-assert.match(manifest, /android:windowSoftInputMode="adjustResize"/);
-assert.match(manifest, /android:supportsRtl="true"/);
+// 3. Tracked plugin enforces Android allowBackup=false, RTL, adjustResize, schemes, and removes unused permissions
+assert.match(pluginSrc, /'android:allowBackup'\]\s*=\s*'false'/);
+assert.match(pluginSrc, /'android:supportsRtl'\]\s*=\s*'true'/);
+assert.match(pluginSrc, /'android:windowSoftInputMode'\]\s*=\s*'adjustResize'/);
+assert.match(pluginSrc, /android\.permission\.RECORD_AUDIO/);
+assert.match(pluginSrc, /android\.permission\.SYSTEM_ALERT_WINDOW/);
+assert.match(pluginSrc, /PrivacyInfo\.xcprivacy/);
+assert.match(pluginSrc, /NSAllowsLocalNetworking:\s*true/);
+assert.match(pluginSrc, /IPHONEOS_DEPLOYMENT_TARGET\s*=\s*'16\.4'/);
 
 // 4. Release EAS profiles enforce HTTPS production API (no localhost or http://)
 for (const profile of ['preview', 'production'] as const) {

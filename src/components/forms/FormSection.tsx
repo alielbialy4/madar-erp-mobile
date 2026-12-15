@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { ComponentProps } from 'react';
+import { AppSwitch } from '@/components/ui/AppSwitch';
 import { useColors } from '@/hooks/useColors';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
@@ -55,11 +56,12 @@ export function SwitchRow({ label, hint, value, onValueChange, disabled }: {
         <Text style={styles.switchLabel}>{label}</Text>
         {hint ? <Text style={styles.switchHint}>{hint}</Text> : null}
       </View>
-      <Switch
+      <AppSwitch
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ false: c.border, true: c.accent }}
+        accessibilityLabel={label}
+        trackColor={{ false: c.borderStrong, true: c.brandAccent }}
       />
     </View>
   );

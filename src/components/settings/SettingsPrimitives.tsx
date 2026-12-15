@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppText } from '@/components/ui/AppText';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { AppSwitch } from '@/components/ui/AppSwitch';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
@@ -227,7 +228,7 @@ export function SettingsToggleRow({
           <AppText style={[styles.rowSubtitle, { color: c.textMuted }]}>{subtitle}</AppText>
         ) : null}
       </View>
-      <Switch
+      <AppSwitch
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}

@@ -14,6 +14,7 @@ import {
 } from '@/components/settings/SettingsPrimitives';
 import { useBranchPrintSummary } from '@/hooks/useBranchPrintSummary';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
@@ -56,6 +57,7 @@ export function BranchDetailScreen({ route, navigation }: Props) {
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const switchBranch = useBranchStore((s) => s.switchBranch);
   const printSummary = useBranchPrintSummary(id);
+  const { t } = useBranchSettingsLocale();
   const { can, hasFeature } = usePermissions();
 
   const canManageBranches = can('manage_branches') || can('access_admin_routes');
@@ -131,53 +133,62 @@ export function BranchDetailScreen({ route, navigation }: Props) {
   }, [parsedSettings.pos_accepted_payment_methods, readiness]);
 
   const registerModeLabel = isMultiRegisterMode
-    ? 'نقاط بيع مستقلة (درج لكل كاشير)'
-    : 'درج نقدي مشترك للفرع';
+    ? t('نقاط بيع مستقلة (درج لكل كاشير)', 'Independent POS Registers (per cashier)')
+    : t('درج نقدي مشترك للفرع', 'Shared Branch Cash Drawer');
 
   const printStatusLabel = printSummary.loading
-    ? 'جاري التحميل…'
+    ? t('جاري التحميل…', 'Loading…')
     : printSummary.hasDefaultReceipt
       ? printSummary.defaultReceiptName
-      : 'غير محددة';
+      : t('غير محددة', 'Not set');
 
   const searchEntries: SearchEntry[] = useMemo(
     () => [
       {
         id: 'general-identity',
-        title: 'بيانات الفرع والموقع والتواصل',
-        subtitle: 'اسم الفرع، الكود، الحالة، الهاتف، العنوان، والمخزن والخزينة الافتراضية',
+        title: t('بيانات الفرع والموقع والتواصل', 'Branch Identity, Location & Contact'),
+        subtitle: t(
+          'اسم الفرع، الكود، الحالة، الهاتف، العنوان، والمخزن والخزينة الافتراضية',
+          'Branch name, code, status, phone, address, default warehouse & vault',
+        ),
         keywords: 'بيانات الفرع الاسم الكود الحالة رئيسي موقع عنوان هاتف بريد مخزن خزينة branch identity warehouse vault',
-        section: 'الهوية والمخزون والحسابات',
+        section: t('الهوية والمخزون والحسابات', 'Identity, Warehouse & Vault'),
         visible: canManageBranches,
         onPress: () => navigation.navigate('BranchForm', { id }),
       },
       {
         id: 'pos-tax-discount',
-        title: 'الضرائب ورسوم الخدمة والخصومات',
-        subtitle: 'نسبة الضريبة، شمولية الضريبة، رسوم الخدمة، وحد الخصم اليدوي للكاشير',
+        title: t('الضرائب ورسوم الخدمة والخصومات', 'Taxes, Service Charge & Discounts'),
+        subtitle: t(
+          'نسبة الضريبة، شمولية الضريبة، رسوم الخدمة، وحد الخصم اليدوي للكاشير',
+          'Tax rate, tax-inclusive mode, service charge, and manual cashier discount cap',
+        ),
         keywords: 'ضريبة خدمة خصم كوبون نقطة البيع tax vat service charge discount coupon',
-        section: 'المبيعات والضرائب وطرق الدفع',
+        section: t('المبيعات والضرائب وطرق الدفع', 'Sales, Taxes & Payments'),
         visible: true,
         onPress: () => navigation.navigate('BranchPosSettings', { id }),
       },
       {
         id: 'pos-payments',
-        title: 'طرق الدفع وجاهزية الحسابات',
+        title: t('طرق الدفع وجاهزية الحسابات', 'Payment Methods & Account Readiness'),
         subtitle:
           blockedPaymentMethods.length > 0
-            ? `تنبيه: ${blockedPaymentMethods.join('، ')} بدون حساب مالي مؤهل`
-            : 'تفعيل النقدي، البطاقة، المحافظ الإلكترونية، الآجل والتقسيط',
+            ? t(`تنبيه: ${blockedPaymentMethods.join('، ')} بدون حساب مالي مؤهل`, `Warning: ${blockedPaymentMethods.join(', ')} missing eligible account`)
+            : t('تفعيل النقدي، البطاقة، المحافظ الإلكترونية، الآجل والتقسيط', 'Configure cash, card, e-wallets, credit & installments'),
         keywords: 'دفع طرق الدفع نقدي بطاقة شبكة فيزا انستا باي تحويل بنكي محفظة آجل تقسيط payment cash card wallet credit',
-        section: 'المبيعات والضرائب وطرق الدفع',
+        section: t('المبيعات والضرائب وطرق الدفع', 'Sales, Taxes & Payments'),
         visible: true,
         onPress: () => navigation.navigate('BranchPosSettings', { id }),
       },
       {
         id: 'registers-list',
-        title: 'نقاط البيع والأدراج النقدية',
-        subtitle: 'إضافة وتفعيل نقاط البيع، ربط الجهاز، ومتابعة حالة الأدراج والجلسات',
+        title: t('نقاط البيع والأدراج النقدية', 'POS Registers & Cash Drawers'),
+        subtitle: t(
+          'إضافة وتفعيل نقاط البيع، ربط الجهاز، ومتابعة حالة الأدراج والجلسات',
+          'Add & activate registers, bind devices, and monitor drawer sessions',
+        ),
         keywords: 'نقاط البيع درج أدراج كاشير جلسة جهاز register drawer pos session',
-        section: 'نقاط البيع والورديات',
+        section: t('نقاط البيع والورديات', 'POS Registers & Shifts'),
         visible: multiRegisterAdmin,
         onPress: () =>
           navigation.navigate('BranchRegisters', {
@@ -187,10 +198,13 @@ export function BranchDetailScreen({ route, navigation }: Props) {
       },
       {
         id: 'registers-upgrade',
-        title: 'تفعيل نقاط البيع المستقلة',
-        subtitle: 'معالج آمن للانتقال من الدرج المشترك إلى درج مستقل لكل نقطة بيع',
+        title: t('تفعيل نقاط البيع المستقلة', 'Enable Independent POS Registers'),
+        subtitle: t(
+          'معالج آمن للانتقال من الدرج المشترك إلى درج مستقل لكل نقطة بيع',
+          'Guided wizard to move from shared drawer to independent cashier drawers',
+        ),
         keywords: 'تفعيل ترقية نقاط بيع مستقلة درج مشترك تحول upgrade multi register',
-        section: 'نقاط البيع والورديات',
+        section: t('نقاط البيع والورديات', 'POS Registers & Shifts'),
         visible: multiRegisterAdmin && !isMultiRegisterMode,
         onPress: () =>
           navigation.navigate('BranchMultiRegisterUpgrade', {
@@ -200,10 +214,10 @@ export function BranchDetailScreen({ route, navigation }: Props) {
       },
       {
         id: 'registers-cutover',
-        title: 'التحول المتقدم لوضع نقاط البيع',
-        subtitle: 'فحص جاهزية الفرع وإدارة التحول بين أوضاع التشغيل',
+        title: t('التحول المتقدم لوضع نقاط البيع', 'Switch POS Register Mode'),
+        subtitle: t('فحص جاهزية الفرع وإدارة التحول بين أوضاع التشغيل', 'Check readiness and switch between operating modes'),
         keywords: 'تحول وضع نقاط البيع جاهزية سجل التحولات cutover transition',
-        section: 'نقاط البيع والورديات',
+        section: t('نقاط البيع والورديات', 'POS Registers & Shifts'),
         visible: multiRegisterAdmin && isMultiRegisterMode,
         onPress: () =>
           navigation.navigate('BranchMultiRegisterCutover', {
@@ -213,37 +227,40 @@ export function BranchDetailScreen({ route, navigation }: Props) {
       },
       {
         id: 'print-hub',
-        title: 'الطابعات والإيصالات والمطبخ',
-        subtitle: 'إعدادات الفاتورة، طابعة الكاشير، طابعات المطبخ وتوجيه الأصناف',
+        title: t('الطابعات والإيصالات والمطبخ', 'Printing, Receipts & Kitchen'),
+        subtitle: t(
+          'إعدادات الفاتورة، طابعة الكاشير، طابعات المطبخ وتوجيه الأصناف',
+          'Receipt layout, cashier printer, kitchen printers & routing',
+        ),
         keywords: 'طباعة إيصال فاتورة طابعة مطبخ باركود شعار خط printer receipt kitchen',
-        section: 'الطباعة والإيصالات والمطبخ',
+        section: t('الطباعة والإيصالات والمطبخ', 'Printing, Receipts & Kitchen'),
         visible: true,
         onPress: () => navigation.navigate('BranchPrintHub', { id }),
       },
       {
         id: 'dining-halls',
-        title: 'القاعات والطاولات',
-        subtitle: 'تنظيم صالات الطعام وإدارة الطاولات في هذا الفرع',
+        title: t('القاعات والطاولات', 'Dining Halls & Tables'),
+        subtitle: t('تنظيم صالات الطعام وإدارة الطاولات في هذا الفرع', 'Manage dining halls and tables for this branch'),
         keywords: 'قاعات صالات طاولات صالة dining halls tables',
-        section: 'عمليات المطعم والطلبات',
+        section: t('عمليات المطعم والطلبات', 'Dining & QR Operations'),
         visible: canManageDining,
         onPress: () => navigation.navigate('Dining'),
       },
       {
         id: 'qr-incoming',
-        title: 'طلبات QR الواردة',
-        subtitle: 'استقبال ومراجعة طلبات العملاء عبر رمز الطاولة',
+        title: t('طلبات QR الواردة', 'Incoming QR Orders'),
+        subtitle: t('استقبال ومراجعة طلبات العملاء عبر رمز الطاولة', 'Receive and review customer table QR orders'),
         keywords: 'طلبات QR طاولة باركود واردة ordering incoming',
-        section: 'عمليات المطعم والطلبات',
+        section: t('عمليات المطعم والطلبات', 'Dining & QR Operations'),
         visible: canQrOrdering,
         onPress: () => navigation.navigate('OrderingIncoming'),
       },
       {
         id: 'qr-settings',
-        title: 'إعدادات طلبات QR',
-        subtitle: 'تفعيل قائمة الطلب الذاتي وقواعد استقبال الطلبات',
+        title: t('إعدادات طلبات QR', 'QR Ordering Settings'),
+        subtitle: t('تفعيل قائمة الطلب الذاتي وقواعد استقبال الطلبات', 'Configure self-ordering menu and acceptance rules'),
         keywords: 'إعدادات طلبات QR قائمة طلب ذاتي ordering settings',
-        section: 'عمليات المطعم والطلبات',
+        section: t('عمليات المطعم والطلبات', 'Dining & QR Operations'),
         visible: canQrOrdering && can('manage_ordering'),
         onPress: () => navigation.navigate('OrderingSettings'),
       },
@@ -259,6 +276,7 @@ export function BranchDetailScreen({ route, navigation }: Props) {
       isMultiRegisterMode,
       multiRegisterAdmin,
       navigation,
+      t,
     ],
   );
 
@@ -304,32 +322,32 @@ export function BranchDetailScreen({ route, navigation }: Props) {
                 ]}
               >
                 <AppText style={[styles.heroPillText, { color: isInactive ? '#FCA5A5' : '#6EE7B7' }]}>
-                  {isInactive ? 'غير نشط' : 'فرع نشط'}
+                  {isInactive ? t('غير نشط', 'Inactive') : t('فرع نشط', 'Active Branch')}
                 </AppText>
               </View>
               {branch?.is_main ? (
                 <View style={[styles.heroPill, { backgroundColor: 'rgba(232,85,46,0.22)' }]}>
-                  <AppText style={[styles.heroPillText, { color: '#FDBA74' }]}>الفرع الرئيسي</AppText>
+                  <AppText style={[styles.heroPillText, { color: '#FDBA74' }]}>{t('الفرع الرئيسي', 'Main Branch')}</AppText>
                 </View>
               ) : null}
               {branch?.code ? (
                 <AppText style={[styles.codeText, { color: c.iceSilver }]}>{branch.code}</AppText>
               ) : null}
             </View>
-            <AppText style={styles.heroTitle}>{branch?.name ?? 'إعدادات الفرع'}</AppText>
+            <AppText style={styles.heroTitle}>{branch?.name ?? t('إعدادات الفرع', 'Branch Settings')}</AppText>
             <AppText style={[styles.heroSubtitle, { color: c.iceSilver }]}>{registerModeLabel}</AppText>
           </View>
         </View>
 
         {!isActivePos ? (
           <AppButton
-            title="تفعيل كفرع العمل الحالي في نقطة البيع"
+            title={t('تفعيل كفرع العمل الحالي في نقطة البيع', 'Set as Active POS Branch')}
             variant="primary"
             onPress={() => void switchBranch(id)}
           />
         ) : (
           <View style={[styles.activePosPill, { backgroundColor: c.elevatedNavy }]}>
-            <AppText style={styles.activePosText}>✓ هذا هو الفرع النشط حالياً في نقطة البيع</AppText>
+            <AppText style={styles.activePosText}>{t('✓ هذا هو الفرع النشط حالياً في نقطة البيع', '✓ Currently active branch in POS')}</AppText>
           </View>
         )}
       </View>
@@ -340,19 +358,25 @@ export function BranchDetailScreen({ route, navigation }: Props) {
     <>
       {!printSummary.loading && !printSummary.hasDefaultReceipt ? (
         <SettingsStatusBanner
-          title="لم تُحدَّد طابعة إيصالات لهذا الفرع"
-          message="حدد طابعة الفواتير وسلوك الطباعة التلقائية حتى تصدر الإيصالات بشكل منتظم بعد البيع."
+          title={t('لم تُحدَّد طابعة إيصالات لهذا الفرع', 'No receipt printer configured for this branch')}
+          message={t(
+            'حدد طابعة الفواتير وسلوك الطباعة التلقائية حتى تصدر الإيصالات بشكل منتظم بعد البيع.',
+            'Select a receipt printer and auto-print behavior so receipts print reliably after checkout.',
+          )}
           tone="warning"
-          actionLabel="إعداد الطباعة"
+          actionLabel={t('إعداد الطباعة', 'Configure Printing')}
           onAction={() => navigation.navigate('BranchPrintHub', { id })}
         />
       ) : null}
       {blockedPaymentMethods.length > 0 ? (
         <SettingsStatusBanner
-          title="طرق دفع مفعّلة بدون حساب مالي مرتبط"
-          message={`الطرق التالية مفعّلة ولكن لا يوجد لها حساب مالي مؤهل في هذا الفرع: ${blockedPaymentMethods.join('، ')}.`}
+          title={t('طرق دفع مفعّلة بدون حساب مالي مرتبط', 'Enabled payment methods missing linked account')}
+          message={t(
+            `الطرق التالية مفعّلة ولكن لا يوجد لها حساب مالي مؤهل في هذا الفرع: ${blockedPaymentMethods.join('، ')}.`,
+            `The following enabled methods lack an eligible financial account in this branch: ${blockedPaymentMethods.join(', ')}.`,
+          )}
           tone="warning"
-          actionLabel="مراجعة طرق الدفع"
+          actionLabel={t('مراجعة طرق الدفع', 'Review Payment Methods')}
           onAction={() => navigation.navigate('BranchPosSettings', { id })}
         />
       ) : null}
@@ -365,20 +389,20 @@ export function BranchDetailScreen({ route, navigation }: Props) {
         compact
         value={searchQuery}
         onChangeText={setSearchQuery}
-        placeholder="ابحث في الإعدادات (ضريبة، خصم، دفع، طابعة، درج...)"
+        placeholder={t('ابحث في الإعدادات (ضريبة، خصم، دفع، طابعة، درج...)', 'Search settings (tax, discount, payment, printer, drawer...)')}
       />
 
       {normalizedQuery ? (
         <SettingsSection
-          title="نتائج البحث"
+          title={t('نتائج البحث', 'Search Results')}
           icon="search"
           badge={`${matchingEntries.length}`}
           badgeTone={matchingEntries.length > 0 ? 'accent' : 'neutral'}
         >
           {matchingEntries.length === 0 ? (
             <SettingsValueRow
-              label="لا توجد إعدادات مطابقة"
-              value="جرّب كلمة أخرى"
+              label={t('لا توجد إعدادات مطابقة', 'No matching settings')}
+              value={t('جرّب كلمة أخرى', 'Try another keyword')}
               showDivider={false}
             />
           ) : (
@@ -398,60 +422,60 @@ export function BranchDetailScreen({ route, navigation }: Props) {
       ) : (
         <>
           <SettingsSection
-            title="الهوية والمخزون والحسابات"
-            description="البيانات الرسمية للفرع والمخزن والخزينة المعتمدين للعمليات اليومية"
+            title={t('الهوية والمخزون والحسابات', 'Identity, Warehouse & Vault')}
+            description={t('البيانات الرسمية للفرع والمخزن والخزينة المعتمدين للعمليات اليومية', 'Official branch details, default warehouse, and default vault')}
             icon="storefront"
           >
             {canManageBranches ? (
               <SettingsNavigationRow
-                title="بيانات الفرع والموقع والمخزن والخزينة"
-                subtitle="تعديل الاسم، الكود، الهاتف، العنوان، والمخزن والخزينة الافتراضية"
+                title={t('بيانات الفرع والموقع والمخزن والخزينة', 'Branch Info, Location, Warehouse & Vault')}
+                subtitle={t('تعديل الاسم، الكود، الهاتف، العنوان، والمخزن والخزينة الافتراضية', 'Edit name, code, phone, address, default warehouse & vault')}
                 icon="edit"
                 iconTone="info"
                 onPress={() => navigation.navigate('BranchForm', { id })}
               />
             ) : null}
             <SettingsValueRow
-              label="المخزن الافتراضي"
-              value={branch?.default_warehouse?.name ?? 'غير محدد'}
+              label={t('المخزن الافتراضي', 'Default Warehouse')}
+              value={branch?.default_warehouse?.name ?? t('غير محدد', 'Not set')}
               tone={branch?.default_warehouse?.name ? 'neutral' : 'warning'}
             />
             <SettingsValueRow
-              label="الخزينة الافتراضية"
-              value={branch?.default_vault?.name ?? 'غير محددة'}
+              label={t('الخزينة الافتراضية', 'Default Vault')}
+              value={branch?.default_vault?.name ?? t('غير محددة', 'Not set')}
               tone={branch?.default_vault?.name ? 'neutral' : 'warning'}
               showDivider={false}
             />
           </SettingsSection>
 
           <SettingsSection
-            title="المبيعات والضرائب وطرق الدفع"
-            description="تُطبّق التعديلات على الفواتير الجديدة فقط ولا تغيّر الفواتير السابقة"
+            title={t('المبيعات والضرائب وطرق الدفع', 'Sales, Taxes & Payment Methods')}
+            description={t('تُطبّق التعديلات على الفواتير الجديدة فقط ولا تغيّر الفواتير السابقة', 'Changes apply to new invoices only and never alter historical invoices')}
             icon="point-of-sale"
           >
             <SettingsNavigationRow
-              title="الضرائب ورسوم الخدمة والخصومات"
+              title={t('الضرائب ورسوم الخدمة والخصومات', 'Taxes, Service Charge & Discounts')}
               subtitle={
                 parsedSettings.tax_enabled
                   ? `${parsedSettings.tax_name} (${parsedSettings.tax_rate}%)`
-                  : 'الضريبة غير مفعّلة'
+                  : t('الضريبة غير مفعّلة', 'Tax disabled')
               }
               icon="percent"
               iconTone="accent"
-              statusLabel={parsedSettings.tax_enabled ? 'مفعّلة' : 'معطّلة'}
+              statusLabel={parsedSettings.tax_enabled ? t('مفعّلة', 'Enabled') : t('معطّلة', 'Disabled')}
               statusTone={parsedSettings.tax_enabled ? 'success' : 'neutral'}
               onPress={() => navigation.navigate('BranchPosSettings', { id })}
             />
             <SettingsNavigationRow
-              title="طرق الدفع المقبولة وجاهزية الحسابات"
+              title={t('طرق الدفع المقبولة وجاهزية الحسابات', 'Accepted Payments & Account Readiness')}
               subtitle={
                 blockedPaymentMethods.length > 0
-                  ? `${blockedPaymentMethods.length} طريقة تحتاج ربط حساب مالي`
-                  : 'التحكم في النقدي والبطاقات والمحافظ والآجل'
+                  ? t(`${blockedPaymentMethods.length} طريقة تحتاج ربط حساب مالي`, `${blockedPaymentMethods.length} method(s) need linked account`)
+                  : t('التحكم في النقدي والبطاقات والمحافظ والآجل', 'Manage cash, card, e-wallets, and credit')
               }
               icon="payments"
               iconTone={blockedPaymentMethods.length > 0 ? 'warning' : 'success'}
-              statusLabel={blockedPaymentMethods.length > 0 ? 'تحتاج مراجعة' : 'جاهز'}
+              statusLabel={blockedPaymentMethods.length > 0 ? t('تحتاج مراجعة', 'Needs review') : t('جاهز', 'Ready')}
               statusTone={blockedPaymentMethods.length > 0 ? 'warning' : 'success'}
               onPress={() => navigation.navigate('BranchPosSettings', { id })}
               showDivider={false}
@@ -460,15 +484,15 @@ export function BranchDetailScreen({ route, navigation }: Props) {
 
           {multiRegisterAdmin ? (
             <SettingsSection
-              title="نقاط البيع والورديات"
-              description="إدارة أجهزة الكاشير، الأدراج النقدية المستقلة، ووضع تشغيل الفرع"
+              title={t('نقاط البيع والورديات', 'POS Registers & Shifts')}
+              description={t('إدارة أجهزة الكاشير، الأدراج النقدية المستقلة، ووضع تشغيل الفرع', 'Manage registers, independent cash drawers, and branch mode')}
               icon="desktop-windows"
-              badge={isMultiRegisterMode ? 'نقاط بيع مستقلة' : 'درج مشترك'}
+              badge={isMultiRegisterMode ? t('نقاط بيع مستقلة', 'Independent Registers') : t('درج مشترك', 'Shared Drawer')}
               badgeTone={isMultiRegisterMode ? 'success' : 'info'}
             >
               <SettingsNavigationRow
-                title="نقاط البيع والأدراج النقدية"
-                subtitle="إضافة نقاط البيع، ربط الأجهزة، وإدارة حالة الأدراج"
+                title={t('نقاط البيع والأدراج النقدية', 'POS Registers & Cash Drawers')}
+                subtitle={t('إضافة نقاط البيع، ربط الأجهزة، وإدارة حالة الأدراج', 'Add registers, bind devices, and manage drawer status')}
                 icon="point-of-sale"
                 iconTone="info"
                 onPress={() =>
@@ -480,11 +504,11 @@ export function BranchDetailScreen({ route, navigation }: Props) {
               />
               {!isMultiRegisterMode ? (
                 <SettingsNavigationRow
-                  title="تفعيل نقاط البيع المستقلة"
-                  subtitle="معالج إرشادي للتحول من الدرج المشترك إلى درج مستقل لكل كاشير"
+                  title={t('تفعيل نقاط البيع المستقلة', 'Enable Independent POS Registers')}
+                  subtitle={t('معالج إرشادي للتحول من الدرج المشترك إلى درج مستقل لكل كاشير', 'Guided wizard to transition from shared drawer to per-cashier drawers')}
                   icon="upgrade"
                   iconTone="accent"
-                  statusLabel="متاح للترقية"
+                  statusLabel={t('متاح للترقية', 'Upgrade available')}
                   statusTone="accent"
                   onPress={() =>
                     navigation.navigate('BranchMultiRegisterUpgrade', {
@@ -496,8 +520,8 @@ export function BranchDetailScreen({ route, navigation }: Props) {
                 />
               ) : (
                 <SettingsNavigationRow
-                  title="إعدادات وضع نقاط البيع المتقدمة"
-                  subtitle="مراجعة الجاهزية وسجل التحولات بين أوضاع التشغيل"
+                  title={t('إعدادات وضع نقاط البيع المتقدمة', 'Switch POS Register Mode')}
+                  subtitle={t('مراجعة الجاهزية وسجل التحولات بين أوضاع التشغيل', 'Check readiness and review mode transition history')}
                   icon="settings-applications"
                   iconTone="neutral"
                   onPress={() =>
@@ -513,16 +537,16 @@ export function BranchDetailScreen({ route, navigation }: Props) {
           ) : null}
 
           <SettingsSection
-            title="الطباعة والإيصالات والمطبخ"
-            description="تنسيق فاتورة العميل، طابعات الكاشير، وتوجيه تذاكر المطبخ"
+            title={t('الطباعة والإيصالات والمطبخ', 'Printing, Receipts & Kitchen')}
+            description={t('تنسيق فاتورة العميل، طابعات الكاشير، وتوجيه تذاكر المطبخ', 'Customer receipt design, cashier printers, and kitchen ticket routing')}
             icon="print"
           >
             <SettingsNavigationRow
-              title="مركز الطباعة والإيصالات"
-              subtitle={`طابعة الإيصال: ${printStatusLabel} · ${printSummary.printerCount} طابعة`}
+              title={t('مركز الطباعة والإيصالات', 'Printing & Receipts Hub')}
+              subtitle={t(`طابعة الإيصال: ${printStatusLabel} · ${printSummary.printerCount} طابعة`, `Receipt printer: ${printStatusLabel} · ${printSummary.printerCount} printer(s)`)}
               icon="receipt-long"
               iconTone={printSummary.hasDefaultReceipt ? 'success' : 'warning'}
-              statusLabel={printSummary.hasDefaultReceipt ? 'مكتمل' : 'ناقص'}
+              statusLabel={printSummary.hasDefaultReceipt ? t('مكتمل', 'Complete') : t('ناقص', 'Incomplete')}
               statusTone={printSummary.hasDefaultReceipt ? 'success' : 'warning'}
               onPress={() => navigation.navigate('BranchPrintHub', { id })}
               showDivider={false}
@@ -531,14 +555,14 @@ export function BranchDetailScreen({ route, navigation }: Props) {
 
           {canManageDining || canQrOrdering ? (
             <SettingsSection
-              title="عمليات المطعم والطلبات"
-              description="إعداد الصالات والطاولات واستقبال طلبات QR الخاصة بالفرع"
+              title={t('عمليات المطعم والطلبات', 'Dining & QR Operations')}
+              description={t('إعداد الصالات والطاولات واستقبال طلبات QR الخاصة بالفرع', 'Configure dining halls, tables, and branch QR ordering')}
               icon="restaurant"
             >
               {canManageDining ? (
                 <SettingsNavigationRow
-                  title="القاعات والطاولات"
-                  subtitle={`${branch?.dining_tables_count ?? 0} طاولة مسجلة`}
+                  title={t('القاعات والطاولات', 'Dining Halls & Tables')}
+                  subtitle={t(`${branch?.dining_tables_count ?? 0} طاولة مسجلة`, `${branch?.dining_tables_count ?? 0} registered tables`)}
                   icon="table-restaurant"
                   iconTone="info"
                   onPress={() => navigation.navigate('Dining')}
@@ -547,8 +571,8 @@ export function BranchDetailScreen({ route, navigation }: Props) {
               ) : null}
               {canQrOrdering ? (
                 <SettingsNavigationRow
-                  title="طلبات QR الواردة"
-                  subtitle="متابعة وقبول طلبات الطاولات عبر رمز QR"
+                  title={t('طلبات QR الواردة', 'Incoming QR Orders')}
+                  subtitle={t('متابعة وقبول طلبات الطاولات عبر رمز QR', 'Track and accept incoming table QR orders')}
                   icon="qr-code-scanner"
                   iconTone="accent"
                   onPress={() => navigation.navigate('OrderingIncoming')}
@@ -557,8 +581,8 @@ export function BranchDetailScreen({ route, navigation }: Props) {
               ) : null}
               {canQrOrdering && can('manage_ordering') ? (
                 <SettingsNavigationRow
-                  title="إعدادات طلبات QR"
-                  subtitle="تهيئة تجربة الطلب الذاتي وتنبيهات القبول"
+                  title={t('إعدادات طلبات QR', 'QR Ordering Settings')}
+                  subtitle={t('تهيئة تجربة الطلب الذاتي وتنبيهات القبول', 'Configure self-ordering experience and acceptance alerts')}
                   icon="tune"
                   iconTone="neutral"
                   onPress={() => navigation.navigate('OrderingSettings')}
@@ -577,13 +601,13 @@ export function BranchDetailScreen({ route, navigation }: Props) {
       {branchIdentityCard}
       {actionableAlerts}
       {branch ? (
-        <SettingsSection title="بطاقة الفرع السريعة" icon="info-outline">
-          <SettingsValueRow label="الموقع" value={branch.location ?? '—'} />
-          <SettingsValueRow label="العنوان" value={branch.address ?? '—'} />
-          <SettingsValueRow label="الهاتف" value={branch.contact_info?.phone ?? branch.phone ?? '—'} />
-          <SettingsValueRow label="البريد الإلكتروني" value={branch.contact_info?.email ?? branch.email ?? '—'} />
-          <SettingsValueRow label="الموظفون المرتبطون" value={String(branch.users_count ?? 0)} />
-          <SettingsValueRow label="الطاولات" value={String(branch.dining_tables_count ?? 0)} showDivider={false} />
+        <SettingsSection title={t('بطاقة الفرع السريعة', 'Branch Quick Card')} icon="info-outline">
+          <SettingsValueRow label={t('الموقع', 'Location')} value={branch.location ?? '—'} />
+          <SettingsValueRow label={t('العنوان', 'Address')} value={branch.address ?? '—'} />
+          <SettingsValueRow label={t('الهاتف', 'Phone')} value={branch.contact_info?.phone ?? branch.phone ?? '—'} />
+          <SettingsValueRow label={t('البريد الإلكتروني', 'Email')} value={branch.contact_info?.email ?? branch.email ?? '—'} />
+          <SettingsValueRow label={t('الموظفون المرتبطون', 'Assigned Staff')} value={String(branch.users_count ?? 0)} />
+          <SettingsValueRow label={t('الطاولات', 'Tables')} value={String(branch.dining_tables_count ?? 0)} showDivider={false} />
         </SettingsSection>
       ) : null}
     </View>
@@ -591,7 +615,7 @@ export function BranchDetailScreen({ route, navigation }: Props) {
 
   return (
     <AppScreen
-      title="إعدادات الفرع"
+      title={t('إعدادات الفرع', 'Branch Settings')}
       subtitle={branch?.name ?? ''}
       onBack={navigation.goBack}
       onRefresh={() => void load()}
@@ -609,10 +633,10 @@ export function BranchDetailScreen({ route, navigation }: Props) {
             {actionableAlerts}
             {settingsColumn}
             {branch ? (
-              <SettingsSection title="بطاقة الفرع السريعة" icon="info-outline">
-                <SettingsValueRow label="الموقع" value={branch.location ?? '—'} />
-                <SettingsValueRow label="الهاتف" value={branch.contact_info?.phone ?? branch.phone ?? '—'} />
-                <SettingsValueRow label="الموظفون المرتبطون" value={String(branch.users_count ?? 0)} showDivider={false} />
+              <SettingsSection title={t('بطاقة الفرع السريعة', 'Branch Quick Card')} icon="info-outline">
+                <SettingsValueRow label={t('الموقع', 'Location')} value={branch.location ?? '—'} />
+                <SettingsValueRow label={t('الهاتف', 'Phone')} value={branch.contact_info?.phone ?? branch.phone ?? '—'} />
+                <SettingsValueRow label={t('الموظفون المرتبطون', 'Assigned Staff')} value={String(branch.users_count ?? 0)} showDivider={false} />
               </SettingsSection>
             ) : null}
           </View>

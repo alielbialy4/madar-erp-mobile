@@ -375,6 +375,18 @@ export function POSScreen({ navigation }: { navigation: any }) {
     salesChannelId,
   ]);
 
+  const maxManualDiscountPercent = useMemo(() => {
+    const raw = (catalogSettings as Record<string, unknown> | null)?.max_pos_manual_discount_percent;
+    if (raw == null || String(raw).trim() === '') return 100;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 100;
+  }, [catalogSettings]);
+
+  const effectiveMaxDiscountAmount = useMemo(
+    () => Math.round(((maxManualDiscountable * maxManualDiscountPercent) / 100) * 100) / 100,
+    [maxManualDiscountable, maxManualDiscountPercent],
+  );
+
   const handleManualDiscountPercentChange = useCallback(
     (val: string) => {
       const num = Number(val);
@@ -383,13 +395,16 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setManualDiscount('');
         return;
       }
-      const clampedPct = Math.min(num, 100);
+      if (num > maxManualDiscountPercent) {
+        toast.error(`الحد الأقصى للخصم اليدوي في هذا الفرع هو ${maxManualDiscountPercent}%`);
+      }
+      const clampedPct = Math.min(num, maxManualDiscountPercent);
       setManualDiscountPercent(clampedPct === 0 ? '' : String(clampedPct));
       const amount =
-        Math.min(Math.round(((maxManualDiscountable * clampedPct) / 100) * 100) / 100, maxManualDiscountable);
+        Math.min(Math.round(((maxManualDiscountable * clampedPct) / 100) * 100) / 100, effectiveMaxDiscountAmount);
       setManualDiscount(amount > 0 ? String(amount) : '');
     },
-    [maxManualDiscountable],
+    [effectiveMaxDiscountAmount, maxManualDiscountPercent, maxManualDiscountable, toast],
   );
 
   const handleManualDiscountAmountChange = useCallback(
@@ -400,20 +415,23 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setManualDiscountPercent('');
         return;
       }
-      const clamped = Math.min(num, maxManualDiscountable);
+      if (num > effectiveMaxDiscountAmount + 0.001) {
+        toast.error(`الحد الأقصى للخصم اليدوي في هذا الفرع هو ${maxManualDiscountPercent}%`);
+      }
+      const clamped = Math.min(num, effectiveMaxDiscountAmount);
       setManualDiscount(clamped === 0 ? '' : String(clamped));
       const pct =
         maxManualDiscountable > 0 ? Math.round((clamped / maxManualDiscountable) * 10000) / 100 : 0;
       setManualDiscountPercent(pct > 0 ? String(pct) : '');
     },
-    [maxManualDiscountable],
+    [effectiveMaxDiscountAmount, maxManualDiscountPercent, maxManualDiscountable, toast],
   );
 
   const manualDiscountAmount = useMemo(() => {
     const value = Number(manualDiscount) || 0;
     if (!allowManualDiscount) return 0;
-    return Math.min(Math.max(value, 0), maxManualDiscountable);
-  }, [allowManualDiscount, manualDiscount, maxManualDiscountable]);
+    return Math.min(Math.max(value, 0), effectiveMaxDiscountAmount);
+  }, [allowManualDiscount, effectiveMaxDiscountAmount, manualDiscount]);
   const loyaltyEgpPerPoint = useMemo(() => {
     const raw = catalogSettings?.loyalty_egp_per_point_redeem;
     const n = Number(raw);

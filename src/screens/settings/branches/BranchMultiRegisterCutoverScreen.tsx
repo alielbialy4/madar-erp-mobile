@@ -12,6 +12,7 @@ import { posRegistersAPI } from '@/api/posRegisters';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText } from '@/utils/format';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { spacing } from '@/constants/spacing';
 
 type Props = {
@@ -19,13 +20,15 @@ type Props = {
   navigation: { goBack: () => void };
 };
 
-function modeLabel(mode: string): string {
-  return mode === 'multi_register' ? 'نقاط بيع مستقلة (درج لكل كاشير)' : 'درج نقدي مشترك للفرع';
+function modeLabel(mode: string, isEn = false): string {
+  if (mode === 'multi_register') return isEn ? 'Independent POS Registers (per cashier)' : 'نقاط بيع مستقلة (درج لكل كاشير)';
+  return isEn ? 'Shared Branch Cash Drawer' : 'درج نقدي مشترك للفرع';
 }
 
 export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
   const { branchName, branchId } = route.params;
   const toast = useToast();
+  const { t, isEn } = useBranchSettingsLocale();
   const { can, hasFeature } = usePermissions();
   const allowed =
     hasFeature('multi_register') &&
@@ -74,8 +77,8 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
       });
       toast.success(
         target === 'multi_register'
-          ? 'تم التبديل إلى وضع نقاط البيع المستقلة'
-          : 'تم الرجوع إلى وضع الدرج النقدي المشترك',
+          ? t('تم التبديل إلى وضع نقاط البيع المستقلة', 'Switched to independent POS registers mode')
+          : t('تم الرجوع إلى وضع الدرج النقدي المشترك', 'Switched back to shared cash drawer mode'),
       );
       await load();
     } catch (err) {
@@ -88,7 +91,7 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
 
   return (
     <AppScreen
-      title="إعدادات وضع نقاط البيع"
+      title={t('التحويل بين أوضاع نقاط البيع', 'Switch POS Register Mode')}
       subtitle={branchName ?? ''}
       onBack={navigation.goBack}
       onRefresh={() => void load()}
@@ -97,26 +100,32 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}>
         {!allowed ? (
           <SettingsStatusBanner
-            title="لا تملك الصلاحية"
-            message="يتطلب هذا الإجراء صلاحية إدارة الفروع أو نقاط البيع وتفعيل ميزة تعدد نقاط البيع في الباقة."
+            title={t('لا تملك الصلاحية', 'Permission required')}
+            message={t(
+              'يتطلب هذا الإجراء صلاحية إدارة الفروع أو نقاط البيع وتفعيل ميزة تعدد نقاط البيع في الباقة.',
+              'This action requires branch/register management permissions and the multi-register plan feature.',
+            )}
             tone="danger"
           />
         ) : null}
 
         <SettingsStatusBanner
-          title="عملية إدارية متقدمة"
-          message="تتحكم هذه الشاشة في التحويل بين وضع نقاط البيع المستقلة ووضع الدرج المشترك عند استيفاء شروط الجاهزية."
+          title={t('عملية إدارية متقدمة', 'Advanced Administrative Action')}
+          message={t(
+            'تتحكم هذه الشاشة في التحويل بين وضع نقاط البيع المستقلة ووضع الدرج المشترك عند استيفاء شروط الجاهزية.',
+            'This screen switches between independent POS registers and shared drawer mode once readiness checks pass.',
+          )}
           tone="warning"
         />
 
-        {error ? <SettingsStatusBanner title="تعذر تحميل الحالة" message={error} tone="danger" /> : null}
+        {error ? <SettingsStatusBanner title={t('تعذر تحميل الحالة', 'Failed to load status')} message={error} tone="danger" /> : null}
 
-        <SettingsSection title="حالة الوضع الحالي للفرع" icon="settings-applications">
-          <SettingsValueRow label="الوضع الحالي" value={modeLabel(mode)} tone="accent" />
-          <SettingsValueRow label="الوضع البديل المتاح" value={modeLabel(target)} />
+        <SettingsSection title={t('حالة الوضع الحالي للفرع', 'Current Branch Mode')} icon="settings-applications">
+          <SettingsValueRow label={t('الوضع الحالي', 'Current Mode')} value={modeLabel(mode, isEn)} tone="accent" />
+          <SettingsValueRow label={t('الوضع البديل المتاح', 'Available Target Mode')} value={modeLabel(target, isEn)} />
           <SettingsValueRow
-            label="حالة الجاهزية للتحويل"
-            value={ready ? 'جاهز للتحويل ✓' : 'غير جاهز — توجد ورديات أو قيود مفتوحة'}
+            label={t('حالة الجاهزية للتحويل', 'Switch Readiness')}
+            value={ready ? t('جاهز للتحويل ✓', 'Ready to switch ✓') : t('غير جاهز — توجد ورديات أو قيود مفتوحة', 'Not ready — open shifts or blockers exist')}
             tone={ready ? 'success' : 'warning'}
             showDivider={false}
           />
@@ -126,8 +135,8 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
           <AppButton
             title={
               target === 'multi_register'
-                ? 'التحويل إلى نقاط البيع المستقلة'
-                : 'الرجوع إلى وضع الدرج المشترك'
+                ? t('التحويل إلى نقاط البيع المستقلة', 'Switch to Independent Registers')
+                : t('الرجوع إلى وضع الدرج المشترك', 'Switch to Shared Drawer Mode')
             }
             variant="primary"
             loading={loading}
@@ -137,18 +146,18 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
         </View>
 
         <SettingsSection
-          title="سجل التحولات السابقة"
+          title={t('سجل التحولات السابقة', 'Mode Switch History')}
           icon="history"
           badge={`${history.length}`}
         >
           {history.length === 0 ? (
-            <SettingsValueRow label="لا توجد تحولات مسجلة" value="—" showDivider={false} />
+            <SettingsValueRow label={t('لا توجد تحولات مسجلة', 'No transitions recorded')} value="—" showDivider={false} />
           ) : (
             history.slice(0, 10).map((row, idx) => (
               <SettingsValueRow
                 key={String(row.id ?? idx)}
-                label={`${modeLabel(String(row.from_mode ?? ''))} ← ${modeLabel(String(row.to_mode ?? ''))}`}
-                value={dateText(String(row.created_at ?? '')) || 'مكتمل'}
+                label={`${modeLabel(String(row.from_mode ?? ''), isEn)} ← ${modeLabel(String(row.to_mode ?? ''), isEn)}`}
+                value={dateText(String(row.created_at ?? '')) || t('مكتمل', 'Completed')}
                 showDivider={idx < Math.min(history.length, 10) - 1}
               />
             ))
@@ -158,9 +167,12 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
 
       <ConfirmDialog
         visible={confirm}
-        title="تأكيد تبديل وضع نقاط البيع"
-        message={`هل تريد التحويل من «${modeLabel(mode)}» إلى «${modeLabel(target)}»؟`}
-        confirmLabel="تأكيد التحويل"
+        title={t('تأكيد تبديل وضع نقاط البيع', 'Confirm POS Mode Switch')}
+        message={t(
+          `هل تريد التحويل من «${modeLabel(mode, isEn)}» إلى «${modeLabel(target, isEn)}»؟`,
+          `Switch from "${modeLabel(mode, isEn)}" to "${modeLabel(target, isEn)}"?`,
+        )}
+        confirmLabel={t('تأكيد التحويل', 'Confirm Switch')}
         onConfirm={() => void runTransition()}
         onCancel={() => setConfirm(false)}
       />

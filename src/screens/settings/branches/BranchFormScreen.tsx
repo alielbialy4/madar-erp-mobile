@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { warehousesAPI } from '@/api/inventory';
 import { vaultsAPI } from '@/api/vaults';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
+import { SettingsStatusBanner } from '@/components/settings/SettingsPrimitives';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
@@ -65,6 +67,7 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
   const loadBranches = useBranchStore((s) => s.loadBranches);
 
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [initialJson, setInitialJson] = useState<string>(() => (isEdit ? '' : JSON.stringify(emptyForm())));
   const [warehouseOptions, setWarehouseOptions] = useState<SelectOption[]>([]);
   const [vaultOptions, setVaultOptions] = useState<SelectOption[]>([]);
   const [loading, setLoading] = useState(isEdit);
@@ -72,11 +75,20 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
   const [error, setError] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
 
+  const isDirty = useMemo(
+    () => initialJson !== '' && JSON.stringify(form) !== initialJson,
+    [form, initialJson],
+  );
+  const { confirmLeaveOpen, confirmLeave, cancelLeave, allowNextNavigation } = useUnsavedChangesGuard(
+    navigation,
+    isDirty && !busy,
+  );
+
   const loadOptions = useCallback(async () => {
     try {
       const [whRes, vaultRes] = await Promise.all([
         warehousesAPI.list({ status: 'active', per_page: 100 } as never),
-        vaultsAPI.list({ active_only: false, per_page: 100 } as never),
+        vaultsAPI.list({ active_only: true, per_page: 100 } as never),
       ]);
       const warehouses = extractArray<{ id: string; name: string; branch?: { name: string } | null }>(whRes);
       setWarehouseOptions(
@@ -105,7 +117,7 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
       .then((res) => {
         const b = extractData<BranchManageRow>(res);
         if (!b) return;
-        setForm({
+        const nextForm: FormState = {
           name: b.name,
           code: b.code,
           location: b.location ?? '',
@@ -117,7 +129,9 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
           vault_id: String(b.vault_id ?? b.default_vault_id ?? b.default_vault?.id ?? ''),
           warehouse_name: '',
           vault_name: '',
-        });
+        };
+        setForm(nextForm);
+        setInitialJson(JSON.stringify(nextForm));
       })
       .catch((err) => setError(normalizeApiError(err).message))
       .finally(() => setLoading(false));
@@ -127,7 +141,7 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
 
   const save = async () => {
     if (!canManage) {
-      setError('ليس لديك صلاحية manage_branches');
+      setError('ليس لديك صلاحية تعديل بيانات الفروع');
       return;
     }
     if (!form.name.trim() || !form.code.trim()) {
@@ -169,7 +183,9 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
         await branchesManageAPI.create(payload);
       }
       await loadBranches();
-      toast.success(isEdit ? 'تم تحديث الفرع' : 'تم إنشاء الفرع');
+      setInitialJson(JSON.stringify(form));
+      allowNextNavigation();
+      toast.success(isEdit ? 'تم تحديث بيانات الفرع' : 'تم إنشاء الفرع بنجاح');
       void hapticSuccess();
       if (isEdit && id) {
         navigation.navigate('BranchDetail', { id });
@@ -216,10 +232,12 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
 
   return (
     <FormScreenLayout
-      title={isEdit ? 'تعديل فرع' : 'فرع جديد'}
+      title={isEdit ? 'تعديل بيانات الفرع' : 'إضافة فرع جديد'}
       onBack={navigation.goBack}
       onSave={() => void save()}
       saveLoading={busy}
+      saveDisabled={busy || (isEdit && !isDirty)}
+      saveLabel={isEdit && !isDirty ? 'لا توجد تغييرات' : 'حفظ'}
       onDelete={isEdit && id ? () => setDeleteConfirm(true) : undefined}
     >
       {loading ? <Text>جاري التحميل…</Text> : null}
@@ -233,26 +251,39 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
         <AppSelect label="الحالة" value={form.status} options={STATUS_OPTS} onChange={(v) => patch({ status: v as 'active' | 'inactive' })} />
         <AppSelect label="فرع رئيسي" value={form.is_main ? '1' : '0'} options={MAIN_OPTS} onChange={(v) => patch({ is_main: v === '1' })} />
       </FormSection>
-      <FormSection title="المخزن الافتراضي" icon="warehouse" subtitle={!isEdit ? 'مطلوب عند الإنشاء' : undefined}>
+      <FormSection
+        title="المخزن الافتراضي"
+        icon="warehouse"
+        subtitle={!isEdit ? 'مطلوب عند الإنشاء — يُستخدم لخصم المخزون عند البيع' : 'يُستخدم لخصم المخزون عند البيع واستلام المشتريات'}
+      >
         <AppSelect
-          label="اختر مخزن"
+          label="اختر المخزن النشط"
           value={form.warehouse_id || null}
-          options={[{ label: '— بدون —', value: '' }, ...warehouseOptions]}
+          options={[{ label: '— اختر مخزناً —', value: '' }, ...warehouseOptions]}
           onChange={(v) => patch({ warehouse_id: v, warehouse_name: v ? '' : form.warehouse_name })}
         />
         {!form.warehouse_id && !isEdit ? (
-          <AppInput label="اسم مخزن جديد" value={form.warehouse_name} onChangeText={(t) => patch({ warehouse_name: t })} />
+          <AppInput label="أو أدخل اسم مخزن جديد" value={form.warehouse_name} onChangeText={(t) => patch({ warehouse_name: t })} />
         ) : null}
       </FormSection>
-      <FormSection title="الخزينة الافتراضية" icon="account-balance-wallet" subtitle={!isEdit ? 'مطلوب عند الإنشاء' : undefined}>
+      <FormSection
+        title="الخزينة الافتراضية للفرع"
+        icon="account-balance-wallet"
+        subtitle={!isEdit ? 'مطلوبة عند الإنشاء — خزينة الفرع للمصروفات والمشتريات' : 'خزينة الفرع للمشتريات والمصروفات (مستقلة عن أدراج الكاشير)'}
+      >
+        <SettingsStatusBanner
+          title="ملاحظة مالية"
+          message="تُستخدم خزينة الفرع لسداد المشتريات والمصروفات وتسويات الموردين، ولا تغيّر الإعدادات العامة للفروع الأخرى."
+          tone="info"
+        />
         <AppSelect
-          label="اختر خزينة"
+          label="اختر الخزينة النشطة"
           value={form.vault_id || null}
-          options={[{ label: '— بدون —', value: '' }, ...vaultOptions]}
+          options={[{ label: '— اختر خزينة —', value: '' }, ...vaultOptions]}
           onChange={(v) => patch({ vault_id: v, vault_name: v ? '' : form.vault_name })}
         />
         {!form.vault_id && !isEdit ? (
-          <AppInput label="اسم خزينة جديدة" value={form.vault_name} onChangeText={(t) => patch({ vault_name: t })} />
+          <AppInput label="أو أدخل اسم خزينة جديدة" value={form.vault_name} onChangeText={(t) => patch({ vault_name: t })} />
         ) : null}
       </FormSection>
       <ConfirmDialog
@@ -263,6 +294,15 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
         onConfirm={() => void remove()}
         onCancel={() => setDeleteConfirm(false)}
         loading={busy}
+      />
+      <ConfirmDialog
+        visible={confirmLeaveOpen}
+        title="تغييرات غير محفوظة"
+        message="لديك تعديلات غير محفوظة على بيانات الفرع. هل تريد المغادرة دون حفظ؟"
+        confirmLabel="مغادرة بدون حفظ"
+        cancelLabel="البقاء"
+        onConfirm={confirmLeave}
+        onCancel={cancelLeave}
       />
     </FormScreenLayout>
   );

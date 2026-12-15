@@ -3,14 +3,17 @@ import { View } from 'react-native';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
-import { AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
-import { AppButton, AppInput, AppSelect } from '@/components/ui';
+import { AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppButton, AppInput, AppSegmentedControl, AppSelect } from '@/components/ui';
 import { AppText } from '@/components/ui/AppText';
 import {
   SettingsStatusBanner,
   SettingsToggleRow,
   SettingsValueRow,
 } from '@/components/settings/SettingsPrimitives';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
+import { computePosCheckoutTotals, type PosOrderType } from '@/utils/posTotals';
 import { useAuthStore } from '@/store/authStore';
 import { usePosStore } from '@/store/posStore';
 import { useColors } from '@/hooks/useColors';
@@ -123,10 +126,12 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
   const activeRequestBranchRef = useRef(branchId);
   activeRequestBranchRef.current = branchId;
 
+  const { t } = useBranchSettingsLocale();
   const [branchName, setBranchName] = useState('');
   const [settings, setSettings] = useState<BranchSettingsForm>(defaultBranchSettingsForm());
   const [initialJson, setInitialJson] = useState('');
   const [eligibleCounts, setEligibleCounts] = useState<Record<string, number> | null>(null);
+  const [previewOrderType, setPreviewOrderType] = useState<PosOrderType>('dine_in');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,32 +179,50 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
   }, [load]);
 
   const isDirty = useMemo(() => initialJson !== '' && JSON.stringify(settings) !== initialJson, [initialJson, settings]);
+  const { confirmLeaveOpen, confirmLeave, cancelLeave, allowNextNavigation } = useUnsavedChangesGuard(
+    navigation,
+    isDirty && !busy,
+  );
 
   const preview = useMemo(() => {
     const base = 100;
-    const taxRate = settings.tax_enabled ? Math.max(0, Math.min(100, Number(settings.tax_rate) || 0)) : 0;
-    const svcRaw = settings.service_charge_enabled ? Math.max(0, Number(settings.service_charge_value) || 0) : 0;
-    const serviceAmount =
-      settings.service_charge_enabled
-        ? settings.service_charge_type === 'fixed'
-          ? svcRaw
-          : Number(((base * svcRaw) / 100).toFixed(2))
-        : 0;
+    const rawSettings: Record<string, unknown> = {
+      tax_enabled: settings.tax_enabled,
+      tax_rate: Number(settings.tax_rate) || 0,
+      tax_name: settings.tax_name,
+      tax_inclusive: settings.tax_inclusive,
+      service_charge_enabled: settings.service_charge_enabled,
+      service_charge_type: settings.service_charge_type,
+      service_charge_value: Number(settings.service_charge_value) || 0,
+      service_charge_apply_to: settings.service_charge_apply_to,
+      service_charge_label: settings.service_charge_label,
+      allow_pos_discount: settings.allow_pos_discount,
+      allow_pos_coupon: settings.allow_pos_coupon,
+    };
+    const calc = computePosCheckoutTotals({
+      lines: [
+        {
+          product_id: 0,
+          product_name: 'Preview',
+          unit_price: base,
+          quantity: 1,
+          discount: 0,
+          selected_options: [],
+        },
+      ],
+      products: [],
+      settings: rawSettings,
+      branchId,
+      orderType: previewOrderType,
+    });
 
-    let taxAmount = 0;
-    let total = base + serviceAmount;
-    if (settings.tax_enabled && taxRate > 0) {
-      if (settings.tax_inclusive) {
-        taxAmount = Number((base - base / (1 + taxRate / 100)).toFixed(2));
-        total = Number((base + serviceAmount).toFixed(2));
-      } else {
-        taxAmount = Number((((base + serviceAmount) * taxRate) / 100).toFixed(2));
-        total = Number((base + serviceAmount + taxAmount).toFixed(2));
-      }
-    }
-
-    return { base, serviceAmount, taxAmount, total };
-  }, [settings]);
+    return {
+      base,
+      serviceAmount: calc.serviceCharge,
+      taxAmount: calc.tax,
+      total: calc.total,
+    };
+  }, [branchId, previewOrderType, settings]);
 
   const blockedEnabledMethods = useMemo(() => {
     if (!eligibleCounts) return [];
@@ -277,7 +300,8 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
       );
       await loadCatalog({ silent: true });
       setInitialJson(JSON.stringify(settings));
-      toast.success('تم حفظ إعدادات المبيعات وطرق الدفع');
+      allowNextNavigation();
+      toast.success(t('تم حفظ إعدادات المبيعات وطرق الدفع', 'Sales and payment settings saved'));
       void hapticSuccess();
       navigation.goBack();
     } catch (err) {
@@ -308,13 +332,13 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
 
   return (
     <FormScreenLayout
-      title="المبيعات والضرائب والدفع"
+      title={t('المبيعات والضرائب والدفع', 'Sales, Taxes & Payments')}
       subtitle={branchName}
       onBack={navigation.goBack}
       onSave={canManage ? () => void save() : undefined}
       saveLoading={busy}
       saveDisabled={busy || !isDirty}
-      saveLabel={isDirty ? 'حفظ التغييرات' : 'لا توجد تغييرات'}
+      saveLabel={isDirty ? t('حفظ التغييرات', 'Save changes') : t('لا توجد تغييرات', 'No changes')}
     >
       <SettingsStatusBanner
         title="نطاق التطبيق"
@@ -344,11 +368,6 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
               label="اسم الضريبة على الفاتورة"
               value={settings.tax_name}
               onChangeText={(t) => setSettings((s) => ({ ...s, tax_name: t }))}
-            />
-            <SwitchRow
-              label="أسعار الأصناف شاملة الضريبة"
-              value={settings.tax_inclusive}
-              onValueChange={(v) => setSettings((s) => ({ ...s, tax_inclusive: v }))}
             />
           </>
         ) : null}
@@ -396,7 +415,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         ) : null}
       </FormSection>
 
-      {/* Live 100 EGP Order Preview */}
+      {/* Live 100 EGP Order Preview (using authoritative computePosCheckoutTotals) */}
       <View
         style={{
           borderRadius: radius.lg,
@@ -404,27 +423,40 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           borderColor: c.border,
           backgroundColor: c.surface,
           padding: spacing.md,
-          gap: spacing.xs,
+          gap: spacing.xs + 2,
         }}
       >
         <AppText style={{ fontFamily: fonts.bold, fontSize: 13.5, color: c.text, ...textStart }}>
-          معاينة احتساب طلب بقيمة 100 ج.م
+          {t('معاينة احتساب طلب بقيمة 100 ج.م', '100 EGP Order Calculation Preview')}
         </AppText>
-        <SettingsValueRow label="قيمة الأصناف" value={money(preview.base)} />
+        <AppSegmentedControl
+          value={previewOrderType}
+          onChange={(v) => setPreviewOrderType(v as PosOrderType)}
+          options={[
+            { label: t('صالة', 'Dine-in'), value: 'dine_in' },
+            { label: t('تيك أواي', 'Takeaway'), value: 'takeaway' },
+            { label: t('توصيل', 'Delivery'), value: 'delivery' },
+          ]}
+        />
+        <SettingsValueRow label={t('قيمة الأصناف', 'Subtotal')} value={money(preview.base)} />
         <SettingsValueRow
-          label={settings.service_charge_enabled ? settings.service_charge_label || 'رسوم الخدمة' : 'رسوم الخدمة (معطّلة)'}
+          label={
+            settings.service_charge_enabled
+              ? settings.service_charge_label || t('رسوم الخدمة', 'Service charge')
+              : t('رسوم الخدمة (معطّلة)', 'Service charge (disabled)')
+          }
           value={money(preview.serviceAmount)}
         />
         <SettingsValueRow
           label={
             settings.tax_enabled
-              ? `${settings.tax_name || 'الضريبة'} (${settings.tax_inclusive ? 'شاملة' : 'مضافة'})`
-              : 'الضريبة (معطّلة)'
+              ? `${settings.tax_name || t('الضريبة', 'Tax')} (${settings.tax_rate || '0'}%)`
+              : t('الضريبة (معطّلة)', 'Tax (disabled)')
           }
           value={money(preview.taxAmount)}
         />
         <SettingsValueRow
-          label="الإجمالي المستحق على العميل"
+          label={t('الإجمالي المستحق على العميل', 'Final customer total')}
           value={money(preview.total)}
           tone="accent"
           showDivider={false}
@@ -506,6 +538,19 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           );
         })}
       </FormSection>
+
+      <ConfirmDialog
+        visible={confirmLeaveOpen}
+        title={t('تغييرات غير محفوظة', 'Unsaved changes')}
+        message={t(
+          'لديك تعديلات غير محفوظة على إعدادات المبيعات. هل تريد المغادرة دون حفظ؟',
+          'You have unsaved changes. Leave without saving?',
+        )}
+        confirmLabel={t('مغادرة بدون حفظ', 'Discard & leave')}
+        cancelLabel={t('البقاء', 'Stay')}
+        onConfirm={confirmLeave}
+        onCancel={cancelLeave}
+      />
     </FormScreenLayout>
   );
 }

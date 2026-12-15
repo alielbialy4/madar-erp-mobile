@@ -51,16 +51,28 @@ assert.equal(uncapped.max_pos_manual_discount_percent, null);
 // 2. Customer-facing jargon-free checks on V3 screens
 const detail = readFileSync(resolve(__dirname, 'BranchDetailScreen.tsx'), 'utf8');
 const pos = readFileSync(resolve(__dirname, 'branches/BranchPosSettingsScreen.tsx'), 'utf8');
+const form = readFileSync(resolve(__dirname, 'branches/BranchFormScreen.tsx'), 'utf8');
+const registers = readFileSync(resolve(__dirname, 'branches/BranchRegistersScreen.tsx'), 'utf8');
+const printSettings = readFileSync(resolve(__dirname, 'branches/BranchPrintSettingsScreen.tsx'), 'utf8');
 const upgrade = readFileSync(resolve(__dirname, 'branches/BranchMultiRegisterUpgradeScreen.tsx'), 'utf8');
 const cutover = readFileSync(resolve(__dirname, 'branches/BranchMultiRegisterCutoverScreen.tsx'), 'utf8');
+const unsavedGuard = readFileSync(resolve(__dirname, '../../hooks/useUnsavedChangesGuard.ts'), 'utf8');
 
 for (const [name, src] of [
   ['BranchDetailScreen', detail],
   ['BranchPosSettingsScreen', pos],
+  ['BranchFormScreen', form],
+  ['BranchRegistersScreen', registers],
+  ['BranchPrintSettingsScreen', printSettings],
   ['BranchMultiRegisterUpgradeScreen', upgrade],
   ['BranchMultiRegisterCutoverScreen', cutover],
 ] as const) {
-  assert.doesNotMatch(src, /قطع تفعيل الأدراج|readiness \+ transition|JSON\.stringify\(readiness/, `${name} must not expose raw engineering text`);
+  const withoutComments = src.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(
+    withoutComments,
+    /قطع تفعيل الأدراج|readiness \+ transition|JSON\.stringify\(readiness|\/branches\/:id\/registers|قطع التفعيل/,
+    `${name} must not expose raw engineering text`,
+  );
 }
 
 assert.match(detail, /!isMultiRegisterMode/);
@@ -68,6 +80,13 @@ assert.match(detail, /useFocusEffect/);
 assert.match(detail, /AppSearchField/);
 assert.match(pos, /posPaymentReadiness/);
 assert.match(pos, /max_pos_manual_discount_percent/);
+assert.match(pos, /computePosCheckoutTotals/);
+assert.match(pos, /useUnsavedChangesGuard/);
+assert.match(form, /useUnsavedChangesGuard/);
+assert.match(form, /active_only:\s*true/);
+assert.match(printSettings, /useUnsavedChangesGuard/);
+assert.match(unsavedGuard, /beforeRemove/);
+assert.match(registers, /hasOpenSession\s*&&\s*row\.is_active/);
 assert.doesNotMatch(upgrade, /list\.map\(\(b\)\s*=>\s*String\(b\)\)/);
 
 console.log('branchSettingsV3Contract.spec.ts: OK');

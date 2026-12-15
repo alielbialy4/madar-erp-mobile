@@ -4,7 +4,9 @@ import { branchesManageAPI } from '@/api/branchesManage';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection, SwitchRow } from '@/components/forms/FormSection';
 import { ImagePickerField } from '@/components/forms/ImagePickerField';
-import { AppErrorState, AppInlineAlert, AppLoadingState, useToast } from '@/components/feedback';
+import { AppErrorState, AppInlineAlert, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
@@ -89,6 +91,7 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
   const branchId = String(route.params?.id ?? '');
   const c = useColors();
   const toast = useToast();
+  const { t } = useBranchSettingsLocale();
   const user = useAuthStore((s) => s.user);
   const canManage = hasPermission(user, 'manage_branches');
   const loadCatalog = usePosStore((s) => s.loadCatalog);
@@ -153,6 +156,10 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
     () => savedFingerprint !== '' && settingsFingerprint(settings) !== savedFingerprint,
     [savedFingerprint, settings],
   );
+  const { confirmLeaveOpen, confirmLeave, cancelLeave, allowNextNavigation } = useUnsavedChangesGuard(
+    navigation,
+    isDirty && !busy,
+  );
 
   const onPickProfile = (profileId: string) => {
     const profile = cashierProfiles.find((p) => p.id === profileId);
@@ -214,6 +221,7 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
       await loadCatalog();
       toast.success('تم حفظ إعدادات الطباعة');
       void hapticSuccess();
+      allowNextNavigation();
       navigation.goBack();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -606,6 +614,15 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
           keyboardType="number-pad"
         />
       </FormSection>
+      <ConfirmDialog
+        visible={confirmLeaveOpen}
+        title={t('تجاهل التغييرات غير المحفوظة؟', 'Discard unsaved changes?')}
+        message={t('لديك تعديلات غير محفوظة في إعدادات الطباعة. هل تريد الخروج دون حفظ؟', 'You have unsaved print settings changes. Leave without saving?')}
+        confirmLabel={t('خروج دون حفظ', 'Discard')}
+        cancelLabel={t('متابعة التعديل', 'Keep editing')}
+        onConfirm={confirmLeave}
+        onCancel={cancelLeave}
+      />
     </FormScreenLayout>
   );
 }

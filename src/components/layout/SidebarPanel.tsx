@@ -36,7 +36,7 @@ export function SidebarPanel({
   expandActiveGroups = false,
 }: SidebarPanelProps) {
   const c = useColors();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const dialog = useAppDialog();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
@@ -161,41 +161,72 @@ export function SidebarPanel({
         ))}
       </ScrollView>
 
-      <View style={[styles.footer, { borderTopColor: border }]}>
-        <Text style={{ ...textStart, fontSize: typography.caption, fontFamily: fonts.bold, color: fg }} numberOfLines={1}>
-          {user?.name ?? 'المستخدم'}
-        </Text>
+      <View style={[styles.footer, { borderTopColor: border, backgroundColor: c.surfaceMuted }]}>
+        <Pressable
+          onPress={() => handleNavigate({ kind: 'more', screen: 'Profile' })}
+          accessibilityRole="button"
+          accessibilityLabel={t('header.profile')}
+          style={({ pressed }) => [
+            styles.userCard,
+            {
+              backgroundColor: c.surface,
+              borderColor: border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <View style={[styles.userAvatar, { backgroundColor: c.brandAccent }]}>
+            <Text style={styles.userAvatarText}>
+              {(user?.name ?? 'U').trim().charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <View style={styles.userMeta}>
+            <Text style={[styles.userName, { color: fg }]} numberOfLines={1}>
+              {user?.name ?? 'المستخدم'}
+            </Text>
+            {user?.email ? (
+              <Text style={[styles.userSub, { color: muted }]} numberOfLines={1}>
+                {user.email}
+              </Text>
+            ) : null}
+          </View>
+          <MaterialIcons name="person-outline" size={18} color={muted} />
+        </Pressable>
+
         <View style={[flexRow, styles.footerActions]}>
-          <FooterIcon
-            icon="person-outline"
-            fg={fg}
-            bg={c.surfaceMuted}
-            border={border}
-            accessibilityLabel={t('header.profile')}
-            onPress={() => handleNavigate({ kind: 'more', screen: 'Profile' })}
-          />
-          <FooterIcon
+          <FooterActionPill
             icon="settings"
+            label={t('header.settings')}
             fg={fg}
-            bg={c.surfaceMuted}
+            bg={c.surface}
             border={border}
-            accessibilityLabel={t('header.settings')}
             onPress={() => handleNavigate({ kind: 'more', screen: 'Settings' })}
           />
-          <FooterIcon
-            icon={theme === 'dark' ? 'light-mode' : 'dark-mode'}
-            fg={fg}
-            bg={c.surfaceMuted}
-            border={border}
-            accessibilityLabel={t('header.theme')}
+          <Pressable
             onPress={toggleTheme}
-          />
-          <FooterIcon
+            accessibilityRole="button"
+            accessibilityLabel={t('header.theme')}
+            style={({ pressed }) => [
+              styles.themeToggleBtn,
+              {
+                backgroundColor: theme === 'dark' ? 'rgba(245,158,11,0.16)' : c.surface,
+                borderColor: theme === 'dark' ? 'rgba(245,158,11,0.4)' : border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <MaterialIcons
+              name={theme === 'dark' ? 'wb-sunny' : 'nightlight-round'}
+              size={19}
+              color={theme === 'dark' ? '#F59E0B' : c.primary}
+            />
+          </Pressable>
+          <FooterActionPill
             icon="logout"
+            label={i18n.language === 'en' ? 'Logout' : 'خروج'}
             fg={c.danger}
             bg={c.softDanger}
             border={c.softDangerBorder}
-            accessibilityLabel={t('header.logout')}
             onPress={() => {
               void dialog
                 .confirm({
@@ -217,29 +248,35 @@ export function SidebarPanel({
   );
 }
 
-function FooterIcon({
+function FooterActionPill({
   icon,
+  label,
   fg,
   bg,
   border,
   onPress,
-  accessibilityLabel,
 }: {
   icon: keyof typeof MaterialIcons.glyphMap;
+  label: string;
   fg: string;
   bg: string;
   border: string;
   onPress: () => void;
-  accessibilityLabel: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={[styles.footerBtn, { backgroundColor: bg, borderColor: border }]}
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.footerBtn,
+        { backgroundColor: bg, borderColor: border, opacity: pressed ? 0.8 : 1 },
+      ]}
     >
-      <MaterialIcons name={icon} size={18} color={fg} />
+      <MaterialIcons name={icon} size={16} color={fg} />
+      <Text style={[styles.footerBtnLabel, { color: fg }]} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -270,11 +307,68 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  footer: { borderTopWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  footerActions: { gap: spacing.xs, marginTop: spacing.sm },
-  footerBtn: {
+  footer: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm + 2,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  userCard: {
+    ...flexRow,
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  userAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  userAvatarText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bold,
+    fontSize: 14,
+  },
+  userMeta: {
     flex: 1,
-    height: 40,
+    minWidth: 0,
+    gap: 1,
+  },
+  userName: {
+    ...textStart,
+    fontSize: typography.caption,
+    fontFamily: fonts.bold,
+  },
+  userSub: {
+    ...textStart,
+    fontSize: 11,
+  },
+  footerActions: { gap: spacing.xs },
+  footerBtn: {
+    ...flexRow,
+    flex: 1,
+    minHeight: 38,
+    paddingHorizontal: spacing.xs + 2,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  footerBtnLabel: {
+    fontSize: 11.5,
+    fontFamily: fonts.medium,
+  },
+  themeToggleBtn: {
+    width: 42,
+    minHeight: 38,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',

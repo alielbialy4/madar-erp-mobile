@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 
 export type AppSwitchProps = {
@@ -12,9 +12,9 @@ export type AppSwitchProps = {
 };
 
 /**
- * RTL-safe toggle switch.
- * react-native-web's built-in Switch detaches its thumb in RTL (`dir="rtl"`),
- * so we render a deterministic `direction: 'ltr'` pill track + aligned thumb.
+ * RTL-safe, keyboard & screen-reader accessible toggle switch.
+ * Renders a deterministic pill track + aligned thumb so react-native-web's
+ * Switch cannot detach its thumb in RTL (`dir="rtl"`), with a >=44pt hit area.
  */
 export function AppSwitch({
   value,
@@ -28,38 +28,66 @@ export function AppSwitch({
   const offTrack = trackColor?.false ?? c.borderStrong;
   const onTrack = trackColor?.true ?? c.brandAccent;
 
+  const toggle = () => {
+    if (!disabled) onValueChange(!value);
+  };
+
+  const webA11yProps =
+    Platform.OS === 'web'
+      ? {
+          'aria-checked': value,
+          onKeyDown: (e: { key?: string; preventDefault?: () => void }) => {
+            if (e.key === ' ') {
+              e.preventDefault?.();
+              toggle();
+            }
+          },
+        }
+      : {};
+
   return (
     <Pressable
-      onPress={() => {
-        if (!disabled) onValueChange(!value);
-      }}
+      onPress={toggle}
       disabled={disabled}
       hitSlop={8}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value, disabled }}
+      {...(webA11yProps as Record<string, unknown>)}
       style={({ pressed }) => [
-        styles.track,
-        {
-          backgroundColor: value ? onTrack : offTrack,
-          opacity: disabled ? 0.5 : pressed ? 0.86 : 1,
-          justifyContent: 'center',
-          alignItems: value ? 'flex-end' : 'flex-start',
-        },
+        styles.hitTarget,
+        { opacity: disabled ? 0.5 : pressed ? 0.86 : 1 },
       ]}
     >
-      <View style={[styles.thumb, { backgroundColor: thumbColor }]} />
+      <View
+        style={[
+          styles.track,
+          {
+            backgroundColor: value ? onTrack : offTrack,
+            justifyContent: 'center',
+            alignItems: value ? 'flex-end' : 'flex-start',
+          },
+        ]}
+      >
+        <View style={[styles.thumb, { backgroundColor: thumbColor }]} />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  hitTarget: {
+    minWidth: 48,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
   track: {
     width: 48,
     height: 28,
     borderRadius: 999,
     paddingHorizontal: 3,
-    flexShrink: 0,
   },
   thumb: {
     width: 22,

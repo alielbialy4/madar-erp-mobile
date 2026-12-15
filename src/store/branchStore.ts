@@ -26,6 +26,11 @@ async function readInitialViewMode(): Promise<ViewMode> {
 }
 
 let autoSingleBranchBootstrapped = false;
+let branchGeneration = 0;
+
+export function getBranchGeneration(): number {
+  return branchGeneration;
+}
 
 /** Mirrors front BranchSwitcher auto-select for single-branch users without global access. */
 async function maybeAutoSelectSingleBranch(
@@ -101,9 +106,11 @@ export const useBranchStore = create<BranchState>((set, get) => ({
   },
 
   loadBranches: async () => {
+    const gen = branchGeneration;
     set({ loading: true });
     try {
       const response = await branchesAPI.listAccessible();
+      if (gen !== branchGeneration) return;
       const branches = response.data?.branches ?? [];
       set((state) => {
         if (state.viewMode === 'global') {
@@ -115,6 +122,7 @@ export const useBranchStore = create<BranchState>((set, get) => ({
           null;
         return { branches, activeBranch, loading: false, viewMode: 'branch' };
       });
+      if (gen !== branchGeneration) return;
       const { activeBranch, viewMode } = get();
       if (viewMode === 'global') {
         await storageDelete(storageKeys.activeBranch);
@@ -122,37 +130,48 @@ export const useBranchStore = create<BranchState>((set, get) => ({
         await storageSet(storageKeys.activeBranch, activeBranch);
       }
     } catch {
-      set({ loading: false });
+      if (gen === branchGeneration) {
+        set({ loading: false });
+      }
     }
   },
 
   switchBranch: async (branchId) => {
+    const gen = ++branchGeneration;
     set({ loading: true });
     try {
       await branchesAPI.switchCurrent(branchId);
+      if (gen !== branchGeneration) return;
       if (!branchId) {
         await storageSet(storageKeys.branchViewMode, 'global');
         await storageDelete(storageKeys.activeBranch);
+        if (gen !== branchGeneration) return;
         set({ activeBranch: null, viewMode: 'global', loading: false });
       } else {
         const branch = get().branches.find((item) => item.id === branchId) ?? null;
         if (branch) await storageSet(storageKeys.activeBranch, branch);
         await storageSet(storageKeys.branchViewMode, 'branch');
+        if (gen !== branchGeneration) return;
         set({ activeBranch: branch, viewMode: 'branch', loading: false });
       }
       void import('./authStore').then(({ useAuthStore }) => {
-        void useAuthStore.getState().refreshMe();
+        if (gen === branchGeneration) {
+          void useAuthStore.getState().refreshMe();
+        }
       });
       const { onBranchScopeChanged } = await import('./branchScopeEffects');
       onBranchScopeChanged();
     } catch (error) {
-      set({ loading: false });
+      if (gen === branchGeneration) {
+        set({ loading: false });
+      }
       throw error;
     }
   },
 
   clear: () => {
     autoSingleBranchBootstrapped = false;
+    branchGeneration += 1;
     set({ branches: [], activeBranch: null, viewMode: 'global', loading: false });
   },
 }));

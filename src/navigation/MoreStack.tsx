@@ -128,6 +128,7 @@ import { BranchPrintSettingsScreen } from '@/screens/settings/branches/BranchPri
 import { BranchKitchenPrintersScreen } from '@/screens/settings/branches/BranchKitchenPrintersScreen';
 import { BranchKitchenRoutingScreen } from '@/screens/settings/branches/BranchKitchenRoutingScreen';
 import { TenantSettingsScreen } from '@/screens/settings/TenantSettingsScreen';
+import { LegalSupportScreen } from '@/screens/settings/LegalSupportScreen';
 import { ActivityLogsScreen } from '@/screens/settings/ActivityLogsScreen';
 import { ActivityLogDetailScreen } from '@/screens/settings/ActivityLogDetailScreen';
 import { BackupInfoScreen } from '@/screens/settings/BackupInfoScreen';
@@ -274,6 +275,7 @@ export function MoreStack() {
       <Stack.Screen name="BranchKitchenPrinters" component={guardMoreScreen('BranchKitchenPrinters', BranchKitchenPrintersScreen)} />
       <Stack.Screen name="BranchKitchenRouting" component={guardMoreScreen('BranchKitchenRouting', BranchKitchenRoutingScreen)} />
       <Stack.Screen name="TenantSettings" component={guardMoreScreen('TenantSettings', TenantSettingsScreen)} />
+      <Stack.Screen name="LegalSupport" component={LegalSupportScreen} />
       <Stack.Screen name="ActivityLogs" component={ActivityLogsScreen} />
       <Stack.Screen name="ActivityLogDetail" component={ActivityLogDetailScreen} />
       <Stack.Screen name="BackupInfo" component={guardMoreScreen('BackupInfo', BackupInfoScreen)} />

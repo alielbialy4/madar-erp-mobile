@@ -3,6 +3,7 @@ import type { ReportId } from '@/reports/types';
 
 export type AuthStackParamList = {
   Login: undefined;
+  LegalSupport: { initialTab?: 'privacy' | 'terms' | 'support' } | undefined;
 };
 
 export type MainTabParamList = {
@@ -178,6 +179,7 @@ export type MoreStackParamList = {
   BranchKitchenPrinters: { branchId: string };
   BranchKitchenRouting: { branchId: string };
   TenantSettings: undefined;
+  LegalSupport: { initialTab?: 'privacy' | 'terms' | 'support' } | undefined;
   ActivityLogs: undefined;
   ActivityLogDetail: { id: number };
   BackupInfo: undefined;

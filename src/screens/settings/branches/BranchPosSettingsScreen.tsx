@@ -52,64 +52,86 @@ const SERVICE_APPLY_OPTS: SelectOption[] = [
 
 type PaymentKey = keyof BranchSettingsForm['pos_accepted_payment_methods'];
 
-const PAYMENT_METHOD_META: {
+type PaymentMethodMeta = {
   key: PaymentKey;
-  label: string;
-  description: string;
+  labelAr: string;
+  labelEn: string;
+  descAr: string;
+  descEn: string;
   requiresAccount: boolean;
-}[] = [
+};
+
+const PAYMENT_METHOD_META: PaymentMethodMeta[] = [
   {
     key: 'cash',
-    label: 'الدفع النقدي',
-    description: 'تحصيل نقدي مباشر داخل درج الكاشير أو خزنة الفرع',
+    labelAr: 'الدفع النقدي',
+    labelEn: 'Cash',
+    descAr: 'تحصيل نقدي مباشر داخل درج الكاشير أو خزنة الفرع',
+    descEn: 'Direct cash collection in cashier drawer or branch vault',
     requiresAccount: true,
   },
   {
     key: 'card',
-    label: 'البطاقة البنكية / الشبكة',
-    description: 'تسجيل مدفوعات أجهزة الدفع البنكية (POS Terminal) على حساب الفرع',
+    labelAr: 'البطاقة البنكية / الشبكة',
+    labelEn: 'Bank Card / POS Terminal',
+    descAr: 'تسجيل مدفوعات أجهزة الدفع البنكية (POS Terminal) على حساب الفرع',
+    descEn: 'Record POS card terminal payments to a branch settlement account',
     requiresAccount: true,
   },
   {
     key: 'electronic_wallet',
-    label: 'المحفظة الإلكترونية',
-    description: 'تحصيل عبر المحافظ الإلكترونية (مثل فودافون كاش وغيرها)',
+    labelAr: 'المحفظة الإلكترونية',
+    labelEn: 'Electronic Wallet',
+    descAr: 'تحصيل عبر المحافظ الإلكترونية (مثل فودافون كاش وغيرها)',
+    descEn: 'Collect via mobile e-wallets (e.g. Vodafone Cash)',
     requiresAccount: true,
   },
   {
     key: 'instapay',
-    label: 'إنستا باي (InstaPay)',
-    description: 'تحويل فوري مرتبط بحساب بنكي مؤهل في هذا الفرع',
+    labelAr: 'إنستا باي (InstaPay)',
+    labelEn: 'InstaPay',
+    descAr: 'تحويل فوري مرتبط بحساب بنكي مؤهل في هذا الفرع',
+    descEn: 'Instant transfer linked to an eligible branch bank account',
     requiresAccount: true,
   },
   {
     key: 'bank_transfer',
-    label: 'تحويل بنكي',
-    description: 'تحويل مباشر إلى الحساب البنكي المخصص للفرع',
+    labelAr: 'تحويل بنكي',
+    labelEn: 'Bank Transfer',
+    descAr: 'تحويل مباشر إلى الحساب البنكي المخصص للفرع',
+    descEn: 'Direct bank transfer to the branch bank account',
     requiresAccount: true,
   },
   {
     key: 'payment_gateway',
-    label: 'بوابة الدفع الإلكتروني',
-    description: 'مدفوعات البوابات الإلكترونية المرتبطة بحساب تسوية',
+    labelAr: 'بوابة الدفع الإلكتروني',
+    labelEn: 'Payment Gateway',
+    descAr: 'مدفوعات البوابات الإلكترونية المرتبطة بحساب تسوية',
+    descEn: 'Online gateway payments linked to a settlement account',
     requiresAccount: true,
   },
   {
     key: 'wallet',
-    label: 'محفظة العميل',
-    description: 'الخصم من رصيد محفظة العميل المسجلة في النظام',
+    labelAr: 'محفظة العميل',
+    labelEn: 'Customer Wallet',
+    descAr: 'الخصم من رصيد محفظة العميل المسجلة في النظام',
+    descEn: 'Deduct from the customer’s stored wallet balance',
     requiresAccount: false,
   },
   {
     key: 'credit',
-    label: 'البيع الآجل (ذمم العملاء)',
-    description: 'تسجيل الفاتورة على حساب العميل للتحصيل لاحقاً',
+    labelAr: 'البيع الآجل (ذمم العملاء)',
+    labelEn: 'Credit Sale (Receivables)',
+    descAr: 'تسجيل الفاتورة على حساب العميل للتحصيل لاحقاً',
+    descEn: 'Post invoice to customer receivables for later collection',
     requiresAccount: false,
   },
   {
     key: 'layaway',
-    label: 'البيع بالتقسيط',
-    description: 'جدولة سداد الفاتورة على دفعات مسجلة للعميل',
+    labelAr: 'البيع بالتقسيط',
+    labelEn: 'Installments / Layaway',
+    descAr: 'جدولة سداد الفاتورة على دفعات مسجلة للعميل',
+    descEn: 'Schedule invoice settlement across customer installments',
     requiresAccount: false,
   },
 ];
@@ -126,7 +148,23 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
   const activeRequestBranchRef = useRef(branchId);
   activeRequestBranchRef.current = branchId;
 
-  const { t } = useBranchSettingsLocale();
+  const { t, isEn } = useBranchSettingsLocale();
+  const serviceTypeOpts: SelectOption[] = useMemo(
+    () => [
+      { label: t('نسبة مئوية (%)', 'Percentage (%)'), value: 'percentage' },
+      { label: t('مبلغ ثابت', 'Fixed amount'), value: 'fixed' },
+    ],
+    [t],
+  );
+  const serviceApplyOpts: SelectOption[] = useMemo(
+    () => [
+      { label: t('طلبات الصالة فقط', 'Dine-in orders only'), value: 'dine_in' },
+      { label: t('طلبات التوصيل فقط', 'Delivery orders only'), value: 'delivery' },
+      { label: t('طلبات التيك أواي فقط', 'Takeaway orders only'), value: 'takeaway' },
+      { label: t('جميع أنواع الطلبات', 'All order types'), value: 'all' },
+    ],
+    [t],
+  );
   const [branchName, setBranchName] = useState('');
   const [settings, setSettings] = useState<BranchSettingsForm>(defaultBranchSettingsForm());
   const [initialJson, setInitialJson] = useState('');
@@ -238,35 +276,35 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         return 'نسبة الضريبة يجب أن تكون بين 0 و 100%.';
       }
       if (!settings.tax_name.trim()) {
-        return 'أدخل اسم الضريبة.';
+        return t('أدخل اسم الضريبة.', 'Enter a tax name.');
       }
     }
     if (settings.service_charge_enabled) {
       const svc = Number(settings.service_charge_value);
       if (!Number.isFinite(svc) || svc < 0) {
-        return 'قيمة رسوم الخدمة يجب أن تكون رقماً موجباً.';
+        return t('قيمة رسوم الخدمة يجب أن تكون رقماً موجباً.', 'Service charge must be a non-negative number.');
       }
       if (settings.service_charge_type === 'percentage' && svc > 100) {
-        return 'نسبة رسوم الخدمة لا يمكن أن تتجاوز 100%.';
+        return t('نسبة رسوم الخدمة لا يمكن أن تتجاوز 100%.', 'Service charge percentage cannot exceed 100%.');
       }
     }
     const maxDiscRaw = settings.max_pos_manual_discount_percent.trim();
     if (maxDiscRaw !== '') {
       const maxDisc = Number(maxDiscRaw);
       if (!Number.isFinite(maxDisc) || maxDisc < 0 || maxDisc > 100) {
-        return 'الحد الأقصى للخصم اليدوي يجب أن يكون بين 0 و 100%.';
+        return t('الحد الأقصى للخصم اليدوي يجب أن يكون بين 0 و 100%.', 'Maximum manual discount must be between 0% and 100%.');
       }
     }
     const anyPaymentEnabled = Object.values(settings.pos_accepted_payment_methods).some(Boolean);
     if (!anyPaymentEnabled) {
-      return 'يجب تفعيل طريقة دفع واحدة على الأقل لنقطة البيع.';
+      return t('يجب تفعيل طريقة دفع واحدة على الأقل لنقطة البيع.', 'At least one POS payment method must remain enabled.');
     }
     return null;
   };
 
   const save = async () => {
     if (!canManage) {
-      toast.error('ليس لديك صلاحية تعديل إعدادات الفرع');
+      toast.error(t('ليس لديك صلاحية تعديل إعدادات الفرع', 'You do not have permission to edit branch settings'));
       return;
     }
     const errMsg = validate();
@@ -316,15 +354,15 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
 
   if (loading) {
     return (
-      <FormScreenLayout title="المبيعات والضرائب والدفع" onBack={navigation.goBack}>
-        <AppLoadingState message="جاري تحميل إعدادات الفرع…" />
+      <FormScreenLayout title={t('المبيعات والضرائب والدفع', 'Sales, Taxes & Payments')} onBack={navigation.goBack}>
+        <AppLoadingState message={t('جاري تحميل إعدادات الفرع…', 'Loading branch settings…')} />
       </FormScreenLayout>
     );
   }
 
   if (error) {
     return (
-      <FormScreenLayout title="المبيعات والضرائب والدفع" onBack={navigation.goBack}>
+      <FormScreenLayout title={t('المبيعات والضرائب والدفع', 'Sales, Taxes & Payments')} onBack={navigation.goBack}>
         <AppErrorState message={error} onRetry={() => void load()} />
       </FormScreenLayout>
     );
@@ -341,64 +379,71 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
       saveLabel={isDirty ? t('حفظ التغييرات', 'Save changes') : t('لا توجد تغييرات', 'No changes')}
     >
       <SettingsStatusBanner
-        title="نطاق التطبيق"
-        message="التعديلات هنا تسري على الفواتير الجديدة فقط ولا تعيد احتساب الفواتير المكتملة أو تقارير الورديات السابقة."
+        title={t('نطاق التطبيق', 'Scope of Changes')}
+        message={t(
+          'التعديلات هنا تسري على الفواتير الجديدة فقط ولا تعيد احتساب الفواتير المكتملة أو تقارير الورديات السابقة.',
+          'Changes here apply to future invoices only and never recalculate completed invoices or past shift reports.',
+        )}
         tone="info"
       />
 
       {validationError ? (
-        <SettingsStatusBanner title="تحقق من القيم المدخلة" message={validationError} tone="danger" />
+        <SettingsStatusBanner title={t('تحقق من القيم المدخلة', 'Check Entered Values')} message={validationError} tone="danger" />
       ) : null}
 
-      <FormSection title="الضريبة" icon="percent">
+      <FormSection title={t('الضريبة', 'Tax')} icon="percent">
         <SwitchRow
-          label="تفعيل الضريبة"
+          label={t('تفعيل الضريبة', 'Enable Tax')}
           value={settings.tax_enabled}
           onValueChange={(v) => setSettings((s) => ({ ...s, tax_enabled: v }))}
         />
         {settings.tax_enabled ? (
           <>
             <AppInput
-              label="نسبة الضريبة (%)"
+              label={t('نسبة الضريبة (%)', 'Tax Rate (%)')}
               value={settings.tax_rate}
-              onChangeText={(t) => setSettings((s) => ({ ...s, tax_rate: t }))}
+              onChangeText={(v) => setSettings((s) => ({ ...s, tax_rate: v }))}
               keyboardType="decimal-pad"
             />
             <AppInput
-              label="اسم الضريبة على الفاتورة"
+              label={t('اسم الضريبة على الفاتورة', 'Tax Label on Receipt')}
               value={settings.tax_name}
-              onChangeText={(t) => setSettings((s) => ({ ...s, tax_name: t }))}
+              onChangeText={(v) => setSettings((s) => ({ ...s, tax_name: v }))}
             />
           </>
         ) : null}
       </FormSection>
 
-      <FormSection title="رسوم الخدمة" icon="room-service">
+      <FormSection title={t('رسوم الخدمة', 'Service Charge')} icon="room-service">
         <SwitchRow
-          label="تفعيل رسوم الخدمة"
+          label={t('تفعيل رسوم الخدمة', 'Enable Service Charge')}
           value={settings.service_charge_enabled}
           onValueChange={(v) => setSettings((s) => ({ ...s, service_charge_enabled: v }))}
         />
         {settings.service_charge_enabled ? (
           <>
             <AppSelect
-              label="طريقة الاحتساب"
+              label={t('طريقة الاحتساب', 'Calculation Type')}
               value={settings.service_charge_type}
-              options={SERVICE_TYPE_OPTS}
+              options={serviceTypeOpts}
               onChange={(v) =>
                 setSettings((s) => ({ ...s, service_charge_type: v as 'percentage' | 'fixed' }))
               }
             />
             <AppInput
-              label={settings.service_charge_type === 'percentage' ? 'نسبة الخدمة (%)' : 'قيمة الخدمة الثابتة'}
+              label={
+                settings.service_charge_type === 'percentage'
+                  ? t('نسبة الخدمة (%)', 'Service Charge (%)')
+                  : t('قيمة الخدمة الثابتة', 'Fixed Service Charge Amount')
+              }
               value={settings.service_charge_value}
-              onChangeText={(t) => setSettings((s) => ({ ...s, service_charge_value: t }))}
+              onChangeText={(v) => setSettings((s) => ({ ...s, service_charge_value: v }))}
               keyboardType="decimal-pad"
             />
             <AppSelect
-              label="تطبق على"
+              label={t('تطبق على', 'Applies To')}
               value={settings.service_charge_apply_to}
-              options={SERVICE_APPLY_OPTS}
+              options={serviceApplyOpts}
               onChange={(v) =>
                 setSettings((s) => ({
                   ...s,
@@ -407,9 +452,9 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
               }
             />
             <AppInput
-              label="تسمية الرسوم على الفاتورة"
+              label={t('تسمية الرسوم على الفاتورة', 'Service Label on Receipt')}
               value={settings.service_charge_label}
-              onChangeText={(t) => setSettings((s) => ({ ...s, service_charge_label: t }))}
+              onChangeText={(v) => setSettings((s) => ({ ...s, service_charge_label: v }))}
             />
           </>
         ) : null}
@@ -463,35 +508,38 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
         />
       </View>
 
-      <FormSection title="الخصومات والكوبونات" icon="local-offer">
+      <FormSection title={t('الخصومات والكوبونات', 'Discounts & Coupons')} icon="local-offer">
         <SwitchRow
-          label="السماح بالخصم اليدوي في نقطة البيع"
+          label={t('السماح بالخصم اليدوي في نقطة البيع', 'Allow Manual POS Discount')}
           value={settings.allow_pos_discount}
           onValueChange={(v) => setSettings((s) => ({ ...s, allow_pos_discount: v }))}
         />
         {settings.allow_pos_discount ? (
           <AppInput
-            label="الحد الأقصى للخصم اليدوي (%) — اتركه فارغاً لعدم التقييد"
+            label={t('الحد الأقصى للخصم اليدوي (%) — اتركه فارغاً لعدم التقييد', 'Max Manual Discount (%) — leave blank for unlimited')}
             value={settings.max_pos_manual_discount_percent}
-            onChangeText={(t) => setSettings((s) => ({ ...s, max_pos_manual_discount_percent: t }))}
+            onChangeText={(v) => setSettings((s) => ({ ...s, max_pos_manual_discount_percent: v }))}
             keyboardType="decimal-pad"
-            placeholder="مثال: 15 (أو فارغ = بدون حد أقصى)"
+            placeholder={t('مثال: 15 (أو فارغ = بدون حد أقصى)', 'e.g. 15 (or empty = unlimited)')}
           />
         ) : null}
         <SwitchRow
-          label="السماح باستخدام كوبونات الخصم"
+          label={t('السماح باستخدام كوبونات الخصم', 'Allow Discount Coupons')}
           value={settings.allow_pos_coupon}
           onValueChange={(v) => setSettings((s) => ({ ...s, allow_pos_coupon: v }))}
         />
       </FormSection>
 
-      <FormSection title="طرق الدفع المقبولة وجاهزية الحسابات" icon="payments">
+      <FormSection title={t('طرق الدفع المقبولة وجاهزية الحسابات', 'Accepted Payments & Account Readiness')} icon="payments">
         {blockedEnabledMethods.length > 0 ? (
           <SettingsStatusBanner
-            title="تنبيه جاهزية الحسابات المالية"
-            message={`الطرق المفعّلة التالية لا تملك حساباً مالياً مؤهلاً على هذا الفرع ولن تعمل في الكاشير حتى يتم ربط حساب لها: ${blockedEnabledMethods.map((m) => m.label).join('، ')}.`}
+            title={t('تنبيه جاهزية الحسابات المالية', 'Financial Account Readiness Alert')}
+            message={t(
+              `الطرق المفعّلة التالية لا تملك حساباً مالياً مؤهلاً على هذا الفرع ولن تعمل في الكاشير حتى يتم ربط حساب لها: ${blockedEnabledMethods.map((m) => m.labelAr).join('، ')}.`,
+              `The following enabled methods lack an eligible financial account on this branch and cannot be used at checkout until linked: ${blockedEnabledMethods.map((m) => m.labelEn).join(', ')}.`,
+            )}
             tone="warning"
-            actionLabel={canViewAccounts ? 'إدارة الحسابات المالية' : undefined}
+            actionLabel={canViewAccounts ? t('إدارة الحسابات المالية', 'Manage Financial Accounts') : undefined}
             onAction={canViewAccounts ? () => navigation.navigate('FinancialAccounts') : undefined}
           />
         ) : null}
@@ -504,13 +552,13 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
 
           if (method.requiresAccount && accountCount !== null) {
             if (accountCount > 0) {
-              statusLabel = `${accountCount} حساب مؤهل`;
+              statusLabel = t(`${accountCount} حساب مؤهل`, `${accountCount} eligible`);
               statusTone = 'success';
             } else if (enabled) {
-              statusLabel = 'يتطلب حساباً مالياً';
+              statusLabel = t('يتطلب حساباً مالياً', 'Needs account');
               statusTone = 'warning';
             } else {
-              statusLabel = 'لا يوجد حساب';
+              statusLabel = t('لا يوجد حساب', 'No account');
               statusTone = 'neutral';
             }
           }
@@ -518,8 +566,8 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           return (
             <SettingsToggleRow
               key={method.key}
-              title={method.label}
-              subtitle={method.description}
+              title={isEn ? method.labelEn : method.labelAr}
+              subtitle={isEn ? method.descEn : method.descAr}
               value={enabled}
               statusLabel={statusLabel}
               statusTone={statusTone}

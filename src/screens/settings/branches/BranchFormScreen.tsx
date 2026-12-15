@@ -7,6 +7,7 @@ import { FormSection } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { SettingsStatusBanner } from '@/components/settings/SettingsPrimitives';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
@@ -60,6 +61,7 @@ const emptyForm = (): FormState => ({
 export function BranchFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const c = useColors();
   const toast = useToast();
+  const { t } = useBranchSettingsLocale();
   const id = route.params?.id as string | undefined;
   const isEdit = Boolean(id);
   const user = useAuthStore((s) => s.user);
@@ -97,7 +99,8 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
           value: String(w.id),
         })),
       );
-      const vaults = extractArray<{ id: string; name: string }>(vaultRes);
+      const vaults = extractArray<{ id: string; name: string; account_type?: string | null; is_active?: boolean | null }>(vaultRes)
+        .filter((v) => v.is_active !== false && (!v.account_type || ['cash_vault', 'cash_drawer', 'cash'].includes(v.account_type)));
       setVaultOptions(vaults.map((v) => ({ label: v.name, value: String(v.id) })));
     } catch {
       setWarehouseOptions([]);
@@ -224,66 +227,93 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
 
   if (!canManage) {
     return (
-      <FormScreenLayout title="فرع" onBack={navigation.goBack}>
-        <Text>ليس لديك صلاحية إدارة الفروع.</Text>
+      <FormScreenLayout title={t('فرع', 'Branch')} onBack={navigation.goBack}>
+        <Text>{t('ليس لديك صلاحية إدارة الفروع.', 'You do not have permission to manage branches.')}</Text>
       </FormScreenLayout>
     );
   }
 
   return (
     <FormScreenLayout
-      title={isEdit ? 'تعديل بيانات الفرع' : 'إضافة فرع جديد'}
+      title={isEdit ? t('تعديل بيانات الفرع', 'Edit Branch') : t('إضافة فرع جديد', 'New Branch')}
       onBack={navigation.goBack}
       onSave={() => void save()}
       saveLoading={busy}
       saveDisabled={busy || (isEdit && !isDirty)}
-      saveLabel={isEdit && !isDirty ? 'لا توجد تغييرات' : 'حفظ'}
+      saveLabel={isEdit && !isDirty ? t('لا توجد تغييرات', 'No changes') : t('حفظ', 'Save')}
       onDelete={isEdit && id ? () => setDeleteConfirm(true) : undefined}
     >
-      {loading ? <Text>جاري التحميل…</Text> : null}
-      <FormSection title="بيانات الفرع" icon="store">
+      {loading ? <Text>{t('جاري التحميل…', 'Loading…')}</Text> : null}
+      <FormSection title={t('بيانات الفرع', 'Branch Details')} icon="store">
         {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
-        <AppInput label="اسم الفرع *" value={form.name} onChangeText={(t) => patch({ name: t })} />
-        <AppInput label="كود الفرع *" value={form.code} onChangeText={(t) => patch({ code: t })} editable={!isEdit} />
-        <AppInput label="الموقع" value={form.location} onChangeText={(t) => patch({ location: t })} />
-        <AppInput label="هاتف التواصل" value={form.contact_phone} onChangeText={(t) => patch({ contact_phone: t })} keyboardType="phone-pad" />
-        <AppInput label="بريد التواصل" value={form.contact_email} onChangeText={(t) => patch({ contact_email: t })} keyboardType="email-address" autoCapitalize="none" />
-        <AppSelect label="الحالة" value={form.status} options={STATUS_OPTS} onChange={(v) => patch({ status: v as 'active' | 'inactive' })} />
-        <AppSelect label="فرع رئيسي" value={form.is_main ? '1' : '0'} options={MAIN_OPTS} onChange={(v) => patch({ is_main: v === '1' })} />
+        <AppInput label={t('اسم الفرع *', 'Branch Name *')} value={form.name} onChangeText={(v) => patch({ name: v })} />
+        <AppInput label={t('كود الفرع *', 'Branch Code *')} value={form.code} onChangeText={(v) => patch({ code: v })} editable={!isEdit} />
+        <AppInput label={t('الموقع', 'Location')} value={form.location} onChangeText={(v) => patch({ location: v })} />
+        <AppInput label={t('هاتف التواصل', 'Contact Phone')} value={form.contact_phone} onChangeText={(v) => patch({ contact_phone: v })} keyboardType="phone-pad" />
+        <AppInput label={t('بريد التواصل', 'Contact Email')} value={form.contact_email} onChangeText={(v) => patch({ contact_email: v })} keyboardType="email-address" autoCapitalize="none" />
+        <AppSelect
+          label={t('الحالة', 'Status')}
+          value={form.status}
+          options={[
+            { label: t('نشط', 'Active'), value: 'active' },
+            { label: t('غير نشط', 'Inactive'), value: 'inactive' },
+          ]}
+          onChange={(v) => patch({ status: v as 'active' | 'inactive' })}
+        />
+        <AppSelect
+          label={t('فرع رئيسي', 'Main Branch')}
+          value={form.is_main ? '1' : '0'}
+          options={[
+            { label: t('نعم', 'Yes'), value: '1' },
+            { label: t('لا', 'No'), value: '0' },
+          ]}
+          onChange={(v) => patch({ is_main: v === '1' })}
+        />
       </FormSection>
       <FormSection
-        title="المخزن الافتراضي"
+        title={t('المخزن الافتراضي', 'Default Warehouse')}
         icon="warehouse"
-        subtitle={!isEdit ? 'مطلوب عند الإنشاء — يُستخدم لخصم المخزون عند البيع' : 'يُستخدم لخصم المخزون عند البيع واستلام المشتريات'}
+        subtitle={
+          !isEdit
+            ? t('مطلوب عند الإنشاء — يُستخدم لخصم المخزون عند البيع', 'Required on creation — used to deduct stock on sales')
+            : t('يُستخدم لخصم المخزون عند البيع واستلام المشتريات', 'Used for stock deduction on sales and receiving purchases')
+        }
       >
         <AppSelect
-          label="اختر المخزن النشط"
+          label={t('اختر المخزن النشط', 'Select Active Warehouse')}
           value={form.warehouse_id || null}
-          options={[{ label: '— اختر مخزناً —', value: '' }, ...warehouseOptions]}
+          options={[{ label: t('— اختر مخزناً —', '— Select warehouse —'), value: '' }, ...warehouseOptions]}
           onChange={(v) => patch({ warehouse_id: v, warehouse_name: v ? '' : form.warehouse_name })}
         />
         {!form.warehouse_id && !isEdit ? (
-          <AppInput label="أو أدخل اسم مخزن جديد" value={form.warehouse_name} onChangeText={(t) => patch({ warehouse_name: t })} />
+          <AppInput label={t('أو أدخل اسم مخزن جديد', 'Or enter new warehouse name')} value={form.warehouse_name} onChangeText={(v) => patch({ warehouse_name: v })} />
         ) : null}
       </FormSection>
       <FormSection
-        title="الخزينة الافتراضية للفرع"
+        title={t('الخزينة الافتراضية للفرع', 'Default Branch Vault')}
         icon="account-balance-wallet"
-        subtitle={!isEdit ? 'مطلوبة عند الإنشاء — خزينة الفرع للمصروفات والمشتريات' : 'خزينة الفرع للمشتريات والمصروفات (مستقلة عن أدراج الكاشير)'}
+        subtitle={
+          !isEdit
+            ? t('مطلوبة عند الإنشاء — خزينة الفرع للمصروفات والمشتريات', 'Required on creation — branch vault for expenses and purchases')
+            : t('خزينة الفرع للمشتريات والمصروفات (مستقلة عن أدراج الكاشير)', 'Branch vault for purchases and expenses (separate from cashier drawers)')
+        }
       >
         <SettingsStatusBanner
-          title="ملاحظة مالية"
-          message="تُستخدم خزينة الفرع لسداد المشتريات والمصروفات وتسويات الموردين، ولا تغيّر الإعدادات العامة للفروع الأخرى."
+          title={t('ملاحظة مالية', 'Financial Note')}
+          message={t(
+            'تُستخدم خزينة الفرع لسداد المشتريات والمصروفات وتسويات الموردين، ولا تغيّر الإعدادات العامة للفروع الأخرى.',
+            'The branch vault is used for purchases, expenses, and supplier settlements without affecting other branches.',
+          )}
           tone="info"
         />
         <AppSelect
-          label="اختر الخزينة النشطة"
+          label={t('اختر الخزينة النشطة', 'Select Active Vault')}
           value={form.vault_id || null}
-          options={[{ label: '— اختر خزينة —', value: '' }, ...vaultOptions]}
+          options={[{ label: t('— اختر خزينة —', '— Select vault —'), value: '' }, ...vaultOptions]}
           onChange={(v) => patch({ vault_id: v, vault_name: v ? '' : form.vault_name })}
         />
         {!form.vault_id && !isEdit ? (
-          <AppInput label="أو أدخل اسم خزينة جديدة" value={form.vault_name} onChangeText={(t) => patch({ vault_name: t })} />
+          <AppInput label={t('أو أدخل اسم خزينة جديدة', 'Or enter new vault name')} value={form.vault_name} onChangeText={(v) => patch({ vault_name: v })} />
         ) : null}
       </FormSection>
       <ConfirmDialog

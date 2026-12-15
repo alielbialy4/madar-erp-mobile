@@ -19,6 +19,7 @@ import { FontProvider } from './src/providers/FontProvider';
 import { RtlProvider } from './src/components/layout/RtlProvider';
 import { AppToastProvider } from './src/components/feedback/AppToast';
 import { AppDialogProvider } from './src/components/feedback/AppDialogHost';
+import { AppErrorBoundary } from './src/components/feedback/AppErrorBoundary';
 import { PrintCaptureHost } from './src/components/printing/PrintCaptureHost';
 import { getColors } from './src/constants/colors';
 import { fonts } from './src/constants/fonts';
@@ -109,7 +110,9 @@ export default function App() {
                     theme={navTheme}
                     key={language}
                   >
-                    <RootNavigator />
+                    <AppErrorBoundary>
+                      <RootNavigator />
+                    </AppErrorBoundary>
                     <StatusBar
                       style={theme === 'dark' ? 'light' : 'dark'}
                       hidden={immersive}

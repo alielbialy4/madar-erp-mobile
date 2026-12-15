@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { AuthSession, User } from '@/types/api';
 import { authAPI } from '@/api/auth';
 import { tenantAPI } from '@/api/tenant';
-import { cancelPendingPermissionRefresh, setUnauthorizedHandler } from '@/api/client';
+import { bumpSessionGeneration, cancelPendingPermissionRefresh, setUnauthorizedHandler } from '@/api/client';
 import { secureGet, secureSet, storageKeys, storageSet } from '@/services/storage';
 import { clearLocalSessionData } from '@/services/session/clearLocalSessionData';
 import { setActiveOfflineOwner } from '@/services/offline/offlineOwnership';
@@ -87,6 +87,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     login: async ({ email, password, tenant_slug }) => {
       set({ loading: true, error: null });
       try {
+        bumpSessionGeneration();
         await clearLocalSessionData();
         set({ token: null, user: null, tenantSlug: null });
         const slug = tenant_slug?.trim();
@@ -148,6 +149,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     clearLocalSession: async () => {
       if (!clearSessionInFlight) {
         clearSessionInFlight = (async () => {
+          bumpSessionGeneration();
           cancelPendingPermissionRefresh();
           setActiveOfflineOwner(null);
           await clearLocalSessionData();

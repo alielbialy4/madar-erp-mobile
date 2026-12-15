@@ -8,8 +8,19 @@ import {
 } from '@/store/networkStore';
 
 type UnauthorizedHandler = () => Promise<void> | void;
+type RequestWithGeneration = InternalAxiosRequestConfig & { _sessionGeneration?: number };
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
+let sessionGeneration = 0;
+
+export function bumpSessionGeneration(): number {
+  sessionGeneration += 1;
+  return sessionGeneration;
+}
+
+export function getSessionGeneration(): number {
+  return sessionGeneration;
+}
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler) {
   unauthorizedHandler = handler;
@@ -56,10 +67,18 @@ async function resolveBranchHeader(config: InternalAxiosRequestConfig): Promise<
 }
 
 apiClient.interceptors.request.use(async (config) => {
+  (config as RequestWithGeneration)._sessionGeneration = sessionGeneration;
   const session = await secureGet<AuthSession>(storageKeys.authSession);
   const tenantSlug = await getTenantSlug(session);
   if (tenantSlug) config.headers.set('X-Tenant-Slug', tenantSlug);
   if (session?.token) config.headers.set('Authorization', `Bearer ${session.token}`);
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const lang = require('@/store/localeStore').useLocaleStore.getState().language;
+    if (lang) config.headers.set('Accept-Language', String(lang));
+  } catch {
+    // Fallback to default Accept-Language header if store is unavailable in unit tests.
+  }
   const branchId = await resolveBranchHeader(config);
   if (branchId) config.headers.set('X-Branch-Id', branchId);
   else config.headers.delete('X-Branch-Id');
@@ -85,6 +104,10 @@ function isAuthLifecycleUrl(url?: string): boolean {
 apiClient.interceptors.response.use(
   (response) => {
     useNetworkStore.getState().reportBackendReachable();
+    const reqGen = (response.config as RequestWithGeneration | undefined)?._sessionGeneration;
+    if (reqGen !== undefined && reqGen !== sessionGeneration) {
+      return response;
+    }
     const reqUrl = String(response.config?.url ?? '');
     if (reqUrl.includes('/auth/me') || reqUrl.includes('/auth/login')) {
       return response;
@@ -117,8 +140,11 @@ apiClient.interceptors.response.use(
     } else if (!canceled) {
       useNetworkStore.getState().reportBackendUnreachable();
     }
+    const reqGen = (error.config as RequestWithGeneration | undefined)?._sessionGeneration;
+    const isCurrentSession = reqGen === undefined || reqGen === sessionGeneration;
     if (
       error.response?.status === 401 &&
+      isCurrentSession &&
       unauthorizedHandler &&
       !isAuthLifecycleUrl(error.config?.url)
     ) {

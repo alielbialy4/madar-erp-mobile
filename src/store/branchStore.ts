@@ -111,7 +111,6 @@ export const useBranchStore = create<BranchState>((set, get) => ({
         }
         const activeBranch =
           branches.find((branch) => branch.id === state.activeBranch?.id) ??
-          state.activeBranch ??
           branches[0] ??
           null;
         return { branches, activeBranch, loading: false, viewMode: 'branch' };

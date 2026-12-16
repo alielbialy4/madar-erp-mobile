@@ -11,7 +11,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import { HEADER_CHROME } from '@/constants/headerChrome';
 import { fonts } from '@/constants/fonts';
 import { radius, spacing } from '@/constants/spacing';
-import { getProductLayoutTier, isProductTablet } from '@/constants/productLayout';
+import { getProductLayoutTier } from '@/constants/productLayout';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
@@ -36,18 +36,28 @@ export function Navbar({
   const user = useAuthStore((s) => s.user);
   const canOpenPos = hasPermission(user, ['process_sales', 'manage_dining']);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const tier = getProductLayoutTier(width);
-  const tablet = width >= 900;
-  const wideTablet = width >= 1160;
+  const { width: windowWidth } = useWindowDimensions();
+  const [navWidth, setNavWidth] = React.useState<number | null>(null);
+  const effectiveWidth = navWidth ?? windowWidth;
+  const tablet = windowWidth >= 900;
+  const tier = getProductLayoutTier(effectiveWidth);
+  const wideTablet = tablet && effectiveWidth >= 1120;
   /** Keep selected branch name visible down to 340px; collapse to icon only on ultra-narrow viewports. */
-  const branchDensity = width < 340 ? 'icon' : 'pill';
-  const branchPill = width >= 600;
-  const showHeaderShortcutIcons = !tablet && width >= 460;
+  const branchDensity = effectiveWidth < 340 ? 'icon' : 'pill';
+  const branchPill = effectiveWidth >= 600;
+  const showHeaderShortcutIcons = !tablet && effectiveWidth >= 460;
   const gap = tablet ? HEADER_CHROME.gapTablet : HEADER_CHROME.gapPhone;
+  const compactBranchMax =
+    effectiveWidth < 860 ? 156 : effectiveWidth < 1040 ? 185 : HEADER_CHROME.pillMaxWidth;
 
   return (
     <View
+      onLayout={(e) => {
+        const nextWidth = Math.round(e.nativeEvent.layout.width);
+        if (nextWidth > 0 && nextWidth !== navWidth) {
+          setNavWidth(nextWidth);
+        }
+      }}
       style={[
         styles.root,
         {
@@ -67,30 +77,25 @@ export function Navbar({
             icon="menu"
             onPress={onMenuPress}
           />
-          {tablet ? (
-            <View style={styles.brandInline}>
-              <AppText style={[styles.brandWordmark, { color: c.text }]}>MADAR 2.0</AppText>
-              {wideTablet && onOpenCommandPalette ? (
-                <Pressable
-                  onPress={onOpenCommandPalette}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('header.search')}
-                  style={({ pressed }) => [
-                    styles.searchPill,
-                    {
-                      backgroundColor: pressed ? c.surfaceHover : c.background,
-                      borderColor: c.border,
-                    },
-                  ]}
-                >
-                  <AppIcon name="search" size={16} color={c.textCaption} />
-                  <AppText style={[styles.searchPillText, { color: c.textCaption }]} numberOfLines={1}>
-                    {t('header.search')}
-                  </AppText>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : showHeaderShortcutIcons ? (
+          {tablet && wideTablet && onOpenCommandPalette ? (
+            <Pressable
+              onPress={onOpenCommandPalette}
+              accessibilityRole="button"
+              accessibilityLabel={t('header.search')}
+              style={({ pressed }) => [
+                styles.searchPill,
+                {
+                  backgroundColor: pressed ? c.surfaceHover : c.background,
+                  borderColor: c.border,
+                },
+              ]}
+            >
+              <AppIcon name="search" size={16} color={c.textCaption} />
+              <AppText style={[styles.searchPillText, { color: c.textCaption }]} numberOfLines={1}>
+                {t('header.search')}
+              </AppText>
+            </Pressable>
+          ) : !tablet && showHeaderShortcutIcons ? (
             <>
               <HeaderGhostIcon
                 label={t('Home')}
@@ -111,21 +116,28 @@ export function Navbar({
         </View>
 
         <View style={[styles.endCluster, { gap }]}>
-          {/* shrink-0: branch must never collapse into the status/sync chip */}
+          {/* shrink-0 on comfortable tablet widths; bounded cleanly inside narrow split sidebars */}
           <View
             style={[
               styles.branchWrap,
               branchDensity === 'icon'
                 ? styles.branchWrapIcon
                 : branchPill
-                  ? [styles.branchWrapPill, width < 1120 && styles.branchWrapTabletTight]
+                  ? [
+                      styles.branchWrapPill,
+                      effectiveWidth < 1040 && { maxWidth: compactBranchMax, flexShrink: 1 },
+                    ]
                   : styles.branchWrapPhonePill,
             ]}
           >
-            <BranchSwitcher density={branchDensity} />
+            <BranchSwitcher
+              density={branchDensity}
+              availableWidth={effectiveWidth}
+              maxPillWidth={branchPill ? compactBranchMax : undefined}
+            />
           </View>
 
-          {/* Scroll only when tools genuinely overflow — never collapse width to 0 via flex: 1 + flexGrow: 0 */}
+          {/* Scroll only when tools genuinely overflow — start-aligned content prevents backward overlap in RTL */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -136,14 +148,17 @@ export function Navbar({
             <HeaderEndTools
               onNavigate={onNavigate}
               onOpenCommandPalette={onOpenCommandPalette}
-              compact={width < 460}
-              showLabels={width >= 1400}
+              compact={effectiveWidth < 460}
+              showLabels={effectiveWidth >= 1400}
               showSeparators={tier === 'largeTablet'}
               include={
                 tablet
-                  ? { user: false }
+                  ? {
+                      user: false,
+                      search: !wideTablet,
+                    }
                   : {
-                      search: width >= 540,
+                      search: effectiveWidth >= 540,
                       language: false,
                       theme: false,
                       fullscreen: false,
@@ -155,7 +170,7 @@ export function Navbar({
 
           <HeaderEndTools
             onNavigate={onNavigate}
-            showLabels={width >= 1400}
+            showLabels={effectiveWidth >= 1400}
             include={{
               sync: false,
               search: false,
@@ -226,10 +241,6 @@ const styles = StyleSheet.create({
     maxWidth: HEADER_CHROME.pillMaxWidth,
     flexShrink: 0,
   },
-  branchWrapTabletTight: {
-    maxWidth: 152,
-    flexShrink: 1,
-  },
   branchWrapPhonePill: {
     maxWidth: 185,
     flexShrink: 1,
@@ -240,21 +251,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
     maxWidth: '100%',
+    overflow: 'hidden',
   },
   toolsScrollContent: {
     ...flexRow,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  brandInline: {
-    ...flexRow,
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  brandWordmark: {
-    fontFamily: fonts.bold,
-    fontSize: 15,
-    letterSpacing: -0.3,
   },
   searchPill: {
     ...flexRow,

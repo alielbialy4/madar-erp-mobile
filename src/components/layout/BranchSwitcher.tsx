@@ -182,13 +182,20 @@ function BranchRow({
 
 type BranchSwitcherProps = {
   density?: 'icon' | 'pill';
+  availableWidth?: number;
+  maxPillWidth?: number;
 };
 
-export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
+export function BranchSwitcher({
+  density = 'pill',
+  availableWidth,
+  maxPillWidth,
+}: BranchSwitcherProps) {
   const { t } = useTranslation();
   const c = useColors();
   const toast = useToast();
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  const width = availableWidth ?? windowWidth;
   /** Match web sm+: two-line pill from tablet widths up; compact single-line pill on phones. */
   const showSubtitle = density === 'pill' && width >= 600;
   const isPhonePill = density === 'pill' && width < 600;
@@ -196,7 +203,8 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const phonePillMaxWidth = width < 460
     ? Math.min(175, Math.max(125, Math.round(width * 0.41)))
     : Math.min(180, Math.max(120, Math.round(width * 0.31)));
-  const effectiveTabletMaxWidth = width < 1120 ? 152 : HEADER_CHROME.pillMaxWidth;
+  const effectiveTabletMaxWidth =
+    maxPillWidth ?? (width < 1040 ? 185 : HEADER_CHROME.pillMaxWidth);
   const pillWidth =
     density === 'pill' && !isPhonePill
       ? Math.min(effectiveTabletMaxWidth, Math.max(140, Math.round(width * 0.19)))

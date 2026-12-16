@@ -10,6 +10,7 @@ import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppBanner, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
@@ -84,6 +85,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<SupplierPaymentRow>(
     supplierPaymentsAPI.getAll,
     listParams,
+    { refreshOnFocus: true, invalidateDomains: ['suppliers', 'purchases', 'vaults'] },
   );
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -183,6 +185,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
     try {
       await supplierPaymentsAPI.create(built.payload);
       completeIdempotencyAttempt(createIdempotencyRef.current);
+      emitDomainInvalidation('suppliers', 'purchases', 'vaults', 'shifts');
       toast.success('تم تسجيل دفعة المورد');
       setCreateOpen(false);
       await refresh();
@@ -215,6 +218,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
     try {
       await supplierPaymentsAPI.reverse(String(reverseTarget.id), built.payload);
       completeIdempotencyAttempt(reverseIdempotencyRef.current);
+      emitDomainInvalidation('suppliers', 'purchases', 'vaults', 'shifts');
       toast.success('تم عكس الدفعة');
       setReverseTarget(null);
       setReverseConfirm(false);

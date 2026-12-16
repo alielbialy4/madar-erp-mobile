@@ -17,19 +17,21 @@ export type InvalidatedDomain =
   | 'marketing'
   | 'printers';
 
-type Listener = (domain: InvalidatedDomain) => void;
+type Subscriber = {
+  watched: Set<InvalidatedDomain>;
+  onInvalidate: () => void;
+};
 
-const listeners = new Set<Listener>();
+const listeners = new Set<Subscriber>();
 
 export function emitDomainInvalidation(...domains: InvalidatedDomain[]): void {
   if (domains.length === 0) return;
-  for (const listener of Array.from(listeners)) {
-    for (const domain of domains) {
-      try {
-        listener(domain);
-      } catch {
-        // Keep invalidation delivery isolated across subscribers.
-      }
+  for (const subscriber of Array.from(listeners)) {
+    if (!domains.some((domain) => subscriber.watched.has(domain))) continue;
+    try {
+      subscriber.onInvalidate();
+    } catch {
+      // Keep invalidation delivery isolated across subscribers.
     }
   }
 }
@@ -38,14 +40,12 @@ export function subscribeDomainInvalidation(
   domains: InvalidatedDomain[],
   onInvalidate: () => void,
 ): () => void {
-  const watched = new Set(domains);
-  const handler: Listener = (domain) => {
-    if (watched.has(domain)) {
-      onInvalidate();
-    }
+  const subscriber: Subscriber = {
+    watched: new Set(domains),
+    onInvalidate,
   };
-  listeners.add(handler);
+  listeners.add(subscriber);
   return () => {
-    listeners.delete(handler);
+    listeners.delete(subscriber);
   };
 }

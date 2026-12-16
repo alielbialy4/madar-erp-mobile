@@ -22,6 +22,7 @@ import { flexRow, textStart } from '@/constants/layout';
 import type { MoreStackParamList } from '@/types/navigation';
 import type { Product } from '@/types/api';
 import { extractArray, extractData } from '@/utils/data';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 import { hasPermission } from '@/utils/permissions';
@@ -252,6 +253,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
           is_active: bomActive ? l.is_active : false,
         })),
       });
+      emitDomainInvalidation('inventory', 'products');
       setBomVisible(false);
     } catch (err) {
       setBomError(normalizeApiError(err).message);
@@ -283,6 +285,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
         ...(orderNotes.trim() ? { notes: orderNotes.trim() } : {}),
         branch_id: resolvedBranchId,
       });
+      emitDomainInvalidation('inventory', 'products');
       setCreateVisible(false);
       setOrderQuantity('1');
       setOrderBatchNumber('');
@@ -306,6 +309,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
             ? await productionOrdersAPI.postOrder(String(selected.id))
             : await productionOrdersAPI.cancelOrder(String(selected.id));
         const data = extractData<ProductionOrderRecord>(res);
+        emitDomainInvalidation('inventory', 'products');
         if (data) setSelected(data);
         setRefreshNonce((n) => n + 1);
         setSelected(null);

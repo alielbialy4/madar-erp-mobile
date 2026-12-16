@@ -9,6 +9,7 @@ import { productsAPI } from '@/api/products';
 import { salesChannelsAPI, type SalesChannelSettingsRow } from '@/api/salesChannels';
 import { useBranchStore } from '@/store/branchStore';
 import { usePermissions } from '@/hooks/usePermissions';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText } from '@/utils/format';
@@ -119,6 +120,7 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
     setError(null);
     try {
       await salesChannelsAPI.setProductPrice(edit.id, productId, price, branchId);
+      emitDomainInvalidation('branches', 'products', 'sales');
       setPriceProductId('');
       setPriceValue('');
       await load();
@@ -137,6 +139,7 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
     setError(null);
     try {
       await salesChannelsAPI.clearProductPrice(edit.id, productId, branchId);
+      emitDomainInvalidation('branches', 'products', 'sales');
       await load();
       const refreshed = (await salesChannelsAPI.getSettings(branchId)).channels.find((c) => c.id === edit.id);
       if (refreshed) setEdit(refreshed);
@@ -164,6 +167,7 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
         },
         branchId,
       );
+      emitDomainInvalidation('branches', 'sales');
       setEdit(null);
       await load();
     } catch (err) {
@@ -197,6 +201,7 @@ export function SalesChannelsScreen({ navigation }: { navigation: any }) {
       setCreateOpen(false);
       setNewName('');
       setNewSlug('');
+      emitDomainInvalidation('branches', 'sales');
       await load();
     } catch (err) {
       setError(normalizeApiError(err).message);

@@ -24,6 +24,7 @@ import { useAuthStore } from './authStore';
 import { useBranchStore } from './branchStore';
 import { useNetworkStore } from './networkStore';
 import { buildCanonicalPaymentLine, buildCanonicalSplitPaymentLines, type PosCashTargetContext } from '@/utils/paymentAccounts';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { createBranchScopeRequestGuard } from '@/utils/branchScopeRequest';
 import { priceDefiningOptionsCapabilityError } from '@/utils/priceDefiningOptionsCompatibility';
 import { resolveInitialCustomerBalances } from '@/utils/posCustomerBalance';
@@ -1024,3 +1025,13 @@ export const usePosStore = create<PosState>((set, get) => ({
     });
   },
 }));
+
+subscribeDomainInvalidation(['products', 'marketing', 'branches', 'customers'], () => {
+  const posState = usePosStore.getState();
+  const online = useNetworkStore.getState().isOnline;
+  const token = useAuthStore.getState().token;
+  const branchId = useBranchStore.getState().activeBranch?.id;
+  if (online && token && branchId && !posState.loading && posState.lastSyncedAt != null) {
+    void posState.loadCatalog({ silent: true });
+  }
+});

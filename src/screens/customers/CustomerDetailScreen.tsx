@@ -23,6 +23,7 @@ import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSess
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
 import { usePermissions } from '@/hooks/usePermissions';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -152,6 +153,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         email: editForm.email.trim() || undefined,
         credit_limit: creditParsed,
       });
+      emitDomainInvalidation('customers', 'sales');
       setEditOpen(false);
       refreshRef.current?.();
     } catch (err) {
@@ -308,6 +310,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
           : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
       });
       completeIdempotencyAttempt(debtIdempotencyKeyRef);
+      emitDomainInvalidation('customers', 'sales', 'vaults', 'shifts');
       setDebtConfirmOpen(false);
       setDebtOpen(false);
       setDebtAmount('');
@@ -366,6 +369,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       });
       setAddressOpen(false);
       setAddressForm({ label: '', address_line_1: '', area: '', city: '' });
+      emitDomainInvalidation('customers');
       refreshRef.current?.();
     } catch (err) {
       setAddressError(normalizeApiError(err).message);
@@ -378,6 +382,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     async (addressId: string, refresh: RefreshAction) => {
       try {
         await customersAPI.setDefaultAddress(id, addressId);
+        emitDomainInvalidation('customers');
         refresh();
       } catch (err) {
         setAddressError(normalizeApiError(err).message);
@@ -390,6 +395,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
     async (addressId: string, refresh: RefreshAction) => {
       try {
         await customersAPI.deleteAddress(id, addressId);
+        emitDomainInvalidation('customers');
         refresh();
       } catch (err) {
         setAddressError(normalizeApiError(err).message);
@@ -414,6 +420,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       await customersAPI.adjustLoyaltyPoints(id, delta, loyaltyReason.trim());
       setLoyaltyDelta('');
       setLoyaltyReason('');
+      emitDomainInvalidation('customers');
       await loadLoyalty();
       refreshRef.current?.();
     } catch (err) {
@@ -467,6 +474,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
       if (walletAction === 'deposit') await walletAPI.deposit(id, payload);
       else await walletAPI.withdraw(id, payload);
       walletClientUuidRef.current = null;
+      emitDomainInvalidation('customers', 'vaults', 'shifts');
       setWalletConfirmOpen(false);
       setWalletAmount('');
       setWalletDescription('');
@@ -506,6 +514,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
         title={route.params?.name || 'تفاصيل العميل'}
         onBack={navigation.goBack}
         embedded={Boolean(route.params?.embedded)}
+        invalidateDomains={['customers', 'sales', 'vaults']}
         loader={() => customersAPI.getById(id)}
         fields={[
           { label: 'الاسم', value: (item) => item.name },

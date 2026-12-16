@@ -16,6 +16,7 @@ import {
 import { extractArray } from '@/utils/data';
 import { asText, dateText, money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
 import { radius, spacing } from '@/constants/spacing';
@@ -120,6 +121,7 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
     setNotice(null);
     try {
       await deliveriesAPI.updateStatus(id, { status: pendingStatus.value, ...payload });
+      emitDomainInvalidation('delivery', 'sales', 'vaults', 'shifts');
       resetCodSheet();
       refresh();
     } catch (err) {
@@ -177,6 +179,7 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
     setNotice(null);
     try {
       await deliveriesAPI.assignDriver(id, driverId);
+      emitDomainInvalidation('delivery', 'sales');
       setAssignConfirm(false);
       setDriverId(null);
       refresh();
@@ -191,6 +194,7 @@ export function DeliveryDetailScreen({ route, navigation }: { route: any; naviga
     <DetailScreenLayout<DeliveryDocument>
       title="تفاصيل التوصيل"
       onBack={navigation.goBack}
+      invalidateDomains={['delivery', 'sales']}
       loader={loader}
       badge={(doc) => ({
         label: deliveryStatusLabel(String(doc.status ?? '')),

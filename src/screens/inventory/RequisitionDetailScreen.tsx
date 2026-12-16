@@ -7,6 +7,7 @@ import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { dateText, numberText , asText } from '@/utils/format';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -30,6 +31,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
     setUpdating(true);
     try {
       await requisitionsAPI.updateStatus(id, status);
+      emitDomainInvalidation('inventory');
       toast.success('تم تحديث حالة الطلب');
       refresh();
     } catch (err) {
@@ -42,6 +44,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
   return (
     <DetailScreen
       title="طلب توريد"
+      invalidateDomains={['inventory']}
       onBack={navigation.goBack}
       loader={() => requisitionsAPI.get(id)}
       badge={(doc) => ({ label: asText(doc.status, '—'), tone: 'info' })}

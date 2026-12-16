@@ -50,7 +50,10 @@ function PartialRefund({ saleId, navigation }: { saleId: number; navigation: any
   const c = useColors();
   const branchId = useBranchStore((s) => s.activeBranch?.id);
   const loader = useCallback(() => salesAPI.getById(saleId), [saleId]);
-  const { data: sale, loading, error, reload } = useAsyncResource<Sale>(loader);
+  const { data: sale, loading, error, reload } = useAsyncResource<Sale>(loader, {
+    refreshOnFocus: true,
+    invalidateDomains: ['sales'],
+  });
 
   const [lines, setLines] = useState<Record<number, RefundLine>>({});
   const [reason, setReason] = useState('');

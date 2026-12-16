@@ -14,6 +14,7 @@ import { extractCalendarDate, giftCardStatusLabel, giftCardStatusTone } from '@/
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 
 export function GiftCardDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = String(route.params?.id ?? '');
@@ -51,6 +52,7 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
     setBusy(true);
     try {
       await giftCardsAPI.cancel(id);
+      emitDomainInvalidation('marketing', 'sales');
       toast.success('تم إلغاء البطاقة');
       setMessage('تم إلغاء البطاقة');
       await load();
@@ -72,6 +74,7 @@ export function GiftCardDetailScreen({ route, navigation }: { route: any; naviga
     setBusy(true);
     try {
       await giftCardsAPI.redeem(id, { amount: amt });
+      emitDomainInvalidation('marketing', 'sales', 'vaults');
       toast.success(`تم خصم ${money(amt)} من بطاقة الهدية`);
       setRedeemOpen(false);
       setRedeemAmount('');

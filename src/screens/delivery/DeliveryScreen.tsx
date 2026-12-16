@@ -69,7 +69,10 @@ export function DeliveryScreen({ navigation }: { navigation: any }) {
     [debounced, status, collectionMethod, collectionStatus, unassignedOnly, view],
   );
   const loader = useCallback(() => deliveriesAPI.tracking(params), [params]);
-  const { data, loading, refreshing, error, refresh } = useAsyncResource<DeliveryTrackingResponse>(loader);
+  const { data, loading, refreshing, error, refresh } = useAsyncResource<DeliveryTrackingResponse>(
+    loader,
+    { refreshOnFocus: true, invalidateDomains: ['delivery', 'sales'] },
+  );
 
   const activeRows = useMemo(() => {
     const lanes = data?.lanes;

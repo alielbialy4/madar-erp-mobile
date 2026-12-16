@@ -12,6 +12,7 @@ import { ResourceList } from '@/components/lists';
 import { CustomerDetailScreen } from '@/screens/customers/CustomerDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { isTablet } from '@/constants/responsive';
 import type { Customer } from '@/types/api';
 import { money } from '@/utils/format';
@@ -57,6 +58,7 @@ export function CustomersScreen({ navigation }: { navigation: any }) {
         email: values.email || undefined,
         ...(creditParsed !== undefined ? { credit_limit: creditParsed } : {}),
       });
+      emitDomainInvalidation('customers');
       setOpen(false);
       reset();
       await refresh();

@@ -8,6 +8,7 @@ import { InventoryLineItemCard } from '@/components/inventory/InventoryLineItemC
 import { AppInput, AppSelect } from '@/components/ui';
 import { AppBanner, AppEmptyState, ConfirmDialog, useToast } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -62,6 +63,7 @@ export function RequisitionCreateScreen({ navigation }: { navigation: Nav }) {
       });
       const data = (res as { data?: Record<string, unknown> }).data ?? res;
       const id = String((data as Record<string, unknown>).id ?? '');
+      emitDomainInvalidation('inventory');
       toast.success('تم إنشاء الطلب');
       if (id) navigation.replace('RequisitionDetail', { id });
       else navigation.goBack();

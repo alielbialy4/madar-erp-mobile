@@ -11,6 +11,7 @@ import { MadarSurface } from '@/components/madar';
 import { AppEmptyState, ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useListResource } from '@/hooks/useListResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -50,6 +51,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<LayawayPlan & Record<string, unknown>>(
     layawayAPI.list,
     { per_page: 50 },
+    { refreshOnFocus: true, invalidateDomains: ['sales', 'customers', 'vaults'] },
   );
   const [detailsPlan, setDetailsPlan] = useState<LayawayPlan | null>(null);
   const [installments, setInstallments] = useState<LayawayInstallment[]>([]);
@@ -115,6 +117,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
     setCancelSubmitting(true);
     try {
       await layawayAPI.cancel(cancelPlan.id);
+      emitDomainInvalidation('sales', 'customers', 'vaults', 'shifts');
       setCancelConfirmOpen(false);
       setCancelPlan(null);
       void hapticSuccess();
@@ -162,6 +165,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
         });
       }
       completeIdempotencyAttempt(paymentIdempotencyKeyRef);
+      emitDomainInvalidation('sales', 'customers', 'vaults', 'shifts');
       setPaymentConfirmOpen(false);
       const planToReload = paymentTarget.plan;
       setPaymentTarget(null);

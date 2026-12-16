@@ -77,6 +77,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
   const { items: rawItems, loading, refreshing, error, refresh, loadMore } = useListResource<Product & Record<string, unknown>>(
     productsAPI.getAll,
     listParams,
+    { refreshOnFocus: true, invalidateDomains: ['products', 'inventory', 'kitchen'] },
   );
 
   const items = useMemo(() => {

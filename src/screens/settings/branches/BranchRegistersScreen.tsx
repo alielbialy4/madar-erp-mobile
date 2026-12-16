@@ -16,6 +16,7 @@ import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
 import { extractData } from '@/utils/data';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { spacing } from '@/constants/spacing';
@@ -99,6 +100,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
       setName('');
       setDrawerName('');
       toast.success(t('تمت إضافة نقطة البيع', 'POS register added'));
+      emitDomainInvalidation('branches', 'shifts', 'vaults');
       await load();
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -117,6 +119,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
       } else {
         await posRegistersAPI.activate(toggleTarget.uuid, branchId);
       }
+      emitDomainInvalidation('branches', 'shifts', 'vaults');
       await load();
     } catch (err) {
       toast.error(normalizeApiError(err).message);

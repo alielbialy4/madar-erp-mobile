@@ -12,6 +12,7 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { money, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { createUuid } from '@/utils/uuid';
 
 type ReturnItem = {
@@ -173,6 +174,7 @@ function CreatePurchaseReturn({ purchaseId, navigation }: { purchaseId: number; 
         ...(reason ? { reason } : {}),
         ...(notes ? { notes } : {}),
       });
+      emitDomainInvalidation('purchases', 'suppliers', 'inventory', 'vaults');
       const data = (response as { data?: Record<string, unknown> }).data ?? response;
       const returnId = Number((data as Record<string, unknown>)?.id ?? 0);
       if (returnId) {

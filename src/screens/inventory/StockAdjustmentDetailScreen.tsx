@@ -7,6 +7,7 @@ import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { dateText, money, numberText , asText } from '@/utils/format';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -23,6 +24,7 @@ export function StockAdjustmentDetailScreen({ navigation, route }: { navigation:
     <>
       <DetailScreen
         title="تفاصيل التسوية"
+        invalidateDomains={['inventory']}
         onBack={navigation.goBack}
         loader={() => stockAdjustmentsAPI.get(id)}
         badge={(item) => ({
@@ -71,6 +73,7 @@ export function StockAdjustmentDetailScreen({ navigation, route }: { navigation:
                   void stockAdjustmentsAPI
                     .post(id)
                     .then(() => {
+                      emitDomainInvalidation('inventory');
                       toast.success('تم ترحيل التسوية');
                       refresh();
                     })

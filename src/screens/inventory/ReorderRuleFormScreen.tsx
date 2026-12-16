@@ -8,6 +8,7 @@ import { InventoryProductSearch } from '@/components/inventory/InventoryProductS
 import { AppInput, AppSelect } from '@/components/ui';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -74,6 +75,7 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
           ...(!activeBranch?.id && targetBranchId ? { branch_id: targetBranchId } : {}),
         });
       }
+      emitDomainInvalidation('inventory');
       toast.success('تم حفظ قاعدة إعادة الطلب');
       void hapticSuccess();
       navigation.goBack();

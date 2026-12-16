@@ -161,6 +161,7 @@ export function SaleDetail({
         title={invoice || 'تفاصيل البيع'}
         onBack={onBack}
         embedded={embedded}
+        invalidateDomains={['sales', 'dining', 'shifts', 'vaults']}
         loader={() => salesAPI.getById(id)}
         fields={[
           { label: 'رقم الفاتورة', value: (item) => item.invoice_number, ltr: true },

@@ -16,6 +16,7 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { textStart } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
 import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -199,6 +200,7 @@ function StockCountBody({
       await upsertStockCountItemsChunked(id, payload);
       setDirty(false);
       setStage('review');
+      emitDomainInvalidation('inventory');
       setNotice({ message: 'تم حفظ البنود. راجع الفروقات قبل الترحيل.', tone: 'success' });
       refresh();
     } catch (err) {
@@ -241,6 +243,7 @@ function StockCountBody({
     setNotice(null);
     try {
       await stockCountsAPI.post(id);
+      emitDomainInvalidation('inventory');
       setNotice({ message: 'تم ترحيل الجرد وتحديث أرصدة المخزون.', tone: 'success' });
       refresh();
     } catch (err) {
@@ -441,6 +444,7 @@ export function StockCountDetailScreen({ navigation, route }: { navigation: Nav;
   return (
     <DetailScreen
       title="جلسة الجرد"
+      invalidateDomains={['inventory']}
       onBack={navigation.goBack}
       loader={() => stockCountsAPI.get(id)}
       badge={(doc) => ({

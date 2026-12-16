@@ -7,6 +7,7 @@ import { AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, QuickActionBar } from '@/components/madar';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { dateText, numberText , asText } from '@/utils/format';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -37,10 +38,12 @@ export function StockTransferDetailScreen({ navigation, route }: { navigation: N
         toast.success('تم تحديث الحالة إلى قيد النقل');
       } else if (action === 'delete') {
         await stockTransfersAPI.destroy(id);
+        emitDomainInvalidation('inventory');
         toast.success('تم حذف التحويل');
         navigation.goBack();
         return;
       }
+      emitDomainInvalidation('inventory');
       refresh();
     } catch (err) {
       toast.error(normalizeApiError(err).message);
@@ -75,6 +78,7 @@ export function StockTransferDetailScreen({ navigation, route }: { navigation: N
   return (
     <DetailScreen
       title="تفاصيل التحويل"
+      invalidateDomains={['inventory']}
       onBack={navigation.goBack}
       loader={() => stockTransfersAPI.get(id)}
       badge={(item) => ({

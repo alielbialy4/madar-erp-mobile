@@ -28,6 +28,7 @@ export function EmployeesScreen({ navigation }: { navigation: any }) {
       title="الموظفون"
       subtitle="ملفات الرواتب والحضور — غير حسابات الدخول"
       moduleIcon="users"
+      invalidateDomains={['employees']}
       loader={(p) => employeesAPI.getAll(p) as never}
       onItemPress={(item) => navigation.navigate('EmployeeForm', { id: Number(item.id) })}
       itemTitle={(item) => asText(item.name)}

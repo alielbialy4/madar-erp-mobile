@@ -12,6 +12,8 @@ import { useToast } from '@/components/feedback';
 import { giftCardsAPI } from '@/api/giftCards';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
+import { useFocusReload } from '@/hooks/useFocusReload';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
@@ -56,7 +58,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
   const { items, loading, refreshing, error: listError, refresh, loadMore } = useListResource<Record<string, unknown>>(
     giftCardsAPI.getAll as never,
     listParams,
-    { refreshOnFocus: true },
+    { refreshOnFocus: true, invalidateDomains: ['marketing', 'sales'] },
   );
 
   const loadStats = useCallback(() => {
@@ -79,6 +81,8 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
     }, [loadStats]),
   );
 
+  useFocusReload(loadStats, ['marketing', 'sales']);
+
   const createCard = async () => {
     if (!canManage) {
       setError('ليس لديك صلاحية لتنفيذ هذه العملية.');
@@ -100,6 +104,7 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
       toast.success('تم إنشاء بطاقة الهدية');
+      emitDomainInvalidation('marketing');
       setCreateOpen(false);
       setBalance('');
       setCode('');

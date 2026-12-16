@@ -11,6 +11,7 @@ import { FinancialRow } from '@/components/madar';
 import { AppSwipeRow } from '@/components/ui/AppSwipeRow';
 import { useAuthStore } from '@/store/authStore';
 import { extractArray } from '@/utils/data';
+import { emitDomainInvalidation, subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 
@@ -96,6 +97,8 @@ export function PayrollAdjustmentsScreen() {
     void load();
   }, [load]);
 
+  useEffect(() => subscribeDomainInvalidation(['employees'], () => void load(true)), [load]);
+
   const resetCreateForm = useCallback(() => {
     setUserId('');
     setType('incentive');
@@ -116,6 +119,7 @@ export function PayrollAdjustmentsScreen() {
         effective_date: effectiveDate,
         category: type === 'incentive' ? 'bonus' : 'other',
       });
+      emitDomainInvalidation('employees');
       toast.success('تم إضافة التسوية بنجاح');
       resetCreateForm();
       setCreateOpen(false);
@@ -134,6 +138,7 @@ export function PayrollAdjustmentsScreen() {
     setBusy(true);
     try {
       await hrAPI.adjustments.cancel(pendingCancel.adjustment.id);
+      emitDomainInvalidation('employees');
       toast.success('تم إلغاء التسوية');
       setPendingCancel(null);
       await load();

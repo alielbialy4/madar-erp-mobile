@@ -146,7 +146,11 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
     };
   }, []);
 
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Expense>(loader, listParams);
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Expense>(
+    loader,
+    listParams,
+    { refreshOnFocus: true, invalidateDomains: ['expenses', 'vaults', 'shifts'] },
+  );
   const activeFilterCount = countExpenseFilters(filters);
 
   const openExpense = (id: number) => {

@@ -12,6 +12,7 @@ import { ConfirmDialog, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
 import { isTablet } from '@/constants/responsive';
@@ -102,6 +103,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         payload.opening_balance = Number(values.opening_balance);
       }
       await suppliersAPI.create(payload);
+      emitDomainInvalidation('suppliers', 'purchases');
       setCreateOpen(false);
       createForm.reset();
       await refresh();
@@ -120,6 +122,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
         phone: values.phone,
         notes: values.notes || undefined,
       });
+      emitDomainInvalidation('suppliers', 'purchases');
       setEditOpen(false);
       setSelected(null);
       await refresh();
@@ -134,6 +137,7 @@ export function SuppliersScreen({ navigation }: { navigation: any }) {
     setDeleting(true);
     try {
       await suppliersAPI.delete(Number(deleteTarget.id));
+      emitDomainInvalidation('suppliers', 'purchases');
       setDeleteTarget(null);
       await refresh();
       toast.success('تم حذف المورد بنجاح');

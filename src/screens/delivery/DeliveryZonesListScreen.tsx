@@ -8,6 +8,7 @@ export function DeliveryZonesListScreen({ navigation }: { navigation: any }) {
     <ListScreenTemplate
       title="مناطق التوصيل"
       moduleIcon="delivery"
+      invalidateDomains={['delivery']}
       loader={(p) => deliveryZonesAPI.getAll(p) as never}
       onItemPress={(row) => navigation.navigate('DeliveryZoneForm', { id: String(row.id) })}
       itemTitle={(row) => asText(row.name, 'منطقة')}

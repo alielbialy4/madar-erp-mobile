@@ -19,6 +19,7 @@ import {
 } from '@/utils/idempotencyAttempt';
 import { useAuthStore } from '@/store/authStore';
 import { extractArray } from '@/utils/data';
+import { emitDomainInvalidation, subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
@@ -84,6 +85,8 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
     void load();
   }, [load]);
 
+  useEffect(() => subscribeDomainInvalidation(['employees'], () => void load()), [load]);
+
   useEffect(() => {
     let cancelled = false;
     financialAccountsAPI
@@ -129,6 +132,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
       if (action === 'approve') await hrAPI.payroll.approve(runId);
       else if (action === 'cancel') await hrAPI.payroll.cancel(runId);
       else await hrAPI.payroll.regenerate(runId);
+      emitDomainInvalidation('employees');
       toast.success('تم تنفيذ الإجراء بنجاح');
       await load();
     } catch (err) {
@@ -158,6 +162,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
         ],
       });
       completeIdempotencyAttempt(paymentIdempotencyRef);
+      emitDomainInvalidation('employees', 'vaults', 'shifts');
       toast.success('تم صرف الدفعة بنجاح');
       await load();
     } catch (err) {

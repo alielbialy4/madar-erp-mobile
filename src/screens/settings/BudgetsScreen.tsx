@@ -12,7 +12,7 @@ import type { SelectOption } from '@/components/ui/AppSelect';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
-import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
+import { subscribeDomainInvalidation, emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
@@ -132,6 +132,7 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
       if (pending.type === 'close') await budgetsAPI.close(pending.budget.id);
       if (pending.type === 'delete') await budgetsAPI.remove(pending.budget.id);
       toast.success(pending.type === 'activate' ? 'تم تفعيل الموازنة' : pending.type === 'close' ? 'تم إغلاق الموازنة' : 'تم حذف الموازنة');
+      emitDomainInvalidation('budgets');
       setPending(null);
       await load(1);
     } catch (err) {
@@ -149,6 +150,7 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
     try {
       const response = await budgetsAPI.clone(budget.id, budget.year + 1);
       const cloned = response.data;
+      emitDomainInvalidation('budgets');
       toast.success('تم نسخ الموازنة للسنة التالية');
       await load(1);
       if (cloned?.id) navigation.navigate('BudgetForm', { id: String(cloned.id) });

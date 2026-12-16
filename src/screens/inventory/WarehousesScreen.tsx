@@ -7,6 +7,7 @@ import { ConfirmDialog, useToast } from '@/components/feedback';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
 import { warehouseListStats } from '@/constants/inventoryLayout';
 import { INVENTORY_LIST_PRESETS } from '@/components/inventory/inventoryListPresets';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import type { Warehouse } from '@/types/api';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -40,6 +41,7 @@ export function WarehousesScreen({ navigation }: { navigation: Nav }) {
     setDeleting(true);
     try {
       await warehousesAPI.delete(deleteTarget.id);
+      emitDomainInvalidation('inventory', 'branches');
       setDeleteTarget(null);
       setShellRefreshKey((k) => k + 1);
     } catch (err) {

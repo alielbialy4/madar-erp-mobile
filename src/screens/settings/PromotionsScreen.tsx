@@ -17,6 +17,7 @@ export function PromotionsScreen({ navigation }: { navigation: any }) {
       title="العروض"
       subtitle="تطبيق تلقائي في POS عند استيفاء الشروط"
       moduleIcon="promotions"
+      invalidateDomains={['marketing']}
       loader={(p) => promotionsAPI.getAll(p) as never}
       onItemPress={(item) => navigation.navigate('PromotionForm', { id: String(item.id) })}
       itemTitle={(item) => asText(item.name)}

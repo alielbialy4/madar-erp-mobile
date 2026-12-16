@@ -11,6 +11,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation, subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { hasPermission } from '@/utils/permissions';
 import { spacing } from '@/constants/spacing';
 
@@ -112,6 +113,8 @@ export function AttendanceTodayScreen() {
     void load();
   }, [load]);
 
+  useEffect(() => subscribeDomainInvalidation(['employees'], () => void load()), [load]);
+
   const counts = useMemo(() => {
     const map: Record<AttendanceStatus, number> = { present: 0, absent: 0, late: 0, half_day: 0, leave: 0, holiday: 0 };
     for (const row of rows) map[row.status] += 1;
@@ -141,6 +144,7 @@ export function AttendanceTodayScreen() {
           check_in: needsCheckIn(r.status) && r.check_in ? r.check_in : undefined,
         })),
       });
+      emitDomainInvalidation('employees');
       toast.success('تم حفظ الحضور بنجاح');
       await load();
     } catch (err) {

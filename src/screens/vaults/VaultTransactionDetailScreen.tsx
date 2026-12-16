@@ -22,6 +22,7 @@ export function VaultTransactionDetailScreen({ route, navigation }: { route: any
     <DetailScreen<VaultTransaction>
       title={isArabic ? 'تفاصيل حركة الخزينة' : 'Treasury Transaction Detail'}
       onBack={navigation.goBack}
+      invalidateDomains={['vaults']}
       loader={() => vaultsAPI.transactionById(id)}
       badge={(item) => ({
         label: vaultTransactionTypeLabel(item.type, t, isArabic),

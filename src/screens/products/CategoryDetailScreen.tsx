@@ -10,6 +10,8 @@ import { CategoryDetailHero } from '@/components/categories/CategoryDetailHero';
 import { DetailInfoCard } from '@/components/products/DetailInfoCard';
 import { buildCategoryDetailFields } from '@/components/categories/categoryDetailSections';
 import { hasPermission } from '@/utils/permissions';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
+import { useFocusReload } from '@/hooks/useFocusReload';
 import { useAuthStore } from '@/store/authStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -61,6 +63,8 @@ export function CategoryDetailScreen({ route, navigation }: { route: Route; navi
     }, [load]),
   );
 
+  useFocusReload(() => load({ silent: true }), ['products', 'kitchen']);
+
   const contentStyle = useMemo(
     () => [styles.content, isTablet && styles.contentTablet],
     [isTablet],
@@ -80,6 +84,7 @@ export function CategoryDetailScreen({ route, navigation }: { route: Route; navi
     setDeleting(true);
     try {
       await categoriesAPI.delete(id);
+      emitDomainInvalidation('products', 'kitchen');
       toast.success('تم حذف التصنيف');
       navigation.goBack();
     } catch (err) {

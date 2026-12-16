@@ -16,6 +16,7 @@ export function UsersScreen({ navigation }: { navigation: any }) {
       title="المستخدمون"
       subtitle={canManage ? 'إنشاء وتعديل وتعيين أدوار' : 'قراءة فقط'}
       moduleIcon="users"
+      invalidateDomains={['employees']}
       loader={(p) => settingsAPI.getUsers(p) as never}
       onItemPress={(item) => navigation.navigate('UserForm', { id: Number(item.id) })}
       itemTitle={(item) => asText(item.name)}

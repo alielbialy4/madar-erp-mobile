@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Branch, User } from '@/types/api';
 import { branchesAPI } from '@/api/branches';
 import { storageDelete, storageGet, storageKeys, storageSet } from '@/services/storage';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { canUseGlobalView } from '@/utils/permissions';
 
 type ViewMode = 'branch' | 'global';
@@ -12,7 +13,7 @@ type BranchState = {
   viewMode: ViewMode;
   loading: boolean;
   bootstrap: (user?: User | null) => Promise<void>;
-  loadBranches: () => Promise<void>;
+  loadBranches: (opts?: { silent?: boolean }) => Promise<void>;
   switchBranch: (branchId: string | null) => Promise<void>;
   clear: () => void;
 };
@@ -105,9 +106,9 @@ export const useBranchStore = create<BranchState>((set, get) => ({
     }
   },
 
-  loadBranches: async () => {
+  loadBranches: async (opts) => {
     const gen = branchGeneration;
-    set({ loading: true });
+    if (!opts?.silent) set({ loading: true });
     try {
       const response = await branchesAPI.listAccessible();
       if (gen !== branchGeneration) return;
@@ -175,3 +176,10 @@ export const useBranchStore = create<BranchState>((set, get) => ({
     set({ branches: [], activeBranch: null, viewMode: 'global', loading: false });
   },
 }));
+
+subscribeDomainInvalidation(['branches'], () => {
+  const state = useBranchStore.getState();
+  if (state.branches.length > 0 || state.activeBranch != null) {
+    void state.loadBranches({ silent: true });
+  }
+});

@@ -10,6 +10,7 @@ import { AppBadge } from '@/components/ui/AppBadge';
 import { DenseRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
@@ -63,7 +64,10 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
     },
     [activeBranch?.id, reloadVersion, viewMode],
   );
-  const { data = [], loading, refreshing, error: loadError, refresh } = useAsyncResource<ExpenseCategory[]>(loader);
+  const { data = [], loading, refreshing, error: loadError, refresh } = useAsyncResource<ExpenseCategory[]>(
+    loader,
+    { refreshOnFocus: true, invalidateDomains: ['expenses'] },
+  );
 
   const openCreate = () => {
     setEditing(null);
@@ -110,6 +114,7 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
         await expensesAPI.createCategory({ ...common, branch_id: form.branch_id || null });
       }
       toast.success(editing ? 'تم تحديث التصنيف' : 'تم إنشاء التصنيف');
+      emitDomainInvalidation('expenses');
       setFormOpen(false);
       setReloadVersion((version) => version + 1);
     } catch (reason) {
@@ -126,6 +131,7 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
     setSaving(true);
     try {
       await expensesAPI.deleteCategory(deleteTarget.id);
+      emitDomainInvalidation('expenses');
       toast.success('تم حذف التصنيف');
       setDeleteTarget(null);
       setFormOpen(false);

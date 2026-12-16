@@ -11,6 +11,7 @@ import { AppBadge } from '@/components/ui/AppBadge';
 import { FinancialRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
@@ -98,7 +99,10 @@ export function RecurringExpensesScreen({ navigation }: Props) {
     },
     [activeBranch?.id, reloadVersion, viewMode],
   );
-  const { data: page, loading, refreshing, error: loadError, refresh } = useAsyncResource<RecurringExpensePage>(loader);
+  const { data: page, loading, refreshing, error: loadError, refresh } = useAsyncResource<RecurringExpensePage>(
+    loader,
+    { refreshOnFocus: true, invalidateDomains: ['expenses'] },
+  );
   const rows = page?.data ?? [];
 
   useEffect(() => {
@@ -191,6 +195,7 @@ export function RecurringExpensesScreen({ navigation }: Props) {
         });
       }
       toast.success(editing ? 'تم تحديث المصروف المتكرر' : 'تم إنشاء المصروف المتكرر');
+      emitDomainInvalidation('expenses');
       setFormOpen(false);
       setReloadVersion((version) => version + 1);
     } catch (reason) {
@@ -207,6 +212,7 @@ export function RecurringExpensesScreen({ navigation }: Props) {
     setSaving(true);
     try {
       await expensesAPI.deleteRecurring(deleteTarget.id);
+      emitDomainInvalidation('expenses');
       toast.success('تم حذف المصروف المتكرر');
       setDeleteTarget(null);
       setFormOpen(false);

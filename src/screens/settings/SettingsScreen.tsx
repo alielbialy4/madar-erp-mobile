@@ -62,7 +62,11 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
     setBusy(true);
     setProfileMessage(null);
     try {
-      await authAPI.updateProfile({ name, email, phone });
+      const res = await authAPI.updateProfile({ name, email, phone });
+      const updatedUser = res.data?.user ?? (user ? { ...user, name: name.trim(), email: email.trim(), phone: phone.trim() } : null);
+      if (updatedUser) {
+        await useAuthStore.getState().updateUser(updatedUser);
+      }
       setProfileMessage(tx('تم تحديث البيانات بنجاح'));
       setEditingProfile(false);
     } catch (err) {

@@ -11,6 +11,7 @@ import { AppLoadingState, useToast } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import type { Category } from '@/types/api';
 import type { ProductsStackParamList } from '@/types/navigation';
@@ -71,6 +72,7 @@ export function CategoriesReorderScreen({ navigation }: { navigation: Nav }) {
     setError(null);
     try {
       await categoriesAPI.reorder(items.map((cat, index) => ({ id: cat.id, sort_order: index + 1 })));
+      emitDomainInvalidation('products', 'kitchen');
       toast.success('تم حفظ ترتيب التصنيفات');
       navigation.goBack();
     } catch (err) {

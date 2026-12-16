@@ -11,6 +11,7 @@ import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import { buildCouponFormPayload } from '@/utils/couponFormPayload';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 
 export function CouponFormScreen({ route, navigation }: { route: any; navigation: any }) {
   const id = route.params?.id as string | undefined;
@@ -94,6 +95,7 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
       });
       if (id) await couponsAPI.update(id, payload);
       else await couponsAPI.create(payload);
+      emitDomainInvalidation('marketing');
       toast.success(id ? 'تم تحديث الكوبون' : 'تم إنشاء الكوبون');
       void hapticSuccess();
       navigation.goBack();
@@ -112,6 +114,7 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
     setBusy(true);
     try {
       await couponsAPI.delete(id);
+      emitDomainInvalidation('marketing');
       toast.success('تم حذف الكوبون');
       void hapticSuccess();
       navigation.goBack();

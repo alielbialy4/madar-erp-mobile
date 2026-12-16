@@ -11,6 +11,7 @@ import { AppLoadingState } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import type { Category, Product } from '@/types/api';
 import type { ProductsStackParamList } from '@/types/navigation';
@@ -69,6 +70,7 @@ export function ProductsReorderScreen({ navigation }: { navigation: Nav }) {
         Number(categoryId),
         items.map((p, i) => ({ id: p.id, sort_order: i + 1 })),
       );
+      emitDomainInvalidation('products', 'kitchen');
       navigation.goBack();
     } catch (err) {
       setError(normalizeApiError(err).message);

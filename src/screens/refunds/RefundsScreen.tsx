@@ -14,6 +14,7 @@ export function RefundsScreen({ navigation }: { navigation?: any }) {
       title="المرتجعات"
       subtitle="لإنشاء مرتجع جزئي أو كامل: افتح تفاصيل البيع من قائمة المبيعات."
       moduleIcon="refunds"
+      invalidateDomains={['sales']}
       loader={refundsAPI.getAll}
       itemTitle={(item) => `مرتجع ${item.refund_number ?? item.sale_invoice_number ?? item.invoice_number ?? item.id}`}
       itemSubtitle={(item) =>

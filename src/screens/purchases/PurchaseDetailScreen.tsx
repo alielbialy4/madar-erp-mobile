@@ -10,6 +10,7 @@ import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar
 import { ConfirmDialog, AppErrorState, useToast } from '@/components/feedback';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { extractArray } from '@/utils/data';
 import { dateText, money, numberText } from '@/utils/format';
 import { saleStatusLabel } from '@/utils/saleStatus';
@@ -49,7 +50,10 @@ export function PurchaseDetail({
 }) {
   const toast = useToast();
   const loadReturns = React.useCallback(() => purchaseReturnsAPI.getByPurchase(id), [id]);
-  const returns = useAsyncResource<Record<string, unknown>[]>(loadReturns);
+  const returns = useAsyncResource<Record<string, unknown>[]>(loadReturns, {
+    refreshOnFocus: true,
+    invalidateDomains: ['purchases'],
+  });
   const returnItems = extractArray<Record<string, unknown>>(returns.data);
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState('');
@@ -104,6 +108,7 @@ export function PurchaseDetail({
         payment_method: paymentSource?.payment_method,
       });
       paymentClientUuidRef.current = null;
+      emitDomainInvalidation('purchases', 'suppliers', 'vaults', 'shifts');
       toast.success('تم تسجيل الدفعة');
       setPayOpen(false);
       setPayAmount('');
@@ -120,6 +125,7 @@ export function PurchaseDetail({
       title="تفاصيل الشراء"
       onBack={onBack}
       embedded={embedded}
+      invalidateDomains={['purchases', 'suppliers', 'vaults']}
       loader={() => purchasesAPI.getById(id)}
       fields={[
         { label: 'رقم الفاتورة', value: (item) => String(item.invoice_number ?? item.reference_no ?? '—'), ltr: true },

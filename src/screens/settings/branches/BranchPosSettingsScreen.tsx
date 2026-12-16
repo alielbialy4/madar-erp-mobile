@@ -14,6 +14,7 @@ import {
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { computePosCheckoutTotals, type PosOrderType } from '@/utils/posTotals';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import { usePosStore } from '@/store/posStore';
 import { useColors } from '@/hooks/useColors';
@@ -336,6 +337,7 @@ export function BranchPosSettingsScreen({ navigation, route }: Props) {
           'pos_accepted_payment_methods',
         ]),
       );
+      emitDomainInvalidation('branches', 'sales');
       await loadCatalog({ silent: true });
       setInitialJson(JSON.stringify(settings));
       allowNextNavigation();

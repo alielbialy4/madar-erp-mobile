@@ -121,7 +121,10 @@ export function InventoryListShell<T extends Record<string, unknown>>({
     [defaultParams, fixedParams, filterParams, searchEnabled, debounced, searchParam],
   );
 
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<T>(loader, listParams);
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<T>(loader, listParams, {
+    refreshOnFocus: true,
+    invalidateDomains: ['inventory', 'products', 'purchases', 'sales'],
+  });
   const mountedFocusRef = useRef(false);
 
   useEffect(() => {

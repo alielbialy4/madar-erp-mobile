@@ -148,6 +148,10 @@ export function FinancialAccountsScreen({ navigation }: { navigation: Navigation
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<FinancialAccount>(
     financialAccountsAPI.list,
     params,
+    {
+      refreshOnFocus: true,
+      invalidateDomains: ['vaults', 'sales', 'expenses', 'purchases', 'suppliers', 'customers', 'shifts'],
+    },
   );
   const mountedOnceRef = useRef(false);
   useFocusEffect(

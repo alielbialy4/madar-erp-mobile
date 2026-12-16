@@ -9,6 +9,7 @@ import { AppInput, AppSelect } from '@/components/ui';
 import type { SelectOption } from '@/components/ui/AppSelect';
 import { ConfirmDialog, AppErrorState, AppLoadingState, useToast } from '@/components/feedback';
 import { extractArray } from '@/utils/data';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { useInventoryScope } from '@/hooks/useInventoryScope';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -48,6 +49,7 @@ export function StockCountCreateScreen({ navigation }: { navigation: Nav }) {
     setSubmitting(true);
     try {
       const res = await stockCountsAPI.create({ warehouse_id: warehouseId, notes: notes.trim() || undefined });
+      emitDomainInvalidation('inventory');
       const data = (res as { data?: Record<string, unknown> }).data ?? res;
       const id = String((data as Record<string, unknown>).id ?? '');
       if (id) {

@@ -12,6 +12,7 @@ import { FinancialRow } from '@/components/madar';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
+import { emitDomainInvalidation, subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 
@@ -92,6 +93,8 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
     void load();
   }, [load]);
 
+  useEffect(() => subscribeDomainInvalidation(['employees'], () => void load(true)), [load]);
+
   useEffect(() => {
     if (!didMountRef.current) {
       didMountRef.current = true;
@@ -113,6 +116,7 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
         year: Number(year),
         month: Number(month),
       });
+      emitDomainInvalidation('employees');
       toast.success('تم إنشاء مسير الرواتب');
       setGenerateOpen(false);
       await load();

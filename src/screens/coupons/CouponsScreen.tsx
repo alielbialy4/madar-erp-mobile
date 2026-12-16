@@ -21,6 +21,7 @@ export function CouponsScreen({ navigation }: { navigation: any }) {
       title="الكوبونات"
       subtitle="التحقق في POS يتطلب شبكة؛ سياسة الفرع من إعدادات الفرع"
       moduleIcon="coupons"
+      invalidateDomains={['marketing']}
       loader={couponsAPI.list}
       onItemPress={(item) => navigation.navigate('CouponForm', { id: String(item.id) })}
       itemTitle={(item) => `${item.name} (${item.code})`}

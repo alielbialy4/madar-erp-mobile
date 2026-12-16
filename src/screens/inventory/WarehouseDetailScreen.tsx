@@ -11,6 +11,7 @@ import { DetailInfoCard } from '@/components/products/DetailInfoCard';
 import { ProductInsightBlock } from '@/components/products/ProductInsightBlock';
 import { createCategoryStyles } from '@/components/categories/categoryStyles';
 import { AppErrorState, AppLoadingState, ConfirmDialog } from '@/components/feedback';
+import { emitDomainInvalidation, subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useInventoryDirectoryAccess } from '@/hooks/useInventoryDirectoryAccess';
 import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
@@ -53,6 +54,8 @@ export function WarehouseDetailScreen({ route, navigation }: { route: Route; nav
     void load();
   }, [load]);
 
+  useEffect(() => subscribeDomainInvalidation(['inventory', 'branches'], () => void load()), [load]);
+
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -63,6 +66,7 @@ export function WarehouseDetailScreen({ route, navigation }: { route: Route; nav
     setDeleting(true);
     try {
       await warehousesAPI.delete(id);
+      emitDomainInvalidation('inventory', 'branches');
       navigation.navigate('Warehouses');
     } catch {
       setDeleteOpen(false);

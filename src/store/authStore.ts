@@ -26,6 +26,7 @@ type AuthState = {
   bootstrap: () => Promise<void>;
   login: (input: LoginInput) => Promise<boolean>;
   refreshMe: () => Promise<void>;
+  updateUser: (user: User) => Promise<void>;
   logout: () => Promise<void>;
   clearLocalSession: () => Promise<void>;
 };
@@ -133,6 +134,15 @@ export const useAuthStore = create<AuthState>((set, get) => {
       } else {
         set({ bootstrapping: false });
       }
+    },
+
+    updateUser: async (user: User) => {
+      const token = get().token;
+      if (!token) return;
+      const session: AuthSession = { token, user, tenant_slug: get().tenantSlug ?? undefined };
+      await persistSession(session);
+      if (get().token !== token) return;
+      set({ user });
     },
 
     logout: async () => {

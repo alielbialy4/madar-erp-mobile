@@ -19,6 +19,7 @@ import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { MadarSurface, MetricBlock } from '@/components/madar';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useNetworkStore } from '@/store/networkStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
 import { activeExpensePaymentLines, expensePaymentTotals } from '@/utils/expenseFinancials';
 import { dateText, money } from '@/utils/format';
@@ -148,6 +149,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
       });
       toast.success(amount + 0.00005 >= totals.remaining ? 'تم سداد المصروف بالكامل' : 'تم تسجيل الدفعة الجزئية');
       completeIdempotencyAttempt(paymentAttemptRef);
+      emitDomainInvalidation('expenses', 'vaults', 'shifts');
       setPayOpen(false);
       setPayConfirm(false);
       setPaymentExpense(null);
@@ -179,6 +181,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     setReverseError(null);
     try {
       await expensesAPI.reversePayment(id, reverseLine.id, reverseReason.trim());
+      emitDomainInvalidation('expenses', 'vaults', 'shifts');
       toast.success('تم عكس الدفعة وإعادة احتساب المتبقي');
       setReverseLine(null);
       setReverseConfirm(false);
@@ -202,6 +205,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     setCancelSubmitting(true);
     try {
       await expensesAPI.cancel(cancelExpense.id);
+      emitDomainInvalidation('expenses', 'vaults', 'shifts');
       toast.success('تم إلغاء المصروف وعكس دفعاته');
       setCancelExpense(null);
       refreshRef.current?.();
@@ -227,6 +231,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
         loader={loader}
         onBack={navigation.goBack}
         embedded={embedded}
+        invalidateDomains={['expenses', 'vaults', 'shifts']}
         heroTitle={(expense) => expense.category?.name ?? `مصروف #${expense.id}`}
         heroAmount={(expense) => money(expense.amount)}
         badge={(expense) => statusPresentation(expense.status)}

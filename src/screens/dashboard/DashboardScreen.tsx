@@ -12,7 +12,29 @@ import { APP_IS_RTL } from '@/bootstrap/rtl';
 import { useAuthStore } from '@/store/authStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import {
+  subscribeDomainInvalidation,
+  type InvalidatedDomain,
+} from '@/services/cache/domainInvalidation';
 import { canAccessBranchOperationalDashboard, hasPermission } from '@/utils/permissions';
+
+const DASHBOARD_INVALIDATE_DOMAINS: InvalidatedDomain[] = [
+  'sales',
+  'vaults',
+  'expenses',
+  'purchases',
+  'customers',
+  'suppliers',
+  'shifts',
+  'inventory',
+  'products',
+  'branches',
+  'dining',
+  'delivery',
+  'budgets',
+  'employees',
+  'marketing',
+];
 import { spacing } from '@/constants/spacing';
 import { useTu } from '@/i18n/useTu';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -90,6 +112,14 @@ export function DashboardScreen({ navigation }: Props) {
       void refreshNow({ silent: true });
     }, 30000);
     return () => clearInterval(id);
+  }, [refreshNow, isFocused]);
+
+  useEffect(() => {
+    return subscribeDomainInvalidation(DASHBOARD_INVALIDATE_DOMAINS, () => {
+      if (isFocused) {
+        void refreshNow({ silent: true });
+      }
+    });
   }, [refreshNow, isFocused]);
 
   const onRefresh = useCallback(() => {

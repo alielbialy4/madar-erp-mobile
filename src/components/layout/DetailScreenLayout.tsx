@@ -1,7 +1,11 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { ApiEnvelope } from '@/types/api';
+import {
+  subscribeDomainInvalidation,
+  type InvalidatedDomain,
+} from '@/services/cache/domainInvalidation';
 import { AppScreen } from './AppScreen';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppText } from '@/components/ui/AppText';
@@ -37,6 +41,7 @@ type Props<T extends Record<string, unknown>> = {
   children?: (item: T, actions: { refresh: () => void }) => React.ReactNode;
   /** Pane mode inside MasterDetailLayout — no stack header chrome. */
   embedded?: boolean;
+  invalidateDomains?: readonly InvalidatedDomain[];
 };
 
 export function DetailScreenLayout<T extends Record<string, unknown>>({
@@ -52,6 +57,7 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
   actions,
   children,
   embedded = false,
+  invalidateDomains,
 }: Props<T>) {
   const c = useColors();
   const { width } = useWindowDimensions();
@@ -72,6 +78,14 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
       void refreshRef.current();
     }, []),
   );
+  const domainsKey = (invalidateDomains ?? []).join(',');
+  useEffect(() => {
+    if (!domainsKey) return undefined;
+    const list = domainsKey.split(',').filter(Boolean) as InvalidatedDomain[];
+    return subscribeDomainInvalidation(list, () => {
+      void refreshRef.current();
+    });
+  }, [domainsKey]);
   const allSections = sections ?? (fields ? [{ title: 'البيانات', fields }] : []);
   const actionContent = data ? actions?.(data, refresh) : null;
 

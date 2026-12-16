@@ -16,6 +16,7 @@ import { AppBanner, useToast } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import { useListResource } from '@/hooks/useListResource';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractData } from '@/utils/data';
@@ -49,7 +50,10 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     (p: ListParams) => driverSettlementsAPI.list(p) as Promise<ApiEnvelope<Record<string, unknown>[]>>,
     [],
   );
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource(loader, {});
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource(loader, {}, {
+    refreshOnFocus: true,
+    invalidateDomains: ['delivery'],
+  });
 
   const [createOpen, setCreateOpen] = useState(false);
   const [queueDrivers, setQueueDrivers] = useState<DriverSettlementQueueDriver[]>([]);
@@ -204,6 +208,7 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
     try {
       await driverSettlementsAPI.create(built.payload);
       completeIdempotencyAttempt(idempotencyRef.current);
+      emitDomainInvalidation('delivery', 'vaults', 'shifts');
       toast.success('تم تسجيل تسوية السائق');
       setCreateOpen(false);
       await refresh();
@@ -225,8 +230,8 @@ export function DriverSettlementsScreen({ navigation }: { navigation: any }) {
           items={[
             {
               id: 'uuid',
-              title: 'client_uuid على الإنشاء',
-              detail: 'يُختم معرف عميل ثابت لكل محاولة تسوية لمنع التكرار.',
+              title: 'حماية العمليات',
+              detail: 'يتم توثيق كل تسوية برقم مرجعي فريد لمنع تكرار الإيداع.',
               tone: 'info',
             },
           ]}

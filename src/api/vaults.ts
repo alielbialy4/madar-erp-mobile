@@ -1,16 +1,44 @@
 import type { ListParams, Vault } from '@/types/api';
 import { del, get, post, put } from './client';
 
+export type VaultTransactionReference = {
+  id?: string | null;
+  type?: string | null;
+  transfer_group_id?: string | null;
+  invoice_number?: string | null;
+  code?: string | null;
+  name?: string | null;
+};
+
 export type VaultTransaction = Record<string, unknown> & {
   id?: string | number;
+  vault_id?: string | null;
+  vault_name?: string | null;
+  financial_account_id?: string | null;
+  financial_account_name?: string | null;
+  branch_id?: string | null;
+  branch_name?: string | null;
+  creator_id?: string | number | null;
+  creator_name?: string | null;
   type?: string | null;
+  financial_event_type?: string | null;
+  direction?: 'in' | 'out' | string | null;
   amount?: string | number | null;
+  balance_before?: string | number | null;
+  balance_after?: string | number | null;
+  note?: string | null;
+  notes?: string | null;
   description?: string | null;
-  reference?: string | null;
+  reference_type?: string | null;
+  reference_id?: string | null;
+  transfer_group_id?: string | null;
+  reference?: string | VaultTransactionReference | null;
   reference_no?: string | null;
+  occurred_at?: string | null;
   transaction_date?: string | null;
   created_at?: string | null;
   vault?: { name?: string | null } | null;
+  user?: { name?: string | null } | null;
 };
 
 export type VaultDepositClassification =

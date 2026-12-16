@@ -15,5 +15,12 @@ for (const required of [
 ]) {
   assert.ok(source.includes(required), `missing contract path fragment: ${required}`);
 }
+assert.match(source, /registerMoneyContextFields/);
+
+const sheetSource = fs.readFileSync(
+  path.join(__dirname, '../screens/pos/PendingTakeawaysSheet.tsx'),
+  'utf8',
+);
+assert.match(sheetSource, /pendingKitchenStatusLabel/);
 
 console.log('pendingTakeaway.contract.spec.ts: OK');

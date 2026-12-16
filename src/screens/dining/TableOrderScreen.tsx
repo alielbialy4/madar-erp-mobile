@@ -7,7 +7,9 @@ import { printSaleReceiptLocal } from '@/services/pos/posReceiptPrint';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { ConfirmDialog, AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { AppBadge, AppListItem } from '@/components/ui';
-import { DocumentHeader, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
+import { DocumentHeader, FinancialRow, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
+import { saleStatusBadgeTone, saleStatusLabel } from '@/utils/saleStatus';
 import { useBranchStore } from '@/store/branchStore';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
@@ -188,6 +190,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         }
       }
       setMessage(actionMode === 'merge' ? 'تم دمج الطاولات بنجاح' : 'تم نقل الطلب بنجاح');
+      emitDomainInvalidation('dining');
       setConfirmVisible(false);
       closeTablePicker();
       await load();
@@ -213,6 +216,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         ...registerCtx,
       });
       completeIdempotencyAttempt(settleOpIdRef);
+      emitDomainInvalidation('dining');
       setMessage(response.message || 'تمت تسوية الطاولة');
       await load();
     } catch (err) {
@@ -255,6 +259,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
     setActionLoading(true);
     try {
       await diningAPI.releaseForPos(tableId);
+      emitDomainInvalidation('dining');
       setMessage('تم إخلاء الطاولة');
       await load();
     } catch (err) {
@@ -285,11 +290,23 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         <>
           <DocumentHeader
             title={tableName}
-            subtitle={`الحالة: ${String(order.status ?? '—')}`}
+            subtitle={order.invoice_number ? `طلب ${String(order.invoice_number)}` : undefined}
+            statusLabel={saleStatusLabel(order.status)}
+            statusTone={saleStatusBadgeTone(order.status)}
             amount={Number(order.total ?? 0)}
             currency="ج.م"
           />
           <MetricBlock label="إجمالي الطلب" value={money(order.total ?? 0)} level="A" />
+
+          <MadarSection title="الملخص المالي">
+            <MadarSurface>
+              {order.subtotal != null ? <FinancialRow primary="المجموع الفرعي" amount={order.subtotal} currency="ج.م" showDivider /> : null}
+              {Number(order.discount ?? 0) > 0 ? <FinancialRow primary="الخصم" amount={Number(order.discount)} amountPrefix="-" amountTone="positive" currency="ج.م" showDivider /> : null}
+              {Number(order.tax ?? 0) > 0 ? <FinancialRow primary="الضريبة" amount={Number(order.tax)} currency="ج.م" showDivider /> : null}
+              {Number(order.service_charge ?? 0) > 0 ? <FinancialRow primary="رسوم الخدمة" amount={Number(order.service_charge)} currency="ج.م" showDivider /> : null}
+              <FinancialRow primary="الإجمالي" amount={Number(order.total ?? 0)} currency="ج.م" showDivider={false} />
+            </MadarSurface>
+          </MadarSection>
 
           <MadarSection title="الأصناف">
             <MadarSurface padded={false}>
@@ -313,6 +330,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
               {message ? <Text style={styles.messageText}>{message}</Text> : null}
               {printBlocked ? <Text style={styles.messageText}>{printBlocked}</Text> : null}
               <QuickActionBar
+                wrap
                 actions={[
                   { id: 'waiter', label: 'إضافة أصناف', icon: 'add', onPress: () => navigation.navigate('WaiterPos'), tone: 'accent' },
                   { id: 'print', label: 'طباعة مبدئية', icon: 'print', onPress: () => setPrintConfirm(true) },

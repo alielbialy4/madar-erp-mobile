@@ -506,7 +506,7 @@ export function useProductForm({ id, initialRawMaterial }: Options) {
       const payload = buildPayload(recipeResult.rows);
       if (isEdit && id) await productsAPI.update(id, payload);
       else await productsAPI.create(payload);
-      emitDomainInvalidation('products');
+      emitDomainInvalidation('products', 'kitchen', 'inventory');
       return null;
     } catch (e) {
       const msg = normalizeApiError(e).message;

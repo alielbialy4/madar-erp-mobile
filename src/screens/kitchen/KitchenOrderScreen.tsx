@@ -12,6 +12,7 @@ import { dateText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { textStart } from '@/constants/layout';
 import { usePermissions } from '@/hooks/usePermissions';
+import { kitchenOrderTypeLabel, kitchenStatusLabel } from '@/utils/kitchenWorkflow';
 
 type KitchenLine = Record<string, unknown> & {
   id?: number;
@@ -81,8 +82,8 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
         loader={() => kitchenAPI.getOrder(id)}
         fields={[
           { label: 'الفاتورة', value: (item) => item.invoice_number, ltr: true },
-          { label: 'الحالة', value: (item) => item.kitchen_status ?? item.status },
-          { label: 'نوع الطلب', value: (item) => item.order_type },
+          { label: 'الحالة', value: (item) => kitchenStatusLabel(item.kitchen_status ?? item.status) },
+          { label: 'نوع الطلب', value: (item) => kitchenOrderTypeLabel(item.order_type) },
           { label: 'وقت الإنشاء', value: (item) => dateText(item.created_at) },
           {
             label: 'الطاولة',
@@ -106,7 +107,7 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
                       key={String(item.id ?? index)}
                       title={String(item.product?.name ?? 'صنف')}
                       subtitle={`الكمية: ${numberText(item.quantity)} · ${stationName}`}
-                      meta={String(item.kitchen_status ?? '')}
+                      meta={kitchenStatusLabel(item.kitchen_status)}
                       onPress={() => setPendingItem({ itemId: Number(item.id), status: 'ready' })}
                       onLongPress={
                         canReroute && item.id
@@ -142,7 +143,7 @@ function KitchenOrderInner({ id, navigation }: { id: number; navigation: any }) 
       <ConfirmDialog
         visible={pendingStatus !== null}
         title="تأكيد تحديث الحالة"
-        message={`تغيير حالة الطلب إلى «${pendingStatus}»؟`}
+        message={`تغيير حالة الطلب إلى «${kitchenStatusLabel(pendingStatus)}»؟`}
         confirmLabel="تأكيد"
         onConfirm={() => pendingStatus && void updateOrder(pendingStatus)}
         onCancel={() => setPendingStatus(null)}

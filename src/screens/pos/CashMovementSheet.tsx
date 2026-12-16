@@ -163,6 +163,7 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
     } catch (err) {
       const normalized = normalizeApiError(err);
       resolveIdempotencyAttemptAfterError(idempotencyKeyRef, normalized);
+      setConfirm(false);
       setError(normalized.message);
     } finally {
       setSaving(false);
@@ -181,10 +182,12 @@ export function CashMovementSheet({ visible, shift, onClose, onSuccess }: Props)
                 : 'تسجيل إيداع أو سحب على خزنة الوردية.'
             }
           />
-          {shift?.drawer_ledger_enabled && shift.expected_cash != null ? (
+          {shift?.drawer_ledger_enabled && (drawerSession?.expected_cash != null || shift.expected_cash != null) ? (
             <View style={s.warningBanner}>
               <Text style={s.warningText}>
-                نقد متوقع في الدرج: {money(shift.expected_cash)}
+                {drawerSession?.expected_cash != null
+                  ? `نقد متوقع في درج ${drawerSession.register?.name ?? drawerSession.register?.code ?? 'الجلسة'}: ${money(drawerSession.expected_cash)}`
+                  : `نقد متوقع في الدرج: ${money(shift.expected_cash)}`}
               </Text>
             </View>
           ) : null}

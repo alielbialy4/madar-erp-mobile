@@ -54,6 +54,7 @@ type Props = {
   onOpenTables: () => void;
   onOpenHoldCarts?: () => void;
   onSaveHoldCart?: () => void;
+  onOpenPendingTakeaways?: () => void;
   onShiftSummary?: () => void;
   onCloseShift?: () => void;
   onCloseRegisterSession?: () => void;
@@ -100,6 +101,7 @@ export function PosTabletScreenInner({
   onCloseRegisterSession,
   onOpenDrawer,
   openDrawerBusy,
+  onOpenPendingTakeaways,
   activeBranch,
   loading,
   products,
@@ -147,6 +149,7 @@ export function PosTabletScreenInner({
         onOpenTables={onOpenTables}
         onOpenHoldCarts={onOpenHoldCarts}
         onSaveHoldCart={onSaveHoldCart}
+        onOpenPendingTakeaways={onOpenPendingTakeaways ?? cartPanelProps.onOpenPendingTakeaways}
         onShiftSummary={onShiftSummary}
         onCloseShift={onCloseShift}
         onCloseRegisterSession={onCloseRegisterSession}

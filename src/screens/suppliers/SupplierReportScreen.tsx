@@ -18,6 +18,7 @@ import { FormError } from '@/components/forms';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { useAuthStore } from '@/store/authStore';
+import { useFocusReload } from '@/hooks/useFocusReload';
 import { hasPermission } from '@/utils/permissions';
 import { statusTone } from '@/utils/statusTone';
 
@@ -80,6 +81,8 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
   useEffect(() => {
     void loadReport();
   }, [loadReport]);
+
+  useFocusReload(loadReport, ['purchases', 'suppliers', 'vaults']);
 
   const currentBalance = Number(summary?.current_balance ?? summary?.total_balance ?? 0);
 
@@ -194,6 +197,7 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
     } catch (err) {
       const normalized = normalizeApiError(err);
       resolveIdempotencyAttemptAfterError(mutationIdempotencyKeyRef, normalized);
+      setConfirmOpen(false);
       setSheetError(normalized.message);
     } finally {
       setSubmitting(false);
@@ -239,12 +243,14 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
     >
       <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ ...flexRow, flexWrap: 'wrap', gap: spacing.md }}>
-          <MetricBlock label="إجمالي المشتريات" value={money(summary?.total_purchases ?? 0)} level="B" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="سندات الصرف" value={money(summary?.total_payments ?? 0)} level="B" tone="positive" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="التسويات" value={money(summary?.total_credit_allocations ?? 0)} level="B" tone="info" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="الرصيد الحالي" value={money(currentBalance)} hint={balanceInfo.label_ar} level="A" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="رصيد دائن متاح" value={money(summary?.available_credit ?? 0)} level="B" tone="info" style={{ flex: 1, minWidth: 140 }} />
-          <MetricBlock label="عدد الفواتير" value={String(summary?.purchases_count ?? 0)} level="C" style={{ flex: 1, minWidth: 140 }} />
+          <MetricBlock label="إجمالي المشتريات" value={money(summary?.total_purchases ?? 0)} level="C" style={{ flex: 1, minWidth: 162 }} />
+          <MetricBlock label="مدفوع على الفواتير" value={money(summary?.total_paid ?? 0)} level="C" tone="positive" style={{ flex: 1, minWidth: 162 }} />
+          <MetricBlock label="سندات الصرف" value={money(summary?.total_payments ?? 0)} level="C" tone="positive" style={{ flex: 1, minWidth: 162 }} />
+          <MetricBlock label="المرتجعات" value={money(summary?.total_returns ?? 0)} level="C" tone="info" style={{ flex: 1, minWidth: 162 }} />
+          <MetricBlock label="التسويات" value={money(summary?.total_credit_allocations ?? 0)} level="C" tone="info" style={{ flex: 1, minWidth: 162 }} />
+          <MetricBlock label="الرصيد الحالي" value={money(currentBalance)} hint={balanceInfo.label_ar} level="B" style={{ flex: 1, minWidth: 162 }} />
+          <MetricBlock label="رصيد دائن متاح" value={money(summary?.available_credit ?? 0)} level="C" tone="info" style={{ flex: 1, minWidth: 162 }} />
+          <MetricBlock label="عدد الفواتير" value={String(summary?.purchases_count ?? 0)} level="C" style={{ flex: 1, minWidth: 162 }} />
         </View>
 
         {canPay ? (
@@ -316,7 +322,11 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
               meta={money(payment.amount ?? 0)}
               badge={
                 <AppBadge
-                  label={String((payment.vault as Record<string, unknown> | undefined)?.name ?? 'بدون خزنة')}
+                  label={asText(
+                    (payment.financial_account as Record<string, unknown> | undefined)?.name ??
+                      (payment.vault as Record<string, unknown> | undefined)?.name,
+                    'بدون خزنة',
+                  )}
                   tone="default"
                 />
               }

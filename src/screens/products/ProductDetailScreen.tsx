@@ -3,7 +3,8 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
-import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
+import { useFocusReload } from '@/hooks/useFocusReload';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { AppErrorState, ConfirmDialog } from '@/components/feedback';
 import { AppScreen } from '@/components/layout';
 import { ProductDetailHero } from '@/components/products/ProductDetailHero';
@@ -162,10 +163,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     void load();
   }, [load]);
 
-  useEffect(
-    () => subscribeDomainInvalidation(['products', 'inventory'], () => { void load(); }),
-    [load],
-  );
+  useFocusReload(() => load({ silent: true }), ['products', 'inventory', 'kitchen']);
 
   const contentStyle = useMemo(
     () => [styles.content, isTablet && styles.contentTablet],
@@ -185,6 +183,7 @@ export function ProductDetailScreen({ route, navigation }: { route: Route; navig
     setDeleting(true);
     try {
       await productsAPI.delete(id);
+      emitDomainInvalidation('products', 'inventory', 'kitchen');
       navigation.goBack();
     } catch {
       setDeleteOpen(false);

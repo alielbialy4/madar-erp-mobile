@@ -14,4 +14,10 @@ assert.match(src, /clientOpId:\s*idempotencyKeyForAttempt\(createOpRef\.current\
 assert.doesNotMatch(src, /dispatchKitchen\(id\);/);
 assert.doesNotMatch(src, /reprintKitchen\(id\);/);
 
+const orderPanelSrc = readFileSync(
+  join(__dirname, '../../components/pos/PosOrderPanel.tsx'),
+  'utf8',
+);
+assert.match(orderPanelSrc, /onPress=\{onOpenPendingTakeaways\}/);
+
 console.log('pendingTakeawayKitchenContract.spec.ts: OK');

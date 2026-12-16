@@ -30,13 +30,20 @@ export function PurchaseReturnDetailScreen({ navigation, route }: { navigation: 
         return (
           <MadarSection title="الأصناف">
             <MadarSurface padded={false}>
-              {items.map((it, index) => (
-                <AppListItem
-                  key={String(it.id ?? index)}
-                  title={asText((it.product as Record<string, unknown>)?.name, 'صنف')}
-                  meta={`× ${numberText(it.quantity)}`}
-                />
-              ))}
+              {items.map((it, index) => {
+                const nestedProduct =
+                  (it.product as Record<string, unknown> | undefined) ??
+                  ((it.purchase_item as Record<string, unknown> | undefined)?.product as Record<string, unknown> | undefined);
+                const itemTitle = asText(nestedProduct?.name ?? it.product_name, 'صنف');
+                return (
+                  <AppListItem
+                    key={String(it.id ?? index)}
+                    title={itemTitle}
+                    subtitle={it.subtotal != null ? `الإجمالي: ${money(it.subtotal)}` : undefined}
+                    meta={`× ${numberText(it.quantity)}`}
+                  />
+                );
+              })}
             </MadarSurface>
           </MadarSection>
         );

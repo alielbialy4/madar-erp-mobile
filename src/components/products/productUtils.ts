@@ -1,5 +1,6 @@
 import type { Product } from '@/types/api';
 import { parseApiMoneyFirst } from '@/utils/parseMoney';
+import { priceDefiningRange } from '@/utils/posUnitPrice';
 
 export type ProductBadgeTone = 'danger' | 'warning' | 'success' | 'info' | 'neutral';
 
@@ -23,11 +24,17 @@ export function getProductBadge(item: Product): ProductBadge {
   return { label: 'متوفر', tone: 'success' };
 }
 
-export function getProductPrices(item: Product): { display: number; compare?: number; isPromo: boolean } {
+export function getProductPrices(item: Product): { display: number; compare?: number; rangeMax?: number; isPromo: boolean } {
   const isPromo = Boolean(item.is_promotional && item.promotional_price != null);
   const selling = parseApiMoneyFirst(item.selling_price) ?? 0;
   const promo = parseApiMoneyFirst(item.promotional_price) ?? 0;
   if (isPromo) return { display: promo, compare: selling, isPromo: true };
+  if (selling <= 0) {
+    const range = priceDefiningRange(item);
+    if (range) {
+      return { display: range.min, rangeMax: range.max, isPromo: false };
+    }
+  }
   return { display: selling, isPromo: false };
 }
 

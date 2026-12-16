@@ -20,6 +20,7 @@ import { resolveMediaUrl } from '@/utils/media';
 import { buildCategoryThumbnailMap } from '@/utils/posCatalogMedia';
 import { chevronForwardIcon } from '@/utils/rtl';
 import { usePosStore } from '@/store/posStore';
+import { SalesChannelChips } from '@/components/pos/SalesChannelChips';
 
 type CategoryItem = { id: string; name: string; image?: string | null };
 
@@ -290,6 +291,7 @@ function PosCatalogPanelInner({
   const categoryHeader = (
     <View style={styles.headerBlock}>
       {searchHeader}
+      {!tablet ? <SalesChannelChips showExternalReferenceInput={false} /> : null}
       {sectionHeading('التصنيفات', categoryCards.length)}
     </View>
   );
@@ -297,6 +299,7 @@ function PosCatalogPanelInner({
   const productHeader = (
     <View style={styles.headerBlock}>
       {searchHeader}
+      {!tablet ? <SalesChannelChips showExternalReferenceInput={false} /> : null}
       {sectionHeading(browseTitle, products.length)}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
         <View style={[styles.chipsRow, rtlDirection]}>

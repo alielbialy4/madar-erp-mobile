@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { diningAPI } from '@/api/dining';
 import { AppScreen } from '@/components/layout';
 import { AppBadge, AppButton } from '@/components/ui';
@@ -65,9 +66,11 @@ export function DiningScreen({ navigation }: { navigation: any }) {
     }
   }, [activeBranch?.id, canManage]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const grouped = useMemo<HallGroup[]>(() => {
     const map = new Map<string, HallGroup>();

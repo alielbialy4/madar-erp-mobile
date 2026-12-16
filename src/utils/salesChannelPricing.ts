@@ -1,4 +1,23 @@
-import type { Product } from '@/types/api';
+import type { PosCatalog, PosSalesChannel, Product } from '@/types/api';
+
+/**
+ * Unwraps `/api/sync/pos-data` `sales_channels` whether it arrives as the
+ * canonical V1 object `{ enabled, collection_modes, channels }` or a legacy array.
+ */
+export function extractCatalogSalesChannels(raw: PosCatalog['sales_channels']): PosSalesChannel[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((channel) => channel?.is_active !== false);
+  }
+  if (raw && typeof raw === 'object') {
+    if (raw.enabled !== true) return [];
+    if (Array.isArray(raw.collection_modes) && !raw.collection_modes.includes('restaurant_collects')) {
+      return [];
+    }
+    const list = Array.isArray(raw.channels) ? raw.channels : [];
+    return list.filter((channel) => channel?.is_active !== false);
+  }
+  return [];
+}
 
 export type SalesChannelPriceQuote = {
   price?: number | null;

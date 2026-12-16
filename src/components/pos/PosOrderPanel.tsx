@@ -514,6 +514,26 @@ export function PosOrderPanelInner({
                   ) : null}
                 </View>
               ) : null}
+
+              {onOpenPendingTakeaways && !selectedTableId ? (
+                <View style={[styles.toolPillGroup, pendingTakeawayActive && styles.toolPillApplied]}>
+                  <Pressable onPress={onOpenPendingTakeaways} style={styles.toolPillBtn} accessibilityRole="button">
+                    <MaterialIcons
+                      name="takeout-dining"
+                      size={14}
+                      color={pendingTakeawayActive ? c.brandAccent : c.textMuted}
+                    />
+                    <Text
+                      style={[
+                        styles.toolPillText,
+                        pendingTakeawayActive && { color: c.brandAccent },
+                      ]}
+                    >
+                      طلبات السفري
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
 
             {activeTool === 'notes' && onOrderNotesChange ? (

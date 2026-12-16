@@ -41,6 +41,8 @@ export type WaiterTableRow = {
   current_order?: {
     id: number;
     total?: number;
+    open_split_total?: number;
+    open_split_count?: number;
     status?: string;
     items_count?: number | null;
     merged_table_sources?: MergedTableSource[] | null;
@@ -407,7 +409,11 @@ export function WaiterTablesGrid({
             ? {
                 orderId: table.current_order.id,
                 itemCount: Number(table.current_order.items_count ?? 0),
-                total: Number(table.current_order.total ?? 0),
+                total: Number(
+                  table.current_order.status === 'split'
+                    ? (table.current_order.open_split_total ?? table.current_order.total ?? 0)
+                    : (table.current_order.total ?? 0),
+                ),
                 isLocalOnly: false,
               }
             : null;

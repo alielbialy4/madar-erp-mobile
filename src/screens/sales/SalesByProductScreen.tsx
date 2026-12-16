@@ -9,6 +9,7 @@ import { AppText } from '@/components/ui/AppText';
 import { AppErrorState, AppLoadingState, ConfirmDialog } from '@/components/feedback';
 import { ResourceList } from '@/components/lists';
 import { useColors } from '@/hooks/useColors';
+import { useFocusReload } from '@/hooks/useFocusReload';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
@@ -109,6 +110,8 @@ export function SalesByProductScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusReload(() => load('refresh'), ['sales']);
 
   const filteredRows = useMemo(() => {
     const term = query.trim().toLowerCase();

@@ -15,10 +15,17 @@ export function RefundsScreen({ navigation }: { navigation?: any }) {
       subtitle="لإنشاء مرتجع جزئي أو كامل: افتح تفاصيل البيع من قائمة المبيعات."
       moduleIcon="refunds"
       loader={refundsAPI.getAll}
-      itemTitle={(item) => `مرتجع ${item.invoice_number ?? item.id}`}
-      itemSubtitle={(item) => dateText(String(item.created_at ?? ''))}
+      itemTitle={(item) => `مرتجع ${item.refund_number ?? item.sale_invoice_number ?? item.invoice_number ?? item.id}`}
+      itemSubtitle={(item) =>
+        [
+          item.sale_invoice_number ? `فاتورة ${item.sale_invoice_number}` : null,
+          dateText(String(item.completed_at ?? item.created_at ?? '')),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      }
       itemMeta={(item) => String(item.reason ?? 'بدون سبب')}
-      itemMetric={(item) => money(item.amount ?? item.total ?? 0)}
+      itemMetric={(item) => money(item.total ?? item.amount ?? 0)}
       itemBadge={(item) => ({ label: String(item.status ?? 'مسجل'), tone: statusTone(item.status) })}
       emptyTitle="لا توجد مرتجعات"
       emptyCtaLabel={navigation ? 'فتح المبيعات' : undefined}

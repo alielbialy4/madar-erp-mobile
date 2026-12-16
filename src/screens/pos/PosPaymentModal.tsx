@@ -297,6 +297,40 @@ export function PosPaymentModal({
     onSplitLinesChange([]);
   }, [visible, driverCodDelivery, onPaidChange, onPaymentAccountIdChange, onSplitLinesChange]);
 
+  const prevDriverCodRef = useRef(driverCodDelivery);
+  const prevAmountDueRef = useRef(amountDue);
+
+  useEffect(() => {
+    if (!visible) {
+      prevDriverCodRef.current = driverCodDelivery;
+      prevAmountDueRef.current = amountDue;
+      return;
+    }
+    const switchedToCashier = prevDriverCodRef.current && !driverCodDelivery;
+    prevDriverCodRef.current = driverCodDelivery;
+    const prevDue = prevAmountDueRef.current;
+    prevAmountDueRef.current = amountDue;
+
+    if (driverCodDelivery) return;
+    const nonImmediateMethod = paymentType === 'credit' || paymentType === 'layaway' || paymentType === 'split';
+    if (switchedToCashier) {
+      if (!paymentType || paymentType === 'credit') {
+        const fallback =
+          paymentAvailability.availableMethods.find((m) => m === 'cash') ??
+          paymentAvailability.availableMethods.find((m) => m !== 'credit' && m !== 'layaway' && m !== 'split') ??
+          '';
+        if (fallback) onPaymentTypeChange(fallback);
+      }
+      if (paymentType !== 'split') {
+        onPaidChange(amountDue > 0 ? String(amountDue) : '');
+      }
+      return;
+    }
+    if (!nonImmediateMethod && paymentType && Math.abs((parseFloat(paid) || 0) - prevDue) < 0.02) {
+      onPaidChange(amountDue > 0 ? String(amountDue) : '');
+    }
+  }, [visible, driverCodDelivery, amountDue, paid, paymentType, paymentAvailability.availableMethods, onPaymentTypeChange, onPaidChange]);
+
   useEffect(() => {
     if (!visible || !needsDelivery) return;
     const timer = setTimeout(() => {
@@ -330,7 +364,7 @@ export function PosPaymentModal({
   }, [visible, paymentType, splitLines, paymentAvailability.availableMethods, onSplitLinesChange, accountForMethod]);
 
   useEffect(() => {
-    if (!visible || paymentType === 'split' || paymentType === 'wallet' || paymentType === 'credit' || paymentType === 'layaway' || paymentType === 'gift_card') return;
+    if (!visible || paymentType === 'split' || paymentType === 'wallet' || paymentType === 'credit' || paymentType === 'gift_card') return;
     if (!paymentAccountId || !accountsForMethod(paymentType).some((account) => account.id === paymentAccountId)) {
       onPaymentAccountIdChange(accountForMethod(paymentType)?.id ?? '');
     }
@@ -437,7 +471,9 @@ export function PosPaymentModal({
     (line) => line.payment_method !== 'wallet'
       && !accountsForMethod(line.payment_method).some((account) => account.id === line.financial_account_id),
   );
-  const requiresAccount = ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType);
+  const requiresAccount =
+    ['cash', 'card', 'electronic_wallet', 'instapay', 'bank_transfer', 'payment_gateway'].includes(paymentType) ||
+    (paymentType === 'layaway' && layawayDownPayment > 0.005);
   const restaurantDeliveryIncomplete =
     needsDelivery &&
     !platformManagedDelivery &&
@@ -613,7 +649,7 @@ export function PosPaymentModal({
         </>
       )}
       {!driverCodDelivery && requiresAccount ? (
-        <PosSheetSection label="حساب التحصيل">
+        <PosSheetSection label={paymentType === 'layaway' ? 'حساب تحصيل الدفعة المقدمة' : 'حساب التحصيل'}>
           {accountsForMethod(paymentType).length === 0 ? (
             <Text style={s.errorText}>لا يوجد حساب نشط متاح لهذه الطريقة في الفرع الحالي.</Text>
           ) : (
@@ -1002,7 +1038,8 @@ export function PosPaymentModal({
                 <InputRow>
                   <InputCol>
                     <AppInput
-                      label="عدد الأقساط *"
+                      label="عدد الأقساط"
+                      required
                       keyboardType="number-pad"
                       value={layawayTermMonths}
                       onChangeText={onLayawayTermMonthsChange}
@@ -1022,7 +1059,7 @@ export function PosPaymentModal({
                 <InputRow>
                   <InputCol>
                     <AppDatePicker
-                      label="تاريخ أول قسط *"
+                      label="تاريخ أول قسط"
                       value={layawayFirstDueDate}
                       onChange={onLayawayFirstDueDateChange}
                       minimumDate={new Date()}
@@ -1031,7 +1068,8 @@ export function PosPaymentModal({
                   </InputCol>
                   <InputCol>
                     <AppInput
-                      label="الدفعة المقدمة *"
+                      label="الدفعة المقدمة"
+                      required
                       keyboardType="numeric"
                       value={paid}
                       onChangeText={onPaidChange}

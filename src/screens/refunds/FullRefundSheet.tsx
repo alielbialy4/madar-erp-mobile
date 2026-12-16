@@ -28,7 +28,7 @@ type Props = {
   sale: Sale & Record<string, unknown>;
   branchId: string;
   onClose: () => void;
-  onRefunded: (message: string) => void;
+  onRefunded: (message: string, refundId?: number) => void;
 };
 
 function isElectronicPaymentType(paymentType: unknown): boolean {
@@ -156,10 +156,16 @@ export function FullRefundSheet({ visible, sale, branchId, onClose, onRefunded }
                 : await (await import('@/services/storage/registerSessionContext')).registerMoneyContextFields()),
             };
       const response = await salesAPI.refund(Number(sale.id), body);
+      const raw = response as unknown as {
+        refund?: { id?: number | string | null } | null;
+        refund_id?: number | string | null;
+        data?: { refund_id?: number | string | null } | null;
+      };
+      const refundId = Number(raw.refund?.id ?? raw.refund_id ?? raw.data?.refund_id ?? 0) || undefined;
       clientUuidRef.current = null;
       emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers');
       setConfirmOpen(false);
-      onRefunded(response.message || 'تم تسجيل الاسترداد الكامل');
+      onRefunded(response.message || 'تم تسجيل الاسترداد الكامل', refundId);
       onClose();
     } catch (err) {
       const normalized = normalizeApiError(err);

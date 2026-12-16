@@ -1,4 +1,11 @@
-export function money(value: unknown, currency = 'ج.م'): string {
+function defaultCurrencyLabel(): string {
+  if (typeof document !== 'undefined' && document.documentElement?.getAttribute('lang')?.startsWith('en')) {
+    return 'EGP';
+  }
+  return 'ج.م';
+}
+
+export function money(value: unknown, currency = defaultCurrencyLabel()): string {
   const numberValue = typeof value === 'string' ? Number(value) : typeof value === 'number' ? value : 0;
   if (!Number.isFinite(numberValue)) return `0 ${currency}`;
   return `${numberValue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })} ${currency}`;
@@ -13,7 +20,21 @@ export function numberText(value: unknown): string {
 
 export function dateText(value?: string | null): string {
   if (!value) return '—';
-  const date = new Date(value);
+  const trimmed = value.trim();
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnlyMatch) {
+    const localDate = new Date(
+      Number(dateOnlyMatch[1]),
+      Number(dateOnlyMatch[2]) - 1,
+      Number(dateOnlyMatch[3]),
+    );
+    return localDate.toLocaleDateString('ar-EG-u-nu-latn', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  }
+  const date = new Date(trimmed);
   if (Number.isNaN(date.getTime())) return String(value);
   return date.toLocaleString('ar-EG-u-nu-latn', {
     year: 'numeric',

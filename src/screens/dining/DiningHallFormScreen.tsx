@@ -5,6 +5,7 @@ import { FormSection } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppInput } from '@/components/ui';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 
@@ -31,6 +32,7 @@ export function DiningHallFormScreen({ route, navigation }: { route: any; naviga
       } else {
         await diningAPI.createHall(branch.id, { name: name.trim(), description: description.trim() || null, is_active: true });
       }
+      emitDomainInvalidation('dining');
       toast.success(id ? 'تم تحديث القاعة' : 'تم إنشاء القاعة');
       void hapticSuccess();
       navigation.goBack();
@@ -49,6 +51,7 @@ export function DiningHallFormScreen({ route, navigation }: { route: any; naviga
     setBusy(true);
     try {
       await diningAPI.deleteHall(id);
+      emitDomainInvalidation('dining');
       toast.success('تم حذف القاعة');
       void hapticSuccess();
       navigation.goBack();

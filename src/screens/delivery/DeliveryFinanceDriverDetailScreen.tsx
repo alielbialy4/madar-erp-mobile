@@ -13,6 +13,19 @@ function rowValue(row: Record<string, unknown> | null | undefined, key: string) 
   return row && key in row ? row[key] : undefined;
 }
 
+function riskLevelLabel(level: unknown): string {
+  switch (String(level ?? '').toLowerCase()) {
+    case 'high':
+      return 'مخاطر عالية';
+    case 'medium':
+      return 'مخاطر متوسطة';
+    case 'low':
+      return 'مخاطر منخفضة';
+    default:
+      return 'التقييم';
+  }
+}
+
 export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const driverId = String(route.params?.driverId ?? '');
   return (
@@ -20,7 +33,7 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
       title={route.params?.name ?? 'الملف المالي للسائق'}
       onBack={navigation.goBack}
       loader={() => deliveryFinanceAPI.driverDetail(driverId)}
-      badge={(item) => ({ label: asText(item.risk_level, 'risk'), tone: item.risk_level === 'high' ? 'danger' : 'info' })}
+      badge={(item) => ({ label: riskLevelLabel(item.risk_level), tone: item.risk_level === 'high' ? 'danger' : 'info' })}
       fields={[
         { label: 'السائق', value: (item) => item.driver?.name },
         { label: 'الهاتف', value: (item) => item.driver?.phone, ltr: true },
@@ -70,7 +83,7 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
                       key={String(row.id ?? index)}
                       title={asText(row.order_number ?? row.invoice_number ?? row.id, 'طلب')}
                       subtitle={`${dateText(asText(row.delivered_at ?? row.created_at, ''))} • ${asText(row.customer_name, 'عميل')}`}
-                      meta={money(row.cod_amount ?? row.cash_collected ?? row.total ?? 0)}
+                      meta={money(row.amount_due_from_driver ?? row.amount_to_collect ?? row.collected_amount ?? row.cod_amount ?? row.cash_collected ?? row.total ?? 0)}
                     />
                   ))
                 )}
@@ -85,9 +98,14 @@ export function DeliveryFinanceDriverDetailScreen({ route, navigation }: { route
                   settlements.slice(0, 10).map((row, index) => (
                     <AppListItem
                       key={String(row.id ?? index)}
-                      title={asText(row.reference_no ?? row.id, 'تسوية')}
-                      subtitle={dateText(asText(row.settled_at ?? row.created_at, ''))}
-                      meta={money(row.amount ?? row.total_amount ?? 0)}
+                      title={asText(row.settlement_code ?? row.reference_no ?? row.id, 'تسوية')}
+                      subtitle={[
+                        dateText(asText(row.settled_at ?? row.created_at, '')),
+                        asText(row.deposit_destination_name, ''),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      meta={money(row.amount_received ?? row.amount ?? row.total_amount ?? 0)}
                     />
                   ))
                 )}

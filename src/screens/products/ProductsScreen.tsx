@@ -84,14 +84,19 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
     return rawItems.filter((p) => p.track_expiry === true || p.track_batch === true);
   }, [rawItems, isRawMaterials, filters.raw_status]);
 
-  useEffect(() => {
+  const loadCategories = useCallback(() => {
     categoriesAPI.getAll({ per_page: 200 }).then((res) => setCategories(extractArray<Category>(res))).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
+
   useFocusEffect(
     useCallback(() => {
+      loadCategories();
       void refresh();
-    }, [refresh]),
+    }, [loadCategories, refresh]),
   );
 
   const stats = useMemo(() => productListStats(items as Product[]), [items]);

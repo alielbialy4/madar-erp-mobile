@@ -16,6 +16,7 @@ import type { CartLine } from '@/store/posStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { dateText, numberText } from '@/utils/format';
+import { kitchenOrderTypeLabel } from '@/utils/kitchenWorkflow';
 import { textStart } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { useBranchStore } from '@/store/branchStore';
@@ -274,7 +275,7 @@ export function KitchenTicketPreviewScreen({ route, navigation }: { route: any; 
             <AppSectionHeader title={ticket.store?.name ?? 'تذكرة مطبخ'} />
             <AppListItem title="الفاتورة" subtitle={String(order.invoice_number ?? order.id ?? '—')} />
             <AppListItem title="تسلسل الطباعة" subtitle={String(order.print_sequence ?? '—')} />
-            <AppListItem title="نوع الطلب" subtitle={String(order.order_type ?? '—')} />
+            <AppListItem title="نوع الطلب" subtitle={kitchenOrderTypeLabel(order.order_type)} />
             <AppListItem title="الطاولة" subtitle={String(order.dining_table?.name ?? order.dining_table?.number ?? '—')} />
             <AppListItem title="الوقت" subtitle={dateText(order.created_at ?? undefined)} />
           </MadarSurface>

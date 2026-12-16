@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { deliveryFinanceAPI } from '@/api/deliveryFinance';
 import { AppScreen } from '@/components/layout';
-import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppText as Text } from '@/components/ui/AppText';
+import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { DenseRow, MadarSection, MadarSurface, MetricBlock, QuickActionBar } from '@/components/madar';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { extractData } from '@/utils/data';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
-import { flexRow } from '@/constants/layout';
+import { flexRow, textStart } from '@/constants/layout';
 
 export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any }) {
   const [data, setData] = useState<Record<string, unknown> | null>(null);
@@ -29,8 +32,16 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
   }, []);
 
   useEffect(() => {
-    void load();
+    return subscribeDomainInvalidation(['delivery'], () => {
+      void load();
+    });
   }, [load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const kpis = (data?.kpis as Record<string, unknown>) ?? {};
 
@@ -53,11 +64,10 @@ export function DeliveryFinanceDashboardScreen({ navigation }: { navigation: any
             </MadarSurface>
           </MadarSection>
           <MadarSection title="تسوية سائق">
-            <MadarSurface>
-              <AppEmptyState
-                title="معطّلة على الجوال"
-                message="تسوية السائقين تتطلب خزنة وطلبات متعددة — من شاشة تسويات السائقين (قراءة فقط)."
-              />
+            <MadarSurface style={{ gap: spacing.sm }}>
+              <Text style={textStart}>
+                لتحصيل عهدة السائقين وإيداعها في الدرج أو الخزنة، انتقل إلى شاشة تسويات السائقين.
+              </Text>
               <QuickActionBar
                 actions={[
                   {

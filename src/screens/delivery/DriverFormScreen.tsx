@@ -5,6 +5,7 @@ import { FormSection } from '@/components/forms';
 import { useToast } from '@/components/feedback';
 import { AppInput } from '@/components/ui';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
@@ -41,6 +42,7 @@ export function DriverFormScreen({ route, navigation }: { route: any; navigation
       const payload = { name: name.trim(), phone: phone.trim(), branch_id: branch?.id, vehicle_info: vehicle.trim() || undefined };
       if (id) await driversAPI.update(id, payload);
       else await driversAPI.create(payload);
+      emitDomainInvalidation('delivery');
       toast.success(id ? 'تم تحديث السائق' : 'تم إنشاء السائق');
       void hapticSuccess();
       navigation.goBack();

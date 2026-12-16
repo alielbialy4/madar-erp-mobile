@@ -10,6 +10,7 @@ import { ImagePickerField } from '@/components/forms/ImagePickerField';
 import { AppInput } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { extractData } from '@/utils/data';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
 import { useAuthStore } from '@/store/authStore';
@@ -73,11 +74,13 @@ export function CategoryFormScreen({ navigation, route }: { navigation: Nav; rou
     try {
       if (isEdit && id) {
         await categoriesAPI.update(id, payload());
+        emitDomainInvalidation('products', 'kitchen');
         toast.success('تم تحديث التصنيف');
         void hapticSuccess();
         navigation.goBack();
       } else {
         const res = await categoriesAPI.create(payload());
+        emitDomainInvalidation('products', 'kitchen');
         const created = extractData<Category>(res);
         toast.success('تم إنشاء التصنيف');
         void hapticSuccess();
@@ -101,6 +104,7 @@ export function CategoryFormScreen({ navigation, route }: { navigation: Nav; rou
     setSubmitting(true);
     try {
       await categoriesAPI.delete(id);
+      emitDomainInvalidation('products', 'kitchen');
       toast.success('تم حذف التصنيف');
       void hapticSuccess();
       navigation.navigate('Categories');

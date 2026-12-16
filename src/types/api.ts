@@ -191,8 +191,19 @@ export type PosSalesChannel = {
   is_active?: boolean;
   pricing_version?: number | null;
   requires_external_reference?: boolean;
+  markup_percent?: number | null;
+  rounding_increment?: number | null;
+  rounding_mode?: 'nearest' | 'up' | 'down' | string | null;
+  pricing_contract?: string | null;
   /** Web: platform | restaurant | none — platform/none skip restaurant delivery draft. */
   delivery_responsibility?: 'platform' | 'restaurant' | 'none' | null;
+};
+
+export type PosSalesChannelCatalog = {
+  enabled?: boolean;
+  branch_id?: string | null;
+  collection_modes?: string[] | null;
+  channels?: PosSalesChannel[] | null;
 };
 
 export type ProductOptionGroup = {
@@ -427,6 +438,13 @@ export type Sale = {
   dining_table_id?: string | null;
   total?: number | string;
   subtotal?: number | string;
+  tax?: number | string;
+  discount?: number | string;
+  coupon_discount?: number | string;
+  promotion_discount?: number | string;
+  service_charge?: number | string;
+  delivery_fee?: number | string;
+  loyalty_discount?: number | string;
   paid?: number | string;
   status?: string;
   payment_type?: string;
@@ -452,7 +470,7 @@ export type PosCatalog = {
   coupons?: Coupon[];
   promotions?: CatalogPromotion[];
   delivery_zones?: DeliveryZone[];
-  sales_channels?: PosSalesChannel[];
+  sales_channels?: PosSalesChannel[] | PosSalesChannelCatalog;
   vaults?: Vault[];
   financial_accounts?: FinancialAccount[];
   warehouses?: Warehouse[];

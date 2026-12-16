@@ -29,6 +29,17 @@ const STATUS_LABELS: Record<string, string> = {
   served: 'تم التقديم',
   completed: 'مكتمل',
   cancelled: 'ملغى',
+  split: 'مقسّمة',
+  merged: 'مدمجة',
+};
+
+type SplitChildOrder = {
+  id: number;
+  invoice_number?: string | null;
+  total?: number | string;
+  paid?: number | string;
+  status?: string;
+  customer_id?: number | null;
 };
 
 type Props = {
@@ -40,6 +51,7 @@ type Props = {
   onStartAdd: () => void;
   onSendKitchen: () => void;
   onSettle: () => void;
+  onSettleChild?: (child: SplitChildOrder) => void;
   onOpenTableOrder: () => void;
 };
 
@@ -52,11 +64,23 @@ export function WaiterOrderViewSheet({
   onStartAdd,
   onSendKitchen,
   onSettle,
+  onSettleChild,
   onOpenTableOrder,
 }: Props) {
   const c = useColors();
   const items = useMemo(() => (order.items as OrderItem[] | undefined) ?? [], [order.items]);
+  const splitChildren = useMemo(
+    () => (Array.isArray(order.child_sales) ? (order.child_sales as SplitChildOrder[]) : []),
+    [order.child_sales],
+  );
   const status = String(order.status ?? 'pending');
+  const isSplitParent = status === 'split';
+  const displayTotal = useMemo(() => {
+    if (!isSplitParent || splitChildren.length === 0) return Number(order.total ?? 0);
+    return splitChildren
+      .filter((ch) => ['pending', 'preparing', 'ready', 'served'].includes(String(ch.status ?? '')))
+      .reduce((sum, ch) => sum + Number(ch.total ?? 0), 0);
+  }, [isSplitParent, splitChildren, order.total]);
   const statusTheme = getOrderStatusStyle(c, status);
   const itemCount = useMemo(
     () => items.reduce((sum, it) => sum + Number(it.quantity ?? 0), 0),
@@ -72,7 +96,7 @@ export function WaiterOrderViewSheet({
               <MaterialIcons name="receipt-long" size={14} color={c.primary} />
               <Text style={[styles.headLabelText, { color: c.textMuted }]}>تفاصيل الطلب</Text>
             </View>
-            <Text style={[styles.totalValue, { color: c.text }]}>{money(order.total ?? 0)}</Text>
+            <Text style={[styles.totalValue, { color: c.text }]}>{money(displayTotal)}</Text>
             <View style={[styles.tableBadge, { backgroundColor: c.primarySoftMuted, borderColor: c.primarySoftBorder }]}>
               <MaterialIcons name="table-restaurant" size={12} color={c.primary} />
               <Text style={[styles.tableBadgeText, { color: c.primary }]} numberOfLines={1}>
@@ -133,29 +157,65 @@ export function WaiterOrderViewSheet({
 
       <View style={[styles.summary, { borderColor: c.borderSubtle, backgroundColor: c.surfaceMuted }]}>
         <View style={styles.summaryRow}>
-          <Text style={{ color: c.textMuted, fontFamily: fonts.medium }}>الإجمالي</Text>
-          <Text style={[styles.summaryTotal, { color: c.text }]}>{money(order.total ?? 0)}</Text>
+          <Text style={{ color: c.textMuted, fontFamily: fonts.medium }}>
+            {isSplitParent ? 'المتبقي من الفواتير الفرعية' : 'الإجمالي'}
+          </Text>
+          <Text style={[styles.summaryTotal, { color: c.text }]}>{money(displayTotal)}</Text>
         </View>
       </View>
 
-      <View style={styles.actions}>
-        <View style={styles.actionRow}>
-          <AppButton
-            title="إضافة أصناف"
-            variant="outline"
-            onPress={onStartAdd}
-            disabled={busy}
-            style={styles.halfBtn}
-          />
-          <AppButton
-            title="إرسال للمطبخ"
-            variant="secondary"
-            onPress={onSendKitchen}
-            loading={busy}
-            style={styles.halfBtn}
-          />
+      {isSplitParent && splitChildren.length > 0 ? (
+        <View style={{ gap: spacing.xs }}>
+          {splitChildren.map((child) => {
+            const childStatus = String(child.status ?? 'pending');
+            const childSettleable = ['pending', 'served'].includes(childStatus) && Number(child.total ?? 0) > 0;
+            return (
+              <View
+                key={String(child.id)}
+                style={[styles.lineCard, { borderColor: c.borderSubtle, backgroundColor: c.surface, alignItems: 'center' }]}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.lineName, { color: c.text }]} numberOfLines={1}>
+                    {child.invoice_number || `#${child.id}`}
+                  </Text>
+                  <Text style={[styles.lineNotes, { color: c.textMuted }]}>
+                    {STATUS_LABELS[childStatus] ?? childStatus} · {money(child.total ?? 0)}
+                  </Text>
+                </View>
+                {childSettleable && onSettleChild ? (
+                  <AppButton
+                    title="تحصيل"
+                    size="sm"
+                    onPress={() => onSettleChild(child)}
+                    disabled={busy}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
         </View>
-        {canSettle ? (
+      ) : null}
+
+      <View style={styles.actions}>
+        {!isSplitParent ? (
+          <View style={styles.actionRow}>
+            <AppButton
+              title="إضافة أصناف"
+              variant="outline"
+              onPress={onStartAdd}
+              disabled={busy}
+              style={styles.halfBtn}
+            />
+            <AppButton
+              title="إرسال للمطبخ"
+              variant="secondary"
+              onPress={onSendKitchen}
+              loading={busy}
+              style={styles.halfBtn}
+            />
+          </View>
+        ) : null}
+        {canSettle && !isSplitParent ? (
           <AppButton title="تحصيل" onPress={onSettle} loading={busy} fullWidth />
         ) : null}
         <AppButton title="تسوية من شاشة الطاولة" variant="ghost" onPress={onOpenTableOrder} fullWidth />

@@ -52,7 +52,7 @@ export function extractArray<T>(response: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
   if (data && typeof data === 'object') {
     const obj = data as Record<string, unknown>;
-    for (const key of ['items', 'rows', 'sales', 'products', 'customers', 'suppliers', 'purchases', 'transactions', 'tables', 'orders', 'notifications', 'refunds', 'expenses', 'coupons', 'balances']) {
+    for (const key of ['data', 'items', 'rows', 'settlements', 'deliveries', 'drivers', 'zones', 'delivery_zones', 'sales', 'products', 'customers', 'suppliers', 'purchases', 'transactions', 'tables', 'orders', 'notifications', 'refunds', 'expenses', 'coupons', 'balances']) {
       if (Array.isArray(obj[key])) return obj[key] as T[];
     }
   }

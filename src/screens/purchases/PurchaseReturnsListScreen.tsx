@@ -17,12 +17,18 @@ export function PurchaseReturnsListScreen({ navigation }: { navigation: Nav }) {
       loader={(params) => purchaseReturnsAPI.getAll(params)}
       onBack={navigation.goBack}
       onItemPress={(row) => navigation.navigate('PurchaseReturnDetail', { id: Number(row.id) })}
-      mapRow={(row) => ({
-        title: docRowTitle(row, 'مرتجع'),
-        subtitle: docRowSubtitle(row),
-        meta: docRowMeta(row),
-        icon: 'undo',
-      })}
+      mapRow={(row) => {
+        const status = typeof row.status === 'string' && row.status.trim() ? row.status : 'completed';
+        const isCancelled = status === 'cancelled' || status === 'canceled';
+        return {
+          title: docRowTitle(row, 'مرتجع'),
+          subtitle: docRowSubtitle(row),
+          meta: docRowMeta(row),
+          badgeLabel: status,
+          badgeTone: isCancelled ? 'danger' : 'success',
+          icon: 'undo',
+        };
+      }}
       emptyTitle="لا توجد مرتجعات"
     />
   );

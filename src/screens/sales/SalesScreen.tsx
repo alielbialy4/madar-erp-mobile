@@ -8,6 +8,9 @@ import { SaleInvoiceCard } from '@/components/sales/SaleInvoiceCard';
 import { SaleDetail } from '@/screens/sales/SaleDetailScreen';
 import { SalesFiltersSheet } from '@/screens/sales/SalesFiltersSheet';
 import { AppButton } from '@/components/ui';
+import { AppEmptyState } from '@/components/feedback';
+import { useBranchStore } from '@/store/branchStore';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { useColors } from '@/hooks/useColors';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
@@ -35,6 +38,10 @@ function isCompletedStatus(status: string | null | undefined): boolean {
 
 export function SalesScreen({ navigation }: { navigation: { navigate: (a: string, b?: object) => void } }) {
   const c = useColors();
+  const { t } = useBranchSettingsLocale();
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const hasBranchScope = Boolean(activeBranch?.id);
   const { width } = useWindowDimensions();
   const tablet = isTablet(width);
   const [query, setQuery] = useState('');
@@ -47,7 +54,7 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Sale & Record<string, unknown>>(
     salesAPI.getAll,
     listParams,
-    { refreshOnFocus: true, invalidateDomains: ['sales'] },
+    { refreshOnFocus: true, invalidateDomains: ['sales'], enabled: hasBranchScope },
   );
 
   const activeFilterCount = countSalesListFilters(filters);
@@ -120,6 +127,30 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
           compact: true,
         }}
       >
+        {!hasBranchScope ? (
+          <AppEmptyState
+            icon="storefront"
+            title={t('اختر فرعاً لعرض المبيعات', 'Select a branch to view sales')}
+            message={
+              branches.length === 0
+                ? t(
+                    'لا توجد فروع نشطة بعد. أنشئ فرعاً أولاً ثم اختره لعرض فواتير المبيعات.',
+                    'No active branches yet. Create and select a branch first to view sales invoices.',
+                  )
+                : t(
+                    'شاشة المبيعات مرتبطة بفرع محدد. اختر الفرع من القائمة العلوية أو من الإعدادات.',
+                    'Sales are scoped to a branch. Select a branch from the header switcher or settings.',
+                  )
+            }
+            ctaLabel={branches.length === 0 ? t('إدارة الفروع', 'Manage Branches') : t('اختيار فرع', 'Select Branch')}
+            onCtaPress={() =>
+              navigation.navigate(
+                'MoreTab',
+                branches.length === 0 ? { screen: 'BranchesList' } : { screen: 'Settings' },
+              )
+            }
+          />
+        ) : (
         <MasterDetailLayout
           emptyTitle="اختر فاتورة"
           emptyMessage="اختر فاتورة من القائمة لمراجعة الأصناف والمدفوعات دون مغادرة الشاشة."
@@ -158,6 +189,7 @@ export function SalesScreen({ navigation }: { navigation: { navigate: (a: string
             ) : null
           }
         />
+        )}
       </ListScreenLayout>
 
       <SalesFiltersSheet

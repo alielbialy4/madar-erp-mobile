@@ -21,4 +21,15 @@ assert.match(reroute, /rerouteItem/);
 assert.match(api, /rerouteItem:/);
 assert.match(api, /bulkUpdateStatus:/);
 
+// OMX-DEF-037: Unified Arabic kitchen status & order-type labels across KDS screens
+const workflow = readFileSync(resolve(__dirname, '../../utils/kitchenWorkflow.ts'), 'utf8');
+const preview = readFileSync(resolve(__dirname, 'KitchenTicketPreviewScreen.tsx'), 'utf8');
+assert.match(workflow, /export function kitchenStatusLabel/);
+assert.match(workflow, /export function kitchenOrderTypeLabel/);
+assert.match(screen, /kitchenStatusLabel\(/);
+assert.match(screen, /kitchenOrderTypeLabel\(/);
+assert.match(order, /kitchenStatusLabel\(/);
+assert.match(order, /kitchenOrderTypeLabel\(/);
+assert.match(preview, /kitchenOrderTypeLabel\(order\.order_type\)/);
+
 console.log('kitchenKdsParityContract.spec.ts: OK');

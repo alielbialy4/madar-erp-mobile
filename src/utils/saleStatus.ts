@@ -9,6 +9,8 @@ const SALE_STATUS_LABELS: Record<string, string> = {
   pending: 'معلقة',
   refunded: 'مرجعة',
   partially_refunded: 'مرجعة جزئياً',
+  returned: 'مرتجع',
+  partially_returned: 'مرتجع جزئياً',
   partial: 'جزئية',
   cancelled: 'ملغاة',
   canceled: 'ملغاة',
@@ -24,6 +26,8 @@ const SALE_STATUS_LABELS: Record<string, string> = {
   paid: 'مدفوعة',
   unpaid: 'غير مدفوعة',
   credit: 'آجل',
+  split: 'مقسّمة',
+  merged: 'مدمجة',
 };
 
 function normalizeStatusKey(status: string): string {
@@ -40,11 +44,11 @@ export function saleStatusBadgeTone(status: string | null | undefined): BadgeTon
   if (!status?.trim()) return 'neutral';
   const key = normalizeStatusKey(status);
   if (['completed', 'complete', 'paid', 'delivered', 'posted'].includes(key)) return 'success';
-  if (['pending', 'partially_refunded', 'partial', 'served', 'preparing', 'ready', 'draft', 'processing'].includes(key)) {
+  if (['pending', 'partially_refunded', 'partially_returned', 'partial', 'served', 'preparing', 'ready', 'draft', 'processing', 'split'].includes(key)) {
     return 'warning';
   }
   if (['cancelled', 'canceled', 'failed', 'void', 'voided', 'unpaid'].includes(key)) return 'danger';
-  if (['refunded'].includes(key)) return 'neutral';
+  if (['refunded', 'returned', 'merged'].includes(key)) return 'neutral';
   return 'default';
 }
 

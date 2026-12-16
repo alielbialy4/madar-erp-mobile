@@ -7,6 +7,7 @@ import { FormSection } from '@/components/forms/FormSection';
 import { AppDatePicker, AppInput, AppListItem } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { AppBanner, AppErrorState, AppLoadingState, ConfirmDialog, useToast } from '@/components/feedback';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { extractData } from '@/utils/data';
 import { money, asText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
@@ -40,9 +41,9 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
   const [notes, setNotes] = useState('');
   const [purchaseDate, setPurchaseDate] = useState('');
   const [supplierName, setSupplierName] = useState('');
-  const [supplierId, setSupplierId] = useState(0);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
 
   useEffect(() => {
@@ -55,7 +56,6 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
           return;
         }
         const supplier = data.supplier as Record<string, unknown> | undefined;
-        setSupplierId(Number(supplier?.id ?? data.supplier_id ?? 0));
         setSupplierName(asText(supplier?.name ?? data.supplier_name, 'مورد'));
         setInvoiceNumber(asText(data.invoice_number, `#${purchaseId}`));
         setPurchaseDate(String(data.purchase_date ?? data.created_at ?? '').slice(0, 10));
@@ -95,17 +95,20 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
   const save = async () => {
     setConfirmVisible(false);
     setSubmitting(true);
+    setSaveError(null);
     try {
       const payload: Partial<PurchasePayload> = {
-        supplier_id: supplierId,
         purchase_date: purchaseDate,
-        notes: notes.trim() || undefined,
+        notes: notes.trim() ? notes.trim() : null,
       };
       await purchasesAPI.update(purchaseId, payload);
+      emitDomainInvalidation('purchases');
       toast.success('تم تحديث فاتورة الشراء');
       navigation.goBack();
     } catch (err) {
-      toast.error(normalizeApiError(err).message);
+      const msg = normalizeApiError(err).message;
+      setSaveError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -145,6 +148,8 @@ export function EditPurchaseScreen({ navigation, route }: { navigation: Nav; rou
         icon="lock-outline"
         message="الفاتورة مرحّلة. يمكنك تعديل التاريخ والملاحظات فقط؛ الأصناف والكميات والتكلفة والمدفوع محمية للحفاظ على المخزون والقيود المالية."
       />
+
+      {saveError ? <AppBanner tone="danger" message={saveError} /> : null}
 
       <FormSection title="بيانات المستند" subtitle="الحقول المسموح تعديلها بعد الترحيل" icon="edit-note">
         <AppListItem title="المورد" meta={supplierName} />

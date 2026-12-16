@@ -244,39 +244,43 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
         onClose={() => { setDetailsPlan(null); setInstallments([]); setDetailsError(null); }}
         title="جدول الأقساط"
       >
-        {detailsPlan ? (
-          <View style={{ gap: spacing.md }}>
-            <MadarSurface>
-              <AppText style={styles.customer}>{detailsPlan.customer?.name ?? `#${detailsPlan.customer_id ?? detailsPlan.id}`}</AppText>
-              <AppText style={styles.metric}>الإجمالي: {money(detailsPlan.total_amount ?? 0)} • المتبقي: {money(remaining(detailsPlan))}</AppText>
-              {nextDue ? <AppText style={styles.remaining}>التالي: {dateText(nextDue.due_date)} بقيمة {money(installmentRemaining(nextDue))}</AppText> : null}
-            </MadarSurface>
-            {detailsError ? <AppEmptyState title="تعذر تحميل الجدول" message={detailsError} /> : null}
-            {detailsLoading ? <AppEmptyState title="جاري تحميل جدول الأقساط..." /> : null}
-            {!detailsLoading && installments.length === 0 && !detailsError ? <AppEmptyState title="لا توجد أقساط مسجلة" /> : null}
-            {detailsPlan.status === 'active' ? (
-              <AppButton
-                title="إلغاء الخطة"
-                variant="danger"
-                onPress={() => { setCancelPlan(detailsPlan); setCancelConfirmOpen(true); }}
-              />
-            ) : null}
-            {installments.map((row) => {
-              const canPay = detailsPlan.status === 'active' && row.status !== 'paid' && installmentRemaining(row) > 0.01;
-              return (
-                <MadarSurface key={row.id} style={styles.installmentCard}>
-                  <View style={styles.cardTop}>
-                    <AppBadge label={asText(row.status)} tone={row.status === 'paid' ? 'success' : 'warning'} />
-                    <AppText style={styles.customer}>القسط #{row.installment_no}</AppText>
-                  </View>
-                  <AppText style={styles.metric}>تاريخ الاستحقاق: {dateText(row.due_date)}</AppText>
-                  <AppText style={styles.metric}>المبلغ: {money(row.amount)} • المدفوع: {money(row.paid_amount ?? 0)}</AppText>
-                  <AppButton title="دفع القسط" size="sm" disabled={!canPay} onPress={() => startInstallmentPayment(detailsPlan, row)} />
-                </MadarSurface>
-              );
-            })}
-          </View>
-        ) : null}
+        {(() => {
+          const currentPlan = detailsPlan ? (items.find((item) => item.id === detailsPlan.id) ?? detailsPlan) : null;
+          if (!currentPlan) return null;
+          return (
+            <View style={{ gap: spacing.md }}>
+              <MadarSurface>
+                <AppText style={styles.customer}>{currentPlan.customer?.name ?? `#${currentPlan.customer_id ?? currentPlan.id}`}</AppText>
+                <AppText style={styles.metric}>الإجمالي: {money(currentPlan.total_amount ?? 0)} • المتبقي: {money(remaining(currentPlan))}</AppText>
+                {nextDue ? <AppText style={styles.remaining}>التالي: {dateText(nextDue.due_date)} بقيمة {money(installmentRemaining(nextDue))}</AppText> : null}
+              </MadarSurface>
+              {detailsError ? <AppEmptyState title="تعذر تحميل الجدول" message={detailsError} /> : null}
+              {detailsLoading ? <AppEmptyState title="جاري تحميل جدول الأقساط..." /> : null}
+              {!detailsLoading && installments.length === 0 && !detailsError ? <AppEmptyState title="لا توجد أقساط مسجلة" /> : null}
+              {currentPlan.status === 'active' ? (
+                <AppButton
+                  title="إلغاء الخطة"
+                  variant="danger"
+                  onPress={() => { setCancelPlan(currentPlan); setCancelConfirmOpen(true); }}
+                />
+              ) : null}
+              {installments.map((row) => {
+                const canPay = currentPlan.status === 'active' && row.status !== 'paid' && installmentRemaining(row) > 0.01;
+                return (
+                  <MadarSurface key={row.id} style={styles.installmentCard}>
+                    <View style={styles.cardTop}>
+                      <AppBadge label={asText(row.status)} tone={row.status === 'paid' ? 'success' : 'warning'} />
+                      <AppText style={styles.customer}>القسط #{row.installment_no}</AppText>
+                    </View>
+                    <AppText style={styles.metric}>تاريخ الاستحقاق: {dateText(row.due_date)}</AppText>
+                    <AppText style={styles.metric}>المبلغ: {money(row.amount)} • المدفوع: {money(row.paid_amount ?? 0)}</AppText>
+                    <AppButton title="دفع القسط" size="sm" disabled={!canPay} onPress={() => startInstallmentPayment(currentPlan, row)} />
+                  </MadarSurface>
+                );
+              })}
+            </View>
+          );
+        })()}
       </AppBottomSheet>
 
       <AppBottomSheet

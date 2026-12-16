@@ -12,6 +12,7 @@ import { DetailScreen } from '@/screens/shared/DetailScreen';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { extractArray } from '@/utils/data';
 import { dateText, money, numberText } from '@/utils/format';
+import { saleStatusLabel } from '@/utils/saleStatus';
 import { normalizeApiError } from '@/utils/errors';
 import { createUuid } from '@/utils/uuid';
 import { spacing } from '@/constants/spacing';
@@ -126,7 +127,8 @@ export function PurchaseDetail({
         { label: 'المورد', value: (item) => String((item.supplier as { name?: string } | undefined)?.name ?? item.supplier_name ?? '—') },
         { label: 'الإجمالي', value: (item) => money(item.total ?? item.subtotal ?? 0) },
         { label: 'المدفوع', value: (item) => money(item.paid ?? 0) },
-        { label: 'الحالة', value: (item) => String(item.status ?? '—') },
+        { label: 'الحالة', value: (item) => saleStatusLabel(String(item.status ?? '')) },
+        { label: 'الملاحظات', value: (item) => (typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : '—') },
       ]}
     >
       {(purchase, { refresh }) => {
@@ -141,7 +143,7 @@ export function PurchaseDetail({
               title={String(purchase.invoice_number ?? purchase.reference_no ?? `شراء #${id}`)}
               subtitle={String((purchase.supplier as { name?: string } | undefined)?.name ?? purchase.supplier_name ?? 'مورد')}
               meta={dateText(String(purchase.purchase_date ?? purchase.created_at ?? ''))}
-              statusLabel={String(purchase.status ?? '—')}
+              statusLabel={saleStatusLabel(String(purchase.status ?? ''))}
               amount={total}
               currency="ج.م"
             />

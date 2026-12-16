@@ -18,6 +18,7 @@ import { normalizeApiError } from '@/utils/errors';
 import { dateText, money } from '@/utils/format';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt, resolveIdempotencyAttemptAfterError } from '@/utils/idempotencyAttempt';
 import { canWithdrawWalletAmount } from '@/utils/walletWithdrawal';
+import { formatLoyaltyTransactionPointsLabel, type LoyaltyTransactionRow } from '@/utils/posCustomerBalance';
 import { RegisterDrawerSessionPicker } from '@/components/pos/RegisterDrawerSessionPicker';
 import type { EligibleRegisterMoneySession } from '@/api/posRegisters';
 import { isCashDrawerPaymentSource, registerMoneyContextFromSession } from '@/services/storage/registerSessionContext';
@@ -646,7 +647,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                 <AppListItem
                   key={String(tx.id)}
                   title={walletTypeLabel(tx.type)}
-                  subtitle={dateText(tx.created_at)}
+                  subtitle={[tx.description, dateText(tx.created_at)].filter(Boolean).join(' · ')}
                   meta={`${money(tx.amount ?? 0)} • الرصيد بعد: ${money(tx.balance_after ?? 0)}`}
                   badge={<AppBadge label={walletTypeLabel(tx.type)} tone={tx.type === 'deposit' || tx.type === 'refund' ? 'success' : 'warning'} />}
                 />
@@ -688,7 +689,7 @@ export function CustomerDetailScreen({ route, navigation }: { route: any; naviga
                   key={String(row.id ?? index)}
                   title={String(row.description ?? row.type ?? row.reference_type ?? 'حركة')}
                   subtitle={dateText(String(row.created_at ?? ''))}
-                  meta={`${row.points_delta ?? row.points ?? row.amount ?? '—'} نقطة`}
+                  meta={formatLoyaltyTransactionPointsLabel(row as LoyaltyTransactionRow)}
                 />
               ))}
             </MadarSurface>

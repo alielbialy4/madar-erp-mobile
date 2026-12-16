@@ -140,19 +140,45 @@ export function buildRecipeCostingFields(product: Product): DetailField[] {
   const rc = product.recipe_costing;
   if (!rc) return [];
   const fields: DetailField[] = [];
-  if (rc.recipe_cost != null) {
-    fields.push({ label: 'تكلفة الوصفة', value: moneyValue(rc.recipe_cost), kind: 'money' });
+  const recipeCost = rc.recipe_cost != null ? Number(rc.recipe_cost) : null;
+  const priceRange = priceDefiningRange(product);
+  const rawSalePrice = rc.sale_price != null ? Number(rc.sale_price) : null;
+  const effectiveSalePrice =
+    priceRange && (rawSalePrice == null || rawSalePrice <= 0) ? priceRange.min : rawSalePrice;
+  const grossMargin =
+    recipeCost != null && effectiveSalePrice != null
+      ? Number((effectiveSalePrice - recipeCost).toFixed(4))
+      : rc.gross_margin != null
+        ? Number(rc.gross_margin)
+        : null;
+  const marginPct =
+    grossMargin != null && effectiveSalePrice != null && effectiveSalePrice > 0
+      ? (grossMargin / effectiveSalePrice) * 100
+      : rc.margin_percentage != null
+        ? Number(rc.margin_percentage)
+        : null;
+
+  if (recipeCost != null) {
+    fields.push({ label: 'تكلفة الوصفة', value: moneyValue(recipeCost), kind: 'money' });
   }
-  if (rc.sale_price != null) {
-    fields.push({ label: 'سعر البيع', value: moneyValue(rc.sale_price), kind: 'money', tone: 'success' });
+  if (effectiveSalePrice != null) {
+    fields.push({
+      label: priceRange && (rawSalePrice == null || rawSalePrice <= 0) ? 'سعر البيع (من الخيارات)' : 'سعر البيع',
+      value:
+        priceRange && (rawSalePrice == null || rawSalePrice <= 0) && priceRange.min !== priceRange.max
+          ? `${money(priceRange.min).replace(' ج.م', '')} – ${money(priceRange.max).replace(' ج.م', '')}`
+          : moneyValue(effectiveSalePrice),
+      kind: 'money',
+      tone: 'success',
+    });
   }
-  if (rc.gross_margin != null) {
-    fields.push({ label: 'هامش إجمالي', value: moneyValue(rc.gross_margin), kind: 'money', tone: 'info' });
+  if (grossMargin != null) {
+    fields.push({ label: 'هامش إجمالي', value: moneyValue(grossMargin), kind: 'money', tone: 'info' });
   }
-  if (rc.margin_percentage != null) {
+  if (marginPct != null) {
     fields.push({
       label: 'نسبة الهامش',
-      value: String(Number(rc.margin_percentage).toFixed(1)),
+      value: String(Number(marginPct).toFixed(1)),
       kind: 'percent',
     });
   }

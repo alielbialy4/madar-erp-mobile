@@ -32,6 +32,7 @@ type Props = {
   onExitPos: () => void;
   onSaveHoldCart?: () => void;
   onOpenHoldCarts?: () => void;
+  onOpenPendingTakeaways?: () => void;
   onCashMovement?: () => void;
   onOpenTables?: () => void;
   onShiftSummary?: () => void;
@@ -88,6 +89,7 @@ export function PosTabletTopBar({
   onExitPos,
   onSaveHoldCart,
   onOpenHoldCarts,
+  onOpenPendingTakeaways,
   onCashMovement,
   onOpenTables,
   onShiftSummary,
@@ -114,9 +116,10 @@ export function PosTabletTopBar({
       items.push({ key: 'close-register', label: 'إغلاق جلسة نقطة البيع', icon: 'point-of-sale', onPress: onCloseRegisterSession });
     }
     if (onCloseShift) items.push({ key: 'close', label: 'إغلاق الوردية', icon: 'logout', onPress: onCloseShift });
+    if (onOpenPendingTakeaways) items.push({ key: 'pending-takeaways', label: 'طلبات السفري', icon: 'takeout-dining', onPress: onOpenPendingTakeaways });
     if (onCashMovement) items.push({ key: 'cash', label: 'حركة نقدية', icon: 'payments', onPress: onCashMovement });
     return items;
-  }, [onCashMovement, onCloseRegisterSession, onCloseShift, onShiftSummary]);
+  }, [onCashMovement, onCloseRegisterSession, onCloseShift, onOpenPendingTakeaways, onShiftSummary]);
 
   const toolbarActions = useMemo(() => {
     const items: {

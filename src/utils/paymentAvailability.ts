@@ -83,7 +83,6 @@ export function selectMobilePaymentMethods(input: Input): {
 
   const splitEligible = [...available].filter((method) => SPLIT_LINE_METHODS.has(method)).length >= 2;
   if (splitEligible) available.add('split');
-  if (input.online && available.has('cash')) available.add('gift_card');
 
   return {
     availableMethods: [...available] as MobilePaymentMethod[],

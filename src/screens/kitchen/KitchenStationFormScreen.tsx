@@ -5,6 +5,7 @@ import { FormSection } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppInput } from '@/components/ui';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
@@ -40,6 +41,7 @@ export function KitchenStationFormScreen({ route, navigation }: { navigation: an
       const payload = { name: name.trim(), code: code.trim() || null, branch_id: branch?.id, is_active: true };
       if (id) await kitchenStationsAPI.update(id, payload);
       else await kitchenStationsAPI.create(payload);
+      emitDomainInvalidation('kitchen');
       toast.success(id ? 'تم تحديث المحطة' : 'تم إنشاء المحطة');
       void hapticSuccess();
       navigation.goBack();
@@ -58,6 +60,7 @@ export function KitchenStationFormScreen({ route, navigation }: { navigation: an
     setBusy(true);
     try {
       await kitchenStationsAPI.remove(id);
+      emitDomainInvalidation('kitchen');
       toast.success('تم حذف المحطة');
       void hapticSuccess();
       navigation.goBack();

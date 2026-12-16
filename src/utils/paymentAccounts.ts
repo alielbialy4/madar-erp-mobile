@@ -16,7 +16,11 @@ export type PosCashTargetContext = {
 };
 
 const CUSTOMER_WALLET = 'wallet';
-const NO_ACCOUNT_METHODS = new Set(['wallet', 'credit', 'layaway']);
+const NO_ACCOUNT_METHODS = new Set(['wallet', 'credit']);
+
+function resolveMethodAccountType(paymentMethod: string): string {
+  return paymentMethod === 'layaway' ? 'cash' : paymentMethod;
+}
 
 export function resolvePosCashTarget(input: {
   registerMode?: string | null;
@@ -69,12 +73,13 @@ export function availablePaymentAccounts(
   paymentMethod: string,
   cashTarget?: string | PosCashTargetContext | null,
 ): FinancialAccount[] {
+  const resolvedMethod = resolveMethodAccountType(paymentMethod);
   const resolvedCashTarget = normalizeCashTarget(cashTarget);
   return accounts.filter(
-    (account) => account.payment_method === paymentMethod
+    (account) => account.payment_method === resolvedMethod
       && account.is_active !== false
       && account.allow_sales !== false
-      && (paymentMethod !== 'cash' || matchesCashAccount(account, resolvedCashTarget)),
+      && (resolvedMethod !== 'cash' || matchesCashAccount(account, resolvedCashTarget)),
   );
 }
 
@@ -83,8 +88,9 @@ export function defaultPaymentAccount(
   paymentMethod: string,
   cashTarget?: string | PosCashTargetContext | null,
 ): FinancialAccount | undefined {
-  const eligible = availablePaymentAccounts(accounts, paymentMethod, cashTarget);
-  if (paymentMethod === 'cash' && normalizeCashTarget(cashTarget).mode === 'register_session_drawer') {
+  const resolvedMethod = resolveMethodAccountType(paymentMethod);
+  const eligible = availablePaymentAccounts(accounts, resolvedMethod, cashTarget);
+  if (resolvedMethod === 'cash' && normalizeCashTarget(cashTarget).mode === 'register_session_drawer') {
     return eligible[0];
   }
   return eligible.find((account) => account.is_default) ?? eligible[0];
@@ -99,16 +105,17 @@ export function buildCanonicalPaymentLine(input: {
   cashTarget?: PosCashTargetContext;
 }): SalePaymentLine | null {
   if (input.amount <= 0 || NO_ACCOUNT_METHODS.has(input.paymentMethod)) return null;
+  const effectiveMethod = resolveMethodAccountType(input.paymentMethod);
   const cashTarget = input.cashTarget
     ?? resolvePosCashTarget({ shiftVaultId: input.shiftVaultId });
-  const account = availablePaymentAccounts(input.accounts, input.paymentMethod, cashTarget)
+  const account = availablePaymentAccounts(input.accounts, effectiveMethod, cashTarget)
     .find((row) => row.id === input.accountId);
   if (!account) return null;
   return {
     financial_account_id: account.id,
-    vault_id: input.paymentMethod === 'cash' ? account.legacy_vault_id ?? null : null,
+    vault_id: effectiveMethod === 'cash' ? account.legacy_vault_id ?? null : null,
     amount: input.amount,
-    payment_method: input.paymentMethod,
+    payment_method: effectiveMethod,
   };
 }
 

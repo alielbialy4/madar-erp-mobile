@@ -1,4 +1,5 @@
 import { get, post, put } from './client';
+import { registerMoneyContextFields, type RegisterMoneyContextOverride } from '@/services/storage/registerSessionContext';
 import { extractArray, extractData } from '@/utils/data';
 
 export type PendingTakeawayDraftItem = {
@@ -64,7 +65,8 @@ export const pendingTakeawayAPI = {
   },
 
   create: async (payload: PendingTakeawayDraftPayload): Promise<PendingTakeawaySale> => {
-    const res = await post<PendingTakeawaySale>('/pos/takeaway/pending', payload);
+    const registerCtx = await registerMoneyContextFields(payload as RegisterMoneyContextOverride);
+    const res = await post<PendingTakeawaySale>('/pos/takeaway/pending', { ...registerCtx, ...payload });
     const data = extractData<PendingTakeawaySale>(res);
     if (!data) throw new Error('تعذر إنشاء طلب التيك أواي المعلق');
     return data;
@@ -78,7 +80,11 @@ export const pendingTakeawayAPI = {
   },
 
   settle: async (id: number, payload: Record<string, unknown>): Promise<PendingTakeawaySale> => {
-    const res = await post<PendingTakeawaySale>(`/pos/takeaway/pending/${id}/settle`, payload);
+    const registerCtx = await registerMoneyContextFields(payload as RegisterMoneyContextOverride);
+    const res = await post<PendingTakeawaySale>(`/pos/takeaway/pending/${id}/settle`, {
+      ...registerCtx,
+      ...payload,
+    });
     const data = extractData<PendingTakeawaySale>(res);
     if (!data) throw new Error('تعذر تسوية طلب التيك أواي المعلق');
     return data;

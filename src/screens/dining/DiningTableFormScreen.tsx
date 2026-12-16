@@ -4,6 +4,7 @@ import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppInput, AppSelect } from '@/components/ui';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 
@@ -69,6 +70,7 @@ export function DiningTableFormScreen({ route, navigation }: { route: any; navig
         await diningAPI.createTable(hallId, payload);
         toast.success('تم إنشاء الطاولة');
       }
+      emitDomainInvalidation('dining');
       void hapticSuccess();
       navigation.goBack();
     } catch (err) {
@@ -86,7 +88,9 @@ export function DiningTableFormScreen({ route, navigation }: { route: any; navig
     setBusy(true);
     try {
       await diningAPI.deleteTable(tableId);
+      emitDomainInvalidation('dining');
       toast.success('تم حذف الطاولة');
+      emitDomainInvalidation('dining');
       void hapticSuccess();
       navigation.goBack();
     } catch (err) {

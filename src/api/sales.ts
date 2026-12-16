@@ -5,6 +5,7 @@ export const salesAPI = {
   getById: posAPI.getSale,
   timeline: posAPI.timeline,
   create: posAPI.createSale,
+  settle: posAPI.settleSale,
   refund: posAPI.refundSale,
   partialRefund: posAPI.partialRefund,
   previewPartialRefund: posAPI.previewPartialRefund,

@@ -33,6 +33,7 @@ export const posAPI = {
     >('/sync/offline-orders', { orders }, branchId ? { 'X-Branch-Id': branchId } : undefined)
   ),
   createSale: (data: SalePayload) => post<Sale>('/pos/sales', data),
+  settleSale: (id: number, data: Record<string, unknown>) => post<Sale>(`/pos/sales/${id}/settle`, data),
   getSales: (params?: Record<string, unknown>) => get<Sale[]>('/pos/sales', params),
   getSale: (id: number) => get<Sale>(`/pos/sales/${id}`),
   timeline: (id: number) => get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/pos/sales/${id}/timeline`),

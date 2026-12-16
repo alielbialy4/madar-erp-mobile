@@ -26,14 +26,20 @@ export interface StaffOrderingRequest {
 }
 
 export interface OrderingSettingsRecord {
-  enabled?: boolean;
-  accept_dine_in?: boolean;
-  accept_takeaway?: boolean;
-  accept_delivery?: boolean;
-  require_phone?: boolean;
-  auto_mark_seen?: boolean;
+  id?: string | number;
+  branch_id?: string | null;
+  is_published?: boolean;
+  dine_in_enabled?: boolean;
+  pickup_enabled?: boolean;
+  delivery_enabled?: boolean;
+  display_name_ar?: string | null;
+  display_name_en?: string | null;
+  slogan?: string | null;
+  pickup_prep_minutes?: number | null;
+  delivery_prep_minutes?: number | null;
+  delivery_min_order?: number | string | null;
   public_slug?: string | null;
-  welcome_message?: string | null;
+  scope?: 'tenant' | 'branch';
 }
 
 export const orderingAPI = {

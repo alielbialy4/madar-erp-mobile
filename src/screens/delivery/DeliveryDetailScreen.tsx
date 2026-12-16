@@ -41,6 +41,8 @@ function collectionStatusLabel(value: unknown): string {
     case 'collected': return 'محصّل بالكامل';
     case 'partial_collected': return 'تحصيل جزئي معتمد';
     case 'settled': return 'تمت التسوية';
+    case 'not_required': return 'لا يتطلب تحصيل';
+    case 'failed': return 'فشل التحصيل';
     default: return asText(value, '—');
   }
 }

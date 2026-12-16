@@ -215,11 +215,11 @@ export function PosPaymentDeliverySection({
     setLookupPhone(row.phone);
     onDeliveryPhoneChange(row.phone);
     setShowNewCustomer(false);
-    if (row.latest_delivery_address?.address_text) {
+    if (row.latest_delivery_address?.address_text && !deliveryAddress.trim()) {
       onDeliveryAddressChange(row.latest_delivery_address.address_text);
-      if (row.latest_delivery_address.delivery_zone_id) {
-        onDeliveryZoneChange(String(row.latest_delivery_address.delivery_zone_id));
-      }
+    }
+    if (row.latest_delivery_address?.delivery_zone_id && !deliveryZoneId) {
+      onDeliveryZoneChange(String(row.latest_delivery_address.delivery_zone_id));
     }
   };
 

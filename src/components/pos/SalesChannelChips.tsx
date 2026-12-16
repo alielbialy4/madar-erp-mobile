@@ -8,13 +8,15 @@ import { radius, spacing } from '@/constants/spacing';
 
 type Props = {
   disabled?: boolean;
+  showExternalReferenceInput?: boolean;
 };
 
-export function SalesChannelChips({ disabled }: Props) {
+export function SalesChannelChips({ disabled, showExternalReferenceInput = true }: Props) {
   const c = useColors();
   const salesChannels = usePosStore((s) => s.salesChannels);
   const salesChannelId = usePosStore((s) => s.salesChannelId);
   const externalOrderReference = usePosStore((s) => s.externalOrderReference);
+  const channelError = usePosStore((s) => s.error);
   const setSalesChannel = usePosStore((s) => s.setSalesChannel);
   const setExternalOrderReference = usePosStore((s) => s.setExternalOrderReference);
 
@@ -64,7 +66,8 @@ export function SalesChannelChips({ disabled }: Props) {
           );
         })}
       </ScrollView>
-      {selected ? (
+      {channelError ? <Text style={{ color: c.danger, fontSize: 12 }}>{channelError}</Text> : null}
+      {showExternalReferenceInput && selected ? (
         <AppInput
           label={selected.requires_external_reference ? 'مرجع خارجي (مطلوب)' : 'مرجع خارجي (اختياري)'}
           value={externalOrderReference}

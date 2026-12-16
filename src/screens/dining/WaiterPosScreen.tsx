@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { waiterAPI, type WaiterSettlePayload } from '@/api/waiter';
+import { salesAPI } from '@/api/sales';
 import { kitchenPrintJobsAPI } from '@/api/kitchenPrintJobs';
 import { AppBottomSheet, AppScreen } from '@/components/layout';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
@@ -14,6 +15,7 @@ import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { waiterLinesToApiItems } from '@/utils/waiterCartApi';
 import { spacing } from '@/constants/spacing';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useColors } from '@/hooks/useColors';
 import { usePosStore } from '@/store/posStore';
 
@@ -45,6 +47,11 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   const [activeOrder, setActiveOrder] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
+  const [settlingChild, setSettlingChild] = useState<{
+    id: number;
+    total: number;
+    customer_id?: number | null;
+  } | null>(null);
 
   const pickerOpen = sheetMode === 'create' || sheetMode === 'add';
 
@@ -78,6 +85,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     setSheetMode(null);
     setSelected(null);
     setActiveOrder(null);
+    setSettlingChild(null);
   };
 
   const openTable = async (table: WaiterTableRow) => {
@@ -140,6 +148,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
         }
       }
       setMessage('تم إنشاء الطلب وإرساله للمطبخ');
+      emitDomainInvalidation('dining');
       closePicker();
       setSelected(null);
       await loadTables();
@@ -155,6 +164,7 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
     setBusy(true);
     try {
       await waiterAPI.addToOrder(selected.current_order.id, waiterLinesToApiItems(cart, catalogProducts));
+      emitDomainInvalidation('dining');
       setMessage('تمت إضافة الأصناف');
       clearCart();
       setSheetMode('view');
@@ -188,16 +198,54 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
   };
 
   const settle = async (payload: WaiterSettlePayload) => {
+    if (settlingChild) {
+      setBusy(true);
+      try {
+        await salesAPI.settle(settlingChild.id, payload as unknown as Record<string, unknown>);
+        emitDomainInvalidation('dining');
+        setMessage('تم تحصيل الفاتورة الفرعية');
+        setSettleOpen(false);
+        setSettlingChild(null);
+        const parentId = Number(activeOrder?.id ?? selected?.current_order?.id);
+        await loadTables();
+        if (parentId) {
+          try {
+            const refreshed = await waiterAPI.showOrder(parentId);
+            const data = (refreshed.data as Record<string, unknown>) ?? null;
+            const remainingOpen = Array.isArray(data?.child_sales)
+              ? (data.child_sales as Array<Record<string, unknown>>).some((cRow) =>
+                  ['pending', 'served'].includes(String(cRow.status ?? '')),
+                )
+              : false;
+            if (remainingOpen) setActiveOrder(data);
+            else closeView();
+          } catch {
+            closeView();
+          }
+        } else {
+          closeView();
+        }
+      } catch (err) {
+        setSettleOpen(false);
+        setMessage(normalizeApiError(err).message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     const orderId = Number(activeOrder?.id ?? selected?.current_order?.id);
     if (!orderId) return;
     setBusy(true);
     try {
       await waiterAPI.settleOrder(orderId, payload);
+      emitDomainInvalidation('dining');
       setMessage('تم تحصيل الطلب');
       setSettleOpen(false);
       closeView();
       await loadTables();
     } catch (err) {
+      setSettleOpen(false);
       setMessage(normalizeApiError(err).message);
     } finally {
       setBusy(false);
@@ -249,14 +297,28 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
               tableName={tableDisplayName(selected)}
               order={activeOrder}
               busy={busy}
-              canSettle={!['completed', 'cancelled'].includes(String(activeOrder.status ?? ''))}
+              canSettle={
+                ['pending', 'served'].includes(String(activeOrder.status ?? '')) &&
+                Number(activeOrder.total ?? 0) > 0
+              }
               onClose={closeView}
               onStartAdd={() => {
                 clearCart();
                 setSheetMode('add');
               }}
               onSendKitchen={() => void sendKitchen()}
-              onSettle={() => setSettleOpen(true)}
+              onSettle={() => {
+                setSettlingChild(null);
+                setSettleOpen(true);
+              }}
+              onSettleChild={(child) => {
+                setSettlingChild({
+                  id: Number(child.id),
+                  total: Number(child.total ?? 0),
+                  customer_id: child.customer_id ?? null,
+                });
+                setSettleOpen(true);
+              }}
               onOpenTableOrder={() => {
                 const tableId = selected.id;
                 const tableName = selected.name;
@@ -275,14 +337,23 @@ export function WaiterPosScreen({ navigation }: { navigation: any }) {
 
       <WaiterSettleSheet
         visible={settleOpen}
-        total={Number(activeOrder?.total ?? selected?.current_order?.total ?? 0)}
+        total={
+          settlingChild
+            ? settlingChild.total
+            : Number(activeOrder?.total ?? selected?.current_order?.total ?? 0)
+        }
         customerId={
-          activeOrder?.customer_id != null && Number.isFinite(Number(activeOrder.customer_id))
-            ? Number(activeOrder.customer_id)
-            : null
+          settlingChild?.customer_id != null
+            ? Number(settlingChild.customer_id)
+            : activeOrder?.customer_id != null && Number.isFinite(Number(activeOrder.customer_id))
+              ? Number(activeOrder.customer_id)
+              : null
         }
         busy={busy}
-        onClose={() => setSettleOpen(false)}
+        onClose={() => {
+          setSettleOpen(false);
+          setSettlingChild(null);
+        }}
         onConfirm={(payload) => void settle(payload)}
       />
     </AppScreen>

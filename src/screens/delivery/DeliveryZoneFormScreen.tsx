@@ -5,6 +5,8 @@ import { FormSection } from '@/components/forms';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppInput } from '@/components/ui';
 import { useBranchStore } from '@/store/branchStore';
+import { usePosStore } from '@/store/posStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
@@ -40,6 +42,8 @@ export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navi
       const payload = { branch_id: branch.id, name: name.trim(), delivery_fee: Number(fee || 0), is_active: true };
       if (id) await deliveryZonesAPI.update(id, payload);
       else await deliveryZonesAPI.create(payload);
+      emitDomainInvalidation('delivery');
+      void usePosStore.getState().loadCatalog({ silent: true });
       toast.success(id ? 'تم تحديث المنطقة' : 'تم إنشاء المنطقة');
       void hapticSuccess();
       navigation.goBack();
@@ -58,6 +62,8 @@ export function DeliveryZoneFormScreen({ route, navigation }: { route: any; navi
     setBusy(true);
     try {
       await deliveryZonesAPI.delete(id);
+      emitDomainInvalidation('delivery');
+      void usePosStore.getState().loadCatalog({ silent: true });
       toast.success('تم حذف المنطقة');
       void hapticSuccess();
       navigation.goBack();

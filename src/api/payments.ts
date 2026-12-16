@@ -13,6 +13,8 @@ export type PaymentLedgerRow = {
   } | null;
   client_name?: string | null;
   client_phone?: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
 };
 
 export type PaymentSafeTotals = {

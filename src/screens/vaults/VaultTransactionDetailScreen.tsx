@@ -1,53 +1,83 @@
 import React from 'react';
-import { vaultsAPI } from '@/api/vaults';
+import { useTranslation } from 'react-i18next';
+import { vaultsAPI, type VaultTransaction } from '@/api/vaults';
 import { DetailScreen } from '@/screens/shared/DetailScreen';
-import { asText, dateText, money } from '@/utils/format';
-import { statusTone } from '@/utils/statusTone';
-
-type VaultTransaction = Record<string, unknown> & {
-  id?: string | number;
-  type?: string | null;
-  amount?: string | number | null;
-  description?: string | null;
-  reference?: string | null;
-  reference_no?: string | null;
-  transaction_date?: string | null;
-  created_at?: string | null;
-  vault?: { name?: string | null } | null;
-  user?: { name?: string | null } | null;
-  notes?: string | null;
-};
-
-function typeLabel(type?: string | null) {
-  switch (type) {
-    case 'deposit': return 'إيداع';
-    case 'withdraw':
-    case 'withdrawal': return 'سحب';
-    case 'transfer_in': return 'تحويل وارد';
-    case 'transfer_out': return 'تحويل صادر';
-    case 'sale': return 'بيع';
-    case 'expense': return 'مصروف';
-    default: return type || 'حركة';
-  }
-}
+import { useLocaleStore } from '@/store/localeStore';
+import { dateText, money } from '@/utils/format';
+import {
+  vaultTransactionAccountLabel,
+  vaultTransactionBadgeTone,
+  vaultTransactionNote,
+  vaultTransactionReferenceLabel,
+  vaultTransactionTimestamp,
+  vaultTransactionTypeLabel,
+} from './vaultTransactionFormat';
 
 export function VaultTransactionDetailScreen({ route, navigation }: { route: any; navigation: any }) {
+  const { t } = useTranslation();
+  const isArabic = useLocaleStore((s) => s.language === 'ar');
   const id = String(route.params?.id ?? '');
+
   return (
     <DetailScreen<VaultTransaction>
-      title="تفاصيل حركة الخزنة"
+      title={isArabic ? 'تفاصيل حركة الخزينة' : 'Treasury Transaction Detail'}
       onBack={navigation.goBack}
       loader={() => vaultsAPI.transactionById(id)}
-      badge={(item) => ({ label: typeLabel(item.type), tone: statusTone(item.type) })}
+      badge={(item) => ({
+        label: vaultTransactionTypeLabel(item.type, t, isArabic),
+        tone: vaultTransactionBadgeTone(item.type, item.direction),
+      })}
       fields={[
-        { label: 'النوع', value: (item) => typeLabel(item.type) },
-        { label: 'المبلغ', value: (item) => money(item.amount ?? 0) },
-        { label: 'الخزنة', value: (item) => item.vault?.name },
-        { label: 'المرجع', value: (item) => asText(item.reference_no ?? item.reference) },
-        { label: 'الوصف', value: (item) => item.description },
-        { label: 'التاريخ', value: (item) => dateText(item.transaction_date ?? item.created_at) },
-        { label: 'المستخدم', value: (item) => item.user?.name },
-        { label: 'ملاحظات', value: (item) => item.notes },
+        {
+          label: isArabic ? 'النوع' : 'Type',
+          value: (item) => vaultTransactionTypeLabel(item.type, t, isArabic),
+        },
+        {
+          label: isArabic ? 'الاتجاه' : 'Direction',
+          value: (item) => {
+            if (item.direction === 'in') return isArabic ? 'وارد (+)' : 'Inflow (+)';
+            if (item.direction === 'out') return isArabic ? 'صادر (-)' : 'Outflow (-)';
+            return null;
+          },
+        },
+        {
+          label: isArabic ? 'المبلغ' : 'Amount',
+          value: (item) => money(item.amount ?? 0),
+        },
+        {
+          label: isArabic ? 'الحساب المالي / الخزنة' : 'Financial Account / Vault',
+          value: (item) => vaultTransactionAccountLabel(item, isArabic),
+        },
+        {
+          label: isArabic ? 'الفرع' : 'Branch',
+          value: (item) => (typeof item.branch_name === 'string' ? item.branch_name : null),
+        },
+        {
+          label: isArabic ? 'الرصيد قبل' : 'Balance Before',
+          value: (item) => (item.balance_before != null ? money(item.balance_before) : null),
+        },
+        {
+          label: isArabic ? 'الرصيد بعد' : 'Balance After',
+          value: (item) => (item.balance_after != null ? money(item.balance_after) : null),
+        },
+        {
+          label: isArabic ? 'المرجع' : 'Reference',
+          value: (item) => vaultTransactionReferenceLabel(item, isArabic),
+        },
+        {
+          label: isArabic ? 'الوصف / الملاحظات' : 'Note',
+          value: (item) => vaultTransactionNote(item),
+        },
+        {
+          label: isArabic ? 'التاريخ' : 'Date',
+          value: (item) => dateText(vaultTransactionTimestamp(item)),
+        },
+        {
+          label: isArabic ? 'المستخدم' : 'User',
+          value: (item) =>
+            (typeof item.creator_name === 'string' && item.creator_name) ||
+            (typeof item.user?.name === 'string' ? item.user.name : null),
+        },
       ]}
     />
   );

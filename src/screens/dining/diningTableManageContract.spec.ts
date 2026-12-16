@@ -17,6 +17,7 @@ assert.match(api, /put<DiningTable>\(`\/tables\/\$\{tableId\}`/);
 assert.match(form, /diningAPI\.createTable/);
 assert.match(form, /diningAPI\.updateTable/);
 assert.match(screen, /DiningTableForm/);
+assert.match(screen, /useFocusEffect/);
 assert.match(stack, /DiningTableForm/);
 
 console.log('diningTableManageContract.spec.ts: OK');

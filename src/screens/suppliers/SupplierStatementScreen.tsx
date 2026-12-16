@@ -8,9 +8,11 @@ import { AppBadge, AppListItem } from '@/components/ui';
 import { MadarSection, MadarSurface, MetricBlock } from '@/components/madar';
 import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
 import { extractData } from '@/utils/data';
+import { useFocusReload } from '@/hooks/useFocusReload';
 import { normalizeApiError } from '@/utils/errors';
 import { money, dateText, asText } from '@/utils/format';
 import { getCurrentBalanceInterpretation } from '@/utils/supplierBalanceLabels';
+import { saleStatusLabel } from '@/utils/saleStatus';
 import { supplierStatementMovementLabel, statementPaymentTypeLabel } from '@/utils/supplierPaymentLabels';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -45,6 +47,8 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusReload(load, ['purchases', 'suppliers']);
 
   const supplier = (data?.supplier as Record<string, unknown>) ?? {};
   const summary = (data?.summary as Record<string, unknown>) ?? {};
@@ -129,7 +133,7 @@ export function SupplierStatementScreen({ navigation, route }: { navigation: Nav
                   <AppListItem
                     key={String(row.id ?? idx)}
                     title={String(row.invoice_number ?? '—')}
-                    subtitle={String(row.status ?? '—')}
+                    subtitle={saleStatusLabel(String(row.status ?? ''))}
                     meta={`إجمالي ${money(row.total ?? 0)} • مدفوع ${money(row.paid ?? 0)}`}
                     showChevron={false}
                   />

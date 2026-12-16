@@ -19,24 +19,7 @@ import type { KitchenOrder } from '@/types/api';
 import { extractArray, extractData } from '@/utils/data';
 import { dateText, numberText } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
-import { kitchenWorkflowStatus } from '@/utils/kitchenWorkflow';
-
-function kdsOrderTypeLabel(type?: unknown): string {
-  const s = String(type ?? '').toLowerCase();
-  if (s === 'dine_in') return 'صالة';
-  if (s === 'takeaway') return 'تيك أواي';
-  if (s === 'delivery') return 'توصيل';
-  return s || '—';
-}
-
-function kdsStatusLabel(status?: unknown): string {
-  const s = String(status ?? '').toLowerCase();
-  if (s === 'pending' || s === 'queued') return 'قيد الانتظار';
-  if (s === 'preparing') return 'قيد التحضير';
-  if (s === 'ready') return 'جاهز للتقديم';
-  if (s === 'served' || s === 'completed') return 'تم التسليم';
-  return s || 'قيد الانتظار';
-}
+import { kitchenOrderTypeLabel, kitchenStatusLabel, kitchenWorkflowStatus } from '@/utils/kitchenWorkflow';
 
 const STATUS_COLUMNS = [
   { key: '', label: 'الكل (حي)' },
@@ -208,7 +191,7 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
                         />
                       </View>
                       <Text style={{ ...textStart, fontSize: 12, color: c.textMuted }}>
-                        {kdsOrderTypeLabel(item.order_type)}
+                        {kitchenOrderTypeLabel(item.order_type)}
                         {(item.dining_table as Record<string, unknown>)?.name ? ` · ${(item.dining_table as Record<string, unknown>)?.name}` : ''}
                         {` · ${numberText(item.items?.length ?? 0)} صنف`}
                       </Text>
@@ -232,10 +215,10 @@ export function KitchenScreen({ navigation }: { navigation: any }) {
           renderItem={({ item }) => (
             <OperationalRow
               primary={item.invoice_number || `طلب ${item.id}`}
-              secondary={`${dateText(item.created_at)} · ${kdsOrderTypeLabel(item.order_type)} · ${(item.dining_table as Record<string, unknown>)?.name ?? ''}`}
+              secondary={`${dateText(item.created_at)} · ${kitchenOrderTypeLabel(item.order_type)} · ${(item.dining_table as Record<string, unknown>)?.name ?? ''}`}
               meta={`${numberText(item.items?.length ?? 0)} صنف`}
               elapsed={item.is_overdue ? `متأخر ${numberText(Math.round(Number(item.wait_time ?? 0)))} د` : `${numberText(Math.round(Number(item.wait_time ?? 0)))} د`}
-              statusLabel={kdsStatusLabel(item.kitchen_status ?? item.status)}
+              statusLabel={kitchenStatusLabel(item.kitchen_status ?? item.status)}
               statusTone={item.is_overdue ? 'danger' : item.kitchen_status === 'ready' ? 'success' : 'warning'}
               onPress={() => navigation.navigate('KitchenOrder', { id: item.id })}
             />

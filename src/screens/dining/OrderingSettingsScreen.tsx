@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { orderingAPI, type OrderingSettingsRecord } from '@/api/ordering';
 import { AppScreen } from '@/components/layout';
-import { AppButton } from '@/components/ui';
+import { AppButton, AppSwitch } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { MadarSurface } from '@/components/madar';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
+import { useBranchStore } from '@/store/branchStore';
 import { spacing } from '@/constants/spacing';
 import type { MoreStackParamList } from '@/types/navigation';
 import { normalizeApiError } from '@/utils/errors';
@@ -16,6 +17,7 @@ type Nav = NativeStackNavigationProp<MoreStackParamList, 'OrderingSettings'>;
 
 export function OrderingSettingsScreen({ navigation }: { navigation: Nav }) {
   const c = useColors();
+  const activeBranchId = useBranchStore((s) => s.activeBranch?.id ?? null);
   const [settings, setSettings] = useState<OrderingSettingsRecord>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -25,6 +27,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: Nav }) {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setSavedNotice(false);
     try {
       const res = await orderingAPI.getSettings();
       setSettings(res.data ?? {});
@@ -33,7 +36,7 @@ export function OrderingSettingsScreen({ navigation }: { navigation: Nav }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeBranchId]);
 
   useEffect(() => {
     load();
@@ -44,8 +47,14 @@ export function OrderingSettingsScreen({ navigation }: { navigation: Nav }) {
     setSavedNotice(false);
     setError(null);
     try {
-      const res = await orderingAPI.updateSettings(settings);
-      setSettings(res.data ?? settings);
+      const payload: Partial<OrderingSettingsRecord> = {
+        is_published: Boolean(settings.is_published),
+        dine_in_enabled: Boolean(settings.dine_in_enabled),
+        pickup_enabled: Boolean(settings.pickup_enabled),
+        delivery_enabled: Boolean(settings.delivery_enabled),
+      };
+      const res = await orderingAPI.updateSettings(payload);
+      setSettings(res.data ?? { ...settings, ...payload });
       setSavedNotice(true);
     } catch (err) {
       setError(normalizeApiError(err).message);
@@ -67,39 +76,33 @@ export function OrderingSettingsScreen({ navigation }: { navigation: Nav }) {
     >
       {loading ? (
         <AppLoadingState message="جاري تحميل إعدادات القائمة الرقمية..." />
-      ) : error && !settings.public_slug && settings.enabled === undefined ? (
+      ) : error && !settings.public_slug && settings.is_published === undefined ? (
         <AppErrorState message={error} onRetry={load} />
       ) : (
         <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
           <MadarSurface style={styles.card}>
             <SettingSwitchRow
               label="تفعيل الطلب الذاتي عبر QR"
-              value={Boolean(settings.enabled)}
-              onValueChange={toggle('enabled')}
+              value={Boolean(settings.is_published)}
+              onValueChange={toggle('is_published')}
               textColor={c.text}
             />
             <SettingSwitchRow
               label="قبول طلبات الصالة"
-              value={Boolean(settings.accept_dine_in)}
-              onValueChange={toggle('accept_dine_in')}
+              value={Boolean(settings.dine_in_enabled)}
+              onValueChange={toggle('dine_in_enabled')}
               textColor={c.text}
             />
             <SettingSwitchRow
               label="قبول طلبات الاستلام"
-              value={Boolean(settings.accept_takeaway)}
-              onValueChange={toggle('accept_takeaway')}
+              value={Boolean(settings.pickup_enabled)}
+              onValueChange={toggle('pickup_enabled')}
               textColor={c.text}
             />
             <SettingSwitchRow
               label="قبول طلبات التوصيل"
-              value={Boolean(settings.accept_delivery)}
-              onValueChange={toggle('accept_delivery')}
-              textColor={c.text}
-            />
-            <SettingSwitchRow
-              label="إلزام رقم الهاتف"
-              value={Boolean(settings.require_phone)}
-              onValueChange={toggle('require_phone')}
+              value={Boolean(settings.delivery_enabled)}
+              onValueChange={toggle('delivery_enabled')}
               textColor={c.text}
             />
           </MadarSurface>
@@ -130,7 +133,7 @@ function SettingSwitchRow({
   return (
     <View style={styles.row}>
       <Text style={{ color: textColor, fontSize: 15, fontWeight: '600', flex: 1 }}>{label}</Text>
-      <Switch value={value} onValueChange={onValueChange} />
+      <AppSwitch value={value} onValueChange={onValueChange} />
     </View>
   );
 }

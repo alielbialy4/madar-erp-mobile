@@ -10,7 +10,7 @@ import { PurchaseDetail } from '@/screens/purchases/PurchaseDetailScreen';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { isTablet } from '@/constants/responsive';
-import { statusTone } from '@/utils/statusTone';
+import { saleStatusBadgeTone, saleStatusLabel } from '@/utils/saleStatus';
 import { dateText } from '@/utils/format';
 import { extractArray } from '@/utils/data';
 import { spacing } from '@/constants/spacing';
@@ -166,12 +166,12 @@ export function PurchasesScreen({ navigation }: { navigation: any }) {
                   amount={Number(item.total ?? item.subtotal ?? 0)}
                   currency="ج.م"
                   statusLabel={[
-                    String(item.status ?? '—'),
-                    item.payment_status ? String(item.payment_status) : null,
+                    saleStatusLabel(String(item.status ?? '')),
+                    item.payment_status ? saleStatusLabel(String(item.payment_status)) : null,
                   ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  statusTone={statusTone(item.status)}
+                    .filter((part) => part && part !== '—')
+                    .join(' · ') || '—'}
+                  statusTone={saleStatusBadgeTone(String(item.status ?? ''))}
                   selected={tablet && selectedId === id}
                   onPress={() => openPurchase(id)}
                 />

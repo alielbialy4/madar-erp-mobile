@@ -63,4 +63,32 @@ assert.deepEqual(buildCanonicalSplitPaymentLines([
   { financial_account_id: 'insta-1', amount: 15, payment_method: 'instapay' },
 ]);
 
+assert.equal(availablePaymentAccounts(accounts, 'layaway', multiCashTarget)[0]?.id, 'register-drawer-1');
+assert.equal(defaultPaymentAccount(accounts, 'layaway', multiCashTarget)?.id, 'register-drawer-1');
+assert.equal(
+  buildCanonicalPaymentLine({
+    accounts,
+    paymentMethod: 'layaway',
+    accountId: 'register-drawer-1',
+    amount: 0,
+    cashTarget: multiCashTarget,
+  }),
+  null,
+);
+assert.deepEqual(
+  buildCanonicalPaymentLine({
+    accounts,
+    paymentMethod: 'layaway',
+    accountId: 'register-drawer-1',
+    amount: 71,
+    cashTarget: multiCashTarget,
+  }),
+  {
+    financial_account_id: 'register-drawer-1',
+    vault_id: 'vault-register',
+    amount: 71,
+    payment_method: 'cash',
+  },
+);
+
 console.log('paymentAccounts.spec.ts: OK');

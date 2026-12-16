@@ -202,14 +202,18 @@ export const posRegistersAPI = {
     (await apiClient.post(`/register-reconciliation-adjustments/${id}/resolve`, { note })).data.data,
   eligibleRefundSessions: async (params?: { sale_id?: string | number; shift_id?: string }) =>
     (await apiClient.get<One<EligibleRegisterMoneySession[]>>('/eligible-register-money-sessions', { params })).data.data,
-  getMultiRegisterReadiness: async (params?: {
-    offline_pos_enabled?: boolean;
-    offline_schema_version?: number;
-    client_supports_register_session?: boolean;
-    mobile_supports_register_session?: boolean;
-  }) =>
+  getMultiRegisterReadiness: async (
+    params?: {
+      offline_pos_enabled?: boolean;
+      offline_schema_version?: number;
+      client_supports_register_session?: boolean;
+      mobile_supports_register_session?: boolean;
+    },
+    branchId?: string | null,
+  ) =>
     (
       await apiClient.get<One<Record<string, unknown>>>('/multi-register/readiness', {
+        headers: branchHeaders(branchId),
         params: {
           client_supports_register_session: params?.client_supports_register_session === false ? 0 : 1,
           mobile_supports_register_session: params?.mobile_supports_register_session === false ? 0 : 1,
@@ -218,21 +222,32 @@ export const posRegistersAPI = {
         },
       })
     ).data.data,
-  getMultiRegisterTransitions: async () =>
-    (await apiClient.get<One<Record<string, unknown>[]>>('/multi-register/transitions')).data.data,
-  transitionMultiRegisterMode: async (payload: {
-    to_mode: 'multi_register' | 'legacy_shared_drawer';
-    confirm: boolean;
-    reasons?: unknown[];
-    offline_pos_enabled?: boolean;
-    offline_schema_version?: number;
-  }) =>
+  getMultiRegisterTransitions: async (branchId?: string | null) =>
     (
-      await apiClient.post<One<Record<string, unknown>>>('/multi-register/transition', {
-        client_supports_register_session: true,
-        mobile_supports_register_session: true,
-        offline_schema_version: payload.offline_schema_version ?? 3,
-        ...payload,
+      await apiClient.get<One<Record<string, unknown>[]>>('/multi-register/transitions', {
+        headers: branchHeaders(branchId),
       })
+    ).data.data,
+  transitionMultiRegisterMode: async (
+    payload: {
+      to_mode: 'multi_register' | 'legacy_shared_drawer';
+      confirm: boolean;
+      reasons?: unknown[];
+      offline_pos_enabled?: boolean;
+      offline_schema_version?: number;
+    },
+    branchId?: string | null,
+  ) =>
+    (
+      await apiClient.post<One<Record<string, unknown>>>(
+        '/multi-register/transition',
+        {
+          client_supports_register_session: true,
+          mobile_supports_register_session: true,
+          offline_schema_version: payload.offline_schema_version ?? 3,
+          ...payload,
+        },
+        { headers: branchHeaders(branchId) },
+      )
     ).data.data,
 }

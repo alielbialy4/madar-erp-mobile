@@ -53,6 +53,30 @@ type Props = {
   }) => void;
 };
 
+function pendingKitchenStatusLabel(status: unknown): string {
+  const raw = String(status ?? '').trim().toLowerCase();
+  switch (raw) {
+    case '':
+    case 'none':
+      return 'غير مرسل للمطبخ';
+    case 'pending':
+      return 'قيد الانتظار';
+    case 'sent':
+    case 'printed':
+      return 'مرسل للمطبخ';
+    case 'partially_printed':
+      return 'مرسل جزئياً';
+    case 'preparing':
+      return 'قيد التحضير';
+    case 'ready':
+      return 'جاهز';
+    case 'completed':
+      return 'مكتمل';
+    default:
+      return String(status);
+  }
+}
+
 export function PendingTakeawaysSheet({
   visible,
   onClose,
@@ -275,7 +299,7 @@ export function PendingTakeawaysSheet({
                 <View key={String(item.id)} style={{ gap: spacing.xs }}>
                   <AppListItem
                     title={String(item.invoice_number ?? `طلب #${item.id}`)}
-                    subtitle={`${itemCount} صنف • ${item.kitchen_status ? String(item.kitchen_status) : 'معلق'}`}
+                    subtitle={`${itemCount} صنف • ${pendingKitchenStatusLabel(item.kitchen_status)}`}
                     meta={`${money(Number(item.total ?? 0))} • ${dateText(String(item.created_at ?? ''))}`}
                     onPress={() => void handleOpen(item)}
                   />

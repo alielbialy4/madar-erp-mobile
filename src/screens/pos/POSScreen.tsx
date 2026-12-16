@@ -29,6 +29,7 @@ import { cashDrawerAPI } from '@/api/cashDrawer';
 import { shiftsAPI } from '@/api/shifts';
 import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
 import { walletAPI } from '@/api/wallet';
+import { customersAPI } from '@/api/customers';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { useNetworkStore } from '@/store/networkStore';
@@ -86,6 +87,9 @@ import {
 import { loadCachedActiveShift, saveCachedActiveShift } from '@/services/offline/catalogCache';
 import { shouldUseOfflineShiftFallback } from './offlineShiftHydration';
 import { getLocallyOccupiedTables, markTableLocallyOccupied } from '@/services/pos/locallyOccupiedTables';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
+import { extractData } from '@/utils/data';
+import { mergeFetchedCustomerBalances, resolveInitialCustomerBalances, unwrapBalancePayload } from '@/utils/posCustomerBalance';
 import { isKitchenPrintEnabled, printKitchenFromCart } from '@/services/pos/posKitchenPrint';
 import { printTablePreInvoiceFromCart } from '@/services/pos/posTablePreInvoicePrint';
 import { runDineInServerKitchenDispatch } from '@/services/pos/dineInKitchenDispatch';
@@ -174,6 +178,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const restoreCartFromHold = usePosStore((state) => state.restoreCartFromHold);
 
   const isOnline = useNetworkStore((s) => s.isOnline);
+  const isFocused = useIsFocused();
 
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string>('all');
@@ -252,6 +257,9 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const tableDraftSyncGenerationRef = useRef(0);
   const selectedTableIdRef = useRef<string | null>(null);
   const lastDraftErrorRef = useRef<string | null>(null);
+  const lastSyncedDraftSigRef = useRef<string | null>(null);
+  const diningStaleRef = useRef(false);
+  const catalogStaleRef = useRef(false);
   const dineInKitchenOpRef = useRef<string | null>(null);
   const dineInKitchenReprintOpRef = useRef<string | null>(null);
   const pendingTakeawayKitchenReprintOpRef = useRef<string | null>(null);
@@ -279,6 +287,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setCouponMessage(null);
     setActivePendingTakeawaySaleId(null);
     setActivePendingTakeawayCartRevision(null);
+    setNeedsDelivery(false);
+    setDeliveryZoneId('');
+    setDeliveryAddress('');
+    setDeliveryPhone('');
+    setDeliveryFeeManual(null);
+    setDeliveryCollectionMethod(DEFAULT_DELIVERY_COLLECTION_METHOD);
   }, [clearCart, setAppliedCoupon]);
 
   const restoreCartContext = useCallback(
@@ -482,35 +496,109 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     selectedTableIdRef.current = selectedTable?.id ?? null;
+    lastSyncedDraftSigRef.current = null;
   }, [selectedTable?.id]);
+
+  useEffect(() => {
+    return subscribeDomainInvalidation(['dining'], () => {
+      diningStaleRef.current = true;
+    });
+  }, []);
+
+  useEffect(() => {
+    return subscribeDomainInvalidation(['delivery', 'products', 'customers', 'branches'], () => {
+      catalogStaleRef.current = true;
+    });
+  }, []);
 
   const cancelPendingTableDraftSync = useCallback(() => {
     tableDraftSyncGenerationRef.current += 1;
   }, []);
 
   useEffect(() => {
-    if (!selectedTable?.id || !isOnline || cart.length === 0) return;
+    if (!isFocused || !catalogStaleRef.current || !isOnline) return;
+    catalogStaleRef.current = false;
+    void loadCatalog({ silent: true });
+  }, [isFocused, isOnline, loadCatalog]);
+
+  useEffect(() => {
+    if (!isFocused || !diningStaleRef.current) return;
+    diningStaleRef.current = false;
+    const tableId = selectedTableIdRef.current;
+    if (!tableId || !isOnline) return;
+    cancelPendingTableDraftSync();
+    void diningAPI
+      .getActiveOrder(tableId)
+      .then(async (response) => {
+        if (tableId !== selectedTableIdRef.current) return;
+        const sale = extractData<Record<string, unknown>>(response);
+        if (!sale?.id) {
+          lastSyncedDraftSigRef.current = null;
+          await releaseLocalTable(tableId);
+          await setDiningTable(null, { forceRelease: true, skipServerRelease: true });
+          clearCartContext();
+          return;
+        }
+        const meta = saleMetaFromServer({
+          ...sale,
+          table_draft_generation:
+            (response as unknown as Record<string, unknown>).table_draft_generation ??
+            sale.table_draft_generation,
+        });
+        lastSyncedDraftSigRef.current = null;
+        restoreCartContext(cartContextFromSale(sale));
+        updateTableMeta({
+          activeOrderId: sale.id as number | string | null,
+          ...meta,
+        });
+      })
+      .catch(() => {
+        /* ignore focus revalidation network failure */
+      });
+  }, [
+    isFocused,
+    isOnline,
+    cancelPendingTableDraftSync,
+    releaseLocalTable,
+    setDiningTable,
+    clearCartContext,
+    restoreCartContext,
+    updateTableMeta,
+  ]);
+
+  useEffect(() => {
+    if (!isFocused || diningStaleRef.current || !selectedTable?.id || !isOnline || cart.length === 0) return;
     const tableId = selectedTable.id;
     const tableSnapshot = selectedTable;
     const syncGen = tableDraftSyncGenerationRef.current;
 
-    const timer = setTimeout(() => {
-      const payload = buildTableOrderDraftPayload({
-        cart,
-        table: tableSnapshot,
-        subtotal: checkoutTotals.gross,
-        tax: checkoutTotals.tax,
-        invoiceDiscount: checkoutTotals.invoiceDiscount,
-        promotionDiscount: checkoutTotals.promotionDiscount,
-        couponId: allowCoupons ? appliedCoupon?.coupon?.id ?? null : null,
-        couponDiscount: checkoutTotals.couponDiscount,
-        serviceCharge: checkoutTotals.serviceCharge,
-        total: effectiveTotal,
-        customerId: selectedCustomer?.id ?? null,
-        notes: notes.trim() || null,
-        allowDiscount: allowManualDiscount,
-      });
+    const payload = buildTableOrderDraftPayload({
+      cart,
+      table: tableSnapshot,
+      subtotal: checkoutTotals.gross,
+      tax: checkoutTotals.tax,
+      invoiceDiscount: checkoutTotals.invoiceDiscount,
+      promotionDiscount: checkoutTotals.promotionDiscount,
+      couponId: allowCoupons ? appliedCoupon?.coupon?.id ?? null : null,
+      couponDiscount: checkoutTotals.couponDiscount,
+      serviceCharge: checkoutTotals.serviceCharge,
+      total: effectiveTotal,
+      customerId: selectedCustomer?.id ?? null,
+      notes: notes.trim() || null,
+      allowDiscount: allowManualDiscount,
+    });
+    const draftSig = JSON.stringify({
+      tableId,
+      items: payload.items,
+      discount: payload.discount,
+      couponId: payload.coupon_id,
+      customerId: payload.customer_id,
+      notes: payload.notes,
+      total: payload.total,
+    });
+    if (draftSig === lastSyncedDraftSigRef.current) return;
 
+    const timer = setTimeout(() => {
       void diningAPI
         .syncOrderDraft(tableId, payload)
         .then((response) => {
@@ -521,6 +609,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
             return;
           }
           lastDraftErrorRef.current = null;
+          lastSyncedDraftSigRef.current = draftSig;
           void markTableLocallyOccupied(tableId).then(setLocallyOccupiedIds);
           const data = response.data as Record<string, unknown> | undefined;
           const responseRoot = response as unknown as Record<string, unknown>;
@@ -554,6 +643,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
             const msg =
               (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
               tx('تم تعديل الطلب من جهاز آخر. تمت مزامنة السلة من السيرفر.');
+            lastSyncedDraftSigRef.current = null;
             if (lastDraftErrorRef.current !== 'table-order-conflict') {
               lastDraftErrorRef.current = 'table-order-conflict';
               setPosNotice(msg);
@@ -570,6 +660,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     }, 600);
     return () => clearTimeout(timer);
   }, [
+    isFocused,
     selectedTable,
     cart,
     effectiveTotal,
@@ -745,6 +836,17 @@ export function POSScreen({ navigation }: { navigation: any }) {
     void loadCatalog();
   }, [activeBranch?.id, loadCatalog]);
 
+  useEffect(() => {
+    if (!checkoutOpen && cart.length === 0 && !selectedTable && (needsDelivery || deliveryFeeManual != null || deliveryZoneId)) {
+      setNeedsDelivery(false);
+      setDeliveryZoneId('');
+      setDeliveryAddress('');
+      setDeliveryPhone('');
+      setDeliveryFeeManual(null);
+      setDeliveryCollectionMethod(DEFAULT_DELIVERY_COLLECTION_METHOD);
+    }
+  }, [checkoutOpen, cart.length, selectedTable, needsDelivery, deliveryFeeManual, deliveryZoneId]);
+
   const refreshShift = useCallback(async () => {
     if (!activeBranch?.id) {
       setShift(null);
@@ -792,24 +894,62 @@ export function POSScreen({ navigation }: { navigation: any }) {
     };
   }, [refreshShift]);
 
-  useEffect(() => {
-    if (selectedCustomer?.id) {
-      walletAPI
-        .getBalance(selectedCustomer.id)
-        .then((res) => {
-          const d = res.data as any;
-          setWalletBalance(Number(d?.wallet_balance ?? d?.balance ?? 0));
-          setPointsBalance(Number(d?.points_balance ?? 0));
-        })
-        .catch(() => {
-          setWalletBalance(null);
-          setPointsBalance(null);
-        });
-    } else {
+  const selectedCustomerRef = useRef<Customer | null>(selectedCustomer);
+  selectedCustomerRef.current = selectedCustomer;
+
+  const refreshSelectedCustomerBalances = useCallback(async () => {
+    const customer = selectedCustomerRef.current;
+    if (!customer?.id) {
       setWalletBalance(null);
       setPointsBalance(null);
+      return;
     }
-  }, [selectedCustomer?.id, setWalletBalance, setPointsBalance]);
+    const initial = resolveInitialCustomerBalances(customer);
+    if (!isOnline) {
+      setWalletBalance(initial.walletBalance);
+      setPointsBalance(initial.pointsBalance);
+      return;
+    }
+    try {
+      const walletRes = await walletAPI.getBalance(customer.id);
+      if (selectedCustomerRef.current?.id !== customer.id) return;
+      const walletPayload = unwrapBalancePayload(walletRes);
+      let customerRes: unknown = null;
+      if (walletPayload?.points_balance == null) {
+        try {
+          customerRes = await customersAPI.getById(customer.id);
+        } catch {
+          customerRes = null;
+        }
+      }
+      if (selectedCustomerRef.current?.id !== customer.id) return;
+      const merged = mergeFetchedCustomerBalances({
+        walletResponse: walletRes,
+        customerResponse: customerRes,
+        fallbackCustomer: customer,
+        previousWalletBalance: initial.walletBalance,
+        previousPointsBalance: initial.pointsBalance,
+      });
+      setWalletBalance(merged.walletBalance);
+      setPointsBalance(merged.pointsBalance);
+    } catch {
+      if (selectedCustomerRef.current?.id !== customer.id) return;
+      setWalletBalance(initial.walletBalance);
+      setPointsBalance(initial.pointsBalance);
+    }
+  }, [isOnline, setPointsBalance, setWalletBalance]);
+
+  useEffect(() => {
+    void refreshSelectedCustomerBalances();
+  }, [selectedCustomer?.id, checkoutOpen, refreshSelectedCustomerBalances]);
+
+  useEffect(() => {
+    return subscribeDomainInvalidation(['customers'], () => {
+      if (selectedCustomerRef.current?.id) {
+        void refreshSelectedCustomerBalances();
+      }
+    });
+  }, [refreshSelectedCustomerBalances]);
 
   useEffect(() => {
     if (cartItemCount > prevCartCount.current) {
@@ -853,7 +993,6 @@ export function POSScreen({ navigation }: { navigation: any }) {
 
   const shiftLabel = shift ? tx('وردية نشطة') : tx('لا توجد وردية');
 
-  const isFocused = useIsFocused();
   const needOpenShift = Boolean(activeBranch?.id) && !shiftLoading && !shift;
   const registerMode = String(
     (activeBranch?.settings as any)?.register_mode
@@ -1079,12 +1218,12 @@ export function POSScreen({ navigation }: { navigation: any }) {
     setGiftCardMessage(null);
     try {
       const res = await giftCardsAPI.check(code);
-      const data = res.data as { id?: number; balance?: number; code?: string; status?: string } | null;
+      const data = res.data as { id?: number; current_balance?: number | string; balance?: number | string; code?: string; status?: string; can_redeem?: boolean } | null;
       if (res.status !== 'success' || !data?.id) {
         setGiftCardMessage(res.message || tx('بطاقة الهدايا غير صالحة'));
         return;
       }
-      const balance = Number(data.balance ?? 0);
+      const balance = Number(data.current_balance ?? data.balance ?? 0);
       if (balance <= 0) {
         setGiftCardMessage(tx('رصيد البطاقة غير كافٍ'));
         return;
@@ -1271,22 +1410,30 @@ export function POSScreen({ navigation }: { navigation: any }) {
       }
       try {
         const settleOpId = checkoutClientUuidRef.current ?? (checkoutClientUuidRef.current = createUuid());
+        const paymentLines =
+          salePaymentType === 'split'
+            ? splitLines.map((line) => ({
+                financial_account_id: line.financial_account_id,
+                amount: Number(line.amount) || 0,
+                payment_method: line.payment_method,
+                vault_id: line.vault_id ?? null,
+              }))
+            : paymentAccountId && paidAmount > 0 && salePaymentType !== 'credit' && salePaymentType !== 'wallet'
+              ? [
+                  {
+                    financial_account_id: paymentAccountId,
+                    amount: paidAmount,
+                    payment_method: salePaymentType,
+                  },
+                ]
+              : undefined;
         await pendingTakeawayAPI.settle(activePendingTakeawaySaleId, {
           client_op_id: settleOpId,
           expected_cart_revision: activePendingTakeawayCartRevision,
           payment_type: salePaymentType,
           paid: paidAmount,
           ...(salePaymentType === 'cash' ? { cash_tendered: paidAmount } : {}),
-          financial_account_id: salePaymentType === 'split' ? null : paymentAccountId || null,
-          payment_lines:
-            salePaymentType === 'split'
-              ? splitLines.map((line) => ({
-                  financial_account_id: line.financial_account_id,
-                  amount: Number(line.amount) || 0,
-                  payment_method: line.payment_method,
-                  vault_id: line.vault_id ?? null,
-                }))
-              : undefined,
+          payment_lines: paymentLines,
           notes: notes || undefined,
         });
         setCheckoutMessage(tx('تم تحصيل طلب التيك أواي المعلق.'));
@@ -1307,6 +1454,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         setAppliedGiftCard(null);
         clearCartContext();
         setActivePendingTakeawaySaleId(null);
+        void loadCatalog({ silent: true });
       } catch (err) {
         const msg = normalizeApiError(err).message;
         setCheckoutMessage(msg);
@@ -1366,6 +1514,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     }
     if (result.ok || result.queued) {
       checkoutClientUuidRef.current = null;
+      setCheckoutMessage(null);
       setPosNotice(result.message);
       setCheckoutOpen(false);
       setPaid('');
@@ -1416,6 +1565,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     );
     setPaid(paymentType === 'credit' || paymentType === 'layaway' ? '0' : String(effectiveTotal));
     checkoutClientUuidRef.current = createUuid();
+    setCheckoutMessage(null);
     setCheckoutOpen(true);
   }, [effectiveTotal, paymentType, registerMode, registerSessionReady, shift]);
 
@@ -1747,7 +1897,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       splitPaid: paymentType === 'split' && splitLines.length > 0 ? splitPaid : null,
       splitRemaining: paymentType === 'split' && splitLines.length > 0 ? splitRemaining : null,
       onSelectCustomer: openCustomerSheet,
-      onClearCart: clearCart,
+      onClearCart: clearCartContext,
       onCheckout: openCheckout,
       onCashMovement: openCashMovement,
       onOpenPendingTakeaways: openPendingTakeaways,
@@ -1782,7 +1932,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
     }),
     [
       cart,
-      clearCart,
+      clearCartContext,
       deliveryFeeLabel,
       effectiveTotal,
       handleSelectDineIn,
@@ -1968,7 +2118,16 @@ export function POSScreen({ navigation }: { navigation: any }) {
         paymentType={paymentType}
         onPaymentTypeChange={(value) => {
           setPaymentType(value);
-          if (value === 'layaway' || value === 'credit') setPaid('0');
+          if (value === 'layaway' || value === 'credit') {
+            setPaid('0');
+          } else if (
+            value &&
+            value !== 'split' &&
+            !(needsDelivery && !selectedTable && !platformManagedDelivery && deliveryCollectionMethod === 'driver') &&
+            (parseFloat(paid) || 0) <= 0
+          ) {
+            setPaid(effectiveTotal > 0 ? String(effectiveTotal) : '');
+          }
         }}
         paid={paid}
         onPaidChange={setPaid}
@@ -2294,7 +2453,12 @@ function PosCustomerList({ customers, onSelect, onClear }: { customers: Customer
             key={String(item.id)}
             title={item.name}
             subtitle={item.phone ?? undefined}
-            meta={item.wallet_balance != null ? `${tx('محفظة:')} ${money(item.wallet_balance)}` : undefined}
+            meta={[
+              item.wallet_balance != null ? `${tx('محفظة:')} ${money(item.wallet_balance)}` : null,
+              item.points_balance != null && Number(item.points_balance) > 0 ? `${tx('نقاط:')} ${item.points_balance}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || undefined}
             onPress={() => onSelect(item)}
           />
         ))

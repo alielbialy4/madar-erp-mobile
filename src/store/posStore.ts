@@ -4,7 +4,7 @@ import { cartLineKey, type CartLine } from '@/utils/cartLine';
 import { cartLineGross, lineUnitPriceWithOptions } from '@/utils/cartPricing';
 import { computePosCheckoutTotals, posAllowsCoupon, posAllowsDiscount, resolvePosCatalogSettings, type PosOrderType } from '@/utils/posTotals';
 import { unitMeta, unitSellingPrice } from '@/utils/posUnitPrice';
-import { channelPriceToken, channelUnitPriceFromProduct } from '@/utils/salesChannelPricing';
+import { channelPriceToken, channelUnitPriceFromProduct, extractCatalogSalesChannels } from '@/utils/salesChannelPricing';
 import { restoreSalesChannelDraft } from '@/utils/salesChannelDraftRecovery';
 import { giftCardsAPI } from '@/api/giftCards';
 import { diningAPI } from '@/api/dining';
@@ -26,6 +26,7 @@ import { useNetworkStore } from './networkStore';
 import { buildCanonicalPaymentLine, buildCanonicalSplitPaymentLines, type PosCashTargetContext } from '@/utils/paymentAccounts';
 import { createBranchScopeRequestGuard } from '@/utils/branchScopeRequest';
 import { priceDefiningOptionsCapabilityError } from '@/utils/priceDefiningOptionsCompatibility';
+import { resolveInitialCustomerBalances } from '@/utils/posCustomerBalance';
 
 function triggerBackgroundSync() {
   void import('@/services/sync/syncEngine').then(({ syncAll }) => {
@@ -236,7 +237,7 @@ function applyCatalogToState(catalog: import('@/types/api').PosCatalog, lastSync
     coupons: catalog.coupons ?? [],
     promotions: (catalog.promotions ?? []) as CatalogPromotion[],
     deliveryZones: catalog.delivery_zones ?? [],
-    salesChannels: (Array.isArray(catalog.sales_channels) ? catalog.sales_channels : []).filter((channel) => channel?.is_active !== false),
+    salesChannels: extractCatalogSalesChannels(catalog.sales_channels),
     financialAccounts: catalog.financial_accounts ?? [],
     catalogSettings: resolvePosCatalogSettings(catalog),
     openShiftId: catalog.open_shift?.id ? String(catalog.open_shift.id) : null,
@@ -439,8 +440,24 @@ export const usePosStore = create<PosState>((set, get) => ({
       }),
     }));
   },
-  clearCart: () => set({ cart: [], selectedCustomer: null, appliedCoupon: null, salesChannelId: null, externalOrderReference: '' }),
-  setCustomer: (customer) => set({ selectedCustomer: customer }),
+  clearCart: () =>
+    set({
+      cart: [],
+      selectedCustomer: null,
+      walletBalance: null,
+      pointsBalance: null,
+      appliedCoupon: null,
+      salesChannelId: null,
+      externalOrderReference: '',
+    }),
+  setCustomer: (customer) => {
+    const initial = resolveInitialCustomerBalances(customer);
+    set({
+      selectedCustomer: customer,
+      walletBalance: initial.walletBalance,
+      pointsBalance: initial.pointsBalance,
+    });
+  },
   setWalletBalance: (balance) => set({ walletBalance: balance }),
   setPointsBalance: (points) => set({ pointsBalance: points }),
   setAppliedCoupon: (coupon) => set({ appliedCoupon: coupon }),

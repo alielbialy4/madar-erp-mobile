@@ -27,7 +27,8 @@ const select = (overrides: Partial<Parameters<typeof selectMobilePaymentMethods>
 assert.deepEqual(select({ branchSettings: { pos_accepted_payment_methods: {
   cash: true, card: true, electronic_wallet: false, instapay: true, bank_transfer: false,
   payment_gateway: false, wallet: false, credit: false, layaway: false,
-} } }).availableMethods, ['cash', 'card', 'instapay', 'split', 'gift_card']);
+} } }).availableMethods, ['cash', 'card', 'instapay', 'split']);
+assert.equal(select().availableMethods.includes('gift_card'), false);
 assert.deepEqual(select({ online: false }).availableMethods, ['cash']);
 assert.deepEqual(select({ hasOpenShift: false }).availableMethods, ['card', 'electronic_wallet', 'instapay', 'split']);
 

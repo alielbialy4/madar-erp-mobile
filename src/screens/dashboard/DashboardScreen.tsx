@@ -72,30 +72,42 @@ export function DashboardScreen({ navigation }: Props) {
     [lastUpdatedAt],
   );
 
+  const requestSeqRef = useRef(0);
+
   const refreshNow = useCallback(
     async (opts?: { silent?: boolean }) => {
+      const seq = ++requestSeqRef.current;
       const silent = opts?.silent === true;
       if (!silent) setLoading(true);
       setError(null);
       try {
         if (isGlobalView && canViewGlobalAnalytics) {
           const res = await dashboardAPI.getGlobalAnalytics();
+          if (seq !== requestSeqRef.current) return;
           setGlobalData((extractData<GlobalAnalyticsPayload>(res) ?? {}) as GlobalAnalyticsPayload);
           setBranchData(null);
         } else if (canAccessBranch && activeBranch?.id) {
           const res = await dashboardAPI.getBranchOperational();
+          if (seq !== requestSeqRef.current) return;
           setBranchData((extractData<BranchOperationalPayload>(res) ?? {}) as BranchOperationalPayload);
           setGlobalData(null);
         } else {
+          if (seq !== requestSeqRef.current) return;
           setGlobalData(null);
           setBranchData(null);
         }
-        setLastUpdatedAt(new Date());
+        if (seq === requestSeqRef.current) {
+          setLastUpdatedAt(new Date());
+        }
       } catch (err) {
-        setError(normalizeApiError(err).message);
+        if (seq === requestSeqRef.current) {
+          setError(normalizeApiError(err).message);
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [isGlobalView, canViewGlobalAnalytics, canAccessBranch, activeBranch?.id],
@@ -104,7 +116,9 @@ export function DashboardScreen({ navigation }: Props) {
   const lastScopeKeyRef = useRef<string | null>(null);
   const lastFetchedAtRef = useRef<number>(0);
   const dirtyRef = useRef<boolean>(false);
-  const scopeKey = `${isGlobalView ? 'global' : (activeBranch?.id ?? 'none')}:${canAccessBranch ? '1' : '0'}:${canViewGlobalAnalytics ? '1' : '0'}`;
+  const rolesKey = Array.isArray(user?.roles) ? user.roles.join(',') : '';
+  const permissionsKey = Array.isArray(user?.permissions) ? user.permissions.join(',') : '';
+  const scopeKey = `${user?.id ?? 'anon'}:${rolesKey}:${permissionsKey}:${isGlobalView ? 'global' : (activeBranch?.id ?? 'none')}:${canAccessBranch ? '1' : '0'}:${canViewGlobalAnalytics ? '1' : '0'}`;
 
   useEffect(() => {
     if (!isFocused) return;

@@ -91,6 +91,9 @@ export async function syncOfflineMutations(): Promise<SyncResult> {
   }
   if (done.size > 0) {
     await removeOfflineMutations(done);
+    void import('@/services/cache/domainInvalidation').then(({ emitDomainInvalidation }) =>
+      emitDomainInvalidation('sales', 'vaults', 'inventory', 'shifts', 'customers', 'expenses', 'purchases', 'suppliers'),
+    );
   }
   return { pushed: done.size, errors };
 }

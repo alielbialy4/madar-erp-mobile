@@ -20,19 +20,27 @@ export function useFocusReload(
   const isFocusedRef = useRef(false);
   const dirtyRef = useRef(false);
   const inFlightRef = useRef(false);
+  const queuedAfterFlightRef = useRef(false);
   const lastReloadAtRef = useRef(0);
   const minFocusIntervalMs = options?.minFocusIntervalMs ?? 5000;
   const domainsKey = (domains ?? []).join(',');
 
   const runReload = useCallback(async () => {
-    if (inFlightRef.current) return;
+    if (inFlightRef.current) {
+      queuedAfterFlightRef.current = true;
+      return;
+    }
     inFlightRef.current = true;
-    dirtyRef.current = false;
-    lastReloadAtRef.current = Date.now();
     try {
-      await reloadRef.current();
+      do {
+        queuedAfterFlightRef.current = false;
+        dirtyRef.current = false;
+        lastReloadAtRef.current = Date.now();
+        await reloadRef.current();
+      } while (queuedAfterFlightRef.current && isFocusedRef.current);
     } finally {
       inFlightRef.current = false;
+      queuedAfterFlightRef.current = false;
     }
   }, []);
 

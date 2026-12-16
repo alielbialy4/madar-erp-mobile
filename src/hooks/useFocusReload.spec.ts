@@ -25,6 +25,18 @@ assert.equal(kitchenHits, 1);
 assert.equal(productHits, 2);
 unsubProducts();
 
+const useFocusSrc = readFileSync(resolve(__dirname, 'useFocusReload.ts'), 'utf8');
+assert.match(useFocusSrc, /queuedAfterFlightRef/);
+assert.match(useFocusSrc, /dirtyRef\.current \|\| elapsed >= minFocusIntervalMs/);
+
+const dashboardSrc = readFileSync(resolve(__dirname, '../screens/dashboard/DashboardScreen.tsx'), 'utf8');
+assert.match(dashboardSrc, /permissionsKey/);
+assert.match(dashboardSrc, /requestSeqRef/);
+assert.match(dashboardSrc, /AppState\.currentState !== 'active'/);
+
+const syncSrc = readFileSync(resolve(__dirname, '../services/sync/syncEngine.ts'), 'utf8');
+assert.match(syncSrc, /emitDomainInvalidation\('sales', 'vaults', 'inventory', 'shifts', 'customers', 'expenses', 'purchases', 'suppliers'\)/);
+
 const useListSrc = readFileSync(resolve(__dirname, 'useListResource.ts'), 'utf8');
 assert.match(useListSrc, /options\?\.refreshOnFocus !== false/);
 

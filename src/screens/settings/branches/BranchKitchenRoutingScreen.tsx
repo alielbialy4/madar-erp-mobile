@@ -361,7 +361,7 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
       {error ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
 
       {snapshot ? (
-        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+        <ScrollView contentContainerStyle={{ gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xl }}>
           {printSummary.useServerKitchenQueue ? (
             <AppInlineAlert
               tone="warning"

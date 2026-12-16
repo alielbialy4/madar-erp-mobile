@@ -106,7 +106,7 @@ export function RegisterManagerDashboardScreen({ navigation }: { navigation: any
     >
       {error ? <AppBanner tone="danger" message={error} /> : null}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {!shift ? <AppBanner tone="info" message="افتح أو اختر وردية لعرض ملخص الأدراج." /> : null}
 
         {shift && data ? (

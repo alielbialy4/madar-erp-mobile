@@ -183,7 +183,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
     <ListScreenLayout title="تفاصيل مسير الرواتب" subtitle={run ? `${run.year}-${String(run.month).padStart(2, '0')}` : ''}>
       {error ? <AppBanner tone="danger" message={error} /> : null}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {run ? (
           <View style={styles.badgeRow}>
             <AppBadge label={statusLabel(run.status)} tone={statusTone(run.status)} />

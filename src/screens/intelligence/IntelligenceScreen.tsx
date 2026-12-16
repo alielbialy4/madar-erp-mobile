@@ -155,7 +155,7 @@ export function IntelligenceScreen({ navigation }: { navigation: any }) {
         compact: true,
       }}
     >
-      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
+      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl }}>
         <View style={styles.chips}>
           {PERIODS.map((item) => (
             <Pressable

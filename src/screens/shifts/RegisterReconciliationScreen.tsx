@@ -83,7 +83,7 @@ export function RegisterReconciliationScreen({ navigation }: { navigation: any }
         compact: true,
       }}
     >
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {!loading && items.length === 0 ? (
           <AppBanner tone="success" message="لا توجد تسويات مزامنة متأخرة بحاجة لمراجعة." />
         ) : null}

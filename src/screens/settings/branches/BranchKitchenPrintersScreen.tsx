@@ -229,7 +229,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
         compact: true,
       }}
     >
-      <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+      <ScrollView contentContainerStyle={{ gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xl }}>
         {error ? <AppErrorState message={error} onRetry={() => void load()} /> : null}
 
         <AppInlineAlert

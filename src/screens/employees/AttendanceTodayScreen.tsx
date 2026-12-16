@@ -186,7 +186,7 @@ export function AttendanceTodayScreen() {
       {error ? <AppBanner tone="danger" message={error} /> : null}
 
       {rows.length > 0 ? (
-        <View style={{ gap: spacing.sm }}>
+        <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
           <View style={styles.badgeRow}>
             <AppBadge label={`${rows.length} عامل`} tone="default" />
             <AppBadge label={`${STATUS_LABELS.present}: ${counts.present}`} tone="success" />
@@ -205,7 +205,7 @@ export function AttendanceTodayScreen() {
         </View>
       ) : null}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.sm }} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         {rows.map((row) => (
           <MadarSection key={row.user_id} title={row.name}>
             <View style={styles.rowBody}>

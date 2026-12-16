@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { AppScreen } from '@/components/layout';
 import { DashboardShortcutsHub } from '@/components/dashboard/DashboardShortcutsHub';
@@ -101,14 +101,29 @@ export function DashboardScreen({ navigation }: Props) {
     [isGlobalView, canViewGlobalAnalytics, canAccessBranch, activeBranch?.id],
   );
 
+  const lastScopeKeyRef = useRef<string | null>(null);
+  const lastFetchedAtRef = useRef<number>(0);
+  const dirtyRef = useRef<boolean>(false);
+  const scopeKey = `${isGlobalView ? 'global' : (activeBranch?.id ?? 'none')}:${canAccessBranch ? '1' : '0'}:${canViewGlobalAnalytics ? '1' : '0'}`;
+
   useEffect(() => {
     if (!isFocused) return;
-    void refreshNow();
-  }, [refreshNow, isFocused]);
+    const scopeChanged = lastScopeKeyRef.current !== scopeKey;
+    const stale = Date.now() - lastFetchedAtRef.current >= 10_000;
+    if (scopeChanged || dirtyRef.current || stale) {
+      lastScopeKeyRef.current = scopeKey;
+      dirtyRef.current = false;
+      lastFetchedAtRef.current = Date.now();
+      void refreshNow({ silent: !scopeChanged && (globalData !== null || branchData !== null) });
+    }
+  }, [refreshNow, isFocused, scopeKey, globalData, branchData]);
 
   useEffect(() => {
     if (!isFocused) return;
     const id = setInterval(() => {
+      if (AppState.currentState && AppState.currentState !== 'active') return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      lastFetchedAtRef.current = Date.now();
       void refreshNow({ silent: true });
     }, 30000);
     return () => clearInterval(id);
@@ -116,7 +131,10 @@ export function DashboardScreen({ navigation }: Props) {
 
   useEffect(() => {
     return subscribeDomainInvalidation(DASHBOARD_INVALIDATE_DOMAINS, () => {
+      dirtyRef.current = true;
       if (isFocused) {
+        dirtyRef.current = false;
+        lastFetchedAtRef.current = Date.now();
         void refreshNow({ silent: true });
       }
     });

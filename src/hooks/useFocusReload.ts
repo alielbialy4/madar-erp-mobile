@@ -12,28 +12,58 @@ import {
 export function useFocusReload(
   reload: () => void | Promise<void>,
   domains?: readonly InvalidatedDomain[],
+  options?: { minFocusIntervalMs?: number },
 ): void {
   const reloadRef = useRef(reload);
   reloadRef.current = reload;
   const hasMountedFocusRef = useRef(false);
+  const isFocusedRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const lastReloadAtRef = useRef(0);
+  const minFocusIntervalMs = options?.minFocusIntervalMs ?? 5000;
   const domainsKey = (domains ?? []).join(',');
+
+  const runReload = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    dirtyRef.current = false;
+    lastReloadAtRef.current = Date.now();
+    try {
+      await reloadRef.current();
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
+      isFocusedRef.current = true;
       if (!hasMountedFocusRef.current) {
         hasMountedFocusRef.current = true;
-        return undefined;
+        lastReloadAtRef.current = Date.now();
+        return () => {
+          isFocusedRef.current = false;
+        };
       }
-      void reloadRef.current();
-      return undefined;
-    }, []),
+      const elapsed = Date.now() - lastReloadAtRef.current;
+      if (dirtyRef.current || elapsed >= minFocusIntervalMs) {
+        void runReload();
+      }
+      return () => {
+        isFocusedRef.current = false;
+      };
+    }, [minFocusIntervalMs, runReload]),
   );
 
   useEffect(() => {
     if (!domainsKey) return undefined;
     const list = domainsKey.split(',').filter(Boolean) as InvalidatedDomain[];
     return subscribeDomainInvalidation(list, () => {
-      void reloadRef.current();
+      dirtyRef.current = true;
+      if (isFocusedRef.current) {
+        void runReload();
+      }
     });
-  }, [domainsKey]);
+  }, [domainsKey, runReload]);
 }

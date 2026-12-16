@@ -89,7 +89,9 @@ export async function syncOfflineMutations(): Promise<SyncResult> {
       await markOfflineMutationFailed(item.id, normalized.message);
     }
   }
-  await removeOfflineMutations(done);
+  if (done.size > 0) {
+    await removeOfflineMutations(done);
+  }
   return { pushed: done.size, errors };
 }
 

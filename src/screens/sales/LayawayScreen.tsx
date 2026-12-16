@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { layawayAPI, type LayawayInstallment, type LayawayPlan } from '@/api/layaway';
 import { financialAccountsAPI, type PaymentSource } from '@/api/financialAccounts';
 import { useBranchStore } from '@/store/branchStore';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { AppBottomSheet } from '@/components/layout';
 import { ListScreenLayout } from '@/components/layout/ListScreenLayout';
 import { AppBadge, AppButton, AppInput, AppSelect } from '@/components/ui';
@@ -47,11 +48,18 @@ type PaymentTarget =
 export function LayawayScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const toast = useToast();
+  const { t } = useBranchSettingsLocale();
   const styles = useMemo(() => createStyles(c), [c]);
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const switchBranch = useBranchStore((s) => s.switchBranch);
+  const hasBranchScope = Boolean(activeBranch?.id);
+  const [branchSwitchError, setBranchSwitchError] = useState<string | null>(null);
+  const listParams = useMemo(() => ({ per_page: 50, branch_id: activeBranch?.id ?? '' }), [activeBranch?.id]);
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<LayawayPlan & Record<string, unknown>>(
     layawayAPI.list,
-    { per_page: 50 },
-    { refreshOnFocus: true, invalidateDomains: ['sales', 'customers', 'vaults'] },
+    listParams,
+    { refreshOnFocus: true, invalidateDomains: ['sales', 'customers', 'vaults'], enabled: hasBranchScope },
   );
   const [detailsPlan, setDetailsPlan] = useState<LayawayPlan | null>(null);
   const [installments, setInstallments] = useState<LayawayInstallment[]>([]);
@@ -70,7 +78,15 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
   const paymentIdempotencyKeyRef = useRef<string | null>(null);
-  const activeBranch = useBranchStore((s) => s.activeBranch);
+
+  const handleSelectBranch = useCallback(async (branchId: string) => {
+    setBranchSwitchError(null);
+    try {
+      await switchBranch(branchId);
+    } catch (err) {
+      setBranchSwitchError(normalizeApiError(err).message);
+    }
+  }, [switchBranch]);
 
   useEffect(() => {
     if (!activeBranch?.id) return;
@@ -205,6 +221,36 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
         compact: true,
       }}
     >
+      {!hasBranchScope ? (
+        <View style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}>
+          <AppEmptyState
+            icon="storefront"
+            title={t('اختر فرعاً لعرض خطط التقسيط', 'Select a branch to view layaway plans')}
+            message={
+              branchSwitchError
+                ?? t(
+                  'خطط التقسيط والتحصيل مرتبطة بفرع محدد. اختر فرعاً للمتابعة مباشرة.',
+                  'Layaway schedules and collections are branch-scoped. Choose a branch below to continue.',
+                )
+            }
+            ctaLabel={branches.length === 0 ? t('إدارة الفروع', 'Manage Branches') : undefined}
+            onCtaPress={branches.length === 0 ? () => navigation.navigate('BranchesList') : undefined}
+          />
+          {branches.length > 0 ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
+              {branches.map((branch) => (
+                <AppButton
+                  key={branch.id}
+                  title={branch.name}
+                  variant="outline"
+                  size="sm"
+                  onPress={() => void handleSelectBranch(branch.id)}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : (
       <ResourceList
         data={items}
         loading={loading}
@@ -241,6 +287,7 @@ export function LayawayScreen({ navigation }: { navigation: any }) {
           );
         }}
       />
+      )}
     </ListScreenLayout>
 
       <AppBottomSheet

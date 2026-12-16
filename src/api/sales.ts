@@ -2,6 +2,7 @@ import { posAPI } from './pos';
 
 export const salesAPI = {
   getAll: posAPI.getSales,
+  soldItems: posAPI.soldItems,
   getById: posAPI.getSale,
   timeline: posAPI.timeline,
   create: posAPI.createSale,

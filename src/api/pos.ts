@@ -15,6 +15,23 @@ export type RefundPreview = {
   non_reserving_preview: boolean;
 };
 
+export type SoldSaleItemRow = {
+  id: number;
+  sale_id: number;
+  product_id: number | null;
+  product_name: string | null;
+  product_barcode: string | null;
+  invoice_number: string | null;
+  sale_date: string | null;
+  branch_id?: string | null;
+  branch_name?: string | null;
+  customer_name: string | null;
+  quantity: number;
+  unit_price: number;
+  subtotal: number;
+  status: string | null;
+};
+
 export const posAPI = {
   pullCatalog: (branchId?: string | null, params?: { products_page?: number; products_per_page?: number; customers_limit?: number; price_defining_options_version?: number }) => (
     get<PosCatalog>('/sync/pos-data', { ...(branchId ? { branch_id: branchId } : {}), products_per_page: 300, customers_limit: 500, ...params, price_defining_options_version: 1 })
@@ -35,6 +52,7 @@ export const posAPI = {
   createSale: (data: SalePayload) => post<Sale>('/pos/sales', data),
   settleSale: (id: number, data: Record<string, unknown>) => post<Sale>(`/pos/sales/${id}/settle`, data),
   getSales: (params?: Record<string, unknown>) => get<Sale[]>('/pos/sales', params),
+  soldItems: (params?: Record<string, unknown>) => get<SoldSaleItemRow[]>('/pos/sales/sold-items', params),
   getSale: (id: number) => get<Sale>(`/pos/sales/${id}`),
   timeline: (id: number) => get<{ sale_id?: number; invoice_number?: string | null; events?: Record<string, unknown>[] }>(`/pos/sales/${id}/timeline`),
   refundSale: (

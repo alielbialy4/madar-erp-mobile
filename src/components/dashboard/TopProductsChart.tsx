@@ -6,6 +6,7 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { flexRow, textStart } from '@/constants/layout';
 import { Text } from '@/components/ui/AppText';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { numberText } from '@/utils/format';
 import { DashboardSection } from './DashboardSection';
 
@@ -21,6 +22,7 @@ type Props = {
 
 export function TopProductsChart({ products }: Props) {
   const c = useColors();
+  const { t } = useBranchSettingsLocale();
   const slice = products.slice(0, 8);
 
   const maxValue = useMemo(
@@ -31,8 +33,8 @@ export function TopProductsChart({ products }: Props) {
 
   return (
     <DashboardSection
-      title="أفضل المنتجات"
-      hint="حسب الكمية المباعة"
+      title={t('أفضل المنتجات', 'Top Products')}
+      hint={t('حسب الكمية المباعة', 'By quantity sold')}
       icon="star"
       iconTone="success"
       badge={`${slice.length}`}
@@ -43,8 +45,8 @@ export function TopProductsChart({ products }: Props) {
       >
         {slice.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد مبيعات منتجات بعد</Text>
-            <Text style={[styles.emptyHint, { color: c.textMuted }]}>ستظهر البيانات عند تسجيل مبيعات.</Text>
+            <Text style={[styles.emptyTitle, { color: c.text }]} translate={false}>{t('لا توجد مبيعات منتجات بعد', 'No product sales yet')}</Text>
+            <Text style={[styles.emptyHint, { color: c.textMuted }]} translate={false}>{t('ستظهر البيانات عند تسجيل مبيعات.', 'Data will appear once sales are recorded.')}</Text>
           </View>
         ) : (
           <View style={styles.list}>

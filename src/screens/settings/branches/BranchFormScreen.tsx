@@ -12,6 +12,7 @@ import { AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { hasPermission } from '@/utils/permissions';
 import { extractArray, extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -186,6 +187,7 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
         await branchesManageAPI.create(payload);
       }
       await loadBranches();
+      emitDomainInvalidation('branches', 'vaults', 'inventory');
       setInitialJson(JSON.stringify(form));
       allowNextNavigation();
       toast.success(isEdit ? 'تم تحديث بيانات الفرع' : 'تم إنشاء الفرع بنجاح');
@@ -211,6 +213,7 @@ export function BranchFormScreen({ route, navigation }: { route: any; navigation
     try {
       await branchesManageAPI.delete(id);
       await loadBranches();
+      emitDomainInvalidation('branches', 'vaults', 'inventory');
       toast.success('تم حذف الفرع');
       void hapticSuccess();
       navigation.navigate('BranchesList');

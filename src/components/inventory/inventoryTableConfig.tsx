@@ -117,15 +117,23 @@ export function getInventoryTableConfig(surface: InventoryListSurface): Inventor
         mapRow: (row) => {
           const status = String(row.status ?? '');
           const qty = Number(row.quantity ?? 0);
+          const tracks = row.track_inventory !== false;
+          const isOut =
+            status === 'out' ||
+            status === 'out_of_stock' ||
+            (tracks && qty <= 0 && status !== 'low' && status !== 'low_stock');
+          const isLow = status === 'low' || status === 'low_stock';
           return {
             product: asText(row.name ?? row.product_name, '—'),
             barcode: asText(row.barcode, '—'),
             warehouse: asText(row.warehouse_name, '—'),
             qty: numberText(qty),
-            status: (
+            status: !tracks ? (
+              <AppBadge label="غير مخزني" tone="info" />
+            ) : (
               <AppBadge
-                label={status === 'out' ? 'نفد' : status === 'low' ? 'منخفض' : 'متوفر'}
-                tone={status === 'out' ? 'danger' : status === 'low' ? 'warning' : 'success'}
+                label={isOut ? 'نفد' : isLow ? 'منخفض' : 'متوفر'}
+                tone={isOut ? 'danger' : isLow ? 'warning' : 'success'}
               />
             ),
           };

@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { budgetsAPI, type Budget, type BudgetScope, type BudgetStatus } from '@/api/budgets';
 import { ListScreenLayout } from '@/components/layout';
 import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
@@ -7,6 +9,10 @@ import { AppButton, AppInput, AppSelect, AppSwipeRow } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { FinancialRow } from '@/components/madar';
 import type { SelectOption } from '@/components/ui/AppSelect';
+import { flexRow } from '@/constants/layout';
+import { spacing } from '@/constants/spacing';
+import { useColors } from '@/hooks/useColors';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { extractArray } from '@/utils/data';
@@ -31,6 +37,8 @@ const statusLabel = (status: BudgetStatus) => ({ draft: 'مسودة', active: '�
 const statusTone = (status: BudgetStatus): 'default' | 'success' | 'warning' => status === 'active' ? 'success' : status === 'closed' ? 'default' : 'warning';
 
 export function BudgetsScreen({ navigation }: { navigation: any }) {
+  const c = useColors();
+  const isFocused = useIsFocused();
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -86,8 +94,26 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
     }
   }, [branchId, canView, scope, search, status, year]);
 
+  const didMountRef = useRef(false);
+
   useEffect(() => {
     void load(1);
+  }, [load]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    if (isFocused) {
+      void load(1, false, true);
+    }
+  }, [isFocused, load]);
+
+  useEffect(() => {
+    return subscribeDomainInvalidation(['budgets'], () => {
+      void load(1, false, true);
+    });
   }, [load]);
 
   const clearFilters = () => {
@@ -186,15 +212,68 @@ export function BudgetsScreen({ navigation }: { navigation: any }) {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => {
           const card = (
-            <FinancialRow
-              primary={item.name}
-              secondary={`${item.year} · ${item.scope === 'company' ? 'الشركة' : item.branch?.name || 'فرع'}`}
-              meta={item.notes || undefined}
-              amount={Number(item.annual_total ?? 0)}
-              currency="ج.م"
-              status={<AppBadge label={statusLabel(item.status)} tone={statusTone(item.status)} />}
-              onPress={() => navigation.navigate('BudgetForm', { id: item.id })}
-            />
+            <View style={{ backgroundColor: c.surface }}>
+              <FinancialRow
+                primary={item.name}
+                secondary={`${item.year} · ${item.scope === 'company' ? 'الشركة' : item.branch?.name || 'فرع'}`}
+                meta={item.notes || undefined}
+                amount={Number(item.annual_total ?? 0)}
+                currency="ج.م"
+                status={<AppBadge label={statusLabel(item.status)} tone={statusTone(item.status)} />}
+                onPress={() => navigation.navigate('BudgetForm', { id: item.id })}
+              />
+              {canManage ? (
+                <View
+                  style={{
+                    ...flexRow,
+                    flexWrap: 'wrap',
+                    gap: spacing.xs,
+                    paddingHorizontal: spacing.md,
+                    paddingBottom: spacing.sm,
+                  }}
+                >
+                  {item.status !== 'active' ? (
+                    <AppButton
+                      title="تفعيل"
+                      variant="primary"
+                      size="sm"
+                      disabled={busy}
+                      onPress={() => setPending({ type: 'activate', budget: item })}
+                    />
+                  ) : (
+                    <AppButton
+                      title="إغلاق"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onPress={() => setPending({ type: 'close', budget: item })}
+                    />
+                  )}
+                  <AppButton
+                    title="تعديل"
+                    variant="outline"
+                    size="sm"
+                    onPress={() => navigation.navigate('BudgetForm', { id: item.id })}
+                  />
+                  <AppButton
+                    title="نسخ"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onPress={() => void cloneBudget(item)}
+                  />
+                  {item.status !== 'active' ? (
+                    <AppButton
+                      title="حذف"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onPress={() => setPending({ type: 'delete', budget: item })}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
           );
           if (!canManage) return card;
           return (

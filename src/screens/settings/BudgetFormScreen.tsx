@@ -14,6 +14,7 @@ import { useColors } from '@/hooks/useColors';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { hasPermission } from '@/utils/permissions';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { BUDGET_MONTHS, budgetGridToLines, budgetGridTotal, linesToBudgetGrid, type BudgetGridRow } from '@/utils/budgets';
 
 const monthLabels = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -21,6 +22,7 @@ const monthOptions: SelectOption[] = BUDGET_MONTHS.map((month) => ({ label: mont
 const scopeOptions: SelectOption[] = [{ label: 'الشركة', value: 'company' }, { label: 'فرع', value: 'branch' }];
 const sectionOptions: SelectOption[] = [{ label: 'العمالة', value: 'labor' }, { label: 'المصروفات التشغيلية', value: 'opex' }];
 const sectionLabel: Record<BudgetSection, string> = { revenue: 'الإيرادات', cogs: 'تكلفة المبيعات', labor: 'العمالة', opex: 'المصروفات التشغيلية' };
+const statusLabel: Record<'draft' | 'active' | 'closed', string> = { draft: 'مسودة', active: 'نشط', closed: 'مغلق' };
 
 type FormState = { name: string; year: string; scope: BudgetScope; branchId: string; notes: string };
 const emptyForm = (): FormState => ({ name: '', year: String(new Date().getFullYear()), scope: 'company', branchId: '', notes: '' });
@@ -41,6 +43,7 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleteVisible, setDeleteVisible] = useState(false);
+  const [pendingStatusAction, setPendingStatusAction] = useState<'activate' | 'close' | null>(null);
 
   const branchOptions = useMemo<SelectOption[]>(() => branches.map((branch) => ({ label: branch.name, value: String(branch.id) })), [branches]);
   const editable = canManage && budget?.status !== 'closed';
@@ -95,6 +98,7 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
         const updated = await budgetsAPI.update(budget.id, { name: form.name.trim(), notes: form.notes.trim() || null });
         const lines = await budgetsAPI.updateLines(budget.id, budgetGridToLines(grid));
         hydrate(extractData<Budget>(lines) ?? extractData<Budget>(updated) ?? budget);
+        emitDomainInvalidation('budgets');
         toast.success('تم حفظ الموازنة وخطوطها');
       } else {
         const created = await budgetsAPI.create({
@@ -112,6 +116,7 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
         } else {
           hydrate(row);
         }
+        emitDomainInvalidation('budgets');
         toast.success('تم إنشاء الموازنة');
         navigation.replace('BudgetForm', { id: row.id });
       }
@@ -136,12 +141,36 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
       const row = extractData<Budget>(response);
       if (!row) throw new Error('لم يعِد الخادم بيانات الموازنة.');
       if (action === 'clone') {
+        emitDomainInvalidation('budgets');
         toast.success('تم نسخ الموازنة للسنة التالية');
         navigation.push('BudgetForm', { id: row.id });
       } else {
         hydrate(row);
+        emitDomainInvalidation('budgets');
         toast.success(action === 'seed' ? 'تمت تعبئة الخطوط من بيانات السنة السابقة' : 'تمت مزامنة تصنيفات المصروفات');
       }
+    } catch (err) {
+      const message = normalizeApiError(err).message;
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runStatusAction = async () => {
+    if (!budget || !canManage || !pendingStatusAction) return;
+    setBusy(true);
+    try {
+      const response =
+        pendingStatusAction === 'activate'
+          ? await budgetsAPI.activate(budget.id)
+          : await budgetsAPI.close(budget.id);
+      const row = extractData<Budget>(response);
+      if (row) hydrate(row);
+      emitDomainInvalidation('budgets');
+      toast.success(pendingStatusAction === 'activate' ? 'تم تفعيل الموازنة' : 'تم إغلاق الموازنة');
+      setPendingStatusAction(null);
     } catch (err) {
       const message = normalizeApiError(err).message;
       setError(message);
@@ -156,6 +185,7 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
     setBusy(true);
     try {
       await budgetsAPI.remove(budget.id);
+      emitDomainInvalidation('budgets');
       toast.success('تم حذف الموازنة');
       navigation.navigate('Budgets');
     } catch (err) {
@@ -188,10 +218,15 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
       onDelete={canManage && budget && budget.status !== 'active' ? () => setDeleteVisible(true) : undefined}
       deleteLabel="حذف"
       heroTitle={budget?.name || form.name || 'موازنة'}
-      heroSubtitle={budget ? `${budget.year} • ${budget.scope === 'company' ? 'الشركة' : budget.branch?.name || 'فرع'}` : 'إعداد موازنة سنوية'}
+      heroSubtitle={budget ? `${budget.year} • ${budget.scope === 'company' ? 'الشركة' : budget.branch?.name || 'فرع'} • ${statusLabel[budget.status]}` : 'إعداد موازنة سنوية'}
       heroAmount={budget ? `الإجمالي: ${Number(budget.annual_total ?? revenue + expenses).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined}
       actions={budget && canManage ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {budget.status !== 'active' ? (
+            <AppButton title="تفعيل الموازنة" variant="primary" size="sm" loading={busy} onPress={() => setPendingStatusAction('activate')} />
+          ) : (
+            <AppButton title="إغلاق الموازنة" variant="outline" size="sm" loading={busy} onPress={() => setPendingStatusAction('close')} />
+          )}
           {budget.status !== 'closed' ? <AppButton title="تعبئة من الفعلي" variant="outline" size="sm" loading={busy} onPress={() => void runAction('seed')} /> : null}
           {budget.status !== 'closed' ? <AppButton title="مزامنة التصنيفات" variant="outline" size="sm" loading={busy} onPress={() => void runAction('sync')} /> : null}
           <AppButton title="نسخ للسنة التالية" variant="outline" size="sm" loading={busy} onPress={() => void runAction('clone')} />
@@ -226,6 +261,20 @@ export function BudgetFormScreen({ navigation, route }: { navigation: any; route
         </>
       ) : null}
       <ConfirmDialog visible={deleteVisible} title="حذف الموازنة" message="لا يمكن التراجع عن الحذف." confirmLabel="حذف" loading={busy} onCancel={() => setDeleteVisible(false)} onConfirm={() => void remove()} />
+      <ConfirmDialog
+        visible={Boolean(pendingStatusAction)}
+        title={pendingStatusAction === 'activate' ? 'تفعيل الموازنة' : 'إغلاق الموازنة'}
+        message={
+          pendingStatusAction === 'activate'
+            ? 'سيتم اعتماد هذه الموازنة للاستخدام التشغيلي.'
+            : 'سيتم منع تعديل خطوط هذه الموازنة بعد الإغلاق.'
+        }
+        confirmLabel="تأكيد"
+        variant="primary"
+        loading={busy}
+        onCancel={() => setPendingStatusAction(null)}
+        onConfirm={() => void runStatusAction()}
+      />
     </FormScreenLayout>
   );
 }

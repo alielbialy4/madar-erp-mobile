@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { hrAPI, type PayrollRun } from '@/api/hr';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppBanner, useToast } from '@/components/feedback';
@@ -27,6 +28,8 @@ const statusTone = (status: string): 'success' | 'warning' | 'info' | 'danger' |
 };
 
 export function PayrollRunsScreen({ navigation }: { navigation: any }) {
+  const isFocused = useIsFocused();
+  const didMountRef = useRef(false);
   const toast = useToast();
   const user = useAuthStore((state) => state.user);
   const branches = useBranchStore((state) => state.branches);
@@ -88,6 +91,16 @@ export function PayrollRunsScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    if (isFocused) {
+      void load(true);
+    }
+  }, [isFocused, load]);
 
   const generate = async () => {
     const branchForRun = isBranchView ? String(activeBranch?.id ?? '') : generateBranchId;

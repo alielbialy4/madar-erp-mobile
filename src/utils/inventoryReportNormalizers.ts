@@ -49,20 +49,57 @@ function normalizeComparison(payload: Record<string, unknown>, previous: TabbedR
   return previous?.comparison ?? null;
 }
 
+const RAW_ROLE_LABELS_AR: Record<string, string> = {
+  raw_material: 'خامات',
+  packaging_material: 'مواد تغليف',
+  semi_finished: 'نصف مُصنّع',
+  sellable_product: 'منتجات للبيع',
+  service: 'خدمات',
+};
+
 export function normalizeRawMaterialsReport(payload: unknown, tab: string, previous?: TabbedReportData | null): TabbedReportData {
   const root = unwrapPayload(payload);
+  const rawSummary = (root.summary ?? {}) as Record<string, unknown>;
+  const prevSummary = previous?.summary ?? {};
+  const rows = Array.isArray(root.rows) ? root.rows : (previous?.rows ?? []);
+  const byRoleRaw = Array.isArray(root.by_role) ? root.by_role : (previous?.by_role ?? []);
+  const byRole = byRoleRaw.map((entry) => {
+    const rec = (entry ?? {}) as Record<string, unknown>;
+    const rawRole = String(rec.role ?? rec.product_role ?? '');
+    return {
+      ...rec,
+      role: RAW_ROLE_LABELS_AR[rawRole] ?? (rawRole || 'غير مصنف'),
+      total_value: Number(rec.total_value ?? rec.stock_value ?? 0),
+    };
+  });
+
+  const normalizedSummary: Record<string, unknown> = {
+    ...prevSummary,
+    ...rawSummary,
+    item_count: Number(rawSummary.item_count ?? rawSummary.product_count ?? prevSummary.item_count ?? rows.length),
+    total_qty: Number(rawSummary.total_qty ?? rawSummary.total_stock_quantity ?? prevSummary.total_qty ?? 0),
+    total_value: Number(rawSummary.total_value ?? rawSummary.total_stock_value ?? prevSummary.total_value ?? 0),
+    low_count: Number(rawSummary.low_count ?? rawSummary.low_product_count ?? prevSummary.low_count ?? 0),
+    total_deficit_qty: Number(rawSummary.total_deficit_qty ?? rawSummary.total_shortfall ?? prevSummary.total_deficit_qty ?? 0),
+    expired_count: Number(rawSummary.expired_count ?? prevSummary.expired_count ?? 0),
+    near_expiry_count: Number(rawSummary.near_expiry_count ?? rawSummary.expiring_soon_count ?? prevSummary.near_expiry_count ?? 0),
+    total_purchased_qty: Number(rawSummary.total_purchased_qty ?? rawSummary.purchased_qty ?? prevSummary.total_purchased_qty ?? 0),
+    total_cost: Number(rawSummary.total_cost ?? prevSummary.total_cost ?? 0),
+    supplier_count: Number(rawSummary.supplier_count ?? prevSummary.supplier_count ?? 0),
+  };
+
   return {
     meta: {
       tab: root.meta && typeof root.meta === 'object' ? (root.meta as Record<string, unknown>).tab ?? tab : tab,
       from_date: (root.meta as Record<string, unknown> | undefined)?.from_date ?? previous?.meta.from_date ?? null,
       to_date: (root.meta as Record<string, unknown> | undefined)?.to_date ?? previous?.meta.to_date ?? null,
     },
-    summary: (root.summary as Record<string, unknown>) ?? previous?.summary ?? {},
+    summary: normalizedSummary,
     comparison: normalizeComparison(root, previous),
-    by_role: Array.isArray(root.by_role) ? root.by_role : (previous?.by_role ?? []),
+    by_role: byRole,
     by_supplier: Array.isArray(root.by_supplier) ? root.by_supplier : (previous?.by_supplier ?? []),
     daily: Array.isArray(root.daily) ? root.daily : (previous?.daily ?? []),
-    rows: Array.isArray(root.rows) ? root.rows : (previous?.rows ?? []),
+    rows,
     pagination: normalizePagination(root, previous?.pagination),
   };
 }

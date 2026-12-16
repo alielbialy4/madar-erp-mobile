@@ -18,6 +18,9 @@ assert.match(posRegisters, /\/multi-register\/readiness/);
 assert.match(posRegisters, /\/multi-register\/transitions/);
 assert.match(posRegisters, /\/multi-register\/transition/);
 assert.match(posRegisters, /to_mode:/);
+assert.match(posRegisters, /getMultiRegisterReadiness:[\s\S]*?branchHeaders\(branchId\)/);
+assert.match(posRegisters, /getMultiRegisterTransitions:[\s\S]*?branchHeaders\(branchId\)/);
+assert.match(posRegisters, /transitionMultiRegisterMode:[\s\S]*?branchHeaders\(branchId\)/);
 assert.doesNotMatch(posRegisters, /target_mode:/);
 
 console.log('multiRegisterUpgrade.contract.spec.ts: OK');

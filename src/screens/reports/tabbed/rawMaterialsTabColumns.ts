@@ -1,15 +1,18 @@
 import type { ReportColumnDef } from './ReportTableSection';
 import { barcodeMeta, moneyMeta, numMeta, textMeta } from '@/utils/reportCells';
+import { localizeReportBadge, unitLabel } from '@/utils/reportNormalizers';
 
 export type RawMaterialsTab = 'stock' | 'low' | 'expiry' | 'purchases';
 
 const dash = (v: unknown) => textMeta(v);
+const badgeCell = (v: unknown) => textMeta(localizeReportBadge(v));
+const unitCell = (v: unknown) => textMeta(unitLabel(v));
 
 export function rawMaterialsColumns(tab: RawMaterialsTab): ReportColumnDef[] {
   if (tab === 'expiry') {
     return [
       { key: 'name', label: 'الخامة' },
-      { key: 'product_role', label: 'النوع', render: dash },
+      { key: 'product_role', label: 'النوع', render: badgeCell },
       { key: 'batch_number', label: 'الدفعة', render: dash },
       { key: 'expiry_date', label: 'الانتهاء', render: dash },
       { key: 'stock_quantity', label: 'الرصيد', align: 'end', render: (v) => numMeta(v) },
@@ -18,7 +21,7 @@ export function rawMaterialsColumns(tab: RawMaterialsTab): ReportColumnDef[] {
   if (tab === 'purchases') {
     return [
       { key: 'raw_material', label: 'الخامة' },
-      { key: 'product_role', label: 'النوع', render: dash },
+      { key: 'product_role', label: 'النوع', render: badgeCell },
       { key: 'supplier', label: 'المورد', render: dash },
       { key: 'purchased_qty', label: 'الكمية المشتراة', align: 'end', render: (v) => numMeta(v) },
       { key: 'total_cost', label: 'إجمالي التكلفة', align: 'end', render: (v) => moneyMeta(v) },
@@ -36,8 +39,8 @@ export function rawMaterialsColumns(tab: RawMaterialsTab): ReportColumnDef[] {
   return [
     { key: 'name', label: 'الخامة' },
     { key: 'barcode', label: 'الباركود', render: (v) => barcodeMeta(v) },
-    { key: 'product_role', label: 'النوع', render: dash },
-    { key: 'unit', label: 'الوحدة', render: dash },
+    { key: 'product_role', label: 'النوع', render: badgeCell },
+    { key: 'unit', label: 'الوحدة', render: unitCell },
     { key: 'stock_quantity', label: 'الرصيد', align: 'end', render: (v) => numMeta(v) },
     { key: 'min_stock_alert', label: 'حد التنبيه', align: 'end', render: (v) => numMeta(v) },
     { key: 'stock_value', label: 'القيمة', align: 'end', render: (v) => moneyMeta(v) },

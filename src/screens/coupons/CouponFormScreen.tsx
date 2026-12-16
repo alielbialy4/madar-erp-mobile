@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { couponsAPI } from '@/api/coupons';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
@@ -16,6 +16,14 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
   const id = route.params?.id as string | undefined;
   const user = useAuthStore((s) => s.user);
   const branch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const branchOptions = useMemo(
+    () => [
+      { label: 'كل الفروع', value: '' },
+      ...branches.map((b) => ({ label: b.name, value: String(b.id) })),
+    ],
+    [branches],
+  );
   const canManage = hasPermission(user, ['manage_coupons', 'manage_settings']);
   const toast = useToast();
 
@@ -153,7 +161,7 @@ export function CouponFormScreen({ route, navigation }: { route: any; navigation
         />
         <AppDatePicker label="يبدأ في" value={startsAt} onChange={setStartsAt} disabled={!canManage} />
         <AppDatePicker label="ينتهي في" value={expiresAt} onChange={setExpiresAt} disabled={!canManage} />
-        <AppInput label="معرف الفرع (فارغ = الكل)" value={branchId} onChangeText={setBranchId} editable={canManage} />
+        <AppSelect label="الفرع" value={branchId} options={branchOptions} onChange={setBranchId} />
         <AppSelect label="نشط" value={isActive} options={[{ label: 'نعم', value: '1' }, { label: 'لا', value: '0' }]} onChange={setIsActive} />
       </FormSection>
       <FormSection title="تقارير" icon="assessment">

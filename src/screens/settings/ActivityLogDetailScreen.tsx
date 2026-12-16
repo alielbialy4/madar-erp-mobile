@@ -8,6 +8,7 @@ import { MadarSection, MadarSurface } from '@/components/madar';
 import { AppErrorState, AppLoadingState } from '@/components/feedback';
 import { extractData } from '@/utils/data';
 import { dateText } from '@/utils/format';
+import { getActivityActionLabel, getActivityLogDescription, getActivityModelLabel } from '@/utils/activityLogLabels';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
@@ -38,11 +39,11 @@ export function ActivityLogDetailScreen({ route, navigation }: { route: any; nav
         <ScrollView contentContainerStyle={{ gap: spacing.md }}>
           <MadarSection title="التفاصيل">
             <MadarSurface padded={false}>
-              <AppListItem title="الإجراء" subtitle={String(log.action ?? '—')} />
-              <AppListItem title="النموذج" subtitle={String(log.model_type ?? '—')} />
+              <AppListItem title="الإجراء" subtitle={getActivityActionLabel(log.action)} />
+              <AppListItem title="النموذج" subtitle={getActivityModelLabel(log.model_type)} />
               <AppListItem title="المستخدم" subtitle={String((log.user as Record<string, unknown>)?.name ?? log.user_name ?? '—')} />
               <AppListItem title="التاريخ" subtitle={dateText(String(log.created_at ?? ''))} />
-              <AppListItem title="الوصف" subtitle={String(log.description ?? '—')} />
+              <AppListItem title="الوصف" subtitle={getActivityLogDescription(log)} />
             </MadarSurface>
           </MadarSection>
           {log.properties ? (

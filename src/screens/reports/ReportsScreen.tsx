@@ -124,7 +124,7 @@ export function ReportsScreen({ navigation }: { navigation: Nav }) {
                 ]}
               >
                 <AppText style={[styles.groupChipText, { color: active ? c.onPrimary : c.text }]}>
-                  {group.title} ({groupItems.length})
+                  {`${group.title} (${groupItems.length})`}
                 </AppText>
               </Pressable>
             );

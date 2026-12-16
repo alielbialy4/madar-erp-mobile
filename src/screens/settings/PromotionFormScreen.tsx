@@ -7,6 +7,7 @@ import { AppButton, AppDatePicker, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -145,6 +146,7 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
       };
       if (id) await promotionsAPI.update(id, payload);
       else await promotionsAPI.create(payload);
+      emitDomainInvalidation('marketing');
       toast.success(id ? 'تم تحديث العرض' : 'تم إنشاء العرض');
       void hapticSuccess();
       navigation.goBack();
@@ -163,6 +165,7 @@ export function PromotionFormScreen({ route, navigation }: { route: any; navigat
     setBusy(true);
     try {
       await promotionsAPI.delete(id);
+      emitDomainInvalidation('marketing');
       toast.success('تم حذف العرض');
       void hapticSuccess();
       navigation.goBack();

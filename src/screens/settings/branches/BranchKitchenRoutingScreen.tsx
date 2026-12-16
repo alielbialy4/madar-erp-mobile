@@ -26,6 +26,8 @@ import {
 import { getPrinterProfilesStrict } from '@/services/printing/printerProfiles';
 import { invalidateKitchenRoutingCache } from '@/services/printing/kitchenRoutingResolver';
 import { useBranchPrintSummary } from '@/hooks/useBranchPrintSummary';
+import { useFocusReload } from '@/hooks/useFocusReload';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
 import { flexRow, textStart } from '@/constants/layout';
@@ -85,10 +87,12 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
   const [bulkOpen, setBulkOpen] = useState<'category' | 'product' | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!branchId) return;
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [snap, profiles, map] = await Promise.all([
         kitchenRoutingAPI.branchSnapshot(branchId, {
@@ -104,15 +108,17 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
       setServerMap(map);
       invalidateKitchenRoutingCache(branchId);
     } catch (err) {
-      setError(normalizeApiError(err).message);
+      if (!silent) setError(normalizeApiError(err).message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [branchId, page, search, tab]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusReload(() => load(true), ['kitchen', 'products', 'branches', 'printers']);
 
   useEffect(() => {
     setPage(1);
@@ -184,12 +190,50 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
       const payload = buildPayload();
       if (editing.kind === 'category') {
         await kitchenRoutingAPI.updateCategoryRouting(branchId, editing.row.id, payload);
+        setSnapshot((cur) =>
+          cur
+            ? {
+                ...cur,
+                categories: cur.categories.map((cat) =>
+                  cat.id === editing.row.id
+                    ? {
+                        ...cat,
+                        kitchen_routing_type: payload.routing_type === 'inherit' ? null : payload.routing_type,
+                        kitchen_station_id: payload.kitchen_station_id ?? null,
+                        kitchen_printer_id: payload.kitchen_printer_id ?? null,
+                      }
+                    : cat,
+                ),
+              }
+            : cur,
+        );
       } else {
         await kitchenRoutingAPI.updateProductRouting(branchId, editing.row.id, payload);
+        setSnapshot((cur) =>
+          cur && cur.products
+            ? {
+                ...cur,
+                products: {
+                  ...cur.products,
+                  data: cur.products.data.map((prod) =>
+                    prod.id === editing.row.id
+                      ? {
+                          ...prod,
+                          kitchen_routing_type: payload.routing_type === 'inherit' ? null : payload.routing_type,
+                          kitchen_station_id: payload.kitchen_station_id ?? null,
+                          kitchen_printer_id: payload.kitchen_printer_id ?? null,
+                        }
+                      : prod,
+                  ),
+                },
+              }
+            : cur,
+        );
       }
+      emitDomainInvalidation('kitchen', 'products');
       toast.success('تم حفظ التوجيه');
       closeEdit();
-      void load();
+      await load(true);
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {
@@ -210,13 +254,51 @@ export function BranchKitchenRoutingScreen({ navigation, route }: Props) {
       if (bulkOpen === 'category') {
         await kitchenRoutingAPI.bulkUpdateCategoryRouting(branchId, ids, payload);
         setSelectedCategoryIds([]);
+        setSnapshot((cur) =>
+          cur
+            ? {
+                ...cur,
+                categories: cur.categories.map((cat) =>
+                  ids.includes(cat.id)
+                    ? {
+                        ...cat,
+                        kitchen_routing_type: payload.routing_type === 'inherit' ? null : payload.routing_type,
+                        kitchen_station_id: payload.kitchen_station_id ?? null,
+                        kitchen_printer_id: payload.kitchen_printer_id ?? null,
+                      }
+                    : cat,
+                ),
+              }
+            : cur,
+        );
       } else {
         await kitchenRoutingAPI.bulkUpdateProductRouting(branchId, ids, payload);
         setSelectedProductIds([]);
+        setSnapshot((cur) =>
+          cur && cur.products
+            ? {
+                ...cur,
+                products: {
+                  ...cur.products,
+                  data: cur.products.data.map((prod) =>
+                    ids.includes(prod.id)
+                      ? {
+                          ...prod,
+                          kitchen_routing_type: payload.routing_type === 'inherit' ? null : payload.routing_type,
+                          kitchen_station_id: payload.kitchen_station_id ?? null,
+                          kitchen_printer_id: payload.kitchen_printer_id ?? null,
+                        }
+                      : prod,
+                  ),
+                },
+              }
+            : cur,
+        );
       }
+      emitDomainInvalidation('kitchen', 'products');
       toast.success(`تم تحديث ${ids.length} عنصر`);
       closeEdit();
-      void load();
+      await load(true);
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {

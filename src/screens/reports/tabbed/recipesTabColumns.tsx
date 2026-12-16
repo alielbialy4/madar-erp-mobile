@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import type { ReportColumnDef } from './ReportTableSection';
 import { AppBadge, AppText } from '@/components/ui';
 import { barcodeMeta, countMeta, moneyMeta, numMeta, pctMeta, textMeta } from '@/utils/reportCells';
+import { unitLabel } from '@/utils/reportNormalizers';
 import { flexRow, textLtr } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
 import { useColors } from '@/hooks/useColors';
@@ -10,6 +11,7 @@ import { useColors } from '@/hooks/useColors';
 export type RecipesTab = 'consumption' | 'cost' | 'missing' | 'negative' | 'variance' | 'finished_goods';
 
 const dash = (v: unknown) => textMeta(v);
+const unitCell = (v: unknown) => textMeta(unitLabel(v));
 
 function VarianceCell({ value }: { value: unknown }) {
   const c = useColors();
@@ -37,7 +39,7 @@ export function recipesColumns(tab: RecipesTab): ReportColumnDef[] {
   if (tab === 'consumption') {
     return [
       { key: 'ingredient', label: 'المكوّن' },
-      { key: 'unit', label: 'الوحدة', render: dash },
+      { key: 'unit', label: 'الوحدة', render: unitCell },
       { key: 'warehouse_name', label: 'المستودع', render: dash },
       { key: 'consumed_qty', label: 'الكمية المستهلكة', align: 'end', render: (v) => numMeta(v) },
       { key: 'cost', label: 'التكلفة', align: 'end', render: (v) => moneyMeta(v) },
@@ -62,7 +64,7 @@ export function recipesColumns(tab: RecipesTab): ReportColumnDef[] {
   if (tab === 'negative') {
     return [
       { key: 'ingredient', label: 'المكوّن' },
-      { key: 'unit', label: 'الوحدة', render: dash },
+      { key: 'unit', label: 'الوحدة', render: unitCell },
       { key: 'stock_quantity', label: 'الرصيد', align: 'end', render: (v) => numMeta(v) },
       { key: 'used_by_products', label: 'مستخدم في', align: 'end', render: (v) => countMeta(v) },
     ];
@@ -71,14 +73,14 @@ export function recipesColumns(tab: RecipesTab): ReportColumnDef[] {
     return [
       { key: 'product', label: 'المنتج' },
       { key: 'ingredient', label: 'المكوّن' },
-      { key: 'unit', label: 'الوحدة', render: dash },
+      { key: 'unit', label: 'الوحدة', render: unitCell },
       { key: 'consumed_qty', label: 'الكمية المستهلكة', align: 'end', render: (v) => numMeta(v) },
       { key: 'cost', label: 'التكلفة', align: 'end', render: (v) => moneyMeta(v) },
     ];
   }
   return [
     { key: 'ingredient', label: 'المكوّن' },
-    { key: 'unit', label: 'الوحدة', render: dash },
+    { key: 'unit', label: 'الوحدة', render: unitCell },
     { key: 'expected_qty', label: 'المتوقع', align: 'end', render: (v) => numMeta(v) },
     { key: 'actual_qty', label: 'الفعلي', align: 'end', render: (v) => numMeta(v) },
     { key: 'variance_qty', label: 'الفرق', align: 'end', render: (v) => <VarianceCell value={v} /> },
@@ -98,13 +100,13 @@ export function recipesKpis(tab: RecipesTab) {
     return [
       { key: 'product_count', label: 'عدد المنتجات', format: 'number' as const },
       { key: 'avg_margin_pct', label: 'متوسط الهامش', format: 'percent' as const },
-      { key: 'total_recipe_cost', label: 'إجمالي تكلفة الوصفات', format: 'money' as const, tone: 'primary' as const },
+      { key: 'avg_recipe_cost', label: 'متوسط تكلفة الوصفات', format: 'money' as const, tone: 'primary' as const },
     ];
   }
   if (tab === 'variance') {
     return [
       { key: 'ingredient_count', label: 'عدد المكوّنات', format: 'number' as const },
-      { key: 'total_variance_qty', label: 'إجمالي الفرق', format: 'number' as const, tone: 'warning' as const },
+      { key: 'total_abs_variance_qty', label: 'إجمالي الفرق', format: 'number' as const, tone: 'warning' as const },
     ];
   }
   if (tab === 'finished_goods') {

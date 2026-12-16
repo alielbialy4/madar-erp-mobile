@@ -22,6 +22,8 @@ import {
 } from '@/services/printing/branchPrintBinding';
 import { getPrinterProfilesStrict } from '@/services/printing/printerProfiles';
 import { useAuthStore } from '@/store/authStore';
+import { useFocusReload } from '@/hooks/useFocusReload';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { hasPermission } from '@/utils/permissions';
 import { normalizeApiError } from '@/utils/errors';
 import { spacing } from '@/constants/spacing';
@@ -63,10 +65,12 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
   const [draft, setDraft] = useState<KitchenPrinterPayload | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!branchId) return;
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [list, profiles, map] = await Promise.all([
         kitchenPrintersAPI.list(branchId),
@@ -77,15 +81,17 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
       setLocalProfiles(profiles.filter((p) => p.role === 'kitchen' || p.role === 'bar'));
       setServerMap(map);
     } catch (err) {
-      setError(normalizeApiError(err).message);
+      if (!silent) setError(normalizeApiError(err).message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [branchId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusReload(() => load(true), ['kitchen', 'printers']);
 
   const localOptions = useMemo<SelectOption[]>(
     () => [
@@ -160,8 +166,9 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
         await kitchenPrintersAPI.create(payload);
         toast.success('تم إضافة طابعة المطبخ');
       }
+      emitDomainInvalidation('kitchen', 'printers');
       cancelEdit();
-      await load();
+      await load(true);
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {
@@ -174,9 +181,10 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
     setSaving(true);
     try {
       await kitchenPrintersAPI.remove(printer.id);
+      emitDomainInvalidation('kitchen', 'printers');
       toast.success('تم حذف الطابعة');
       if (editingId === printer.id) cancelEdit();
-      await load();
+      await load(true);
     } catch (err) {
       toast.error(normalizeApiError(err).message);
     } finally {
@@ -187,6 +195,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
   const onMapLocal = async (serverPrinterId: string, localId: string) => {
     await mapServerPrinterToLocal(branchId, serverPrinterId, localId || null);
     setServerMap(await getServerPrinterMap(branchId));
+    emitDomainInvalidation('kitchen', 'printers');
     toast.success('تم ربط الطابعة بالجهاز');
   };
 
@@ -216,7 +225,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
       hero={{
         eyebrow: 'الفرع',
         title: 'طابعات المطبخ',
-        subtitle: 'مثل قسم طابعات المطبخ في إعدادات الفرع على الويب',
+        subtitle: 'إعدادات طابعات المطبخ لهذا الفرع',
         compact: true,
       }}
     >
@@ -225,7 +234,7 @@ export function BranchKitchenPrintersScreen({ navigation, route }: Props) {
 
         <AppInlineAlert
           tone="info"
-          message="كل طابعة مطبخ على السيرفر تحتاج ربطاً بملف IP (أو بلوتوث) على هذا الجهاز — مثل الفرونت لكن عبر server map بدل اسم ويندوز."
+          message="كل طابعة مطبخ تتطلب ربطها بعنوان IP أو ملف بلوتوث على هذا الجهاز لإرسال أوامر التحضير إليها مباشرة."
         />
         {printers.some((p) => p.is_active && !serverMap[p.id]) ? (
           <AppInlineAlert

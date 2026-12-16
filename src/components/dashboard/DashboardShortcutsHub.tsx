@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useColors } from '@/hooks/useColors';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { flexRow, textStart } from '@/constants/layout';
 import { spacing, radius } from '@/constants/spacing';
 import { fonts } from '@/constants/fonts';
@@ -34,6 +35,7 @@ type Props = {
  */
 export function DashboardShortcutsHub({ navigation }: Props) {
   const c = useColors();
+  const { t: tr } = useBranchSettingsLocale();
   const { width } = useWindowDimensions();
   const columns = shortcutColumns(width);
   const user = useAuthStore((s) => s.user);
@@ -65,11 +67,11 @@ export function DashboardShortcutsHub({ navigation }: Props) {
     <View style={styles.section}>
       <View style={[styles.topRow, flexRow]}>
         <View style={styles.titleBlock}>
-          <Text style={[styles.eyebrow, { color: c.primary }]}>الوصول السريع</Text>
-          <Text style={[styles.title, { color: c.text }]}>وحدات النظام</Text>
+          <Text style={[styles.eyebrow, { color: c.primary }]} translate={false}>{tr('الوصول السريع', 'Quick Access')}</Text>
+          <Text style={[styles.title, { color: c.text }]} translate={false}>{tr('وحدات النظام', 'System Modules')}</Text>
         </View>
         <View style={styles.searchWrap}>
-          <AppSearchField compact value={query} onChangeText={setQuery} placeholder="ابحث في الوحدات..." />
+          <AppSearchField compact value={query} onChangeText={setQuery} placeholder={tr('ابحث في الوحدات...', 'Search modules...')} />
         </View>
       </View>
 
@@ -85,8 +87,8 @@ export function DashboardShortcutsHub({ navigation }: Props) {
               },
             ]}
           >
-            <Text style={[styles.filterPillText, { color: selectedGroupId === 'all' ? c.onPrimary : c.text }]}>
-              الكل
+            <Text style={[styles.filterPillText, { color: selectedGroupId === 'all' ? c.onPrimary : c.text }]} translate={false}>
+              {tr('الكل', 'All')}
             </Text>
           </Pressable>
           {groups.map((g) => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { AppScreen } from '@/components/layout';
@@ -122,6 +122,7 @@ export function InventoryListShell<T extends Record<string, unknown>>({
   );
 
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<T>(loader, listParams);
+  const mountedFocusRef = useRef(false);
 
   useEffect(() => {
     onItemsChange?.(items);
@@ -129,6 +130,10 @@ export function InventoryListShell<T extends Record<string, unknown>>({
 
   useFocusEffect(
     useCallback(() => {
+      if (!mountedFocusRef.current) {
+        mountedFocusRef.current = true;
+        return;
+      }
       void refresh();
     }, [refresh]),
   );

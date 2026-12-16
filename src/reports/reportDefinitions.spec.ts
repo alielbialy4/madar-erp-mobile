@@ -23,4 +23,52 @@ assert.equal(
   'مفعّل',
 );
 
+// Cycle 25 report definitions & normalizers regression assertions (OMX-DEF-064..069)
+import { formatRowField, localizeReportBadge, metricValue, unitLabel } from '@/utils/reportNormalizers';
+
+const fmt = {
+  money: (v: unknown) => `${Number(v ?? 0)} ج.م`,
+  number: (v: unknown) => String(Number(v ?? 0)),
+  date: (v?: string | null) => v ?? '—',
+  text: (v: unknown, f = '—') => (v == null || v === '' ? f : String(v)),
+};
+
+const salesByCat = getReportDefinition('sales-by-category')!;
+const catRows = salesByCat.sections[0].extractRows({
+  data: { items: [{ category_name: 'البرجر', qty_sold: 5, gross_revenue: 878.93, net_revenue: 777.5, sale_count: 5 }] },
+});
+assert.equal(catRows.length, 1);
+assert.equal(catRows[0].qty_sold, 5);
+assert.equal(catRows[0].net_revenue, 777.5);
+
+const layawayDef = getReportDefinition('sales-layaway')!;
+assert.equal(metricValue({ portfolio: { total_plans: 1, outstanding_remaining: 50 } }, layawayDef.metrics[0].key), 1);
+assert.equal(metricValue({ portfolio: { total_plans: 1, outstanding_remaining: 50 } }, layawayDef.metrics[2].key), 50);
+assert.equal(layawayDef.sections[0].fields.some((f) => f.key === 'remaining'), true);
+
+const couponsDef = getReportDefinition('marketing-coupons')!;
+assert.equal(couponsDef.sections[0].fields.some((f) => f.key === 'coupon_discount'), true);
+assert.equal(couponsDef.sections[1].fields.some((f) => f.key === 'code'), true);
+assert.equal(couponsDef.sections[1].fields.some((f) => f.key === 'total_coupon_discount'), true);
+
+const movDef = getReportDefinition('inventory-movements')!;
+assert.equal(movDef.sections[0].fields.some((f) => f.key === 'transfers'), true);
+assert.equal(movDef.sections[1].fields.some((f) => f.key === 'from'), true);
+
+const delivDef = getReportDefinition('delivery')!;
+assert.equal(delivDef.sections[1].fields.some((f) => f.key === 'deliveries'), true);
+assert.equal(delivDef.sections[1].fields.some((f) => f.key === 'fees'), true);
+
+const shiftsDef = getReportDefinition('shifts')!;
+assert.equal(shiftsDef.sections[0].fields[0].key, 'user_name');
+
+assert.equal(localizeReportBadge('wallet'), 'محفظة');
+assert.equal(localizeReportBadge('instapay'), 'إنستاباي');
+assert.equal(localizeReportBadge('fixed_discount'), 'خصم ثابت');
+assert.equal(localizeReportBadge('CURRENT'), 'محدّث');
+assert.equal(formatRowField({ is_active: false }, { key: 'is_active', format: 'badge' }, fmt), 'غير نشط');
+assert.equal(unitLabel('kg'), 'كجم');
+assert.equal(unitLabel('liter'), 'لتر');
+assert.equal(unitLabel('piece'), 'قطعة');
+
 console.log('reportDefinitions.spec.ts: OK');

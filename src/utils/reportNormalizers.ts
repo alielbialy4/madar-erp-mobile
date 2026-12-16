@@ -1,4 +1,6 @@
 import { extractArray, extractData, extractPagination } from '@/utils/data';
+import { paymentTypeLabel } from '@/utils/paymentLabels';
+import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 import type { PaginationMeta } from '@/types/api';
 
 export const REPORT_FALLBACK = {
@@ -154,8 +156,153 @@ export function formatRowField(
     case 'date':
       return formatters.date(raw as string | null | undefined);
     case 'badge':
-      return formatters.text(raw, '—');
+      return localizeReportBadge(typeof raw === 'boolean' ? String(raw) : formatters.text(raw, '—'));
     default:
       return formatters.text(raw, REPORT_FALLBACK.unspecified);
   }
+}
+
+const REPORT_BADGE_EXTRA_AR: Record<string, string> = {
+  current: 'حالي',
+  '1_30': '١-٣٠ يوم',
+  '31_60': '٣١-٦٠ يوم',
+  '61_90': '٦١-٩٠ يوم',
+  '90_plus': '+٩٠ يوم',
+  days_1_30: '١-٣٠ يوم',
+  days_31_60: '٣١-٦٠ يوم',
+  days_61_90: '٦١-٩٠ يوم',
+  days_90_plus: '+٩٠ يوم',
+  true: 'نشط',
+  false: 'غير نشط',
+  paid: 'مدفوع',
+  partial: 'مدفوع جزئياً',
+  unpaid: 'غير مدفوع',
+  partially_refunded: 'مرتجع جزئياً',
+  partially_returned: 'مرتجع جزئياً',
+  partially_used: 'مستخدمة جزئياً',
+  used: 'مستخدمة بالكامل',
+  refunded: 'مرتجع',
+  reversed: 'ملغى',
+  adjusted: 'معدّل',
+  open: 'مفتوح',
+  closed: 'مغلق',
+  delivered: 'تم التوصيل',
+  settled: 'تمت التسوية',
+  fixed_discount: 'خصم ثابت',
+  percentage_discount: 'نسبة مئوية',
+  percentage: 'نسبة مئوية',
+  bogo: 'اشترِ واحصل',
+  buy_x_get_y: 'اشترِ واحصل',
+  expired: 'منتهي الصلاحية',
+  near_expiry: 'قريب الانتهاء',
+  valid: 'صالح',
+  unbatched: 'بدون دفعة',
+  raw_material: 'خامة',
+  packaging_material: 'مواد تغليف',
+  semi_finished: 'نصف مُصنّع',
+  sellable_product: 'منتج للبيع',
+  service: 'خدمة',
+  transfer: 'تحويل',
+  adjustment: 'تسوية',
+  addition: 'إضافة مخزنية',
+  subtraction: 'خصم مخزني',
+  damage: 'تلف',
+  theft: 'فقد / عجز',
+  count: 'جرد',
+  other: 'أخرى',
+  sale: 'فاتورة بيع',
+  sale_payment: 'دفع من المحفظة',
+  deposit: 'إيداع',
+  withdrawal: 'سحب',
+  refund: 'مرتجع',
+  cash_sale: 'بيع نقدي',
+  expense_from_drawer: 'مصروف من الدرج',
+  layaway_collection: 'تحصيل تقسيط',
+  customer_debt_collection: 'تحصيل دين عميل',
+  customer_wallet_deposit: 'إيداع محفظة عميل',
+  cash_refund: 'مرتجع نقدي',
+  delivery_collection: 'تحصيل توصيل',
+  opening_cash: 'رصيد افتتاحي',
+  closing_count: 'جرد الإغلاق',
+  cash_in: 'إيداع نقدي',
+  cash_out: 'سحب نقدي',
+  in: 'وارد',
+  out: 'صادر',
+  expense: 'مصروف',
+  customer_debt: 'دين عميل',
+  customer_wallet: 'محفظة عميل',
+  driver_settlement: 'تسوية سائق',
+  register_session_open: 'فتح درج',
+  register_session_close: 'إغلاق درج',
+  drawer: 'الدرج',
+  close_shift: 'إغلاق وردية',
+  retained_in_drawer: 'مُحتجز بالدرج',
+  owner: 'المالك',
+  admin: 'مدير النظام',
+  cashier: 'كاشير',
+  branch_manager: 'مدير فرع',
+  manager: 'مدير',
+  partner: 'شريك',
+  accountant: 'محاسب',
+  inventory_manager: 'مدير مخزون',
+  inventory_user: 'مسؤول مخزون',
+  purchase_supplier_user: 'مسؤول مشتريات',
+  reports_only: 'عرض التقارير',
+  success: 'ناجح',
+  failed: 'فاشل',
+  blocked: 'يتطلب مراجعة',
+  ready: 'جاهز',
+  low: 'منخفض',
+  medium: 'متوسط',
+  high: 'مرتفع',
+  multi_register: 'أدراج متعددة',
+  shared_drawer: 'درج مشترك',
+  piece: 'قطعة',
+  kg: 'كجم',
+  g: 'جم',
+  gram: 'جم',
+  liter: 'لتر',
+  litre: 'لتر',
+  ml: 'مل',
+  box: 'صندوق',
+  pack: 'عبوة',
+  bottle: 'زجاجة',
+  can: 'علبة',
+  bag: 'كيس',
+  tray: 'صينية',
+};
+
+const NON_PAYMENT_BADGE_KEYS = new Set(Object.keys(REPORT_BADGE_EXTRA_AR));
+
+export function localizeReportBadge(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value).trim();
+  if (!raw || raw === '—') return '—';
+  const normalized = raw.toLowerCase();
+  if (normalized === 'current_schema' || raw === 'CURRENT') return 'محدّث';
+  if (REPORT_BADGE_EXTRA_AR[normalized]) return REPORT_BADGE_EXTRA_AR[normalized];
+  const invLabel = inventoryStatusLabel(raw, '');
+  if (invLabel && invLabel !== raw) return invLabel;
+  if (!NON_PAYMENT_BADGE_KEYS.has(normalized)) {
+    const payLabel = paymentTypeLabel(raw);
+    if (payLabel && payLabel !== raw) return payLabel;
+  }
+  return raw;
+}
+
+export function unitLabel(value: unknown, fallback = '—'): string {
+  const raw = value === null || value === undefined ? '' : String(value).trim();
+  if (!raw) return fallback;
+  return REPORT_BADGE_EXTRA_AR[raw.toLowerCase()] ?? raw;
+}
+
+export function formatSupplierEventReference(row: Record<string, unknown>): string {
+  const explicit = String(row.event_id ?? '').trim();
+  if (explicit.startsWith('purchase_payment:')) {
+    return `دفعة شراء #${explicit.slice('purchase_payment:'.length)}`;
+  }
+  if (explicit.startsWith('supplier_payment:')) {
+    const rawId = explicit.slice('supplier_payment:'.length);
+    return `سند مورد #${rawId.includes('-') ? rawId.slice(0, 8) : rawId}`;
+  }
+  return explicit || REPORT_FALLBACK.unspecified;
 }

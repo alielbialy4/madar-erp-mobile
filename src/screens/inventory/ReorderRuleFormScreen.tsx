@@ -5,8 +5,9 @@ import { reorderRulesAPI } from '@/api/reorderRules';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
 import { InventoryProductSearch } from '@/components/inventory/InventoryProductSearch';
-import { AppInput } from '@/components/ui';
+import { AppInput, AppSelect } from '@/components/ui';
 import { ConfirmDialog, useToast } from '@/components/feedback';
+import { useBranchStore } from '@/store/branchStore';
 import { normalizeApiError } from '@/utils/errors';
 import { hapticError, hapticSuccess } from '@/utils/haptics';
 import type { MoreStackParamList } from '@/types/navigation';
@@ -17,12 +18,23 @@ type Route = RouteProp<MoreStackParamList, 'ReorderRuleForm'>;
 export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; route: Route }) {
   const editId = route.params?.id;
   const toast = useToast();
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const [branchId, setBranchId] = useState<string | null>(() =>
+    activeBranch?.id ? String(activeBranch.id) : branches[0]?.id ? String(branches[0].id) : null,
+  );
   const [productId, setProductId] = useState<number | null>(null);
   const [productName, setProductName] = useState('');
   const [threshold, setThreshold] = useState('10');
   const [reorderTo, setReorderTo] = useState('50');
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
+
+  useEffect(() => {
+    if (!activeBranch?.id && !branchId && branches.length > 0) {
+      setBranchId(String(branches[0].id));
+    }
+  }, [activeBranch?.id, branchId, branches]);
 
   useEffect(() => {
     if (!editId) return;
@@ -41,6 +53,11 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
       toast.show('اختر منتجاً', 'warning');
       return;
     }
+    const targetBranchId = activeBranch?.id ? String(activeBranch.id) : branchId;
+    if (!editId && !targetBranchId) {
+      toast.show('اختر الفرع أولاً', 'warning');
+      return;
+    }
     setConfirmVisible(false);
     setSubmitting(true);
     try {
@@ -54,6 +71,7 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
           product_id: productId,
           threshold: Number(threshold),
           reorder_to: Number(reorderTo),
+          ...(!activeBranch?.id && targetBranchId ? { branch_id: targetBranchId } : {}),
         });
       }
       toast.success('تم حفظ قاعدة إعادة الطلب');
@@ -75,6 +93,16 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
       onSave={() => setConfirmVisible(true)}
       saveLoading={submitting}
     >
+      {!editId && !activeBranch?.id ? (
+        <FormSection title="الفرع" icon="store">
+          <AppSelect
+            label="الفرع"
+            value={branchId}
+            onChange={setBranchId}
+            options={branches.map((b) => ({ value: String(b.id), label: b.name }))}
+          />
+        </FormSection>
+      ) : null}
       <FormSection title="المنتج" icon="inventory-2">
         {!editId ? <InventoryProductSearch onSelect={(p) => { setProductId(p.id); setProductName(p.name ?? ''); }} /> : null}
         {productName ? <AppInput label="المنتج" value={productName} editable={false} /> : null}

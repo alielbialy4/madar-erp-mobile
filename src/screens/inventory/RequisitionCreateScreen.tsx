@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { requisitionsAPI } from '@/api/requisitions';
 import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms/FormSection';
 import { InventoryProductSearch } from '@/components/inventory/InventoryProductSearch';
 import { InventoryLineItemCard } from '@/components/inventory/InventoryLineItemCard';
-import { AppInput } from '@/components/ui';
+import { AppInput, AppSelect } from '@/components/ui';
 import { AppBanner, AppEmptyState, ConfirmDialog, useToast } from '@/components/feedback';
+import { useBranchStore } from '@/store/branchStore';
 import { normalizeApiError } from '@/utils/errors';
 import type { MoreStackParamList } from '@/types/navigation';
 
@@ -16,11 +17,25 @@ type Line = { product_id: number; product_name: string; quantity: string };
 
 export function RequisitionCreateScreen({ navigation }: { navigation: Nav }) {
   const toast = useToast();
+  const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
+  const [branchId, setBranchId] = useState<string | null>(() =>
+    activeBranch?.id ? String(activeBranch.id) : branches[0]?.id ? String(branches[0].id) : null,
+  );
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
-  const canSubmit = lines.length > 0 && lines.every((line) => Number(line.quantity) > 0);
+  const canSubmit =
+    Boolean(activeBranch?.id || branchId) &&
+    lines.length > 0 &&
+    lines.every((line) => Number(line.quantity) > 0);
+
+  useEffect(() => {
+    if (!activeBranch?.id && !branchId && branches.length > 0) {
+      setBranchId(String(branches[0].id));
+    }
+  }, [activeBranch?.id, branchId, branches]);
 
   const addProduct = (p: { id: number; name?: string }) => {
     if (lines.some((l) => l.product_id === p.id)) return;
@@ -32,12 +47,18 @@ export function RequisitionCreateScreen({ navigation }: { navigation: Nav }) {
       toast.show('أضف منتجاً واحداً على الأقل', 'warning');
       return;
     }
+    const targetBranchId = activeBranch?.id ? String(activeBranch.id) : branchId;
+    if (!targetBranchId) {
+      toast.show('اختر الفرع أولاً', 'warning');
+      return;
+    }
     setConfirmVisible(false);
     setSubmitting(true);
     try {
       const res = await requisitionsAPI.create({
         notes: notes.trim() || undefined,
         items: lines.map((l) => ({ product_id: l.product_id, quantity: Number(l.quantity) || 0 })),
+        ...(!activeBranch?.id ? { branch_id: targetBranchId } : {}),
       });
       const data = (res as { data?: Record<string, unknown> }).data ?? res;
       const id = String((data as Record<string, unknown>).id ?? '');
@@ -106,6 +127,14 @@ export function RequisitionCreateScreen({ navigation }: { navigation: Nav }) {
         subtitle="أضف توضيحًا يساعد المسؤول عند المراجعة"
         icon="notes"
       >
+        {!activeBranch?.id ? (
+          <AppSelect
+            label="الفرع"
+            value={branchId}
+            onChange={setBranchId}
+            options={branches.map((b) => ({ value: String(b.id), label: b.name }))}
+          />
+        ) : null}
         <AppInput
           label="ملاحظات"
           value={notes}

@@ -15,10 +15,12 @@ import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useTu } from '@/i18n/useTu';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { hasPermission } from '@/utils/permissions';
 
 export function SettingsScreen({ navigation }: { navigation: any }) {
   const tx = useTu();
+  const { t: tr } = useBranchSettingsLocale();
   const c = useColors();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -242,7 +244,12 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             <DenseRow primary={tx('تشخيص الطباعة')} secondary={tx('اختبار اتصال وطباعة عربية')} onPress={() => navigation?.navigate('PrinterDiagnostics')} showDivider />
             <DenseRow primary={tx('قائمة انتظار الطباعة')} secondary={tx('إعادة محاولة المهام الفاشلة')} onPress={() => navigation?.navigate('PrintQueue')} showDivider />
             <DenseRow primary={tx('الإشعارات')} secondary={tx('الإشعارات غير المقروءة')} onPress={() => navigation?.navigate('Notifications')} showDivider />
-            <DenseRow primary={tx('الخصوصية والشروط والدعم')} secondary={tx('سياسة الخصوصية، الشروط، وطلب حذف الحساب')} onPress={() => navigation?.navigate('LegalSupport')} showDivider={false} />
+            <DenseRow
+              primary={tr('الخصوصية والشروط والدعم', 'Privacy, Terms & Support')}
+              secondary={tr('سياسة الخصوصية، الشروط، وطلب حذف الحساب', 'Privacy policy, terms & account deletion request')}
+              onPress={() => navigation?.navigate('LegalSupport')}
+              showDivider={false}
+            />
           </MadarSurface>
         </View>
 

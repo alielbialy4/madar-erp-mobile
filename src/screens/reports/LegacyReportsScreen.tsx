@@ -125,7 +125,7 @@ function legacyDefinition(tab: LegacyTab): ReportDefinition {
       { key: 'total', label: 'المبلغ', format: 'money' },
       { key: 'paid', label: 'المدفوع', format: 'money' },
       { key: 'status', label: 'الحالة', format: 'badge' },
-      { key: 'payment_type', label: 'الدفع', format: 'text' },
+      { key: 'payment_type', label: 'الدفع', format: 'badge' },
       { key: 'sale_date', label: 'التاريخ', format: 'date' },
     ],
     'comprehensive-purchases': [
@@ -164,13 +164,13 @@ function legacyDefinition(tab: LegacyTab): ReportDefinition {
       { key: 'role', label: 'الدور', format: 'badge' },
     ],
     payments: [
-      { key: 'payment_method', label: 'الطريقة', format: 'text', primary: true },
+      { key: 'payment_method', label: 'الطريقة', format: 'badge', primary: true },
       { key: 'amount', label: 'المبلغ', format: 'money' },
       { key: 'created_at', label: 'التاريخ', format: 'date' },
     ],
     inventory: [
       { key: 'name', label: 'المنتج', format: 'text', primary: true },
-      { key: 'total', label: 'القيمة', format: 'money' },
+      { key: 'inventory_value', label: 'القيمة', format: 'money' },
       { key: 'stock_quantity', label: 'الكمية', format: 'number' },
     ],
     'profit-loss': [

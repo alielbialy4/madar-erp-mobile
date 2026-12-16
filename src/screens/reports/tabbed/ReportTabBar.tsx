@@ -16,7 +16,12 @@ type Props = {
 export function ReportTabBar({ tabs, activeTab, onTabChange }: Props) {
   const c = useColors();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ ...flexRow, gap: spacing.sm, paddingVertical: spacing.sm }}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0, flexShrink: 0 }}
+      contentContainerStyle={{ ...flexRow, alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm }}
+    >
       {tabs.map((tab) => {
         const active = tab.id === activeTab;
         return (
@@ -24,6 +29,7 @@ export function ReportTabBar({ tabs, activeTab, onTabChange }: Props) {
             key={tab.id}
             onPress={() => onTabChange(tab.id)}
             style={{
+              alignSelf: 'flex-start',
               paddingHorizontal: spacing.md,
               paddingVertical: spacing.sm,
               borderRadius: 999,

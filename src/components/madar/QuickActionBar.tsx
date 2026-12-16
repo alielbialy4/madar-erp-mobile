@@ -20,37 +20,44 @@ type Action = {
 
 type Props = {
   actions: Action[];
+  wrap?: boolean;
 };
 
-export function QuickActionBar({ actions }: Props) {
+export function QuickActionBar({ actions, wrap = false }: Props) {
   const c = useColors();
   if (!actions.length) return null;
 
+  const content = actions.map((action) => {
+    const color =
+      action.tone === 'danger' ? c.danger
+        : action.tone === 'accent' ? c.accent
+          : c.text;
+    return (
+      <Pressable
+        key={action.id}
+        onPress={action.onPress}
+        style={({ pressed }) => [
+          styles.btn,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            opacity: pressed ? 0.8 : 1,
+          },
+        ]}
+      >
+        {action.icon ? <AppIcon name={action.icon} size={16} color={color} /> : null}
+        <AppText style={[textStyle('controlLabel'), { color }]}>{action.label}</AppText>
+      </Pressable>
+    );
+  });
+
+  if (wrap) {
+    return <View style={[styles.row, styles.wrapRow]}>{content}</View>;
+  }
+
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-      {actions.map((action) => {
-        const color =
-          action.tone === 'danger' ? c.danger
-            : action.tone === 'accent' ? c.accent
-              : c.text;
-        return (
-          <Pressable
-            key={action.id}
-            onPress={action.onPress}
-            style={({ pressed }) => [
-              styles.btn,
-              {
-                backgroundColor: c.surface,
-                borderColor: c.border,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            {action.icon ? <AppIcon name={action.icon} size={16} color={color} /> : null}
-            <AppText style={[textStyle('controlLabel'), { color }]}>{action.label}</AppText>
-          </Pressable>
-        );
-      })}
+      {content}
     </ScrollView>
   );
 }
@@ -60,6 +67,9 @@ const styles = StyleSheet.create({
     ...flexRow,
     gap: spacing.sm,
     paddingVertical: spacing.xs,
+  },
+  wrapRow: {
+    flexWrap: 'wrap',
   },
   btn: {
     ...flexRow,

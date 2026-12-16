@@ -7,7 +7,9 @@ import { contentAreaRtl, flexRow, isRtl, textLtr, textStart } from '@/constants/
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
+import { APP_IS_RTL } from '@/bootstrap/rtl';
 import { Text } from '@/components/ui/AppText';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { DashboardSection } from './DashboardSection';
 
 type Props = {
@@ -58,7 +60,7 @@ function formatAxisRangeLabel(raw: string): string {
 }
 
 const Y_SECTIONS = 4;
-const CURRENCY = 'ج.م';
+const CURRENCY = APP_IS_RTL ? 'ج.م' : 'EGP';
 
 function isEffectivelyEmpty(values: number[]): boolean {
   return values.length === 0 || values.every((v) => !v || Number(v) === 0);
@@ -163,6 +165,7 @@ export function RevenueTrendChart({
   valueKind = 'money',
 }: Props) {
   const c = useColors();
+  const { t: tr } = useBranchSettingsLocale();
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const isPortrait = screenHeight > screenWidth;
   const [containerWidth, setContainerWidth] = useState(0);
@@ -328,8 +331,8 @@ export function RevenueTrendChart({
         <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderSubtle }]}>
           {empty ? (
             <View style={styles.empty}>
-              <Text style={[styles.emptyTitle, { color: c.text }]}>لا توجد بيانات اتجاه للعرض</Text>
-              <Text style={[styles.emptyText, { color: c.textMuted }]}>ستظهر الإيرادات عند تسجيل مبيعات.</Text>
+              <Text style={[styles.emptyTitle, { color: c.text }]} translate={false}>{tr('لا توجد بيانات اتجاه للعرض', 'No revenue trend data yet')}</Text>
+              <Text style={[styles.emptyText, { color: c.textMuted }]} translate={false}>{tr('ستظهر الإيرادات عند تسجيل مبيعات.', 'Revenue trends appear once sales are recorded.')}</Text>
             </View>
           ) : (
             <>

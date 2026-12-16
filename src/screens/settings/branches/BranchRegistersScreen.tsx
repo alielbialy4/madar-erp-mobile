@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { AppScreen } from '@/components/layout';
 import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppButton, AppInput } from '@/components/ui';
@@ -10,7 +11,9 @@ import {
   SettingsStatusBanner,
   SettingsValueRow,
 } from '@/components/settings/SettingsPrimitives';
+import { branchesManageAPI } from '@/api/branchesManage';
 import { posRegistersAPI, type MobilePosRegister } from '@/api/posRegisters';
+import { extractData } from '@/utils/data';
 import { money } from '@/utils/format';
 import { normalizeApiError } from '@/utils/errors';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -35,6 +38,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
     hasFeature('multi_register') &&
     (can('configure_pos_registers') || can('access_admin_routes') || can('manage_branches'));
   const [rows, setRows] = useState<MobilePosRegister[]>([]);
+  const [registerMode, setRegisterMode] = useState<'legacy_shared_drawer' | 'multi_register' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -47,7 +51,17 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
     setLoading(true);
     setError(null);
     try {
-      setRows(await posRegistersAPI.list(branchId));
+      const [list, branchRes] = await Promise.all([
+        posRegistersAPI.list(branchId),
+        branchesManageAPI.get(branchId).catch(() => null),
+      ]);
+      setRows(list);
+      const branch = branchRes ? extractData<{ register_mode?: string | null }>(branchRes) : null;
+      const detectedMode =
+        branch?.register_mode === 'multi_register' || list.length > 0
+          ? 'multi_register'
+          : 'legacy_shared_drawer';
+      setRegisterMode(detectedMode);
     } catch (err) {
       setError(normalizeApiError(err).message);
       setRows([]);
@@ -56,9 +70,13 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
     }
   }, [branchId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const isMultiRegisterMode = registerMode === 'multi_register' || rows.length > 0;
 
   const handleCreate = async () => {
     if (!code.trim() || !name.trim()) {
@@ -139,7 +157,7 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
 
         {error ? <SettingsStatusBanner title={t('تعذر إتمام الإجراء', 'Action failed')} message={error} tone="danger" /> : null}
 
-        {rows.length === 0 && !loading ? (
+        {!isMultiRegisterMode && !loading ? (
           <SettingsStatusBanner
             title={t('الفرع يعمل حالياً بالدرج المشترك', 'Branch currently uses Shared Drawer mode')}
             message={t(
@@ -156,23 +174,25 @@ export function BranchRegistersScreen({ route, navigation }: Props) {
           />
         ) : null}
 
-        <SettingsSection
-          title={t('إضافة نقطة بيع ودرج نقدي', 'Add Register & Cash Drawer')}
-          description={t('سيتم إنشاء درج نقدي مستقل لنقطة البيع الجديدة تلقائياً', 'A dedicated cash drawer is automatically created for the new register')}
-          icon="add-business"
-        >
-          <View style={{ padding: spacing.md, gap: spacing.sm }}>
-            <AppInput label={t('رمز نقطة البيع (مثال: R3)', 'Register Code (e.g. R3)')} value={code} onChangeText={setCode} autoCapitalize="characters" />
-            <AppInput label={t('اسم نقطة البيع (مثال: كاشير الصالة)', 'Register Name (e.g. Main Counter)')} value={name} onChangeText={setName} />
-            <AppInput label={t('اسم الدرج النقدي (اختياري)', 'Cash Drawer Name (optional)')} value={drawerName} onChangeText={setDrawerName} />
-            <AppButton
-              title={t('إنشاء نقطة بيع مع درج مستقل', 'Create Register & Drawer')}
-              onPress={() => void handleCreate()}
-              loading={creating}
-              disabled={!allowed}
-            />
-          </View>
-        </SettingsSection>
+        {isMultiRegisterMode ? (
+          <SettingsSection
+            title={t('إضافة نقطة بيع ودرج نقدي', 'Add Register & Cash Drawer')}
+            description={t('سيتم إنشاء درج نقدي مستقل لنقطة البيع الجديدة تلقائياً', 'A dedicated cash drawer is automatically created for the new register')}
+            icon="add-business"
+          >
+            <View style={{ padding: spacing.md, gap: spacing.sm }}>
+              <AppInput label={t('رمز نقطة البيع (مثال: R3)', 'Register Code (e.g. R3)')} value={code} onChangeText={setCode} autoCapitalize="characters" />
+              <AppInput label={t('اسم نقطة البيع (مثال: كاشير الصالة)', 'Register Name (e.g. Main Counter)')} value={name} onChangeText={setName} />
+              <AppInput label={t('اسم الدرج النقدي (اختياري)', 'Cash Drawer Name (optional)')} value={drawerName} onChangeText={setDrawerName} />
+              <AppButton
+                title={t('إنشاء نقطة بيع مع درج مستقل', 'Create Register & Drawer')}
+                onPress={() => void handleCreate()}
+                loading={creating}
+                disabled={!allowed}
+              />
+            </View>
+          </SettingsSection>
+        ) : null}
 
         <SettingsSection
           title={t('نقاط البيع المسجلة', 'Registered POS Terminals')}

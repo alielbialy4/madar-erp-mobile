@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { branchesManageAPI } from '@/api/branchesManage';
 import { ListScreenLayout } from '@/components/layout';
 import { ConfirmDialog } from '@/components/feedback';
@@ -11,6 +12,7 @@ import { hasPermission } from '@/utils/permissions';
 import { extractArray } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
 import { asText } from '@/utils/format';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import type { BranchManageRow } from '@/types/branches';
 import type { SelectOption } from '@/components/ui/AppSelect';
 
@@ -32,6 +34,7 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const hasLoadedOnceRef = useRef(false);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -40,6 +43,7 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
     try {
       const res = await branchesManageAPI.list({ per_page: 200 } as never);
       setItems(extractArray<BranchManageRow>(res));
+      hasLoadedOnceRef.current = true;
     } catch (err) {
       setError(normalizeApiError(err).message);
     } finally {
@@ -51,6 +55,20 @@ export function BranchesListScreen({ navigation }: { navigation: any }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    return subscribeDomainInvalidation(['branches'], () => {
+      void load(true);
+    });
+  }, [load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasLoadedOnceRef.current) return undefined;
+      void load(true);
+      return undefined;
+    }, [load]),
+  );
 
   const filtered = useMemo(() => {
     let rows = items;

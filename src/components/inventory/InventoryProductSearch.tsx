@@ -37,7 +37,7 @@ export function InventoryProductSearch({ onSelect, placeholder = 'اسم أو ب
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await get('/products', { search: query, per_page: 20 });
+        const res = await get('/products', { search: query, context: 'inventory', per_page: 20 });
         setResults(extractArray<ProductRow>(res));
       } catch {
         setResults([]);

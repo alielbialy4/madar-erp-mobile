@@ -8,6 +8,7 @@ import { GlobalDashboardView, type GlobalAnalyticsPayload } from '@/components/d
 import { CashierDashboardView } from '@/components/dashboard/CashierDashboardView';
 import { dashboardAPI } from '@/api/dashboard';
 import { useBranchStore } from '@/store/branchStore';
+import { APP_IS_RTL } from '@/bootstrap/rtl';
 import { useAuthStore } from '@/store/authStore';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -44,7 +45,7 @@ export function DashboardScreen({ navigation }: Props) {
   const lastUpdatedLabel = useMemo(
     () =>
       lastUpdatedAt
-        ? lastUpdatedAt.toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
+        ? lastUpdatedAt.toLocaleTimeString(APP_IS_RTL ? 'ar-EG-u-nu-latn' : 'en-US', { hour: '2-digit', minute: '2-digit' })
         : '—',
     [lastUpdatedAt],
   );

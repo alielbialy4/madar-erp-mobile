@@ -51,12 +51,12 @@ export function RecipeReportsScreen({ navigation }: { navigation: { goBack: () =
   const breakdowns = useMemo(() => {
     if (activeTab === 'consumption' || activeTab === 'finished_goods') {
       return [
-        { title: 'حسب المكوّن', dataKey: 'by_ingredient' as const, labelKey: 'ingredient', valueKey: 'consumed_qty', valueFormat: 'number' as const },
-        { title: 'حسب المنتج', dataKey: 'by_product' as const, labelKey: 'product', valueKey: 'consumed_qty', valueFormat: 'number' as const },
+        { title: 'حسب المكوّن', dataKey: 'by_ingredient' as const, labelKey: 'ingredient_name', valueKey: 'consumed_qty', valueFormat: 'number' as const },
+        { title: 'حسب المنتج', dataKey: 'by_product' as const, labelKey: 'product_name', valueKey: 'consumed_qty', valueFormat: 'number' as const },
       ];
     }
     if (activeTab === 'variance') {
-      return [{ title: 'حسب المكوّن', dataKey: 'by_ingredient' as const, labelKey: 'ingredient', valueKey: 'variance_qty', valueFormat: 'number' as const }];
+      return [{ title: 'حسب المكوّن', dataKey: 'by_ingredient' as const, labelKey: 'ingredient_name', valueKey: 'consumed_qty', valueFormat: 'number' as const }];
     }
     return [];
   }, [activeTab]);

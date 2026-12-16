@@ -11,6 +11,7 @@ import { AppButton, AppInput, AppSelect } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { useAuthStore } from '@/store/authStore';
 import { usePosStore } from '@/store/posStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -56,6 +57,7 @@ const PRINT_SETTING_KEYS = [
   'receipt_print_mode',
   'auto_print_receipt',
   'enable_kitchen_print',
+  'allow_unpaid_takeaway_kitchen_print',
   'use_server_kitchen_print_queue',
   'receipt_show_print_sequence',
   'print_sequence_max',
@@ -218,6 +220,7 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
         await saveBranchPrintBinding(branchId, settings.customer_printer_profile_id);
       }
       setSavedFingerprint(settingsFingerprint(settings));
+      emitDomainInvalidation('branches', 'kitchen');
       await loadCatalog();
       toast.success('تم حفظ إعدادات الطباعة');
       void hapticSuccess();
@@ -482,7 +485,32 @@ export function BranchPrintSettingsScreen({ navigation, route }: Props) {
         <SwitchRow
           label={t('طباعة المطبخ', 'Kitchen Printing')}
           value={settings.enable_kitchen_print}
-          onValueChange={(v) => setSettings((s) => ({ ...s, enable_kitchen_print: v }))}
+          onValueChange={(v) =>
+            setSettings((s) => ({
+              ...s,
+              enable_kitchen_print: v,
+              allow_unpaid_takeaway_kitchen_print: v ? s.allow_unpaid_takeaway_kitchen_print : false,
+            }))
+          }
+        />
+        <SwitchRow
+          label={t('السماح بطباعة التيك أواي للمطبخ قبل الدفع', 'Allow Unpaid Takeaway Kitchen Print')}
+          hint={
+            !settings.enable_kitchen_print
+              ? t('يتطلب تفعيل طباعة المطبخ أولاً.', 'Requires Kitchen Printing to be enabled first.')
+              : t(
+                  'يتيح حفظ طلبات السفري وإرسالها للمطبخ قبل التحصيل',
+                  'Allows holding unpaid takeaway orders and sending them to the kitchen before collection',
+                )
+          }
+          value={settings.enable_kitchen_print ? settings.allow_unpaid_takeaway_kitchen_print : false}
+          disabled={!settings.enable_kitchen_print}
+          onValueChange={(v) =>
+            setSettings((s) => ({
+              ...s,
+              allow_unpaid_takeaway_kitchen_print: s.enable_kitchen_print ? v : false,
+            }))
+          }
         />
         <SwitchRow
           label={t('طابور طباعة السيرفر', 'Server Kitchen Print Queue')}

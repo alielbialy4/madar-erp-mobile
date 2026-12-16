@@ -9,6 +9,7 @@ import { useToast } from '@/components/feedback';
 import { AppInput, AppSelect } from '@/components/ui';
 import { AppText as UiText, Text } from '@/components/ui/AppText';
 import { extractData } from '@/utils/data';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
 import { createInventoryUiStyles } from '@/components/inventory/inventoryUiStyles';
 import { useInventoryDirectoryAccess } from '@/hooks/useInventoryDirectoryAccess';
@@ -80,11 +81,13 @@ export function WarehouseFormScreen({ navigation, route }: { navigation: Nav; ro
     try {
       if (isEdit && id) {
         await warehousesAPI.update(id, payload);
+        emitDomainInvalidation('inventory', 'branches');
         toast.success('تم تحديث المخزن');
         void hapticSuccess();
         navigation.goBack();
       } else {
         const res = await warehousesAPI.create(payload);
+        emitDomainInvalidation('inventory', 'branches');
         const created = extractData<Warehouse>(res);
         toast.success('تم إنشاء المخزن');
         void hapticSuccess();

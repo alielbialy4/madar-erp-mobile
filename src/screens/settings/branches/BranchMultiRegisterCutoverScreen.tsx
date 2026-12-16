@@ -45,8 +45,11 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
     setError(null);
     try {
       const [ready, transitions] = await Promise.all([
-        posRegistersAPI.getMultiRegisterReadiness({ offline_pos_enabled: true, offline_schema_version: 3 }),
-        posRegistersAPI.getMultiRegisterTransitions(),
+        posRegistersAPI.getMultiRegisterReadiness(
+          { offline_pos_enabled: true, offline_schema_version: 3 },
+          branchId,
+        ),
+        posRegistersAPI.getMultiRegisterTransitions(branchId),
       ]);
       setAssessment(ready ?? null);
       setHistory(Array.isArray(transitions) ? transitions : []);
@@ -55,26 +58,31 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [branchId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const mode = String(assessment?.current_mode ?? 'legacy_shared_drawer');
+  const loaded = assessment != null;
+  const mode = loaded ? String(assessment.current_mode ?? 'legacy_shared_drawer') : null;
   const target = mode === 'multi_register' ? 'legacy_shared_drawer' : 'multi_register';
   const ready = Boolean(assessment?.ready);
 
   const runTransition = async () => {
+    if (!loaded) return;
     setLoading(true);
     try {
-      await posRegistersAPI.transitionMultiRegisterMode({
-        to_mode: target,
-        confirm: true,
-        offline_pos_enabled: true,
-        offline_schema_version: 3,
-        reasons: [{ source: 'mobile_cutover', branch_id: branchId }],
-      });
+      await posRegistersAPI.transitionMultiRegisterMode(
+        {
+          to_mode: target,
+          confirm: true,
+          offline_pos_enabled: true,
+          offline_schema_version: 3,
+          reasons: [{ source: 'mobile_cutover', branch_id: branchId }],
+        },
+        branchId,
+      );
       toast.success(
         target === 'multi_register'
           ? t('تم التبديل إلى وضع نقاط البيع المستقلة', 'Switched to independent POS registers mode')
@@ -121,8 +129,15 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
         {error ? <SettingsStatusBanner title={t('تعذر تحميل الحالة', 'Failed to load status')} message={error} tone="danger" /> : null}
 
         <SettingsSection title={t('حالة الوضع الحالي للفرع', 'Current Branch Mode')} icon="settings-applications">
-          <SettingsValueRow label={t('الوضع الحالي', 'Current Mode')} value={modeLabel(mode, isEn)} tone="accent" />
-          <SettingsValueRow label={t('الوضع البديل المتاح', 'Available Target Mode')} value={modeLabel(target, isEn)} />
+          <SettingsValueRow
+            label={t('الوضع الحالي', 'Current Mode')}
+            value={mode ? modeLabel(mode, isEn) : '—'}
+            tone="accent"
+          />
+          <SettingsValueRow
+            label={t('الوضع البديل المتاح', 'Available Target Mode')}
+            value={mode ? modeLabel(target, isEn) : '—'}
+          />
           <SettingsValueRow
             label={t('حالة الجاهزية للتحويل', 'Switch Readiness')}
             value={ready ? t('جاهز للتحويل ✓', 'Ready to switch ✓') : t('غير جاهز — توجد ورديات أو قيود مفتوحة', 'Not ready — open shifts or blockers exist')}
@@ -140,7 +155,7 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
             }
             variant="primary"
             loading={loading}
-            disabled={!allowed || loading || !ready}
+            disabled={!loaded || !allowed || loading || !ready}
             onPress={() => setConfirm(true)}
           />
         </View>
@@ -169,8 +184,8 @@ export function BranchMultiRegisterCutoverScreen({ route, navigation }: Props) {
         visible={confirm}
         title={t('تأكيد تبديل وضع نقاط البيع', 'Confirm POS Mode Switch')}
         message={t(
-          `هل تريد التحويل من «${modeLabel(mode, isEn)}» إلى «${modeLabel(target, isEn)}»؟`,
-          `Switch from "${modeLabel(mode, isEn)}" to "${modeLabel(target, isEn)}"?`,
+          `هل تريد التحويل من «${mode ? modeLabel(mode, isEn) : ''}» إلى «${modeLabel(target, isEn)}»؟`,
+          `Switch from "${mode ? modeLabel(mode, isEn) : ''}" to "${modeLabel(target, isEn)}"?`,
         )}
         confirmLabel={t('تأكيد التحويل', 'Confirm Switch')}
         onConfirm={() => void runTransition()}

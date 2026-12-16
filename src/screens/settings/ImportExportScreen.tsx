@@ -58,6 +58,46 @@ function unwrapOperation(payload: unknown): ImportExportOperation {
   return data;
 }
 
+const IMPORT_EXPORT_MODULE_LABELS: Record<string, string> = {
+  products: 'المنتجات',
+  categories: 'التصنيفات',
+  customers: 'العملاء',
+  suppliers: 'الموردون',
+  opening_stock: 'الأرصدة الافتتاحية',
+  sales: 'المبيعات',
+  expenses: 'المصروفات',
+  raw_materials: 'الخامات',
+};
+
+const IMPORT_EXPORT_RISK_LABELS: Record<string, string> = {
+  normal: 'عادي',
+  controlled: 'خاضع للتحكم',
+  export_only: 'تصدير فقط',
+  high: 'حساس',
+};
+
+const IMPORT_EXPORT_POLICY_LABELS: Record<string, string> = {
+  valid_rows_partial_commit: 'اعتماد الصفوف الصالحة',
+  atomic_all_or_nothing: 'الكل أو لا شيء',
+  export_only: 'تصدير فقط',
+};
+
+const IMPORT_EXPORT_JOB_LABELS: Record<string, string> = {
+  export: 'تصدير',
+  import: 'استيراد',
+  pending: 'معلق',
+  processing: 'قيد التنفيذ',
+  completed: 'مكتمل',
+  done: 'مكتمل',
+  failed: 'فاشل',
+};
+
+function labelForMap(map: Record<string, string>, raw: unknown): string {
+  const key = String(raw ?? '').trim();
+  if (!key) return '—';
+  return map[key] ?? map[key.toLowerCase()] ?? key;
+}
+
 export function ImportExportScreen({ navigation }: { navigation: any }) {
   const [modules, setModules] = useState<ImportExportModuleInfo[]>([]);
   const [jobs, setJobs] = useState<ImportExportOperation[]>([]);
@@ -221,10 +261,10 @@ export function ImportExportScreen({ navigation }: { navigation: any }) {
             <MadarSurface key={mod.key}>
               <View style={{ gap: spacing.sm }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text>{mod.key}</Text>
-                  <AppBadge label={mod.risk_class} tone={mod.risk_class === 'high' ? 'danger' : 'info'} />
+                  <Text>{labelForMap(IMPORT_EXPORT_MODULE_LABELS, mod.key)}</Text>
+                  <AppBadge label={labelForMap(IMPORT_EXPORT_RISK_LABELS, mod.risk_class)} tone={mod.risk_class === 'high' ? 'danger' : 'info'} />
                 </View>
-                <Text>السياسة: {mod.commit_policy}</Text>
+                <Text>السياسة: {labelForMap(IMPORT_EXPORT_POLICY_LABELS, mod.commit_policy)}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                   {mod.supports_export ? (
                     <>
@@ -278,9 +318,9 @@ export function ImportExportScreen({ navigation }: { navigation: any }) {
           keyExtractor={(item, i) => String(item.id ?? i)}
           renderItem={({ item }) => (
             <DenseRow
-              primary={`${item.type} · ${item.module_key}`}
+              primary={`${labelForMap(IMPORT_EXPORT_JOB_LABELS, item.type)} · ${labelForMap(IMPORT_EXPORT_MODULE_LABELS, item.module_key)}`}
               secondary={`${item.processed}/${item.total || 0} · ${dateText(asText((item as { created_at?: string }).created_at, ''))}`}
-              status={<AppBadge label={item.status} tone={item.status === 'failed' ? 'danger' : 'info'} />}
+              status={<AppBadge label={labelForMap(IMPORT_EXPORT_JOB_LABELS, item.status)} tone={item.status === 'failed' ? 'danger' : 'info'} />}
               onPress={item.download_ready ? () => void downloadJob(item) : undefined}
             />
           )}
@@ -289,7 +329,7 @@ export function ImportExportScreen({ navigation }: { navigation: any }) {
 
       <AppBottomSheet visible={!!selectedModule} onClose={() => setSelectedModule(null)}>
         <View style={{ gap: spacing.md }}>
-          <Text>استيراد: {selectedModule?.key}</Text>
+          <Text>استيراد: {labelForMap(IMPORT_EXPORT_MODULE_LABELS, selectedModule?.key)}</Text>
           <AppSelect
             label="الوضع"
             value={importMode}

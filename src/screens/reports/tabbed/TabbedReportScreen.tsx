@@ -9,6 +9,9 @@ import { useBranchStore } from '@/store/branchStore';
 import { useReportFilterOptions } from '@/hooks/useReportFilterOptions';
 import type { TabbedReportFilters } from '@/hooks/useTabbedReport';
 import type { TabbedReportData } from '@/utils/inventoryReportNormalizers';
+import type { ReportFilterKey } from '@/reports/types';
+
+const WAREHOUSE_FILTER_KEYS: readonly ReportFilterKey[] = ['warehouse'];
 import { useColors } from '@/hooks/useColors';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -85,7 +88,7 @@ export function TabbedReportScreen({
   const branches = useBranchStore((s) => s.branches);
   const loadBranches = useBranchStore((s) => s.loadBranches);
   const isGlobalView = viewMode === 'global';
-  const { warehouses } = useReportFilterOptions(['warehouse']);
+  const { warehouses } = useReportFilterOptions(WAREHOUSE_FILTER_KEYS);
 
   useEffect(() => {
     if (isGlobalView && branches.length === 0) void loadBranches();

@@ -15,6 +15,7 @@ import {
 } from '@/constants/printerFormOptions';
 import { getConnectionCapability, recommendedConnectionForPlatform } from '@/services/printing/printerCapabilities';
 import { getPrinterProfile, upsertPrinterProfile } from '@/services/printing/printerProfiles';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { printEngine } from '@/services/printing/printEngine';
 import { testReceiptCapture } from '@/services/printing/receiptCaptureTest';
 import { CLONE_CODE_PAGE_TABLE, EPSON_CODE_PAGE_TABLE } from '@/services/printing/codePageTables';
@@ -127,6 +128,7 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
     setBusy(true);
     try {
       await upsertPrinterProfile(buildProfile(), branchId);
+      emitDomainInvalidation('printers', 'kitchen');
       toast.success('تم حفظ الطابعة');
       void hapticSuccess();
       navigation.goBack();
@@ -152,6 +154,7 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
     setTesting(true);
     try {
       const profile = await upsertPrinterProfile(buildProfile(), branchId);
+      emitDomainInvalidation('printers', 'kitchen');
       const result = await testReceiptCapture(profile);
       if (result.ok) toast.success(result.message);
       else toast.error(result.message);
@@ -167,6 +170,7 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
     setTesting(true);
     try {
       const profile = await upsertPrinterProfile(buildProfile(), branchId);
+      emitDomainInvalidation('printers', 'kitchen');
       if (action === 'connection') await printEngine.testConnection(profile);
       else await printEngine.printTestPage(profile);
       toast.success(action === 'connection' ? 'تم الاتصال' : 'تم إرسال أمر الطباعة');

@@ -33,6 +33,10 @@ type Nav = NativeStackNavigationProp<MoreStackParamList, 'StockCountDetail'>;
 type Route = RouteProp<MoreStackParamList, 'StockCountDetail'>;
 type Stage = 'entry' | 'review';
 
+function stockCountDiff(counted: number, system: number): number {
+  return Math.round((counted - system) * 10000) / 10000;
+}
+
 function StockCountBody({
   doc,
   refresh,
@@ -101,7 +105,7 @@ function StockCountBody({
         system_quantity: Number(item.system_quantity ?? 0),
         counted_quantity: (() => {
           const n = Number(item.counted_quantity ?? 0);
-          return Number.isFinite(n) && Number.isInteger(n) ? String(n) : String(item.counted_quantity ?? 0);
+          return Number.isFinite(n) ? String(n) : String(item.counted_quantity ?? 0);
         })(),
         variant_sku: (item.variant as Record<string, unknown>)?.sku
           ? String((item.variant as Record<string, unknown>).sku)
@@ -211,7 +215,7 @@ function StockCountBody({
     for (const line of lines) {
       const parsed = parseStockCountQuantity(line.counted_quantity);
       if (!parsed.ok) continue;
-      const difference = parsed.value - line.system_quantity;
+      const difference = stockCountDiff(parsed.value, line.system_quantity);
       if (difference === 0) unchanged += 1;
       else if (difference > 0) positive += 1;
       else negative += 1;
@@ -222,7 +226,7 @@ function StockCountBody({
   const changedLines = useMemo(
     () => lines.filter((line) => {
       const parsed = parseStockCountQuantity(line.counted_quantity);
-      return !parsed.ok || parsed.value !== line.system_quantity;
+      return !parsed.ok || stockCountDiff(parsed.value, line.system_quantity) !== 0;
     }),
     [lines],
   );
@@ -292,7 +296,7 @@ function StockCountBody({
             {canOperateDocuments ? <InventoryProductSearch onSelect={addProduct} /> : null}
             {lines.map((line, index) => {
               const parsed = parseStockCountQuantity(line.counted_quantity);
-              const difference = parsed.ok ? parsed.value - line.system_quantity : null;
+              const difference = parsed.ok ? stockCountDiff(parsed.value, line.system_quantity) : null;
               const persisted = persistedLineKeys.has(line.key);
               return (
                 <View key={`${line.key}-${index}`} style={styles.line}>
@@ -321,7 +325,7 @@ function StockCountBody({
                   </Text>
                   <AppInput
                     label="الكمية المعدودة"
-                    keyboardType="number-pad"
+                    keyboardType="decimal-pad"
                     value={line.counted_quantity}
                     onChangeText={(value) => updateLine(index, { counted_quantity: value })}
                     editable={canOperateDocuments}
@@ -372,7 +376,7 @@ function StockCountBody({
             {changedLines.map((line) => {
               const parsed = parseStockCountQuantity(line.counted_quantity);
               const counted = parsed.ok ? parsed.value : 0;
-              const difference = counted - line.system_quantity;
+              const difference = stockCountDiff(counted, line.system_quantity);
               return (
                 <AppListItem
                   key={line.key}

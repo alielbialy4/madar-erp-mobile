@@ -7,6 +7,7 @@ export type BranchSettingsPatch = {
   receipt_print_mode?: 'quality_image' | 'fast_text';
   auto_print_receipt?: boolean;
   enable_kitchen_print?: boolean;
+  allow_unpaid_takeaway_kitchen_print?: boolean;
   use_server_kitchen_print_queue?: boolean;
   receipt_show_invoice_number?: boolean;
   receipt_show_invoice_barcode?: boolean;

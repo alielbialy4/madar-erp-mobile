@@ -8,6 +8,7 @@ import { ResourceList } from '@/components/lists';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useListResource } from '@/hooks/useListResource';
 import { asText, dateText } from '@/utils/format';
+import { getActivityLogDescription, getActivityModelLabel } from '@/utils/activityLogLabels';
 import { spacing } from '@/constants/spacing';
 
 export function ActivityLogsScreen({ navigation }: { navigation: any }) {
@@ -46,9 +47,11 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
             onChange={(v) => setModelType(v ?? '')}
             options={[
               { label: 'الكل', value: '' },
-              { label: 'Sale', value: 'Sale' },
-              { label: 'Product', value: 'Product' },
-              { label: 'User', value: 'User' },
+              { label: 'المبيعات', value: 'Sale' },
+              { label: 'المنتجات', value: 'Product' },
+              { label: 'المستخدمون', value: 'User' },
+              { label: 'المصروفات', value: 'Expense' },
+              { label: 'مسيرات الرواتب', value: 'PayrollRun' },
             ]}
           />
         </View>
@@ -70,14 +73,17 @@ export function ActivityLogsScreen({ navigation }: { navigation: any }) {
         onEndReached={loadMore}
         emptyTitle="لا سجلات"
         keyExtractor={(item, i) => String(item.id ?? i)}
-        renderItem={({ item }) => (
-          <DenseRow
-            primary={asText(item.description ?? item.action, '—')}
-            secondary={`${asText(item.user_name ?? (item.user as Record<string, unknown>)?.name, '—')} · ${dateText(asText(item.created_at, ''))}`}
-            meta={asText(item.model_type, '') || undefined}
-            onPress={() => item.id != null && navigation.navigate('ActivityLogDetail', { id: Number(item.id) })}
-          />
-        )}
+        renderItem={({ item }) => {
+          const modelLabel = getActivityModelLabel(item.model_type);
+          return (
+            <DenseRow
+              primary={getActivityLogDescription(item)}
+              secondary={`${asText(item.user_name ?? (item.user as Record<string, unknown>)?.name, '—')} · ${dateText(asText(item.created_at, ''))}`}
+              meta={modelLabel !== '—' ? modelLabel : undefined}
+              onPress={() => item.id != null && navigation.navigate('ActivityLogDetail', { id: Number(item.id) })}
+            />
+          );
+        }}
       />
     </ListScreenLayout>
   );

@@ -224,7 +224,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
           فشل التقاط: {diag.capture_failed_reason ?? '—'}
         </Text>
         <Text style={{ ...textStart, color: c.textMuted }}>
-          آخر تقاط ناجح: {diag.capture_ok_at ?? '—'}
+          آخر التقاط ناجح: {diag.capture_ok_at ?? '—'}
         </Text>
         <Text style={{ ...textStart, color: c.textMuted, marginTop: 8 }}>
           آخر قياس ({diag.timing.measured_at ?? '—'}):

@@ -30,6 +30,10 @@ export const webSidebarIconMap: Record<string, keyof typeof MaterialIcons.glyphM
   'ri-shield-user-line': 'admin-panel-settings',
   'ri-arrow-go-back-line': 'undo',
   'ri-money-dollar-circle-line': 'attach-money',
+  'ri-sparkling-line': 'auto-awesome',
+  'ri-focus-3-line': 'track-changes',
+  'ri-bug-line': 'bug-report',
+  'ri-file-transfer-line': 'import-export',
 };
 
 export function resolveSidebarIcon(icon?: string): keyof typeof MaterialIcons.glyphMap {

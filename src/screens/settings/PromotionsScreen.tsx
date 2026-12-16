@@ -5,7 +5,8 @@ import { ListScreenTemplate } from '@/components/layout';
 import { AppButton } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
 import { hasPermission } from '@/utils/permissions';
-import { asText, dateText } from '@/utils/format';
+import { asText } from '@/utils/format';
+import { promotionSummarySubtitle } from '@/utils/marketingLabels';
 
 export function PromotionsScreen({ navigation }: { navigation: any }) {
   const user = useAuthStore((s) => s.user);
@@ -19,10 +20,7 @@ export function PromotionsScreen({ navigation }: { navigation: any }) {
       loader={(p) => promotionsAPI.getAll(p) as never}
       onItemPress={(item) => navigation.navigate('PromotionForm', { id: String(item.id) })}
       itemTitle={(item) => asText(item.name)}
-      itemSubtitle={(item) => {
-        const typeLabel = item.type === 'bogo' ? 'BOGO' : item.type === 'percentage_discount' ? 'نسبة' : 'مبلغ';
-        return `${typeLabel} • ${dateText(asText(item.start_date, ''))}`;
-      }}
+      itemSubtitle={(item) => promotionSummarySubtitle(item)}
       itemBadge={(item) => ({ label: item.is_active ? 'نشط' : 'متوقف', tone: item.is_active ? 'success' : 'danger' })}
       emptyTitle="لا عروض"
       headerRight={

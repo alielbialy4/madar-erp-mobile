@@ -22,6 +22,7 @@ import { useBranchStore } from '@/store/branchStore';
 import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { completeIdempotencyAttempt, idempotencyKeyForAttempt } from '@/utils/idempotencyAttempt';
 import { dateText, money, numberText } from '@/utils/format';
 import { radius, spacing } from '@/constants/spacing';
@@ -156,6 +157,7 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
   const maxWidth = embedded ? undefined : productContentMaxWidth(getProductLayoutTier(width));
   const user = useAuthStore((state) => state.user);
   const activeBranch = useBranchStore((state) => state.activeBranch);
+  const branches = useBranchStore((state) => state.branches);
   const viewMode = useBranchStore((state) => state.viewMode);
   const [account, setAccount] = useState<FinancialAccount | null>(null);
   const [transactions, setTransactions] = useState<FinancialAccountTransaction[]>([]);
@@ -166,6 +168,7 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
   const [transactionsError, setTransactionsError] = useState<string | null>(null);
   const [identifier, setIdentifier] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
+  const [actionBranchId, setActionBranchId] = useState<string>('');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const [targetAccountId, setTargetAccountId] = useState<string | null>(null);
@@ -222,21 +225,36 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
     void loadTransactions();
   }, [loadAccount, loadTransactions]);
 
-  const openAction = async (nextAction: Action) => {
-    setActionError(null);
-    setAmount('');
-    setReference('');
-    setTargetAccountId(null);
-    completeIdempotencyAttempt(actionIdempotencyKeyRef);
-    setAction(nextAction);
-    if (nextAction !== 'transfer') return;
-    if (!branchId) {
-      setActionError('اختر فرعاً نشطاً قبل تنفيذ التحويل.');
+  const isUnlinkedMain = useMemo(
+    () =>
+      Boolean(
+        account &&
+          account.branch_scope === 'selected_branches' &&
+          !(account.branch_links?.some((link) => link.is_active !== false)),
+      ),
+    [account],
+  );
+
+  const actionBranchOptions = useMemo(() => {
+    if (!account) return [];
+    const activeLinks = (account.branch_links ?? []).filter((link) => link.is_active !== false);
+    if (account.branch_scope === 'selected_branches' && activeLinks.length > 0) {
+      const allowedIds = new Set(activeLinks.map((l) => String(l.branch_id)));
+      return branches
+        .filter((b) => allowedIds.has(String(b.id)))
+        .map((b) => ({ label: String(b.name), value: String(b.id) }));
+    }
+    return branches.map((b) => ({ label: String(b.name), value: String(b.id) }));
+  }, [account, branches]);
+
+  const loadTransferTargets = useCallback(async (targetBranchId: string) => {
+    if (!targetBranchId) {
+      setTransferAccounts([]);
       return;
     }
     setTransferLoading(true);
     try {
-      const response = await financialAccountsAPI.available({ branch_id: branchId, capability: 'transfers' });
+      const response = await financialAccountsAPI.available({ branch_id: targetBranchId, capability: 'transfers' });
       const rows = extractData<FinancialAccount[]>(response) ?? [];
       setTransferAccounts(rows.filter((row) => String(row.id) !== String(route.params.id)));
     } catch (err) {
@@ -244,19 +262,70 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
     } finally {
       setTransferLoading(false);
     }
+  }, [route.params.id]);
+
+  const openAction = async (nextAction: Action) => {
+    setActionError(null);
+    setAmount('');
+    setReference('');
+    setTargetAccountId(null);
+    completeIdempotencyAttempt(actionIdempotencyKeyRef);
+    const needsBranch = nextAction === 'transfer' || !isUnlinkedMain;
+    const defaultBranchId = !needsBranch
+      ? ''
+      : branchId || actionBranchOptions[0]?.value || '';
+    setActionBranchId(defaultBranchId);
+    setAction(nextAction);
+    if (nextAction !== 'transfer') return;
+    if (!defaultBranchId) {
+      setActionError('اختر فرعاً نشطاً قبل تنفيذ التحويل.');
+      return;
+    }
+    await loadTransferTargets(defaultBranchId);
   };
 
-  const submitAction = async () => {
+  const reviewAction = () => {
+    setActionError(null);
     const numericAmount = Number(amount);
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setActionError('أدخل مبلغاً صحيحاً أكبر من صفر.');
       return;
     }
-    if ((action === 'deposit' || action === 'withdraw') && !branchId && !user?.can_use_global_view) {
+    const needsBranch = action === 'transfer' || !isUnlinkedMain;
+    const effectiveBranchId = needsBranch ? (actionBranchId || branchId || '') : '';
+    if (needsBranch && !effectiveBranchId) {
+      setActionError('اختر الفرع المرتبط بهذه الحركة أولاً.');
+      return;
+    }
+    if ((action === 'deposit' || action === 'withdraw') && !effectiveBranchId && !user?.can_use_global_view) {
       setActionError('الحركة المالية تتطلب فرعاً نشطاً أو صلاحية العرض العام.');
       return;
     }
-    if (action === 'transfer' && (!branchId || !targetAccountId)) {
+    if (action === 'transfer' && (!effectiveBranchId || !targetAccountId)) {
+      setActionError('اختر الحساب المستلم والفرع قبل التحويل.');
+      return;
+    }
+    setConfirmVisible(true);
+  };
+
+  const submitAction = async () => {
+    setConfirmVisible(false);
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setActionError('أدخل مبلغاً صحيحاً أكبر من صفر.');
+      return;
+    }
+    const needsBranch = action === 'transfer' || !isUnlinkedMain;
+    const effectiveBranchId = needsBranch ? (actionBranchId || branchId || '') : '';
+    if (needsBranch && !effectiveBranchId) {
+      setActionError('اختر الفرع المرتبط بهذه الحركة أولاً.');
+      return;
+    }
+    if ((action === 'deposit' || action === 'withdraw') && !effectiveBranchId && !user?.can_use_global_view) {
+      setActionError('الحركة المالية تتطلب فرعاً نشطاً أو صلاحية العرض العام.');
+      return;
+    }
+    if (action === 'transfer' && (!effectiveBranchId || !targetAccountId)) {
       setActionError('اختر الحساب المستلم والفرع قبل التحويل.');
       return;
     }
@@ -268,17 +337,17 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
       if (action === 'deposit' || action === 'withdraw') {
         const payload = {
           amount: numericAmount,
-          ...(branchId ? { branch_id: branchId } : {}),
+          ...(effectiveBranchId ? { branch_id: effectiveBranchId } : {}),
           ...(reference.trim() ? { reference: reference.trim(), notes: reference.trim() } : {}),
           idempotency_key: idempotencyKey,
         };
         if (action === 'deposit') await financialAccountsAPI.deposit(String(route.params.id), payload);
         else await financialAccountsAPI.withdraw(String(route.params.id), payload);
-      } else if (targetAccountId && branchId) {
+      } else if (targetAccountId && effectiveBranchId) {
         await financialAccountsAPI.transfer({
           from_financial_account_id: String(route.params.id),
           to_financial_account_id: targetAccountId,
-          branch_id: branchId,
+          branch_id: effectiveBranchId,
           amount: numericAmount,
           ...(reference.trim() ? { reference: reference.trim() } : {}),
           idempotency_key: idempotencyKey,
@@ -287,6 +356,7 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
       setAction(null);
       setConfirmVisible(false);
       completeIdempotencyAttempt(actionIdempotencyKeyRef);
+      emitDomainInvalidation('vaults');
       await refreshAll();
       onMutated?.();
     } catch (err) {
@@ -430,6 +500,22 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
         }
       }} title={actionTitle} size="form">
         <View style={{ gap: spacing.md }}>
+          {(action === 'transfer' || !isUnlinkedMain) && viewMode === 'global' && actionBranchOptions.length > 0 ? (
+            <AppPicker
+              label="الفرع"
+              value={actionBranchId || null}
+              options={actionBranchOptions}
+              onChange={(nextId) => {
+                const resolved = nextId ?? '';
+                setActionBranchId(resolved);
+                if (action === 'transfer' && resolved) {
+                  setTargetAccountId(null);
+                  void loadTransferTargets(resolved);
+                }
+              }}
+              required
+            />
+          ) : null}
           {action === 'transfer' ? (
             transferLoading ? <AppLoadingState message="جاري تحميل الحسابات المتاحة…" /> : (
               <AppPicker label="الحساب المستلم" value={targetAccountId} options={transferOptions} onChange={setTargetAccountId} required />
@@ -438,7 +524,7 @@ export function FinancialAccountDetailScreen({ route, navigation, onMutated }: P
           <AppAmountInput label="المبلغ" value={amount} onChangeText={setAmount} required />
           <AppInput label="المرجع / الملاحظات" value={reference} onChangeText={setReference} multiline />
           {actionError ? <AppText style={{ ...textStart, color: c.danger, fontWeight: '800' }}>{actionError}</AppText> : null}
-          <AppButton title={`مراجعة ${actionTitle}`} onPress={() => setConfirmVisible(true)} loading={actionLoading} disabled={transferLoading || !amount || (action === 'transfer' && !targetAccountId)} />
+          <AppButton title={`مراجعة ${actionTitle}`} onPress={reviewAction} loading={actionLoading} disabled={transferLoading || !amount || (action === 'transfer' && !targetAccountId)} />
         </View>
       </AppBottomSheet>
 

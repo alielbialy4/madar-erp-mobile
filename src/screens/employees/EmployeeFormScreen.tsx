@@ -6,6 +6,7 @@ import { ConfirmDialog, useToast } from '@/components/feedback';
 import { AppInput, AppSelect } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
 import { useBranchStore } from '@/store/branchStore';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { hasPermission } from '@/utils/permissions';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
@@ -114,6 +115,7 @@ export function EmployeeFormScreen({ route, navigation }: { route: any; navigati
         await employeesAPI.create(buildEmployeeCreatePayload(fields()));
         toast.success('تم إنشاء الموظف');
       }
+      emitDomainInvalidation('employees');
       void hapticSuccess();
       navigation.goBack();
     } catch (err) {
@@ -131,7 +133,9 @@ export function EmployeeFormScreen({ route, navigation }: { route: any; navigati
     setBusy(true);
     try {
       await employeesAPI.block(id);
+      emitDomainInvalidation('employees');
       toast.success('تم تحديث حالة الموظف');
+      emitDomainInvalidation('employees');
       void hapticSuccess();
       navigation.goBack();
     } catch (err) {

@@ -17,6 +17,7 @@ export type BranchSettingsForm = {
   receipt_print_mode: ReceiptPrintMode;
   auto_print_receipt: boolean;
   enable_kitchen_print: boolean;
+  allow_unpaid_takeaway_kitchen_print: boolean;
   use_server_kitchen_print_queue: boolean;
   receipt_show_invoice_number: boolean;
   receipt_show_invoice_barcode: boolean;
@@ -71,6 +72,7 @@ export function defaultBranchSettingsForm(): BranchSettingsForm {
     receipt_print_mode: 'quality_image',
     auto_print_receipt: false,
     enable_kitchen_print: false,
+    allow_unpaid_takeaway_kitchen_print: false,
     use_server_kitchen_print_queue: false,
     receipt_show_invoice_number: true,
     receipt_show_invoice_barcode: false,
@@ -151,6 +153,7 @@ export function parseBranchSettingsObject(obj?: Record<string, unknown>): Branch
     receipt_print_mode: receiptPrintMode,
     auto_print_receipt: truthy(obj.auto_print_receipt),
     enable_kitchen_print: truthy(obj.enable_kitchen_print),
+    allow_unpaid_takeaway_kitchen_print: truthy(obj.enable_kitchen_print) && truthy(obj.allow_unpaid_takeaway_kitchen_print),
     use_server_kitchen_print_queue: truthy(obj.use_server_kitchen_print_queue),
     receipt_show_invoice_number: obj.receipt_show_invoice_number === undefined ? true : truthy(obj.receipt_show_invoice_number),
     receipt_show_invoice_barcode: truthy(obj.receipt_show_invoice_barcode),
@@ -232,6 +235,7 @@ export function buildBranchSettingsPayload(form: BranchSettingsForm, keys?: (key
     receipt_print_mode: form.receipt_print_mode,
     auto_print_receipt: form.auto_print_receipt,
     enable_kitchen_print: form.enable_kitchen_print,
+    allow_unpaid_takeaway_kitchen_print: form.enable_kitchen_print ? form.allow_unpaid_takeaway_kitchen_print : false,
     use_server_kitchen_print_queue: form.use_server_kitchen_print_queue,
     receipt_show_invoice_number: form.receipt_show_invoice_number,
     receipt_show_invoice_barcode: form.receipt_show_invoice_barcode,

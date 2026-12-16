@@ -43,6 +43,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const c = useColors();
   const user = useAuthStore((s) => s.user);
   const activeBranch = useBranchStore((s) => s.activeBranch);
+  const branches = useBranchStore((s) => s.branches);
   const canManage = hasPermission(user, ['manage_inventory', 'manage_products']);
 
   const [selected, setSelected] = useState<ProductionOrderRecord | null>(null);
@@ -54,8 +55,9 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
   const [createVisible, setCreateVisible] = useState(false);
   const [createSaving, setCreateSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [warehouses, setWarehouses] = useState<Array<{ value: string; label: string }>>([]);
+  const [warehouses, setWarehouses] = useState<Array<{ value: string; label: string; branchId?: string | null }>>([]);
   const [bomCatalog, setBomCatalog] = useState<BomProductSummary[]>([]);
+  const [orderBranchId, setOrderBranchId] = useState<string | null>(null);
   const [orderProductId, setOrderProductId] = useState<string | null>(null);
   const [orderWarehouseId, setOrderWarehouseId] = useState<string | null>(null);
   const [orderQuantity, setOrderQuantity] = useState('1');
@@ -137,20 +139,26 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
         warehousesAPI.list({ active_only: true }),
         productionOrdersAPI.listBoms(),
       ]);
-      const whList = extractArray<{ id: string; name: string }>(whRes).map((w) => ({
+      const whList = extractArray<{ id: string; name: string; branch_id?: string | null }>(whRes).map((w) => ({
         value: String(w.id),
         label: String(w.name),
+        branchId: w.branch_id ? String(w.branch_id) : null,
       }));
       const boms = extractArray<BomProductSummary>(bomRes);
       setWarehouses(whList);
       setBomCatalog(boms);
-      if (whList[0]) setOrderWarehouseId((prev) => prev || whList[0].value);
+      const nextWarehouse = whList.find((w) => w.value === orderWarehouseId) ?? whList[0];
+      if (nextWarehouse && !orderWarehouseId) setOrderWarehouseId(nextWarehouse.value);
+      if (!activeBranch?.id) {
+        const inferredBranch = nextWarehouse?.branchId ?? (branches[0]?.id ? String(branches[0].id) : null);
+        if (inferredBranch) setOrderBranchId((prev) => prev || inferredBranch);
+      }
       const firstActive = boms.find((b) => b.is_bom_active) ?? boms[0];
       if (firstActive) setOrderProductId((prev) => prev || String(firstActive.product_id));
     } catch (err) {
       setCreateError(normalizeApiError(err).message);
     }
-  }, []);
+  }, [activeBranch?.id, branches, orderWarehouseId]);
 
   const openBomSheet = useCallback(
     async (preferredProductId?: string | null) => {
@@ -254,6 +262,11 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
 
   const submitCreateOrder = useCallback(async () => {
     const qty = Number(orderQuantity);
+    const resolvedBranchId = activeBranch?.id ? String(activeBranch.id) : orderBranchId;
+    if (!resolvedBranchId) {
+      setCreateError('اختر الفرع أولاً.');
+      return;
+    }
     if (!orderProductId || !orderWarehouseId || !Number.isFinite(qty) || qty <= 0) {
       setCreateError('اختر المنتج والمستودع وكمية تصنيع أكبر من صفر.');
       return;
@@ -268,7 +281,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
         quantity: qty,
         ...(orderBatchNumber.trim() ? { batch_number: orderBatchNumber.trim() } : {}),
         ...(orderNotes.trim() ? { notes: orderNotes.trim() } : {}),
-        ...(activeBranch?.id ? { branch_id: String(activeBranch.id) } : {}),
+        branch_id: resolvedBranchId,
       });
       setCreateVisible(false);
       setOrderQuantity('1');
@@ -280,7 +293,7 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
     } finally {
       setCreateSaving(false);
     }
-  }, [orderProductId, orderWarehouseId, orderQuantity, orderBatchNumber, orderNotes, activeBranch?.id]);
+  }, [orderProductId, orderWarehouseId, orderBranchId, orderQuantity, orderBatchNumber, orderNotes, activeBranch?.id]);
 
   const handleAction = useCallback(
     async (kind: 'post' | 'cancel') => {
@@ -378,9 +391,23 @@ export function ProductionOrdersScreen({ navigation }: { navigation: Nav }) {
           <AppSelect
             label="المستودع"
             value={orderWarehouseId}
-            onChange={setOrderWarehouseId}
+            onChange={(val) => {
+              setOrderWarehouseId(val);
+              if (!activeBranch?.id && val) {
+                const match = warehouses.find((w) => w.value === val);
+                if (match?.branchId) setOrderBranchId(match.branchId);
+              }
+            }}
             options={warehouses}
           />
+          {!activeBranch?.id ? (
+            <AppSelect
+              label="الفرع"
+              value={orderBranchId}
+              onChange={setOrderBranchId}
+              options={branches.map((b) => ({ value: String(b.id), label: b.name }))}
+            />
+          ) : null}
           <AppInput label="الكمية المطلوب تصنيعها" keyboardType="decimal-pad" value={orderQuantity} onChangeText={setOrderQuantity} />
           <AppInput label="رقم التشغيلة (اختياري)" value={orderBatchNumber} onChangeText={setOrderBatchNumber} />
           <AppInput label="ملاحظات" value={orderNotes} onChangeText={setOrderNotes} multiline />

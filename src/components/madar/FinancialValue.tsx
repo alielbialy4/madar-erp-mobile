@@ -46,8 +46,10 @@ export function FinancialValue({
             : tone === 'accent' ? c.accent
               : c.text;
 
-  const display = typeof amount === 'number'
-    ? amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  const trimmed = typeof amount === 'string' ? amount.trim() : '';
+  const parsedAmount = typeof amount === 'number' ? amount : trimmed !== '' ? Number(trimmed) : Number.NaN;
+  const display = Number.isFinite(parsedAmount)
+    ? parsedAmount.toLocaleString('en-US', { maximumFractionDigits: 2 })
     : String(amount);
 
   const currencySize =

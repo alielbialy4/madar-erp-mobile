@@ -13,6 +13,7 @@ import { DashboardDataTable, StockStatusBadge } from './DashboardDataTable';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { createDashboardStyles } from './dashboardStyles';
 import { useColors } from '@/hooks/useColors';
+import { useBranchSettingsLocale } from '@/utils/branchSettingsCopy';
 import { money, numberText } from '@/utils/format';
 import { flexRow } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
@@ -42,6 +43,7 @@ type Props = {
 
 export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Props) {
   const c = useColors();
+  const { t: tr } = useBranchSettingsLocale();
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const isTablet = width >= 900;
@@ -82,10 +84,10 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
 
   const scopeBadges = (
     <>
-      <DashboardScopePill variant="hero" label="النطاق العام" dotColor={c.info} />
+      <DashboardScopePill variant="hero" label={tr('النطاق العام', 'Global scope')} dotColor={c.info} />
       <DashboardScopePill
         variant="hero"
-        label={`${numberText(overview.branches_count ?? 0)} فرع نشط`}
+        label={tr(`${numberText(overview.branches_count ?? 0)} فرع نشط`, `${numberText(overview.branches_count ?? 0)} active branches`)}
         dotColor={c.accent}
       />
     </>
@@ -121,50 +123,50 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
   return (
     <View style={ds.page}>
       <DashboardHero
-        eyebrow="القيادة المركزية · جميع الفروع"
-        title="لوحة التحكم الشاملة"
-        subtitle="متابعة الأداء الموحد والإيرادات وحالة الفروع اللحظية"
+        eyebrow={tr('القيادة المركزية · جميع الفروع', 'Central Command · All Branches')}
+        title={tr('لوحة التحكم الشاملة', 'Executive Dashboard')}
+        subtitle={tr('متابعة الأداء الموحد والإيرادات وحالة الفروع اللحظية', 'Unified performance, revenue, and live branch monitoring')}
         scopeBadges={scopeBadges}
         lastUpdatedLabel={shell.lastUpdatedLabel}
         isLoading={shell.isLoading}
         onRefresh={shell.onRefresh}
       />
 
-      <MadarSection title="الإيرادات">
+      <MadarSection title={tr('الإيرادات', 'Revenue')}>
         <View style={isTablet ? styles.heroSplit : styles.heroStack}>
           <MetricBlock
             hero
-            label="إيرادات اليوم"
+            label={tr('إيرادات اليوم', "Today's Revenue")}
             value={money(todayRevenue)}
-            hint={`${numberText(overview.today_sales ?? 0)} عملية اليوم`}
+            hint={tr(`${numberText(overview.today_sales ?? 0)} عملية اليوم`, `${numberText(overview.today_sales ?? 0)} orders today`)}
             level="A"
             tone="positive"
             style={styles.heroMetric}
           />
           <MetricBlock
-            label="إيرادات الشهر"
+            label={tr('إيرادات الشهر', 'Monthly Revenue')}
             value={money(monthRevenue)}
-            hint={`إجمالي ${money(overview.total_revenue ?? 0)}`}
+            hint={tr(`إجمالي ${money(overview.total_revenue ?? 0)}`, `Total ${money(overview.total_revenue ?? 0)}`)}
             level="B"
             style={styles.heroMetric}
           />
         </View>
         <View style={styles.secondaryRow}>
           <MetricBlock
-            label="مبيعات اليوم"
+            label={tr('مبيعات اليوم', "Today's Sales")}
             value={numberText(overview.today_sales ?? 0)}
             level="C"
             style={styles.secondaryMetric}
           />
           <MetricBlock
-            label="مصروفات الشهر"
+            label={tr('مصروفات الشهر', 'Monthly Expenses')}
             value={money(monthExpenses)}
             level="C"
             tone={monthExpenses > 0 ? 'warning' : 'neutral'}
             style={styles.secondaryMetric}
           />
           <MetricBlock
-            label="الفروع"
+            label={tr('الفروع', 'Branches')}
             value={numberText(overview.branches_count ?? 0)}
             level="C"
             style={styles.secondaryMetric}
@@ -174,11 +176,11 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
 
       <AttentionBand items={attentionItems} />
 
-      <MadarSection title="قاعدة تشغيلية">
+      <MadarSection title={tr('قاعدة تشغيلية', 'Operations Base')}>
         <View style={styles.secondaryRow}>
-          <MetricBlock label="العملاء" value={numberText(overview.total_customers ?? 0)} level="D" style={styles.secondaryMetric} />
-          <MetricBlock label="المنتجات" value={numberText(overview.total_products ?? 0)} level="D" style={styles.secondaryMetric} />
-          <MetricBlock label="المشتريات" value={numberText(overview.total_purchases ?? 0)} level="D" style={styles.secondaryMetric} />
+          <MetricBlock label={tr('العملاء', 'Customers')} value={numberText(overview.total_customers ?? 0)} level="D" style={styles.secondaryMetric} />
+          <MetricBlock label={tr('المنتجات', 'Products')} value={numberText(overview.total_products ?? 0)} level="D" style={styles.secondaryMetric} />
+          <MetricBlock label={tr('المشتريات', 'Purchases')} value={numberText(overview.total_purchases ?? 0)} level="D" style={styles.secondaryMetric} />
         </View>
       </MadarSection>
 
@@ -187,9 +189,9 @@ export function GlobalDashboardView({ data, loading, error, shell, onRetry }: Pr
           <RevenueTrendChart
             days={trend.days ?? []}
             revenue={(trend.revenue ?? []).map((n) => Number(n ?? 0))}
-            title="اتجاه الإيرادات"
-            hint="آخر 30 يومًا على مستوى النظام."
-            badge="30 يوم"
+            title={tr('اتجاه الإيرادات', 'Revenue Trend')}
+            hint={tr('آخر 30 يومًا على مستوى النظام.', 'Last 30 days across all branches.')}
+            badge={tr('30 يوم', '30 days')}
             variant="line"
           />
         </View>

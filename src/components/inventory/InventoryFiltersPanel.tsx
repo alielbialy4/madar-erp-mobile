@@ -216,8 +216,8 @@ export function InventoryFiltersPanel({
             borderColor: c.primarySoftBorder,
           }}
         >
-          <Text style={[cs.sectionLabel, { color: c.primary, textAlign: 'center' }]}>
-            {resultCount} نتيجة
+          <Text style={[cs.sectionLabel, { color: c.primary, textAlign: 'center' }]} translate={false}>
+            {`${resultCount} نتيجة`}
           </Text>
         </View>
       ) : null}

@@ -90,7 +90,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
       .paymentSources({ operation: 'payroll', branch_id: run?.branch?.id ?? undefined, include_unavailable: true })
       .then((res) => {
         if (cancelled) return;
-        const sources = extractArray<PaymentSource>(res);
+        const sources = extractArray<PaymentSource>(res).filter((source) => source.is_available !== false);
         setPaymentSources(sources);
         setAccountId((prev) => prev || sources[0]?.id || '');
       })
@@ -174,7 +174,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
     confirmAction === 'approve' ? 'اعتماد المسير' : confirmAction === 'cancel' ? 'إلغاء المسير' : 'إعادة التوليد';
   const confirmMessage =
     confirmAction === 'approve'
-      ? 'سيتم اعتماد المسير وصبح جاهزاً للصرف.'
+      ? 'سيتم اعتماد المسير ويصبح جاهزاً للصرف.'
       : confirmAction === 'cancel'
         ? 'سيتم إلغاء المسير بالكامل ولا يمكن الصرف منه.'
         : 'سيتم إعادة حساب القسائم من الحضور والتسويات الحالية.';
@@ -204,7 +204,7 @@ export function PayrollRunDetailScreen({ route, navigation }: { route: { params:
           </MadarSection>
         ) : null}
 
-        {canManage && run && payablePayslips.length > 0 ? (
+        {canManage && run && (run.status === 'approved' || run.status === 'partially_paid') && payablePayslips.length > 0 ? (
           <MadarSection title="صرف قسيمة">
             <View style={{ gap: spacing.sm }}>
               <AppSelect

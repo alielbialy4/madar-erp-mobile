@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { budgetGridToLines, budgetGridTotal, linesToBudgetGrid } from './budgets';
 
 const grid = linesToBudgetGrid([
@@ -13,3 +15,16 @@ assert.equal(grid[0].amounts[2], 7.5);
 assert.equal(budgetGridTotal(grid, 'revenue'), 20);
 assert.equal(budgetGridToLines(grid).length, 24);
 assert.equal(budgetGridToLines(grid).find((line) => line.section === 'opex' && line.month === 1)?.amount, 3);
+
+const budgetsScreen = readFileSync(resolve(__dirname, '../screens/settings/BudgetsScreen.tsx'), 'utf8');
+assert.match(budgetsScreen, /useIsFocused/);
+assert.match(budgetsScreen, /subscribeDomainInvalidation\s*\(\s*\[\s*'budgets'\s*\]/);
+assert.match(budgetsScreen, /title="تفعيل"/);
+assert.match(budgetsScreen, /title="إغلاق"/);
+
+const budgetFormScreen = readFileSync(resolve(__dirname, '../screens/settings/BudgetFormScreen.tsx'), 'utf8');
+assert.match(budgetFormScreen, /budgetsAPI\.activate/);
+assert.match(budgetFormScreen, /budgetsAPI\.close/);
+assert.match(budgetFormScreen, /emitDomainInvalidation\s*\(\s*'budgets'\s*\)/);
+
+console.log('budgets.spec.ts: OK');

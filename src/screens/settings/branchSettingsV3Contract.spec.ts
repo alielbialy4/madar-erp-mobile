@@ -48,6 +48,22 @@ const uncapped = buildBranchSettingsPayload(
 );
 assert.equal(uncapped.max_pos_manual_discount_percent, null);
 
+const takeawayOffWhenKitchenOff = buildBranchSettingsPayload(
+  {
+    ...defaultBranchSettingsForm(),
+    enable_kitchen_print: false,
+    allow_unpaid_takeaway_kitchen_print: true,
+  },
+  ['enable_kitchen_print', 'allow_unpaid_takeaway_kitchen_print'],
+);
+assert.equal(takeawayOffWhenKitchenOff.allow_unpaid_takeaway_kitchen_print, false);
+
+const takeawayParsed = parseBranchSettingsObject({
+  enable_kitchen_print: true,
+  allow_unpaid_takeaway_kitchen_print: true,
+});
+assert.equal(takeawayParsed.allow_unpaid_takeaway_kitchen_print, true);
+
 // 2. Customer-facing jargon-free checks on V3 screens
 const detail = readFileSync(resolve(__dirname, 'BranchDetailScreen.tsx'), 'utf8');
 const pos = readFileSync(resolve(__dirname, 'branches/BranchPosSettingsScreen.tsx'), 'utf8');
@@ -87,6 +103,11 @@ assert.match(form, /active_only:\s*true/);
 assert.match(printSettings, /useUnsavedChangesGuard/);
 assert.match(unsavedGuard, /beforeRemove/);
 assert.match(registers, /hasOpenSession\s*&&\s*row\.is_active/);
+assert.match(registers, /registerMode\s*===\s*'multi_register'/);
+assert.match(registers, /useFocusEffect/);
+assert.match(cutover, /getMultiRegisterReadiness\([\s\S]*?branchId,?\s*\)/);
+assert.match(cutover, /getMultiRegisterTransitions\(\s*branchId\s*\)/);
+assert.match(cutover, /transitionMultiRegisterMode\([\s\S]*?branchId,?\s*\)/);
 assert.doesNotMatch(upgrade, /list\.map\(\(b\)\s*=>\s*String\(b\)\)/);
 
 console.log('branchSettingsV3Contract.spec.ts: OK');

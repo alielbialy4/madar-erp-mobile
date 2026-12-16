@@ -24,7 +24,9 @@ function methodLabel(method?: string | null) {
     case 'card': return 'بطاقة';
     case 'bank':
     case 'bank_transfer': return 'تحويل بنكي';
-    case 'wallet': return 'محفظة';
+    case 'instapay': return 'إنستاباي';
+    case 'wallet':
+    case 'electronic_wallet': return 'محفظة';
     default: return method || 'غير محدد';
   }
 }
@@ -107,8 +109,8 @@ export function PaymentsLedgerScreen({ navigation }: { navigation: any }) {
         keyExtractor={(item, index) => `${String(item.id)}-${index}`}
         renderItem={({ item }) => {
           const invoice = item.invoice?.invoice_number ?? `Payment #${item.id}`;
-          const clientName = item.invoice?.client?.name ?? item.client_name ?? 'N/A';
-          const clientPhone = item.invoice?.client?.phone_number ?? item.client_phone ?? '';
+          const clientName = item.invoice?.client?.name ?? item.customer_name ?? item.client_name ?? 'طرف غير محدد';
+          const clientPhone = item.invoice?.client?.phone_number ?? item.customer_phone ?? item.client_phone ?? '';
           const method = item.payment_method ?? item.payment_type;
           return (
             <MadarSurface style={styles.card}>

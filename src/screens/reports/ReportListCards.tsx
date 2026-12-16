@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppBadge, AppSectionHeader, AppText } from '@/components/ui';
 import type { ReportRowField, ReportRowSection } from '@/reports/types';
-import { formatRowField, pickRowTitle, REPORT_FALLBACK } from '@/utils/reportNormalizers';
+import { formatRowField, localizeReportBadge, pickRowTitle, REPORT_FALLBACK } from '@/utils/reportNormalizers';
 import { money, numberText, dateText, asText } from '@/utils/format';
 import { textStart, textLtr, flexRow } from '@/constants/layout';
 import { radius, spacing } from '@/constants/spacing';
@@ -17,37 +17,6 @@ const formatters = {
   date: dateText,
   text: asText,
 };
-
-const REPORT_BADGE_LABELS_AR: Record<string, string> = {
-  current: 'حالي',
-  '1_30': '١-٣٠ يوم',
-  '31_60': '٣١-٦٠ يوم',
-  '61_90': '٦١-٩٠ يوم',
-  '90_plus': '+٩٠ يوم',
-  days_1_30: '١-٣٠ يوم',
-  days_31_60: '٣١-٦٠ يوم',
-  days_61_90: '٦١-٩٠ يوم',
-  days_90_plus: '+٩٠ يوم',
-  active: 'نشط',
-  inactive: 'غير نشط',
-  completed: 'مكتمل',
-  pending: 'معلق',
-  cancelled: 'ملغي',
-  refunded: 'مرتجع',
-  partially_refunded: 'مرتجع جزئياً',
-  paid: 'مدفوع',
-  partial: 'مدفوع جزئياً',
-  unpaid: 'غير مدفوع',
-  credit: 'آجل',
-  open: 'مفتوح',
-  closed: 'مغلق',
-  posted: 'مرحّل',
-  draft: 'مسودة',
-};
-
-function localizeReportBadge(value: string): string {
-  return REPORT_BADGE_LABELS_AR[value] ?? value;
-}
 
 type Props = {
   section: ReportRowSection;
@@ -114,7 +83,7 @@ export function ReportListCards({ section, rows }: Props) {
       <View style={styles.table}>
         {rows.map((row, index) => (
           <ReportDataRow
-            key={`${section.id}-${String(row.id ?? row.product_id ?? index)}`}
+            key={`${section.id}-${String(row.id ?? row.sale_item_id ?? row.sale_id ?? row.product_id ?? 'row')}-${index}`}
             row={row}
             fields={section.fields}
             titleKey={section.titleKey}

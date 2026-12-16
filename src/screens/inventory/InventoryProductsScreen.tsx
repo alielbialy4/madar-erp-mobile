@@ -16,7 +16,11 @@ export function InventoryProductsScreen({ navigation }: { navigation: Nav }) {
   const [shellKey, setShellKey] = useState(0);
 
   const lowCount = useMemo(
-    () => listItems.filter((r) => r.status === 'low' || r.status === 'out').length,
+    () =>
+      listItems.filter((r) => {
+        const s = String(r.status ?? '');
+        return s === 'low' || s === 'out' || s === 'low_stock' || s === 'out_of_stock';
+      }).length,
     [listItems],
   );
 

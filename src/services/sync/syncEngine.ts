@@ -33,6 +33,20 @@ function getOpenShiftId(): string | null | undefined {
   return require('@/store/posStore').usePosStore.getState().openShiftId;
 }
 
+function getIsOnline(): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return Boolean(require('@/store/networkStore').useNetworkStore.getState().isOnline);
+}
+
+function reportNetworkUnreachable(): void {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@/store/networkStore').useNetworkStore.getState().reportBackendUnreachable();
+}
+
+function isConnectivityOrAuthHold(category?: string): boolean {
+  return category === 'auth' || category === 'network';
+}
+
 function reloadPosCatalog(): void {
   if (!useBranchStore.getState().activeBranch?.id) return;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -66,7 +80,10 @@ export async function syncOfflineMutations(): Promise<SyncResult> {
     } catch (err) {
       const normalized = normalizeApiError(err);
       errors.push(`${item.url}: ${normalized.message}`);
-      if (normalized.category === 'auth') {
+      if (isConnectivityOrAuthHold(normalized.category)) {
+        if (normalized.category === 'network') {
+          reportNetworkUnreachable();
+        }
         break;
       }
       await markOfflineMutationFailed(item.id, normalized.message);
@@ -170,8 +187,11 @@ export async function syncPendingPosOrders(options?: { ignoreBackoff?: boolean }
       } catch (err) {
         const normalized = normalizeApiError(err);
         errors.push(normalized.message);
-        if (normalized.category === 'auth') {
+        if (isConnectivityOrAuthHold(normalized.category)) {
           await resetOrdersToPending(clientIds, normalized.message);
+          if (normalized.category === 'network') {
+            reportNetworkUnreachable();
+          }
           break;
         }
         if (
@@ -216,6 +236,7 @@ export async function syncPendingPosOrders(options?: { ignoreBackoff?: boolean }
 
 export async function syncAll(options?: { ignoreBackoff?: boolean }): Promise<SyncResult> {
   if (syncing) return { pushed: 0, errors: [], skipped: true };
+  if (!getIsOnline()) return { pushed: 0, errors: [], skipped: true };
   const guard = canSync();
   if (!guard.ok) return { pushed: 0, errors: guard.reason ? [guard.reason] : [], skipped: true };
 

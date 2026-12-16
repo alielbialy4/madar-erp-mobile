@@ -5,7 +5,7 @@ import { callReportApi, type ReportsApiKey } from '@/api/reports';
 import type { ReportDefinition, ReportFilters } from '@/reports/types';
 import { extractData } from '@/utils/data';
 import { normalizeApiError } from '@/utils/errors';
-import { metricValue, normalizeMetrics, reportPagination, reportSummary } from '@/utils/reportNormalizers';
+import { localizeReportBadge, metricValue, normalizeMetrics, reportPagination, reportSummary } from '@/utils/reportNormalizers';
 
 function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, page: number): Record<string, string | number | boolean | (string | number)[] | undefined> {
   const params: Record<string, string | number | boolean | (string | number)[] | undefined> = {};
@@ -57,11 +57,12 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
   if (definition.id === 'operations-multi-register-rollout') {
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
     const branches = Array.isArray(data.branches) ? data.branches : [];
+    const schemaStateRaw = (data.schema as { state?: string } | undefined)?.state ?? summary.schema_state ?? '—';
     return normalizeMetrics({
+      ...summary,
       branch_count: branches.length,
       feature_enabled: data.feature_enabled ? 'مفعّل' : 'معطّل',
-      schema_state: (data.schema as { state?: string } | undefined)?.state ?? summary.schema_state ?? '—',
-      ...summary,
+      schema_state: localizeReportBadge(schemaStateRaw),
     });
   }
   if (definition.id === 'sales-dashboard') {
@@ -98,11 +99,12 @@ function resolveMetrics(definition: ReportDefinition, payload: unknown): Record<
     const data = extractData<Record<string, unknown>>(payload as never) ?? {};
     const list = Array.isArray(data.payments) ? (data.payments as Record<string, unknown>[]) : [];
     const activeRows = list.filter((r) => r.is_active_forward !== false);
+    const methodOf = (r: Record<string, unknown>) => String(r.payment_method ?? '').trim().toLowerCase();
     const cashTotal = activeRows
-      .filter((r) => r.is_cash === true || r.payment_method === 'cash')
+      .filter((r) => r.is_cash !== false && methodOf(r) === 'cash')
       .reduce((sum, r) => sum + Number(r.amount ?? 0), 0);
     const bankTotal = activeRows
-      .filter((r) => r.is_cash === false && r.payment_method !== 'cash')
+      .filter((r) => r.is_cash !== false && methodOf(r) !== '' && methodOf(r) !== 'cash')
       .reduce((sum, r) => sum + Number(r.amount ?? 0), 0);
     return normalizeMetrics({
       ...summary,

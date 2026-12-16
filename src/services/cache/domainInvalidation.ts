@@ -7,7 +7,15 @@ export type InvalidatedDomain =
   | 'suppliers'
   | 'shifts'
   | 'inventory'
-  | 'products';
+  | 'products'
+  | 'branches'
+  | 'dining'
+  | 'delivery'
+  | 'budgets'
+  | 'kitchen'
+  | 'employees'
+  | 'marketing'
+  | 'printers';
 
 type Listener = (domain: InvalidatedDomain) => void;
 

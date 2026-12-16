@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { Control, FieldErrors } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -29,6 +29,7 @@ type Props = {
   onSubmit: () => void;
   keyboardOpen?: boolean;
   onFieldFocus?: () => void;
+  onOpenLegalSupport?: () => void;
 };
 
 export function LoginFormPanel({
@@ -40,6 +41,7 @@ export function LoginFormPanel({
   onSubmit,
   keyboardOpen = false,
   onFieldFocus,
+  onOpenLegalSupport,
 }: Props) {
   const c = useColors();
   const { width, height } = useWindowDimensions();
@@ -332,6 +334,19 @@ export function LoginFormPanel({
         </View>
 
         <View style={styles.footer}>
+          {onOpenLegalSupport ? (
+            <Pressable
+              onPress={onOpenLegalSupport}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, marginBottom: spacing.xs, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Text style={[styles.footerText, { color: c.primary, fontFamily: fonts.medium }]}>
+                الخصوصية والشروط والدعم الفني
+              </Text>
+            </Pressable>
+          ) : null}
           <Text style={styles.footerText}>
             {authCopy.developedBy}{' '}
             <Text style={styles.footerBrand}>{authCopy.developerName}</Text>

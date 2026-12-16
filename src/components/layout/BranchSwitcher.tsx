@@ -196,9 +196,10 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const phonePillMaxWidth = width < 460
     ? Math.min(175, Math.max(125, Math.round(width * 0.41)))
     : Math.min(180, Math.max(120, Math.round(width * 0.31)));
+  const effectiveTabletMaxWidth = width < 1120 ? 152 : HEADER_CHROME.pillMaxWidth;
   const pillWidth =
     density === 'pill' && !isPhonePill
-      ? Math.min(HEADER_CHROME.pillMaxWidth, Math.max(HEADER_CHROME.pillPreferWidth, Math.round(width * 0.24)))
+      ? Math.min(effectiveTabletMaxWidth, Math.max(140, Math.round(width * 0.19)))
       : undefined;
 
   const user = useAuthStore((s) => s.user);
@@ -331,7 +332,7 @@ export function BranchSwitcher({ density = 'pill' }: BranchSwitcherProps) {
   const pillStyle = [
     iconOnly ? styles.iconPill : styles.pill,
     !iconOnly && pillWidth
-      ? { width: pillWidth }
+      ? { width: pillWidth, maxWidth: '100%' as const }
       : !iconOnly
         ? { maxWidth: phonePillMaxWidth, flexShrink: 1 }
         : null,

@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -35,6 +36,7 @@ export function LoginScreen() {
   const c = useColors();
   const language = useLocaleStore((s) => s.language);
   const { width } = useWindowDimensions();
+  const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const scrollRef = useRef<ScrollView>(null);
@@ -106,6 +108,7 @@ export function LoginScreen() {
       onSubmit={submit}
       keyboardOpen={keyboardOpen}
       onFieldFocus={scrollToForm}
+      onOpenLegalSupport={() => navigation.navigate('LegalSupport')}
     />
   );
 

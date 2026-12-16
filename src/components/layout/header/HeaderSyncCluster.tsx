@@ -101,6 +101,7 @@ export function HeaderSyncCluster({ compact = false, showLabels = false }: Props
     setSyncing(true);
     try {
       const result = await syncAll();
+      await usePosStore.getState().loadCatalog({ silent: true });
       notifySyncResult(result, toast);
       await refreshPendingOrders();
       await attention.refresh();

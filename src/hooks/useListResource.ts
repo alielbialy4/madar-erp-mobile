@@ -13,6 +13,7 @@ type Loader<T> = (params: ListParams) => Promise<ApiEnvelope<T[]>>;
 type UseListResourceOptions = {
   refreshOnFocus?: boolean;
   invalidateDomains?: InvalidatedDomain[];
+  enabled?: boolean;
 };
 
 export function useListResource<T>(
@@ -20,6 +21,7 @@ export function useListResource<T>(
   baseParams: ListParams = {},
   options?: UseListResourceOptions,
 ) {
+  const enabled = options?.enabled !== false;
   const [items, setItems] = useState<T[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | undefined>();
   const [loading, setLoading] = useState(true);
@@ -27,11 +29,13 @@ export function useListResource<T>(
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pageRef = useRef(1);
+  const loaderRef = useRef(loader);
+  loaderRef.current = loader;
   const hasMountedFocusRef = useRef(false);
   const dirtyRef = useRef(false);
 
   const stableParams = useMemo(() => JSON.stringify(baseParams), [baseParams]);
-  const refreshOnFocus = Boolean(options?.refreshOnFocus);
+  const refreshOnFocus = options?.refreshOnFocus !== false;
   const domainsKey = useMemo(
     () => (options?.invalidateDomains ?? []).join(','),
     [options?.invalidateDomains],
@@ -39,6 +43,15 @@ export function useListResource<T>(
 
   const load = useCallback(
     async (nextPage = 1, mode: 'replace' | 'append' = 'replace', silent = false) => {
+      if (!enabled) {
+        setItems([]);
+        setPagination(undefined);
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+        setError(null);
+        return;
+      }
       const isFirstPage = nextPage === 1;
       if (mode === 'replace' && isFirstPage && !silent) {
         setLoading(true);
@@ -49,7 +62,7 @@ export function useListResource<T>(
       try {
         const parsed = JSON.parse(stableParams) as ListParams;
         const params = { ...parsed, page: nextPage, per_page: parsed.per_page ?? 20 };
-        const response = await loader(params);
+        const response = await loaderRef.current(params);
         const rows = extractArray<T>(response);
         const meta = extractPagination(response);
         setPagination(meta);
@@ -66,7 +79,7 @@ export function useListResource<T>(
         if (mode === 'append') setLoadingMore(false);
       }
     },
-    [loader, stableParams],
+    [enabled, stableParams],
   );
 
   useEffect(() => {

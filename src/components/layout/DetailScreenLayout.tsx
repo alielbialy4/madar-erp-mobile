@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { ApiEnvelope } from '@/types/api';
 import { AppScreen } from './AppScreen';
 import { AppBadge } from '@/components/ui/AppBadge';
@@ -55,7 +56,22 @@ export function DetailScreenLayout<T extends Record<string, unknown>>({
   const c = useColors();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
-  const { data, loading, error, refresh, refreshing } = useAsyncResource<T>(loader);
+  const loaderRef = useRef(loader);
+  loaderRef.current = loader;
+  const stableLoader = useCallback(() => loaderRef.current(), []);
+  const { data, loading, error, refresh, refreshing } = useAsyncResource<T>(stableLoader);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const mountedFocusRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!mountedFocusRef.current) {
+        mountedFocusRef.current = true;
+        return;
+      }
+      void refreshRef.current();
+    }, []),
+  );
   const allSections = sections ?? (fields ? [{ title: 'البيانات', fields }] : []);
   const actionContent = data ? actions?.(data, refresh) : null;
 

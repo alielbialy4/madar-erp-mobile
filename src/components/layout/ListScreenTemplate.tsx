@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { ApiEnvelope, ListParams } from '@/types/api';
+import type { InvalidatedDomain } from '@/services/cache/domainInvalidation';
 import { ListScreenLayout } from '@/components/layout/ListScreenLayout';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppText } from '@/components/ui/AppText';
@@ -55,6 +56,7 @@ type Props<T extends Record<string, unknown>> = {
   heroStats?: { label: string; value: string | number }[];
   fab?: { onPress: () => void; label?: string };
   swipeActions?: (item: T) => { edit?: () => void; delete?: () => void };
+  invalidateDomains?: InvalidatedDomain[];
 };
 
 export function ListScreenTemplate<T extends Record<string, unknown>>({
@@ -81,6 +83,7 @@ export function ListScreenTemplate<T extends Record<string, unknown>>({
   heroStats,
   fab,
   swipeActions,
+  invalidateDomains,
 }: Props<T>) {
   const c = useColors();
   const [query, setQuery] = useState('');
@@ -89,16 +92,20 @@ export function ListScreenTemplate<T extends Record<string, unknown>>({
     () => ({ ...(params ?? {}), ...(debounced ? { [searchParam]: debounced } : {}) }),
     [debounced, params, searchParam],
   );
-  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<T>(loader, listParams);
+  const { items, loading, refreshing, error, refresh, loadMore } = useListResource<T>(loader, listParams, {
+    refreshOnFocus: true,
+    invalidateDomains,
+  });
   const stats = heroStats ?? [{ label: 'العناصر', value: items.length }];
+  const headerHidden = noHeader ?? true;
 
   return (
     <ListScreenLayout
       title={title}
       subtitle={subtitle}
-      noHeader={noHeader ?? true}
+      noHeader={headerHidden}
       onBack={onBack}
-      headerRight={headerRight}
+      headerRight={headerHidden ? undefined : headerRight}
       searchValue={query}
       onSearchChange={setQuery}
       onRefresh={refresh}
@@ -109,6 +116,7 @@ export function ListScreenTemplate<T extends Record<string, unknown>>({
         title,
         subtitle,
         stats,
+        actions: headerHidden ? headerRight : undefined,
         compact: heroCompact,
       }}
     >

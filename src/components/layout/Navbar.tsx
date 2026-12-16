@@ -118,7 +118,7 @@ export function Navbar({
               branchDensity === 'icon'
                 ? styles.branchWrapIcon
                 : branchPill
-                  ? styles.branchWrapPill
+                  ? [styles.branchWrapPill, width < 1120 && styles.branchWrapTabletTight]
                   : styles.branchWrapPhonePill,
             ]}
           >
@@ -141,22 +141,37 @@ export function Navbar({
               showSeparators={tier === 'largeTablet'}
               include={
                 tablet
-                  ? undefined
+                  ? { user: false }
                   : {
                       search: width >= 540,
                       language: false,
                       theme: false,
                       fullscreen: false,
+                      user: false,
                     }
               }
             />
           </ScrollView>
 
+          <HeaderEndTools
+            onNavigate={onNavigate}
+            showLabels={width >= 1400}
+            include={{
+              sync: false,
+              search: false,
+              notifications: false,
+              language: false,
+              theme: false,
+              fullscreen: false,
+              user: true,
+            }}
+          />
+
           {tablet && canOpenPos ? (
             <Pressable
               onPress={() => onNavigate({ kind: 'tab', tab: 'POSTab' })}
               accessibilityRole="button"
-              accessibilityLabel="فتح نقطة البيع"
+              accessibilityLabel={t('POS title')}
               style={({ pressed }) => [
                 styles.posCta,
                 { backgroundColor: pressed ? c.primaryPressed : c.primary },
@@ -164,7 +179,7 @@ export function Navbar({
             >
               <AppIcon name="point-of-sale" size={16} color={c.onPrimary} weight="fill" />
               <AppText style={[styles.posCtaText, { color: c.onPrimary }]} numberOfLines={1}>
-                نقطة البيع
+                {t('POS title')}
               </AppText>
             </Pressable>
           ) : null}
@@ -200,6 +215,7 @@ const styles = StyleSheet.create({
   branchWrap: {
     flexGrow: 0,
     flexShrink: 0,
+    overflow: 'hidden',
     zIndex: 2,
   },
   branchWrapIcon: {
@@ -209,6 +225,10 @@ const styles = StyleSheet.create({
   branchWrapPill: {
     maxWidth: HEADER_CHROME.pillMaxWidth,
     flexShrink: 0,
+  },
+  branchWrapTabletTight: {
+    maxWidth: 152,
+    flexShrink: 1,
   },
   branchWrapPhonePill: {
     maxWidth: 185,

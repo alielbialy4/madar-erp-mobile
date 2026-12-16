@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { categoriesAPI } from '@/api/categories';
 import { customersAPI } from '@/api/customers';
 import { inventoryAPI } from '@/api/inventory';
@@ -7,10 +7,12 @@ import { shiftsAPI } from '@/api/shifts';
 import { suppliersAPI } from '@/api/suppliers';
 import { extractArray } from '@/utils/data';
 import type { ReportFilterKey } from '@/reports/types';
+import { serializeReportFilterKeys } from './reportFilterKeySignature';
 
+export { serializeReportFilterKeys };
 export type FilterOption = { id: string; label: string };
 
-export function useReportFilterOptions(activeKeys: ReportFilterKey[]) {
+export function useReportFilterOptions(activeKeys: readonly ReportFilterKey[]) {
   const [categories, setCategories] = useState<FilterOption[]>([]);
   const [warehouses, setWarehouses] = useState<FilterOption[]>([]);
   const [customers, setCustomers] = useState<FilterOption[]>([]);
@@ -19,13 +21,12 @@ export function useReportFilterOptions(activeKeys: ReportFilterKey[]) {
   const [products, setProducts] = useState<FilterOption[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const needs = useCallback(
-    (key: ReportFilterKey) => activeKeys.includes(key),
-    [activeKeys],
-  );
+  const keySignature = useMemo(() => serializeReportFilterKeys(activeKeys), [activeKeys]);
 
   useEffect(() => {
     let cancelled = false;
+    const requested = new Set(keySignature ? keySignature.split('|') : []);
+    const needs = (key: ReportFilterKey) => requested.has(key);
     const tasks: Promise<void>[] = [];
 
     if (needs('category')) {
@@ -92,7 +93,7 @@ export function useReportFilterOptions(activeKeys: ReportFilterKey[]) {
     return () => {
       cancelled = true;
     };
-  }, [needs]);
+  }, [keySignature]);
 
   const searchProducts = useCallback(async (query: string) => {
     const res = await productsAPI.search(query.trim(), { context: 'all' });

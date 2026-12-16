@@ -107,9 +107,15 @@ function resolveKey(input: string): string | null {
  * hardcoded Arabic that already exists in the shared locale dictionary.
  */
 export function tu(input: string, options?: Record<string, unknown>): string {
+  // Arabic source literals already contain exact punctuation/trailing spacing.
+  if (activeLang() === 'ar' && hasArabic(input) && (!options || Object.keys(options).length === 0)) {
+    return input;
+  }
+  const lead = input.match(/^\s*/)?.[0] ?? '';
+  const trail = input.match(/\s*$/)?.[0] ?? '';
   const key = resolveKey(input);
   if (!key) return input;
-  const out = i18n.t(key, options);
+  let out = i18n.t(key, options);
   if (typeof out !== 'string') return String(out ?? input);
   // Last resort: if EN/FR still Arabic, keep looking via normalized reverse index only once.
   if (activeLang() !== 'ar' && hasArabic(out) && hasArabic(input)) {
@@ -117,10 +123,10 @@ export function tu(input: string, options?: Record<string, unknown>): string {
     const alt = arabicToKey.get(normalizeArabicLabel(input));
     if (alt && alt !== key && keyWorksForLang(alt)) {
       const altOut = i18n.t(alt, options);
-      if (typeof altOut === 'string' && !hasArabic(altOut)) return altOut;
+      if (typeof altOut === 'string' && !hasArabic(altOut)) out = altOut;
     }
   }
-  return out;
+  return `${lead}${out}${trail}`;
 }
 
 /** Drop cached reverse index after locale packs hot-reload in dev. */

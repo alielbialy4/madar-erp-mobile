@@ -28,5 +28,8 @@ export function useAsyncResource<T>(loader: () => Promise<ApiEnvelope<T>>) {
     void load(false);
   }, [load]);
 
-  return { data, loading, refreshing, error, reload: () => load(false), refresh: () => load(true) };
+  const reload = useCallback(() => load(false), [load]);
+  const refresh = useCallback(() => load(true), [load]);
+
+  return { data, loading, refreshing, error, reload, refresh };
 }

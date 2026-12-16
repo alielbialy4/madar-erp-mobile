@@ -15,7 +15,8 @@ export type InvalidatedDomain =
   | 'kitchen'
   | 'employees'
   | 'marketing'
-  | 'printers';
+  | 'printers'
+  | 'notifications';
 
 type Subscriber = {
   watched: Set<InvalidatedDomain>;

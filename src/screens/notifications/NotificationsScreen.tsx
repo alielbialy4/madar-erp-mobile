@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { notificationsAPI } from '@/api/notifications';
+import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { ListScreenLayout } from '@/components/layout';
 import { AppText as Text } from '@/components/ui/AppText';
 import { ResourceList } from '@/components/lists';
@@ -101,6 +102,7 @@ export function NotificationsScreen() {
     setBusyAction('markAll');
     try {
       await notificationsAPI.markAllAsRead();
+      emitDomainInvalidation('notifications');
       await refresh();
       toast.success('تم تعليم كل الإشعارات كمقروءة');
     } catch (err) {
@@ -115,6 +117,7 @@ export function NotificationsScreen() {
     setBusyAction('clearAll');
     try {
       await notificationsAPI.clearAll();
+      emitDomainInvalidation('notifications');
       await refresh();
       toast.success('تم مسح كل الإشعارات');
     } catch (err) {
@@ -129,6 +132,7 @@ export function NotificationsScreen() {
       if (!item.id || item.read_at || busyAction) return;
       try {
         await notificationsAPI.markAsRead(Number(item.id));
+        emitDomainInvalidation('notifications');
         await refresh();
       } catch (err) {
         toast.error(normalizeApiError(err).message);
@@ -143,6 +147,7 @@ export function NotificationsScreen() {
       setBusyAction(`del-${item.id}`);
       try {
         await notificationsAPI.delete(Number(item.id));
+        emitDomainInvalidation('notifications');
         await refresh();
       } catch (err) {
         toast.error(normalizeApiError(err).message);

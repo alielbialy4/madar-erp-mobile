@@ -9,6 +9,7 @@ import { ConfirmDialog, useToast } from '@/components/feedback';
 import { dateText, numberText , asText } from '@/utils/format';
 import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
+import { inventoryStatusLabel } from '@/utils/inventoryLabels';
 import type { MoreStackParamList } from '@/types/navigation';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'RequisitionDetail'>;
@@ -47,7 +48,18 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
       invalidateDomains={['inventory']}
       onBack={navigation.goBack}
       loader={() => requisitionsAPI.get(id)}
-      badge={(doc) => ({ label: asText(doc.status, '—'), tone: 'info' })}
+      badge={(doc) => {
+        const statusKey = String(doc.status ?? '').toLowerCase();
+        const tone =
+          statusKey === 'approved' || statusKey === 'fulfilled' || statusKey === 'completed'
+            ? 'success'
+            : statusKey === 'rejected' || statusKey === 'cancelled' || statusKey === 'canceled'
+              ? 'danger'
+              : statusKey === 'submitted' || statusKey === 'pending'
+                ? 'info'
+                : 'default';
+        return { label: inventoryStatusLabel(doc.status_label_ar ?? doc.status), tone };
+      }}
       fields={[
         { label: 'المرجع', value: (d) => asText(d.reference_no, '—'), ltr: true },
         { label: 'التاريخ', value: (d) => dateText(String(d.created_at ?? '')) },
@@ -96,7 +108,7 @@ export function RequisitionDetailScreen({ navigation, route }: { navigation: Nav
             <ConfirmDialog
               visible={!!pendingStatus}
               title="تغيير الحالة"
-              message={`الحالة الجديدة: ${pendingStatus}`}
+              message={`الحالة الجديدة: ${pendingStatus ? inventoryStatusLabel(pendingStatus) : '—'}`}
               confirmLabel="تأكيد"
               loading={updating}
               onCancel={() => setPendingStatus(null)}

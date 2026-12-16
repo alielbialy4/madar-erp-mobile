@@ -40,6 +40,15 @@ const DOC_STATUS_OPTIONS: SelectOption[] = [
   { label: 'مُرحّل', value: 'posted' },
 ];
 
+const REQUISITION_STATUS_OPTIONS: SelectOption[] = [
+  { label: 'كل الحالات', value: '' },
+  { label: 'مسودة', value: 'draft' },
+  { label: 'مُرسَل', value: 'submitted' },
+  { label: 'موافق عليه', value: 'approved' },
+  { label: 'مُنفّذ', value: 'fulfilled' },
+  { label: 'مرفوض', value: 'rejected' },
+];
+
 const MOVEMENT_TYPES: SelectOption[] = [
   { label: 'كل الأنواع', value: '' },
   { label: 'بيع', value: 'sale' },
@@ -124,7 +133,7 @@ export function InventoryFiltersPanel({
         <AppSelect
           label="الحالة"
           value={filters.status ?? ''}
-          options={DOC_STATUS_OPTIONS}
+          options={surface === 'requisitions' ? REQUISITION_STATUS_OPTIONS : DOC_STATUS_OPTIONS}
           onChange={(v) => onChange({ ...filters, status: v || null })}
         />
       ) : null}

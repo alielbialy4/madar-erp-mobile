@@ -99,7 +99,6 @@ export function ClientDiagnosticsScreen({ navigation }: { navigation: any }) {
               { label: 'حرج', value: 'critical' },
               { label: 'خطأ', value: 'error' },
               { label: 'تحذير', value: 'warning' },
-              { label: 'معلومة', value: 'info' },
             ]}
           />
           <AppInput label="الكود" value={code} onChangeText={setCode} autoCapitalize="none" />

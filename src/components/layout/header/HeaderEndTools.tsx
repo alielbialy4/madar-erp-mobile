@@ -11,6 +11,7 @@ import { useColors } from '@/hooks/useColors';
 import { useThemeStore } from '@/store/themeStore';
 import { useImmersiveStore } from '@/store/immersiveStore';
 import { useAuthStore } from '@/store/authStore';
+import { subscribeDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { notificationsAPI } from '@/api/notifications';
 import { extractData } from '@/utils/data';
 import type { SidebarNavAction } from '@/navigation/sidebarNavMap';
@@ -84,7 +85,11 @@ export function HeaderEndTools({
   }, []);
 
   useEffect(() => {
-    if (flags.notifications) void loadUnread();
+    if (!flags.notifications) return;
+    void loadUnread();
+    return subscribeDomainInvalidation(['notifications'], () => {
+      void loadUnread();
+    });
   }, [flags.notifications, loadUnread]);
 
   const userName = user?.name?.trim() || t('header.defaultUser');

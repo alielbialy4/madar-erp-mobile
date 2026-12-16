@@ -110,7 +110,13 @@ export function TenantSettingsScreen({ navigation }: { navigation: any }) {
                 <AppInput label="لون الواجهة Hex" value={themeHex} onChangeText={setThemeHex} placeholder={c.darkNavy} autoCapitalize="none" />
               </View>
             </View>
-            {themeMessage ? <Text style={{ color: c.info, fontSize: 13 }}>{themeMessage}</Text> : null}
+            {themeMessage ? (
+              <Text style={{ color: c.info, fontSize: 13 }}>{themeMessage}</Text>
+            ) : !canSaveTheme && themeHex.trim().length > 0 ? (
+              <Text style={{ color: c.danger, fontSize: 13 }}>
+                {`لون غير صالح. اكتب Hex مثل ${c.darkNavy}.`}
+              </Text>
+            ) : null}
             <AppButton title="حفظ اللون" loading={savingTheme} disabled={!canSaveTheme} onPress={() => void saveTheme()} />
           </FormSection>
           <FormSection title="إعدادات POS / الضريبة" icon="point-of-sale" subtitle="قراءة فقط">

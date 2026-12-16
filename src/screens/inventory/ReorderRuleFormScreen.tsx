@@ -6,7 +6,7 @@ import { FormScreenLayout } from '@/components/layout';
 import { FormSection } from '@/components/forms';
 import { InventoryProductSearch } from '@/components/inventory/InventoryProductSearch';
 import { AppInput, AppSelect } from '@/components/ui';
-import { ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
 import { useBranchStore } from '@/store/branchStore';
 import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { normalizeApiError } from '@/utils/errors';
@@ -30,6 +30,7 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
   const [reorderTo, setReorderTo] = useState('50');
   const [submitting, setSubmitting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!activeBranch?.id && !branchId && branches.length > 0) {
@@ -49,29 +50,63 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
     });
   }, [editId]);
 
-  const submit = async () => {
+  const validateBeforeSave = (): boolean => {
     if (!productId) {
-      toast.show('اختر منتجاً', 'warning');
-      return;
+      const msg = 'اختر منتجاً أولاً.';
+      setValidationError(msg);
+      toast.show(msg, 'warning');
+      return false;
     }
     const targetBranchId = activeBranch?.id ? String(activeBranch.id) : branchId;
     if (!editId && !targetBranchId) {
-      toast.show('اختر الفرع أولاً', 'warning');
-      return;
+      const msg = 'اختر الفرع أولاً.';
+      setValidationError(msg);
+      toast.show(msg, 'warning');
+      return false;
     }
+    const tRaw = threshold.trim();
+    const rRaw = reorderTo.trim();
+    if (tRaw === '' || rRaw === '') {
+      const msg = 'أدخل حد إعادة الطلب وكمية إعادة الطلب.';
+      setValidationError(msg);
+      toast.show(msg, 'warning');
+      return false;
+    }
+    const tVal = Number(tRaw);
+    const rVal = Number(rRaw);
+    if (!Number.isFinite(tVal) || tVal < 0 || !Number.isFinite(rVal) || rVal <= 0) {
+      const msg = 'يجب أن يكون حد إعادة الطلب 0 فأكثر وكمية إعادة الطلب أكبر من 0.';
+      setValidationError(msg);
+      toast.show(msg, 'warning');
+      return false;
+    }
+    setValidationError(null);
+    return true;
+  };
+
+  const handleSavePress = () => {
+    if (!validateBeforeSave()) return;
+    setConfirmVisible(true);
+  };
+
+  const submit = async () => {
+    if (!validateBeforeSave() || !productId) return;
+    const targetBranchId = activeBranch?.id ? String(activeBranch.id) : branchId;
+    const thresholdValue = Number(threshold.trim());
+    const reorderToValue = Number(reorderTo.trim());
     setConfirmVisible(false);
     setSubmitting(true);
     try {
       if (editId) {
         await reorderRulesAPI.update(editId, {
-          threshold: Number(threshold),
-          reorder_to: Number(reorderTo),
+          threshold: thresholdValue,
+          reorder_to: reorderToValue,
         });
       } else {
         await reorderRulesAPI.create({
           product_id: productId,
-          threshold: Number(threshold),
-          reorder_to: Number(reorderTo),
+          threshold: thresholdValue,
+          reorder_to: reorderToValue,
           ...(!activeBranch?.id && targetBranchId ? { branch_id: targetBranchId } : {}),
         });
       }
@@ -81,6 +116,7 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
       navigation.goBack();
     } catch (err) {
       const msg = normalizeApiError(err).message;
+      setValidationError(msg);
       toast.error(msg);
       void hapticError();
     } finally {
@@ -92,9 +128,10 @@ export function ReorderRuleFormScreen({ navigation, route }: { navigation: Nav; 
     <FormScreenLayout
       title={editId ? 'تعديل قاعدة' : 'قاعدة جديدة'}
       onBack={navigation.goBack}
-      onSave={() => setConfirmVisible(true)}
+      onSave={handleSavePress}
       saveLoading={submitting}
     >
+      {validationError ? <AppBanner tone="danger" message={validationError} /> : null}
       {!editId && !activeBranch?.id ? (
         <FormSection title="الفرع" icon="store">
           <AppSelect

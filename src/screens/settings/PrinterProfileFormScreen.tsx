@@ -14,7 +14,7 @@ import {
   PRINTER_ROLE_PRIMARY,
 } from '@/constants/printerFormOptions';
 import { getConnectionCapability, recommendedConnectionForPlatform } from '@/services/printing/printerCapabilities';
-import { getPrinterProfile, upsertPrinterProfile } from '@/services/printing/printerProfiles';
+import { deletePrinterProfile, getPrinterProfile, upsertPrinterProfile } from '@/services/printing/printerProfiles';
 import { emitDomainInvalidation } from '@/services/cache/domainInvalidation';
 import { printEngine } from '@/services/printing/printEngine';
 import { testReceiptCapture } from '@/services/printing/receiptCaptureTest';
@@ -44,6 +44,11 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
   const id = route.params?.id;
   const branchId =
     route.params?.branchId ?? useBranchStore.getState().activeBranch?.id ?? null;
+  const branchName = useBranchStore((s) => {
+    if (!branchId) return null;
+    if (s.activeBranch?.id === branchId && s.activeBranch.name) return s.activeBranch.name;
+    return s.branches.find((b) => b.id === branchId)?.name ?? null;
+  });
   const presetRole = route.params?.presetRole;
 
   const [name, setName] = useState('');
@@ -184,7 +189,7 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
   return (
     <FormScreenLayout
       title={id ? 'تعديل طابعة' : 'طابعة جديدة'}
-      subtitle={branchId ? `فرع: ${branchId}` : undefined}
+      subtitle={branchName ? `فرع: ${branchName}` : undefined}
       onBack={navigation.goBack}
       onSave={() => void save()}
       saveLoading={busy}
@@ -340,6 +345,20 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
             />
           ) : null}
         </FormSection>
+      ) : null}
+
+      {id ? (
+        <AppButton
+          title="حذف الطابعة"
+          variant="dangerGhost"
+          onPress={() => {
+            void deletePrinterProfile(id).then(() => {
+              emitDomainInvalidation('printers', 'kitchen');
+              toast.success('تم حذف الطابعة');
+              navigation.goBack();
+            });
+          }}
+        />
       ) : null}
     </FormScreenLayout>
   );

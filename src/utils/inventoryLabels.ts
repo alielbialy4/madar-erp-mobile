@@ -4,6 +4,7 @@ const INVENTORY_STATUS_LABELS: Record<string, string> = {
   submitted: 'مُرسَل',
   approved: 'موافق عليه',
   rejected: 'مرفوض',
+  fulfilled: 'مُنفّذ',
   completed: 'مكتمل',
   partially_completed: 'مكتمل جزئيًا',
   cancelled: 'ملغى',

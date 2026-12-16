@@ -159,6 +159,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  icon: 'ri-time-line',
  link: '/sales/layaway',
  perm: 'process_sales',
+ branchOnly: true,
  },
  {
  id: 'nav-sales-returns',

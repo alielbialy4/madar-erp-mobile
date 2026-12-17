@@ -79,6 +79,15 @@ apiClient.interceptors.request.use(async (config) => {
   } catch {
     // Fallback to default Accept-Language header if store is unavailable in unit tests.
   }
+  const rawParams = config.params as Record<string, unknown> | undefined;
+  if (rawParams && '__all_branches' in rawParams) {
+    const cleanParams = { ...rawParams };
+    delete cleanParams.__all_branches;
+    delete cleanParams.branch_id;
+    config.params = cleanParams;
+    config.headers.delete('X-Branch-Id');
+    return config;
+  }
   const branchId = await resolveBranchHeader(config);
   if (branchId) config.headers.set('X-Branch-Id', branchId);
   else config.headers.delete('X-Branch-Id');

@@ -108,16 +108,20 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
   useEffect(() => {
     if (visible) {
       setDraft(filters);
-      setAllBranchesChosen(!filters.branch_id);
+      setAllBranchesChosen(filters.branch_id === '__all__' || (!filters.branch_id && viewMode === 'global'));
     }
-  }, [visible, filters]);
+  }, [visible, filters, viewMode]);
 
   const patch = (partial: Partial<ReportFilters>) => setDraft((f) => ({ ...f, ...partial }));
 
   const apply = () => {
     const next = { ...draft };
-    if (definition.filters.includes('branch') && !allBranchesChosen && !next.branch_id && viewMode === 'branch' && activeBranch?.id) {
-      next.branch_id = activeBranch.id;
+    if (definition.filters.includes('branch')) {
+      if (allBranchesChosen) {
+        next.branch_id = '__all__';
+      } else if (!next.branch_id && viewMode === 'branch' && activeBranch?.id) {
+        next.branch_id = activeBranch.id;
+      }
     }
     onApply(next);
     onClose();
@@ -166,10 +170,14 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
         ) : null}
         {definition.filters.includes('branch') ? (
           <ReportBranchFilter
-            branchId={draft.branch_id}
+            branchId={
+              draft.branch_id === '__all__'
+                ? ''
+                : draft.branch_id || (viewMode === 'branch' && !allBranchesChosen ? (activeBranch?.id ?? '') : '')
+            }
             onChange={(branch_id) => {
               setAllBranchesChosen(!branch_id);
-              patch({ branch_id });
+              patch({ branch_id: branch_id || '__all__' });
             }}
           />
         ) : null}

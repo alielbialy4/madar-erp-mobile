@@ -17,7 +17,13 @@ function buildQueryParams(definition: ReportDefinition, filters: ReportFilters, 
     if (filters.from_date) params.start_date = filters.from_date;
     if (filters.to_date) params.end_date = filters.to_date;
   }
-  if (definition.filters.includes('branch') && filters.branch_id) params.branch_id = filters.branch_id;
+  if (definition.filters.includes('branch')) {
+    if (filters.branch_id === '__all__') {
+      params.__all_branches = 1;
+    } else if (filters.branch_id) {
+      params.branch_id = filters.branch_id;
+    }
+  }
   if (definition.filters.includes('warehouse') && filters.warehouse_id) params.warehouse_id = filters.warehouse_id;
   if (definition.filters.includes('category') && filters.category_id) params.category_id = filters.category_id;
   if (definition.filters.includes('product') && filters.product_id) params.product_id = Number(filters.product_id);

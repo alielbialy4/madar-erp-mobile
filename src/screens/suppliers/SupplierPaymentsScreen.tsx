@@ -300,7 +300,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
             <MadarSurface style={styles.card}>
               <View style={styles.cardTop}>
                 <AppBadge
-                  label={reversed ? 'معكوسة' : paymentLabel(item)}
+                  label={item.payment_type === 'payment_reversal' ? 'عكس دفعة' : reversed ? 'معكوسة' : paymentLabel(item)}
                   tone={reversed ? 'danger' : item.payment_type === 'balance_settlement' ? 'warning' : 'info'}
                 />
                 <Text style={styles.amount}>{money(item.amount ?? 0)}</Text>

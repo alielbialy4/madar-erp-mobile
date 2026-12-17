@@ -213,6 +213,7 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
         payment_type: 'cash',
         paid: total,
         cash_tendered: total,
+        service_charge: Number(order?.service_charge ?? 0),
         ...registerCtx,
       });
       completeIdempotencyAttempt(settleOpIdRef);

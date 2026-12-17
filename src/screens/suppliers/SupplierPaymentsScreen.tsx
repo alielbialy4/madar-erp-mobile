@@ -54,6 +54,7 @@ function paymentLabel(row: SupplierPaymentRow) {
   const type = row.payment_type;
   if (type === 'credit_allocation') return 'رصيد دائن';
   if (type === 'balance_settlement') return 'تسوية رصيد';
+  if (type === 'payment_reversal') return 'عكس دفعة';
   const method = row.payment_method;
   if (method === 'cash') return 'نقدي';
   if (method === 'bank_transfer') return 'تحويل بنكي';
@@ -108,13 +109,15 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
   const reverseIdempotencyRef = useRef<{ current: string | null }>({ current: null });
 
   const summary = useMemo(() => {
-    const nonCashTypes = new Set(['credit_allocation', 'balance_settlement']);
     return items.reduce<{ cash: number; credit: number; settlements: number }>(
       (acc, row) => {
+        if (row.is_reversed === true || row.status === 'reversed' || row.payment_type === 'payment_reversal') {
+          return acc;
+        }
         const value = Number(row.amount ?? 0);
         if (row.payment_type === 'credit_allocation') acc.credit += value;
         else if (row.payment_type === 'balance_settlement') acc.settlements += value;
-        else if (!nonCashTypes.has(String(row.payment_type ?? ''))) acc.cash += value;
+        else if (!row.payment_type || row.payment_type === 'payment') acc.cash += value;
         return acc;
       },
       { cash: 0, credit: 0, settlements: 0 },
@@ -272,7 +275,7 @@ export function SupplierPaymentsScreen({ navigation }: { navigation: any }) {
       <MadarSection title="إجراء مالي">
         <MadarSurface>
           <Text style={styles.meta}>
-            إنشاء دفعة عامة من هذه الشاشة يطابق نموذج الويب (حساب مالي + client_uuid). التسوية المختلطة وتخصيص الرصيد الدائن تبقى من ملف المورد/الفاتورة.
+            إنشاء دفعة عامة من هذه الشاشة باستخدام حساب مالي محدد. التسوية المختلطة وتخصيص الرصيد الدائن تبقى من ملف المورد/الفاتورة.
           </Text>
           {canPay ? (
             <AppButton title="إنشاء دفعة مورد" onPress={() => setCreateOpen(true)} style={{ marginTop: spacing.sm }} />

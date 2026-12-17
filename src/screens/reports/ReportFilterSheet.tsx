@@ -100,19 +100,23 @@ type Props = {
 
 export function ReportFilterSheet({ visible, definition, filters, onClose, onApply }: Props) {
   const [draft, setDraft] = useState(filters);
+  const [allBranchesChosen, setAllBranchesChosen] = useState(false);
   const activeBranch = useBranchStore((s) => s.activeBranch);
   const viewMode = useBranchStore((s) => s.viewMode);
   const options = useReportFilterOptions(definition.filters);
 
   useEffect(() => {
-    if (visible) setDraft(filters);
+    if (visible) {
+      setDraft(filters);
+      setAllBranchesChosen(!filters.branch_id);
+    }
   }, [visible, filters]);
 
   const patch = (partial: Partial<ReportFilters>) => setDraft((f) => ({ ...f, ...partial }));
 
   const apply = () => {
     const next = { ...draft };
-    if (definition.filters.includes('branch') && !next.branch_id && viewMode === 'branch' && activeBranch?.id) {
+    if (definition.filters.includes('branch') && !allBranchesChosen && !next.branch_id && viewMode === 'branch' && activeBranch?.id) {
       next.branch_id = activeBranch.id;
     }
     onApply(next);
@@ -121,7 +125,12 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
 
   const reset = () => {
     const base = defaultReportFilters();
-    if (viewMode === 'branch' && activeBranch?.id) base.branch_id = activeBranch.id;
+    if (viewMode === 'branch' && activeBranch?.id) {
+      base.branch_id = activeBranch.id;
+      setAllBranchesChosen(false);
+    } else {
+      setAllBranchesChosen(true);
+    }
     setDraft(base);
   };
 
@@ -156,7 +165,13 @@ export function ReportFilterSheet({ visible, definition, filters, onClose, onApp
           />
         ) : null}
         {definition.filters.includes('branch') ? (
-          <ReportBranchFilter branchId={draft.branch_id} onChange={(branch_id) => patch({ branch_id })} />
+          <ReportBranchFilter
+            branchId={draft.branch_id}
+            onChange={(branch_id) => {
+              setAllBranchesChosen(!branch_id);
+              patch({ branch_id });
+            }}
+          />
         ) : null}
         {definition.filters.includes('warehouse') ? optionButtons('المستودع', options.warehouses, draft.warehouse_id, (warehouse_id) => patch({ warehouse_id })) : null}
         {definition.filters.includes('category') ? optionButtons('التصنيف', options.categories, draft.category_id, (category_id) => patch({ category_id })) : null}

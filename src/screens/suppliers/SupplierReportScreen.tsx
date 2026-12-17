@@ -284,8 +284,18 @@ function SupplierReport({ id, name, navigation }: { id: number; name?: string; n
                   meta={`إجمالي ${money(purchase.total ?? 0)} • متبقي ${money(balance)}`}
                   badge={
                     <AppBadge
-                      label={purchase.status === 'completed' ? 'مدفوعة' : 'غير مدفوعة'}
-                      tone={statusTone(purchase.status === 'completed' ? 'paid' : 'unpaid')}
+                      label={
+                        purchase.status === 'returned'
+                          ? 'مرتجع'
+                          : purchase.status === 'completed' || balance <= 0.009
+                            ? 'مدفوعة'
+                            : 'غير مدفوعة'
+                      }
+                      tone={
+                        purchase.status === 'returned'
+                          ? 'neutral'
+                          : statusTone(purchase.status === 'completed' || balance <= 0.009 ? 'paid' : 'unpaid')
+                      }
                     />
                   }
                   showChevron={false}

@@ -242,7 +242,7 @@ export function PosOrderPanelInner({
             </Text>
           </View>
           <View style={styles.itemCountPill}>
-            <MaterialIcons name="shopping-cart" size={14} color={c.onPrimary} />
+            <MaterialIcons name="shopping-cart" size={14} color={c.primaryForeground} />
             <Text style={styles.itemCountText}>{numberText(itemCount)}</Text>
           </View>
         </View>
@@ -835,7 +835,7 @@ function createStyles(c: AppColors, isTablet: boolean) {
       backgroundColor: c.primary,
     },
     itemCountText: {
-      color: c.onPrimary,
+      color: c.primaryForeground,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
       fontSize: typography.small,

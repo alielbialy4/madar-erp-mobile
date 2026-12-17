@@ -85,5 +85,6 @@ export function isReversibleSupplierPayment(row: {
 }): boolean {
   if (row.is_reversed === true) return false;
   if (String(row.status ?? '') === 'reversed') return false;
+  if (String(row.payment_type ?? '') === 'payment_reversal') return false;
   return true;
 }

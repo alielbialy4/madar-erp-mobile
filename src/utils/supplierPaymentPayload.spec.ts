@@ -53,6 +53,7 @@ function run() {
   assert.equal(isReversibleSupplierPayment({ status: 'posted' }), true);
   assert.equal(isReversibleSupplierPayment({ status: 'reversed' }), false);
   assert.equal(isReversibleSupplierPayment({ is_reversed: true }), false);
+  assert.equal(isReversibleSupplierPayment({ status: 'posted', payment_type: 'payment_reversal' }), false);
 
   console.log('supplierPaymentPayload.spec.ts: ok');
 }

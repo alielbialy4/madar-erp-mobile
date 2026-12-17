@@ -41,7 +41,11 @@ export function ReportExportActions({ definition, filters }: Props) {
       params.from_date = filters.from_date;
       params.to_date = filters.to_date;
     }
-    if (filters.branch_id) params.branch_id = filters.branch_id;
+    if (filters.branch_id === '__all__') {
+      params.__all_branches = 1;
+    } else if (filters.branch_id) {
+      params.branch_id = filters.branch_id;
+    }
     if (filters.warehouse_id) params.warehouse_id = filters.warehouse_id;
     return params;
   };

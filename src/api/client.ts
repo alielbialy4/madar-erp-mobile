@@ -79,12 +79,20 @@ apiClient.interceptors.request.use(async (config) => {
   } catch {
     // Fallback to default Accept-Language header if store is unavailable in unit tests.
   }
-  const rawParams = config.params as Record<string, unknown> | undefined;
-  if (rawParams && '__all_branches' in rawParams) {
-    const cleanParams = { ...rawParams };
-    delete cleanParams.__all_branches;
-    delete cleanParams.branch_id;
-    config.params = cleanParams;
+  const stripAllBranches = (bag: unknown): Record<string, unknown> | null => {
+    if (!bag || typeof bag !== 'object' || Array.isArray(bag)) return null;
+    const record = bag as Record<string, unknown>;
+    if (!('__all_branches' in record)) return null;
+    const clean = { ...record };
+    delete clean.__all_branches;
+    delete clean.branch_id;
+    return clean;
+  };
+  const cleanParams = stripAllBranches(config.params);
+  const cleanData = stripAllBranches(config.data);
+  if (cleanParams) config.params = cleanParams;
+  if (cleanData) config.data = cleanData;
+  if (cleanParams || cleanData) {
     config.headers.delete('X-Branch-Id');
     return config;
   }

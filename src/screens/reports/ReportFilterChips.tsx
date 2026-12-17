@@ -26,7 +26,15 @@ export function ReportFilterChips({ definition, filters }: { definition: ReportD
   const summaries: { label: string; icon: keyof typeof MaterialIcons.glyphMap }[] = [];
 
   if (definition.filters.includes('dateRange') && filters.from_date && filters.to_date) summaries.push({ label: `من ${filters.from_date} إلى ${filters.to_date}`, icon: 'date-range' });
-  if (definition.filters.includes('branch') && filters.branch_id) summaries.push({ label: branches.find((branch) => branch.id === filters.branch_id)?.name ?? filters.branch_id, icon: 'store' });
+  if (definition.filters.includes('branch') && filters.branch_id) {
+    summaries.push({
+      label:
+        filters.branch_id === '__all__'
+          ? 'جميع الفروع'
+          : (branches.find((branch) => branch.id === filters.branch_id)?.name ?? filters.branch_id),
+      icon: 'store',
+    });
+  }
   if (filters.warehouse_id) summaries.push({ label: labelFor(options.warehouses, filters.warehouse_id), icon: 'warehouse' });
   if (filters.category_id) summaries.push({ label: labelFor(options.categories, filters.category_id), icon: 'category' });
   if (filters.product_id) summaries.push({ label: labelFor(options.products, filters.product_id) || filters.product_id, icon: 'inventory-2' });

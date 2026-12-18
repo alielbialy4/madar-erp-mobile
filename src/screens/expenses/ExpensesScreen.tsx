@@ -8,6 +8,7 @@ import { vaultsAPI } from '@/api/vaults';
 import { HeroActionChip, ListScreenLayout, MasterDetailLayout } from '@/components/layout';
 import { AppButton } from '@/components/ui';
 import { AppBadge } from '@/components/ui/AppBadge';
+import { AppErrorState } from '@/components/feedback';
 import { FinancialRow } from '@/components/madar';
 import { ResourceList } from '@/components/lists';
 import { ExpenseDetailScreen } from '@/screens/expenses/ExpenseDetailScreen';
@@ -69,30 +70,63 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
   const [focusVersion, setFocusVersion] = useState(0);
   const debouncedQuery = useDebouncedValue(query);
 
-  const canCreate = can(['pay_expense', 'process_sales', 'manage_expenses', 'access_admin_routes']);
-  const canManage = can(['manage_expenses', 'access_admin_routes']);
+  const canView = can([
+    'view_expenses',
+    'manage_expenses',
+    'approve_expenses',
+    'pay_expense',
+    'record_register_expense',
+    'access_admin_routes',
+  ]);
+  const canCreate = can([
+    'create_expenses',
+    'record_register_expense',
+    'manage_expenses',
+    'approve_expenses',
+    'access_admin_routes',
+  ]);
+  const canManage = can(['manage_expenses', 'approve_expenses', 'access_admin_routes']);
+  const canViewVaults = can([
+    'view_financial_accounts',
+    'view_account_balances',
+    'manage_financial_accounts',
+    'manage_treasuries',
+    'access_admin_routes',
+  ]);
   const globalView = viewMode === 'global';
   const filterBranchId = globalView ? (filters.branch_id || null) : (activeBranch?.id ?? null);
 
   useEffect(() => {
+    if (!canView && !canCreate) {
+      setCategories([]);
+      return;
+    }
     expensesAPI.getCategories({
       is_active: true,
       ...(viewMode === 'branch' && activeBranch?.id ? { branch_id: activeBranch.id } : {}),
     })
       .then((response) => setCategories(extractArray<ExpenseCategory>(response)))
       .catch(() => setCategories([]));
-  }, [activeBranch?.id, viewMode]);
+  }, [activeBranch?.id, canCreate, canView, viewMode]);
 
   useEffect(() => {
+    if (!canView) {
+      setVaultOptions([]);
+      setShiftOptions([]);
+      setUserOptions([]);
+      return;
+    }
     let active = true;
     const branchParams = filterBranchId ? { branch_id: filterBranchId } : {};
     void Promise.all([
-      vaultsAPI.list({ active_only: true, ...branchParams }).then((response) =>
-        extractArray<{ id?: string; name?: string }>(response).map((vault) => ({
-          value: String(vault.id ?? ''),
-          label: String(vault.name ?? vault.id ?? ''),
-        })).filter((row) => row.value),
-      ).catch(() => [] as ExpenseFilterOption[]),
+      canViewVaults
+        ? vaultsAPI.list({ active_only: true, ...branchParams }).then((response) =>
+            extractArray<{ id?: string; name?: string }>(response).map((vault) => ({
+              value: String(vault.id ?? ''),
+              label: String(vault.name ?? vault.id ?? ''),
+            })).filter((row) => row.value),
+          ).catch(() => [] as ExpenseFilterOption[])
+        : Promise.resolve([] as ExpenseFilterOption[]),
       shiftsAPI.list({ per_page: 50, status: 'open', ...branchParams }).then((response) =>
         extractArray<{ id?: string; shift_no?: number | null; user?: { name?: string } | null }>(response).map((shift) => ({
           value: String(shift.id ?? ''),
@@ -114,7 +148,7 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
     return () => {
       active = false;
     };
-  }, [filterBranchId]);
+  }, [canView, canViewVaults, filterBranchId]);
 
   useFocusEffect(useCallback(() => {
     setFocusVersion((version) => version + 1);
@@ -149,9 +183,33 @@ export function ExpensesScreen({ navigation }: { navigation: any }) {
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Expense>(
     loader,
     listParams,
-    { refreshOnFocus: true, invalidateDomains: ['expenses', 'vaults', 'shifts'] },
+    { refreshOnFocus: true, invalidateDomains: ['expenses', 'vaults', 'shifts'], enabled: canView },
   );
   const activeFilterCount = countExpenseFilters(filters);
+
+  if (!canView) {
+    return (
+      <ListScreenLayout
+        title="المصروفات"
+        subtitle="الالتزام المالي، الدفع، والمراجعة"
+        noHeader
+        hero={{
+          eyebrow: globalView ? 'مالية كل الفروع' : activeBranch?.name ?? 'المالية',
+          title: 'المصروفات التشغيلية',
+          subtitle: canCreate ? 'يمكنك تسجيل مصروف جديد فقط دون استعراض سجل المصروفات.' : 'لا تملك صلاحية الوصول إلى المصروفات.',
+          actions: canCreate ? (
+            <HeroActionChip label="مصروف جديد" icon="add" onPress={() => navigation.navigate('ExpenseCreate')} />
+          ) : undefined,
+          compact: true,
+        }}
+        fab={canCreate ? { onPress: () => navigation.navigate('ExpenseCreate'), label: 'مصروف جديد' } : undefined}
+      >
+        <AppErrorState
+          message={canCreate ? 'لا تملك صلاحية عرض سجل المصروفات. استخدم «مصروف جديد» للتسجيل.' : 'لا تملك صلاحية عرض المصروفات.'}
+        />
+      </ListScreenLayout>
+    );
+  }
 
   const openExpense = (id: number) => {
     if (tablet) {

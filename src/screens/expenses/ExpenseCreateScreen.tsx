@@ -57,8 +57,13 @@ export function ExpenseCreateScreen({ navigation }: Props) {
    const viewMode = useBranchStore((state) => state.viewMode);
   const globalView = viewMode !== 'branch';
   const isOnline = useNetworkStore((state) => state.isOnline);
-  const canCreate = can(['pay_expense', 'process_sales', 'manage_expenses', 'access_admin_routes']);
-  const [branchId, setBranchId] = useState(viewMode === 'branch' ? activeBranch?.id ?? '' : '');
+  const canPayTreasury = can(['pay_expense', 'manage_expenses', 'access_admin_routes']);
+  const canCreateUnpaid = can(['create_expenses', 'manage_expenses', 'approve_expenses', 'access_admin_routes']);
+  const canRecordDrawer = can(['record_register_expense', 'pay_expense', 'manage_expenses', 'access_admin_routes']);
+  const canCreate = canCreateUnpaid || canRecordDrawer;
+  const isUnpaidOnly = canCreateUnpaid && !canRecordDrawer && !canPayTreasury;
+  const allowGlobalScope = globalView && (canPayTreasury || canCreateUnpaid);
+  const [branchId, setBranchId] = useState(viewMode === 'branch' || !canPayTreasury ? activeBranch?.id ?? '' : '');
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -67,8 +72,8 @@ export function ExpenseCreateScreen({ navigation }: Props) {
   const [notes, setNotes] = useState('');
   const [reference, setReference] = useState('');
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
-  const [paymentState, setPaymentState] = useState<PaymentState>('paid');
-  const [cashSource, setCashSource] = useState<'drawer' | 'vault'>('vault');
+  const [paymentState, setPaymentState] = useState<PaymentState>(isUnpaidOnly ? 'pending' : 'paid');
+  const [cashSource, setCashSource] = useState<'drawer' | 'vault'>(canPayTreasury ? 'vault' : 'drawer');
   const [drawerAvailable, setDrawerAvailable] = useState(false);
   const [shiftMode, setShiftMode] = useState<'legacy_shared_drawer' | 'multi_register' | null>(null);
   const [shiftLoading, setShiftLoading] = useState(false);
@@ -88,6 +93,10 @@ export function ExpenseCreateScreen({ navigation }: Props) {
   const needsRegisterSession = shiftMode === 'multi_register';
 
   useEffect(() => {
+    if (!canCreate) {
+      setCategoriesLoading(false);
+      return;
+    }
     setCategoriesLoading(true);
     expensesAPI.getCategories({
       is_active: true,
@@ -103,13 +112,13 @@ export function ExpenseCreateScreen({ navigation }: Props) {
       })
       .catch((reason) => setError(normalizeApiError(reason).message))
       .finally(() => setCategoriesLoading(false));
-  }, [branchId]);
+  }, [branchId, canCreate]);
 
   useEffect(() => {
     setDrawerAvailable(false);
     setShiftMode(null);
-    setCashSource('vault');
-    if (viewMode !== 'branch' || !branchId) return;
+    setCashSource(canPayTreasury ? 'vault' : 'drawer');
+    if (!canCreate || !canRecordDrawer || viewMode !== 'branch' || !branchId) return;
     setShiftLoading(true);
     shiftsAPI.current(branchId)
       .then((response) => {
@@ -123,14 +132,14 @@ export function ExpenseCreateScreen({ navigation }: Props) {
         setShiftMode(null);
       })
       .finally(() => setShiftLoading(false));
-  }, [branchId, viewMode]);
+  }, [branchId, canCreate, canPayTreasury, canRecordDrawer, viewMode]);
 
   useEffect(() => {
     setPaymentSources([]);
     setPrimaryAccountId(null);
     setAdditionalLines([]);
     setSourceError(null);
-    if (paymentState !== 'paid' || cashSource !== 'vault') return;
+    if (!canCreate || !canPayTreasury || paymentState !== 'paid' || cashSource !== 'vault') return;
     setSourcesLoading(true);
     financialAccountsAPI.paymentSources({
       operation: 'expense',
@@ -145,7 +154,7 @@ export function ExpenseCreateScreen({ navigation }: Props) {
       })
       .catch((reason) => setSourceError(normalizeApiError(reason).message))
       .finally(() => setSourcesLoading(false));
-  }, [branchId, cashSource, paymentState]);
+  }, [branchId, canCreate, canPayTreasury, cashSource, paymentState]);
 
   const availableSources = useMemo(
     () => paymentSources.filter((source) => source.is_available !== false),
@@ -286,7 +295,7 @@ export function ExpenseCreateScreen({ navigation }: Props) {
       {error ? <AppBanner tone="danger" message={error} onDismiss={() => setError(null)} /> : null}
 
       <FormSection title="الاستحقاق" subtitle="هذه البيانات تصف المصروف نفسه، لا حركة الدفع" icon="receipt-long">
-        {globalView ? (
+        {allowGlobalScope ? (
           <AppPicker
             label="نطاق المصروف"
             value={branchId || null}
@@ -319,8 +328,8 @@ export function ExpenseCreateScreen({ navigation }: Props) {
         <AppSelect
           value={paymentState}
           options={[
-            { label: 'دفع الآن', value: 'paid' },
-            { label: 'تسجيل كمستحق', value: 'pending' },
+            ...((canRecordDrawer || canPayTreasury) ? [{ label: 'دفع الآن', value: 'paid' as PaymentState }] : []),
+            ...(canCreateUnpaid ? [{ label: 'تسجيل كمستحق', value: 'pending' as PaymentState }] : []),
           ]}
           onChange={(value) => setPaymentState(value as PaymentState)}
           variant="solid"
@@ -333,8 +342,8 @@ export function ExpenseCreateScreen({ navigation }: Props) {
               label="مصدر الصرف"
               value={cashSource}
               options={[
-                ...(drawerAvailable ? [{ label: 'درج الوردية', value: 'drawer' }] : []),
-                { label: 'حساب مالي / خزنة', value: 'vault' },
+                ...((drawerAvailable && canRecordDrawer) || !canPayTreasury ? [{ label: 'درج الوردية', value: 'drawer' }] : []),
+                ...(canPayTreasury ? [{ label: 'حساب مالي / خزنة', value: 'vault' }] : []),
               ]}
               onChange={(value) => setCashSource(value as 'drawer' | 'vault')}
             />

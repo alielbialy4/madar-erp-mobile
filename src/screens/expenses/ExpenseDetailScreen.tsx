@@ -15,7 +15,7 @@ import {
   AppSectionHeader,
   AppText,
 } from '@/components/ui';
-import { AppBanner, ConfirmDialog, useToast } from '@/components/feedback';
+import { AppBanner, AppErrorState, ConfirmDialog, useToast } from '@/components/feedback';
 import { MadarSurface, MetricBlock } from '@/components/madar';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useNetworkStore } from '@/store/networkStore';
@@ -80,12 +80,20 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const refreshRef = useRef<(() => void) | null>(null);
   const id = Number(route.params.id);
 
+  const canView = can([
+    'view_expenses',
+    'manage_expenses',
+    'approve_expenses',
+    'pay_expense',
+    'record_register_expense',
+    'access_admin_routes',
+  ]);
   const canPay = can(['pay_expense', 'manage_expenses', 'access_admin_routes']);
   const canCancel = can(['manage_expenses', 'access_admin_routes']);
 
   const loader = useCallback(
-    () => expensesAPI.getById(id),
-    [id],
+    () => (canView ? expensesAPI.getById(id) : Promise.resolve({ data: null } as any)),
+    [canView, id],
   );
 
   const closePayment = () => {
@@ -223,6 +231,14 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     })),
     [paymentSources],
   );
+
+  if (!canView) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: c.background }}>
+        <AppErrorState message="لا تملك صلاحية عرض المصروفات." />
+      </View>
+    );
+  }
 
   return (
     <>

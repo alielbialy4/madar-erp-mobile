@@ -88,9 +88,18 @@ export function OpenShiftSheet({
   useEffect(() => {
     if (!visible || !branchId) return;
     setLoadingVaults(true);
+    const canListSourceAccounts = hasPermission(user, [
+      'view_financial_accounts',
+      'view_account_balances',
+      'manage_financial_accounts',
+      'manage_treasuries',
+      'access_admin_routes',
+    ]);
     Promise.all([
       vaultsAPI.list({ active_only: true }),
-      financialAccountsAPI.list({ branch_id: branchId }),
+      canListSourceAccounts
+        ? financialAccountsAPI.list({ branch_id: branchId }).catch(() => ({ data: [] as FinancialAccount[] }))
+        : Promise.resolve({ data: [] as FinancialAccount[] }),
     ])
       .then(([vaultRes, faRes]) => {
         const list = extractArray<Record<string, unknown>>(vaultRes).filter((v) => {

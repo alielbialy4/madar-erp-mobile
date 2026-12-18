@@ -42,6 +42,19 @@ const WITHDRAW_CLASSES: { label: string; value: VaultWithdrawClassification }[] 
 export function VaultsScreen({ navigation }: { navigation: any }) {
   const c = useColors();
   const { can } = usePermissions();
+  const canViewVaults = can([
+    'view_financial_accounts',
+    'view_account_balances',
+    'manage_financial_accounts',
+    'manage_treasuries',
+    'access_admin_routes',
+  ]);
+  const canViewBalances = can([
+    'view_account_balances',
+    'manage_financial_accounts',
+    'manage_treasuries',
+    'access_admin_routes',
+  ]);
   const canDeposit = can(['create_external_deposit', 'create_deposit', 'manage_treasuries', 'access_admin_routes']);
   const canWithdraw = can(['create_external_withdrawal', 'create_withdrawal', 'manage_treasuries', 'access_admin_routes']);
   const canTransfer = can(['create_transfer', 'manage_treasuries', 'access_admin_routes']);
@@ -69,6 +82,12 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
   const firstFocusRef = useRef(true);
 
   const load = useCallback(async () => {
+    if (!canViewVaults) {
+      setVaults([]);
+      setShift(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -83,7 +102,7 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
     } finally {
       setLoading(false);
     }
-  }, [activeBranch?.id]);
+  }, [activeBranch?.id, canViewVaults]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -187,6 +206,14 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
   const title =
     movementType === 'deposit' ? 'إيداع' : movementType === 'withdraw' ? 'سحب' : 'تحويل بين الخزن';
 
+  if (!canViewVaults) {
+    return (
+      <ListScreenLayout title="الخزنة / الورديات" subtitle="إيداع وسحب وتحويل وإدارة الورديات">
+        <AppErrorState message="لا تملك صلاحية عرض الخزائن." />
+      </ListScreenLayout>
+    );
+  }
+
   return (
     <ListScreenLayout
       title="الخزنة / الورديات"
@@ -241,8 +268,8 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
                 <FinancialRow
                   primary={String(item.name ?? 'خزنة')}
                   secondary={String((item.branch as any)?.name ?? '')}
-                  amount={Number(item.balance ?? 0)}
-                  currency="ج.م"
+                  amount={canViewBalances && item.balance != null ? Number(item.balance) : '—'}
+                  currency={canViewBalances && item.balance != null ? 'ج.م' : undefined}
                   status={<AppBadge label={item.is_active === false ? 'غير نشطة' : 'نشطة'} tone={item.is_active === false ? 'warning' : 'success'} />}
                 />
                 {(canDeposit || canWithdraw || canTransfer) ? (
@@ -263,7 +290,7 @@ export function VaultsScreen({ navigation }: { navigation: any }) {
           <AppSectionHeader title={title} />
           {movementVault ? (
             <Text style={{ color: c.text, fontSize: typography.body, fontWeight: '800', ...textStart }}>
-              {String(movementVault.name ?? 'خزنة')}: {money(movementVault.balance ?? 0)}
+              {String(movementVault.name ?? 'خزنة')}{canViewBalances && movementVault.balance != null ? `: ${money(movementVault.balance)}` : ''}
             </Text>
           ) : null}
           {movementType === 'transfer' ? (

@@ -173,7 +173,7 @@ export const SIDEBAR_MENU_TEMPLATE: SidebarMenuItem[] = [
  label: 'nav.expenses',
  icon: 'ri-bank-line',
  link: '/expenses',
- perm: ['process_sales', 'manage_expenses'],
+ perm: ['view_expenses', 'create_expenses', 'record_register_expense', 'pay_expense', 'manage_expenses', 'approve_expenses'],
  },
  ],
  },

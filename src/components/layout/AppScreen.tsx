@@ -23,9 +23,11 @@ type Props = PropsWithChildren<{
   noHeader?: boolean;
   safeEdges?: ('top' | 'bottom' | 'left' | 'right')[];
   scrollRef?: RefObject<ScrollView | null>;
+  /** Optional sticky footer rendered outside ScrollView and above the keyboard/nav bar. */
+  footer?: React.ReactNode;
 }>;
 
-export function AppScreen({ title, subtitle, onBack, scroll = true, refreshing, onRefresh, children, contentStyle, headerRight, noHeader, safeEdges, scrollRef }: Props) {
+export function AppScreen({ title, subtitle, onBack, scroll = true, refreshing, onRefresh, children, contentStyle, headerRight, noHeader, safeEdges, scrollRef, footer }: Props) {
   const c = useColors();
   const tabBarInset = useTabBarBottomInset(spacing.md);
   const keyboardHeight = useKeyboardHeight();
@@ -39,7 +41,7 @@ export function AppScreen({ title, subtitle, onBack, scroll = true, refreshing, 
     ? (showHeader ? APP_HEADER_HEIGHT : 0) + (isOnline ? 0 : OFFLINE_BANNER_HEIGHT)
     : 0;
   const keyboardExtraPadding = keyboardHeight > 0 ? spacing.xl : 0;
-  const scrollPaddingBottom = tabBarInset + keyboardExtraPadding;
+  const scrollPaddingBottom = footer ? spacing.lg + keyboardExtraPadding : tabBarInset + keyboardExtraPadding;
 
   const content = (
     <View
@@ -72,7 +74,7 @@ export function AppScreen({ title, subtitle, onBack, scroll = true, refreshing, 
               ref={scrollRef}
               style={{ flex: 1 }}
               contentContainerStyle={{ flexGrow: 1, paddingBottom: scrollPaddingBottom }}
-              refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} colors={[c.accent]} /> : undefined}
+              refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} colors={[c.accent]} progressBackgroundColor={c.surface} /> : undefined}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
@@ -80,6 +82,7 @@ export function AppScreen({ title, subtitle, onBack, scroll = true, refreshing, 
               {content}
             </ScrollView>
           ) : content}
+          {footer}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>

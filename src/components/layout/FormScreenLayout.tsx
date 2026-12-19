@@ -1,8 +1,12 @@
 import React, { RefObject } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { AppScreen } from './AppScreen';
 import { AppButton } from '@/components/ui/AppButton';
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useColors } from '@/hooks/useColors';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { spacing } from '@/constants/spacing';
 import { useTabBarBottomInset } from '@/hooks/useTabBarBottomInset';
 import { AppText as ProductText } from '@/components/ui/AppText';
@@ -33,6 +37,8 @@ type Props = {
   onDelete?: () => void;
   scroll?: boolean;
   scrollRef?: RefObject<ScrollView | null>;
+  /** Opt into unsaved-changes leave confirmation on back navigation. */
+  isDirty?: boolean;
 };
 
 export function FormScreenLayout({
@@ -57,69 +63,98 @@ export function FormScreenLayout({
   onDelete,
   scroll = true,
   scrollRef,
+  isDirty = false,
 }: Props) {
   const c = useColors();
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const tablet = isProductTablet(getProductLayoutTier(width));
   const tabInset = useTabBarBottomInset(spacing.md);
+  const footerBottomPad = Math.max(insets.bottom, spacing.md);
   const showFooter = Boolean(footer ?? onSave ?? onCancel ?? onDelete);
+  const unsavedGuard = useUnsavedChangesGuard(navigation, Boolean(isDirty));
+
+  const stickyFooter = showFooter ? (
+    <View style={[styles.footerShell, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: footerBottomPad }]}>
+      <View style={[styles.footerInner, { maxWidth: tablet ? 840 : undefined }]}>
+        {footer ?? (
+          <>
+            {onDelete ? <AppButton title={deleteLabel ?? 'حذف'} variant="dangerGhost" onPress={onDelete} /> : null}
+            <View style={styles.footerPrimaryGroup}>
+              {onCancel ? (
+                <AppButton
+                  title={cancelLabel}
+                  variant="secondary"
+                  onPress={onCancel}
+                  style={styles.cancelButton}
+                />
+              ) : null}
+              {onSave ? (
+                <AppButton
+                  title={saveLabel}
+                  onPress={onSave}
+                  loading={saveLoading}
+                  disabled={saveDisabled}
+                  style={{ flex: 2 }}
+                  fullWidth
+                />
+              ) : null}
+            </View>
+          </>
+        )}
+      </View>
+    </View>
+  ) : undefined;
 
   return (
-    <AppScreen title={title} subtitle={subtitle} onBack={onBack} headerRight={headerRight} scroll={scroll} scrollRef={scrollRef} contentStyle={{ padding: 0, gap: 0 }}>
-      <View
-        style={[
-          styles.formFrame,
-          {
-            maxWidth: tablet ? 840 : undefined,
-            paddingBottom: showFooter ? tabInset + 88 : tabInset,
-          },
-        ]}
+    <>
+      <AppScreen
+        title={title}
+        subtitle={subtitle}
+        onBack={onBack}
+        headerRight={headerRight}
+        scroll={scroll}
+        scrollRef={scrollRef}
+        footer={stickyFooter}
+        contentStyle={{ padding: 0, gap: 0 }}
       >
-        {(heroTitle || heroSubtitle || heroAmount || heroBadge) ? (
-          <View style={[styles.context, { borderBottomColor: c.border }]}>
-            <View style={styles.contextCopy}>
-              {heroBadge}
-              {heroTitle ? <ProductText style={[styles.contextTitle, { color: c.text }]}>{heroTitle}</ProductText> : null}
-              {heroSubtitle ? <ProductText style={[styles.contextSubtitle, { color: c.textMuted }]}>{heroSubtitle}</ProductText> : null}
+        <View
+          style={[
+            styles.formFrame,
+            {
+              maxWidth: tablet ? 840 : undefined,
+              paddingBottom: showFooter ? spacing.xl : tabInset,
+            },
+          ]}
+        >
+          {(heroTitle || heroSubtitle || heroAmount || heroBadge) ? (
+            <View style={[styles.context, { borderBottomColor: c.border }]}>
+              <View style={styles.contextCopy}>
+                {heroBadge}
+                {heroTitle ? <ProductText style={[styles.contextTitle, { color: c.text }]}>{heroTitle}</ProductText> : null}
+                {heroSubtitle ? <ProductText style={[styles.contextSubtitle, { color: c.textMuted }]}>{heroSubtitle}</ProductText> : null}
+              </View>
+              {heroAmount ? <ProductText style={[styles.contextAmount, { color: c.text }]}>{heroAmount}</ProductText> : null}
             </View>
-            {heroAmount ? <ProductText style={[styles.contextAmount, { color: c.text }]}>{heroAmount}</ProductText> : null}
-          </View>
-        ) : null}
-        {actions ? <View style={styles.contextActions}>{actions}</View> : null}
-        <View style={styles.sections}>{children}</View>
-      </View>
-      {showFooter ? (
-        <View style={[styles.footerShell, { borderTopColor: c.border, backgroundColor: c.surface, paddingBottom: tabInset }]}>
-          <View style={[styles.footerInner, { maxWidth: tablet ? 840 : undefined }]}>
-            {footer ?? (
-              <>
-                {onDelete ? <AppButton title={deleteLabel ?? 'حذف'} variant="dangerGhost" onPress={onDelete} /> : null}
-                <View style={styles.footerPrimaryGroup}>
-                  {onCancel ? (
-                    <AppButton
-                      title={cancelLabel}
-                      variant="secondary"
-                      onPress={onCancel}
-                      style={styles.cancelButton}
-                    />
-                  ) : null}
-                  {onSave ? (
-                    <AppButton
-                      title={saveLabel}
-                      onPress={onSave}
-                      loading={saveLoading}
-                      disabled={saveDisabled}
-                      style={{ flex: 2 }}
-                      fullWidth
-                    />
-                  ) : null}
-                </View>
-              </>
-            )}
-          </View>
+          ) : null}
+          {actions ? <View style={styles.contextActions}>{actions}</View> : null}
+          <View style={styles.sections}>{children}</View>
         </View>
+      </AppScreen>
+      {isDirty ? (
+        <ConfirmDialog
+          visible={unsavedGuard.confirmLeaveOpen}
+          title="تغييرات غير محفوظة"
+          message="لديك تعديلات غير محفوظة. هل تريد مغادرة الصفحة وتجاهل التعديلات؟"
+          confirmLabel="مغادرة"
+          cancelLabel="البقاء"
+          tone="danger"
+          onConfirm={unsavedGuard.confirmLeave}
+          onCancel={unsavedGuard.cancelLeave}
+        />
       ) : null}
-    </AppScreen>
+    </>
   );
 }
 
@@ -146,10 +181,6 @@ const styles = StyleSheet.create({
   contextActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   sections: { gap: spacing.xl },
   footerShell: {
-    position: 'absolute',
-    start: 0,
-    end: 0,
-    bottom: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: spacing.sm,
     paddingHorizontal: spacing.lg,

@@ -40,6 +40,7 @@ export function LoginScreen() {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const scrollRef = useRef<ScrollView>(null);
+  const submittingRef = useRef(false);
   const isTablet = width >= responsive.tabletMinSplit;
   const keyboardOpen = keyboardHeight > 0;
   const login = useAuthStore((state) => state.login);
@@ -58,7 +59,10 @@ export function LoginScreen() {
   );
 
   const keyboardVerticalOffset = Platform.OS === 'ios' ? insets.top : 0;
-  const scrollPaddingBottom = keyboardHeight + insets.bottom + spacing.xl;
+  const scrollPaddingBottom =
+    Platform.OS === 'android'
+      ? Math.max(insets.bottom, spacing.md) + (keyboardOpen ? spacing.lg : spacing.xl)
+      : insets.bottom + spacing.xl;
 
   const styles = useMemo(
     () =>
@@ -81,14 +85,20 @@ export function LoginScreen() {
   });
 
   const submit = handleSubmit(async (values) => {
-    setSuccessMessage(null);
-    const ok = await login({
-      email: values.email,
-      password: values.password,
-      tenant_slug: values.tenant_slug?.trim() || undefined,
-    });
-    if (ok) {
-      setSuccessMessage(t('auth.loginSuccess'));
+    if (submittingRef.current || loading) return;
+    submittingRef.current = true;
+    try {
+      setSuccessMessage(null);
+      const ok = await login({
+        email: values.email,
+        password: values.password,
+        tenant_slug: values.tenant_slug?.trim() || undefined,
+      });
+      if (ok) {
+        setSuccessMessage(t('auth.loginSuccess'));
+      }
+    } finally {
+      submittingRef.current = false;
     }
   });
 
@@ -128,7 +138,20 @@ export function LoginScreen() {
       <SafeAreaView style={styles.flex} edges={['top', 'bottom', 'left', 'right']}>
         {isTablet ? (
           <View style={styles.row}>
-            <View style={styles.formColumn}>{keyboardWrapper(formPanel)}</View>
+            <View style={styles.formColumn}>
+              {keyboardWrapper(
+                <ScrollView
+                  ref={scrollRef}
+                  style={styles.flex}
+                  contentContainerStyle={[styles.scroll, { justifyContent: 'center', paddingBottom: scrollPaddingBottom }]}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  showsVerticalScrollIndicator={false}
+                >
+                  {formPanel}
+                </ScrollView>,
+              )}
+            </View>
             <View style={styles.heroColumn}>
               <LoginHeroPanel />
             </View>
@@ -142,7 +165,7 @@ export function LoginScreen() {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
-              automaticallyAdjustKeyboardInsets
+              automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
             >
               <View style={styles.formSection}>{formPanel}</View>
             </ScrollView>,

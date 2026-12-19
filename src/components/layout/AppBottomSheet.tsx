@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { radius, spacing } from '@/constants/spacing';
 import { textStart } from '@/constants/layout';
 import { fonts } from '@/constants/fonts';
@@ -58,6 +59,9 @@ export function AppBottomSheet({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
+  const androidKeyboardHeight = Platform.OS === 'android' ? keyboardHeight : 0;
+  const closingRef = useRef(false);
   const isTabletSheet = width >= 600;
   const isFullscreen = size === 'fullscreen';
   const isWideSheet = size === 'wide';
@@ -76,6 +80,7 @@ export function AppBottomSheet({
 
   useEffect(() => {
     if (visible) {
+      closingRef.current = false;
       backdrop.setValue(0);
       translateY.setValue(isFullscreen ? 20 : 48);
       Animated.parallel([
@@ -83,31 +88,36 @@ export function AppBottomSheet({
         Animated.spring(translateY, { toValue: 0, friction: 9, tension: 120, useNativeDriver: true }),
       ]).start();
     } else {
+      closingRef.current = false;
       backdrop.setValue(0);
       translateY.setValue(isFullscreen ? 20 : 48);
     }
   }, [visible, backdrop, translateY, isFullscreen]);
 
   const handleClose = () => {
-    if (!dismissable) return;
+    if (!dismissable || closingRef.current) return;
+    closingRef.current = true;
     Animated.parallel([
       Animated.timing(backdrop, { toValue: 0, duration: 180, useNativeDriver: true }),
       Animated.timing(translateY, { toValue: isFullscreen ? 20 : 48, duration: 180, useNativeDriver: true }),
-    ]).start(({ finished }) => {
-      if (finished) onClose();
+    ]).start(() => {
+      closingRef.current = false;
+      onClose();
     });
   };
 
   const sheetMaxHeightRatio = isFullscreen ? 1 : isWideSheet || isFormSheet ? 0.92 : 0.86;
-  const sheetMaxHeightPx = Math.floor(height * sheetMaxHeightRatio);
+  const availableHeight = Math.max(240, height - androidKeyboardHeight - (isFullscreen ? 0 : insets.top));
+  const sheetMaxHeightPx = Math.floor(availableHeight * sheetMaxHeightRatio);
   const sheetMaxHeight = isFullscreen ? '100%' : sheetMaxHeightPx;
-  const sheetMinHeight = isFormSheet ? Math.min(height * 0.46, 420) : undefined;
-  const safeBottom = Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 0);
+  const sheetMinHeight = isFormSheet && androidKeyboardHeight === 0 ? Math.min(height * 0.46, 420) : undefined;
+  const safeBottom = androidKeyboardHeight > 0 ? spacing.sm : Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 0);
 
   return (
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent={Platform.OS === 'android'}
       animationType="none"
       onRequestClose={dismissable ? handleClose : undefined}
     >
@@ -136,12 +146,12 @@ export function AppBottomSheet({
               ? {
                   flex: 1,
                   marginTop: fullscreenInsetTop + insets.top,
-                  marginBottom: FULLSCREEN_INSET_BOTTOM + insets.bottom,
+                  marginBottom: FULLSCREEN_INSET_BOTTOM + Math.max(insets.bottom, androidKeyboardHeight),
                   marginHorizontal: fullscreenInsetSide,
                 }
               : fillHeight
-                ? { width: '100%', height: sheetMaxHeight }
-                : { width: '100%', maxHeight: sheetMaxHeight }
+                ? { width: '100%', height: sheetMaxHeight, marginBottom: androidKeyboardHeight }
+                : { width: '100%', maxHeight: sheetMaxHeight, marginBottom: androidKeyboardHeight }
           }
           behavior={Platform.select({ ios: 'padding', android: undefined })}
           keyboardVerticalOffset={Platform.OS === 'ios' ? insets.bottom + SHEET_KEYBOARD_OFFSET : 0}

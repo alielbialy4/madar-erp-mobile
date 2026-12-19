@@ -28,6 +28,8 @@ type Props = {
   headerRight?: React.ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** Set true when children do not render their own FlatList/ScrollView so AppScreen handles scrolling & pull-to-refresh. */
+  scrollable?: boolean;
   fab?: { onPress: () => void; icon?: React.ComponentProps<typeof AppFAB>['icon']; label?: string };
   contentStyle?: ViewStyle;
   noHeader?: boolean;
@@ -47,6 +49,7 @@ export function ListScreenLayout({
   headerRight,
   onRefresh,
   refreshing,
+  scrollable = false,
   fab,
   contentStyle,
   noHeader,
@@ -62,7 +65,7 @@ export function ListScreenLayout({
     <AppScreen
       title={title}
       subtitle={subtitle}
-      scroll={false}
+      scroll={scrollable}
       headerRight={headerRight}
       noHeader={noHeader}
       onBack={onBack}

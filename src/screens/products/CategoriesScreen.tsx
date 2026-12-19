@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { FlatList, ScrollView, View, useWindowDimensions } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { categoriesAPI } from '@/api/categories';
 import { AppScreen } from '@/components/layout';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import { CategoriesHero } from '@/components/categories/CategoriesHero';
 import { CategoryListCard } from '@/components/categories/CategoryListCard';
 import { CategoriesListToolbar } from '@/components/categories/CategoriesListToolbar';
@@ -58,12 +58,6 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
   const { items, loading, refreshing, error, refresh, loadMore } = useListResource<Category & Record<string, unknown>>(
     categoriesAPI.getAll,
     listParams,
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-    }, [refresh]),
   );
 
   const stats = useMemo(() => categoryListStats(items), [items]);
@@ -156,7 +150,7 @@ export function CategoriesScreen({ navigation }: { navigation: Nav }) {
       ItemSeparatorComponent={isGrid ? undefined : () => <View style={{ height: spacing.sm }} />}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.accent} />
+        <AppRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
       }
       onEndReached={loadMore}
       onEndReachedThreshold={0.35}

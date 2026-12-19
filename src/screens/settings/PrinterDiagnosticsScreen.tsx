@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View , Platform } from 'react-native';
 import { AppScreen } from '@/components/layout';
 import { AppInlineAlert } from '@/components/feedback';
+import type { AlertTone } from '@/constants/alertChrome';
 import { AppBadge, AppButton, AppListItem, AppSectionHeader, AppText as Text } from '@/components/ui';
 import { MadarSection, MadarSurface } from '@/components/madar';
 import { getPrinterProfiles, getPrinterProfilesStrict } from '@/services/printing/printerProfiles';
@@ -125,7 +126,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
     capture_ok_at: null,
     timing: { ...emptyTiming },
   });
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState<{ message: string; tone: AlertTone } | null>(null);
   const [busy, setBusy] = useState(false);
   const scrollRef = React.useRef<ScrollView>(null);
 
@@ -153,7 +154,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
 
   const run = async (action: 'test' | 'page' | 'arabic' | 'capture') => {
     if (!selected) {
-      setResult('اختر طابعة أولاً');
+      setResult({ message: 'اختر طابعة أولاً', tone: 'warning' });
       return;
     }
     setBusy(true);
@@ -164,14 +165,23 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
       else if (action === 'arabic') await printEngine.printArabicTest(selected);
       else {
         const captureResult = await testReceiptCapture(selected);
-        setResult(captureResult.message);
+        setResult({
+          message: captureResult.message,
+          tone: captureResult.ok ? 'success' : 'danger',
+        });
         await load();
         return;
       }
-      setResult(action === 'test' ? 'تم الاتصال بالطابعة بنجاح' : 'تم الإرسال إلى الطابعة');
+      setResult({
+        message: action === 'test' ? 'تم الاتصال بالطابعة بنجاح' : 'تم الإرسال إلى الطابعة',
+        tone: 'success',
+      });
       await load();
     } catch (err) {
-      setResult(err instanceof Error ? err.message : 'فشلت الطباعة، يمكنك إعادة المحاولة');
+      setResult({
+        message: err instanceof Error ? err.message : 'فشلت الطباعة، يمكنك إعادة المحاولة',
+        tone: 'danger',
+      });
       await load();
     } finally {
       setBusy(false);
@@ -244,15 +254,18 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
                 variant="outline"
                 onPress={async () => {
                   if (!selected) {
-                    setResult('اختر طابعة أولاً');
+                    setResult({ message: 'اختر طابعة أولاً', tone: 'warning' });
                     return;
                   }
                   if (!selected.ip?.trim()) {
-                    setResult('الطابعة المحددة بدون عنوان IP — أضف IP من إعدادات الطابعة.');
+                    setResult({
+                      message: 'الطابعة المحددة بدون عنوان IP — أضف IP من إعدادات الطابعة.',
+                      tone: 'warning',
+                    });
                     return;
                   }
                   setBusy(true);
-                  setResult('جاري تشخيص Native…');
+                  setResult({ message: 'جاري تشخيص Native…', tone: 'info' });
                   try {
                     const port = selected.port ?? 9100;
                     const moduleStatus = describeNativeModuleStatus();
@@ -263,6 +276,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
                     ];
 
                     let jsTcpOk = false;
+                    let nativeReachable = true;
                     try {
                       await testTcpConnection(selected.ip, port);
                       jsTcpOk = true;
@@ -277,6 +291,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
 
                     if (available) {
                       const diagResult = await ThermalPrinter.diagnosePrinter(selected.ip, port);
+                      nativeReachable = diagResult.reachable;
                       lines.push(
                         `TCP (Kotlin) ${selected.ip}:${port}: ${diagResult.reachable ? 'متصل ✓' : 'فشل ✗'}`,
                         diagResult.message,
@@ -303,9 +318,17 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
                       lines.push('', 'Kotlin جاهز ✓ — الطباعة ستستخدم المسار الأصلي.');
                     }
 
-                    setResult(lines.join('\n'));
+                    const tone: AlertTone = !available
+                      ? 'warning'
+                      : !jsTcpOk || !nativeReachable
+                        ? 'danger'
+                        : 'success';
+                    setResult({ message: lines.join('\n'), tone });
                   } catch (e) {
-                    setResult(e instanceof Error ? e.message : 'فشل التشخيص');
+                    setResult({
+                      message: e instanceof Error ? e.message : 'فشل التشخيص',
+                      tone: 'danger',
+                    });
                   } finally {
                     setBusy(false);
                   }
@@ -325,10 +348,13 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
             setResult(null);
             try {
               await printEngine.printFastArabicTextTest(selected);
-              setResult('تم إرسال نص عربي سريع — راجع الورق.');
+              setResult({ message: 'تم إرسال نص عربي سريع — راجع الورق.', tone: 'success' });
               setDiag(await getPrintDiagnostics());
             } catch (e) {
-              setResult(e instanceof Error ? e.message : 'فشل الاختبار');
+              setResult({
+                message: e instanceof Error ? e.message : 'فشل الاختبار',
+                tone: 'danger',
+              });
             } finally {
               setBusy(false);
             }
@@ -341,10 +367,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
       {result ? (
         <MadarSurface>
           <AppSectionHeader title="نتيجة الاختبار" />
-          <AppInlineAlert
-            tone={result.includes('✗') || result.includes('فشل') || result.includes('غير متاح') ? 'warning' : 'success'}
-            message={result}
-          />
+          <AppInlineAlert tone={result.tone} message={result.message} />
         </MadarSurface>
       ) : null}
     </AppScreen>

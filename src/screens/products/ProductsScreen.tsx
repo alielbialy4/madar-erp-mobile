@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { FlatList, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { productsAPI } from '@/api/products';
@@ -96,8 +97,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
   useFocusEffect(
     useCallback(() => {
       loadCategories();
-      void refresh();
-    }, [loadCategories, refresh]),
+    }, [loadCategories]),
   );
 
   const stats = useMemo(() => productListStats(items as Product[]), [items]);
@@ -219,7 +219,7 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
       ItemSeparatorComponent={isGrid ? undefined : () => <View style={{ height: 0 }} />}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.accent} />
+        <AppRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
       }
       onEndReached={loadMore}
       onEndReachedThreshold={0.35}

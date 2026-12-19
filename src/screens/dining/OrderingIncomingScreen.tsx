@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { orderingAPI, type StaffOrderingRequest } from '@/api/ordering';
 import { AppScreen } from '@/components/layout';
-import { AppBadge, AppButton } from '@/components/ui';
+import { AppBadge, AppButton, AppRefreshControl } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
 import { MadarSurface } from '@/components/madar';
-import { AppEmptyState, AppErrorState, AppLoadingState } from '@/components/feedback';
+import { AppEmptyState, AppErrorState, AppLoadingState, useOptionalToast } from '@/components/feedback';
 import { useColors } from '@/hooks/useColors';
 import { useAuthStore } from '@/store/authStore';
 import { spacing } from '@/constants/spacing';
@@ -26,6 +26,7 @@ const STATUS_TABS = [
 
 export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
   const c = useColors();
+  const toast = useOptionalToast();
   const user = useAuthStore((s) => s.user);
   const canAct = hasPermission(user, ['manage_ordering', 'process_sales', 'manage_dining']);
 
@@ -35,6 +36,8 @@ export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hasItemsRef = useRef(false);
+  hasItemsRef.current = items.length > 0;
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -46,12 +49,17 @@ export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
       );
       setItems(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      setError(normalizeApiError(err).message);
+      const msg = normalizeApiError(err).message;
+      if (hasItemsRef.current) {
+        toast?.error(msg);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, toast]);
 
   useEffect(() => {
     load(false);
@@ -87,6 +95,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
     <AppScreen
       title="طلبات القائمة الرقمية (QR)"
       subtitle="استقبال وقبول طلبات الطاولات والطلبات الخارجية."
+      scroll={false}
       onBack={navigation.goBack}
     >
       <View style={styles.tabs}>
@@ -112,9 +121,9 @@ export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
         })}
       </View>
 
-      {loading ? (
+      {loading && items.length === 0 ? (
         <AppLoadingState message="جاري تحميل الطلبات الواردة..." />
-      ) : error ? (
+      ) : error && items.length === 0 ? (
         <AppErrorState message={error} onRetry={() => load(false)} />
       ) : items.length === 0 ? (
         <AppEmptyState
@@ -125,7 +134,7 @@ export function OrderingIncomingScreen({ navigation }: { navigation: Nav }) {
         <FlatList
           data={items}
           keyExtractor={(item) => String(item.id)}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
+          refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
           contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.xl }}
           renderItem={({ item }) => (
             <MadarSurface style={styles.card}>

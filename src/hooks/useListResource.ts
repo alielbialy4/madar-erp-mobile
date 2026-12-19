@@ -7,6 +7,15 @@ import {
   subscribeDomainInvalidation,
   type InvalidatedDomain,
 } from '@/services/cache/domainInvalidation';
+import { useNetworkStore } from '@/store/networkStore';
+import { useOptionalToast } from '@/components/feedback/AppToast';
+import {
+  isStaleResponse,
+  resolveOfflineManualRefresh,
+  resolveRefreshErrorAction,
+  resolveRefreshLoadingFlags,
+  shouldSkipManualRefresh,
+} from './useListResourceGuards';
 
 type Loader<T> = (params: ListParams) => Promise<ApiEnvelope<T[]>>;
 
@@ -22,6 +31,10 @@ export function useListResource<T>(
   options?: UseListResourceOptions,
 ) {
   const enabled = options?.enabled !== false;
+  const toast = useOptionalToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+
   const [items, setItems] = useState<T[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | undefined>();
   const [loading, setLoading] = useState(true);
@@ -33,6 +46,10 @@ export function useListResource<T>(
   loaderRef.current = loader;
   const hasMountedFocusRef = useRef(false);
   const dirtyRef = useRef(false);
+  const hasDataRef = useRef(false);
+  hasDataRef.current = items.length > 0;
+  const inFlightManualRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   const stableParams = useMemo(() => JSON.stringify(baseParams), [baseParams]);
   const refreshOnFocus = options?.refreshOnFocus !== false;
@@ -42,8 +59,14 @@ export function useListResource<T>(
   );
 
   const load = useCallback(
-    async (nextPage = 1, mode: 'replace' | 'append' = 'replace', silent = false) => {
+    async (
+      nextPage = 1,
+      mode: 'replace' | 'append' = 'replace',
+      silent = false,
+      manualRefresh = false,
+    ) => {
       if (!enabled) {
+        requestSeqRef.current += 1;
         setItems([]);
         setPagination(undefined);
         setLoading(false);
@@ -52,31 +75,73 @@ export function useListResource<T>(
         setError(null);
         return;
       }
-      const isFirstPage = nextPage === 1;
-      if (mode === 'replace' && isFirstPage && !silent) {
-        setLoading(true);
-        setRefreshing(true);
+
+      if (manualRefresh && shouldSkipManualRefresh(inFlightManualRef.current)) {
+        return;
       }
-      if (mode === 'append') setLoadingMore(true);
+
+      if (manualRefresh && !useNetworkStore.getState().isOnline) {
+        const offlineOutcome = resolveOfflineManualRefresh(hasDataRef.current);
+        setRefreshing(false);
+        setLoading(false);
+        if (offlineOutcome.toastMessage) {
+          toastRef.current?.show(offlineOutcome.toastMessage, 'warning');
+        }
+        if (offlineOutcome.errorMessage) {
+          setError(offlineOutcome.errorMessage);
+        }
+        return;
+      }
+
+      const seq = ++requestSeqRef.current;
+      const isFirstPage = nextPage === 1;
+      const flags = resolveRefreshLoadingFlags({
+        manualRefresh,
+        silent,
+        hasData: hasDataRef.current,
+        isFirstPage,
+        mode,
+      });
+
+      if (manualRefresh) inFlightManualRef.current = true;
+      if (flags.setLoading) setLoading(true);
+      if (flags.setRefreshing) setRefreshing(true);
+      if (flags.setLoadingMore) setLoadingMore(true);
       if (!silent) setError(null);
+
       try {
         const parsed = JSON.parse(stableParams) as ListParams;
         const params = { ...parsed, page: nextPage, per_page: parsed.per_page ?? 20 };
         const response = await loaderRef.current(params);
+        if (isStaleResponse(seq, requestSeqRef.current)) return;
         const rows = extractArray<T>(response);
         const meta = extractPagination(response);
         setPagination(meta);
-        setItems((current) => (mode === 'append' ? mergeListRowsById(current, rows) : mergeListRowsById([], rows)));
+        setItems((current) =>
+          mode === 'append' ? mergeListRowsById(current, rows) : mergeListRowsById([], rows),
+        );
+        setError(null);
         pageRef.current = nextPage;
         dirtyRef.current = false;
       } catch (err) {
-        if (!silent) setError(normalizeApiError(err).message);
+        if (isStaleResponse(seq, requestSeqRef.current)) return;
+        const msg = normalizeApiError(err).message;
+        const outcome = resolveRefreshErrorAction({
+          hasData: hasDataRef.current,
+          silent,
+          message: msg,
+        });
+        if (outcome.setErrorState) setError(outcome.setErrorState);
+        if (outcome.toastMessage) toastRef.current?.error(outcome.toastMessage);
       } finally {
-        if (mode === 'replace' && isFirstPage && !silent) {
-          setLoading(false);
+        if (manualRefresh) inFlightManualRef.current = false;
+        if (!isStaleResponse(seq, requestSeqRef.current)) {
+          if (flags.setLoading) setLoading(false);
+          if (flags.setRefreshing) setRefreshing(false);
+          if (flags.setLoadingMore) setLoadingMore(false);
+        } else if (manualRefresh) {
           setRefreshing(false);
         }
-        if (mode === 'append') setLoadingMore(false);
       }
     },
     [enabled, stableParams],
@@ -84,7 +149,7 @@ export function useListResource<T>(
 
   useEffect(() => {
     pageRef.current = 1;
-    void load(1, 'replace');
+    void load(1, 'replace', false, false);
   }, [load]);
 
   useEffect(() => {
@@ -93,7 +158,7 @@ export function useListResource<T>(
     return subscribeDomainInvalidation(domains, () => {
       dirtyRef.current = true;
       pageRef.current = 1;
-      void load(1, 'replace', true);
+      void load(1, 'replace', true, false);
     });
   }, [domainsKey, load]);
 
@@ -105,7 +170,7 @@ export function useListResource<T>(
       }
       if (refreshOnFocus || dirtyRef.current) {
         pageRef.current = 1;
-        void load(1, 'replace', true);
+        void load(1, 'replace', true, false);
       }
       return undefined;
     }, [load, refreshOnFocus]),
@@ -113,14 +178,14 @@ export function useListResource<T>(
 
   const refresh = useCallback(() => {
     pageRef.current = 1;
-    return load(1, 'replace');
+    return load(1, 'replace', false, true);
   }, [load]);
 
   const loadMore = useCallback(() => {
     if (loading || loadingMore) return;
     const currentPage = pageRef.current;
     if (pagination?.last_page && currentPage >= pagination.last_page) return;
-    void load(currentPage + 1, 'append');
+    void load(currentPage + 1, 'append', false, false);
   }, [load, loading, loadingMore, pagination?.last_page]);
 
   return { items, loading, refreshing, loadingMore, error, pagination, refresh, loadMore };

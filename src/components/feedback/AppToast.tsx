@@ -34,6 +34,7 @@ import {
   type ToastTone,
 } from '@/constants/toastTheme';
 import { useColors } from '@/hooks/useColors';
+import { shouldDedupeToast } from '@/hooks/useListResourceGuards';
 import { hapticError, hapticLight, hapticSuccess, hapticWarning } from '@/utils/haptics';
 
 type ToastItem = {
@@ -56,6 +57,10 @@ export function useToast(): ToastContextValue {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error('useToast must be used within AppToastProvider');
   return ctx;
+}
+
+export function useOptionalToast(): ToastContextValue | null {
+  return useContext(ToastContext);
 }
 
 function fireHaptic(tone: ToastTone) {
@@ -233,16 +238,22 @@ function PremiumToastPill({
 export function AppToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
+  const lastShownRef = useRef<Map<string, number>>(new Map());
 
   const dismiss = useCallback((id: number) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const show = useCallback((message: string, tone: ToastTone = 'info', action?: { label: string; onPress: () => void }) => {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    if (shouldDedupeToast(lastShownRef.current, `${tone}:${trimmed}`, Date.now())) {
+      return;
+    }
     const id = ++idRef.current;
     setItems((prev) => [
       ...prev.slice(-(TOAST_MAX_VISIBLE - 1)),
-      { id, message, tone, actionLabel: action?.label, onAction: action?.onPress },
+      { id, message: trimmed, tone, actionLabel: action?.label, onAction: action?.onPress },
     ]);
   }, []);
 

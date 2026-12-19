@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, ScrollView, View, useWindowDimensions } from 'react-native';
 import { AppScreen } from '@/components/layout';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import { InventoryListToolbar } from '@/components/inventory/InventoryListToolbar';
 import { InventoryFiltersPanel } from '@/components/inventory/InventoryFiltersPanel';
 import { InventoryFiltersSheet } from '@/components/inventory/InventoryFiltersSheet';
@@ -125,21 +125,10 @@ export function InventoryListShell<T extends Record<string, unknown>>({
     refreshOnFocus: true,
     invalidateDomains: ['inventory', 'products', 'purchases', 'sales'],
   });
-  const mountedFocusRef = useRef(false);
 
   useEffect(() => {
     onItemsChange?.(items);
   }, [items, onItemsChange]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!mountedFocusRef.current) {
-        mountedFocusRef.current = true;
-        return;
-      }
-      void refresh();
-    }, [refresh]),
-  );
 
   const headerBlock = (
     <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.xs }}>
@@ -230,7 +219,7 @@ export function InventoryListShell<T extends Record<string, unknown>>({
       ItemSeparatorComponent={useTable ? undefined : () => <View style={{ height: spacing.sm }} />}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={c.accent} />
+        <AppRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
       }
       onEndReached={loadMore}
       onEndReachedThreshold={0.35}

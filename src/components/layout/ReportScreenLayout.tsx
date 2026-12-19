@@ -14,9 +14,11 @@ type Props = {
   filters?: React.ReactNode;
   exportActions?: React.ReactNode;
   headerRight?: React.ReactNode;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 };
 
-export function ReportScreenLayout({ title, subtitle, onBack, children, filters, exportActions, headerRight }: Props) {
+export function ReportScreenLayout({ title, subtitle, onBack, children, filters, exportActions, headerRight, onRefresh, refreshing }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const styles = useMemo(() => StyleSheet.create({
@@ -37,7 +39,15 @@ export function ReportScreenLayout({ title, subtitle, onBack, children, filters,
   }), [c.border, width]);
 
   return (
-    <AppScreen title="التقارير" onBack={onBack} headerRight={headerRight} scroll contentStyle={{ padding: 0 }}>
+    <AppScreen
+      title="التقارير"
+      onBack={onBack}
+      headerRight={headerRight}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+      scroll
+      contentStyle={{ padding: 0 }}
+    >
       <View style={styles.frame}>
         <ModuleHeader eyebrow="سياق التقرير" title={title} subtitle={subtitle} compact actions={exportActions} />
         {filters ? <View style={styles.filterBar}>{filters}</View> : null}

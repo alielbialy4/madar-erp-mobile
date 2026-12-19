@@ -34,3 +34,4 @@ export { ShimmerSkeleton, ShimmerSkeletonList } from './ShimmerSkeleton';
 export { AnimatedCounter } from './AnimatedCounter';
 export { AppIcon } from './AppIcon';
 export { AppSwitch } from './AppSwitch';
+export { AppRefreshControl } from './AppRefreshControl';

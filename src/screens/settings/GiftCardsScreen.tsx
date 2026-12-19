@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import { AppBottomSheet, ListScreenLayout } from '@/components/layout';
 import { AppButton, AppChip, AppDatePicker, AppInput } from '@/components/ui';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -65,21 +64,9 @@ export function GiftCardsScreen({ navigation }: { navigation: any }) {
     void giftCardsAPI.statistics().then((res) => setStats(extractData(res) as Record<string, unknown> | null)).catch(() => setStats(null));
   }, []);
 
-  const didFocusRef = useRef(false);
-
   useEffect(() => {
     loadStats();
   }, [loadStats]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!didFocusRef.current) {
-        didFocusRef.current = true;
-        return;
-      }
-      loadStats();
-    }, [loadStats]),
-  );
 
   useFocusReload(loadStats, ['marketing', 'sales']);
 

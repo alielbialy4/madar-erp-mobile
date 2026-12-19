@@ -1,6 +1,7 @@
 import React, { PropsWithChildren, RefObject } from 'react';
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import { APP_HEADER_HEIGHT, OFFLINE_BANNER_HEIGHT } from '@/constants/layout';
 import { useColors } from '@/hooks/useColors';
 import { spacing } from '@/constants/spacing';
@@ -74,7 +75,7 @@ export function AppScreen({ title, subtitle, onBack, scroll = true, refreshing, 
               ref={scrollRef}
               style={{ flex: 1 }}
               contentContainerStyle={{ flexGrow: 1, paddingBottom: scrollPaddingBottom }}
-              refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} colors={[c.accent]} progressBackgroundColor={c.surface} /> : undefined}
+              refreshControl={onRefresh ? <AppRefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} /> : undefined}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}

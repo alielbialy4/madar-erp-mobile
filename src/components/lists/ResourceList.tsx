@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { FlatList, ListRenderItem, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, ListRenderItem, StyleSheet, View } from 'react-native';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import { useColors } from '@/hooks/useColors';
 import type { AppColors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
@@ -40,7 +41,7 @@ export function ResourceList<T>({ data, loading, error, refreshing, onRefresh, o
       renderItem={renderItem}
       contentContainerStyle={contentStyle}
       ItemSeparatorComponent={() => <View style={styles.gap} />}
-      refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} /> : undefined}
+      refreshControl={onRefresh ? <AppRefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} /> : undefined}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.4}
       ListEmptyComponent={<AppEmptyState title={emptyTitle || 'لا توجد بيانات'} ctaLabel={emptyCtaLabel} onCtaPress={onEmptyCta} />}

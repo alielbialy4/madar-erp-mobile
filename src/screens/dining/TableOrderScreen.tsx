@@ -278,9 +278,9 @@ function TableOrder({ tableId, tableName, navigation }: { tableId: string; table
       : `هل تريد نقل طلب هذه الطاولة إلى "${selectedTable?.name || selectedTable?.number || '—'}"؟`;
 
   return (
-    <AppScreen title={tableName} onBack={navigation.goBack} refreshing={loading} onRefresh={load}>
-      {loading ? <AppLoadingState /> : null}
-      {error ? <AppErrorState message={error} onRetry={load} /> : null}
+    <AppScreen title={tableName} onBack={navigation.goBack} refreshing={loading && Boolean(order)} onRefresh={load}>
+      {loading && !order ? <AppLoadingState /> : null}
+      {error && !order ? <AppErrorState message={error} onRetry={load} /> : null}
       {!loading && !error && !order ? (
         <AppEmptyState
           title="لا يوجد طلب نشط"

@@ -2,14 +2,13 @@ import React, { useCallback, useMemo } from 'react';
 import {
   FlatList,
   Platform,
-  RefreshControl,
   StyleSheet,
   View,
   type ListRenderItem,
 } from 'react-native';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import { rtlDirection } from '@/constants/layout';
 import { spacing } from '@/constants/spacing';
-import { useColors } from '@/hooks/useColors';
 
 type Props<T> = {
   data: T[];
@@ -49,7 +48,6 @@ export function PosFlexGrid<T>({
   contentPadding = spacing.md,
   bottomPadding,
 }: Props<T>) {
-  const c = useColors();
   const safeCols = Math.max(1, columns);
   const innerWidth = Math.max(0, containerWidth - contentPadding * 2);
   const tileWidth =
@@ -121,7 +119,7 @@ export function PosFlexGrid<T>({
       contentContainerStyle={styles.content}
       refreshControl={
         onRefresh ? (
-          <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={c.accent} />
+          <AppRefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} />
         ) : undefined
       }
       renderItem={renderRow}

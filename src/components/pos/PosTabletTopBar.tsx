@@ -8,7 +8,7 @@ import type { AppColors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
-import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
+import { POS_HOLD_CARTS_ENABLED, POS_HOLD_CARTS_HEADER_VISIBLE } from '@/constants/posFeatures';
 import { backArrowIcon } from '@/utils/rtl';
 import {
   PosOnlineChip,
@@ -158,10 +158,10 @@ export function PosTabletTopBar({
     if (onOpenTables) {
       items.push({ key: 'tables', label: 'الطاولات', icon: 'table-restaurant', onPress: onOpenTables, primary: true });
     }
-    if (onOpenHoldCarts && POS_HOLD_CARTS_ENABLED) {
+    if (onOpenHoldCarts && POS_HOLD_CARTS_ENABLED && POS_HOLD_CARTS_HEADER_VISIBLE) {
       items.push({ key: 'hold-list', label: 'السلات', icon: 'inventory-2', onPress: onOpenHoldCarts });
     }
-    if (onSaveHoldCart && POS_HOLD_CARTS_ENABLED) {
+    if (onSaveHoldCart && POS_HOLD_CARTS_ENABLED && POS_HOLD_CARTS_HEADER_VISIBLE) {
       items.push({ key: 'hold-save', label: 'حفظ', icon: 'pause-circle-outline', onPress: onSaveHoldCart });
     }
     if (onOpenDrawer) {
@@ -331,7 +331,7 @@ function createStyles(c: AppColors) {
     },
     branchSlot: {
       flexShrink: 1,
-      maxWidth: 215,
+      maxWidth: 268,
       overflow: 'hidden',
     },
     statusCluster: {
@@ -344,14 +344,14 @@ function createStyles(c: AppColors) {
     operatorPill: {
       ...flexRow,
       alignItems: 'center',
-      gap: 4,
-      height: 28,
-      paddingHorizontal: spacing.sm,
+      gap: 5,
+      height: 30,
+      paddingHorizontal: spacing.sm + 2,
       borderRadius: radius.pill,
       backgroundColor: c.background,
       borderWidth: 1,
       borderColor: c.borderSubtle,
-      maxWidth: 180,
+      maxWidth: 220,
       flexShrink: 1,
     },
     operatorText: {
@@ -364,7 +364,7 @@ function createStyles(c: AppColors) {
     zoneActions: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.xs + 2,
+      gap: spacing.sm,
       flexShrink: 0,
     },
     zoneUtility: {

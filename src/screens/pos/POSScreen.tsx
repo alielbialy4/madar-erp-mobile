@@ -16,7 +16,7 @@ import { PosTabletScreen } from './PosTabletScreen';
 import { OfflinePrintIndicators } from '@/components/printing/OfflinePrintIndicators';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/fonts';
-import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
+import { POS_HOLD_CARTS_ENABLED, POS_HOLD_CARTS_HEADER_VISIBLE } from '@/constants/posFeatures';
 import { rootRtl, textStart } from '@/constants/layout';
 import { responsive } from '@/constants/responsive';
 import { spacing } from '@/constants/spacing';
@@ -1946,7 +1946,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
       onCheckout: openCheckout,
       onCashMovement: openCashMovement,
       onOpenPendingTakeaways: openPendingTakeaways,
-      ...(POS_HOLD_CARTS_ENABLED
+      ...(POS_HOLD_CARTS_ENABLED && POS_HOLD_CARTS_HEADER_VISIBLE
         ? {
             onOpenHoldCarts: openHoldList,
             onSaveHoldCart: openHoldSave,
@@ -2041,7 +2041,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
               : undefined
           }
           {...shiftToolbarProps}
-          {...(POS_HOLD_CARTS_ENABLED
+          {...(POS_HOLD_CARTS_ENABLED && POS_HOLD_CARTS_HEADER_VISIBLE
             ? {
                 onOpenHoldCarts: cartPanelProps.onOpenHoldCarts,
                 onSaveHoldCart: cartPanelProps.onSaveHoldCart,

@@ -15,8 +15,12 @@ import { typography } from '@/constants/typography';
 import { fonts } from '@/constants/fonts';
 import { cartLineKey, type CartLine } from '@/store/posStore';
 import { cartLineGross } from '@/utils/cartPricing';
-import { POS_HOLD_CARTS_ENABLED } from '@/constants/posFeatures';
 import { money, numberText } from '@/utils/format';
+import {
+  effectiveCartLineUnitPrice,
+  formatCartLineDetails,
+  formatCartOrderCountSummary,
+} from './cartLinePresentation';
 
 type Props = {
   cart: CartLine[];
@@ -46,25 +50,24 @@ type Props = {
   onUpdateQty: (lineKey: string, delta: number) => void;
   onRemoveLine: (lineKey: string) => void;
   onPrintKitchen?: () => void;
-  /** Web reprint kitchen when some lines already printed (dine-in / pending takeaway). */
   onReprintKitchen?: () => void;
-  /** When true, reprint is allowed without a dine-in table (active pending takeaway). */
   pendingTakeawayActive?: boolean;
   kitchenPrintEnabled?: boolean;
   onPrintTableInvoice?: () => void;
-  /** Tablet split layout: denser cart chrome, utilities in top bar. */
   variant?: 'default' | 'tablet';
   allowManualDiscount?: boolean;
   manualDiscount?: string;
   manualDiscountPercent?: string;
   onManualDiscountChange?: (v: string) => void;
   onManualDiscountPercentChange?: (v: string) => void;
+  onOpenDiscountSheet?: () => void;
   allowCoupons?: boolean;
   couponCode?: string;
   onCouponCodeChange?: (v: string) => void;
   appliedCoupon?: { coupon: { code: string }; discount: number } | null;
   onValidateCoupon?: () => void;
   onRemoveCoupon?: () => void;
+  onOpenCouponSheet?: () => void;
   orderNotes?: string;
   onOrderNotesChange?: (v: string) => void;
   onUpdateLineNotes?: (lineKey: string, notes: string) => void;
@@ -77,36 +80,25 @@ function splitFeeLabel(label: string): { name: string; value: string } {
   return { name: label.slice(0, idx).trim(), value: label.slice(idx + 1).trim() };
 }
 
-function formatCartLineSummary(item: CartLine): string {
-  const parts = [item.product_name];
-  if (item.variant_name) parts.push(item.variant_name);
-  for (const opt of item.selected_options ?? []) {
-    parts.push(`${opt.group_title}: ${opt.options.map((o) => o.name).join(', ')}`);
-  }
-  return parts.join(' · ');
-}
-
 function PosCartIconBtn({
   icon,
   onPress,
   disabled,
   tone = 'default',
   accessibilityLabel,
-  size = 'md',
 }: {
   icon: keyof typeof MaterialIcons.glyphMap;
   onPress: () => void;
   disabled?: boolean;
   tone?: 'default' | 'danger' | 'accent';
   accessibilityLabel: string;
-  size?: 'md' | 'lg';
 }) {
   const c = useColors();
-  const dim = size === 'lg' ? 44 : 40;
-  const iconSize = size === 'lg' ? 22 : 20;
-  const bg = c.surface;
-  const border = tone === 'danger' ? c.danger : tone === 'accent' ? c.accent : c.border;
-  const iconColor = tone === 'danger' ? c.danger : tone === 'accent' ? c.accent : c.text;
+  const bg = tone === 'danger' ? c.softDanger : tone === 'accent' ? c.softPrimary : c.surface;
+  const border =
+    tone === 'danger' ? c.softDangerBorder : tone === 'accent' ? c.brandAccent : c.border;
+  const iconColor =
+    tone === 'danger' ? c.danger : tone === 'accent' ? c.brandAccent : c.text;
 
   return (
     <Pressable
@@ -114,21 +106,21 @@ function PosCartIconBtn({
       disabled={disabled}
       style={({ pressed }) => [
         {
-          width: dim,
-          height: dim,
-          borderRadius: radius.md,
-          borderWidth: StyleSheet.hairlineWidth,
+          width: 46,
+          height: 46,
+          borderRadius: radius.control,
+          borderWidth: 1,
           borderColor: border,
           backgroundColor: bg,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
+          opacity: disabled ? 0.42 : pressed ? 0.85 : 1,
         },
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <MaterialIcons name={icon} size={iconSize} color={iconColor} />
+      <MaterialIcons name={icon} size={21} color={iconColor} />
     </Pressable>
   );
 }
@@ -154,10 +146,7 @@ export function PosOrderPanelInner({
   onSelectCustomer,
   onClearCart,
   onCheckout,
-  onSaveHoldCart,
-  onOpenHoldCarts,
   onOpenPendingTakeaways,
-  onCashMovement,
   onUpdateQty,
   onRemoveLine,
   onPrintKitchen,
@@ -170,33 +159,34 @@ export function PosOrderPanelInner({
   manualDiscount = '',
   manualDiscountPercent = '',
   onManualDiscountChange,
-  onManualDiscountPercentChange,
+  onOpenDiscountSheet,
   allowCoupons = false,
-  couponCode = '',
-  onCouponCodeChange,
   appliedCoupon = null,
-  onValidateCoupon,
   onRemoveCoupon,
+  onOpenCouponSheet,
   orderNotes = '',
   onOrderNotesChange,
   onUpdateLineNotes,
-  couponMessage = null,
 }: Props) {
   const isTablet = variant === 'tablet';
-  const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
   const c = useColors();
   const styles = useMemo(() => createStyles(c, isTablet), [c, isTablet]);
   const dialog = useAppDialog();
-  const [activeTool, setActiveTool] = useState<'discount' | 'coupon' | 'notes' | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [editingNoteLineKey, setEditingNoteLineKey] = useState<string | null>(null);
 
+  // DEF-POS-UI-002: Reset transient cart UI states when cart empties after checkout/clear.
   useEffect(() => {
-    if (couponMessage && !appliedCoupon) setActiveTool('coupon');
-  }, [couponMessage, appliedCoupon]);
+    if (cart.length === 0) {
+      setNotesOpen(false);
+      setEditingNoteLineKey(null);
+    }
+  }, [cart.length]);
 
+  const countSummary = useMemo(() => formatCartOrderCountSummary(cart), [cart]);
   const manualDiscountVal = Math.max(0, parseFloat(manualDiscount || '0') || 0);
+  const manualDiscountPctVal = Math.max(0, parseFloat(manualDiscountPercent || '0') || 0);
   const couponDiscountVal = appliedCoupon?.discount ?? 0;
-  const discountPresets = useMemo(() => [0, 5, 10, 15, 20], []);
 
   const showKitchenPrint = Boolean(onPrintKitchen) && kitchenPrintEnabled;
   const hasKitchenPrintedLines = cart.some((line) => (line.kitchen_printed_quantity ?? 0) > 0);
@@ -224,51 +214,63 @@ export function PosOrderPanelInner({
       });
   };
 
+  const discountPillLabel =
+    manualDiscountVal > 0
+      ? manualDiscountPctVal > 0
+        ? `خصم ${numberText(manualDiscountPctVal)}%`
+        : 'خصم'
+      : 'خصم';
+
   return (
     <View style={[styles.panel, rtlDirection]}>
-      <View style={styles.ticketBanner}>
-        <View style={styles.headerTop}>
-          <View style={styles.headerIconWrap}>
-            <MaterialIcons name="receipt-long" size={20} color={c.onPrimary} />
+      {/* Zone 1 — Compact Order Context */}
+      <View style={styles.contextZone}>
+        <View style={styles.contextTopRow}>
+          <View style={styles.modeSlot}>
+            <PosOrderModeToggle
+              isDineIn={isDineIn}
+              dineInLabel={selectedTableName}
+              onSelectTakeaway={onSelectTakeaway}
+              onSelectDineIn={onSelectDineIn}
+              disabled={orderModeDisabled}
+            />
           </View>
-          <View style={styles.headerTitleBlock}>
-            <Text style={styles.headerTitle}>الطلب الحالي</Text>
-            <Text style={styles.headerSubtitle}>
-              {selectedTableName
-                ? `صالة · ${selectedTableName}`
-                : itemCount > 0
-                  ? `${numberText(itemCount)} صنف في السلة`
-                  : 'تيك أواي · جاهز للإضافة'}
+          <View style={[styles.countPill, cart.length > 0 && styles.countPillActive]}>
+            <Text
+              style={[styles.countPillText, cart.length > 0 && styles.countPillTextActive]}
+              numberOfLines={1}
+            >
+              {countSummary.label}
             </Text>
           </View>
-          <View style={styles.itemCountPill}>
-            <MaterialIcons name="shopping-cart" size={14} color={c.primaryForeground} />
-            <Text style={styles.itemCountText}>{numberText(itemCount)}</Text>
-          </View>
         </View>
-      </View>
 
-      <View style={styles.controlsStrip}>
-        <PosOrderModeToggle
-          isDineIn={isDineIn}
-          dineInLabel={selectedTableName}
-          onSelectTakeaway={onSelectTakeaway}
-          onSelectDineIn={onSelectDineIn}
-          disabled={orderModeDisabled}
-        />
-        <Pressable
-          onPress={onSelectCustomer}
-          accessibilityRole="button"
-          accessibilityLabel="اختيار عميل"
-          style={({ pressed }) => [styles.customerChip, pressed && { opacity: 0.85 }]}
-        >
-          <MaterialIcons name="person-outline" size={16} color={selectedCustomerName ? c.primary : c.textMuted} />
-          <Text style={[styles.customerName, !selectedCustomerName && { color: c.textMuted }]} numberOfLines={1}>
-            {selectedCustomerName || 'عميل نقدي (افتراضي)'}
-          </Text>
-          <Text style={styles.customerAction}>{selectedCustomerName ? 'تغيير' : 'اختيار'}</Text>
-        </Pressable>
-        <SalesChannelChips disabled={orderModeDisabled || Boolean(selectedTableId)} />
+        <View style={styles.contextSecondaryRow}>
+          <Pressable
+            onPress={onSelectCustomer}
+            accessibilityRole="button"
+            accessibilityLabel="اختيار عميل"
+            style={({ pressed }) => [styles.customerChip, pressed && { opacity: 0.85 }]}
+          >
+            <MaterialIcons
+              name="person-outline"
+              size={16}
+              color={selectedCustomerName ? c.brandAccent : c.textMuted}
+            />
+            <Text
+              style={[styles.customerName, !selectedCustomerName && { color: c.textMuted }]}
+              numberOfLines={1}
+            >
+              {selectedCustomerName || 'عميل نقدي'}
+            </Text>
+            <MaterialIcons name="keyboard-arrow-down" size={16} color={c.textCaption} />
+          </Pressable>
+          {!isDineIn ? (
+            <View style={styles.channelSlot}>
+              <SalesChannelChips disabled={orderModeDisabled} showExternalReferenceInput={false} />
+            </View>
+          ) : null}
+        </View>
       </View>
 
       {shiftError ? (
@@ -279,15 +281,19 @@ export function PosOrderPanelInner({
       ) : null}
       {pendingCount > 0 ? (
         <View style={styles.alertInfo}>
-          <Text style={styles.alertInfoText}>طلبات محلية معلقة: {numberText(pendingCount)}</Text>
+          <MaterialIcons name="cloud-off" size={14} color={c.warning} />
+          <Text style={styles.alertInfoText}>
+            طلبات محلية بانتظار المزامنة: {numberText(pendingCount)}
+          </Text>
         </View>
       ) : null}
 
+      {/* Zone 2 — Primary Scrollable Order Items */}
       {cart.length === 0 ? (
         <View style={styles.emptyWrap}>
           <AppEmptyState
             title="السلة فارغة"
-            message={isTablet ? 'اختر منتجات من الكتالوج على اليمين.' : 'اختر منتجات من الكتالوج.'}
+            message={isTablet ? 'اختر الأصناف من الكتالوج لبدء الطلب.' : 'اختر منتجات من الكتالوج.'}
           />
         </View>
       ) : (
@@ -299,67 +305,92 @@ export function PosOrderPanelInner({
           renderItem={({ item }) => {
             const key = cartLineKey(item);
             const lineTotal = cartLineGross(item);
+            const unitPrice = effectiveCartLineUnitPrice(item);
+            const details = formatCartLineDetails(item);
             const isEditingNote = editingNoteLineKey === key;
             const hasLineNote = Boolean(item.notes?.trim());
-            const unitPrice = Number(item.unit_price ?? 0);
+
             return (
-              <View style={styles.line}>
-                <View style={styles.lineRow}>
-                  <View style={styles.lineLeading}>
-                    <Text style={styles.lineSummary} numberOfLines={1} ellipsizeMode="tail">
-                      {formatCartLineSummary(item)}
-                      {item.discount > 0 ? ` · -${money(item.discount)}` : ''}
+              <View style={[styles.lineCard, isEditingNote && styles.lineCardFocused]}>
+                <View style={styles.lineTopRow}>
+                  <View style={styles.lineTitleWrap}>
+                    <Text style={styles.lineTitle} numberOfLines={2} translate={false}>
+                      {item.product_name}
                     </Text>
-                    <View style={styles.lineSubRow}>
-                      <Text style={styles.lineUnitPrice}>{money(unitPrice)}</Text>
-                      {hasLineNote ? (
-                        <View style={styles.lineNoteBadge}>
-                          <MaterialIcons name="sticky-note-2" size={10} color={c.brandAccent} />
-                          <Text style={styles.lineNoteBadgeText} numberOfLines={1}>
-                            {item.notes}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
+                    {details.length > 0 ? (
+                      <Text style={styles.lineDetails} translate={false}>
+                        {details.join(' · ')}
+                      </Text>
+                    ) : null}
+                    {hasLineNote ? (
+                      <View style={styles.lineNotePill}>
+                        <MaterialIcons name="sticky-note-2" size={11} color={c.brandAccent} />
+                        <Text style={styles.lineNotePillText} numberOfLines={2} translate={false}>
+                          {item.notes}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
 
-                  <View style={styles.lineControls}>
-                    <View style={styles.qtyGroup}>
-                      <Pressable onPress={() => onUpdateQty(key, -1)} style={styles.qtyBtn} hitSlop={4}>
-                        <MaterialIcons name="remove" size={14} color={c.text} />
-                      </Pressable>
-                      <Text style={styles.qtyValue}>{numberText(item.quantity)}</Text>
-                      <Pressable onPress={() => onUpdateQty(key, 1)} style={[styles.qtyBtn, styles.qtyBtnAdd]} hitSlop={4}>
-                        <MaterialIcons name="add" size={14} color={c.primaryForeground} />
-                      </Pressable>
-                    </View>
-
+                  <View style={styles.linePriceCol}>
                     <Text style={styles.lineTotal}>{money(lineTotal)}</Text>
+                    <Text style={styles.lineUnitPrice}>
+                      {money(unitPrice)}
+                      {item.discount > 0 ? ` · -${money(item.discount)}` : ''}
+                    </Text>
+                  </View>
+                </View>
 
+                <View style={styles.lineBottomRow}>
+                  <View style={styles.qtyGroup}>
+                    <Pressable
+                      onPress={() => onUpdateQty(key, -1)}
+                      style={({ pressed }) => [styles.qtyBtn, pressed && { opacity: 0.75 }]}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel="إنقاص الكمية"
+                    >
+                      <MaterialIcons name="remove" size={16} color={c.text} />
+                    </Pressable>
+                    <Text style={styles.qtyValue}>{numberText(item.quantity)}</Text>
+                    <Pressable
+                      onPress={() => onUpdateQty(key, 1)}
+                      style={({ pressed }) => [styles.qtyBtn, styles.qtyBtnAdd, pressed && { opacity: 0.85 }]}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel="زيادة الكمية"
+                    >
+                      <MaterialIcons name="add" size={16} color={c.onPrimary} />
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.lineEndActions}>
                     {onUpdateLineNotes ? (
                       <Pressable
                         onPress={() => setEditingNoteLineKey((cur) => (cur === key ? null : key))}
-                        style={[styles.lineActionBtn, (hasLineNote || isEditingNote) && styles.lineActionBtnActive]}
-                        hitSlop={4}
+                        style={[
+                          styles.lineIconBtn,
+                          (hasLineNote || isEditingNote) && styles.lineIconBtnActive,
+                        ]}
+                        hitSlop={6}
                         accessibilityRole="button"
                         accessibilityLabel="ملاحظة الصنف"
                       >
                         <MaterialIcons
                           name="edit-note"
-                          size={17}
+                          size={18}
                           color={hasLineNote || isEditingNote ? c.brandAccent : c.textMuted}
                         />
                       </Pressable>
                     ) : null}
-
                     <Pressable
                       onPress={() => onRemoveLine(key)}
-                      style={styles.removeBtn}
-                      hitSlop={4}
+                      style={styles.lineDeleteBtn}
+                      hitSlop={6}
                       accessibilityRole="button"
                       accessibilityLabel="حذف من السلة"
                     >
-                      <MaterialIcons name="delete-outline" size={17} color={c.danger} />
+                      <MaterialIcons name="delete-outline" size={18} color={c.danger} />
                     </Pressable>
                   </View>
                 </View>
@@ -369,11 +400,14 @@ export function PosOrderPanelInner({
                     <TextInput
                       value={item.notes ?? ''}
                       onChangeText={(txt) => onUpdateLineNotes(key, txt)}
-                      placeholder="أضف ملاحظة للصنف / المطبخ..."
+                      placeholder="أضف ملاحظة للمطبخ..."
                       placeholderTextColor={c.textCaption}
                       style={styles.lineNoteInput}
                     />
-                    <Pressable onPress={() => setEditingNoteLineKey(null)} style={styles.lineNoteDoneBtn}>
+                    <Pressable
+                      onPress={() => setEditingNoteLineKey(null)}
+                      style={styles.lineNoteDoneBtn}
+                    >
                       <Text style={styles.lineNoteDoneText}>تم</Text>
                     </Pressable>
                   </View>
@@ -384,37 +418,42 @@ export function PosOrderPanelInner({
         />
       )}
 
+      {/* Zone 3 — Compact Checkout Summary & Actions */}
       <View style={styles.footer}>
-        {allowManualDiscount || allowCoupons || onOrderNotesChange ? (
+        {allowManualDiscount || allowCoupons || onOrderNotesChange || (onOpenPendingTakeaways && !selectedTableId) ? (
           <View style={styles.toolsWrap}>
             <View style={styles.toolPillsRow}>
               {allowManualDiscount ? (
                 <View
                   style={[
                     styles.toolPillGroup,
-                    activeTool === 'discount' && styles.toolPillActive,
-                    manualDiscountVal > 0 && styles.toolPillApplied,
+                    manualDiscountVal > 0 && styles.toolPillDiscountActive,
                   ]}
                 >
                   <Pressable
-                    onPress={() => setActiveTool((cur) => (cur === 'discount' ? null : 'discount'))}
+                    onPress={onOpenDiscountSheet}
                     style={styles.toolPillBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="خصم على الطلب"
                   >
                     <MaterialIcons
                       name="percent"
                       size={14}
-                      color={manualDiscountVal > 0 || activeTool === 'discount' ? c.brandAccent : c.textMuted}
+                      color={manualDiscountVal > 0 ? c.brandAccent : c.textMuted}
                     />
                     <Text
                       style={[
                         styles.toolPillText,
-                        (manualDiscountVal > 0 || activeTool === 'discount') && { color: c.brandAccent },
+                        manualDiscountVal > 0 && { color: c.brandAccent },
                       ]}
+                      numberOfLines={1}
                     >
-                      خصم
+                      {discountPillLabel}
                     </Text>
                     {manualDiscountVal > 0 ? (
-                      <Text style={styles.toolPillAmount}>-{money(manualDiscountVal)}</Text>
+                      <Text style={[styles.toolPillAmount, { color: c.brandAccent }]}>
+                        −{money(manualDiscountVal)}
+                      </Text>
                     ) : null}
                   </Pressable>
                   {manualDiscountVal > 0 && onManualDiscountChange ? (
@@ -423,7 +462,7 @@ export function PosOrderPanelInner({
                       style={styles.toolPillClear}
                       accessibilityLabel="إزالة الخصم"
                     >
-                      <MaterialIcons name="close" size={13} color={c.textMuted} />
+                      <MaterialIcons name="close" size={14} color={c.brandAccent} />
                     </Pressable>
                   ) : null}
                 </View>
@@ -433,35 +472,31 @@ export function PosOrderPanelInner({
                 <View
                   style={[
                     styles.toolPillGroup,
-                    activeTool === 'coupon' && styles.toolPillActive,
-                    Boolean(appliedCoupon) && styles.toolPillApplied,
+                    Boolean(appliedCoupon) && styles.toolPillCouponActive,
                   ]}
                 >
                   <Pressable
-                    onPress={() => setActiveTool((cur) => (cur === 'coupon' ? null : 'coupon'))}
+                    onPress={onOpenCouponSheet}
                     style={styles.toolPillBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="كوبون خصم"
                   >
                     <MaterialIcons
                       name="confirmation-number"
                       size={14}
-                      color={appliedCoupon || activeTool === 'coupon' ? c.brandAccent : c.textMuted}
+                      color={appliedCoupon ? c.success : c.textMuted}
                     />
                     {appliedCoupon ? (
                       <>
-                        <Text style={[styles.toolPillText, { color: c.brandAccent }]} numberOfLines={1}>
+                        <Text style={[styles.toolPillText, { color: c.success }]} numberOfLines={1} translate={false}>
                           {appliedCoupon.coupon.code}
                         </Text>
-                        <Text style={styles.toolPillAmount}>-{money(appliedCoupon.discount)}</Text>
+                        <Text style={[styles.toolPillAmount, { color: c.success }]}>
+                          −{money(appliedCoupon.discount)}
+                        </Text>
                       </>
                     ) : (
-                      <Text
-                        style={[
-                          styles.toolPillText,
-                          activeTool === 'coupon' && { color: c.brandAccent },
-                        ]}
-                      >
-                        كوبون
-                      </Text>
+                      <Text style={styles.toolPillText}>كوبون</Text>
                     )}
                   </Pressable>
                   {appliedCoupon && onRemoveCoupon ? (
@@ -470,7 +505,7 @@ export function PosOrderPanelInner({
                       style={styles.toolPillClear}
                       accessibilityLabel="إزالة الكوبون"
                     >
-                      <MaterialIcons name="close" size={13} color={c.textMuted} />
+                      <MaterialIcons name="close" size={14} color={c.success} />
                     </Pressable>
                   ) : null}
                 </View>
@@ -480,44 +515,52 @@ export function PosOrderPanelInner({
                 <View
                   style={[
                     styles.toolPillGroup,
-                    activeTool === 'notes' && styles.toolPillActive,
-                    Boolean(orderNotes.trim()) && styles.toolPillApplied,
+                    (notesOpen || Boolean(orderNotes.trim())) && styles.toolPillNoteActive,
                   ]}
                 >
                   <Pressable
-                    onPress={() => setActiveTool((cur) => (cur === 'notes' ? null : 'notes'))}
+                    onPress={() => setNotesOpen((v) => !v)}
                     style={styles.toolPillBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="ملاحظات الطلب"
                   >
                     <MaterialIcons
                       name="sticky-note-2"
                       size={14}
-                      color={orderNotes.trim() || activeTool === 'notes' ? c.brandAccent : c.textMuted}
+                      color={orderNotes.trim() || notesOpen ? c.signatureNavy : c.textMuted}
                     />
                     <Text
                       style={[
                         styles.toolPillText,
-                        (orderNotes.trim() || activeTool === 'notes') && { color: c.brandAccent },
+                        (orderNotes.trim() || notesOpen) && { color: c.text },
                       ]}
                     >
                       ملاحظات
                     </Text>
-                    {orderNotes.trim() ? <View style={styles.noteDot} /> : null}
                   </Pressable>
                   {orderNotes.trim() ? (
                     <Pressable
-                      onPress={() => onOrderNotesChange('')}
+                      onPress={() => {
+                        onOrderNotesChange('');
+                        setNotesOpen(false);
+                      }}
                       style={styles.toolPillClear}
                       accessibilityLabel="مسح الملاحظة"
                     >
-                      <MaterialIcons name="close" size={13} color={c.textMuted} />
+                      <MaterialIcons name="close" size={14} color={c.textMuted} />
                     </Pressable>
                   ) : null}
                 </View>
               ) : null}
 
               {onOpenPendingTakeaways && !selectedTableId ? (
-                <View style={[styles.toolPillGroup, pendingTakeawayActive && styles.toolPillApplied]}>
-                  <Pressable onPress={onOpenPendingTakeaways} style={styles.toolPillBtn} accessibilityRole="button">
+                <View style={[styles.toolPillGroup, pendingTakeawayActive && styles.toolPillDiscountActive]}>
+                  <Pressable
+                    onPress={onOpenPendingTakeaways}
+                    style={styles.toolPillBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="طلبات السفري"
+                  >
                     <MaterialIcons
                       name="takeout-dining"
                       size={14}
@@ -529,139 +572,51 @@ export function PosOrderPanelInner({
                         pendingTakeawayActive && { color: c.brandAccent },
                       ]}
                     >
-                      طلبات السفري
+                      السفري
                     </Text>
                   </Pressable>
                 </View>
               ) : null}
             </View>
 
-            {activeTool === 'notes' && onOrderNotesChange ? (
-              <View style={styles.toolDrawer}>
+            {notesOpen && onOrderNotesChange ? (
+              <View style={styles.orderNoteRow}>
                 <TextInput
                   value={orderNotes}
                   onChangeText={onOrderNotesChange}
-                  placeholder="أضف ملاحظة للطلب أو المطبخ..."
+                  placeholder="ملاحظة عامة للطلب أو المطبخ..."
                   placeholderTextColor={c.textCaption}
-                  multiline
                   style={styles.orderNoteInput}
                 />
-              </View>
-            ) : null}
-
-            {activeTool === 'discount' && allowManualDiscount ? (
-              <View style={styles.toolDrawer}>
-                <View style={styles.presetRow}>
-                  {discountPresets.map((pct) => {
-                    const expectedAmt = pct === 0 ? 0 : Math.round(subtotal * (pct / 100) * 100) / 100;
-                    const isPctActive =
-                      pct === 0
-                        ? manualDiscountVal === 0
-                        : Math.abs(manualDiscountVal - expectedAmt) < 0.01;
-                    return (
-                      <Pressable
-                        key={pct}
-                        onPress={() => {
-                          if (pct === 0) {
-                            onManualDiscountChange?.('0');
-                          } else {
-                            onManualDiscountPercentChange?.(String(pct));
-                          }
-                        }}
-                        style={[styles.presetChip, isPctActive && styles.presetChipActive]}
-                      >
-                        <Text style={[styles.presetChipText, isPctActive && styles.presetChipTextActive]}>
-                          {pct === 0 ? 'بدون خصم' : `${pct}%`}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View style={styles.discountInputsRow}>
-                  <View style={styles.discountField}>
-                    <Text style={styles.discountFieldLabel}>خصم %</Text>
-                    <TextInput
-                      value={manualDiscountPercent}
-                      onChangeText={onManualDiscountPercentChange}
-                      placeholder="0"
-                      placeholderTextColor={c.textCaption}
-                      keyboardType="decimal-pad"
-                      style={styles.discountInput}
-                    />
-                  </View>
-                  <View style={styles.discountField}>
-                    <Text style={styles.discountFieldLabel}>خصم مبلغ</Text>
-                    <TextInput
-                      value={manualDiscount}
-                      onChangeText={onManualDiscountChange}
-                      placeholder="0.00"
-                      placeholderTextColor={c.textCaption}
-                      keyboardType="decimal-pad"
-                      style={styles.discountInput}
-                    />
-                  </View>
-                </View>
-              </View>
-            ) : null}
-
-            {activeTool === 'coupon' && allowCoupons ? (
-              <View style={styles.toolDrawer}>
-                {appliedCoupon ? (
-                  <View style={styles.couponAppliedBanner}>
-                    <Text style={styles.couponAppliedText}>
-                      {`${appliedCoupon.coupon.code}: -${money(appliedCoupon.discount)}`}
-                    </Text>
-                    {onRemoveCoupon ? (
-                      <Pressable onPress={onRemoveCoupon}>
-                        <Text style={styles.couponRemoveLink}>إزالة</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                ) : (
-                  <View style={styles.couponInputRow}>
-                    <TextInput
-                      value={couponCode}
-                      onChangeText={onCouponCodeChange}
-                      placeholder="أدخل كود الكوبون..."
-                      placeholderTextColor={c.textCaption}
-                      autoCapitalize="characters"
-                      style={styles.couponInput}
-                    />
-                    <Pressable
-                      onPress={onValidateCoupon}
-                      disabled={!couponCode.trim()}
-                      style={[
-                        styles.couponApplyBtn,
-                        !couponCode.trim() && { opacity: 0.45 },
-                      ]}
-                    >
-                      <Text style={styles.couponApplyBtnText}>تطبيق</Text>
-                    </Pressable>
-                  </View>
-                )}
-                {couponMessage ? <Text style={styles.couponMsg}>{couponMessage}</Text> : null}
+                <Pressable onPress={() => setNotesOpen(false)} style={styles.lineNoteDoneBtn}>
+                  <Text style={styles.lineNoteDoneText}>تم</Text>
+                </Pressable>
               </View>
             ) : null}
           </View>
         ) : null}
 
         <View style={styles.totalsSection}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>المجموع الفرعي</Text>
-            <Text style={styles.summaryValue}>{money(subtotal)}</Text>
-          </View>
+          {cart.length > 0 ? (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>المجموع الفرعي</Text>
+              <Text style={styles.summaryValue}>{money(subtotal)}</Text>
+            </View>
+          ) : null}
           {manualDiscountVal > 0 ? (
             <View style={styles.summaryRow}>
-              <Text style={[styles.feeLabel, { color: c.brandAccent }]}>خصم يدوي</Text>
-              <Text style={[styles.feeValue, { color: c.brandAccent }]}>-{money(manualDiscountVal)}</Text>
+              <Text style={[styles.feeLabel, { color: c.brandAccent }]}>
+                {manualDiscountPctVal > 0 ? `خصم (${numberText(manualDiscountPctVal)}%)` : 'خصم يدوي'}
+              </Text>
+              <Text style={[styles.feeValue, { color: c.brandAccent }]}>−{money(manualDiscountVal)}</Text>
             </View>
           ) : null}
           {couponDiscountVal > 0 && appliedCoupon ? (
             <View style={styles.summaryRow}>
-              <Text style={[styles.feeLabel, { color: c.brandAccent }]}>
+              <Text style={[styles.feeLabel, { color: c.success }]}>
                 {`كوبون (${appliedCoupon.coupon.code})`}
               </Text>
-              <Text style={[styles.feeValue, { color: c.brandAccent }]}>-{money(couponDiscountVal)}</Text>
+              <Text style={[styles.feeValue, { color: c.success }]}>−{money(couponDiscountVal)}</Text>
             </View>
           ) : null}
           {taxLabel ? (() => {
@@ -705,12 +660,12 @@ export function PosOrderPanelInner({
           ) : null}
           <View style={styles.totalHighlight}>
             <Text style={styles.totalLabel}>الإجمالي</Text>
-            <FinancialValue amount={effectiveTotal} currency="ج.م" level="large" />
+            <FinancialValue amount={effectiveTotal} currency="ج.م" level="value" />
           </View>
         </View>
+
         <View style={styles.checkoutRow}>
           <PosCartIconBtn
-            size="lg"
             icon="delete-outline"
             accessibilityLabel="مسح السلة"
             onPress={handleClearCart}
@@ -719,7 +674,6 @@ export function PosOrderPanelInner({
           />
           {showTableInvoice ? (
             <PosCartIconBtn
-              size="lg"
               icon="receipt"
               accessibilityLabel="طباعة فاتورة الطاولة"
               onPress={onPrintTableInvoice!}
@@ -729,7 +683,6 @@ export function PosOrderPanelInner({
           ) : null}
           {showKitchenPrint ? (
             <PosCartIconBtn
-              size="lg"
               icon="print"
               accessibilityLabel="طباعة للمطبخ"
               onPress={onPrintKitchen!}
@@ -739,7 +692,6 @@ export function PosOrderPanelInner({
           ) : null}
           {showKitchenReprint ? (
             <PosCartIconBtn
-              size="lg"
               icon="refresh"
               accessibilityLabel="إعادة طباعة المطبخ"
               onPress={onReprintKitchen!}
@@ -751,7 +703,7 @@ export function PosOrderPanelInner({
             title={`الدفع — ${money(effectiveTotal)}`}
             disabled={cart.length === 0 || !hasShift}
             onPress={onCheckout}
-            size={isTablet ? 'xl' : 'lg'}
+            size={isTablet ? 'lg' : 'lg'}
             style={styles.checkoutBtn}
           />
         </View>
@@ -769,570 +721,461 @@ function createStyles(c: AppColors, isTablet: boolean) {
       width: '100%',
       maxWidth: '100%',
       backgroundColor: c.surface,
-      borderWidth: 0,
-      borderRadius: 0,
+      borderEndWidth: isTablet ? 1 : 0,
+      borderEndColor: c.borderSubtle,
       minWidth: 0,
       minHeight: 0,
       overflow: 'hidden',
     },
-    ticketBanner: {
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-      backgroundColor: c.heroNavy,
-      borderBottomWidth: 1,
-      borderBottomColor: c.elevatedNavy,
-      flexShrink: 0,
-    },
-    controlsStrip: {
+    contextZone: {
       paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.sm,
       backgroundColor: c.surface,
       borderBottomWidth: 1,
-      borderBottomColor: c.border,
-      gap: spacing.xs,
+      borderBottomColor: c.borderSubtle,
+      gap: spacing.xs + 2,
       flexShrink: 0,
     },
-    headerTop: {
+    contextTopRow: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: spacing.xs + 2,
     },
-    headerIconWrap: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.md,
-      backgroundColor: c.elevatedNavy,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    headerTitleBlock: {
+    modeSlot: {
       flex: 1,
       minWidth: 0,
-      gap: 2,
     },
-    headerTitle: {
-      ...textStart,
+    countPill: {
+      height: 36,
+      paddingHorizontal: spacing.sm + 2,
+      borderRadius: radius.control,
+      backgroundColor: c.surfaceMuted,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    countPillActive: {
+      backgroundColor: c.signatureNavy,
+      borderColor: c.signatureNavy,
+    },
+    countPillText: {
+      fontSize: typography.caption,
+      fontFamily: fonts.bold,
+      fontWeight: '700',
+      color: c.textMuted,
+    },
+    countPillTextActive: {
       color: c.onPrimary,
-      fontSize: typography.sectionTitle,
-      fontFamily: fonts.extraBold,
-      fontWeight: '800',
-      letterSpacing: -0.3,
     },
-    headerSubtitle: {
-      ...textStart,
-      color: c.iceSilver,
-      fontSize: typography.tiny,
-      fontFamily: fonts.medium,
-      fontWeight: '500',
-    },
-    itemCountPill: {
+    contextSecondaryRow: {
       ...flexRow,
       alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 6,
-      borderRadius: radius.pill,
-      backgroundColor: c.primary,
-    },
-    itemCountText: {
-      color: c.primaryForeground,
-      fontFamily: fonts.extraBold,
-      fontWeight: '800',
-      fontSize: typography.small,
-      writingDirection: appWritingDirection,
+      gap: spacing.xs + 2,
     },
     customerChip: {
       ...flexRow,
       alignItems: 'center',
-      gap: spacing.xs,
-      width: '100%',
-      paddingHorizontal: spacing.md,
-      paddingVertical: 8,
-      borderRadius: radius.md,
+      gap: 6,
+      height: 36,
+      paddingHorizontal: spacing.sm + 2,
+      borderRadius: radius.control,
       backgroundColor: c.background,
       borderWidth: 1,
       borderColor: c.border,
+      flex: 1,
+      minWidth: 0,
     },
     customerName: {
       ...textStart,
+      flex: 1,
       color: c.text,
       fontFamily: fonts.bold,
       fontWeight: '700',
       fontSize: typography.caption,
-      flex: 1,
     },
-    customerAction: {
-      color: c.primary,
+    channelSlot: {
+      flexShrink: 1,
+    },
+    alertDanger: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs,
+      marginHorizontal: spacing.md,
+      marginTop: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 6,
+      borderRadius: radius.md,
+      backgroundColor: c.softDanger,
+      borderWidth: 1,
+      borderColor: c.softDangerBorder,
+    },
+    alertDangerText: {
+      ...textStart,
+      flex: 1,
+      color: c.danger,
       fontFamily: fonts.bold,
-      fontSize: typography.tiny,
+      fontSize: typography.caption,
+    },
+    alertInfo: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs,
+      marginHorizontal: spacing.md,
+      marginTop: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 5,
+      borderRadius: radius.md,
+      backgroundColor: c.softWarning,
+      borderWidth: 1,
+      borderColor: c.softWarningBorder,
+    },
+    alertInfoText: {
+      ...textStart,
+      flex: 1,
+      color: c.warning,
+      fontFamily: fonts.bold,
+      fontSize: typography.caption,
     },
     emptyWrap: {
       flex: 1,
-      minHeight: 0,
       justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+    },
+    list: {
+      flex: 1,
+      minHeight: 0,
+    },
+    listContent: {
       paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      overflow: 'hidden',
-    },
-    list: { flex: 1, minHeight: 0 },
-    listContent: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
-    line: {
-      borderBottomWidth: 1,
-      borderBottomColor: c.borderSubtle,
-      paddingVertical: isTablet ? spacing.sm : spacing.xs + 2,
-      gap: 6,
-    },
-    lineRow: {
-      ...flexRow,
-      alignItems: 'center',
+      paddingVertical: spacing.sm,
       gap: spacing.xs + 2,
-      minHeight: 38,
     },
-    lineLeading: {
+    lineCard: {
+      backgroundColor: c.background,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.borderSubtle,
+      paddingHorizontal: spacing.sm + 2,
+      paddingVertical: spacing.sm,
+      gap: spacing.xs + 2,
+    },
+    lineCardFocused: {
+      borderColor: c.brandAccent,
+    },
+    lineTopRow: {
+      ...flexRow,
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    lineTitleWrap: {
       flex: 1,
       minWidth: 0,
-      justifyContent: 'center',
       gap: 2,
     },
-    lineSummary: {
+    lineTitle: {
       ...textStart,
       color: c.text,
       fontFamily: fonts.bold,
       fontWeight: '700',
-      fontSize: typography.small,
+      fontSize: typography.body,
+      lineHeight: 19,
     },
-    lineSubRow: {
-      ...flexRow,
-      alignItems: 'center',
-      gap: 6,
-      flexWrap: 'wrap',
-    },
-    lineUnitPrice: {
-      fontSize: 11,
-      fontFamily: fonts.medium,
+    lineDetails: {
+      ...textStart,
       color: c.textMuted,
+      fontFamily: fonts.medium,
+      fontSize: typography.caption,
+      lineHeight: 16,
     },
-    lineNoteBadge: {
+    lineNotePill: {
       ...flexRow,
       alignItems: 'center',
-      gap: 3,
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: radius.pill,
-      backgroundColor: c.softPrimary,
-      maxWidth: '100%',
-    },
-    lineNoteBadgeText: {
-      fontSize: 10,
-      fontFamily: fonts.bold,
-      color: c.brandAccent,
-    },
-    lineControls: {
-      ...flexRow,
-      alignItems: 'center',
-      gap: 6,
-      flexShrink: 0,
-    },
-    qtyGroup: {
-      ...flexRow,
-      alignItems: 'center',
-      justifyContent: 'center',
       gap: 4,
-      padding: 3,
-      borderRadius: radius.pill,
-      backgroundColor: c.surfaceMuted,
-      borderWidth: 1,
-      borderColor: c.borderSubtle,
+      alignSelf: 'flex-start',
+      backgroundColor: c.softPrimary,
+      borderRadius: radius.badge,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      marginTop: 2,
+    },
+    lineNotePillText: {
+      ...textStart,
+      color: c.brandAccent,
+      fontFamily: fonts.bold,
+      fontSize: typography.micro,
+    },
+    linePriceCol: {
+      alignItems: 'flex-end',
       flexShrink: 0,
+      gap: 1,
     },
     lineTotal: {
       ...textLtr,
       color: c.text,
       fontFamily: fonts.extraBold,
       fontWeight: '800',
-      fontSize: typography.small,
-      minWidth: 50,
-      textAlign: 'left',
-      flexShrink: 0,
+      fontSize: typography.body,
+      fontVariant: ['tabular-nums'],
+    },
+    lineUnitPrice: {
+      ...textLtr,
+      color: c.textCaption,
+      fontFamily: fonts.medium,
+      fontSize: typography.micro,
+      fontVariant: ['tabular-nums'],
+    },
+    lineBottomRow: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    qtyGroup: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: c.surface,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 2,
     },
     qtyBtn: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
+      width: 34,
+      height: 34,
+      borderRadius: radius.pill,
+      backgroundColor: c.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    qtyBtnAdd: {
+      backgroundColor: c.signatureNavy,
+    },
+    qtyValue: {
+      minWidth: 26,
+      textAlign: 'center',
+      color: c.text,
+      fontFamily: fonts.extraBold,
+      fontWeight: '800',
+      fontSize: typography.body,
+      fontVariant: ['tabular-nums'],
+    },
+    lineEndActions: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: 6,
+    },
+    lineIconBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: radius.md,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.borderSubtle,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    qtyBtnAdd: {
-      backgroundColor: c.primary,
-      borderColor: c.primary,
-    },
-    qtyValue: {
-      fontFamily: fonts.extraBold,
-      fontWeight: '800',
-      fontSize: 13,
-      color: c.text,
-      minWidth: 20,
-      textAlign: 'center',
-    },
-    lineActionBtn: {
-      width: 28,
-      height: 28,
-      borderRadius: radius.sm,
-      backgroundColor: c.surfaceMuted,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    lineActionBtnActive: {
+    lineIconBtnActive: {
       backgroundColor: c.softPrimary,
-      borderWidth: 1,
-      borderColor: c.softPrimaryBorder,
+      borderColor: c.brandAccent,
     },
-    removeBtn: {
-      width: 28,
-      height: 28,
-      borderRadius: radius.sm,
+    lineDeleteBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: radius.md,
       backgroundColor: c.softDanger,
+      borderWidth: 1,
+      borderColor: c.softDangerBorder,
       alignItems: 'center',
       justifyContent: 'center',
     },
     lineNoteEditor: {
       ...flexRow,
       alignItems: 'center',
-      gap: 6,
+      gap: spacing.xs,
       paddingTop: 2,
     },
     lineNoteInput: {
+      ...textStart,
       flex: 1,
-      height: 32,
-      borderRadius: radius.sm,
+      height: 38,
+      borderRadius: radius.md,
       borderWidth: 1,
-      borderColor: c.softPrimaryBorder,
-      backgroundColor: c.background,
-      paddingHorizontal: 8,
-      fontSize: 11.5,
-      fontFamily: fonts.medium,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      paddingHorizontal: spacing.sm,
       color: c.text,
-      textAlign: 'right',
+      fontFamily: fonts.medium,
+      fontSize: typography.caption,
+      writingDirection: appWritingDirection,
     },
     lineNoteDoneBtn: {
-      height: 32,
-      paddingHorizontal: 12,
-      borderRadius: radius.sm,
+      height: 38,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
       backgroundColor: c.signatureNavy,
       alignItems: 'center',
       justifyContent: 'center',
     },
     lineNoteDoneText: {
-      fontSize: 11.5,
+      color: c.onPrimary,
       fontFamily: fonts.bold,
-      color: c.primaryForeground,
-    },
-    noteDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: c.brandAccent,
-    },
-    orderNoteInput: {
-      minHeight: 48,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      fontSize: 12,
-      fontFamily: fonts.medium,
-      color: c.text,
-      textAlign: 'right',
+      fontWeight: '700',
+      fontSize: typography.caption,
     },
     footer: {
-      width: '100%',
-      minWidth: 0,
-      overflow: 'hidden',
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border,
-      paddingHorizontal: spacing.md,
-      paddingVertical: isTablet ? spacing.md : spacing.xs,
-      gap: isTablet ? spacing.md : spacing.xs,
+      borderTopWidth: 1,
+      borderTopColor: c.borderSubtle,
       backgroundColor: c.surface,
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.sm + 2,
+      gap: spacing.xs + 2,
       flexShrink: 0,
-    },
-    totalsSection: {
-      width: '100%',
-      minWidth: 0,
-      gap: spacing.xs,
-      paddingVertical: spacing.sm,
-      backgroundColor: c.surface,
-    },
-    summaryRow: {
-      ...flexRow,
-      width: '100%',
-      minWidth: 0,
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: spacing.sm,
-      minHeight: 24,
-    },
-    summaryLabel: {
-      ...textStart,
-      flex: 1,
-      minWidth: 0,
-      color: c.textMuted,
-      fontSize: typography.small,
-      fontFamily: fonts.medium,
-      fontWeight: '500',
-    },
-    summaryValue: {
-      flexShrink: 0,
-      color: c.text,
-      fontSize: typography.body,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      writingDirection: appWritingDirection,
-    },
-    feeLabel: {
-      ...textStart,
-      color: c.textCaption,
-      fontSize: typography.tiny,
-      fontFamily: fonts.medium,
-      fontWeight: '500',
-    },
-    feeValue: {
-      color: c.textMuted,
-      fontSize: typography.small,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      writingDirection: appWritingDirection,
-    },
-    totalHighlight: {
-      ...flexRow,
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginTop: spacing.sm,
-      paddingTop: spacing.md,
-      paddingHorizontal: 0,
-      paddingBottom: spacing.md,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border,
-    },
-    totalLabel: {
-      color: c.primary,
-      fontSize: typography.body,
-      fontFamily: fonts.bold,
-      fontWeight: '700',
-      writingDirection: appWritingDirection,
-    },
-    totalValue: {
-      color: c.primary,
-      fontSize: isTablet ? typography.posTotal : typography.sectionTitle,
-      fontFamily: fonts.extraBold,
-      fontWeight: '800',
-      writingDirection: appWritingDirection,
-      letterSpacing: -0.4,
-    },
-    alertDanger: {
-      ...flexRow,
-      gap: spacing.sm,
-      backgroundColor: c.surface,
-      borderRadius: radius.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.danger,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      marginHorizontal: spacing.md,
-      alignItems: 'center',
-    },
-    alertDangerText: { ...textStart, color: c.danger, fontSize: typography.tiny, fontFamily: fonts.bold, fontWeight: '700', flex: 1 },
-    alertInfo: {
-      backgroundColor: c.surface,
-      borderRadius: radius.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.info,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      marginHorizontal: spacing.md,
-    },
-    alertInfoText: { ...textStart, color: c.info, fontSize: typography.tiny, fontFamily: fonts.bold, fontWeight: '700' },
-    checkoutRow: {
-      ...flexRow,
-      width: '100%',
-      minWidth: 0,
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    checkoutBtn: {
-      flex: 1,
-      minWidth: 0,
-      flexShrink: 1,
-      borderRadius: radius.md,
     },
     toolsWrap: {
-      gap: spacing.xs,
+      gap: spacing.xs + 2,
     },
     toolPillsRow: {
       ...flexRow,
-      alignItems: 'center',
-      gap: spacing.xs,
       flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: 6,
     },
     toolPillGroup: {
       ...flexRow,
       alignItems: 'center',
+      height: 34,
       borderRadius: radius.pill,
+      backgroundColor: c.background,
       borderWidth: 1,
       borderColor: c.border,
-      backgroundColor: c.background,
       overflow: 'hidden',
     },
-    toolPillActive: {
+    toolPillDiscountActive: {
+      backgroundColor: c.softPrimary,
       borderColor: c.brandAccent,
-      backgroundColor: c.softPrimary,
     },
-    toolPillApplied: {
-      borderColor: c.softPrimaryBorder,
-      backgroundColor: c.softPrimary,
+    toolPillCouponActive: {
+      backgroundColor: c.softSuccess,
+      borderColor: c.softSuccessBorder,
+    },
+    toolPillNoteActive: {
+      backgroundColor: c.surfaceMuted,
+      borderColor: c.signatureNavy,
     },
     toolPillBtn: {
       ...flexRow,
       alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      gap: 5,
+      paddingHorizontal: spacing.sm + 2,
+      height: '100%',
     },
     toolPillText: {
-      fontSize: 11.5,
-      fontFamily: fonts.bold,
       color: c.textMuted,
+      fontFamily: fonts.bold,
+      fontWeight: '700',
+      fontSize: typography.caption,
     },
     toolPillAmount: {
-      fontSize: 11,
+      ...textLtr,
       fontFamily: fonts.extraBold,
-      color: c.brandAccent,
+      fontWeight: '800',
+      fontSize: typography.caption,
+      fontVariant: ['tabular-nums'],
     },
     toolPillClear: {
-      paddingHorizontal: 6,
-      paddingVertical: 5,
-      borderStartWidth: 1,
-      borderStartColor: c.borderSubtle,
-    },
-    toolDrawer: {
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: c.borderSubtle,
-      backgroundColor: c.background,
-      padding: spacing.sm,
-      gap: spacing.xs,
-    },
-    presetRow: {
-      ...flexRow,
-      flexWrap: 'wrap',
-      gap: 5,
-    },
-    presetChip: {
-      paddingHorizontal: 9,
-      paddingVertical: 4,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
-    },
-    presetChipActive: {
-      backgroundColor: c.primary,
-      borderColor: c.primary,
-    },
-    presetChipText: {
-      fontSize: 11,
-      fontFamily: fonts.bold,
-      color: c.textMuted,
-    },
-    presetChipTextActive: {
-      color: c.primaryForeground,
-    },
-    discountInputsRow: {
-      ...flexRow,
-      gap: spacing.xs,
-    },
-    discountField: {
-      flex: 1,
-      gap: 2,
-    },
-    discountFieldLabel: {
-      ...textStart,
-      fontSize: 10,
-      fontFamily: fonts.bold,
-      color: c.textMuted,
-    },
-    discountInput: {
-      height: 34,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
-      paddingHorizontal: 8,
-      fontSize: 12,
-      fontFamily: fonts.bold,
-      color: c.text,
-      textAlign: 'center',
-    },
-    couponInputRow: {
-      ...flexRow,
-      gap: spacing.xs,
-      alignItems: 'center',
-    },
-    couponInput: {
-      flex: 1,
-      height: 34,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
-      paddingHorizontal: 10,
-      fontSize: 12,
-      fontFamily: fonts.bold,
-      color: c.text,
-      textAlign: 'right',
-    },
-    couponApplyBtn: {
-      height: 34,
-      paddingHorizontal: 14,
-      borderRadius: radius.sm,
-      backgroundColor: c.primary,
+      width: 28,
+      height: '100%',
       alignItems: 'center',
       justifyContent: 'center',
+      borderStartWidth: StyleSheet.hairlineWidth,
+      borderStartColor: c.borderSubtle,
     },
-    couponApplyBtnText: {
-      fontSize: 12,
-      fontFamily: fonts.bold,
-      color: c.primaryForeground,
+    orderNoteRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs,
     },
-    couponAppliedBanner: {
+    orderNoteInput: {
+      ...textStart,
+      flex: 1,
+      height: 38,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.background,
+      paddingHorizontal: spacing.sm,
+      color: c.text,
+      fontFamily: fonts.medium,
+      fontSize: typography.caption,
+      writingDirection: appWritingDirection,
+    },
+    totalsSection: {
+      gap: 3,
+      paddingTop: 2,
+    },
+    summaryRow: {
       ...flexRow,
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: radius.sm,
-      backgroundColor: c.softSuccess,
     },
-    couponAppliedText: {
-      fontSize: 12,
-      fontFamily: fonts.bold,
-      color: c.success,
-    },
-    couponRemoveLink: {
-      fontSize: 11.5,
-      fontFamily: fonts.bold,
-      color: c.danger,
-    },
-    couponMsg: {
+    summaryLabel: {
       ...textStart,
-      fontSize: 11,
+      color: c.textMuted,
       fontFamily: fonts.medium,
-      color: c.brandAccent,
+      fontSize: typography.caption,
+    },
+    summaryValue: {
+      ...textLtr,
+      color: c.text,
+      fontFamily: fonts.bold,
+      fontWeight: '700',
+      fontSize: typography.caption,
+      fontVariant: ['tabular-nums'],
+    },
+    feeLabel: {
+      ...textStart,
+      color: c.textMuted,
+      fontFamily: fonts.medium,
+      fontSize: typography.caption,
+    },
+    feeValue: {
+      ...textLtr,
+      color: c.textMuted,
+      fontFamily: fonts.bold,
+      fontWeight: '700',
+      fontSize: typography.caption,
+      fontVariant: ['tabular-nums'],
+    },
+    totalHighlight: {
+      ...flexRow,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: 6,
+      marginTop: 2,
+      borderTopWidth: 1,
+      borderTopColor: c.borderSubtle,
+    },
+    totalLabel: {
+      ...textStart,
+      color: c.text,
+      fontFamily: fonts.extraBold,
+      fontWeight: '800',
+      fontSize: typography.sectionTitle,
+    },
+    checkoutRow: {
+      ...flexRow,
+      alignItems: 'center',
+      gap: spacing.xs + 2,
+      paddingTop: 2,
+    },
+    checkoutBtn: {
+      flex: 1,
     },
   });
 }

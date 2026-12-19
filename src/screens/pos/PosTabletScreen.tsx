@@ -41,6 +41,23 @@ type CartPanelProps = {
   onReprintKitchen?: () => void;
   pendingTakeawayActive?: boolean;
   kitchenPrintEnabled?: boolean;
+  allowManualDiscount?: boolean;
+  manualDiscount?: string;
+  manualDiscountPercent?: string;
+  onManualDiscountChange?: (v: string) => void;
+  onManualDiscountPercentChange?: (v: string) => void;
+  onOpenDiscountSheet?: () => void;
+  allowCoupons?: boolean;
+  couponCode?: string;
+  onCouponCodeChange?: (v: string) => void;
+  appliedCoupon?: { coupon: { code: string }; discount: number } | null;
+  onValidateCoupon?: () => void;
+  onRemoveCoupon?: () => void;
+  onOpenCouponSheet?: () => void;
+  orderNotes?: string;
+  onOrderNotesChange?: (v: string) => void;
+  onUpdateLineNotes?: (lineKey: string, notes: string) => void;
+  couponMessage?: string | null;
 };
 
 type Props = {

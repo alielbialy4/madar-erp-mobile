@@ -63,6 +63,8 @@ import { PosTablesModal } from './PosTablesModal';
 import { resolveActiveTableOrderId, syncPosTableDraftBeforeCheckout } from '@/hooks/usePosTableDraftSync';
 import { HoldCartsSheet } from './HoldCartsSheet';
 import { PendingTakeawaysSheet } from './PendingTakeawaysSheet';
+import { PosDiscountSheet } from './PosDiscountSheet';
+import { PosCouponSheet } from './PosCouponSheet';
 import { pendingTakeawayAPI } from '@/api/pendingTakeaway';
 import { CloseShiftSheet } from '@/components/shifts/CloseShiftSheet';
 import { OpenShiftSheet } from '@/components/shifts/OpenShiftSheet';
@@ -186,6 +188,8 @@ export function POSScreen({ navigation }: { navigation: any }) {
   const [mobileTab, setMobileTab] = useState<'catalog' | 'cart'>('catalog');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
+  const [discountSheetOpen, setDiscountSheetOpen] = useState(false);
+  const [couponSheetOpen, setCouponSheetOpen] = useState(false);
   const [paid, setPaid] = useState('');
   const [paymentType, setPaymentType] = useState<PosCheckoutPaymentType | ''>('cash');
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('');
@@ -1918,12 +1922,14 @@ export function POSScreen({ navigation }: { navigation: any }) {
       manualDiscountPercent,
       onManualDiscountChange: handleManualDiscountAmountChange,
       onManualDiscountPercentChange: handleManualDiscountPercentChange,
+      onOpenDiscountSheet: () => setDiscountSheetOpen(true),
       allowCoupons,
       couponCode,
       onCouponCodeChange: setCouponCode,
       appliedCoupon,
       onValidateCoupon: () => void validateCoupon(),
       onRemoveCoupon: removeCoupon,
+      onOpenCouponSheet: () => setCouponSheetOpen(true),
       orderNotes: notes,
       onOrderNotesChange: setNotes,
       onUpdateLineNotes: updateLineNotes,
@@ -2443,6 +2449,33 @@ export function POSScreen({ navigation }: { navigation: any }) {
           setActivePendingTakeawayCartRevision(data.cartRevision);
           setPosNotice(tx('تم فتح طلب التيك أواي المعلق في السلة.'));
         }}
+      />
+
+      <PosDiscountSheet
+        visible={discountSheetOpen}
+        onClose={() => setDiscountSheetOpen(false)}
+        allowManualDiscount={allowManualDiscount}
+        maxManualDiscountPercent={maxManualDiscountPercent}
+        maxDiscountable={maxManualDiscountable}
+        effectiveMaxDiscountAmount={effectiveMaxDiscountAmount}
+        currentPercent={manualDiscountPercent}
+        currentAmount={manualDiscount}
+        onApplyPercent={handleManualDiscountPercentChange}
+        onApplyAmount={handleManualDiscountAmountChange}
+      />
+
+      <PosCouponSheet
+        visible={couponSheetOpen}
+        onClose={() => setCouponSheetOpen(false)}
+        allowCoupons={allowCoupons}
+        isOnline={isOnline}
+        couponCode={couponCode}
+        onCouponCodeChange={setCouponCode}
+        appliedCoupon={appliedCoupon}
+        couponMessage={couponMessage}
+        manualDiscountAmount={manualDiscountAmount}
+        onValidateCoupon={validateCoupon}
+        onRemoveCoupon={removeCoupon}
       />
     </SafeAreaView>
   );

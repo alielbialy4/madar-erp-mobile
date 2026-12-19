@@ -9,6 +9,7 @@ import kotlin.concurrent.withLock
 
 object TcpConnectionManager {
   private const val CONNECT_TIMEOUT_MS = 8_000
+  private const val SOCKET_TIMEOUT_MS = 10_000
   private const val POOL_IDLE_MS = 45_000L
 
   private data class ManagedSocket(
@@ -39,6 +40,7 @@ object TcpConnectionManager {
   fun connectFresh(ip: String, port: Int): Socket {
     val socket = Socket()
     socket.tcpNoDelay = true
+    socket.soTimeout = SOCKET_TIMEOUT_MS
     socket.connect(InetSocketAddress(ip.trim(), port), CONNECT_TIMEOUT_MS)
     return socket
   }

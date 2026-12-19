@@ -168,7 +168,7 @@ export function PrinterDiagnosticsScreen({ navigation, route }: Props) {
         await load();
         return;
       }
-      setResult(action === 'test' ? 'تم الاتصال بنجاح' : 'تم إرسال أمر الطباعة');
+      setResult(action === 'test' ? 'تم الاتصال بالطابعة بنجاح' : 'تم الإرسال إلى الطابعة');
       await load();
     } catch (err) {
       setResult(err instanceof Error ? err.message : 'فشلت الطباعة، يمكنك إعادة المحاولة');

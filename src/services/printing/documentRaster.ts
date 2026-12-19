@@ -12,6 +12,7 @@ import { buildReceiptEscPos } from './receiptTemplates';
 import { buildShiftSummaryEscPos } from './shiftSummaryTemplate';
 import { captureAndPrintNative } from './nativeCapturePrint';
 import { recordPrintTimingSync } from './printDiagnostics';
+import { PrintTransportError } from './printTransportError';
 import { usesRasterEncoding } from './printPathUtils';
 
 export { usesRasterEncoding };
@@ -32,10 +33,20 @@ export async function buildAndMaybeDispatchDocument(
     job.profile.ip?.trim()
   ) {
     const { alreadySent } = await captureAndPrintNative(job);
-    return { buffer: new Uint8Array(0), alreadySent };
+    if (!alreadySent) {
+      throw new PrintTransportError(
+        'RASTER_NOT_SENT',
+        'لم يتم إرسال مستند الطباعة إلى الطابعة — تحقق من اتصال الطابعة.',
+      );
+    }
+    return { buffer: new Uint8Array(0), alreadySent: true };
   }
   if (usesRasterEncoding(job.profile)) {
-    return { buffer: new Uint8Array(0), alreadySent: false };
+    throw new PrintTransportError(
+      'RASTER_CONFIG_INVALID',
+      'إعداد الطابعة غير مكتمل للطباعة بالصورة — تحقق من عنوان IP ونوع الاتصال.',
+      { retryable: false },
+    );
   }
   return { buffer: buildTextBuffer(job), alreadySent: false };
 }

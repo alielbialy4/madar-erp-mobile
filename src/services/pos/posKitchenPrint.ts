@@ -82,16 +82,20 @@ export async function printKitchenFromCart(input: {
   }
 
   let printed = 0;
+  let failed = 0;
+  const failureMessages: string[] = [];
   const printedLineKeys = new Set<string>();
 
   for (const group of groups) {
-    await printEngine.printKitchenTicket(
+    const job = await printEngine.printKitchenTicket(
       {
         order_label: orderLabel,
+        print_sequence: orderLabel,
         store_name: branchName,
         date: new Date().toLocaleString('ar-EG-u-nu-latn'),
         cashier_name: cashierName,
-        table_name: tableName ?? 'تيك أواي / سفري',
+        table_name: tableName ?? undefined,
+        order_type: tableName ? 'dine_in' : 'takeaway',
         route_label: group.profile.name,
         items: group.lines.map((line) => ({
           name: line.variant_name ? `${line.product_name} - ${line.variant_name}` : line.product_name,
@@ -107,19 +111,39 @@ export async function printKitchenFromCart(input: {
       },
       group.profile,
     );
-    printed += 1;
-    for (const line of group.lines) {
-      printedLineKeys.add(cartLineKey(line));
+    if (job.status === 'printed') {
+      printed += 1;
+      for (const line of group.lines) {
+        printedLineKeys.add(cartLineKey(line));
+      }
+    } else {
+      failed += 1;
+      failureMessages.push(job.error_message || `تعذر الإرسال إلى طابعة ${group.profile.name}`);
     }
+  }
+
+  if (printed === 0 && failed > 0) {
+    return {
+      ok: false,
+      message: `${failureMessages[0]} — يمكنك إعادة المحاولة من قائمة انتظار الطباعة.`,
+    };
   }
 
   if (printed === 0) {
     return { ok: false, message: 'لم يتم إعداد طابعة.' };
   }
 
+  if (failed > 0) {
+    return {
+      ok: false,
+      message: `تم إرسال ${printed} وفشل ${failed}: ${failureMessages[0]} — راجع قائمة انتظار الطباعة.`,
+      printedLineKeys: [...printedLineKeys],
+    };
+  }
+
   return {
     ok: true,
-    message: 'تم إرسال الأصناف إلى المطبخ.',
+    message: 'تم إرسال الأصناف إلى طابعة المطبخ.',
     printedLineKeys: [...printedLineKeys],
   };
 }

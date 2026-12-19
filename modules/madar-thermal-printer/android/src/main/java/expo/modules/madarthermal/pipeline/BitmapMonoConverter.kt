@@ -73,6 +73,10 @@ object BitmapMonoConverter {
     var top = 0
     while (top < mono.height && !rowHasInk(mono.data, bytesPerRow, top)) top++
 
+    if (top >= mono.height) {
+      return MonoRaster(mono.width, 1, ByteArray(bytesPerRow))
+    }
+
     var bottom = mono.height - 1
     while (bottom >= top && !rowHasInk(mono.data, bytesPerRow, bottom)) bottom--
 

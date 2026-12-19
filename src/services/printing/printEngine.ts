@@ -81,7 +81,9 @@ export async function sendRawEscPos(profile: PrinterProfile, buffer: Uint8Array)
 }
 
 async function dispatchBuffer(profile: PrinterProfile, buffer: Uint8Array): Promise<void> {
-  if (buffer.length === 0) return;
+  if (buffer.length === 0) {
+    throw new Error('تعذر تجهيز بيانات الطباعة للإرسال.');
+  }
   await sendRawEscPos(profile, buffer);
 }
 
@@ -299,6 +301,18 @@ export const printEngine = {
         total_print_ms: Date.now() - totalStartedAt,
       });
       await flushPrintDiagnostics();
+      try {
+        const queued = await enqueuePrintJob({
+          type: 'receipt',
+          printer_profile_id: profile.id,
+          payload_snapshot: snapshot,
+          local_order_id: (payload.local_order_id as string | null | undefined) ?? null,
+        });
+        const failed = await setPrintJobStatus(queued.id, 'failed', message);
+        if (failed) return failed;
+      } catch {
+        // Fallback to synthetic job if storage is unavailable
+      }
       return syntheticCheckoutJob('receipt', profile, snapshot, 'failed', message);
     }
   },
@@ -355,6 +369,17 @@ export const printEngine = {
       await recordPrintError(profile.id, profile.name, message);
       await recordPrintTiming({ direct_checkout: true });
       await flushPrintDiagnostics();
+      try {
+        const queued = await enqueuePrintJob({
+          type: 'kitchen',
+          printer_profile_id: profile.id,
+          payload_snapshot: snapshot,
+        });
+        const failed = await setPrintJobStatus(queued.id, 'failed', message);
+        if (failed) return failed;
+      } catch {
+        // Fallback to synthetic job if storage is unavailable
+      }
       return syntheticCheckoutJob('kitchen', profile, snapshot, 'failed', message);
     }
   },
@@ -389,71 +414,83 @@ export const printEngine = {
   },
 
   async printTestPage(profile: PrinterProfile): Promise<void> {
-    if (profile.connection_type === 'bluetooth_android' && usesRasterEncoding(profile)) {
-      const captured = await captureDocument({
-        kind: 'receipt',
-        profile,
-        payload: {
-          date: new Date().toLocaleString('ar-EG-u-nu-latn'),
-          items: [{ name: 'اختبار الطباعة', quantity: 1, unit_price: 0 }],
-          subtotal: 0,
-          discount: 0,
-          tax: 0,
-          total: 0,
-          paid: 0,
-          payment_type: 'test',
-          branch_name: 'MADAR POS TEST',
-        },
-      });
-      await dispatchBluetoothRasterFromCapture(profile, captured);
-    } else if (profile.connection_type === 'bluetooth_android') {
-      await dispatchBluetoothText(profile, [
-        'MADAR POS TEST',
-        'اختبار الطباعة العربية',
-        `Profile: ${profile.name}`,
-        new Date().toLocaleString('ar-EG-u-nu-latn'),
-      ]);
-    } else {
-      const { buffer, alreadySent } = await buildTestPageBuffer(profile);
-      if (!alreadySent) await dispatchBuffer(profile, buffer);
+    try {
+      if (profile.connection_type === 'bluetooth_android' && usesRasterEncoding(profile)) {
+        const captured = await captureDocument({
+          kind: 'receipt',
+          profile,
+          payload: {
+            date: new Date().toLocaleString('ar-EG-u-nu-latn'),
+            items: [{ name: 'اختبار الطباعة', quantity: 1, unit_price: 0 }],
+            subtotal: 0,
+            discount: 0,
+            tax: 0,
+            total: 0,
+            paid: 0,
+            payment_type: 'test',
+            branch_name: 'MADAR POS TEST',
+          },
+        });
+        await dispatchBluetoothRasterFromCapture(profile, captured);
+      } else if (profile.connection_type === 'bluetooth_android') {
+        await dispatchBluetoothText(profile, [
+          'MADAR POS TEST',
+          'اختبار الطباعة العربية',
+          `Profile: ${profile.name}`,
+          new Date().toLocaleString('ar-EG-u-nu-latn'),
+        ]);
+      } else {
+        const { buffer, alreadySent } = await buildTestPageBuffer(profile);
+        if (!alreadySent) await dispatchBuffer(profile, buffer);
+      }
+      await recordPrintSuccess(profile.id, profile.name);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'فشلت الطباعة التجريبية';
+      await recordPrintError(profile.id, profile.name, message);
+      throw err;
     }
-    await recordPrintSuccess(profile.id, profile.name);
   },
 
   async printArabicTest(profile: PrinterProfile): Promise<void> {
-    if (profile.connection_type === 'bluetooth_android' && usesRasterEncoding(profile)) {
-      const captured = await captureDocument({
-        kind: 'receipt',
-        profile,
-        payload: {
-          date: new Date().toLocaleString('ar-EG-u-nu-latn'),
-          items: [
-            { name: 'منتج تجريبي', quantity: 1, unit_price: 123.45 },
-            { name: 'اختبار الطباعة العربية', quantity: 2, unit_price: 10 },
-          ],
-          subtotal: 143.45,
-          discount: 0,
-          tax: 0,
-          total: 143.45,
-          paid: 143.45,
-          payment_type: 'test',
-          branch_name: 'اختبار عربي',
-        },
-      });
-      await dispatchBluetoothRasterFromCapture(profile, captured);
-    } else if (profile.connection_type === 'bluetooth_android') {
-      await dispatchBluetoothText(profile, [
-        'فاتورة بيع',
-        'منتج تجريبي',
-        'الإجمالي 123.45 ج.م',
-        'اختبار الطباعة العربية',
-      ]);
-    } else {
-      const { buffer, alreadySent } = await buildArabicTestBuffer(profile);
-      if (!alreadySent) await dispatchBuffer(profile, buffer);
-      recordReceiptPrintPathSync(profile.id, profile.name, 'raster', null);
+    try {
+      if (profile.connection_type === 'bluetooth_android' && usesRasterEncoding(profile)) {
+        const captured = await captureDocument({
+          kind: 'receipt',
+          profile,
+          payload: {
+            date: new Date().toLocaleString('ar-EG-u-nu-latn'),
+            items: [
+              { name: 'منتج تجريبي', quantity: 1, unit_price: 123.45 },
+              { name: 'اختبار الطباعة العربية', quantity: 2, unit_price: 10 },
+            ],
+            subtotal: 143.45,
+            discount: 0,
+            tax: 0,
+            total: 143.45,
+            paid: 143.45,
+            payment_type: 'test',
+            branch_name: 'اختبار عربي',
+          },
+        });
+        await dispatchBluetoothRasterFromCapture(profile, captured);
+      } else if (profile.connection_type === 'bluetooth_android') {
+        await dispatchBluetoothText(profile, [
+          'فاتورة بيع',
+          'منتج تجريبي',
+          'الإجمالي 123.45 ج.م',
+          'اختبار الطباعة العربية',
+        ]);
+      } else {
+        const { buffer, alreadySent } = await buildArabicTestBuffer(profile);
+        if (!alreadySent) await dispatchBuffer(profile, buffer);
+        recordReceiptPrintPathSync(profile.id, profile.name, 'raster', null);
+      }
+      await recordPrintSuccess(profile.id, profile.name);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'فشل اختبار الطباعة العربية';
+      await recordPrintError(profile.id, profile.name, message);
+      throw err;
     }
-    await recordPrintSuccess(profile.id, profile.name);
   },
 
   /** Instant Arabic text over TCP — Windows-1256 + CP17 (fast_text pipeline). */

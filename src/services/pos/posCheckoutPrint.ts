@@ -143,15 +143,20 @@ async function printReceiptForCheckout(
       outcome: status === 'printed' ? 'printed' : status === 'queued' ? 'queued' : 'failed',
       message:
         status === 'failed'
-          ? 'فشلت طباعة الإيصال — راجع قائمة انتظار الطباعة.'
+          ? job.error_message
+            ? `${job.error_message} — راجع قائمة انتظار الطباعة.`
+            : 'فشلت طباعة الإيصال — راجع قائمة انتظار الطباعة.'
           : status === 'queued'
             ? 'تمت إضافة الإيصال لقائمة انتظار الطباعة.'
             : undefined,
     };
-  } catch {
+  } catch (err) {
     return {
       outcome: 'failed',
-      message: 'فشلت طباعة الإيصال — راجع قائمة انتظار الطباعة.',
+      message:
+        err instanceof Error
+          ? `${err.message} — راجع قائمة انتظار الطباعة.`
+          : 'فشلت طباعة الإيصال — راجع قائمة انتظار الطباعة.',
     };
   }
 }
@@ -231,23 +236,29 @@ export async function runPostCheckoutPrint(input: PostCheckoutPrintInput): Promi
           buildKitchenPayload(input, group),
           group.profile,
         );
-        return jobOutcome(job) === 'printed';
-      } catch {
-        return false;
+        return { ok: jobOutcome(job) === 'printed', error: job.error_message ?? null };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : null };
       }
     }),
   );
-  const printed = outcomes.filter(Boolean).length;
-  const failed = outcomes.length - printed;
+  const printed = outcomes.filter((o) => o.ok).length;
+  const failedItems = outcomes.filter((o) => !o.ok);
+  const failed = failedItems.length;
+  const firstError = failedItems.find((o) => o.error)?.error;
   result.kitchen.ticketsPrinted = printed;
   if (printed > 0 && failed === 0) {
     result.kitchen.outcome = 'printed';
   } else if (printed > 0) {
     result.kitchen.outcome = 'queued';
-    result.kitchen.message = 'بعض تذاكر المطبخ فشلت — راجع قائمة انتظار الطباعة.';
+    result.kitchen.message = firstError
+      ? `بعض تذاكر المطبخ فشلت (${firstError}) — راجع قائمة انتظار الطباعة.`
+      : 'بعض تذاكر المطبخ فشلت — راجع قائمة انتظار الطباعة.';
   } else {
     result.kitchen.outcome = 'failed';
-    result.kitchen.message = 'فشلت طباعة تذاكر المطبخ — راجع قائمة انتظار الطباعة.';
+    result.kitchen.message = firstError
+      ? `${firstError} — راجع قائمة انتظار الطباعة.`
+      : 'فشلت طباعة تذاكر المطبخ — راجع قائمة انتظار الطباعة.';
   }
 
   return result;

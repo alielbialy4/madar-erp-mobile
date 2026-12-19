@@ -41,7 +41,9 @@ type Props = NativeStackScreenProps<MoreStackParamList, 'PrinterProfileForm'>;
 export function PrinterProfileFormScreen({ navigation, route }: Props) {
   const c = useColors();
   const toast = useToast();
-  const id = route.params?.id;
+  const routeId = route.params?.id;
+  const [savedId, setSavedId] = useState<string | undefined>(routeId);
+  const id = savedId;
   const branchId =
     route.params?.branchId ?? useBranchStore.getState().activeBranch?.id ?? null;
   const branchName = useBranchStore((s) => {
@@ -132,7 +134,8 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
     }
     setBusy(true);
     try {
-      await upsertPrinterProfile(buildProfile(), branchId);
+      const saved = await upsertPrinterProfile(buildProfile(), branchId);
+      setSavedId(saved.id);
       emitDomainInvalidation('printers', 'kitchen');
       toast.success('تم حفظ الطابعة');
       void hapticSuccess();
@@ -159,6 +162,7 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
     setTesting(true);
     try {
       const profile = await upsertPrinterProfile(buildProfile(), branchId);
+      setSavedId(profile.id);
       emitDomainInvalidation('printers', 'kitchen');
       const result = await testReceiptCapture(profile);
       if (result.ok) toast.success(result.message);
@@ -175,10 +179,11 @@ export function PrinterProfileFormScreen({ navigation, route }: Props) {
     setTesting(true);
     try {
       const profile = await upsertPrinterProfile(buildProfile(), branchId);
+      setSavedId(profile.id);
       emitDomainInvalidation('printers', 'kitchen');
       if (action === 'connection') await printEngine.testConnection(profile);
       else await printEngine.printTestPage(profile);
-      toast.success(action === 'connection' ? 'تم الاتصال' : 'تم إرسال أمر الطباعة');
+      toast.success(action === 'connection' ? 'تم الاتصال بالطابعة' : 'تم الإرسال إلى الطابعة');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'فشلت العملية');
     } finally {

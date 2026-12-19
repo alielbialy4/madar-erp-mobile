@@ -139,9 +139,11 @@ async function sendOnce(
     recordPrintTimingSync({ tcp_settle_ms: Date.now() - settleStartedAt });
   } catch (err) {
     if (bytesFlushed > 0) {
-      throw err instanceof Error
-        ? err
-        : new PrintTransportError('TCP_WRITE_FAILED', 'فشل إرسال البيانات للطابعة بعد بدء الكتابة.');
+      throw new PrintTransportError(
+        'TCP_WRITE_FAILED',
+        'انقطع الاتصال أثناء إرسال البيانات للطابعة — تحقق من الورق قبل إعادة المحاولة.',
+        { outcome: 'unknown', retryable: true },
+      );
     }
     throw err;
   } finally {
@@ -163,6 +165,9 @@ export async function sendEscPosOverTcpPooled(
     try {
       await sendOnce(ip, port, buffer, chunkSize, settleMs);
     } catch (firstErr) {
+      if (firstErr instanceof PrintTransportError && firstErr.outcome === 'unknown') {
+        throw firstErr;
+      }
       try {
         await sendOnce(ip, port, buffer, chunkSize, settleMs);
       } catch {

@@ -70,7 +70,13 @@ class ThermalPrinterModule : Module() {
           }
           result.timing.toMap()
         } catch (e: IOException) {
-          throw CodedException("PRINT_FAILED", e.message ?: "فشلت الطباعة", e)
+          val raw = e.message ?: "فشلت الطباعة"
+          val code = when {
+            raw.startsWith("PRINT_CONNECT_FAILED:") -> "PRINT_CONNECT_FAILED"
+            raw.startsWith("PRINT_TRANSFER_UNKNOWN:") -> "PRINT_TRANSFER_UNKNOWN"
+            else -> "PRINT_FAILED"
+          }
+          throw CodedException(code, raw, e)
         }
       }
     }

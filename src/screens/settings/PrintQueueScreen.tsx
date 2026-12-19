@@ -10,11 +10,18 @@ import type { PrintJobRecord } from '@/types/printing';
 import { usePrintStore } from '@/store/printStore';
 
 const STATUS_LABEL: Record<PrintJobRecord['status'], string> = {
-  pending: 'معلّق',
-  printing: 'جاري الطباعة',
-  printed: 'تمت الطباعة',
-  failed: 'فشل',
+  pending: 'جاري التحضير / معلّق',
+  printing: 'جاري الإرسال للطابعة',
+  printed: 'تم الإرسال للطابعة',
+  failed: 'فشل — إعادة المحاولة متاحة',
   cancelled: 'ملغى',
+};
+
+const TYPE_LABEL: Record<PrintJobRecord['type'], string> = {
+  receipt: 'إيصال عميل',
+  refund: 'إيصال مرتجع',
+  kitchen: 'تذكرة مطبخ',
+  shift_summary: 'ملخص وردية',
 };
 
 export function PrintQueueScreen() {
@@ -63,7 +70,7 @@ export function PrintQueueScreen() {
             {rows.map((job) => (
               <View key={job.id}>
                 <AppListItem
-                  title={`${job.type} · ${job.local_order_id ?? job.server_sale_id ?? '—'}`}
+                  title={`${TYPE_LABEL[job.type] ?? job.type} · ${job.local_order_id ?? job.server_sale_id ?? '—'}`}
                   subtitle={job.error_message ?? job.created_at}
                   badge={<AppBadge label={STATUS_LABEL[job.status]} tone={job.status === 'failed' ? 'danger' : job.status === 'printed' ? 'success' : 'info'} />}
                   onPress={job.status === 'failed' ? () => void retry(job) : undefined}

@@ -3,6 +3,7 @@ import { buildArabicTestEscPos, buildReceiptEscPos, buildTestPageEscPos } from '
 import { captureAndPrintNative, captureJobWithWarmup, tryNativePrintAfterCapture } from './nativeCapturePrint';
 import { recordPrintTimingSync } from './printDiagnostics';
 import { sendEscPosOverTcp } from './networkTcpPrinter';
+import { PrintTransportError } from './printTransportError';
 import { usesRasterEncoding } from './printPathUtils';
 
 export { usesRasterEncoding };
@@ -14,7 +15,13 @@ async function buildNativeRasterReceipt(
   profile: PrinterProfile,
 ): Promise<RasterBuildResult> {
   const { alreadySent } = await captureAndPrintNative({ kind: 'receipt', payload, profile });
-  return { buffer: new Uint8Array(0), alreadySent };
+  if (!alreadySent) {
+    throw new PrintTransportError(
+      'RASTER_NOT_SENT',
+      'لم يتم إرسال صورة الإيصال إلى الطابعة — تحقق من اتصال الطابعة.',
+    );
+  }
+  return { buffer: new Uint8Array(0), alreadySent: true };
 }
 
 export async function buildReceiptBuffer(
@@ -45,7 +52,10 @@ export async function dispatchReceiptBuffer(
   buffer: Uint8Array,
   alreadySent: boolean,
 ): Promise<void> {
-  if (alreadySent || buffer.length === 0) return;
+  if (alreadySent) return;
+  if (buffer.length === 0) {
+    throw new PrintTransportError('EMPTY_BUFFER', 'تعذر تجهيز بيانات الطباعة للإرسال.');
+  }
   await sendEscPosOverTcp(profile.ip ?? '', profile.port, buffer);
 }
 

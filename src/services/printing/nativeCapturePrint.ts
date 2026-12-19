@@ -7,6 +7,12 @@ import {
   warmupNativePrinter,
 } from './androidNativeThermalPrinter';
 import { recordPrintTimingSync, recordReceiptPrintPathSync } from './printDiagnostics';
+import {
+  formatArabicPrintError,
+  isConnectFailureError,
+  isUnknownTransferError,
+  PrintTransportError,
+} from './printTransportError';
 
 export async function warmupForNativePrint(profile: PrinterProfile): Promise<void> {
   if (
@@ -28,11 +34,30 @@ export async function tryNativePrintAfterCapture(
   captured: PrintCaptureResult,
   profile: PrinterProfile,
 ): Promise<boolean> {
-  if (!shouldUseNativeThermalPrint(profile)) return false;
-  if (!(await isNativeThermalPrintAvailable())) return false;
-  if (!captured.pngUri?.trim() && !captured.pngBase64) return false;
+  if (!shouldUseNativeThermalPrint(profile)) {
+    throw new PrintTransportError(
+      'NATIVE_PRINTER_UNSUPPORTED',
+      'مسار طباعة الصورة المباشر (TCP) متاح على أجهزة Android مع عنوان IP صحيح.',
+      { outcome: 'failed', retryable: false },
+    );
+  }
+  if (!(await isNativeThermalPrintAvailable())) {
+    throw new PrintTransportError(
+      'NATIVE_PRINTER_UNAVAILABLE',
+      'وحدة الطباعة الحرارية الأصلية غير متاحة في هذه النسخة — أعد بناء التطبيق.',
+      { outcome: 'failed', retryable: false },
+    );
+  }
+  if (!captured.pngUri?.trim() && !captured.pngBase64) {
+    throw new PrintTransportError(
+      'CAPTURE_EMPTY',
+      'فشل تجهيز صورة الإيصال للطباعة — لم يتم التقاط بيانات صالحة.',
+      { outcome: 'failed', retryable: true },
+    );
+  }
 
-  let lastError: string | null = null;
+  let lastRawError: string | null = null;
+  let lastCaught: unknown = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       await printReceiptNativeFromCapture(captured, profile);
@@ -40,15 +65,21 @@ export async function tryNativePrintAfterCapture(
       recordPrintTimingSync({ native_fallback_reason: null, print_path: 'native_android' });
       return true;
     } catch (err) {
-      lastError = err instanceof Error ? err.message : 'فشل الطباعة الأصلية';
-      if (attempt === 0) continue;
+      lastCaught = err;
+      lastRawError = err instanceof Error ? err.message : 'فشل الطباعة الأصلية';
+      // Retry at most once ONLY when connection failed before any bytes were sent.
+      // Never auto-retry when transfer outcome is unknown (avoids duplicate kitchen tickets).
+      if (attempt === 0 && isConnectFailureError(err) && !isUnknownTransferError(err)) {
+        continue;
+      }
+      break;
     }
   }
 
   recordPrintTimingSync({
-    native_fallback_reason: lastError ?? 'فشل الطباعة الأصلية',
+    native_fallback_reason: lastRawError ?? 'فشل الطباعة الأصلية',
   });
-  return false;
+  throw formatArabicPrintError(lastCaught, { ip: profile.ip, port: profile.port });
 }
 
 export async function captureAndPrintNative(job: PrintCaptureJob): Promise<{ alreadySent: boolean }> {
@@ -57,9 +88,8 @@ export async function captureAndPrintNative(job: PrintCaptureJob): Promise<{ alr
     const ok = await tryNativePrintAfterCapture(captured, job.profile);
     return { alreadySent: ok };
   } catch (err) {
-    recordPrintTimingSync({
-      native_fallback_reason: err instanceof Error ? err.message : 'فشل التقاط الصورة',
-    });
-    return { alreadySent: false };
+    const raw = err instanceof Error ? err.message : 'فشل التقاط الصورة';
+    recordPrintTimingSync({ native_fallback_reason: raw });
+    throw formatArabicPrintError(err, { ip: job.profile.ip, port: job.profile.port });
   }
 }

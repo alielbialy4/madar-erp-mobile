@@ -130,8 +130,9 @@ export function SaleDetail({
         refundId,
       });
       if (printResult.ok) setMessage(`${msg} — ${printResult.message}`);
+      else setMessage(`${msg} — تعذرت طباعة المرتجع: ${printResult.message}`);
     } catch {
-      // print is best-effort after successful refund
+      setMessage(`${msg} — تعذرت طباعة مستند المرتجع، يمكنك المحاولة من قائمة انتظار الطباعة`);
     }
   };
 

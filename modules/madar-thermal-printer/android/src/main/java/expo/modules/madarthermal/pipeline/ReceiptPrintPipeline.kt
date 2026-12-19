@@ -119,13 +119,25 @@ object ReceiptPrintPipeline {
       val rasterMs = System.currentTimeMillis() - rasterStart
 
       val connectStart = System.currentTimeMillis()
-      val acquired = TcpConnectionManager.acquire(ip, port)
+      val acquired = try {
+        TcpConnectionManager.acquire(ip, port)
+      } catch (e: IOException) {
+        throw IOException("PRINT_CONNECT_FAILED: ${e.message ?: "تعذر الاتصال بالطابعة"}", e)
+      }
       socket = acquired.first
       val connectMs = if (acquired.second > 0) acquired.second else (System.currentTimeMillis() - connectStart)
 
-      val write = TcpSocketWriter.writeBuffer(socket, payload, chunkSize)
+      val write = try {
+        TcpSocketWriter.writeBuffer(socket, payload, chunkSize)
+      } catch (e: IOException) {
+        throw IOException("PRINT_TRANSFER_UNKNOWN: ${e.message ?: "انقطع الاتصال أثناء الإرسال"}", e)
+      }
       val settleStart = System.currentTimeMillis()
-      TcpSocketWriter.settle(settleMs)
+      try {
+        TcpSocketWriter.settle(settleMs)
+      } catch (e: IOException) {
+        throw IOException("PRINT_TRANSFER_UNKNOWN: ${e.message ?: "انقطع الاتصال أثناء تأكيد الإرسال"}", e)
+      }
       val settleElapsed = System.currentTimeMillis() - settleStart
 
       if (cut) {

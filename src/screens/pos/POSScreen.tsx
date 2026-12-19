@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { AppBottomSheet } from '@/components/layout';
@@ -1706,7 +1706,11 @@ export function POSScreen({ navigation }: { navigation: any }) {
     [showShiftSummaryAction, showOpenDrawerAction, showCloseShiftAction, handleOpenDrawer, drawerBusy],
   );
 
+  const exitConfirmOpenRef = useRef(false);
+
   const handleExitPos = useCallback(() => {
+    if (exitConfirmOpenRef.current) return;
+    exitConfirmOpenRef.current = true;
     const hasCartItems = cart.length > 0;
     const title = tx('خروج من نقطة البيع');
     const message = hasCartItems
@@ -1732,8 +1736,24 @@ export function POSScreen({ navigation }: { navigation: any }) {
         if (navigation.canGoBack?.()) {
           navigation.goBack();
         }
+      })
+      .finally(() => {
+        exitConfirmOpenRef.current = false;
       });
-  }, [cart.length, navigation, dialog]);
+  }, [cart.length, navigation, dialog, tx]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !isFocused) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isTablet && mobileTab === 'cart') {
+        setMobileTab('catalog');
+        return true;
+      }
+      handleExitPos();
+      return true;
+    });
+    return () => sub.remove();
+  }, [isFocused, isTablet, mobileTab, handleExitPos]);
 
   const showCatalog = isTablet || mobileTab === 'catalog';
   const showCart = isTablet || mobileTab === 'cart';

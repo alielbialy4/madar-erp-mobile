@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DashboardScreen } from '@/screens/dashboard/DashboardScreen';
 import { POSStack } from './POSStack';
@@ -36,7 +36,8 @@ import type { MainTabParamList } from '@/types/navigation';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NavCatalogEntry } from './navCatalog';
 import { popTabStackToRoot } from './nestedTabNavigation';
-import { registerScopeResetListener } from './navigationRef';
+import { navigationRef, registerScopeResetListener } from './navigationRef';
+import { useOptionalToast } from '@/components/feedback';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -57,6 +58,8 @@ export function MainTabs() {
   const [activeSidebarRoute, setActiveSidebarRoute] = useState<string>('DashboardTab');
   const [activeTab, setActiveTab] = useState<keyof MainTabParamList>('DashboardTab');
   const tabNavigationRef = useRef<BottomTabNavigationProp<MainTabParamList> | null>(null);
+  const lastBackPressRef = useRef(0);
+  const toast = useOptionalToast();
 
   const posFullscreen = isPosFullscreen(activeTab);
   const immersive = useImmersiveStore((s) => s.enabled);
@@ -77,6 +80,24 @@ export function MainTabs() {
   useEffect(() => {
     if (showTabletSidebar) setSidebarOpen(false);
   }, [showTabletSidebar]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (sidebarOpen || commandOpen) return false;
+      if (activeTab !== 'DashboardTab') return false;
+      if (navigationRef.isReady() && navigationRef.canGoBack()) return false;
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        lastBackPressRef.current = 0;
+        return false;
+      }
+      lastBackPressRef.current = now;
+      toast?.show('اضغط رجوع مرة أخرى للخروج من التطبيق', 'info');
+      return true;
+    });
+    return () => sub.remove();
+  }, [activeTab, commandOpen, sidebarOpen, toast]);
 
   const menu = useMemo(
     () => buildMobileSidebarMenu(isSuperAdmin, (perm) => hasPermission(user, perm), viewMode, (feature) => hasFeature(user, feature)),

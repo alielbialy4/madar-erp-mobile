@@ -285,7 +285,7 @@ export function WaiterTablesGrid({
     [isOnline, visibleTables, tableStatus, notify, onTablesChanged],
   );
 
-  const { session, hoverTargetId, startDrag, registerLayout, panHandlers } = useTableCardDragDrop(
+  const { session, hoverTargetId, startDrag, registerLayout, cancelDrag, panHandlers } = useTableCardDragDrop(
     dropParticipants,
     handleDrop,
   );
@@ -485,7 +485,7 @@ export function WaiterTablesGrid({
       </View>
 
       {session ? (
-        <Modal transparent visible animationType="none">
+        <Modal transparent visible animationType="none" onRequestClose={cancelDrag}>
           <View style={s.dragOverlay} {...panHandlers}>
             <View
               style={[

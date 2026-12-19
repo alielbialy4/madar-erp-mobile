@@ -542,7 +542,7 @@ export function PosTablesModal({
     [isOnline, filteredTables, tableEffectiveStatus, onTransferTable, onMergeTable, load],
   );
 
-  const { session, hoverTargetId, startDrag, registerLayout, panHandlers } = useTableCardDragDrop(
+  const { session, hoverTargetId, startDrag, registerLayout, cancelDrag, panHandlers } = useTableCardDragDrop(
     dropParticipants,
     handleDrop,
   );
@@ -783,7 +783,7 @@ export function PosTablesModal({
         )}
 
         {session ? (
-          <Modal transparent visible animationType="none">
+          <Modal transparent visible animationType="none" onRequestClose={cancelDrag}>
             <View style={s.dragOverlay} {...panHandlers}>
               <View
                 style={[

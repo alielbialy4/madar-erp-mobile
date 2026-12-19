@@ -25,7 +25,14 @@ type Props = {
   onConfirm: (options: CartLineSelectedOption[]) => void;
 };
 
-export function ModifierPickerSheet({ visible, product, variant, unitId, onClose, onConfirm }: Props) {
+export const ModifierPickerSheet = React.memo(function ModifierPickerSheet({
+  visible,
+  product,
+  variant,
+  unitId,
+  onClose,
+  onConfirm,
+}: Props) {
   const c = useColors();
   const s = usePosSheetStyles();
   const [selected, setSelected] = useState<Record<number, number[]>>({});
@@ -78,8 +85,9 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, onClose
 
   useEffect(() => {
     if (!visible) return;
-    setSelected({});
-    setErrors([]);
+    // PERF-002: Avoid redundant open-frame re-render when initial state is already empty.
+    setSelected((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+    setErrors((prev) => (prev.length === 0 ? prev : []));
   }, [product?.id, visible]);
 
   const toggleSingle = (groupId: number, optionId: number) => {
@@ -312,4 +320,4 @@ export function ModifierPickerSheet({ visible, product, variant, unitId, onClose
       </View>
     </AppBottomSheet>
   );
-}
+});

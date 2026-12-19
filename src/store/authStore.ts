@@ -94,13 +94,31 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
       const effectiveSlug = resolveEffectiveTenantSlug(session.tenant_slug, session.user);
       set({ token: session.token, user: session.user, tenantSlug: effectiveSlug });
-      await useBranchStore.getState().bootstrap(session.user);
       void refreshTenantThemeColor();
-      try {
-        await get().refreshMe();
-      } catch {
-        set({ bootstrapping: false });
+      const prevFingerprint = userBranchFingerprint(session.user);
+      // PERF-007: Run branch bootstrap (/api/branches) and /api/auth/me concurrently while
+      // keeping bootstrapping=true until both settle so zero auth/branch checks are skipped.
+      await Promise.allSettled([
+        useBranchStore.getState().bootstrap(session.user),
+        (async () => {
+          const token = get().token;
+          if (!token) return;
+          const response = await authAPI.me();
+          if (get().token !== token) return;
+          const user = response.data?.user;
+          if (!user) return;
+          const nextSlug = resolveEffectiveTenantSlug(get().tenantSlug, user);
+          const nextSession: AuthSession = { token, user, tenant_slug: nextSlug ?? undefined };
+          await persistSession(nextSession);
+          if (get().token !== token) return;
+          set({ user, tenantSlug: nextSlug });
+        })(),
+      ]);
+      const latestUser = get().user;
+      if (get().token === session.token && latestUser && userBranchFingerprint(latestUser) !== prevFingerprint) {
+        await useBranchStore.getState().bootstrap(latestUser);
       }
+      set({ bootstrapping: false });
     },
 
     login: async ({ email, password, tenant_slug }) => {

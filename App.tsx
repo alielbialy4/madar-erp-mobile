@@ -67,22 +67,20 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    // PERF-004/007: Run locale, auth, theme, and network bootstrap concurrently on mount
+    // instead of blocking auth/network/fonts behind AsyncStorage locale hydration.
+    const stop = startNetworkListener();
+    void bootstrap();
+    void themeBootstrap();
     void (async () => {
       await localeBootstrap();
       if (!cancelled) setLocaleReady(true);
     })();
     return () => {
       cancelled = true;
+      stop();
     };
-  }, [localeBootstrap]);
-
-  useEffect(() => {
-    if (!localeReady) return;
-    const stop = startNetworkListener();
-    void bootstrap();
-    void themeBootstrap();
-    return stop;
-  }, [bootstrap, localeReady, startNetworkListener, themeBootstrap]);
+  }, [bootstrap, localeBootstrap, startNetworkListener, themeBootstrap]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;

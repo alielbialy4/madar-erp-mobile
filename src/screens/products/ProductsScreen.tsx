@@ -90,10 +90,8 @@ export function ProductsScreen({ navigation, route }: { navigation: Nav; route: 
     categoriesAPI.getAll({ per_page: 200 }).then((res) => setCategories(extractArray<Category>(res))).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    loadCategories();
-  }, [loadCategories]);
-
+  // PERF-010: useFocusEffect runs on initial mount and every focus; avoid firing a
+  // duplicate GET /api/categories via a parallel useEffect.
   useFocusEffect(
     useCallback(() => {
       loadCategories();

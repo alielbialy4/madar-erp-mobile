@@ -34,6 +34,8 @@ export function useAsyncResource<T>(
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasFocusedOnceRef = useRef(false);
+  const isFocusedRef = useRef(true);
+  const dirtyRef = useRef(false);
   const hasDataRef = useRef(false);
   hasDataRef.current = data !== undefined;
   const inFlightManualRef = useRef(false);
@@ -76,6 +78,7 @@ export function useAsyncResource<T>(
         if (isStaleResponse(seq, requestSeqRef.current)) return;
         setData(extractData<T>(response));
         setError(null);
+        dirtyRef.current = false;
       } catch (err) {
         if (isStaleResponse(seq, requestSeqRef.current)) return;
         const msg = normalizeApiError(err).message;
@@ -113,20 +116,28 @@ export function useAsyncResource<T>(
     if (!domainsKey) return undefined;
     const list = domainsKey.split(',').filter(Boolean) as InvalidatedDomain[];
     return subscribeDomainInvalidation(list, () => {
+      dirtyRef.current = true;
+      // PERF-010: Defer background refetches while blurred until screen regains focus.
+      if (!isFocusedRef.current) return;
       void silentRefreshRef.current();
     });
   }, [domainsKey]);
 
   useFocusEffect(
     useCallback(() => {
+      isFocusedRef.current = true;
       if (!hasFocusedOnceRef.current) {
         hasFocusedOnceRef.current = true;
-        return undefined;
+        return () => {
+          isFocusedRef.current = false;
+        };
       }
-      if (refreshOnFocus) {
+      if (refreshOnFocus || dirtyRef.current) {
         void silentRefreshRef.current();
       }
-      return undefined;
+      return () => {
+        isFocusedRef.current = false;
+      };
     }, [refreshOnFocus]),
   );
 

@@ -365,34 +365,40 @@ export function POSScreen({ navigation }: { navigation: any }) {
         zoneFee: zoneDeliveryFee,
         manualFee: deliveryFeeManual,
       });
-  const maxManualDiscountable = useMemo(() => {
-    if (!allowManualDiscount) return 0;
-    const preview = computePosCheckoutTotals({
-      lines: cart,
+  // PERF-009: Compute base checkout totals once per cart change; reuse directly when
+  // no manual/loyalty discount is active instead of calling computePosCheckoutTotals twice.
+  const baseCheckoutTotals = useMemo(
+    () =>
+      computePosCheckoutTotals({
+        lines: cart,
+        products,
+        promotions,
+        settings: catalogSettings,
+        branchId: activeBranch?.id ?? null,
+        manualDiscount: 0,
+        couponDiscount: appliedCoupon?.discount ?? 0,
+        loyaltyDiscount: 0,
+        orderType,
+        deliveryFee,
+        salesChannelId,
+      }),
+    [
+      cart,
       products,
       promotions,
-      settings: catalogSettings,
-      branchId: activeBranch?.id ?? null,
-      manualDiscount: 0,
-      couponDiscount: appliedCoupon?.discount ?? 0,
-      loyaltyDiscount: 0,
+      catalogSettings,
+      activeBranch?.id,
+      appliedCoupon,
       orderType,
       deliveryFee,
       salesChannelId,
-    });
-    return Math.max(0, preview.gross - preview.promotionDiscount - preview.couponDiscount);
-  }, [
-    allowManualDiscount,
-    cart,
-    products,
-    promotions,
-    catalogSettings,
-    activeBranch?.id,
-    appliedCoupon,
-    orderType,
-    deliveryFee,
-    salesChannelId,
-  ]);
+    ],
+  );
+
+  const maxManualDiscountable = useMemo(() => {
+    if (!allowManualDiscount) return 0;
+    return Math.max(0, baseCheckoutTotals.gross - baseCheckoutTotals.promotionDiscount - baseCheckoutTotals.couponDiscount);
+  }, [allowManualDiscount, baseCheckoutTotals]);
 
   const maxManualDiscountPercent = useMemo(() => {
     const raw = (catalogSettings as Record<string, unknown> | null)?.max_pos_manual_discount_percent;
@@ -487,35 +493,37 @@ export function POSScreen({ navigation }: { navigation: any }) {
     return Math.round(loyaltyPointsNum * loyaltyEgpPerPoint * 100) / 100;
   }, [isOnline, loyaltyPointsNum, loyaltyEgpPerPoint]);
 
-  const checkoutTotals = useMemo(
-    () =>
-      computePosCheckoutTotals({
-        lines: cart,
-        products,
-        promotions,
-        settings: catalogSettings,
-        branchId: activeBranch?.id ?? null,
-        manualDiscount: manualDiscountAmount,
-        couponDiscount: appliedCoupon?.discount ?? 0,
-        loyaltyDiscount,
-        orderType,
-        deliveryFee,
-        salesChannelId,
-      }),
-    [
-      cart,
+  const checkoutTotals = useMemo(() => {
+    if (manualDiscountAmount === 0 && loyaltyDiscount === 0) {
+      return baseCheckoutTotals;
+    }
+    return computePosCheckoutTotals({
+      lines: cart,
       products,
       promotions,
-      catalogSettings,
-      activeBranch?.id,
-      manualDiscountAmount,
-      appliedCoupon,
+      settings: catalogSettings,
+      branchId: activeBranch?.id ?? null,
+      manualDiscount: manualDiscountAmount,
+      couponDiscount: appliedCoupon?.discount ?? 0,
       loyaltyDiscount,
       orderType,
       deliveryFee,
       salesChannelId,
-    ],
-  );
+    });
+  }, [
+    baseCheckoutTotals,
+    cart,
+    products,
+    promotions,
+    catalogSettings,
+    activeBranch?.id,
+    manualDiscountAmount,
+    appliedCoupon,
+    loyaltyDiscount,
+    orderType,
+    deliveryFee,
+    salesChannelId,
+  ]);
 
   const effectiveTotal = checkoutTotals.total;
 
@@ -1144,12 +1152,21 @@ export function POSScreen({ navigation }: { navigation: any }) {
     addProduct(product, undefined, variant);
   };
 
-  const handleModifierConfirm = (options: CartLineSelectedOption[]) => {
-    if (modifierProduct) addProduct(modifierProduct, options, modifierVariant);
+  const handleModifierClose = useCallback(() => {
     setModifierOpen(false);
     setModifierProduct(null);
     setModifierVariant(null);
-  };
+  }, []);
+
+  const handleModifierConfirm = useCallback(
+    (options: CartLineSelectedOption[]) => {
+      if (modifierProduct) addProduct(modifierProduct, options, modifierVariant);
+      setModifierOpen(false);
+      setModifierProduct(null);
+      setModifierVariant(null);
+    },
+    [addProduct, modifierProduct, modifierVariant],
+  );
 
   const validateCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -2310,11 +2327,7 @@ export function POSScreen({ navigation }: { navigation: any }) {
         visible={modifierOpen}
         product={modifierProduct}
         variant={modifierVariant}
-        onClose={() => {
-          setModifierOpen(false);
-          setModifierProduct(null);
-          setModifierVariant(null);
-        }}
+        onClose={handleModifierClose}
         onConfirm={handleModifierConfirm}
       />
       ) : null}

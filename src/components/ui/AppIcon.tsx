@@ -112,6 +112,13 @@ const ICON_ALIASES: Record<string, MaterialName> = {
   loading: 'autorenew',
   calendar: 'event',
   download: 'download',
+  tray: 'inbox',
+  Tray: 'inbox',
+  printer: 'print',
+  'warning-circle': 'error-outline',
+  'check-circle': 'check-circle',
+  'x-circle': 'cancel',
+  info: 'info',
 
   // Phosphor kebab-case names used in components
   'caret-right': 'chevron-right',
@@ -230,7 +237,7 @@ const ICON_ALIASES: Record<string, MaterialName> = {
 
 const GLYPH_MAP = MaterialIcons.glyphMap as Record<string, number>;
 
-function resolveMaterialIcon(name: string): MaterialName {
+export function resolveMaterialIcon(name: string): MaterialName {
   const aliased = ICON_ALIASES[name];
   if (aliased && GLYPH_MAP[aliased] != null) return aliased;
   if (GLYPH_MAP[name] != null) return name as MaterialName;

@@ -1,4 +1,4 @@
-import { apiClient } from './client'
+import { apiClient, getSessionGeneration } from './client'
 
 type One<T> = { status: string; data: T }
 
@@ -126,43 +126,99 @@ function branchHeaders(branchId?: string | null): Record<string, string> | undef
   return branchId ? { 'X-Branch-Id': String(branchId) } : undefined;
 }
 
+const POS_REGISTERS_CACHE_TTL_MS = 15_000;
+const posRegistersInFlight = new Map<string, Promise<MobilePosRegister[]>>();
+const posRegistersCache = new Map<string, { ts: number; data: MobilePosRegister[] }>();
+
+function resolveRegisterCacheKey(branchId?: string | null): string {
+  let effectiveBranch = branchId ? String(branchId) : '';
+  if (!effectiveBranch) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const activeId = require('@/store/branchStore').useBranchStore.getState()?.activeBranch?.id;
+      if (activeId) effectiveBranch = String(activeId);
+    } catch {
+      // Fallback in isolated unit tests
+    }
+  }
+  return `${getSessionGeneration()}:${effectiveBranch || 'active'}`;
+}
+
+export function clearPosRegistersCache(): void {
+  posRegistersCache.clear();
+  posRegistersInFlight.clear();
+}
+
 export const posRegistersAPI = {
-  list: async (branchId?: string | null) =>
-    (await apiClient.get<One<MobilePosRegister[]>>('/pos-registers', { headers: branchHeaders(branchId) })).data.data,
+  list: async (branchId?: string | null) => {
+    const key = resolveRegisterCacheKey(branchId);
+    const cached = posRegistersCache.get(key);
+    if (cached && Date.now() - cached.ts < POS_REGISTERS_CACHE_TTL_MS) {
+      return cached.data;
+    }
+    const existing = posRegistersInFlight.get(key);
+    if (existing) return existing;
+    const req = apiClient
+      .get<One<MobilePosRegister[]>>('/pos-registers', { headers: branchHeaders(branchId) })
+      .then((res) => {
+        const rows = res.data.data;
+        if (resolveRegisterCacheKey(branchId) === key) {
+          posRegistersCache.set(key, { ts: Date.now(), data: rows });
+        }
+        return rows;
+      })
+      .finally(() => {
+        if (posRegistersInFlight.get(key) === req) {
+          posRegistersInFlight.delete(key);
+        }
+      });
+    posRegistersInFlight.set(key, req);
+    return req;
+  },
   provisionWithDrawer: async (
     payload: { code: string; name: string; drawer_name?: string; is_active?: boolean },
     branchId?: string | null,
-  ) =>
-    (
+  ) => {
+    clearPosRegistersCache();
+    return (
       await apiClient.post<One<MobilePosRegister>>('/pos-registers/provision-with-drawer', payload, {
         headers: branchHeaders(branchId),
       })
-    ).data.data,
-  update: async (id: string, payload: { name?: string; code?: string }, branchId?: string | null) =>
-    (
+    ).data.data;
+  },
+  update: async (id: string, payload: { name?: string; code?: string }, branchId?: string | null) => {
+    clearPosRegistersCache();
+    return (
       await apiClient.put<One<MobilePosRegister>>(`/pos-registers/${id}`, payload, {
         headers: branchHeaders(branchId),
       })
-    ).data.data,
-  activate: async (id: string, branchId?: string | null) =>
-    (
+    ).data.data;
+  },
+  activate: async (id: string, branchId?: string | null) => {
+    clearPosRegistersCache();
+    return (
       await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/activate`, undefined, {
         headers: branchHeaders(branchId),
       })
-    ).data.data,
-  deactivate: async (id: string, branchId?: string | null) =>
-    (
+    ).data.data;
+  },
+  deactivate: async (id: string, branchId?: string | null) => {
+    clearPosRegistersCache();
+    return (
       await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/deactivate`, undefined, {
         headers: branchHeaders(branchId),
       })
-    ).data.data,
+    ).data.data;
+  },
   validatePairing: async (payload: { device_uuid: string; pos_register_id?: string }) =>
     (await apiClient.post<One<{ valid: boolean; reason: string | null; register: MobilePosRegister | null }>>(
       '/pos-registers/validate-pairing',
       payload,
     )).data.data,
-  pair: async (id: string, payload: { device_uuid: string; device_label?: string }) =>
-    (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/pair`, payload)).data.data,
+  pair: async (id: string, payload: { device_uuid: string; device_label?: string }) => {
+    clearPosRegistersCache();
+    return (await apiClient.post<One<MobilePosRegister>>(`/pos-registers/${id}/pair`, payload)).data.data;
+  },
   openSession: async (
     id: string,
     payload: {
@@ -171,7 +227,10 @@ export const posRegistersAPI = {
       print_sequence_start?: number;
       cashier_user_id?: number;
     },
-  ) => (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload)).data.data,
+  ) => {
+    clearPosRegistersCache();
+    return (await apiClient.post<One<MobileRegisterSession>>(`/pos-registers/${id}/sessions`, payload)).data.data;
+  },
   closeSession: async (
     sessionId: string,
     payload: {
@@ -180,13 +239,18 @@ export const posRegistersAPI = {
       has_local_pending_cash?: boolean
       idempotency_key?: string
     },
-  ) => (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/close`, payload)).data.data,
+  ) => {
+    clearPosRegistersCache();
+    return (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/close`, payload)).data.data;
+  },
   forceCloseSession: async (
     sessionId: string,
     payload: { closing_counted_cash: string; reason: string; idempotency_key?: string },
-  ) =>
-    (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/force-close`, payload)).data
-      .data,
+  ) => {
+    clearPosRegistersCache();
+    return (await apiClient.post<One<MobileRegisterSession>>(`/register-sessions/${sessionId}/force-close`, payload)).data
+      .data;
+  },
   getSession: async (sessionId: string) =>
     (await apiClient.get<One<MobileRegisterSession>>(`/register-sessions/${sessionId}`)).data.data,
   getShiftSessionSummary: async (shiftId: string) =>
@@ -237,8 +301,9 @@ export const posRegistersAPI = {
       offline_schema_version?: number;
     },
     branchId?: string | null,
-  ) =>
-    (
+  ) => {
+    clearPosRegistersCache();
+    return (
       await apiClient.post<One<Record<string, unknown>>>(
         '/multi-register/transition',
         {
@@ -249,5 +314,6 @@ export const posRegistersAPI = {
         },
         { headers: branchHeaders(branchId) },
       )
-    ).data.data,
+    ).data.data;
+  },
 }

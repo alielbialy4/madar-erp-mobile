@@ -45,6 +45,7 @@ export function useListResource<T>(
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
   const hasMountedFocusRef = useRef(false);
+  const isFocusedRef = useRef(true);
   const dirtyRef = useRef(false);
   const hasDataRef = useRef(false);
   hasDataRef.current = items.length > 0;
@@ -157,6 +158,9 @@ export function useListResource<T>(
     const domains = domainsKey.split(',').filter(Boolean) as InvalidatedDomain[];
     return subscribeDomainInvalidation(domains, () => {
       dirtyRef.current = true;
+      // PERF-010: Defer domain-invalidation refetches while screen is blurred;
+      // useFocusEffect reloads automatically when the screen regains focus.
+      if (!isFocusedRef.current) return;
       pageRef.current = 1;
       void load(1, 'replace', true, false);
     });
@@ -164,15 +168,20 @@ export function useListResource<T>(
 
   useFocusEffect(
     useCallback(() => {
+      isFocusedRef.current = true;
       if (!hasMountedFocusRef.current) {
         hasMountedFocusRef.current = true;
-        return undefined;
+        return () => {
+          isFocusedRef.current = false;
+        };
       }
       if (refreshOnFocus || dirtyRef.current) {
         pageRef.current = 1;
         void load(1, 'replace', true, false);
       }
-      return undefined;
+      return () => {
+        isFocusedRef.current = false;
+      };
     }, [load, refreshOnFocus]),
   );
 
